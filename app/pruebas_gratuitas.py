@@ -1,0 +1,800 @@
+"""Prueba gratuita de 30 días: elegibilidad canónica y baja de pruebas vencidas (#308).
+
+La prueba se representa con una fila en ``suscripciones_prueba`` ligada a una
+``Suscripcion`` que conserva ``estado='pendiente'`` y ``periodo_fin=NULL``. El
+barrido diario ``purgar_pruebas_vencidas`` elimina los datos operativos, PII,
+cuentas, Conjuntos y Organización del alta que no convirtió a pago; conserva
+solo ``prueba_elegibilidad`` con hashes HMAC y ``purgada_en``.
+
+Elegibilidad
+------------
+``reservar_elegibilidad`` guarda únicamente hashes HMAC-SHA-256 con campos
+dedicados de ``pii.hmac_campo``. Rotar la clave HMAC (``VIE_PII_KEY``) invalida
+la detección de elegibilidad de pruebas ya usadas: los hashes guardados dejan
+de coincidir con el correo nuevo y ``VIE_PII_KEY`` no se re-hashea
+automáticamente porque el correo original no se conserva en esta tabla.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import mercadopago, pii
+from app.contactos import ContactoInvalido, normalizar_email
+from app.github_issues import directorio_adjuntos
+from app.models import (
+    AsistenteAuditoria,
+    AsistenteConfigConjunto,
+    AsistentePrecioConjunto,
+    AsistenteUsoEvento,
+    AsistenteUsuarioPolitica,
+    Conjunto,
+    DocumentEvidencePhoto,
+    EditLog,
+    Feedback,
+    FeedbackAttachment,
+    Invitation,
+    NotificationLog,
+    Organization,
+    Package,
+    PackageDocumentCheck,
+    PagoSuscripcion,
+    PoolAccess,
+    PruebaElegibilidad,
+    PruebaSuscripcion,
+    SolicitudPagoManual,
+    Suscripcion,
+    User,
+    Visit,
+)
+from app.utils import utcnow
+
+log = logging.getLogger("vie")
+
+_LOTE_IDS = 500
+
+_CLAVES_RESUMEN = (
+    "pruebas",
+    "conjuntos",
+    "organizaciones",
+    "suscripciones",
+    "usuarios",
+    "visitas",
+    "paquetes",
+    "fotos_documento",
+    "cotejos_paquete",
+    "notificaciones",
+    "piscina",
+    "ediciones",
+    "config_asistente_conjunto",
+    "precios_asistente_conjunto",
+    "politicas_asistente",
+    "eventos_asistente",
+    "auditoria_asistente",
+    "invitaciones",
+    "solicitudes_pago_manual",
+    "feedback",
+    "adjuntos_feedback",
+    "archivos_adjuntos_eliminados",
+    "archivos_adjuntos_error",
+    "elegibilidades_actualizadas",
+    "pruebas_pospuestas",
+    "errores",
+)
+
+
+def _resumen_vacio() -> dict[str, int]:
+    return {clave: 0 for clave in _CLAVES_RESUMEN}
+
+
+def _sumar(destino: dict[str, int], origen: dict[str, int]) -> None:
+    for clave, valor in origen.items():
+        destino[clave] += int(valor)
+
+
+def _lotes(valores: list[int], tamano: int = _LOTE_IDS):
+    for inicio in range(0, len(valores), tamano):
+        yield valores[inicio : inicio + tamano]
+
+
+def canonicalizar_email_elegibilidad(email: str | None) -> str:
+    """Correo canónico para detectar reuso de la prueba gratuita.
+
+    Parte de ``normalizar_email`` (minúsculas y validación), corta la etiqueta
+    ``+alias`` de la parte local y, en Gmail/Googlemail, quita los puntos. Si
+    la parte local queda vacía se rechaza como correo inválido.
+    """
+    correo = normalizar_email(email)
+    if not correo:
+        raise ContactoInvalido("error.email_invalido")
+    local, _separador, dominio = correo.rpartition("@")
+    local = local.split("+", 1)[0]
+    if dominio in ("gmail.com", "googlemail.com"):
+        local = local.replace(".", "")
+    if not local:
+        raise ContactoInvalido("error.email_invalido")
+    return f"{local}@{dominio}"
+
+
+def hash_email_elegibilidad(correo_canonico: str) -> str:
+    """HMAC del correo canónico con el campo dedicado de elegibilidad."""
+    digest = pii.hmac_campo("prueba_elegibilidad_email", correo_canonico)
+    if not digest:
+        raise ValueError("No se pudo calcular el hash del correo de elegibilidad")
+    return digest
+
+
+def hash_senal_elegibilidad(campo: str, valor: str | None) -> str | None:
+    """HMAC de una señal (usuario u organización), sin unicidad global."""
+    if not valor:
+        return None
+    return pii.hmac_campo(f"prueba_elegibilidad_{campo}", valor)
+
+
+def reservar_elegibilidad(
+    db: Session,
+    *,
+    email: str,
+    username: str,
+    organizacion: str,
+    pais: str,
+    ahora: datetime | None = None,
+) -> PruebaElegibilidad:
+    """Inserta la elegibilidad de una prueba antes de crear cualquier tenant.
+
+    El índice único de ``email_hash`` es la garantía atómica: un alta
+    concurrente o un correo canónico ya usado levanta ``IntegrityError``, se
+    revierte la transacción completa y se traduce a
+    ``SuscripcionInvalida('suscripcion.error.prueba_ya_usada')``.
+    """
+    from app.suscripciones import SuscripcionInvalida
+
+    canonico = canonicalizar_email_elegibilidad(email)
+    fila = PruebaElegibilidad(
+        email_hash=hash_email_elegibilidad(canonico),
+        username_hash=hash_senal_elegibilidad("username", username),
+        organizacion_hash=hash_senal_elegibilidad("organizacion", organizacion),
+        pais=pais,
+        creada_en=ahora or utcnow(),
+    )
+    db.add(fila)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada") from exc
+    return fila
+
+
+def _pruebas_candidatas(
+    db: Session, momento: datetime
+) -> list[tuple[int, int, int]]:
+    sin_pago = ~db.query(PagoSuscripcion.id).filter(
+        PagoSuscripcion.suscripcion_id == Suscripcion.id
+    ).exists()
+    filas = (
+        db.query(
+            PruebaSuscripcion.id,
+            Suscripcion.id,
+            Suscripcion.conjunto_id,
+        )
+        .join(Suscripcion, Suscripcion.id == PruebaSuscripcion.suscripcion_id)
+        .filter(
+            PruebaSuscripcion.fin_en <= momento,
+            PruebaSuscripcion.convertida_en.is_(None),
+            PruebaSuscripcion.purgada_en.is_(None),
+            Suscripcion.estado == "pendiente",
+            sin_pago,
+        )
+        .order_by(PruebaSuscripcion.id)
+        .all()
+    )
+    return [(int(fila[0]), int(fila[1]), int(fila[2])) for fila in filas]
+
+
+def _extras_a_purgar(
+    db: Session, organization_id: int, conjunto_principal_id: int
+) -> list[int]:
+    """Conjuntos adicionales pendientes del alta que no tienen pagos ni prueba.
+
+    Solo se incluyen los Conjuntos inactivos y pendientes de la misma
+    Organización, creados como extras del plan Organización en la prueba. Si la
+    Organización comparte un Conjunto pagado o vigente, ese Conjunto nunca
+    cumple estas condiciones y se conserva.
+    """
+    extras: list[int] = []
+    filas = (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.organization_id == organization_id,
+            Conjunto.id != conjunto_principal_id,
+        )
+        .order_by(Conjunto.id)
+        .all()
+    )
+    for conjunto in filas:
+        if conjunto.active:
+            continue
+        suscripcion = getattr(conjunto, "suscripcion", None)
+        if suscripcion is None:
+            continue
+        if suscripcion.estado != "pendiente" or suscripcion.periodo_fin is not None:
+            continue
+        if (
+            db.query(PruebaSuscripcion.id)
+            .filter(PruebaSuscripcion.suscripcion_id == suscripcion.id)
+            .first()
+            is not None
+        ):
+            continue
+        if (
+            db.query(PagoSuscripcion.id)
+            .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+            .first()
+            is not None
+        ):
+            continue
+        extras.append(conjunto.id)
+    return extras
+
+
+def _hash_elegibilidad_de_suscripcion(
+    db: Session, suscripcion: Suscripcion
+) -> str | None:
+    correo = suscripcion.payer_email
+    if not correo and suscripcion.admin_id:
+        admin = db.get(User, suscripcion.admin_id)
+        correo = admin.email if admin is not None else None
+    if not correo:
+        return None
+    try:
+        canonico = canonicalizar_email_elegibilidad(correo)
+    except ContactoInvalido:
+        return None
+    return hash_email_elegibilidad(canonico)
+
+
+def _borrar_por_lotes(db: Session, consulta, campo, valores: list[int]) -> int:
+    total = 0
+    for lote in _lotes(valores):
+        total += consulta.filter(campo.in_(lote)).delete(synchronize_session=False)
+    return total
+
+
+def _purgar_datos_de_conjuntos(
+    db: Session,
+    conjunto_ids: list[int],
+    user_ids: list[int],
+    suscripcion_ids: list[int],
+) -> tuple[dict[str, int], list[str]]:
+    """Borra datos operativos, cuentas ligadas y feedback de los Conjuntos."""
+    conteo = _resumen_vacio()
+    archivos: list[str] = []
+
+    # Paquetes propios y paquetes de otros conjuntos que referencian a un
+    # residente/usuario que se elimina: sus avisos y cotejos se borran antes.
+    paquetes_propios = [
+        fila[0]
+        for fila in db.query(Package.id)
+        .filter(Package.conjunto_id.in_(conjunto_ids))
+        .all()
+    ]
+    paquetes_ajenos: list[int] = []
+    if user_ids:
+        for lote in _lotes(user_ids):
+            paquetes_ajenos.extend(
+                fila[0]
+                for fila in db.query(Package.id)
+                .filter(
+                    Package.conjunto_id.notin_(conjunto_ids),
+                    Package.resident_id.in_(lote),
+                )
+                .all()
+            )
+    todos_paquetes = paquetes_propios + paquetes_ajenos
+    for lote in _lotes(todos_paquetes):
+        conteo["notificaciones"] += (
+            db.query(NotificationLog)
+            .filter(NotificationLog.package_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+
+    conteo["cotejos_paquete"] += (
+        db.query(PackageDocumentCheck)
+        .filter(PackageDocumentCheck.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    for lote in _lotes(paquetes_ajenos):
+        conteo["cotejos_paquete"] += (
+            db.query(PackageDocumentCheck)
+            .filter(PackageDocumentCheck.package_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            db.query(PackageDocumentCheck).filter(
+                PackageDocumentCheck.conjunto_id.notin_(conjunto_ids),
+                PackageDocumentCheck.verifier_id.in_(lote),
+            ).update(
+                {PackageDocumentCheck.verifier_id: None},
+                synchronize_session=False,
+            )
+
+    conteo["fotos_documento"] += (
+        db.query(DocumentEvidencePhoto)
+        .filter(DocumentEvidencePhoto.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            db.query(DocumentEvidencePhoto).filter(
+                DocumentEvidencePhoto.conjunto_id.notin_(conjunto_ids),
+                DocumentEvidencePhoto.created_by_id.in_(lote),
+            ).update(
+                {DocumentEvidencePhoto.created_by_id: None},
+                synchronize_session=False,
+            )
+
+    conteo["visitas"] += (
+        db.query(Visit)
+        .filter(Visit.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            conteo["visitas"] += (
+                db.query(Visit)
+                .filter(
+                    Visit.conjunto_id.notin_(conjunto_ids),
+                    Visit.resident_id.in_(lote),
+                )
+                .delete(synchronize_session=False)
+            )
+            db.query(Visit).filter(
+                Visit.conjunto_id.notin_(conjunto_ids),
+                Visit.entry_guard_id.in_(lote),
+            ).update({Visit.entry_guard_id: None}, synchronize_session=False)
+            db.query(Visit).filter(
+                Visit.conjunto_id.notin_(conjunto_ids),
+                Visit.exit_guard_id.in_(lote),
+            ).update({Visit.exit_guard_id: None}, synchronize_session=False)
+
+    conteo["paquetes"] += (
+        db.query(Package)
+        .filter(Package.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    for lote in _lotes(paquetes_ajenos):
+        conteo["paquetes"] += (
+            db.query(Package)
+            .filter(Package.id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            db.query(Package).filter(
+                Package.conjunto_id.notin_(conjunto_ids),
+                Package.delivered_by.in_(lote),
+            ).update({Package.delivered_by: None}, synchronize_session=False)
+
+    pool_ids = [
+        fila[0]
+        for fila in db.query(PoolAccess.id)
+        .filter(PoolAccess.conjunto_id.in_(conjunto_ids))
+        .all()
+    ]
+    for lote in _lotes(pool_ids):
+        db.query(PoolAccess).filter(
+            PoolAccess.acompanante_acceso_id.in_(lote)
+        ).update({PoolAccess.acompanante_acceso_id: None}, synchronize_session=False)
+    conteo["piscina"] += (
+        db.query(PoolAccess)
+        .filter(PoolAccess.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            for campo in (
+                PoolAccess.resident_id,
+                PoolAccess.entry_guard_id,
+                PoolAccess.exit_guard_id,
+            ):
+                db.query(PoolAccess).filter(
+                    PoolAccess.conjunto_id.notin_(conjunto_ids),
+                    campo.in_(lote),
+                ).update({campo: None}, synchronize_session=False)
+
+    conteo["ediciones"] += (
+        db.query(EditLog)
+        .filter(EditLog.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            conteo["ediciones"] += (
+                db.query(EditLog)
+                .filter(
+                    EditLog.conjunto_id.notin_(conjunto_ids),
+                    EditLog.editor_id.in_(lote),
+                )
+                .delete(synchronize_session=False)
+            )
+
+    conteo["config_asistente_conjunto"] += (
+        db.query(AsistenteConfigConjunto)
+        .filter(AsistenteConfigConjunto.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    conteo["precios_asistente_conjunto"] += (
+        db.query(AsistentePrecioConjunto)
+        .filter(AsistentePrecioConjunto.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+
+    conteo["eventos_asistente"] += (
+        db.query(AsistenteUsoEvento)
+        .filter(AsistenteUsoEvento.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+    conteo["auditoria_asistente"] += (
+        db.query(AsistenteAuditoria)
+        .filter(AsistenteAuditoria.conjunto_id.in_(conjunto_ids))
+        .delete(synchronize_session=False)
+    )
+
+    if user_ids:
+        for lote in _lotes(user_ids):
+            conteo["politicas_asistente"] += (
+                db.query(AsistenteUsuarioPolitica)
+                .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["invitaciones"] += (
+                db.query(Invitation)
+                .filter(Invitation.user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["eventos_asistente"] += (
+                db.query(AsistenteUsoEvento)
+                .filter(AsistenteUsoEvento.user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["auditoria_asistente"] += (
+                db.query(AsistenteAuditoria)
+                .filter(AsistenteAuditoria.actor_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            db.query(Suscripcion).filter(
+                Suscripcion.conjunto_id.notin_(conjunto_ids),
+                Suscripcion.admin_id.in_(lote),
+            ).update({Suscripcion.admin_id: None}, synchronize_session=False)
+
+    filtro_feedback = Feedback.conjunto_id.in_(conjunto_ids)
+    if user_ids:
+        for lote in _lotes(user_ids):
+            filtro_feedback = or_(
+                filtro_feedback,
+                Feedback.user_id.in_(lote),
+            )
+    feedback_ids = [
+        fila[0] for fila in db.query(Feedback.id).filter(filtro_feedback).all()
+    ]
+    if feedback_ids:
+        for lote in _lotes(feedback_ids):
+            archivos.extend(
+                fila[0]
+                for fila in db.query(FeedbackAttachment.storage_key)
+                .filter(FeedbackAttachment.feedback_id.in_(lote))
+                .all()
+            )
+            conteo["adjuntos_feedback"] += (
+                db.query(FeedbackAttachment)
+                .filter(FeedbackAttachment.feedback_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["feedback"] += (
+                db.query(Feedback)
+                .filter(Feedback.id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+
+    for lote in _lotes(suscripcion_ids):
+        conteo["solicitudes_pago_manual"] += (
+            db.query(SolicitudPagoManual)
+            .filter(SolicitudPagoManual.suscripcion_id.in_(lote))
+            .delete(synchronize_session=False)
+        )
+
+    return conteo, archivos
+
+
+def _purgar_una_prueba(
+    db: Session,
+    prueba_id: int,
+    suscripcion_id: int,
+    momento: datetime,
+) -> dict | None:
+    """Purga un alta de prueba dentro del savepoint del llamador.
+
+    Devuelve ``None`` si la prueba dejó de ser candidata, ``{"pospuesta": True}``
+    si hay que reintentar la cancelación del preapproval en el siguiente
+    barrido, o el resumen más las claves de archivos a borrar tras el commit.
+    """
+    prueba = (
+        db.query(PruebaSuscripcion)
+        .filter(PruebaSuscripcion.id == prueba_id)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if (
+        prueba is None
+        or prueba.convertida_en is not None
+        or prueba.purgada_en is not None
+        or prueba.fin_en > momento
+    ):
+        return None
+    suscripcion = (
+        db.query(Suscripcion)
+        .filter(Suscripcion.id == suscripcion_id)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if (
+        suscripcion is None
+        or suscripcion.estado != "pendiente"
+        or suscripcion.periodo_fin is not None
+    ):
+        return None
+    if (
+        db.query(PagoSuscripcion.id)
+        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+        .first()
+        is not None
+    ):
+        return None
+    conjunto = (
+        db.query(Conjunto)
+        .filter(Conjunto.id == suscripcion.conjunto_id)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if conjunto is None:
+        return None
+
+    if suscripcion.preapproval_id:
+        try:
+            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+        except mercadopago.MercadoPagoError as exc:
+            if exc.status != 404:
+                log.warning(
+                    "prueba_purga_preapproval_fallo prueba_id=%s suscripcion_id=%s tipo=%s status=%s",
+                    prueba.id,
+                    suscripcion.id,
+                    type(exc).__name__,
+                    exc.status,
+                )
+                return {"pospuesta": True}
+        except Exception as exc:
+            log.warning(
+                "prueba_purga_preapproval_fallo prueba_id=%s suscripcion_id=%s tipo=%s",
+                prueba.id,
+                suscripcion.id,
+                type(exc).__name__,
+            )
+            return {"pospuesta": True}
+
+    organization_id = int(conjunto.organization_id)
+    target_ids = [int(conjunto.id)]
+    target_ids.extend(_extras_a_purgar(db, organization_id, conjunto.id))
+
+    # Bloquea las suscripciones objetivo y re-verifica pagos concurrentes.
+    suscripciones = (
+        db.query(Suscripcion)
+        .filter(Suscripcion.conjunto_id.in_(target_ids))
+        .populate_existing()
+        .with_for_update()
+        .all()
+    )
+    por_conjunto = {int(s.conjunto_id): s for s in suscripciones}
+    if int(conjunto.id) not in por_conjunto:
+        return None
+    ids_finales: list[int] = []
+    suscripciones_finales: list[Suscripcion] = []
+    for cid in target_ids:
+        susc = por_conjunto.get(int(cid))
+        if susc is None:
+            continue
+        if (
+            db.query(PagoSuscripcion.id)
+            .filter(PagoSuscripcion.suscripcion_id == susc.id)
+            .first()
+            is not None
+        ):
+            if cid == int(conjunto.id):
+                return None
+            continue
+        if cid != int(conjunto.id):
+            if (
+                susc.estado != "pendiente"
+                or susc.periodo_fin is not None
+                or db.query(PruebaSuscripcion.id)
+                .filter(PruebaSuscripcion.suscripcion_id == susc.id)
+                .first()
+                is not None
+            ):
+                continue
+        ids_finales.append(int(cid))
+        suscripciones_finales.append(susc)
+
+    suscripcion_ids = [int(s.id) for s in suscripciones_finales]
+    user_ids = [
+        fila[0]
+        for fila in db.query(User.id).filter(User.conjunto_id.in_(ids_finales)).all()
+    ]
+
+    email_hash = None
+    try:
+        email_hash = _hash_elegibilidad_de_suscripcion(db, suscripcion)
+    except Exception as exc:  # no debe impedir la baja de PII si falla HMAC
+        log.warning(
+            "prueba_purga_hash_elegibilidad_error prueba_id=%s tipo=%s",
+            prueba.id,
+            type(exc).__name__,
+        )
+
+    archivos: list[str] = []
+    conteo, archivos = _purgar_datos_de_conjuntos(
+        db, ids_finales, user_ids, suscripcion_ids
+    )
+
+    if email_hash:
+        conteo["elegibilidades_actualizadas"] += (
+            db.query(PruebaElegibilidad)
+            .filter(PruebaElegibilidad.email_hash == email_hash)
+            .update(
+                {PruebaElegibilidad.purgada_en: momento},
+                synchronize_session=False,
+            )
+        )
+
+    conteo["pruebas"] += (
+        db.query(PruebaSuscripcion)
+        .filter(PruebaSuscripcion.suscripcion_id.in_(suscripcion_ids))
+        .delete(synchronize_session=False)
+    )
+    conteo["suscripciones"] += _borrar_por_lotes(
+        db,
+        db.query(Suscripcion),
+        Suscripcion.id,
+        suscripcion_ids,
+    )
+    conteo["usuarios"] += _borrar_por_lotes(
+        db,
+        db.query(User),
+        User.id,
+        user_ids,
+    )
+    conteo["conjuntos"] += _borrar_por_lotes(
+        db,
+        db.query(Conjunto),
+        Conjunto.id,
+        ids_finales,
+    )
+    if (
+        db.query(Conjunto.id)
+        .filter(Conjunto.organization_id == organization_id)
+        .first()
+        is None
+    ):
+        conteo["organizaciones"] += (
+            db.query(Organization)
+            .filter(Organization.id == organization_id)
+            .delete(synchronize_session=False)
+        )
+
+    log.info(
+        "prueba_purga_tenant prueba_id=%s suscripcion_id=%s conjuntos=%s usuarios=%s",
+        prueba_id,
+        suscripcion_id,
+        conteo["conjuntos"],
+        conteo["usuarios"],
+    )
+    return {"conteo": conteo, "archivos": archivos}
+
+
+def _eliminar_archivos(claves: list[str], resumen: dict[str, int]) -> None:
+    base = directorio_adjuntos()
+    for clave in claves:
+        try:
+            ruta = (base / clave).resolve()
+            if ruta.parent != base:
+                log.warning("prueba_purga_archivo_ruta_invalida")
+                resumen["archivos_adjuntos_error"] += 1
+                continue
+            ruta.unlink()
+            resumen["archivos_adjuntos_eliminados"] += 1
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            log.warning("prueba_purga_archivo_error tipo=%s", type(exc).__name__)
+            resumen["archivos_adjuntos_error"] += 1
+
+
+def purgar_pruebas_vencidas(
+    db: Session,
+    ahora: datetime | None = None,
+) -> dict[str, int]:
+    """Da de baja las pruebas gratuitas vencidas que no convirtieron a pago.
+
+    Candidatas: ``PruebaSuscripcion`` con ``fin_en <= ahora``, sin conversión,
+    sin purga y con suscripción ``pendiente`` sin pagos. Cada alta se procesa
+    en su savepoint, bloqueando filas y re-verificando con el mismo ``ahora``;
+    un fallo en una no bloquea a las demás. Si la suscripción tiene un
+    ``preapproval_id``, se cancela en Mercado Pago antes de borrar; si la
+    cancelación falla o no se puede confirmar, la baja se pospone al siguiente
+    barrido. Los archivos de adjuntos se borran después del commit de la base.
+    La retención de 6 meses de suscripciones pagadas es independiente.
+    """
+    momento = ahora or utcnow()
+    candidatas = _pruebas_candidatas(db, momento)
+    resumen = _resumen_vacio()
+
+    for prueba_id, suscripcion_id, conjunto_id in candidatas:
+        resultado: dict | None = None
+        try:
+            with db.begin_nested():
+                resultado = _purgar_una_prueba(
+                    db, prueba_id, suscripcion_id, momento
+                )
+        except Exception as exc:  # un alta fallida no bloquea a las demás
+            if not db.is_active:
+                db.rollback()
+            log.warning(
+                "prueba_purga_error conjunto_id=%s prueba_id=%s tipo=%s",
+                conjunto_id,
+                prueba_id,
+                type(exc).__name__,
+            )
+            resumen["errores"] += 1
+            continue
+
+        if resultado is None:
+            continue
+        if resultado.get("pospuesta"):
+            resumen["pruebas_pospuestas"] += 1
+            continue
+        try:
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            log.warning(
+                "prueba_purga_commit_error conjunto_id=%s prueba_id=%s tipo=%s",
+                conjunto_id,
+                prueba_id,
+                type(exc).__name__,
+            )
+            resumen["errores"] += 1
+            continue
+        _sumar(resumen, resultado["conteo"])
+        _eliminar_archivos(resultado.get("archivos") or [], resumen)
+
+    if resumen["pruebas"] or resumen["conjuntos"]:
+        log.info(
+            "pruebas_vencidas_purgadas pruebas=%s conjuntos=%s usuarios=%s "
+            "archivos=%s pospuestas=%s momento=%s",
+            resumen["pruebas"],
+            resumen["conjuntos"],
+            resumen["usuarios"],
+            resumen["archivos_adjuntos_eliminados"],
+            resumen["pruebas_pospuestas"],
+            momento.isoformat(),
+        )
+    return resumen

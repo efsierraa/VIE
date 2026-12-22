@@ -33,7 +33,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app import i18n, mercadopago
+from app import i18n, mercadopago, pruebas_gratuitas
 from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
     ESTADOS_SUSCRIPCION,
@@ -42,6 +42,7 @@ from app.models import (
     Conjunto,
     Organization,
     PagoSuscripcion,
+    PruebaSuscripcion,
     SolicitudPagoManual,
     Suscripcion,
     SuscripcionConfig,
@@ -67,17 +68,30 @@ MAX_PRECIO = 100_000_000
 MIN_PRECIO = 1000
 MAX_LIMITE_USUARIOS = 1_000_000
 MAX_DIAS_GRACIA = 90
+PRUEBA_DIAS_DEFECTO = 30
+PRUEBA_LIMITE_DEFECTO = 25
+PRUEBA_DIAS_AVISO_DEFECTO = 5
+MIN_PRUEBA_DIAS = 1
+MAX_PRUEBA_DIAS = 90
+MIN_PRUEBA_DIAS_AVISO = 1
+MAX_PRUEBA_DIAS_AVISO = 90
 MIN_PASSWORD_BYTES = 8
 MAX_PASSWORD_BYTES = 72
 MAX_LARGO_NOMBRE = 120
 
-ESTADOS_CON_ACCESO = frozenset({"exenta", "activa", "gracia", "cancelada_al_final"})
+ESTADOS_CON_ACCESO = frozenset(
+    {"exenta", "activa", "gracia", "cancelada_al_final", "prueba"}
+)
 ESTADOS_CON_ACCESO_PAGADO = frozenset({"activa", "cancelada_al_final"})
 ESTADOS_CON_COBRO_AUTOMATICO = frozenset({"activa", "gracia"})
-ESTADOS_QUE_PERMITEN_PAGO = frozenset({"pendiente", "vencida", "gracia", "cancelada"})
+ESTADOS_QUE_PERMITEN_PAGO = frozenset(
+    {"pendiente", "vencida", "gracia", "cancelada", "prueba", "prueba_vencida"}
+)
 ESTADOS_VISIBLES = (
     "exenta",
     "pendiente",
+    "prueba",
+    "prueba_vencida",
     "activa",
     "gracia",
     "vencida",
@@ -85,7 +99,14 @@ ESTADOS_VISIBLES = (
     "cancelada_al_final",
 )
 ESTADOS_TERMINALES_SONDEO = frozenset(
-    {"activa", "gracia", "vencida", "cancelada", "cancelada_al_final"}
+    {
+        "activa",
+        "gracia",
+        "vencida",
+        "cancelada",
+        "cancelada_al_final",
+        "prueba_vencida",
+    }
 )
 _TOKEN_PUBLICO_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
 SYNC_COOLDOWN_SEGUNDOS = 10
@@ -113,6 +134,39 @@ def _entero_entorno(nombre: str, defecto: int, minimo: int, maximo: int) -> int:
     except (TypeError, ValueError):
         return defecto
     return valor if minimo <= valor <= maximo else defecto
+
+
+def _booleano_entorno(nombre: str, defecto: bool = False) -> bool:
+    valor = (os.environ.get(nombre) or "").strip().lower()
+    if valor in ("1", "true", "yes", "on", "si", "sí"):
+        return True
+    if valor in ("0", "false", "no", "off"):
+        return False
+    return defecto
+
+
+def _prueba_entorno_valores() -> dict:
+    return {
+        "prueba_habilitada": _booleano_entorno("VIE_PRUEBA_HABILITADA", False),
+        "prueba_dias": _entero_entorno(
+            "VIE_PRUEBA_DIAS",
+            PRUEBA_DIAS_DEFECTO,
+            MIN_PRUEBA_DIAS,
+            MAX_PRUEBA_DIAS,
+        ),
+        "prueba_limite_usuarios": _entero_entorno(
+            "VIE_PRUEBA_LIMITE_USUARIOS",
+            PRUEBA_LIMITE_DEFECTO,
+            1,
+            MAX_LIMITE_USUARIOS,
+        ),
+        "prueba_dias_aviso": _entero_entorno(
+            "VIE_PRUEBA_DIAS_AVISO",
+            PRUEBA_DIAS_AVISO_DEFECTO,
+            MIN_PRUEBA_DIAS_AVISO,
+            MAX_PRUEBA_DIAS_AVISO,
+        ),
+    }
 
 
 def _email_soporte_entorno() -> str:
@@ -146,6 +200,7 @@ def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> S
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
         email_soporte=_email_soporte_entorno(),
+        **_prueba_entorno_valores(),
     )
     db.add(reg)
     if not commit:
@@ -186,6 +241,7 @@ def config_lectura(db: Session) -> SuscripcionConfig:
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
         email_soporte=_email_soporte_entorno(),
+        **_prueba_entorno_valores(),
     )
 
 
@@ -209,6 +265,10 @@ def actualizar_config(
     email_soporte,
     actor: str,
     pagos_habilitados: bool | None = None,
+    prueba_habilitada: bool | None = None,
+    prueba_dias=None,
+    prueba_limite_usuarios=None,
+    prueba_dias_aviso=None,
 ) -> SuscripcionConfig:
     precio = _entero_rango(
         precio_cop, minimo=MIN_PRECIO, maximo=MAX_PRECIO, clave="suscripcion.error.precio_invalido"
@@ -236,7 +296,41 @@ def actualizar_config(
         raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido")
     if pagos_habilitados is not None and not isinstance(pagos_habilitados, bool):
         raise SuscripcionInvalida("suscripcion.error.pagos_habilitados_invalido")
+    if prueba_habilitada is not None and not isinstance(prueba_habilitada, bool):
+        raise SuscripcionInvalida("suscripcion.error.pagos_habilitados_invalido")
     reg = obtener_config(db, crear=True)
+    dias_prueba = (
+        _entero_rango(
+            prueba_dias,
+            minimo=MIN_PRUEBA_DIAS,
+            maximo=MAX_PRUEBA_DIAS,
+            clave="suscripcion.error.prueba_dias_invalido",
+        )
+        if prueba_dias is not None
+        else int(reg.prueba_dias)
+    )
+    limite_prueba = (
+        _entero_rango(
+            prueba_limite_usuarios,
+            minimo=1,
+            maximo=MAX_LIMITE_USUARIOS,
+            clave="suscripcion.error.prueba_limite_invalido",
+        )
+        if prueba_limite_usuarios is not None
+        else int(reg.prueba_limite_usuarios)
+    )
+    aviso_prueba = (
+        _entero_rango(
+            prueba_dias_aviso,
+            minimo=MIN_PRUEBA_DIAS_AVISO,
+            maximo=MAX_PRUEBA_DIAS_AVISO,
+            clave="suscripcion.error.prueba_dias_aviso_invalido",
+        )
+        if prueba_dias_aviso is not None
+        else int(reg.prueba_dias_aviso)
+    )
+    if aviso_prueba > dias_prueba:
+        raise SuscripcionInvalida("suscripcion.error.prueba_dias_aviso_invalido")
     reg.precio_cop = precio
     reg.limite_usuarios = limite
     reg.max_conjuntos_organizacion = max_conjuntos
@@ -244,6 +338,11 @@ def actualizar_config(
     reg.email_soporte = correo_soporte
     if pagos_habilitados is not None:
         reg.pagos_habilitados = pagos_habilitados
+    if prueba_habilitada is not None:
+        reg.prueba_habilitada = prueba_habilitada
+    reg.prueba_dias = dias_prueba
+    reg.prueba_limite_usuarios = limite_prueba
+    reg.prueba_dias_aviso = aviso_prueba
     reg.actualizado_por = actor
     db.commit()
     db.refresh(reg)
@@ -255,12 +354,46 @@ def formatear_cop(monto: int | None, idioma: str | None = None) -> str:
     return f"{numero} COP" if numero else ""
 
 
+def _prueba_de(suscripcion: Suscripcion | None) -> PruebaSuscripcion | None:
+    return getattr(suscripcion, "prueba", None) if suscripcion is not None else None
+
+
+def _prueba_sin_cerrar(prueba: PruebaSuscripcion | None) -> bool:
+    return (
+        prueba is not None
+        and prueba.convertida_en is None
+        and prueba.purgada_en is None
+    )
+
+
+def _prueba_en_curso(suscripcion: Suscripcion | None) -> bool:
+    return _prueba_sin_cerrar(_prueba_de(suscripcion))
+
+
+def _dias_restantes(fin_en: datetime, ahora: datetime) -> int:
+    """Días calendario restantes con techo, mínimo 0.
+
+    Un día completo cuenta 1; cualquier fracción del día en curso suma un día
+    (``fin_en - ahora`` = 1 h → 1; 25 h → 2; 0 → 0).
+    """
+    restante = fin_en - ahora
+    if restante <= timedelta(0):
+        return 0
+    return restante.days + (1 if restante.seconds or restante.microseconds else 0)
+
+
 def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = None) -> str:
     """Estado visible derivado; ``exenta`` si el Conjunto no tiene suscripción."""
     if suscripcion is None:
         return "exenta"
     momento = ahora or utcnow()
     if suscripcion.estado == ESTADO_PENDIENTE:
+        prueba = _prueba_de(suscripcion)
+        if _prueba_sin_cerrar(prueba):
+            if prueba.inicio_en <= momento < prueba.fin_en:
+                return "prueba"
+            if momento >= prueba.fin_en:
+                return "prueba_vencida"
         return "pendiente"
     if suscripcion.periodo_fin is not None and momento < suscripcion.periodo_fin:
         if suscripcion.estado == ESTADO_CANCELADA or suscripcion.cancelar_al_final:
@@ -320,10 +453,14 @@ def solicitud_manual_pendiente(db: Session, suscripcion_id: int) -> SolicitudPag
 
 
 def preapproval_vigente(suscripcion: Suscripcion | None) -> bool:
-    """True si hay un cobro automático autorizado y sin cancelar."""
+    """True si hay un cobro automático autorizado y sin cancelar.
+
+    Una prueba con checkout pendiente no es un cobro automático vigente.
+    """
+    if suscripcion is None or _prueba_sin_cerrar(_prueba_de(suscripcion)):
+        return False
     return bool(
-        suscripcion is not None
-        and suscripcion.preapproval_id
+        suscripcion.preapproval_id
         and suscripcion.estado == ESTADO_ACTIVA
         and not suscripcion.cancelar_al_final
     )
@@ -347,12 +484,34 @@ def resumen_suscripcion(
     )
     cobro_vigente = preapproval_vigente(suscripcion)
     pago_automatico = cobro_vigente and estado in ESTADOS_CON_COBRO_AUTOMATICO
+    prueba = _prueba_de(suscripcion)
+    prueba_sin_cerrar = _prueba_sin_cerrar(prueba)
+    prueba_activa = estado == "prueba"
+    prueba_vencida = estado == "prueba_vencida"
+    prueba_fin = prueba.fin_en if prueba_sin_cerrar else None
+    dias_restantes = (
+        _dias_restantes(prueba.fin_en, momento) if prueba_sin_cerrar else None
+    )
+    prueba_por_vencer = bool(
+        prueba_activa
+        and dias_restantes is not None
+        and dias_restantes <= int(cfg.prueba_dias_aviso)
+    )
+    limite_efectivo = (
+        int(prueba.limite_usuarios) if prueba_activa else int(cfg.limite_usuarios)
+    )
     return {
         "suscripcion": suscripcion,
         "estado": estado,
         "acceso": estado in ESTADOS_CON_ACCESO,
         "exenta": suscripcion is None,
         "pendiente_pago": estado == ESTADO_PENDIENTE,
+        "prueba_activa": prueba_activa,
+        "prueba_fin": prueba_fin,
+        "dias_restantes": dias_restantes,
+        "prueba_por_vencer": prueba_por_vencer,
+        "prueba_vencida": prueba_vencida,
+        "limite_efectivo": limite_efectivo,
         "precio_cop": suscripcion.precio_cop if suscripcion is not None else cfg.precio_cop,
         "moneda": suscripcion.moneda if suscripcion is not None else "COP",
         "periodo_inicio": suscripcion.periodo_inicio if suscripcion is not None else None,
@@ -399,7 +558,7 @@ def resumen_organizacion(
         }
     filas = (
         db.query(Conjunto)
-        .options(joinedload(Conjunto.suscripcion))
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
         .filter(Conjunto.organization_id == conjunto.organization_id)
         .order_by(Conjunto.id)
         .all()
@@ -612,11 +771,16 @@ def crear_suscripciones_pendientes(
     email: str,
     password: str,
     commit: bool = True,
+    permitir_prueba: bool = True,
 ) -> list[Suscripcion]:
     """Crea Organización (si falta), uno o varios Conjuntos, sus admins y suscripciones.
 
-    Los Conjuntos y admins nacen inactivos. La activación ocurre únicamente al
-    aprobarse el primer pago o por activación manual de plataforma.
+    Si la prueba gratuita está habilitada y ``permitir_prueba`` es verdadero,
+    el primer Conjunto y su admin nacen activos con una ``PruebaSuscripcion``
+    y la elegibilidad se reserva antes de crear cualquier tenant. Los Conjuntos
+    adicionales del plan Organización nacen inactivos y pendientes. Sin prueba
+    (o con ``permitir_prueba=False`` para el alta pagada), la activación ocurre
+    únicamente al aprobarse el primer pago o por activación manual.
     """
     from app.auth import hash_password  # import diferido: auth importa este módulo
 
@@ -654,15 +818,12 @@ def crear_suscripciones_pendientes(
     if not correo:
         raise SuscripcionInvalida("error.email_invalido")
     clave = _validar_password(password)
-    org = Organization(name=nombre_org)
-    db.add(org)
-    db.flush()
     codigos_vistos: set[str] = set()
     nombres_vistos: set[str] = set()
     validados = [
         _validar_nombre_codigo_conjunto(
             db,
-            organization_id=org.id,
+            organization_id=None,
             conjunto=nombre,
             codigo=codigo,
             codigos_vistos=codigos_vistos,
@@ -671,15 +832,33 @@ def crear_suscripciones_pendientes(
         )
         for nombre, codigo in conjuntos
     ]
+    usar_prueba = bool(permitir_prueba and cfg.prueba_habilitada)
+    if usar_prueba:
+        try:
+            pruebas_gratuitas.reservar_elegibilidad(
+                db,
+                email=correo,
+                username=usuario,
+                organizacion=nombre_org,
+                pais=pais_normalizado,
+            )
+        except ContactoInvalido as exc:
+            db.rollback()
+            raise SuscripcionInvalida("error.email_invalido") from exc
     password_hash = hash_password(clave)
+    ahora_prueba = utcnow() if usar_prueba else None
+    org = Organization(name=nombre_org)
+    db.add(org)
+    db.flush()
     creadas: list[Suscripcion] = []
-    for nombre, codigo_normalizado in validados:
+    for indice, (nombre, codigo_normalizado) in enumerate(validados):
+        es_prueba = usar_prueba and indice == 0
         nuevo_conjunto = Conjunto(
             organization_id=org.id,
             name=nombre,
             code=codigo_normalizado,
             pais=pais_normalizado,
-            active=False,
+            active=es_prueba,
         )
         db.add(nuevo_conjunto)
         db.flush()
@@ -691,7 +870,7 @@ def crear_suscripciones_pendientes(
             role="admin",
             conjunto_id=nuevo_conjunto.id,
             email=correo,
-            active=False,
+            active=es_prueba,
         )
         db.add(admin)
         db.flush()
@@ -705,6 +884,12 @@ def crear_suscripciones_pendientes(
             payer_email=correo,
             checkout_token=secrets.token_urlsafe(32),
         )
+        if es_prueba:
+            suscripcion.prueba = PruebaSuscripcion(
+                inicio_en=ahora_prueba,
+                fin_en=ahora_prueba + timedelta(days=int(cfg.prueba_dias)),
+                limite_usuarios=int(cfg.prueba_limite_usuarios),
+            )
         db.add(suscripcion)
         creadas.append(suscripcion)
     try:
@@ -718,9 +903,10 @@ def crear_suscripciones_pendientes(
         db.rollback()
         raise SuscripcionInvalida("suscripcion.error.datos_duplicados") from exc
     log.info(
-        "suscripciones_pendientes_creadas cantidad=%s org=%s codigos=%s",
+        "suscripciones_pendientes_creadas cantidad=%s org=%s prueba=%s codigos=%s",
         len(creadas),
         org.id,
+        usar_prueba,
         ",".join(codigo for _, codigo in validados),
     )
     return creadas
@@ -750,13 +936,20 @@ def suscripcion_por_token(db: Session, token: str) -> Suscripcion | None:
         return None
     return (
         db.query(Suscripcion)
-        .options(joinedload(Suscripcion.conjunto), joinedload(Suscripcion.admin))
+        .options(
+            joinedload(Suscripcion.conjunto),
+            joinedload(Suscripcion.admin),
+            joinedload(Suscripcion.prueba),
+        )
         .filter(Suscripcion.checkout_token == valor)
         .first()
     )
 
 
 def _base_pago(suscripcion: Suscripcion, ahora: datetime) -> datetime:
+    prueba = _prueba_de(suscripcion)
+    if _prueba_sin_cerrar(prueba):
+        return prueba.fin_en if prueba.fin_en > ahora else ahora
     if suscripcion.periodo_fin is not None and suscripcion.periodo_fin > ahora:
         return suscripcion.periodo_fin
     return ahora
@@ -793,6 +986,16 @@ def _monto_int(valor) -> int | None:
     return int(numero)
 
 
+def _motivo_no_reactivable(db: Session, suscripcion: Suscripcion) -> str | None:
+    """Motivo para no reactivar una prueba purgada o un Conjunto inexistente."""
+    prueba = _prueba_de(suscripcion)
+    if prueba is not None and prueba.purgada_en is not None:
+        return "prueba_purgada"
+    if db.get(Conjunto, suscripcion.conjunto_id) is None:
+        return "conjunto_no_encontrado"
+    return None
+
+
 def registrar_pago_aprobado(
     db: Session,
     suscripcion: Suscripcion,
@@ -814,6 +1017,19 @@ def registrar_pago_aprobado(
         db.query(PagoSuscripcion).filter(PagoSuscripcion.referencia == referencia).first()
     )
     if existente is not None:
+        return False
+    motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
+    if motivo_no_reactivable is not None:
+        suscripcion.ultimo_error = motivo_no_reactivable
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+        log.warning(
+            "suscripcion_pago_no_reactivable suscripcion=%s motivo=%s",
+            suscripcion.id,
+            motivo_no_reactivable,
+        )
         return False
     monto_cop = _monto_int(monto)
     # `precio_cop` es un snapshot del plan pactado al crear la suscripción;
@@ -861,6 +1077,8 @@ def registrar_pago_aprobado(
 
     ahora = pagado_en or utcnow()
     primera = suscripcion.periodo_fin is None
+    prueba = _prueba_de(suscripcion)
+    convirtiendo = _prueba_sin_cerrar(prueba)
     base = _base_pago(suscripcion, ahora)
     nuevo_fin = sumar_mes(base)
     pago = PagoSuscripcion(
@@ -877,13 +1095,25 @@ def registrar_pago_aprobado(
     try:
         with db.begin_nested():
             db.add(pago)
-            suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
-            suscripcion.periodo_fin = nuevo_fin
-            suscripcion.estado = ESTADO_ACTIVA
-            suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-            suscripcion.gracia_hasta = None
-            suscripcion.ultimo_error = None
-            _activar_cuenta_si_pendiente(db, suscripcion, primera)
+            if convirtiendo:
+                suscripcion.periodo_inicio = base
+                suscripcion.periodo_fin = nuevo_fin
+                suscripcion.estado = ESTADO_ACTIVA
+                suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
+                suscripcion.gracia_hasta = None
+                suscripcion.cancelar_al_final = False
+                suscripcion.cancelada_en = None
+                suscripcion.ultimo_error = None
+                prueba.convertida_en = ahora
+                _activar_cuenta_si_pendiente(db, suscripcion, True)
+            else:
+                suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
+                suscripcion.periodo_fin = nuevo_fin
+                suscripcion.estado = ESTADO_ACTIVA
+                suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
+                suscripcion.gracia_hasta = None
+                suscripcion.ultimo_error = None
+                _activar_cuenta_si_pendiente(db, suscripcion, primera)
             db.flush()
     except IntegrityError:
         # El savepoint de `begin_nested` ya revirtió el INSERT duplicado.
@@ -949,7 +1179,7 @@ def registrar_pago_rechazado(db: Session, suscripcion: Suscripcion, motivo: str)
     if suscripcion.ultimo_error != motivo:
         suscripcion.ultimo_error = motivo
         cambio = True
-    if suscripcion.periodo_fin is not None:
+    if suscripcion.periodo_fin is not None and not _prueba_en_curso(suscripcion):
         cfg = obtener_config(db, crear=True)
         fin_gracia = suscripcion.periodo_fin + timedelta(days=cfg.dias_gracia)
         if suscripcion.gracia_hasta is None or fin_gracia > suscripcion.gracia_hasta:
@@ -1039,6 +1269,10 @@ def sincronizar_preapproval(db: Session, suscripcion: Suscripcion, preapproval: 
     if estado_mp in ("authorized", "active"):
         # La autorización habilita el cobro; el periodo se otorga cuando llega
         # el pago aprobado, para no duplicar el primer mes.
+        return False
+    if estado_mp in ("cancelled", "paused") and _prueba_en_curso(suscripcion):
+        # Un checkout pendiente cancelado no convierte la prueba en cancelada
+        # ni le abre gracia: la ventana gratuita sigue mandando.
         return False
 
     cambio = False
@@ -1389,6 +1623,10 @@ def cancelar_en_mercado_pago(
     db: Session, suscripcion: Suscripcion
 ) -> Suscripcion:
     """Cancela la renovación automática; el acceso sigue hasta `periodo_fin`."""
+    if _prueba_en_curso(suscripcion):
+        # Una prueba no es un pago recurrente: cancelarla como si lo fuera
+        # cambiaría su estado efectivo y rompería la ventana gratuita.
+        raise SuscripcionInvalida("suscripcion.error.sin_pago_automatico")
     if not suscripcion.preapproval_id:
         raise SuscripcionInvalida("suscripcion.error.sin_pago_automatico")
     if suscripcion.cancelar_al_final or suscripcion.estado == ESTADO_CANCELADA:
@@ -1478,6 +1716,19 @@ def activar_manual(
         )
         if existente is not None:
             return existente
+    motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
+    if motivo_no_reactivable is not None:
+        suscripcion.ultimo_error = motivo_no_reactivable
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+        log.warning(
+            "suscripcion_manual_no_reactivable suscripcion=%s motivo=%s",
+            suscripcion.id,
+            motivo_no_reactivable,
+        )
+        raise SuscripcionInvalida("suscripcion.error.no_encontrada")
     monto_cop = _monto_int(monto)
     if monto_cop is None or monto_cop <= 0:
         monto_cop = int(suscripcion.precio_cop)
@@ -1489,6 +1740,8 @@ def activar_manual(
         )[:500]
     ahora = utcnow()
     primera = suscripcion.periodo_fin is None
+    prueba = _prueba_de(suscripcion)
+    convirtiendo = _prueba_sin_cerrar(prueba)
     base = _base_pago(suscripcion, ahora)
     nuevo_fin = sumar_mes(base)
     pago = PagoSuscripcion(
@@ -1504,15 +1757,27 @@ def activar_manual(
         detalle=detalle_pago,
     )
     db.add(pago)
-    suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
-    suscripcion.periodo_fin = nuevo_fin
-    suscripcion.estado = ESTADO_ACTIVA
-    suscripcion.proveedor = PROVEEDOR_MANUAL
-    suscripcion.gracia_hasta = None
-    suscripcion.cancelar_al_final = False
-    suscripcion.cancelada_en = None
-    suscripcion.ultimo_error = None
-    _activar_cuenta_si_pendiente(db, suscripcion, primera)
+    if convirtiendo:
+        suscripcion.periodo_inicio = base
+        suscripcion.periodo_fin = nuevo_fin
+        suscripcion.estado = ESTADO_ACTIVA
+        suscripcion.proveedor = PROVEEDOR_MANUAL
+        suscripcion.gracia_hasta = None
+        suscripcion.cancelar_al_final = False
+        suscripcion.cancelada_en = None
+        suscripcion.ultimo_error = None
+        prueba.convertida_en = ahora
+        _activar_cuenta_si_pendiente(db, suscripcion, True)
+    else:
+        suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
+        suscripcion.periodo_fin = nuevo_fin
+        suscripcion.estado = ESTADO_ACTIVA
+        suscripcion.proveedor = PROVEEDOR_MANUAL
+        suscripcion.gracia_hasta = None
+        suscripcion.cancelar_al_final = False
+        suscripcion.cancelada_en = None
+        suscripcion.ultimo_error = None
+        _activar_cuenta_si_pendiente(db, suscripcion, primera)
     solicitudes_pendientes = db.query(SolicitudPagoManual).filter(
         SolicitudPagoManual.suscripcion_id == suscripcion.id,
         SolicitudPagoManual.estado == "pendiente",
@@ -1559,6 +1824,34 @@ def limite_usuarios_conjunto(db: Session) -> int:
     return int(config_lectura(db).limite_usuarios)
 
 
+def limite_efectivo_conjunto(
+    db: Session,
+    conjunto: Conjunto | int | None,
+    *,
+    ahora: datetime | None = None,
+) -> int:
+    """Cupo efectivo: el snapshot de la prueba activa o el límite de config."""
+    cfg = config_lectura(db)
+    if conjunto is None:
+        return int(cfg.limite_usuarios)
+    if isinstance(conjunto, int):
+        conjunto = (
+            db.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+            .filter(Conjunto.id == conjunto)
+            .first()
+        )
+        if conjunto is None:
+            return int(cfg.limite_usuarios)
+    suscripcion = getattr(conjunto, "suscripcion", None)
+    prueba = _prueba_de(suscripcion)
+    if _prueba_sin_cerrar(prueba) and estado_efectivo(
+        suscripcion, ahora or utcnow()
+    ) == "prueba":
+        return int(prueba.limite_usuarios)
+    return int(cfg.limite_usuarios)
+
+
 def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
     return int(
         db.query(func.count(User.id)).filter(User.conjunto_id == conjunto_id).scalar() or 0
@@ -1586,9 +1879,16 @@ def verificar_cupo_usuarios(
     )
     if fila is None:
         raise SuscripcionInvalida("suscripcion.error.conjunto_no_encontrado")
-    limite_cfg = (
-        int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
-    )
+    if limite is not None:
+        limite_cfg = int(limite)
+    else:
+        conjunto = (
+            db.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+            .filter(Conjunto.id == conjunto_id)
+            .first()
+        )
+        limite_cfg = limite_efectivo_conjunto(db, conjunto)
     actuales = contar_usuarios_conjunto(db, conjunto_id)
     if actuales + cantidad > limite_cfg:
         raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)
