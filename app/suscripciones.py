@@ -357,7 +357,11 @@ def resumen_suscripcion(
         "cancelada_en": suscripcion.cancelada_en if suscripcion is not None else None,
         "preapproval_id": suscripcion.preapproval_id if suscripcion is not None else None,
         "pago_automatico": pago_automatico,
-        "puede_pagar": bool(suscripcion is not None and not pago_automatico),
+        "puede_pagar": bool(
+            suscripcion is not None
+            and not pago_automatico
+            and estado != "cancelada_al_final"
+        ),
         "puede_cancelar": bool(cobro_vigente),
         "pagos": _pagos_recientes(db, suscripcion),
         "solicitud_manual": pendiente,
@@ -908,6 +912,13 @@ def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str)
             suscripcion.preapproval_id = None
             db.commit()
         except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
+            # El preapproval sigue vivo en Mercado Pago: se conserva una marca
+            # para reintentar su cancelación desde el siguiente sync/estado.
+            suscripcion.ultimo_error = f"preapproval_anterior_activo:{preapproval_id}"[:200]
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
             log.warning(
                 "suscripcion_revertir_cancelar_fallo suscripcion=%s tipo=%s",
                 suscripcion.id,
@@ -1169,11 +1180,20 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     Se usa en la página pública de estado para no depender solo del webhook.
     Cada cobro se confirma individualmente dentro de `aplicar_cobro_autorizado`,
     por lo que un fallo posterior deja un lote parcial ya confirmado. El
-    cooldown es best-effort por proceso. Cualquier fallo de red se registra:
-    el webhook sigue siendo la vía principal.
+    cooldown es best-effort por proceso y también reintenta cancelar un
+    preapproval anterior que quedó marcado tras un fallo. Cualquier fallo de
+    red se registra: el webhook sigue siendo la vía principal.
     """
     if not suscripcion.preapproval_id or not mercadopago.configurado():
         return False
+    try:
+        _cancelar_preapproval_huerfano(db, suscripcion)
+    except mercadopago.MercadoPagoError as exc:
+        log.warning(
+            "suscripcion_cancelar_huerfano_pendiente suscripcion=%s tipo=%s",
+            suscripcion.id,
+            type(exc).__name__,
+        )
     ahora = time.monotonic()
     with _sync_lock:
         ultimo = _sync_ultimo.get(suscripcion.id)
@@ -1195,14 +1215,16 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
         )
         return False
     cambio = False
-    try:
-        for cobro in cobros:
+    for cobro in cobros:
+        try:
             if aplicar_cobro_autorizado(db, suscripcion, cobro):
                 cambio = True
-    except Exception:
-        with _sync_lock:
-            _sync_ultimo.pop(suscripcion.id, None)
-        raise
+        except Exception as exc:
+            log.warning(
+                "suscripcion_cobro_aplicar_fallo suscripcion=%s tipo=%s",
+                suscripcion.id,
+                type(exc).__name__,
+            )
     return cambio
 
 
@@ -1516,7 +1538,13 @@ def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
 def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
-    """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
+    """Valida el cupo por conjunto bloqueando su fila, no la configuración global.
+
+    En motores con ``FOR UPDATE`` el llamador debe insertar el usuario dentro de
+    la misma transacción para que el bloqueo cubra el alta concurrente; en
+    SQLite ``FOR UPDATE`` no bloquea y la serialización depende de la escritura
+    única de SQLite.
+    """
     cantidad = int(adicionales)
     if cantidad < 0:
         raise ValueError("adicionales no puede ser negativo")
@@ -1571,7 +1599,9 @@ def resolver_base_publica(request, db: Session) -> str:
     from app import integraciones
 
     reg = integraciones.obtener(db, crear=False)
-    url = integraciones.resolver_url_publica(reg, base_peticion=str(request.base_url))[0]
+    url, _origen = integraciones.resolver_url_publica(
+        reg, base_peticion=str(request.base_url)
+    )
     return url or str(request.base_url).rstrip("/")
 
 

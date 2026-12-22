@@ -96,6 +96,9 @@ def _pedir(
     parametros: dict[str, Any] | None = None,
     token: str | None = None,
 ) -> dict[str, Any]:
+    """Ejecuta una petición a la API de Mercado Pago; `ruta` debe iniciar con `/`."""
+    if not isinstance(ruta, str) or not ruta.startswith("/"):
+        raise ValueError("La ruta de Mercado Pago debe iniciar con /")
     credencial = token if token is not None else access_token()
     if not credencial:
         raise MercadoPagoNoConfigurado("Mercado Pago no está configurado")

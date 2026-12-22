@@ -62,6 +62,7 @@
     return valor;
   };
 
+  const RUTA_SUSCRIPCIONES_SOLICITUD = "/api/plataforma/suscripciones/solicitudes";
   let enviandoConfig = false;
   const formSuscripciones = document.getElementById("suscripciones-config-form");
   if (formSuscripciones) {
@@ -147,8 +148,11 @@
   };
 
   document.addEventListener("click", async evento => {
+    const panelSuscripciones = document.getElementById("suscripciones-config");
+    if (!panelSuscripciones) return;
     const origen = evento.target instanceof Element ? evento.target : null;
-    const boton = origen ? origen.closest("button[data-suscripcion-accion]") : null;
+    if (!origen || !panelSuscripciones.contains(origen)) return;
+    const boton = origen.closest("button[data-suscripcion-accion]");
     if (!boton || boton.disabled) return;
     const accion = boton.dataset.suscripcionAccion;
     const solicitudId = Number(boton.dataset.solicitudId);
@@ -157,8 +161,6 @@
       return;
     }
     if (accion !== "solicitud-descartar" && accion !== "solicitud-activar") return;
-    const panelSuscripciones =
-      document.getElementById("suscripciones-config") || document;
     const botones = Array.from(
       new Set([
         boton,
@@ -186,7 +188,7 @@
     try {
       if (accion === "solicitud-descartar") {
         const respuesta = await pedirSeguro(
-          `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
+          `${RUTA_SUSCRIPCIONES_SOLICITUD}/${solicitudId}/descartar`, "POST", {}
         );
         if (respuesta && respuesta.ok === true) {
           exito = true;
@@ -194,7 +196,7 @@
         }
         return;
       }
-      const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
+      const url = `${RUTA_SUSCRIPCIONES_SOLICITUD}/${solicitudId}/activar`;
       const respuesta = await pedirSeguro(
         url, "POST", {referencia: referencia || null}
       );

@@ -22,11 +22,14 @@ const raizEstado = document.querySelector("[data-suscripcion-estado]");
 if (raizEstado && raizEstado.dataset.estado === "pendiente") {
   const url = (raizEstado.dataset.estadoUrl || "").trim();
   if (url && mismaOrigen(url)) {
+    const listaTerminales = (raizEstado.dataset.estadosTerminales || "")
+      .split(",")
+      .map(estado => estado.trim())
+      .filter(Boolean);
     const estadosTerminales = new Set(
-      (raizEstado.dataset.estadosTerminales || "")
-        .split(",")
-        .map(estado => estado.trim())
-        .filter(Boolean)
+      listaTerminales.length
+        ? listaTerminales
+        : ["activa", "gracia", "vencida", "cancelada", "cancelada_al_final"]
     );
     const aviso = raizEstado.querySelector("[data-suscripcion-poll]");
     const textoOk = raizEstado.dataset.pollOk || "";
@@ -114,6 +117,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           recargando = true;
           detenido = true;
           cancelarProgramado();
+          programado = null;
           setTimeout(() => {
             if (navegando) {
               recargando = false;
@@ -146,13 +150,20 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         setTimeout(() => {
           if (!navegando) return;
           navegando = false;
-          if (recargando) return;
           if (recargarPendiente) {
             if (!document.hidden) {
               recargarPendiente = false;
+              recargando = false;
               location.reload();
             }
             return;
+          }
+          if (recargando) {
+            recargando = false;
+            if (!document.hidden) {
+              location.reload();
+              return;
+            }
           }
           detenido = false;
           if (programado === null) programar(0);

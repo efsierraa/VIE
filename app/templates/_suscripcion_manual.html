@@ -8,7 +8,7 @@
   <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
   <dl class="suscripcion-datos">
     <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual|default('') }}</code></dd></div>
-    <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop, idioma) }}</dd></div>
+    <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop|default(0), idioma) }}</dd></div>
     <div><dt>{{ t('suscripcion.manual_email') }}</dt>
       <dd>{% if enlace_manual %}<a href="{{ enlace_manual|e }}">{{ email_soporte|default('')|e }}</a>{% else %}{{ email_soporte|default('')|e }}{% endif %}</dd>
     </div>
