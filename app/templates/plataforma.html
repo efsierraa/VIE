@@ -638,7 +638,7 @@
           <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
           <td>{{ item.admin.username if item.admin else '—' }}</td>
           <td>
-            {% set estados_validos = ('exenta', 'pendiente', 'activa', 'cancelada_al_final', 'gracia', 'vencida', 'cancelada') %}
+            {% set estados_validos = estados_suscripcion %}
             {% set estado_clase = item.estado if item.estado in estados_validos else 'pendiente' %}
             {% set estado_texto = item.estado if item.estado in estados_validos else 'desconocido' %}
             <span class="chip chip-suscripcion-{{ estado_clase }}">{{ t('suscripcion.estado.' ~ estado_texto) }}</span>

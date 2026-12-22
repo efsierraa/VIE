@@ -9,7 +9,6 @@
 </section>
 {% else %}
 {# El checkout_token es un identificador público de seguimiento; la API devuelve solo estado mínimo. #}
-{% set estados_validos = ('exenta', 'pendiente', 'activa', 'gracia', 'vencida', 'cancelada', 'cancelada_al_final') %}
 {% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
 {% set estado_clase = estado_actual if estado_actual != 'desconocido' else 'pendiente' %}
 {% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
@@ -17,7 +16,8 @@
   class="card suscripcion-estado{% if resumen.acceso %} suscripcion-estado-ok{% endif %}"
   data-suscripcion-estado
   data-estado="{{ estado_actual }}"
-  data-estado-url="/api/suscripcion/estado/{{ token|e }}"
+  data-estado-url="/api/suscripcion/estado/{{ token|urlencode }}"
+  data-estados-terminales="{{ estados_terminales|join(',')|e }}"
   data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando')|e }}"
   data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"
   aria-labelledby="estado-suscripcion-titulo"
@@ -64,7 +64,7 @@
 
   {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
   <div class="suscripcion-acciones">
-    <form method="post" action="/suscribirse/reintentar/{{ token|e }}" data-suscripcion-form>
+    <form method="post" action="/suscribirse/reintentar/{{ token|urlencode }}" data-suscripcion-form>
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>
     </form>
   </div>

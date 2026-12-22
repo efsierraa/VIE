@@ -118,8 +118,9 @@ async def webhook_mercado_pago(request: Request):
     if not tipo or not data_id:
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise _http_error(400, "suscripcion.error.webhook_invalido")
-    verificar_limite(request, "webhook-mercadopago", 600, 600)
-    registrar_intento(request, "webhook-mercadopago")
+    clave_webhook = f"webhook-mercadopago:{data_id}"
+    verificar_limite(request, clave_webhook, 600, 600)
+    registrar_intento(request, clave_webhook)
 
     resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:
@@ -298,16 +299,16 @@ def activar_suscripcion_manual(
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
-        .filter(
-            SolicitudPagoManual.suscripcion_id == suscripcion.id,
-            SolicitudPagoManual.estado == "pendiente",
-        )
+        .filter(SolicitudPagoManual.suscripcion_id == suscripcion.id)
         .order_by(SolicitudPagoManual.id.desc())
         .with_for_update()
+        .populate_existing()
         .first()
     )
     if solicitud is None:
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
+    if solicitud.estado != "pendiente":
+        raise _http_error(400, "suscripcion.error.solicitud_atendida")
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,

@@ -9,18 +9,17 @@ const PRIMER_INTENTO_MS = 1000;
 const DEMORA_RECARGA_MS = 800;
 const FETCH_TIMEOUT_MS = 10000;
 const FALLOS_PERMITIDOS = 3;
-const ESTADOS_TERMINALES = new Set([
-  "activa",
-  "gracia",
-  "vencida",
-  "cancelada",
-  "cancelada_al_final"
-]);
 
 const raizEstado = document.querySelector("[data-suscripcion-estado]");
 if (raizEstado && raizEstado.dataset.estado === "pendiente") {
   const url = (raizEstado.dataset.estadoUrl || "").trim();
   if (url) {
+    const estadosTerminales = new Set(
+      (raizEstado.dataset.estadosTerminales || "")
+        .split(",")
+        .map(estado => estado.trim())
+        .filter(Boolean)
+    );
     const aviso = raizEstado.querySelector("[data-suscripcion-poll]");
     const textoOk = raizEstado.dataset.pollOk || "";
     const textoError = raizEstado.dataset.pollError || "";
@@ -30,6 +29,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     let detenido = false;
     let navegando = false;
     let recargando = false;
+    let enCurso = false;
 
     const mostrarAviso = texto => {
       if (!aviso || !texto) return;
@@ -64,11 +64,12 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
 
     const revisar = async () => {
       programado = null;
-      if (detenido || document.hidden) return;
+      if (detenido || document.hidden || enCurso) return;
       if (intentos >= MAX_INTENTOS) {
         detener(textoError);
         return;
       }
+      enCurso = true;
       intentos += 1;
       const controlador =
         typeof AbortController === "function" ? new AbortController() : null;
@@ -87,7 +88,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         fallos = 0;
         const cambio = Boolean(
           datos && typeof datos.estado === "string" &&
-          ESTADOS_TERMINALES.has(datos.estado)
+          estadosTerminales.has(datos.estado)
         );
         if (!cambio) mostrarAviso(textoOk);
         if (cambio) {
@@ -115,6 +116,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         }
       } finally {
         clearTimeout(temporizador);
+        enCurso = false;
       }
       programar(INTERVALO_MS);
     };

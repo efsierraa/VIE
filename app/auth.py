@@ -208,7 +208,9 @@ def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> boo
     if permitir_vencida or user.role == ROLE_SUPERADMIN:
         return False
     conjunto = getattr(user, "conjunto", None)
-    return conjunto is None or not acceso_permitido(conjunto)
+    if conjunto is None:
+        return False
+    return not acceso_permitido(conjunto)
 
 
 def require_api(*roles, permitir_vencida: bool = False):

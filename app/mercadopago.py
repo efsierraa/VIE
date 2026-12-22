@@ -12,7 +12,6 @@ import hashlib
 import hmac
 import logging
 import os
-import re
 import threading
 import time
 from typing import Any
@@ -247,9 +246,7 @@ def validar_firma_webhook(
         return False
     data_limpio = (data_id or "").strip()
     request_id = (x_request_id or "").strip()
-    if not data_limpio or not request_id:
-        return False
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", data_limpio):
+    if not data_limpio or len(data_limpio) > 160 or not request_id:
         return False
     firma = _firmas_de(x_signature or "")
     ts = firma.get("ts", "")

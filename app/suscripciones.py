@@ -70,6 +70,18 @@ ESTADOS_CON_ACCESO = frozenset({"exenta", "activa", "gracia", "cancelada_al_fina
 ESTADOS_CON_ACCESO_PAGADO = frozenset({"activa", "cancelada_al_final"})
 ESTADOS_CON_COBRO_AUTOMATICO = frozenset({"activa", "gracia"})
 ESTADOS_QUE_PERMITEN_PAGO = frozenset({"pendiente", "vencida", "gracia", "cancelada"})
+ESTADOS_VISIBLES = (
+    "exenta",
+    "pendiente",
+    "activa",
+    "gracia",
+    "vencida",
+    "cancelada",
+    "cancelada_al_final",
+)
+ESTADOS_TERMINALES_SONDEO = frozenset(
+    {"activa", "gracia", "vencida", "cancelada", "cancelada_al_final"}
+)
 _TOKEN_PUBLICO_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
 SYNC_COOLDOWN_SEGUNDOS = 10
 _sync_lock = threading.Lock()
@@ -363,6 +375,7 @@ def crear_suscripcion_pendiente(
 
     cfg = obtener_config(db, crear=True, commit=commit)
 
+    nombre_org = None
     if org_existente is None:
         nombre_org = _texto_obligatorio(
             organizacion, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.org_invalida"
@@ -374,9 +387,7 @@ def crear_suscripcion_pendiente(
         )
         if repetida is not None:
             raise SuscripcionInvalida("suscripcion.error.org_existente")
-        org = Organization(name=nombre_org)
-        db.add(org)
-        db.flush()
+        org = None
     else:
         org = org_existente
 
@@ -395,7 +406,8 @@ def crear_suscripcion_pendiente(
     if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
         raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
     if (
-        db.query(Conjunto)
+        org is not None
+        and db.query(Conjunto)
         .filter(
             Conjunto.organization_id == org.id,
             func.lower(Conjunto.name) == nombre_conjunto.lower(),
@@ -421,6 +433,11 @@ def crear_suscripcion_pendiente(
     if not correo:
         raise SuscripcionInvalida("error.email_invalido")
     clave = _validar_password(password)
+
+    if org is None:
+        org = Organization(name=nombre_org)
+        db.add(org)
+        db.flush()
 
     nuevo_conjunto = Conjunto(
         organization_id=org.id,
@@ -1083,7 +1100,7 @@ def descartar_solicitud_manual(db: Session, solicitud: SolicitudPagoManual, *, a
 
 
 def limite_usuarios_conjunto(db: Session) -> int:
-    return int(obtener_config(db, crear=True).limite_usuarios)
+    return int(config_lectura(db).limite_usuarios)
 
 
 def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
@@ -1095,19 +1112,22 @@ def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
 def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
-    """Valida el límite de cuentas del conjunto con bloqueo de la configuración."""
-    config = (
-        db.query(SuscripcionConfig)
-        .filter(SuscripcionConfig.id == ID_CONFIG)
-        .with_for_update()
-        .first()
-    )
-    limite_cfg = limite if limite is not None else (
-        int(config.limite_usuarios) if config is not None else limite_usuarios_conjunto(db)
-    )
+    """Valida el cupo bloqueando el conjunto, no la configuración global."""
+    config = config_lectura(db)
+    limite_cfg = limite if limite is not None else int(config.limite_usuarios)
+    db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()
     actuales = contar_usuarios_conjunto(db, conjunto_id)
     if actuales + max(1, int(adicionales)) > limite_cfg:
         raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)
+
+
+def enlace_correo_contacto(email: str | None) -> str:
+    """mailto seguro a partir del correo de ventas configurado."""
+    try:
+        destino = normalizar_email(email) or EMAIL_VENTAS_DEFECTO
+    except ContactoInvalido:
+        destino = EMAIL_VENTAS_DEFECTO
+    return f"mailto:{quote(destino, safe='@.+-_')}"
 
 
 def enlace_correo_manual(
@@ -1115,10 +1135,6 @@ def enlace_correo_manual(
 ) -> str:
     """mailto con la referencia de la suscripción, listo para abrir desde la UI."""
     cfg = config_lectura(db)
-    try:
-        destino = normalizar_email(cfg.email_ventas) or EMAIL_VENTAS_DEFECTO
-    except ContactoInvalido:
-        destino = EMAIL_VENTAS_DEFECTO
     asunto = i18n.traducir(
         idioma, "suscripcion.correo.asunto", referencia=suscripcion.id
     )
@@ -1126,7 +1142,7 @@ def enlace_correo_manual(
         idioma, "suscripcion.correo.cuerpo", referencia=suscripcion.id
     )
     return (
-        f"mailto:{quote(destino, safe='@.+-_')}?"
+        f"{enlace_correo_contacto(cfg.email_ventas)}?"
         f"{urlencode({'subject': asunto, 'body': cuerpo})}"
     )
 

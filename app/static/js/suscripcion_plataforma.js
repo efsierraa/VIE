@@ -142,12 +142,12 @@
       return;
     }
     if (accion !== "solicitud-descartar" && accion !== "solicitud-activar") return;
-    const selectorId =
-      typeof CSS !== "undefined" && typeof CSS.escape === "function"
-        ? CSS.escape(String(solicitudId))
-        : String(solicitudId);
+    const panelSuscripciones =
+      document.getElementById("suscripciones-config") || document;
     const botones = Array.from(
-      document.querySelectorAll(`button[data-solicitud-id="${selectorId}"]`)
+      panelSuscripciones.querySelectorAll(
+        `button[data-solicitud-id="${String(solicitudId)}"]`
+      )
     );
     if (botones.some(elemento => elemento.disabled)) return;
     let referencia = null;
@@ -155,7 +155,7 @@
       if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
     } else {
       referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
-      if (referencia === null) return;
+      if (typeof referencia !== "string") return;
       if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
     }
     botones.forEach(elemento => { elemento.disabled = true; });

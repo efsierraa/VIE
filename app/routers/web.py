@@ -1246,7 +1246,21 @@ def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
             raise HTTPException(403, "suscripcion.error.origen_invalido")
         return
     host = (request.url.hostname or "").lower()
-    if not host or _host_web(origen) != host:
+    origen_partes = urlsplit(origen if "://" in origen else f"//{origen}")
+    origen_esquema = (origen_partes.scheme or request.url.scheme).lower()
+    try:
+        origen_puerto = origen_partes.port or (
+            443 if origen_esquema == "https" else 80
+        )
+    except ValueError as exc:
+        raise HTTPException(403, "suscripcion.error.origen_invalido") from exc
+    puerto = request.url.port or (443 if request.url.scheme == "https" else 80)
+    if (
+        not host
+        or (origen_partes.hostname or "").lower() != host
+        or origen_esquema != request.url.scheme.lower()
+        or origen_puerto != puerto
+    ):
         raise HTTPException(403, "suscripcion.error.origen_invalido")
 
 
@@ -1268,7 +1282,9 @@ def _render_suscribirse(
             "config": config,
             "formulario": formulario,
             "error": error,
-            "enlace_manual": f"mailto:{config.email_ventas}",
+            "enlace_manual": suscripciones.enlace_correo_contacto(
+                config.email_ventas
+            ),
         },
         status_code=status_code,
     )
@@ -1473,6 +1489,8 @@ def _render_estado_suscripcion(
             ),
             "email_ventas": resumen["email_ventas"],
             "referencia_manual": f"VIE-{suscripcion.id}",
+            "estados_validos": suscripciones.ESTADOS_VISIBLES,
+            "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
             "mostrar_detalle": mostrar_detalle,
@@ -1607,7 +1625,7 @@ def suscripcion_page(
     enlace_manual = (
         suscripciones.enlace_correo_manual(db, suscripcion, idioma=i18n.idioma_contexto())
         if suscripcion is not None
-        else f"mailto:{config.email_ventas}"
+        else suscripciones.enlace_correo_contacto(config.email_ventas)
     )
     return templates.TemplateResponse(
         request,
@@ -1621,6 +1639,7 @@ def suscripcion_page(
             "error": _mensaje_de_tabla(ERRORES_SUSCRIPCION, error),
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
+            "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "enlace_manual": enlace_manual,
             "email_ventas": resumen["email_ventas"],
             "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
@@ -1950,6 +1969,7 @@ def plataforma_page(
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
             "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
+            "estados_suscripcion": suscripciones.ESTADOS_VISIBLES,
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
