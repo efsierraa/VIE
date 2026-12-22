@@ -452,7 +452,9 @@ JSON/CSV com um token de somente leitura revogável. As fórmulas, endpoints e o
 
 Desde #282 a administração de cada conjunto pode salvar sua própria chave de API em
 `/admin/asistente`, com entrada pelo cartão **Assistente de suporte** de `/admin` e pelo
-menu de administração. Com chave própria legível, as perguntas do conjunto usam essa
+menu de administração. O campo da chave tem um olho dentro do campo, à direita, para
+mostrar ou ocultar o que se digita no celular e no computador. Com chave própria legível,
+as perguntas do conjunto usam essa
 chave, seu orçamento mensal em tokens e USD, preços por modelo com herança dos globais,
 allowance dinâmica, delays/limite e orçamento rígido; o centro de custos mostra apenas o
 uso desse conjunto (resumo, série, usuários, eventos, exportação JSON/CSV e token

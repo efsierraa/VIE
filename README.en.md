@@ -164,8 +164,10 @@ with a revocable read-only token. The formulas, endpoints, and `curl` example ar
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
 
 Since #282 each building's administration can save its own API key at `/admin/asistente`,
-reachable from the **Support assistant** card on `/admin` and the administration menu. With
-a readable own key, the building's questions use that key, its monthly token and USD
+reachable from the **Support assistant** card on `/admin` and the administration menu. The
+key field has an eye inside the field on the right to show or hide what is typed on mobile
+and desktop. With a readable own key, the building's questions use that key, its monthly
+token and USD
 budget, per-model prices with global fallback, dynamic allowance, delays/threshold, and
 hard budget; its cost center shows only that building's usage (summary, series, users,
 events, JSON/CSV export, and revocable token). Without an own key it inherits the platform.
