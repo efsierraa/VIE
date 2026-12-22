@@ -1058,10 +1058,10 @@ class PruebaElegibilidad(Base):
     """Registro antiabuso de la prueba gratuita (#308), solo con hashes.
 
     Nunca guarda correo, usuario ni organización en claro: las columnas son
-    HMAC-SHA-256 con campos dedicados de `pii.hmac_campo`. Rotar la clave HMAC
-    (`VIE_PII_KEY`) invalida la detección de elegibilidad de pruebas ya usadas;
-    `VIE_PII_KEY` no se re-hashea automáticamente porque el correo original no
-    se conserva aquí. El índice único de `email_hash` bloquea en la base el
+    HMAC-SHA-256 con `VIE_PRUEBA_HMAC_KEY` si está definida o con la clave HMAC
+    de PII (`VIE_PII_KEY`/`VIE_SECRET`) como respaldo. Rotar la clave invalida
+    la detección de elegibilidad de pruebas ya usadas; no se re-hashea
+    automáticamente porque el correo original no se conserva aquí. El índice único de `email_hash` bloquea en la base el
     segundo alta con el mismo correo canónico; `username_hash` y
     `organizacion_hash` son señales, sin unicidad global.
     """

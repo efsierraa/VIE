@@ -737,7 +737,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales de un conjunto en prueba | `25` |
 | `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app | `5` |
-| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC dedicada para los hashes de elegibilidad de la prueba; si falta, el backend deriva o usa la clave de servidor (comportamiento final pendiente de confirmar con backend) | vacío |
+| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC opcional dedicada a los hashes de elegibilidad de la prueba; si falta, se usa la clave HMAC de PII (`VIE_PII_KEY` o `VIE_SECRET`); rotarla impide detectar reuso de pruebas ya usadas | vacío |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Firma secreta de Webhooks para pruebas; valida `x-signature` | vacío |

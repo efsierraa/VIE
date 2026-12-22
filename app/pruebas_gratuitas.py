@@ -8,16 +8,21 @@ solo ``prueba_elegibilidad`` con hashes HMAC y ``purgada_en``.
 
 Elegibilidad
 ------------
-``reservar_elegibilidad`` guarda únicamente hashes HMAC-SHA-256 con campos
-dedicados de ``pii.hmac_campo``. Rotar la clave HMAC (``VIE_PII_KEY``) invalida
-la detección de elegibilidad de pruebas ya usadas: los hashes guardados dejan
-de coincidir con el correo nuevo y ``VIE_PII_KEY`` no se re-hashea
-automáticamente porque el correo original no se conserva en esta tabla.
+``reservar_elegibilidad`` guarda únicamente hashes HMAC-SHA-256. Si existe
+``VIE_PRUEBA_HMAC_KEY``, la clave se deriva de ella con separación de dominio;
+si no, se usa ``pii.hmac_campo`` (clave de ``VIE_PII_KEY`` o derivada de
+``VIE_SECRET``). Rotar la clave invalida la detección de elegibilidad de
+pruebas ya usadas: los hashes guardados dejan de coincidir con el correo
+nuevo y no se re-hashean automáticamente porque el correo original no se
+conserva en esta tabla.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
+import os
 from datetime import datetime
 
 from sqlalchemy import or_
@@ -121,9 +126,31 @@ def canonicalizar_email_elegibilidad(email: str | None) -> str:
     return f"{local}@{dominio}"
 
 
+def _hmac_elegibilidad(campo: str, valor: str | None) -> str | None:
+    """HMAC-SHA-256 con la clave dedicada ``VIE_PRUEBA_HMAC_KEY`` si existe.
+
+    Sin la variable dedicada usa ``pii.hmac_campo`` (la clave HMAC de PII
+    derivada de ``VIE_PII_KEY`` o ``VIE_SECRET``). En ambos casos normaliza
+    con la misma función y separa el campo en el mensaje. Cambiar la clave
+    cambia todos los hashes: la detección de reuso no puede re-hashear los
+    correos viejos porque no se guardan en claro.
+    """
+    if valor is None:
+        return None
+    normalizado = pii.normalizar_para_hmac(campo, valor)
+    if normalizado is None:
+        return None
+    dedicada = (os.environ.get("VIE_PRUEBA_HMAC_KEY") or "").strip()
+    if not dedicada:
+        return pii.hmac_campo(campo, valor)
+    clave = hashlib.sha256(f"vie-prueba-hmac-v1:{dedicada}".encode("utf-8")).digest()
+    mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
+    return hmac.new(clave, mensaje, hashlib.sha256).hexdigest()
+
+
 def hash_email_elegibilidad(correo_canonico: str) -> str:
     """HMAC del correo canónico con el campo dedicado de elegibilidad."""
-    digest = pii.hmac_campo("prueba_elegibilidad_email", correo_canonico)
+    digest = _hmac_elegibilidad("prueba_elegibilidad_email", correo_canonico)
     if not digest:
         raise ValueError("No se pudo calcular el hash del correo de elegibilidad")
     return digest
@@ -133,7 +160,7 @@ def hash_senal_elegibilidad(campo: str, valor: str | None) -> str | None:
     """HMAC de una señal (usuario u organización), sin unicidad global."""
     if not valor:
         return None
-    return pii.hmac_campo(f"prueba_elegibilidad_{campo}", valor)
+    return _hmac_elegibilidad(f"prueba_elegibilidad_{campo}", valor)
 
 
 def reservar_elegibilidad(

@@ -702,7 +702,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_DIAS` | Durée initiale de l’essai gratuit en jours | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Quota initial de comptes au total pour un immeuble en essai | `25` |
 | `VIE_PRUEBA_DIAS_AVISO` | Jours avant `fin_en` pour afficher l’avis d’expiration dans l’application | `5` |
-| `VIE_PRUEBA_HMAC_KEY` | Clé HMAC dédiée aux hachages d’éligibilité de l’essai ; si elle manque, le backend la dérive de la clé serveur ou l’utilise (comportement final à confirmer avec le backend) | vide |
+| `VIE_PRUEBA_HMAC_KEY` | Clé HMAC facultative dédiée aux hachages d’éligibilité de l’essai ; si elle manque, la clé HMAC de PII (`VIE_PII_KEY` ou `VIE_SECRET`) est utilisée ; la faire tourner empêche de détecter la réutilisation d’essais déjà effectués | vide |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Signature secrète Webhooks pour les tests ; valide `x-signature` | vide |

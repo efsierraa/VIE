@@ -62,6 +62,9 @@
     </div>
   </form>
 
+  {% if prueba_aviso is defined and prueba_aviso %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.prueba_exportar_aviso') }}</p>
+  {% else %}
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">
     <h2>{{ t('historial.exportar') }}</h2>
     <p class="hint">{{ t('historial.exportar_ayuda') }}</p>
@@ -73,6 +76,7 @@
     <label>{{ t('historial.hasta') }} <input type="date" name="hasta"></label>
     <button type="submit">{{ t('historial.exportar_btn') }}</button>
   </form>
+  {% endif %}
 </section>
 
 {% if ver_ingresos %}

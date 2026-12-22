@@ -55,7 +55,8 @@ La prueba gratuita está **apagada por defecto** (`VIE_PRUEBA_HABILITADA=0`). Se
 activa en `/plataforma → Suscripciones`; la configuración inicial sale de
 `VIE_PRUEBA_DIAS` (30), `VIE_PRUEBA_LIMITE_USUARIOS` (25),
 `VIE_PRUEBA_DIAS_AVISO` (5) y `VIE_PRUEBA_HMAC_KEY`. Los tres primeros valores
-se editan también en ese panel.
+se editan también en ese panel; la clave HMAC se lee del entorno y es
+opcional (sin ella se usa la clave HMAC de PII).
 
 ```mermaid
 stateDiagram-v2
@@ -212,7 +213,7 @@ stateDiagram-v2
 | `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días. | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales por Conjunto en prueba. | `25` |
 | `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app. | `5` |
-| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC dedicada para los hashes de elegibilidad de la prueba. Si no se define, el backend deriva o usa la clave de servidor; el comportamiento exacto está pendiente de confirmar con backend en la rama base. | vacío |
+| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC opcional dedicada a los hashes de elegibilidad de la prueba. Con la variable, el backend deriva de ella la clave HMAC-SHA-256 con separación de dominio; si no se define, usa la clave HMAC de PII (`VIE_PII_KEY` o la derivada de `VIE_SECRET`). Cambiar o rotar esta clave (o la de PII cuando no hay clave dedicada) impide detectar el reuso de las pruebas ya registradas, porque no se guarda el correo en claro. | vacío |
 
 La app elige el par `_TEST` o `_PROD` según `en_produccion(env)`
 (`RAILWAY_ENVIRONMENT_NAME=production` o `VIE_ENV=production`); en local usa

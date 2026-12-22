@@ -360,7 +360,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_DIAS` | Initial trial length in days | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Initial total account quota for a community on trial | `25` |
 | `VIE_PRUEBA_DIAS_AVISO` | Days before `fin_en` to show the expiry notice in the app | `5` |
-| `VIE_PRUEBA_HMAC_KEY` | Dedicated HMAC key for trial eligibility hashes; if missing, the backend derives or uses the server key (final behavior pending confirmation with backend) | empty |
+| `VIE_PRUEBA_HMAC_KEY` | Optional dedicated HMAC key for trial eligibility hashes; if missing, the PII HMAC key (`VIE_PII_KEY` or `VIE_SECRET`) is used; rotating it breaks reuse detection for existing trials | empty |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Test Webhooks secret signature; validates `x-signature` | empty |

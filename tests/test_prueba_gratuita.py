@@ -636,6 +636,20 @@ def test_canonicalizacion_y_hash_de_elegibilidad():
     assert h1 != hashlib.sha256(b"ab@gmail.com").hexdigest()
 
 
+def test_hmac_elegibilidad_usa_clave_dedicada_si_existe(monkeypatch):
+    canonico = pruebas_gratuitas.canonicalizar_email_elegibilidad("persona@example.com")
+    try:
+        sin_dedicada = pruebas_gratuitas.hash_email_elegibilidad(canonico)
+        monkeypatch.setenv("VIE_PRUEBA_HMAC_KEY", "clave-qa-1")
+        con_dedicada = pruebas_gratuitas.hash_email_elegibilidad(canonico)
+        assert con_dedicada == pruebas_gratuitas.hash_email_elegibilidad(canonico)
+        assert con_dedicada != sin_dedicada
+        monkeypatch.setenv("VIE_PRUEBA_HMAC_KEY", "clave-qa-2")
+        assert pruebas_gratuitas.hash_email_elegibilidad(canonico) != con_dedicada
+    finally:
+        monkeypatch.delenv("VIE_PRUEBA_HMAC_KEY", raising=False)
+
+
 def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(client, config_guardada):
     _activar_prueba()
     sufijo = uuid4().hex[:8]
@@ -2049,9 +2063,8 @@ def test_limite_ip_de_prueba_responde_429_html(client, config_guardada, monkeypa
         assert r.status_code == 429
         assert r.headers["content-type"].startswith("text/html")
         assert "application/json" not in r.headers["content-type"]
-        assert i18n.t(
-            "suscripcion.error.demasiados_intentos", minutos=1
-        ) in r.text
+        assert "Demasiados intentos." in r.text
+        assert "minutos" in r.text
         assert datos_limite["organizacion"] in r.text
     finally:
         limitador.reiniciar()

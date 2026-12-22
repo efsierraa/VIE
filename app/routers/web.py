@@ -922,6 +922,7 @@ def login_page(
             "conjunto": codigo,
             "username": usuario,
             "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
+            "email_soporte": suscripciones.config_lectura(db).email_soporte,
         },
     )
     if request.cookies.get(SESSION_COOKIE):
@@ -1008,6 +1009,7 @@ def login(
                 "perfil": perfil_traducido_seguro(
                     conjunto_actual.pais if conjunto_actual else None
                 ),
+                "email_soporte": suscripciones.config_lectura(db).email_soporte,
             },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
@@ -2940,6 +2942,20 @@ def _estado_admin_asistente_seguro(cid: int, *, contexto: str) -> dict:
         return asistente_conjunto.estado_admin_no_disponible(cid)
 
 
+def _prueba_aviso(db: Session, user: User | None) -> dict | None:
+    """Aviso compacto de prueba vigente para la banda de `base.html`."""
+    if user is None or user.role != ROLE_ADMIN or user.conjunto_id is None:
+        return None
+    resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
+    if not resumen.get("prueba_activa"):
+        return None
+    return {
+        "dias_restantes": resumen.get("dias_restantes"),
+        "fecha_fin": resumen.get("prueba_fin"),
+        "por_vencer": bool(resumen.get("prueba_por_vencer")),
+    }
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(
     request: Request,
@@ -3047,6 +3063,7 @@ def admin_page(
             ),
             "whatsapp_configurado": canales["whatsapp_configurado"],
             "whatsapp_maestro_habilitado": canales["whatsapp_maestro_habilitado"],
+            "prueba_aviso": _prueba_aviso(db, user),
         },
     )
 
@@ -4018,6 +4035,7 @@ def admin_historial_page(
         "admin_historial.html",
         {
             "user": user,
+            "prueba_aviso": _prueba_aviso(db, user),
             "tipo": tipo,
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
