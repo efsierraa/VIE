@@ -28,11 +28,12 @@ from sqlalchemy.exc import (
 )
 
 from app import i18n, integraciones, limitador, pii, recordatorios
+from app.auth import SuscripcionVencida
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
-from app.models import ROLE_SUPERADMIN, User
+from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
 from app.paises import PAIS_DEFECTO
-from app.routers import api, web
+from app.routers import api, suscripciones_api, web
 from app.tenancy import validar_codigo
 from app.utils import utcnow
 
@@ -2478,6 +2479,8 @@ app.add_middleware(limitador.LimiteSolicitudMiddleware)
 app.mount("/static", EstaticosConCache(directory="app/static"), name="static")
 app.include_router(web.router)
 app.include_router(api.router)
+app.include_router(suscripciones_api.router)
+app.include_router(suscripciones_api.api_router)
 
 
 _PATRON_DESTINO_LOCAL = re.compile(r"^/(?!/)[A-Za-z0-9/._~!$&'()*+,;=:@?%#\[\]-]*$")
@@ -2640,6 +2643,19 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 @app.exception_handler(web.LoginRequired)
 def login_required_handler(request: Request, exc: web.LoginRequired):
     return RedirectResponse("/login", status_code=303)
+
+
+@app.exception_handler(SuscripcionVencida)
+def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
+    """Suscripción vencida: administración va a pagar; el resto ve el aviso."""
+    if exc.user.role == ROLE_ADMIN:
+        return RedirectResponse("/suscripcion", status_code=303)
+    return web.templates.TemplateResponse(
+        request,
+        "suscripcion_vencida.html",
+        {"user": exc.user, "tabs": []},
+        status_code=402,
+    )
 
 
 @app.exception_handler(web.PageForbidden)

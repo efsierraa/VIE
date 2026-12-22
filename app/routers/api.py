@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios, suscripciones
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -1513,6 +1513,10 @@ async def create_user(
     # La validación de contacto y documento usa el país del conjunto destino,
     # la misma convención que crear_admin en plataforma.
     pais = _pais_de_conjunto_id(db, conjunto_id)
+    try:
+        suscripciones.verificar_cupo_usuarios(db, conjunto_id)
+    except suscripciones.SuscripcionInvalida as exc:
+        raise HTTPException(400, i18n.t(exc.clave, **exc.parametros)) from exc
     celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
     try:
         user = _crear_usuario(
@@ -1763,6 +1767,9 @@ async def import_users_csv(
     con_email = len(encabezado) == 9
     conjunto_id = exigir_conjunto(admin)
     pais = _pais_de_conjunto_id(db, conjunto_id)
+    limite_cuentas = suscripciones.limite_usuarios_conjunto(db)
+    actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
+    disponibles = max(0, limite_cuentas - actuales)
 
     creados, errores = 0, []
     for num, fila in enumerate(filas[1:], start=2):
@@ -1774,6 +1781,12 @@ async def import_users_csv(
         nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
         celular = fila[7].strip() if con_celular and len(fila) > 7 else None
         email = fila[8].strip() if con_email and len(fila) > 8 else None
+        if creados >= disponibles:
+            errores.append(
+                f"línea {num}: "
+                + i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas)
+            )
+            continue
         try:
             _crear_usuario(
                 db,
@@ -4548,6 +4561,10 @@ async def crear_admin(
         raise HTTPException(
             400, i18n.t("error.api.username_duplicado", username=username)
         )
+    try:
+        suscripciones.verificar_cupo_usuarios(db, conjunto.id)
+    except suscripciones.SuscripcionInvalida as exc:
+        raise HTTPException(400, i18n.t(exc.clave, **exc.parametros)) from exc
     user = User(
         username=username,
         # Nadie conoce esta clave: el invitado define la suya con el enlace.

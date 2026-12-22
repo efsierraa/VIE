@@ -53,6 +53,14 @@ for _variable in (
     "VIE_WIKI_USER",
     "VIE_WIKI_CACHE_DIR",
     "VIE_WIKI_BRANCH",
+    "VIE_MERCADOPAGO_ACCESS_TOKEN",
+    "VIE_MERCADOPAGO_PUBLIC_KEY",
+    "VIE_MERCADOPAGO_WEBHOOK_SECRET",
+    "VIE_MERCADOPAGO_API_BASE",
+    "VIE_SUSCRIPCION_PRECIO_COP",
+    "VIE_SUSCRIPCION_LIMITE_USUARIOS",
+    "VIE_SUSCRIPCION_DIAS_GRACIA",
+    "VIE_VENTAS_EMAIL",
 ):
     os.environ[_variable] = ""
 # La suite usa la wiki versionada y permite remotos locales solo en pruebas.

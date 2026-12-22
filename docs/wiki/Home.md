@@ -23,6 +23,7 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 | **Paquetes** | Recepción con foto, aviso al residente, entrega segura por QR, disputas, autoconfirmación e importación CSV de paquetes recibidos durante una caída. | [Paquetes](paquetes) |
 | **Piscina** | Entradas y salidas de adultos, niños e invitados, con acompañante obligatorio. | [Piscina](piscina) |
 | **Cuentas e invitaciones** | Alta de cuentas, invitaciones de 72 horas, contraseñas, 2FA y permisos por rol. | [Cuentas](cuentas) |
+| **Suscripciones** | Compra, activación, renovación, gracia y pago manual del servicio alojado; el código sigue siendo MIT y autoalojable. | [Administración](administracion) |
 | **Soporte** | Reportes con capturas o video que se publican como issues de GitHub. | [Soporte](soporte) |
 | **Asistente de soporte** | Preguntas de uso respondidas solo con la wiki, con voz, fotos opcionales, referencias, límite diario, clave del proveedor configurable en plataforma y borrador para Soporte. | [Asistente de soporte](asistente-de-soporte) |
 | **Documentos de identidad** | Tipos por país: Colombia por código o foto; México, Estados Unidos, Canadá y Brasil con número manual y foto de soporte (incluido `PID` en Canadá). | [Documentos de identidad](documentos-de-identidad) |

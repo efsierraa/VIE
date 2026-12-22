@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
+{% block content %}
+<h1>{{ t('suscripcion.titulo') }}</h1>
+<p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
+
+{% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
+{% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+
+{% if resumen.exenta %}
+<section class="card" id="suscripcion-exenta">
+  <h2>{{ t('suscripcion.exenta_titulo') }}</h2>
+  <p>{{ t('suscripcion.exenta_texto')|html_catalogo }}</p>
+  <div class="suscripcion-oss">
+    <p><strong>{{ t('suscripcion.oss_titulo') }}</strong> {{ t('suscripcion.oss_texto')|html_catalogo }}</p>
+  </div>
+</section>
+{% else %}
+{% set s = resumen.suscripcion %}
+<section class="card suscripcion-panel" aria-labelledby="suscripcion-estado-titulo">
+  <div class="suscripcion-panel-cabecera">
+    <div>
+      <p class="landing-eyebrow">{{ t('suscripcion.plan_titulo') }}</p>
+      <h2 id="suscripcion-estado-titulo">{{ formatear_cop(resumen.precio_cop) }} <span>/ {{ t('suscripcion.mes') }}</span></h2>
+    </div>
+    <span class="chip chip-suscripcion-{{ resumen.estado }}">{{ t('suscripcion.estado.' ~ resumen.estado) }}</span>
+  </div>
+
+  <dl class="suscripcion-datos">
+    <div><dt>{{ t('suscripcion.estado_actual') }}</dt><dd>{{ t('suscripcion.estado.' ~ resumen.estado) }}</dd></div>
+    {% if resumen.periodo_fin %}<div><dt>{{ t('suscripcion.vigente_hasta') }}</dt><dd>{{ resumen.periodo_fin|dt }}</dd></div>{% endif %}
+    {% if resumen.gracia_hasta and resumen.estado == 'gracia' %}<div><dt>{{ t('suscripcion.gracia_hasta') }}</dt><dd>{{ resumen.gracia_hasta|dt }}</dd></div>{% endif %}
+    {% if resumen.cancelar_al_final and resumen.acceso %}<div><dt>{{ t('suscripcion.renovacion') }}</dt><dd>{{ t('suscripcion.renovacion_cancelada') }}</dd></div>{% endif %}
+  </dl>
+
+  {% if resumen.estado == 'pendiente' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_pendiente') }}</p>
+  {% elif resumen.estado == 'gracia' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_gracia') }}</p>
+  {% elif resumen.estado == 'vencida' %}
+  <p class="alert error" role="status">{{ t('suscripcion.aviso_vencida') }}</p>
+  {% elif resumen.estado == 'cancelada' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada') }}</p>
+  {% elif resumen.estado == 'cancelada_al_final' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada_al_final', fecha=(resumen.periodo_fin|dt)) }}</p>
+  {% endif %}
+
+  <div class="suscripcion-acciones">
+    {% if resumen.puede_pagar %}
+    <form method="post" action="/suscripcion/pagar">
+      {% if resumen.estado == 'activa' %}
+      <button type="submit">{{ t('suscripcion.activar_pago_automatico') }}</button>
+      {% elif resumen.estado in ('vencida', 'gracia', 'cancelada') %}
+      <button type="submit">{{ t('suscripcion.reintentar_pago') }}</button>
+      {% else %}
+      <button type="submit">{{ t('suscripcion.pagar') }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if resumen.puede_cancelar %}
+    <form method="post" action="/suscripcion/cancelar">
+      <button type="submit" class="secundario">{{ t('suscripcion.cancelar') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if resumen.puede_cancelar %}
+  <p class="hint">{{ t('suscripcion.cancelar_ayuda') }}</p>
+  {% endif %}
+</section>
+
+<section class="card" id="suscripcion-cuentas">
+  <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
+  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios), limite=formatear_entero(resumen.limite_usuarios)) }}</p>
+</section>
+
+<section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">
+  <h2 id="suscripcion-manual-titulo">{{ t('suscripcion.manual_titulo') }}</h2>
+  <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
+  <dl class="suscripcion-datos">
+    <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual }}</code></dd></div>
+    <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop) }}</dd></div>
+    <div><dt>{{ t('suscripcion.manual_email') }}</dt><dd><a href="{{ enlace_manual }}">{{ resumen.email_ventas }}</a></dd></div>
+  </dl>
+  {% if resumen.solicitud_manual %}
+  <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>
+  {% elif mostrar_manual %}
+  <form method="post" action="/suscripcion/manual">
+    <button type="submit" class="secundario">{{ t('suscripcion.manual_boton') }}</button>
+  </form>
+  {% elif resumen.estado in ('activa', 'cancelada_al_final') %}
+  <p class="hint">{{ t('suscripcion.manual_contacto_activo') }}</p>
+  {% endif %}
+</section>
+
+<section class="card" id="suscripcion-historial">
+  <h2>{{ t('suscripcion.historial_titulo') }}</h2>
+  {% if resumen.pagos %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('suscripcion.col_fecha') }}</th>
+          <th>{{ t('suscripcion.col_monto') }}</th>
+          <th>{{ t('suscripcion.col_proveedor') }}</th>
+          <th>{{ t('suscripcion.col_periodo') }}</th>
+          <th>{{ t('suscripcion.col_referencia') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pago in resumen.pagos %}
+        <tr>
+          <td>{{ pago.pagado_en|dt }}</td>
+          <td>{{ formatear_cop(pago.monto_cop) }}</td>
+          <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
+          <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
+          <td>{{ pago.detalle or pago.referencia }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('suscripcion.historial_vacio') }}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t('suscripcion.oss_titulo') }}</h2>
+  <p>{{ t('suscripcion.oss_texto')|html_catalogo }}</p>
+  <p class="hint"><a href="/condiciones">{{ t('suscripcion.condiciones') }}</a></p>
+</section>
+{% endif %}
+{% endblock %}

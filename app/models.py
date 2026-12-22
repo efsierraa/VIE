@@ -167,6 +167,15 @@ class Conjunto(Base):
     # lazy="joined": el header y el login leen siempre nombre y organización;
     # sin esto cada request pagaba una consulta extra para pintar el conjunto.
     organization = relationship("Organization", back_populates="conjuntos", lazy="joined")
+    # La ausencia de suscripción significa conjunto legado o creado por
+    # plataforma: queda exento. Los conjuntos del flujo de venta siempre tienen
+    # una fila y solo operan con el periodo vigente o dentro de la gracia.
+    suscripcion = relationship(
+        "Suscripcion",
+        back_populates="conjunto",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
 
 # El login busca con `lower(code)`: la unicidad tiene que ser la misma. En una
@@ -898,6 +907,133 @@ _HASH_PII_ASISTENTE = {
 
 for _modelo, _pares in _HASH_PII_ASISTENTE.items():
     _sincronizar_hash_pii(_modelo, _pares)
+
+
+ESTADOS_SUSCRIPCION = ("pendiente", "activa", "cancelada")
+PROVEEDORES_PAGO = ("mercadopago", "manual")
+
+
+class SuscripcionConfig(Base):
+    """Configuración global de suscripciones (singleton id=1).
+
+    El precio y el límite se leen de aquí; los valores iniciales salen del
+    entorno (`VIE_SUSCRIPCION_*`). Los secretos de Mercado Pago no viven en la
+    base: se leen siempre de variables de entorno.
+    """
+
+    __tablename__ = "suscripcion_config"
+
+    id = Column(Integer, primary_key=True)
+    precio_cop = Column(Integer, default=50000, nullable=False)
+    limite_usuarios = Column(Integer, default=10000, nullable=False)
+    dias_gracia = Column(Integer, default=5, nullable=False)
+    email_ventas = Column(String(320), default="admin@vie-app.co", nullable=False)
+    actualizado_por = Column(pii.PiiText)
+    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Suscripcion(Base):
+    """Una suscripción mensual por Conjunto.
+
+    `checkout_token` es el secreto público del seguimiento del primer pago:
+    permite consultar y reintentar sin sesión y nunca se reutiliza como
+    credencial de acceso. `periodo_fin` y `gracia_hasta` se comparan con
+    `utcnow()` para derivar el estado efectivo; el estado guardado solo
+    distingue pendiente, activa y cancelada en Mercado Pago.
+    """
+
+    __tablename__ = "suscripciones"
+
+    id = Column(Integer, primary_key=True)
+    conjunto_id = Column(
+        Integer,
+        ForeignKey("conjuntos.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    admin_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    estado = Column(String(20), default="pendiente", nullable=False)
+    proveedor = Column(String(20), default="mercadopago", nullable=False)
+    precio_cop = Column(Integer, nullable=False)
+    moneda = Column(String(3), default="COP", nullable=False)
+    preapproval_id = Column(String(80), unique=True, index=True)
+    payer_email = Column(pii.PiiText)
+    checkout_token = Column(String(80), unique=True, nullable=False, index=True)
+    periodo_inicio = Column(DateTime)
+    periodo_fin = Column(DateTime)
+    gracia_hasta = Column(DateTime)
+    cancelar_al_final = Column(Boolean, default=False, nullable=False)
+    cancelada_en = Column(DateTime)
+    ultimo_error = Column(pii.PiiText)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    conjunto = relationship("Conjunto", back_populates="suscripcion")
+    admin = relationship("User", foreign_keys=[admin_id])
+    pagos = relationship(
+        "PagoSuscripcion",
+        back_populates="suscripcion",
+        cascade="all, delete-orphan",
+        order_by="PagoSuscripcion.id",
+    )
+    solicitudes = relationship(
+        "SolicitudPagoManual",
+        back_populates="suscripcion",
+        cascade="all, delete-orphan",
+        order_by="SolicitudPagoManual.id",
+    )
+
+
+class PagoSuscripcion(Base):
+    """Pago aprobado o registrado manualmente.
+
+    `referencia` es única para que dos webhooks del mismo cobro (payment y
+    subscription_authorized_payment) no extiendan dos veces el periodo.
+    """
+
+    __tablename__ = "pagos_suscripcion"
+
+    id = Column(Integer, primary_key=True)
+    suscripcion_id = Column(
+        Integer,
+        ForeignKey("suscripciones.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    proveedor = Column(String(20), nullable=False)
+    referencia = Column(String(120), unique=True, nullable=False, index=True)
+    monto_cop = Column(Integer, nullable=False)
+    moneda = Column(String(3), default="COP", nullable=False)
+    pagado_en = Column(DateTime, default=utcnow, nullable=False)
+    periodo_inicio = Column(DateTime)
+    periodo_fin = Column(DateTime)
+    registrado_por = Column(pii.PiiText)
+    detalle = Column(pii.PiiText)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    suscripcion = relationship("Suscripcion", back_populates="pagos")
+
+
+class SolicitudPagoManual(Base):
+    """Solicitud de compra o renovación por transferencia para revisar en plataforma."""
+
+    __tablename__ = "solicitudes_pago_manual"
+
+    id = Column(Integer, primary_key=True)
+    suscripcion_id = Column(
+        Integer,
+        ForeignKey("suscripciones.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    estado = Column(String(20), default="pendiente", nullable=False)
+    nota = Column(pii.PiiText)
+    creada_en = Column(DateTime, default=utcnow, nullable=False)
+    atendida_en = Column(DateTime)
+    atendida_por = Column(pii.PiiText)
+
+    suscripcion = relationship("Suscripcion", back_populates="solicitudes")
 
 
 class IntegrationSetting(Base):

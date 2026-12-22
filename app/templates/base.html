@@ -25,8 +25,12 @@
     <span class="chip conjunto" title="{{ t('base.conjunto') }}">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
     {% endif %}
     <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="{{ t('base.ir_inicio') }}">{{ user.nombre_completo }} · {{ rol_label(user.role) }}</a>
+    {% if user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
+    {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup', '/suscribirse') %}
+    <a class="link" href="/login">{{ t('base.ingresar') }}</a>
+    <a class="link base-suscribirse" href="/suscribirse">{{ t('base.suscribirse') }}</a>
     {% endif %}
     <form class="selector-idioma" method="post" action="/idioma">
       <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">
@@ -49,7 +53,7 @@
 <main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
+<footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}    <a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> · <a href="/condiciones">{{ t('base.condiciones') }}</a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
 {% if muestra_asistente %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">

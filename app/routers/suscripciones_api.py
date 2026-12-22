@@ -1,0 +1,238 @@
+"""Endpoints de suscripciones: webhook de Mercado Pago, estado público y
+acciones de superadministración.
+
+Las páginas de venta y gestión envían formularios HTML al router web; aquí
+quedan las respuestas JSON que usa el sondeo del estado y el panel de
+plataforma, además del webhook firmado.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session, joinedload
+
+from app import i18n, mercadopago, suscripciones
+from app.auth import require_api
+from app.database import get_db
+from app.models import (
+    ROLE_SUPERADMIN,
+    Suscripcion,
+    SolicitudPagoManual,
+)
+
+log = logging.getLogger("vie")
+
+router = APIRouter()
+api_router = APIRouter(prefix="/api")
+
+
+def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
+    return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
+
+
+@router.post("/webhooks/mercadopago")
+async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
+    """Recibe notificaciones de Mercado Pago y consulta el recurso real.
+
+    La firma se valida con el secreto de la aplicación; nunca se confía en el
+    cuerpo para decidir el estado. Las operaciones son idempotentes por pago.
+    """
+    secreto = mercadopago.webhook_secret()
+    if not secreto:
+        log.warning("mercadopago_webhook_sin_secreto")
+        raise HTTPException(503, "suscripcion.error.webhook_no_configurado")
+
+    try:
+        cuerpo = await request.json()
+    except ValueError:
+        cuerpo = {}
+    if not isinstance(cuerpo, dict):
+        cuerpo = {}
+
+    tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
+    data_id_query = request.query_params.get("data.id") or request.query_params.get("data_id") or ""
+    data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
+    data_id = str(data_id_query or data_obj.get("id") or "").strip()
+
+    firma_ok = mercadopago.validar_firma_webhook(
+        request.headers.get("x-signature"),
+        request.headers.get("x-request-id"),
+        data_id_query or None,
+        secreto,
+    )
+    if not firma_ok:
+        log.warning("mercadopago_webhook_firma_invalida tipo=%s", tipo)
+        raise HTTPException(401, "suscripcion.error.firma_invalida")
+    if not tipo or not data_id:
+        return {"ok": True, "ignorado": True}
+
+    try:
+        if tipo == "subscription_preapproval":
+            suscripciones.sincronizar_preapproval_por_id(db, data_id)
+        elif tipo == "subscription_authorized_payment":
+            suscripciones.sincronizar_cobro_autorizado_por_id(db, data_id)
+        elif tipo == "payment":
+            suscripciones.sincronizar_pago_por_id(db, data_id)
+        else:
+            log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
+    except mercadopago.MercadoPagoNoConfigurado as exc:
+        log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
+        raise HTTPException(503, "suscripcion.error.webhook_no_configurado") from exc
+    except mercadopago.MercadoPagoError as exc:
+        log.warning(
+            "mercadopago_webhook_error tipo=%s status=%s detalle=%s",
+            tipo,
+            exc.status,
+            exc,
+        )
+        raise HTTPException(502, "suscripcion.error.mercadopago") from exc
+    return {"ok": True}
+
+
+@api_router.get("/suscripcion/estado/{token}")
+def estado_publico_suscripcion(token: str, db: Session = Depends(get_db)):
+    """Estado mínimo para el sondeo de la página pública; sin datos personales."""
+    suscripcion = suscripciones.suscripcion_por_token(db, token)
+    if suscripcion is None:
+        raise HTTPException(404, "suscripcion.error.token_invalido")
+    estado = suscripciones.estado_efectivo(suscripcion)
+    return JSONResponse(
+        {
+            "estado": estado,
+            "acceso": estado in suscripciones.ESTADOS_CON_ACCESO,
+            "actualizado": bool(suscripcion.periodo_fin),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+class ConfigSuscripcionIn(BaseModel):
+    precio_cop: int
+    limite_usuarios: int
+    dias_gracia: int
+    email_ventas: str
+
+
+@api_router.patch("/plataforma/suscripciones/config")
+def actualizar_config_suscripcion(
+    data: ConfigSuscripcionIn,
+    admin=Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    try:
+        reg = suscripciones.actualizar_config(
+            db,
+            precio_cop=data.precio_cop,
+            limite_usuarios=data.limite_usuarios,
+            dias_gracia=data.dias_gracia,
+            email_ventas=data.email_ventas,
+            actor=admin.username,
+        )
+    except suscripciones.SuscripcionInvalida as exc:
+        raise _error_suscripcion(exc) from exc
+    return {
+        "ok": True,
+        "config": {
+            "precio_cop": reg.precio_cop,
+            "limite_usuarios": reg.limite_usuarios,
+            "dias_gracia": reg.dias_gracia,
+            "email_ventas": reg.email_ventas,
+        },
+    }
+
+
+class ActivacionManualIn(BaseModel):
+    referencia: str | None = None
+    monto: int | None = None
+
+
+def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
+    suscripcion = (
+        db.query(Suscripcion)
+        .options(joinedload(Suscripcion.conjunto), joinedload(Suscripcion.admin))
+        .filter(Suscripcion.id == suscripcion_id)
+        .first()
+    )
+    if suscripcion is None:
+        raise HTTPException(404, "suscripcion.error.no_encontrada")
+    return suscripcion
+
+
+def _resultado_activacion(suscripcion: Suscripcion) -> dict:
+    pago = max(suscripcion.pagos, key=lambda fila: fila.id) if suscripcion.pagos else None
+    return {
+        "ok": True,
+        "estado": suscripciones.estado_efectivo(suscripcion),
+        "periodo_fin": pago.periodo_fin.isoformat() if pago and pago.periodo_fin else None,
+    }
+
+
+@api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/activar")
+def activar_solicitud_manual(
+    solicitud_id: int,
+    data: ActivacionManualIn | None = None,
+    admin=Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    solicitud = (
+        db.query(SolicitudPagoManual)
+        .options(joinedload(SolicitudPagoManual.suscripcion))
+        .filter(SolicitudPagoManual.id == solicitud_id)
+        .first()
+    )
+    if solicitud is None:
+        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+    if solicitud.estado != "pendiente":
+        raise HTTPException(400, "suscripcion.error.solicitud_atendida")
+    suscripcion = solicitud.suscripcion or _suscripcion_para_activar(
+        db, solicitud.suscripcion_id
+    )
+    datos = data or ActivacionManualIn()
+    suscripciones.activar_manual(
+        db,
+        suscripcion,
+        actor=admin.username,
+        referencia=datos.referencia,
+        monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+    )
+    db.refresh(suscripcion)
+    return _resultado_activacion(suscripcion)
+
+
+@api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/descartar")
+def descartar_solicitud_manual(
+    solicitud_id: int,
+    admin=Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    solicitud = db.get(SolicitudPagoManual, solicitud_id)
+    if solicitud is None:
+        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+    if solicitud.estado != "pendiente":
+        raise HTTPException(400, "suscripcion.error.solicitud_atendida")
+    suscripciones.descartar_solicitud_manual(db, solicitud, actor=admin.username)
+    return {"ok": True}
+
+
+@api_router.post("/plataforma/suscripciones/{suscripcion_id}/activar")
+def activar_suscripcion_manual(
+    suscripcion_id: int,
+    data: ActivacionManualIn | None = None,
+    admin=Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
+    datos = data or ActivacionManualIn()
+    suscripciones.activar_manual(
+        db,
+        suscripcion,
+        actor=admin.username,
+        referencia=datos.referencia,
+        monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+    )
+    db.refresh(suscripcion)
+    return _resultado_activacion(suscripcion)

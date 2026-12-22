@@ -17,6 +17,7 @@ The full rationale, goals, and impact are in [pitch.md](pitch.md).
 ## Index
 
 - [What VIE is](#what-vie-is)
+- [Subscriptions and landing page](#subscriptions-and-landing-page)
 - [User documentation](#user-documentation)
 - [Languages](#languages)
 - [How it works](#how-it-works)
@@ -49,6 +50,21 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | **Support assistant** | Answer usage questions only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft |
 
 On mobile, pages are organized with a bottom navigation bar.
+
+## Subscriptions and landing page
+
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The
+official instance at `vie-app.co` is funded by a monthly subscription per community:
+initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace days, and
+payment through Mercado Pago Suscripciones in COP. If Mercado Pago fails or is not
+configured, the purchase is handled by email at `admin@vie-app.co` and superadministration
+activates it from `/plataforma`. Existing communities without a registered subscription
+remain exempt.
+
+- `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
+  is the sales page. `/suscripcion` is where administrators manage the subscription, and
+  `/condiciones` publishes the terms of service. The technical flow, Mercado Pago
+  variables, and tunnel test are in [docs/suscripciones.md](docs/suscripciones.md).
 
 ## User documentation
 
@@ -307,6 +323,13 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Previous key only during a `VIE_PII_KEY` rotation; remove it when done | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Initial monthly plan price per community (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
+| `VIE_VENTAS_EMAIL` | Visible email for manual payment and Mercado Pago fallback | `admin@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Render | empty |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Webhooks secret signature; validates `x-signature` | empty |
+| `VIE_MERCADOPAGO_PUBLIC_KEY` | Application Public Key; the Subscriptions redirect does not use it | empty |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
 | `VIE_RATE_LIMIT` | `1` enables rate limits (global and per route); `0` for tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Maximum burst per IP; `0` disables only the global limit | `600` |

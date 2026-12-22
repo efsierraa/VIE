@@ -81,6 +81,21 @@ Em `/admin/disputas` a administração do condomínio filtra por estado (abertas
 
 A disputa continua em duas partes: a administração só confirma o lado da portaria e o morador confirma pelo app; se a portaria já confirmou não há botão para resolver pelo morador. Cada confirmação fica no controle de edições. Só entra o papel `admin` do condomínio e casos de outro condomínio respondem `404`. Guia completo em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md) e capturas em [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), e da miniatura da foto em [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
 
+## Assinatura do serviço hospedado
+
+O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hospedado de graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal **por condomínio**: preço inicial de 50.000 COP/mês, até 10.000 contas e 5 dias de carência. A assinatura paga o serviço hospedado, a manutenção e o desenvolvimento contínuo; não compra o código.
+
+A administração do condomínio entra em **`/suscripcion`** pelo menu ou pelo link **Assinatura** do cabeçalho. Ali vê:
+
+- o estado do plano, o preço e a data de vigência;
+- quantas contas o condomínio usa frente ao limite;
+- o histórico de pagamentos aprovados, com provedor e referência;
+- os botões para pagar ou tentar novamente com Mercado Pago, solicitar pagamento manual e cancelar a renovação automática.
+
+Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **ativa**, **em carência**, **vencida**, **cancelada** e **cancelada até o fim do período**. Se uma cobrança falhar, o condomínio mantém 5 dias de carência. Ao terminar, a operação é bloqueada e só a administração pode entrar em `/suscripcion` para pagar; os dados são preservados e reativados ao confirmar o pagamento. Cancelar interrompe a próxima renovação e mantém o acesso até o fim do período já pago, sem reembolsos automáticos.
+
+Se o Mercado Pago não estiver disponível ou falhar, o e-mail de vendas (`admin@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Suporte e perfil
 
 - Em `/admin/soporte` você vê os relatos do condomínio e pode tentar de novo os que ficaram `pendiente` ou `error`.

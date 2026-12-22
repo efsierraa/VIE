@@ -1,0 +1,244 @@
+"""Cliente mínimo de Mercado Pago para Suscripciones (preapproval).
+
+Solo usa la API HTTP oficial: crear y consultar preapprovals, consultar pagos
+autorizados, cancelar una suscripción y validar la firma HMAC de los webhooks.
+Las credenciales viven en variables de entorno y nunca se imprimen ni se
+devuelven en respuestas HTTP.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import os
+import time
+from typing import Any
+
+import httpx
+
+log = logging.getLogger("vie")
+
+API_BASE_DEFECTO = "https://api.mercadopago.com"
+TIMEOUT_SEGUNDOS = 15.0
+TOLERANCIA_FIRMA_SEGUNDOS = 15 * 60
+
+
+class MercadoPagoNoConfigurado(RuntimeError):
+    """Falta el access token de la aplicación."""
+
+
+class MercadoPagoError(RuntimeError):
+    """La API respondió con error o no se pudo alcanzar."""
+
+    def __init__(self, mensaje: str, *, status: int | None = None):
+        super().__init__(mensaje)
+        self.status = status
+
+
+def access_token() -> str:
+    return (os.environ.get("VIE_MERCADOPAGO_ACCESS_TOKEN") or "").strip()
+
+
+def public_key() -> str:
+    """Se conserva para la configuración local; el flujo redirect no la usa."""
+    return (os.environ.get("VIE_MERCADOPAGO_PUBLIC_KEY") or "").strip()
+
+
+def webhook_secret() -> str:
+    return (os.environ.get("VIE_MERCADOPAGO_WEBHOOK_SECRET") or "").strip()
+
+
+def configurado() -> bool:
+    return bool(access_token())
+
+
+def _base() -> str:
+    return (os.environ.get("VIE_MERCADOPAGO_API_BASE") or API_BASE_DEFECTO).rstrip("/")
+
+
+def _detalle_error(respuesta: httpx.Response) -> str:
+    try:
+        datos = respuesta.json()
+    except ValueError:
+        datos = {}
+    if isinstance(datos, dict):
+        for clave in ("message", "error", "errorKey"):
+            valor = datos.get(clave)
+            if isinstance(valor, str) and valor.strip():
+                return valor.strip()[:200]
+    return f"HTTP {respuesta.status_code}"
+
+
+def _pedir(
+    metodo: str,
+    ruta: str,
+    *,
+    cuerpo: dict[str, Any] | None = None,
+    parametros: dict[str, Any] | None = None,
+    token: str | None = None,
+) -> dict[str, Any]:
+    credencial = token if token is not None else access_token()
+    if not credencial:
+        raise MercadoPagoNoConfigurado("Mercado Pago no está configurado")
+    cabeceras = {
+        "Authorization": f"Bearer {credencial}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    try:
+        with httpx.Client(timeout=TIMEOUT_SEGUNDOS) as cliente:
+            respuesta = cliente.request(
+                metodo,
+                _base() + ruta,
+                headers=cabeceras,
+                json=cuerpo,
+                params=parametros,
+            )
+    except httpx.HTTPError as exc:
+        log.warning("mercadopago_sin_conexion metodo=%s ruta=%s tipo=%s", metodo, ruta, type(exc).__name__)
+        raise MercadoPagoError("No se pudo conectar con Mercado Pago") from exc
+    if respuesta.status_code >= 400:
+        detalle = _detalle_error(respuesta)
+        log.warning(
+            "mercadopago_error metodo=%s ruta=%s status=%s detalle=%s",
+            metodo,
+            ruta,
+            respuesta.status_code,
+            detalle,
+        )
+        raise MercadoPagoError(detalle, status=respuesta.status_code)
+    try:
+        datos = respuesta.json()
+    except ValueError as exc:
+        raise MercadoPagoError("Respuesta inválida de Mercado Pago", status=respuesta.status_code) from exc
+    if not isinstance(datos, dict):
+        raise MercadoPagoError("Respuesta inesperada de Mercado Pago", status=respuesta.status_code)
+    return datos
+
+
+def crear_preapproval(
+    *,
+    reason: str,
+    external_reference: str,
+    payer_email: str,
+    monto_cop: int,
+    back_url: str,
+) -> dict[str, Any]:
+    """Crea una suscripción mensual pendiente de autorización en COP."""
+    cuerpo = {
+        "reason": (reason or "VIE")[:60],
+        "external_reference": external_reference,
+        "payer_email": payer_email,
+        "back_url": back_url,
+        "status": "pending",
+        "auto_recurring": {
+            "frequency": 1,
+            "frequency_type": "months",
+            "transaction_amount": int(monto_cop),
+            "currency_id": "COP",
+        },
+    }
+    return _pedir("POST", "/preapproval", cuerpo=cuerpo)
+
+
+def url_inicio_checkout(respuesta: dict[str, Any]) -> str:
+    """URL de checkout adecuada a las credenciales activas (prueba o producción)."""
+    token = access_token()
+    if token.startswith("TEST-"):
+        preferida = respuesta.get("sandbox_init_point") or respuesta.get("init_point")
+    else:
+        preferida = respuesta.get("init_point") or respuesta.get("sandbox_init_point")
+    return str(preferida or "").strip()
+
+
+def consultar_preapproval(preapproval_id: str) -> dict[str, Any]:
+    return _pedir("GET", f"/preapproval/{preapproval_id}")
+
+
+def cancelar_preapproval(preapproval_id: str) -> dict[str, Any]:
+    return _pedir("PUT", f"/preapproval/{preapproval_id}", cuerpo={"status": "cancelled"})
+
+
+def consultar_pago(pago_id: str | int) -> dict[str, Any]:
+    return _pedir("GET", f"/v1/payments/{pago_id}")
+
+
+def consultar_autorizado(autorizado_id: str | int) -> dict[str, Any]:
+    return _pedir("GET", f"/authorized_payments/{autorizado_id}")
+
+
+def buscar_autorizado_por_preapproval(preapproval_id: str) -> list[dict[str, Any]]:
+    datos = _pedir(
+        "GET",
+        "/authorized_payments/search",
+        parametros={"preapproval_id": preapproval_id, "limit": 15},
+    )
+    resultados = datos.get("results")
+    return [fila for fila in resultados if isinstance(fila, dict)] if isinstance(resultados, list) else []
+
+
+def buscar_autorizado_por_pago(pago_id: str | int) -> dict[str, Any] | None:
+    datos = _pedir(
+        "GET",
+        "/authorized_payments/search",
+        parametros={"payment_id": pago_id, "limit": 1},
+    )
+    resultados = datos.get("results")
+    if isinstance(resultados, list) and resultados:
+        primera = resultados[0]
+        return primera if isinstance(primera, dict) else None
+    return None
+
+
+def _firmas_de(cabecera: str) -> dict[str, str]:
+    partes: dict[str, str] = {}
+    for trozo in (cabecera or "").split(","):
+        clave, separador, valor = trozo.strip().partition("=")
+        if separador:
+            partes[clave.strip().lower()] = valor.strip()
+    return partes
+
+
+def validar_firma_webhook(
+    x_signature: str | None,
+    x_request_id: str | None,
+    data_id: str | None,
+    secret: str | None,
+    *,
+    ahora: int | None = None,
+) -> bool:
+    """Valida `x-signature` con el manifiesto oficial de Mercado Pago.
+
+    El manifiesto usa el `data.id` de la query URL en minúsculas, el
+    `x-request-id` y el `ts` de la cabecera. Si un valor falta se omite. El
+    timestamp debe estar dentro de la tolerancia para reducir reenvíos.
+    """
+    if not secret:
+        return False
+    firma = _firmas_de(x_signature or "")
+    ts = firma.get("ts", "")
+    v1 = firma.get("v1", "")
+    if not ts or not v1:
+        return False
+    try:
+        ts_int = int(ts)
+    except ValueError:
+        return False
+    if ts_int > 10_000_000_000:  # algunas integraciones envían milisegundos
+        ts_int //= 1000
+    momento = int(time.time()) if ahora is None else int(ahora)
+    if abs(momento - ts_int) > TOLERANCIA_FIRMA_SEGUNDOS:
+        return False
+    manifiesto = ""
+    data_limpio = (data_id or "").strip()
+    if data_limpio:
+        # Mercado Pago pide minúsculas cuando data.id es alfanumérico en mayúsculas.
+        manifiesto += f"id:{data_limpio.lower()};"
+    if x_request_id:
+        manifiesto += f"request-id:{x_request_id};"
+    manifiesto += f"ts:{ts};"
+    esperada = hmac.new(
+        str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(esperada, v1.lower())

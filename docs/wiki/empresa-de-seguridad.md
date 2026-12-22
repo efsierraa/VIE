@@ -54,6 +54,21 @@ Cada administrador de conjunto decide en `/admin` si su conjunto usa correo y Wh
 
 La guía operativa de URL pública, SMTP, Twilio, plantillas, costos y diagnóstico está solo en el repositorio: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) y [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
 
+## Suscripciones y landing
+
+La portada pública está en `/` y enlaza al login actual (`/login`) y a la venta (`/suscribirse`). Explica que el código de VIE es libre (MIT), que se puede copiar, forkear, adaptar y autoalojar gratis, y que la suscripción del servicio alojado financia el mantenimiento y el desarrollo continuo. `/suscripcion` es la gestión del administrador del conjunto y `/condiciones` publica las condiciones del servicio.
+
+Cada **conjunto** tiene su propia suscripción mensual y su propia cuenta de administración. Un conjunto nuevo de una misma organización se compra desde `/suscripcion`; el precio inicial es de 50.000 COP/mes y cada conjunto admite hasta 10.000 cuentas. Los conjuntos existentes sin suscripción registrada y los creados directamente por plataforma quedan exentos.
+
+En **`/plataforma → Suscripciones`** la superadministración:
+
+- configura el precio mensual en COP, el límite de cuentas, los días de gracia y el correo de ventas;
+- revisa las solicitudes de pago manual creadas cuando Mercado Pago falla o el comprador elige transferencia;
+- activa un mes de servicio para una solicitud o una suscripción, lo que registra el pago manual y activa el conjunto y su admin si estaban pendientes;
+- descarta solicitudes manuales sin tocar el acceso y consulta el estado y la vigencia de las suscripciones.
+
+El pago automático usa Mercado Pago Suscripciones en COP y un webhook firmado en `/webhooks/mercadopago`. Si Mercado Pago no está configurado o falla, la compra se muestra con el correo `admin@vie-app.co` y queda registrada para activación manual. Las credenciales de Mercado Pago se cargan en `.env` local o en las variables de Render; nunca se guardan en la base ni se muestran en el panel. El procedimiento técnico y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Cuentas del personal
 
 La empresa y la administración del conjunto crean cuentas de `guarda`, `piscina` y `admin` por invitación o CSV. Ver [Cuentas](cuentas). Para la configuración de 2FA y recuperación, ver [Administración](administracion).

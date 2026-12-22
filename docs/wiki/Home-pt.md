@@ -23,6 +23,7 @@ Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consu
 | **Encomendas** | Recebimento com foto, aviso ao morador, entrega segura por QR, disputas, autoconfirmação e importação CSV de encomendas recebidas durante uma queda. | [Encomendas](paquetes-pt) |
 | **Piscina** | Entradas e saídas de adultos, crianças e convidados, com acompanhante obrigatório. | [Piscina](piscina-pt) |
 | **Contas e convites** | Criação de contas, convites de 72 horas, senhas, 2FA e permissões por papel. | [Contas](cuentas-pt) |
+| **Assinaturas** | Compra, ativação, renovação, carência e pagamento manual do serviço hospedado; o código continua MIT e auto-hospedável. | [Administração](administracion-pt) |
 | **Suporte** | Relatos com capturas ou vídeo que são publicados como issues do GitHub. | [Suporte](soporte-pt) |
 | **Assistente de suporte** | Dúvidas de uso respondidas apenas com a wiki, com voz, fotos opcionais, referências, limite diário, chave do provedor configurável na plataforma e rascunho para Suporte. | [Assistente de suporte](asistente-de-soporte-pt) |
 | **Documentos de identidade** | Tipos por país: Colômbia por código ou foto; México, Estados Unidos, Canadá e Brasil com número manual e foto de comprovação (incluído `PID` no Canadá). | [Documentos de identidade](documentos-de-identidad-pt) |

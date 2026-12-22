@@ -81,6 +81,21 @@ En `/admin/disputas` la administración del conjunto filtra por estado (abiertas
 
 La disputa sigue siendo de dos partes: la administración solo confirma el lado de portería y el residente confirma desde su app; si ya confirmó portería no hay botón para resolver por el residente. Cada confirmación queda en el control de ediciones. Solo entra el rol `admin` del conjunto y los casos de otro conjunto responden `404`. Guía completa en [`docs/centro-disputas-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin.md) y capturas en [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), y de la miniatura de la foto en [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
 
+## Suscripciones del servicio alojado
+
+El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis. La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual **por conjunto**: precio inicial de 50.000 COP/mes, hasta 10.000 cuentas y 5 días de gracia. La suscripción paga el servicio alojado, el mantenimiento y el desarrollo continuo; no compra el código.
+
+La administración del conjunto entra a **`/suscripcion`** desde el menú o desde el enlace **Suscripción** de la cabecera. Allí ve:
+
+- el estado del plan, el precio y la fecha de vigencia;
+- cuántas cuentas usa el conjunto frente al límite;
+- el historial de pagos aprobados, con proveedor y referencia;
+- los botones para pagar o reintentar con Mercado Pago, solicitar pago manual y cancelar la renovación automática.
+
+Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan y se reactivan al confirmar el pago. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
+
+Si Mercado Pago no está disponible o falla, se muestra el correo de ventas (`admin@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Soporte y perfil
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.

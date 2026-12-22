@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ t('landing.titulo_pagina') }}{% endblock %}
+{% block meta_description %}{{ t('landing.meta_descripcion') }}{% endblock %}
+{% block wrap_clase %} landing-wrap{% endblock %}
+{% block content %}
+<article class="landing">
+  <section class="landing-hero" aria-labelledby="landing-titulo">
+    <div class="landing-hero-texto">
+      <p class="landing-eyebrow">{{ t('landing.eyebrow') }}</p>
+      <h1 id="landing-titulo">{{ t('landing.titulo') }}</h1>
+      <p class="landing-lead">{{ t('landing.lead') }}</p>
+      <div class="landing-acciones">
+        <a class="button landing-cta" href="/suscribirse">{{ t('landing.cta_venta') }}</a>
+        <a class="button secundario landing-cta-login" href="/login">{{ t('landing.cta_login') }}</a>
+      </div>
+      <p class="landing-open-source">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2 3.5 6.5v11L12 22l8.5-4.5v-11L12 2Z"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+        {{ t('landing.open_source_corto') }}
+      </p>
+    </div>
+    <div class="landing-hero-visual">
+      <figure class="landing-escaneo">
+        <img src="{{ estatico('/static/img/landing/landing-porteria.png') }}" alt="{{ t('landing.alt_porteria') }}" width="960" height="640" fetchpriority="high">
+        <span class="landing-laser" aria-hidden="true"></span>
+      </figure>
+      <div class="landing-flotante landing-flotante-uno" aria-hidden="true">
+        <span class="landing-flotante-icono">✓</span>
+        <span>{{ t('landing.flotante_paquete') }}</span>
+      </div>
+      <div class="landing-flotante landing-flotante-dos" aria-hidden="true">
+        <span class="landing-flotante-icono">↗</span>
+        <span>{{ t('landing.flotante_visita') }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-prueba" aria-labelledby="landing-prueba-titulo">
+    <div class="landing-seccion-cabecera">
+      <p class="landing-eyebrow">{{ t('landing.prueba_eyebrow') }}</p>
+      <h2 id="landing-prueba-titulo">{{ t('landing.prueba_titulo') }}</h2>
+    </div>
+    <div class="landing-capturas">
+      <figure class="landing-captura landing-captura-grande">
+        <img src="{{ estatico('/static/img/landing/landing-paquetes.png') }}" alt="{{ t('landing.alt_paquetes') }}" width="960" height="640" loading="lazy">
+        <figcaption>
+          <strong>{{ t('landing.captura_paquetes_titulo') }}</strong>
+          <span>{{ t('landing.captura_paquetes_texto') }}</span>
+        </figcaption>
+      </figure>
+      <figure class="landing-captura">
+        <img src="{{ estatico('/static/img/landing/landing-visita.png') }}" alt="{{ t('landing.alt_visita') }}" width="640" height="640" loading="lazy">
+        <figcaption>
+          <strong>{{ t('landing.captura_visita_titulo') }}</strong>
+          <span>{{ t('landing.captura_visita_texto') }}</span>
+        </figcaption>
+      </figure>
+      <figure class="landing-captura">
+        <img src="{{ estatico('/static/img/landing/landing-admin.png') }}" alt="{{ t('landing.alt_admin') }}" width="640" height="640" loading="lazy">
+        <figcaption>
+          <strong>{{ t('landing.captura_admin_titulo') }}</strong>
+          <span>{{ t('landing.captura_admin_texto') }}</span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="landing-como" aria-labelledby="landing-como-titulo">
+    <div class="landing-seccion-cabecera">
+      <p class="landing-eyebrow">{{ t('landing.como_eyebrow') }}</p>
+      <h2 id="landing-como-titulo">{{ t('landing.como_titulo') }}</h2>
+    </div>
+    <ol class="landing-pasos">
+      <li>
+        <span class="landing-paso-numero">01</span>
+        <h3>{{ t('landing.paso_1_titulo') }}</h3>
+        <p>{{ t('landing.paso_1_texto') }}</p>
+      </li>
+      <li>
+        <span class="landing-paso-numero">02</span>
+        <h3>{{ t('landing.paso_2_titulo') }}</h3>
+        <p>{{ t('landing.paso_2_texto') }}</p>
+      </li>
+      <li>
+        <span class="landing-paso-numero">03</span>
+        <h3>{{ t('landing.paso_3_titulo') }}</h3>
+        <p>{{ t('landing.paso_3_texto') }}</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="landing-oss" aria-labelledby="landing-oss-titulo">
+    <div class="landing-oss-texto">
+      <p class="landing-eyebrow">{{ t('landing.oss_eyebrow') }}</p>
+      <h2 id="landing-oss-titulo">{{ t('landing.oss_titulo') }}</h2>
+      <p>{{ t('landing.oss_texto') }}</p>
+      <a class="button secundario landing-github" href="https://github.com/efsierraa/VIE" target="_blank" rel="noopener">{{ t('landing.oss_github') }}</a>
+    </div>
+    <ul class="landing-oss-lista">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span>{{ t('landing.oss_punto_1') }}</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg>
+        <span>{{ t('landing.oss_punto_2') }}</span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-4.35 7-10a7 7 0 1 0-14 0c0 5.65 7 10 7 10Z"/><circle cx="12" cy="11" r="2.5"/></svg>
+        <span>{{ t('landing.oss_punto_3') }}</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="landing-final" aria-labelledby="landing-final-titulo">
+    <p class="landing-eyebrow">{{ t('landing.final_eyebrow') }}</p>
+    <h2 id="landing-final-titulo">{{ t('landing.final_titulo') }}</h2>
+    <p>{{ t('landing.final_texto') }}</p>
+    <p class="landing-precio">{{ t('landing.precio', precio=formatear_cop(config.precio_cop)) }}</p>
+    <p class="hint">{{ t('landing.precio_nota', limite=formatear_entero(config.limite_usuarios)) }}</p>
+    <div class="landing-acciones landing-acciones-centradas">
+      <a class="button landing-cta" href="/suscribirse">{{ t('landing.final_cta') }}</a>
+      <a class="button secundario" href="/acerca">{{ t('landing.final_acerca') }}</a>
+    </div>
+    <p class="landing-legal"><a href="/condiciones">{{ t('landing.condiciones') }}</a></p>
+  </section>
+</article>
+{% endblock %}

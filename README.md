@@ -22,6 +22,7 @@ La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
 ## Índice
 
 - [Qué es VIE](#qué-es-vie)
+- [Suscripciones y landing](#suscripciones-y-landing)
 - [Documentación para usuarios](#documentación-para-usuarios)
 - [Idiomas](#idiomas)
 - [Cómo funciona](#cómo-funciona)
@@ -55,6 +56,20 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Asistente de soporte** | Responder dudas de uso solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte |
 
 En el celular, las páginas se organizan con una barra de navegación inferior.
+
+## Suscripciones y landing
+
+El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis.
+La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual por conjunto:
+precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de gracia y
+pago con Mercado Pago Suscripciones en COP. Si Mercado Pago falla o no está configurado, la
+compra se gestiona por correo a `admin@vie-app.co` y superadministración la activa desde
+`/plataforma`. Los conjuntos existentes sin suscripción registrada quedan exentos.
+
+- `/` es la landing pública; `/login` sigue siendo el acceso actual y `/suscribirse` es la
+  venta. `/suscripcion` es la gestión del administrador y `/condiciones` publica las
+  condiciones del servicio. El flujo técnico, las variables de Mercado Pago y la prueba con
+  túnel están en [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentación para usuarios
 
@@ -681,6 +696,13 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clave anterior solo durante una rotación de `VIE_PII_KEY`; se retira al terminar | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial del plan mensual por conjunto (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto | `10000` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo | `5` |
+| `VIE_VENTAS_EMAIL` | Correo visible para pago manual y fallback de Mercado Pago | `admin@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Suscripciones (`TEST-` o `APP_USR-`); solo en `.env` o Render | vacío |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta de Webhooks; valida `x-signature` | vacío |
+| `VIE_MERCADOPAGO_PUBLIC_KEY` | Public Key de la aplicación; el redirect de Suscripciones no la usa | vacío |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
 | `VIE_RATE_LIMIT` | `1` activa límites de tasa (global y por ruta); `0` para pruebas | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Ráfaga máxima por IP; `0` desactiva solo el límite global | `600` |

@@ -23,6 +23,7 @@ L’idée complète, les objectifs et l’impact sont dans [pitch.md](pitch.md).
 ## Index
 
 - [Ce qu’est VIE](#ce-quest-vie)
+- [Abonnements et page d’accueil](#abonnements-et-page-daccueil)
 - [Documentation utilisateur](#documentation-utilisateur)
 - [Langues](#langues)
 - [Fonctionnement](#fonctionnement)
@@ -56,6 +57,21 @@ une tâche de guérite :
 | **Assistant d’assistance** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
 
 Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
+
+## Abonnements et page d’accueil
+
+Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé
+gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel
+par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par immeuble,
+5 jours de grâce et paiement avec Mercado Pago Abonnements en COP. Si Mercado Pago échoue
+ou n’est pas configuré, l’achat est traité par courriel à `admin@vie-app.co` et la
+superadministration l’active depuis `/plataforma`. Les immeubles existants sans abonnement
+enregistré restent exemptés.
+
+- `/` est la page d’accueil publique ; `/login` reste la connexion actuelle et
+  `/suscribirse` est la vente. `/suscripcion` est la gestion de l’administrateur et
+  `/condiciones` publie les conditions du service. Le flux technique, les variables
+  Mercado Pago et le test avec tunnel sont dans [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentation utilisateur
 
@@ -643,6 +659,13 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Prix initial du forfait mensuel par immeuble (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
+| `VIE_VENTAS_EMAIL` | Courriel visible pour le paiement manuel et le repli Mercado Pago | `admin@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token Mercado Pago Abonnements (`TEST-` ou `APP_USR-`) ; uniquement dans `.env` ou Render | vide |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Signature secrète Webhooks ; valide `x-signature` | vide |
+| `VIE_MERCADOPAGO_PUBLIC_KEY` | Public Key de l’application ; la redirection Abonnements ne l’utilise pas | vide |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
 | `VIE_RATE_LIMIT` | `1` active les limites de débit (globale et par route); `0` pour les tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Rafale maximale par IP; `0` désactive seulement la limite globale | `600` |

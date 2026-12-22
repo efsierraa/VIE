@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ t('suscribirse.titulo_pagina') }}{% endblock %}
+{% block meta_description %}{{ t('suscribirse.meta_descripcion') }}{% endblock %}
+{% block content %}
+<h1>{{ t('suscribirse.titulo') }}</h1>
+<p class="hint">{{ t('suscribirse.intro')|html_catalogo }}</p>
+
+<div class="suscripcion-grid">
+  <section class="card suscripcion-plan" aria-labelledby="plan-titulo">
+    <p class="landing-eyebrow">{{ t('suscribirse.plan_eyebrow') }}</p>
+    <h2 id="plan-titulo">{{ t('suscribirse.plan_titulo') }}</h2>
+    <p class="suscripcion-precio"><strong>{{ formatear_cop(config.precio_cop) }}</strong><span>{{ t('suscribirse.plan_mes') }}</span></p>
+    <p class="hint">{{ t('suscribirse.plan_por_conjunto') }}</p>
+    <ul class="suscripcion-lista">
+      <li>{{ t('suscribirse.plan_punto_1', limite=formatear_entero(config.limite_usuarios)) }}</li>
+      <li>{{ t('suscribirse.plan_punto_2') }}</li>
+      <li>{{ t('suscribirse.plan_punto_3') }}</li>
+      <li>{{ t('suscribirse.plan_punto_4') }}</li>
+    </ul>
+    <div class="suscripcion-oss">
+      <p><strong>{{ t('suscribirse.oss_titulo') }}</strong> {{ t('suscribirse.oss_texto')|html_catalogo }}</p>
+      <p class="hint">{{ t('suscribirse.oss_autohospedaje') }}</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="form-suscripcion-titulo">
+    <h2 id="form-suscripcion-titulo">{{ t('suscribirse.form_titulo') }}</h2>
+    <p class="hint">{{ t('suscribirse.form_ayuda')|html_catalogo }}</p>
+    {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/suscribirse" class="form suscripcion-form">
+      <fieldset class="suscripcion-fieldset">
+        <legend>{{ t('suscribirse.grupo_conjunto') }}</legend>
+        <label>{{ t('suscribirse.organizacion') }}
+          <input name="organizacion" required minlength="2" maxlength="120" autocomplete="organization" value="{{ formulario.organizacion|default('')|e }}" placeholder="{{ t('suscribirse.organizacion_placeholder') }}">
+        </label>
+        <div class="row">
+          <label>{{ t('suscribirse.conjunto') }}
+            <input name="conjunto" required minlength="2" maxlength="120" value="{{ formulario.conjunto|default('')|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+          </label>
+          <label>{{ t('suscribirse.codigo') }}
+            <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ formulario.codigo|default('')|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+          </label>
+        </div>
+        <label>{{ t('suscribirse.pais') }}
+          <select name="pais" required>
+            {% for opcion in paises_opciones() %}
+            <option value="{{ opcion.codigo }}"{% if (formulario.pais|default('CO'))|upper == opcion.codigo %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset class="suscripcion-fieldset">
+        <legend>{{ t('suscribirse.grupo_admin') }}</legend>
+        <div class="row">
+          <label>{{ t('comun.nombres') }}
+            <input name="nombres" required minlength="2" maxlength="120" autocomplete="given-name" value="{{ formulario.nombres|default('')|e }}">
+          </label>
+          <label>{{ t('comun.apellidos') }}
+            <input name="apellidos" required minlength="2" maxlength="120" autocomplete="family-name" value="{{ formulario.apellidos|default('')|e }}">
+          </label>
+        </div>
+        <label>{{ t('comun.usuario') }}
+          <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('suscribirse.usuario_title') }}" autocapitalize="none" spellcheck="false" autocomplete="username" value="{{ formulario.username|default('')|e }}" placeholder="{{ t('suscribirse.usuario_placeholder') }}">
+        </label>
+        <label>{{ t('comun.correo') }}
+          <input name="email" type="email" required maxlength="120" autocomplete="email" value="{{ formulario.email|default('')|e }}" placeholder="{{ t('suscribirse.email_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.clave') }}
+          <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="suscripcion-clave-ayuda" placeholder="{{ t('suscribirse.clave_placeholder') }}">
+        </label>
+        <p id="suscripcion-clave-ayuda" class="hint">{{ t('suscribirse.clave_ayuda') }}</p>
+      </fieldset>
+
+      <div class="suscripcion-acciones">
+        <button type="submit" name="accion" value="mercadopago">{{ t('suscribirse.pagar_mp') }}</button>
+        <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscribirse.pago_manual') }}</button>
+      </div>
+      <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual }}">{{ t('suscribirse.manual_enlace', email=config.email_ventas) }}</a></p>
+      <p class="hint">{{ t('suscribirse.condiciones_pre') }} <a href="/condiciones">{{ t('suscribirse.condiciones') }}</a>.</p>
+    </form>
+  </section>
+</div>
+{% endblock %}

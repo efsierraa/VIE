@@ -9,7 +9,8 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
+from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, User
+from app.suscripciones import acceso_permitido
 from app.tenancy import CODIGO_RE
 
 _log = logging.getLogger("vie")
@@ -177,7 +178,7 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     # joinedload: el header lee nombre y organización del conjunto en cada página.
     user = (
         db.query(User)
-        .options(joinedload(User.conjunto))
+        .options(joinedload(User.conjunto).joinedload(Conjunto.suscripcion))
         .filter(User.id == data.get("uid"))
         .first()
     )
@@ -203,8 +204,12 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     return user
 
 
-def require_api(*roles):
-    """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol."""
+def require_api(*roles, permitir_vencida: bool = False):
+    """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol.
+
+    Con la suscripción vencida el Conjunto conserva sus datos pero la API
+    operativa responde 402; los endpoints de gestión usan ``permitir_vencida``.
+    """
 
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
@@ -212,6 +217,12 @@ def require_api(*roles):
             raise HTTPException(status_code=401, detail="No autenticado")
         if roles and user.role not in roles:
             raise HTTPException(status_code=403, detail="No autorizado")
+        if (
+            not permitir_vencida
+            and user.role != ROLE_SUPERADMIN
+            and not acceso_permitido(user.conjunto)
+        ):
+            raise HTTPException(status_code=402, detail="suscripcion.error.vencida")
         return user
 
     return dep
@@ -226,8 +237,19 @@ class PageForbidden(Exception):
         self.user = user
 
 
-def require_page(*roles):
-    """Dependencia para páginas HTML: redirige a /login o muestra 403."""
+class SuscripcionVencida(Exception):
+    """El Conjunto tiene una suscripción vencida y la ruta no es de gestión."""
+
+    def __init__(self, user: User):
+        self.user = user
+
+
+def require_page(*roles, permitir_vencida: bool = False):
+    """Dependencia para páginas HTML: redirige a /login o muestra 403.
+
+    Si la suscripción venció, ``SuscripcionVencida`` redirige a la gestión de
+    pago para administración y muestra un aviso para los demás roles.
+    """
 
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
@@ -235,6 +257,12 @@ def require_page(*roles):
             raise LoginRequired
         if roles and user.role not in roles:
             raise PageForbidden(user)
+        if (
+            not permitir_vencida
+            and user.role != ROLE_SUPERADMIN
+            and not acceso_permitido(user.conjunto)
+        ):
+            raise SuscripcionVencida(user)
         return user
 
     return dep

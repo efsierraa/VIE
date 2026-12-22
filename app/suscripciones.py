@@ -1,0 +1,970 @@
+"""Reglas de negocio de suscripciones por Conjunto.
+
+El servicio alojado cobra una suscripción mensual por cada Conjunto. El código
+sigue siendo MIT y autoalojable; aquí solo se gobierna la instancia oficial.
+
+Estados guardados:
+- ``pendiente``: creado en la landing o desde una cuenta existente, sin pago.
+- ``activa``: con pago aprobado (puede estar en gracia o vencida por fechas).
+- ``cancelada``: Mercado Pago dejó de renovar; conserva acceso hasta el final
+  del periodo ya pagado.
+
+El estado efectivo se deriva de ``periodo_fin`` y ``gracia_hasta``. Un Conjunto
+sin fila de suscripción es legado o creado por plataforma y queda exento.
+"""
+
+from __future__ import annotations
+
+import calendar
+import logging
+import os
+import secrets
+from datetime import datetime, timedelta
+from urllib.parse import urlencode
+from uuid import uuid4
+
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from app import i18n, mercadopago
+from app.contactos import ContactoInvalido, normalizar_email
+from app.models import (
+    Conjunto,
+    Organization,
+    PagoSuscripcion,
+    SolicitudPagoManual,
+    Suscripcion,
+    SuscripcionConfig,
+    User,
+    UsuarioInvalido,
+    validar_usuario,
+)
+from app.paises import PaisInvalido, validar_codigo_pais
+from app.tenancy import validar_codigo
+from app.utils import utcnow
+
+log = logging.getLogger("vie")
+
+ID_CONFIG = 1
+PRECIO_DEFECTO = 50000
+LIMITE_DEFECTO = 10000
+DIAS_GRACIA_DEFECTO = 5
+EMAIL_VENTAS_DEFECTO = "admin@vie-app.co"
+MAX_PRECIO = 100_000_000
+MIN_PRECIO = 1000
+MAX_LIMITE_USUARIOS = 1_000_000
+MAX_DIAS_GRACIA = 90
+MIN_PASSWORD_BYTES = 8
+MAX_PASSWORD_BYTES = 72
+MAX_LARGO_NOMBRE = 120
+
+ESTADOS_CON_ACCESO = frozenset({"exenta", "activa", "gracia", "cancelada_al_final"})
+ESTADOS_QUE_PERMITEN_PAGO = frozenset({"pendiente", "vencida", "gracia", "cancelada"})
+ERROR_PAGO_SIN_CONFIGURAR = "mercadopago_sin_configurar"
+ERROR_PAGO_FALLO = "mercadopago_error"
+ERROR_PAGO_RECHAZADO = "pago_rechazado"
+
+
+class SuscripcionInvalida(ValueError):
+    """Error de validación o de negocio con clave i18n estable."""
+
+    def __init__(self, clave: str, **parametros):
+        self.clave = clave
+        self.parametros = parametros
+        super().__init__(clave)
+
+
+def _entero_entorno(nombre: str, defecto: int, minimo: int, maximo: int) -> int:
+    try:
+        valor = int(os.environ.get(nombre, str(defecto)))
+    except (TypeError, ValueError):
+        return defecto
+    return valor if minimo <= valor <= maximo else defecto
+
+
+def _email_entorno() -> str:
+    try:
+        correo = normalizar_email(os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO)
+    except ContactoInvalido:
+        correo = EMAIL_VENTAS_DEFECTO
+    return correo or EMAIL_VENTAS_DEFECTO
+
+
+def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:
+    """Fila única de configuración; los defaults salen del entorno."""
+    reg = db.get(SuscripcionConfig, ID_CONFIG)
+    if reg is not None or not crear:
+        return reg
+    reg = SuscripcionConfig(
+        id=ID_CONFIG,
+        precio_cop=_entero_entorno("VIE_SUSCRIPCION_PRECIO_COP", PRECIO_DEFECTO, MIN_PRECIO, MAX_PRECIO),
+        limite_usuarios=_entero_entorno(
+            "VIE_SUSCRIPCION_LIMITE_USUARIOS", LIMITE_DEFECTO, 1, MAX_LIMITE_USUARIOS
+        ),
+        dias_gracia=_entero_entorno(
+            "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
+        ),
+        email_ventas=_email_entorno(),
+    )
+    db.add(reg)
+    if not commit:
+        db.flush()
+        return reg
+    try:
+        db.commit()
+        db.refresh(reg)
+        return reg
+    except IntegrityError:
+        db.rollback()
+        reg = db.get(SuscripcionConfig, ID_CONFIG)
+        if reg is None:
+            raise
+        return reg
+
+
+def _entero_rango(valor, *, minimo: int, maximo: int, clave: str) -> int:
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError) as exc:
+        raise SuscripcionInvalida(clave) from exc
+    if not minimo <= numero <= maximo:
+        raise SuscripcionInvalida(clave)
+    return numero
+
+
+def actualizar_config(
+    db: Session,
+    *,
+    precio_cop,
+    limite_usuarios,
+    dias_gracia,
+    email_ventas,
+    actor: str,
+) -> SuscripcionConfig:
+    precio = _entero_rango(
+        precio_cop, minimo=MIN_PRECIO, maximo=MAX_PRECIO, clave="suscripcion.error.precio_invalido"
+    )
+    limite = _entero_rango(
+        limite_usuarios,
+        minimo=1,
+        maximo=MAX_LIMITE_USUARIOS,
+        clave="suscripcion.error.limite_invalido",
+    )
+    gracia = _entero_rango(
+        dias_gracia, minimo=0, maximo=MAX_DIAS_GRACIA, clave="suscripcion.error.gracia_invalida"
+    )
+    try:
+        correo = normalizar_email(email_ventas)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
+    if not correo:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido")
+    reg = obtener_config(db, crear=True)
+    reg.precio_cop = precio
+    reg.limite_usuarios = limite
+    reg.dias_gracia = gracia
+    reg.email_ventas = correo
+    reg.actualizado_por = actor
+    db.commit()
+    db.refresh(reg)
+    return reg
+
+
+def formatear_cop(monto: int | None, idioma: str | None = None) -> str:
+    numero = i18n.formatear_entero(monto, idioma)
+    return f"{numero} COP" if numero else ""
+
+
+def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = None) -> str:
+    """Estado visible derivado; ``exenta`` si el Conjunto no tiene suscripción."""
+    if suscripcion is None:
+        return "exenta"
+    momento = ahora or utcnow()
+    if suscripcion.estado == "pendiente":
+        return "pendiente"
+    if suscripcion.periodo_fin is not None and momento < suscripcion.periodo_fin:
+        if suscripcion.estado == "cancelada" or suscripcion.cancelar_al_final:
+            return "cancelada_al_final"
+        return "activa"
+    if suscripcion.gracia_hasta is not None and momento < suscripcion.gracia_hasta:
+        return "gracia"
+    if suscripcion.estado == "cancelada":
+        return "cancelada"
+    return "vencida"
+
+
+def acceso_permitido(conjunto, ahora: datetime | None = None) -> bool:
+    suscripcion = getattr(conjunto, "suscripcion", None) if conjunto is not None else None
+    return estado_efectivo(suscripcion, ahora) in ESTADOS_CON_ACCESO
+
+
+def _pagos_recientes(suscripcion: Suscripcion | None) -> list[dict]:
+    if suscripcion is None:
+        return []
+    return [
+        {
+            "id": pago.id,
+            "proveedor": pago.proveedor,
+            "monto_cop": pago.monto_cop,
+            "pagado_en": pago.pagado_en,
+            "periodo_fin": pago.periodo_fin,
+            "referencia": pago.referencia,
+            "detalle": pago.detalle,
+            "registrado_por": pago.registrado_por,
+        }
+        for pago in sorted(suscripcion.pagos, key=lambda fila: fila.id, reverse=True)
+    ]
+
+
+def solicitud_manual_pendiente(db: Session, suscripcion_id: int) -> SolicitudPagoManual | None:
+    return (
+        db.query(SolicitudPagoManual)
+        .filter(
+            SolicitudPagoManual.suscripcion_id == suscripcion_id,
+            SolicitudPagoManual.estado == "pendiente",
+        )
+        .order_by(SolicitudPagoManual.id.desc())
+        .first()
+    )
+
+
+def resumen_suscripcion(
+    db: Session,
+    conjunto: Conjunto,
+    *,
+    ahora: datetime | None = None,
+    config: SuscripcionConfig | None = None,
+) -> dict:
+    """Datos de plantilla para gestionar o mostrar la suscripción de un Conjunto."""
+    cfg = config or obtener_config(db, crear=True)
+    suscripcion = getattr(conjunto, "suscripcion", None)
+    momento = ahora or utcnow()
+    estado = estado_efectivo(suscripcion, momento)
+    usuarios = db.query(func.count(User.id)).filter(User.conjunto_id == conjunto.id).scalar() or 0
+    pendiente = (
+        solicitud_manual_pendiente(db, suscripcion.id) if suscripcion is not None else None
+    )
+    pago_automatico = bool(
+        suscripcion is not None
+        and suscripcion.preapproval_id
+        and suscripcion.estado == "activa"
+        and not suscripcion.cancelar_al_final
+        and estado in ("activa", "cancelada_al_final")
+    )
+    return {
+        "suscripcion": suscripcion,
+        "estado": estado,
+        "acceso": estado in ESTADOS_CON_ACCESO,
+        "exenta": suscripcion is None,
+        "pendiente_pago": estado == "pendiente",
+        "precio_cop": suscripcion.precio_cop if suscripcion is not None else cfg.precio_cop,
+        "moneda": suscripcion.moneda if suscripcion is not None else "COP",
+        "periodo_inicio": suscripcion.periodo_inicio if suscripcion is not None else None,
+        "periodo_fin": suscripcion.periodo_fin if suscripcion is not None else None,
+        "gracia_hasta": suscripcion.gracia_hasta if suscripcion is not None else None,
+        "cancelar_al_final": bool(suscripcion and suscripcion.cancelar_al_final),
+        "cancelada_en": suscripcion.cancelada_en if suscripcion is not None else None,
+        "preapproval_id": suscripcion.preapproval_id if suscripcion is not None else None,
+        "pago_automatico": pago_automatico,
+        "puede_pagar": bool(suscripcion is not None and not pago_automatico),
+        "puede_cancelar": bool(
+            suscripcion is not None
+            and suscripcion.preapproval_id
+            and suscripcion.estado == "activa"
+            and not suscripcion.cancelar_al_final
+        ),
+        "pagos": _pagos_recientes(suscripcion),
+        "solicitud_manual": pendiente,
+        "usuarios": int(usuarios),
+        "limite_usuarios": cfg.limite_usuarios,
+        "email_ventas": cfg.email_ventas,
+        "dias_gracia": cfg.dias_gracia,
+        "actualizado": suscripcion is not None and bool(suscripcion.periodo_fin),
+    }
+
+
+def _texto_obligatorio(valor: str | None, *, minimo: int, maximo: int, clave: str) -> str:
+    texto = (valor or "").strip()
+    if not minimo <= len(texto) <= maximo:
+        raise SuscripcionInvalida(clave)
+    return texto
+
+
+def _validar_password(password: str) -> str:
+    valor = password or ""
+    if len(valor.encode("utf-8")) < MIN_PASSWORD_BYTES:
+        raise SuscripcionInvalida("error.usuario.clave_corta")
+    if len(valor.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise SuscripcionInvalida("suscripcion.error.clave_larga")
+    return valor
+
+
+def crear_suscripcion_pendiente(
+    db: Session,
+    *,
+    organizacion: str | None,
+    org_existente: Organization | None = None,
+    conjunto: str,
+    codigo: str,
+    pais: str,
+    nombres: str,
+    apellidos: str,
+    username: str,
+    email: str,
+    password: str,
+    commit: bool = True,
+) -> Suscripcion:
+    """Crea Organización (si falta), Conjunto, admin y suscripción pendientes.
+
+    El Conjunto y el admin nacen inactivos. La activación ocurre únicamente al
+    aprobarse el primer pago o por activación manual de plataforma.
+    """
+    from app.auth import hash_password  # import diferido: auth importa este módulo
+
+    cfg = obtener_config(db, crear=True, commit=commit)
+
+    if org_existente is None:
+        nombre_org = _texto_obligatorio(
+            organizacion, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.org_invalida"
+        )
+        repetida = (
+            db.query(Organization)
+            .filter(func.lower(Organization.name) == nombre_org.lower())
+            .first()
+        )
+        if repetida is not None:
+            raise SuscripcionInvalida("suscripcion.error.org_existente")
+        org = Organization(name=nombre_org)
+        db.add(org)
+        db.flush()
+    else:
+        org = org_existente
+
+    nombre_conjunto = _texto_obligatorio(
+        conjunto, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.conjunto_invalido"
+    )
+    try:
+        codigo_normalizado = validar_codigo(codigo)
+    except ValueError as exc:
+        raise SuscripcionInvalida("suscripcion.error.codigo_invalido") from exc
+    try:
+        pais_normalizado = validar_codigo_pais(pais)
+    except PaisInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.pais_invalido") from exc
+
+    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    if (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.organization_id == org.id,
+            func.lower(Conjunto.name) == nombre_conjunto.lower(),
+        )
+        .first()
+    ):
+        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
+
+    nombre_admin = _texto_obligatorio(
+        nombres, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="error.usuario.nombres_obligatorios"
+    )
+    apellido_admin = _texto_obligatorio(
+        apellidos, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="error.usuario.nombres_obligatorios"
+    )
+    try:
+        usuario = validar_usuario(username)
+    except UsuarioInvalido as exc:
+        raise SuscripcionInvalida(exc.clave, **exc.parametros) from exc
+    try:
+        correo = normalizar_email(email)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("error.email_invalido") from exc
+    if not correo:
+        raise SuscripcionInvalida("error.email_invalido")
+    clave = _validar_password(password)
+
+    nuevo_conjunto = Conjunto(
+        organization_id=org.id,
+        name=nombre_conjunto,
+        code=codigo_normalizado,
+        pais=pais_normalizado,
+        active=False,
+    )
+    db.add(nuevo_conjunto)
+    db.flush()
+    admin = User(
+        username=usuario,
+        password_hash=hash_password(clave),
+        nombres=nombre_admin,
+        apellidos=apellido_admin,
+        role="admin",
+        conjunto_id=nuevo_conjunto.id,
+        email=correo,
+        active=False,
+    )
+    db.add(admin)
+    db.flush()
+    suscripcion = Suscripcion(
+        conjunto_id=nuevo_conjunto.id,
+        admin_id=admin.id,
+        estado="pendiente",
+        proveedor="mercadopago",
+        precio_cop=cfg.precio_cop,
+        moneda="COP",
+        payer_email=correo,
+        checkout_token=secrets.token_urlsafe(32),
+    )
+    db.add(suscripcion)
+    try:
+        if commit:
+            db.commit()
+            db.refresh(suscripcion)
+        else:
+            db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise SuscripcionInvalida("suscripcion.error.datos_duplicados") from exc
+    log.info(
+        "suscripcion_pendiente_creada suscripcion=%s conjunto=%s org=%s",
+        suscripcion.id,
+        nuevo_conjunto.code,
+        org.id,
+    )
+    return suscripcion
+
+
+def _suscripcion_por_referencia(db: Session, referencia) -> Suscripcion | None:
+    texto = str(referencia or "").strip()
+    prefijo = "vie-suscripcion-"
+    if not texto.startswith(prefijo):
+        return None
+    ident = texto[len(prefijo):]
+    if not (ident.isascii() and ident.isdigit()):
+        return None
+    return db.get(Suscripcion, int(ident))
+
+
+def suscripcion_por_token(db: Session, token: str) -> Suscripcion | None:
+    valor = (token or "").strip()
+    if not valor or len(valor) > 80:
+        return None
+    return (
+        db.query(Suscripcion)
+        .options(joinedload(Suscripcion.conjunto), joinedload(Suscripcion.admin))
+        .filter(Suscripcion.checkout_token == valor)
+        .first()
+    )
+
+
+def _base_pago(suscripcion: Suscripcion, ahora: datetime) -> datetime:
+    if suscripcion.periodo_fin is not None and suscripcion.periodo_fin > ahora:
+        return suscripcion.periodo_fin
+    return ahora
+
+
+def sumar_mes(fecha: datetime) -> datetime:
+    """Suma un mes calendario conservando la hora y ajustando el día al último válido."""
+    anio = fecha.year + (1 if fecha.month == 12 else 0)
+    mes = 1 if fecha.month == 12 else fecha.month + 1
+    dia = min(fecha.day, calendar.monthrange(anio, mes)[1])
+    return fecha.replace(year=anio, month=mes, day=dia)
+
+
+def _activar_cuenta_si_pendiente(db: Session, suscripcion: Suscripcion, primera: bool) -> None:
+    if not primera:
+        return
+    conjunto = db.get(Conjunto, suscripcion.conjunto_id)
+    if conjunto is not None:
+        conjunto.active = True
+    admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
+    if admin is not None:
+        admin.active = True
+
+
+def _monto_int(valor) -> int | None:
+    try:
+        return int(round(float(valor)))
+    except (TypeError, ValueError):
+        return None
+
+
+def registrar_pago_aprobado(
+    db: Session,
+    suscripcion: Suscripcion,
+    *,
+    referencia: str,
+    monto,
+    moneda: str | None,
+    detalle: str | None = None,
+    pagado_en: datetime | None = None,
+) -> bool:
+    """Registra un pago aprobado y extiende un mes; idempotente por referencia."""
+    if not referencia:
+        return False
+    existente = (
+        db.query(PagoSuscripcion).filter(PagoSuscripcion.referencia == referencia).first()
+    )
+    if existente is not None:
+        return False
+    monto_cop = _monto_int(monto)
+    if monto_cop is None or monto_cop != int(suscripcion.precio_cop):
+        log.warning(
+            "suscripcion_pago_monto_distinto suscripcion=%s esperado=%s recibido=%s",
+            suscripcion.id,
+            suscripcion.precio_cop,
+            monto,
+        )
+        return False
+    if moneda and str(moneda).upper() != (suscripcion.moneda or "COP").upper():
+        log.warning(
+            "suscripcion_pago_moneda_distinta suscripcion=%s esperada=%s recibida=%s",
+            suscripcion.id,
+            suscripcion.moneda,
+            moneda,
+        )
+        return False
+
+    ahora = pagado_en or utcnow()
+    primera = suscripcion.periodo_fin is None
+    base = _base_pago(suscripcion, ahora)
+    nuevo_fin = sumar_mes(base)
+    pago = PagoSuscripcion(
+        suscripcion_id=suscripcion.id,
+        proveedor="mercadopago",
+        referencia=referencia[:120],
+        monto_cop=monto_cop,
+        moneda=suscripcion.moneda or "COP",
+        pagado_en=ahora,
+        periodo_inicio=base,
+        periodo_fin=nuevo_fin,
+        detalle=detalle,
+    )
+    db.add(pago)
+    suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
+    suscripcion.periodo_fin = nuevo_fin
+    suscripcion.estado = "activa"
+    suscripcion.gracia_hasta = None
+    suscripcion.ultimo_error = None
+    _activar_cuenta_si_pendiente(db, suscripcion, primera)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        log.info("suscripcion_pago_duplicado referencia=%s", referencia)
+        return False
+    log.info(
+        "suscripcion_pago_aprobado suscripcion=%s monto=%s periodo_fin=%s",
+        suscripcion.id,
+        monto_cop,
+        nuevo_fin.isoformat(),
+    )
+    return True
+
+
+def registrar_pago_rechazado(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
+    """Un cobro rechazado no extiende el periodo; abre la gracia si ya había periodo."""
+    ahora = utcnow()
+    cambio = False
+    if suscripcion.ultimo_error != motivo:
+        suscripcion.ultimo_error = motivo
+        cambio = True
+    if suscripcion.periodo_fin is not None:
+        cfg = obtener_config(db, crear=True)
+        fin_gracia = suscripcion.periodo_fin + timedelta(days=cfg.dias_gracia)
+        if suscripcion.gracia_hasta is None or fin_gracia > suscripcion.gracia_hasta:
+            suscripcion.gracia_hasta = fin_gracia
+            cambio = True
+    if cambio:
+        db.commit()
+    log.info(
+        "suscripcion_pago_rechazado suscripcion=%s motivo=%s gracia_hasta=%s",
+        suscripcion.id,
+        motivo,
+        suscripcion.gracia_hasta.isoformat() if suscripcion.gracia_hasta else "",
+    )
+    return cambio
+
+
+def aplicar_cobro_autorizado(db: Session, suscripcion: Suscripcion, cobro: dict) -> bool:
+    """Procesa un objeto `/authorized_payments/{id}` de Mercado Pago."""
+    pago = cobro.get("payment") if isinstance(cobro.get("payment"), dict) else {}
+    estado = str(pago.get("status") or cobro.get("status") or "").lower()
+    pago_id = pago.get("id") or cobro.get("id")
+    referencia = f"mp:{pago_id}" if pago_id is not None else ""
+    monto = cobro.get("transaction_amount")
+    moneda = cobro.get("currency_id")
+    if estado == "approved":
+        return registrar_pago_aprobado(
+            db,
+            suscripcion,
+            referencia=referencia,
+            monto=monto,
+            moneda=moneda,
+            detalle=str(pago.get("status_detail") or "Mercado Pago")[:160],
+        )
+    if estado in ("rejected", "cancelled", "refunded", "charged_back"):
+        return registrar_pago_rechazado(db, suscripcion, ERROR_PAGO_RECHAZADO)
+    return False
+
+
+def aplicar_pago(db: Session, suscripcion: Suscripcion, pago: dict) -> bool:
+    """Procesa un objeto `/v1/payments/{id}` de Mercado Pago."""
+    estado = str(pago.get("status") or "").lower()
+    pago_id = pago.get("id")
+    if estado == "approved":
+        return registrar_pago_aprobado(
+            db,
+            suscripcion,
+            referencia=f"mp:{pago_id}" if pago_id is not None else "",
+            monto=pago.get("transaction_amount"),
+            moneda=pago.get("currency_id"),
+            detalle=str(pago.get("status_detail") or "Mercado Pago")[:160],
+        )
+    if estado in ("rejected", "cancelled", "refunded", "charged_back"):
+        return registrar_pago_rechazado(db, suscripcion, ERROR_PAGO_RECHAZADO)
+    return False
+
+
+def sincronizar_preapproval(db: Session, suscripcion: Suscripcion, preapproval: dict) -> bool:
+    """Actualiza el estado local desde `/preapproval/{id}`; el pago manda el periodo."""
+    estado_mp = str(preapproval.get("status") or "").lower()
+    if estado_mp in ("authorized", "active"):
+        # La autorización habilita el cobro; el periodo se otorga cuando llega
+        # el pago aprobado, para no duplicar el primer mes.
+        return False
+
+    cambio = False
+    ahora = utcnow()
+    if estado_mp == "cancelled":
+        if suscripcion.estado != "cancelada":
+            suscripcion.estado = "cancelada"
+            cambio = True
+        if suscripcion.cancelada_en is None:
+            suscripcion.cancelada_en = ahora
+            cambio = True
+        if not suscripcion.cancelar_al_final:
+            suscripcion.cancelar_al_final = True
+            cambio = True
+    elif estado_mp == "paused":
+        if suscripcion.periodo_fin is not None:
+            cfg = obtener_config(db, crear=True)
+            fin_gracia = suscripcion.periodo_fin + timedelta(days=cfg.dias_gracia)
+            if suscripcion.gracia_hasta is None or fin_gracia > suscripcion.gracia_hasta:
+                suscripcion.gracia_hasta = fin_gracia
+                cambio = True
+    if cambio:
+        db.commit()
+    return cambio
+
+
+def sincronizar_preapproval_por_id(db: Session, preapproval_id: str) -> Suscripcion | None:
+    suscripcion = (
+        db.query(Suscripcion)
+        .filter(Suscripcion.preapproval_id == str(preapproval_id))
+        .first()
+    )
+    if suscripcion is None:
+        return None
+    preapproval = mercadopago.consultar_preapproval(str(preapproval_id))
+    sincronizar_preapproval(db, suscripcion, preapproval)
+    return suscripcion
+
+
+def sincronizar_cobro_autorizado_por_id(
+    db: Session, autorizado_id: str
+) -> Suscripcion | None:
+    cobro = mercadopago.consultar_autorizado(str(autorizado_id))
+    preapproval_id = str(cobro.get("preapproval_id") or "")
+    suscripcion = None
+    if preapproval_id:
+        suscripcion = (
+            db.query(Suscripcion)
+            .filter(Suscripcion.preapproval_id == preapproval_id)
+            .first()
+        )
+    if suscripcion is None:
+        suscripcion = _suscripcion_por_referencia(db, cobro.get("external_reference"))
+    if suscripcion is None:
+        return None
+    aplicar_cobro_autorizado(db, suscripcion, cobro)
+    return suscripcion
+
+
+def sincronizar_pago_por_id(db: Session, pago_id: str) -> Suscripcion | None:
+    pago = mercadopago.consultar_pago(str(pago_id))
+    suscripcion = _suscripcion_por_referencia(db, pago.get("external_reference"))
+    if suscripcion is None:
+        try:
+            cobro = mercadopago.buscar_autorizado_por_pago(str(pago_id))
+        except mercadopago.MercadoPagoError:
+            cobro = None
+        if cobro:
+            preapproval_id = str(cobro.get("preapproval_id") or "")
+            if preapproval_id:
+                suscripcion = (
+                    db.query(Suscripcion)
+                    .filter(Suscripcion.preapproval_id == preapproval_id)
+                    .first()
+                )
+            if suscripcion is not None:
+                aplicar_cobro_autorizado(db, suscripcion, cobro)
+                return suscripcion
+    if suscripcion is None:
+        return None
+    aplicar_pago(db, suscripcion, pago)
+    return suscripcion
+
+
+def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool:
+    """Consulta Mercado Pago y aplica cobros aprobados aún no procesados.
+
+    Se usa en la página pública de estado para no depender solo del webhook.
+    Cualquier fallo de red se ignora: el webhook sigue siendo la vía principal.
+    """
+    if not suscripcion.preapproval_id or not mercadopago.configurado():
+        return False
+    try:
+        cobros = mercadopago.buscar_autorizado_por_preapproval(suscripcion.preapproval_id)
+    except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado):
+        return False
+    cambio = False
+    for cobro in cobros:
+        if aplicar_cobro_autorizado(db, suscripcion, cobro):
+            cambio = True
+    return cambio
+
+
+def iniciar_pago_mercadopago(
+    db: Session,
+    suscripcion: Suscripcion,
+    *,
+    base_url: str,
+) -> str:
+    """Crea el preapproval y devuelve la URL de checkout; no persiste si falla."""
+    if not mercadopago.configurado():
+        raise mercadopago.MercadoPagoNoConfigurado("Mercado Pago no está configurado")
+    admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
+    conjunto = db.get(Conjunto, suscripcion.conjunto_id)
+    if conjunto is None:
+        raise SuscripcionInvalida("suscripcion.error.conjunto_invalido")
+    correo = suscripcion.payer_email or (admin.email if admin is not None else None)
+    try:
+        correo = normalizar_email(correo)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
+    if not correo:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido")
+    back_url = (
+        f"{base_url.rstrip('/')}/suscripcion/estado/{suscripcion.checkout_token}"
+    )
+    if suscripcion.preapproval_id and suscripcion.estado == "activa":
+        vigente = estado_efectivo(suscripcion)
+        if vigente in ("activa", "cancelada_al_final"):
+            # No crear un segundo cobro automático sobre uno vigente.
+            raise SuscripcionInvalida("suscripcion.error.pago_automatico_activo")
+        # Un cobro automático que dejó de renovar se cancela antes de reintentar
+        # para no dejar dos preapprovals compitiendo por la misma tarjeta.
+        try:
+            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+        except mercadopago.MercadoPagoError as exc:
+            log.warning(
+                "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
+                suscripcion.id,
+                type(exc).__name__,
+                exc.status,
+            )
+    respuesta = mercadopago.crear_preapproval(
+        reason=f"VIE · {conjunto.name}",
+        external_reference=f"vie-suscripcion-{suscripcion.id}",
+        payer_email=correo,
+        monto_cop=suscripcion.precio_cop,
+        back_url=back_url,
+    )
+    preapproval_id = str(respuesta.get("id") or "").strip()
+    url = mercadopago.url_inicio_checkout(respuesta)
+    if not preapproval_id or not url:
+        raise mercadopago.MercadoPagoError("Mercado Pago no devolvió la URL de pago")
+    suscripcion.preapproval_id = preapproval_id
+    suscripcion.proveedor = "mercadopago"
+    suscripcion.ultimo_error = None
+    suscripcion.cancelar_al_final = False
+    suscripcion.cancelada_en = None
+    if suscripcion.periodo_fin is None:
+        suscripcion.estado = "pendiente"
+    db.commit()
+    log.info(
+        "suscripcion_checkout_creado suscripcion=%s preapproval=%s",
+        suscripcion.id,
+        preapproval_id,
+    )
+    return url
+
+
+def cancelar_en_mercado_pago(
+    db: Session, suscripcion: Suscripcion
+) -> Suscripcion:
+    """Cancela la renovación automática; el acceso sigue hasta `periodo_fin`."""
+    if not suscripcion.preapproval_id:
+        raise SuscripcionInvalida("suscripcion.error.sin_pago_automatico")
+    if suscripcion.cancelar_al_final or suscripcion.estado == "cancelada":
+        return suscripcion
+    mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+    suscripcion.estado = "cancelada"
+    suscripcion.cancelar_al_final = True
+    suscripcion.cancelada_en = utcnow()
+    db.commit()
+    log.info("suscripcion_cancelada suscripcion=%s", suscripcion.id)
+    return suscripcion
+
+
+def solicitar_pago_manual(
+    db: Session,
+    suscripcion: Suscripcion,
+    *,
+    nota: str | None = None,
+    commit: bool = True,
+) -> SolicitudPagoManual:
+    existente = solicitud_manual_pendiente(db, suscripcion.id)
+    if existente is not None:
+        if nota and nota.strip():
+            existente.nota = nota.strip()[:500]
+            if commit:
+                db.commit()
+        return existente
+    solicitud = SolicitudPagoManual(
+        suscripcion_id=suscripcion.id,
+        estado="pendiente",
+        nota=(nota or "").strip()[:500] or None,
+    )
+    db.add(solicitud)
+    if commit:
+        db.commit()
+        db.refresh(solicitud)
+    else:
+        db.flush()
+    log.info("suscripcion_solicitud_manual suscripcion=%s", suscripcion.id)
+    return solicitud
+
+
+def registrar_fallo_pago(db: Session, suscripcion: Suscripcion, *, motivo: str) -> None:
+    """Deja la suscripción pendiente de gestión manual tras un fallo de Mercado Pago."""
+    suscripcion.ultimo_error = motivo
+    suscripcion.proveedor = "manual"
+    solicitar_pago_manual(db, suscripcion, commit=False)
+    db.commit()
+
+
+def activar_manual(
+    db: Session,
+    suscripcion: Suscripcion,
+    *,
+    actor: str,
+    referencia: str | None = None,
+    monto,
+) -> PagoSuscripcion:
+    """Registra un pago manual y extiende un mes; usado por superadministración."""
+    monto_cop = _monto_int(monto)
+    if monto_cop is None or monto_cop <= 0:
+        monto_cop = int(suscripcion.precio_cop)
+    ahora = utcnow()
+    primera = suscripcion.periodo_fin is None
+    base = _base_pago(suscripcion, ahora)
+    nuevo_fin = sumar_mes(base)
+    pago = PagoSuscripcion(
+        suscripcion_id=suscripcion.id,
+        proveedor="manual",
+        referencia=f"manual:{uuid4().hex}",
+        monto_cop=monto_cop,
+        moneda=suscripcion.moneda or "COP",
+        pagado_en=ahora,
+        periodo_inicio=base,
+        periodo_fin=nuevo_fin,
+        registrado_por=actor,
+        detalle=(referencia or "").strip()[:500] or None,
+    )
+    db.add(pago)
+    suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
+    suscripcion.periodo_fin = nuevo_fin
+    suscripcion.estado = "activa"
+    suscripcion.proveedor = "manual"
+    suscripcion.gracia_hasta = None
+    suscripcion.cancelar_al_final = False
+    suscripcion.cancelada_en = None
+    suscripcion.ultimo_error = None
+    _activar_cuenta_si_pendiente(db, suscripcion, primera)
+    for solicitud in db.query(SolicitudPagoManual).filter(
+        SolicitudPagoManual.suscripcion_id == suscripcion.id,
+        SolicitudPagoManual.estado == "pendiente",
+    ):
+        solicitud.estado = "atendida"
+        solicitud.atendida_en = ahora
+        solicitud.atendida_por = actor
+    db.commit()
+    db.refresh(pago)
+    log.info(
+        "suscripcion_manual_activada suscripcion=%s monto=%s por=%s periodo_fin=%s",
+        suscripcion.id,
+        monto_cop,
+        actor,
+        nuevo_fin.isoformat(),
+    )
+    return pago
+
+
+def descartar_solicitud_manual(db: Session, solicitud: SolicitudPagoManual, *, actor: str) -> None:
+    solicitud.estado = "descartada"
+    solicitud.atendida_en = utcnow()
+    solicitud.atendida_por = actor
+    db.commit()
+
+
+def limite_usuarios_conjunto(db: Session) -> int:
+    return int(obtener_config(db, crear=True).limite_usuarios)
+
+
+def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
+    return int(
+        db.query(func.count(User.id)).filter(User.conjunto_id == conjunto_id).scalar() or 0
+    )
+
+
+def verificar_cupo_usuarios(db: Session, conjunto_id: int, adicionales: int = 1) -> None:
+    limite = limite_usuarios_conjunto(db)
+    actuales = contar_usuarios_conjunto(db, conjunto_id)
+    if actuales + max(1, int(adicionales)) > limite:
+        raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite)
+
+
+def enlace_correo_manual(
+    db: Session, suscripcion: Suscripcion, *, idioma: str | None = None
+) -> str:
+    """mailto con asunto y cuerpo del Conjunto, listo para abrir desde la UI."""
+    cfg = obtener_config(db, crear=True)
+    conjunto = suscripcion.conjunto or db.get(Conjunto, suscripcion.conjunto_id)
+    admin = suscripcion.admin or (db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None)
+    nombre_conjunto = conjunto.name if conjunto is not None else ""
+    codigo = conjunto.code if conjunto is not None else ""
+    org = conjunto.organization.name if conjunto is not None and conjunto.organization else ""
+    usuario = admin.username if admin is not None else ""
+    asunto = i18n.traducir(idioma, "suscripcion.correo.asunto", conjunto=nombre_conjunto)
+    cuerpo = i18n.traducir(
+        idioma,
+        "suscripcion.correo.cuerpo",
+        organizacion=org,
+        conjunto=nombre_conjunto,
+        codigo=codigo,
+        usuario=usuario,
+        referencia=suscripcion.id,
+    )
+    return f"mailto:{cfg.email_ventas}?{urlencode({'subject': asunto, 'body': cuerpo})}"
+
+
+def resolver_base_publica(request, db: Session) -> str:
+    """Base URL para `back_url`; usa la URL pública configurada si es HTTPS."""
+    from app import integraciones
+
+    reg = integraciones.obtener(db, crear=True)
+    url = integraciones.resolver_url_publica(reg, base_peticion=str(request.base_url))[0]
+    return url or str(request.base_url).rstrip("/")
+
+
