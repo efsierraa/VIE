@@ -1191,7 +1191,7 @@ def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
     """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
-    db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()
+    db.query(Conjunto.id).filter(Conjunto.id == conjunto_id).with_for_update().first()
     limite_cfg = (
         int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
     )
