@@ -3747,6 +3747,7 @@ def admin_historial_page(
     error: str | None = None,
     db: Session = Depends(get_db),
 ):
+    error = "exportacion_prueba" if error == "exportacion_prueba" else None
     zona = _zona_de_usuario(user)
     if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
         tipo = "ambos"
