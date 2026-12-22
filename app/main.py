@@ -2648,7 +2648,11 @@ def login_required_handler(request: Request, exc: web.LoginRequired):
 
 @app.exception_handler(SuscripcionVencida)
 def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
-    """Suscripción vencida: administración va a pagar; el resto ve el aviso."""
+    """Suscripción vencida: administración va a pagar; el resto ve el aviso.
+
+    El superadmin queda exento en `_suscripcion_bloqueada`; este `else` cubre
+    a los demás roles operativos del conjunto.
+    """
     if exc.user.role == ROLE_ADMIN:
         return RedirectResponse("/suscripcion", status_code=303)
     return web.templates.TemplateResponse(

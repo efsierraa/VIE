@@ -30,7 +30,7 @@
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
     {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup') %}
     <a class="link" href="/login">{{ t('base.ingresar') }}</a>
-    {% if not ruta_actual.startswith('/suscribirse') %}
+    {% if not ruta_actual.startswith(('/suscribirse', '/suscripcion/estado')) %}
     <a class="link base-suscribirse" href="/suscribirse">{{ t('base.suscribirse') }}</a>
     {% endif %}
     {% endif %}

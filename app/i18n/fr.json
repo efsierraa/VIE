@@ -199,6 +199,8 @@
   "suscripcion.error.clave_larga": "Le mot de passe ne peut pas dépasser 72 octets.",
   "suscripcion.error.datos_duplicados": "Le compte n’a pas pu être créé car le code ou le nom est déjà utilisé.",
   "suscripcion.error.limite_usuarios": "L’immeuble a atteint la limite de {limite} comptes.",
+  "suscripcion.error.referencia_requerida": "Indiquez une référence de paiement ou une demande manuelle pour enregistrer le paiement.",
+  "suscripcion.error.manual_fallo": "La demande manuelle n’a pas pu être enregistrée. Réessayez ou écrivez au courriel des ventes.",
   "suscripcion.error.pago_automatico_activo": "Vous avez déjà un paiement automatique actif.",
   "suscripcion.error.sin_pago_automatico": "Il n’y a pas de paiement automatique à annuler.",
   "suscripcion.error.cancelar_fallo": "Impossible d’annuler dans Mercado Pago. Réessayez.",

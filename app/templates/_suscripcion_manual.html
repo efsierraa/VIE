@@ -9,7 +9,7 @@
   {% if resumen.solicitud_manual %}
   <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>
   {% elif manual_mostrar_form and manual_action %}
-  <form method="post" action="{{ manual_action|e }}">
+  <form method="post" action="{{ manual_action|e }}" data-suscripcion-form>
     <button type="submit" class="secundario">{{ t('suscripcion.manual_boton') }}</button>
   </form>
   {% elif manual_mostrar_contacto %}

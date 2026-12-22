@@ -199,6 +199,8 @@
   "suscripcion.error.clave_larga": "The password cannot exceed 72 bytes.",
   "suscripcion.error.datos_duplicados": "The account could not be created because the code or name is already in use.",
   "suscripcion.error.limite_usuarios": "The community reached the limit of {limite} accounts.",
+  "suscripcion.error.referencia_requerida": "Provide a payment reference or a manual request to record the payment.",
+  "suscripcion.error.manual_fallo": "The manual request could not be recorded. Try again or email sales.",
   "suscripcion.error.pago_automatico_activo": "You already have an active automatic payment.",
   "suscripcion.error.sin_pago_automatico": "There is no automatic payment to cancel.",
   "suscripcion.error.cancelar_fallo": "Could not cancel in Mercado Pago. Try again.",

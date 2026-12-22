@@ -53,6 +53,7 @@
   const validarEntero = (campo, claveError) => {
     const valor = enteroValido(campo);
     if (valor === null) {
+      if (campo && typeof campo.focus === "function") campo.focus();
       avisar(traducir(claveError));
       return null;
     }
@@ -86,6 +87,7 @@
         if (diasGracia === null) return;
         const campoEmail = formSuscripciones.elements.email_ventas;
         if (!campoEmail || !campoEmail.value.trim()) {
+          if (campoEmail && typeof campoEmail.focus === "function") campoEmail.focus();
           avisar(traducir("suscripcion.error.email_invalido"));
           return;
         }
@@ -140,8 +142,12 @@
       return;
     }
     if (accion !== "solicitud-descartar" && accion !== "solicitud-activar") return;
+    const selectorId =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape(String(solicitudId))
+        : String(solicitudId);
     const botones = Array.from(
-      document.querySelectorAll(`button[data-solicitud-id="${solicitudId}"]`)
+      document.querySelectorAll(`button[data-solicitud-id="${selectorId}"]`)
     );
     if (botones.some(elemento => elemento.disabled)) return;
     let referencia = null;
@@ -153,24 +159,31 @@
       if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
     }
     botones.forEach(elemento => { elemento.disabled = true; });
+    let exito = false;
     try {
       if (accion === "solicitud-descartar") {
         const respuesta = await pedirSeguro(
           `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
         );
-        if (respuesta) recargarSuscripciones();
+        if (respuesta) {
+          exito = true;
+          recargarSuscripciones();
+        }
         return;
       }
       const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
       const respuesta = await pedirSeguro(
         url, "POST", {referencia: referencia.trim().slice(0, 500) || null}
       );
-      if (respuesta) recargarSuscripciones();
+      if (respuesta) {
+        exito = true;
+        recargarSuscripciones();
+      }
     } catch (error) {
       console.error("suscripcion_accion_error", accion, error);
       avisar(traducir("js.comun.error"));
     } finally {
-      botones.forEach(elemento => { elemento.disabled = false; });
+      if (!exito) botones.forEach(elemento => { elemento.disabled = false; });
     }
   });
 })();

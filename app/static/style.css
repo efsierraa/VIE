@@ -17,6 +17,7 @@
   --ok-suave: #e8f5e9;
   --alerta: #f9a825;
   --alerta-suave: #fff8e1;
+  --alerta-texto: #8d6e00;
   --info-suave: #e3f2fd;
   --info-texto: #1565c0;
   --superficie: #fff;
@@ -4086,20 +4087,18 @@ button.foto-paquete-ampliar:hover { background: none; }
 .suscripcion-manual { border-color: #f0d793; background: linear-gradient(160deg, #fffdf5, #fff); }
 .suscripcion .hint { line-height: 1.5; }
 .chip.chip-suscripcion-exenta { background: var(--info-suave); color: var(--info-texto); }
-.chip.chip-suscripcion-pendiente { background: var(--alerta-suave); color: #8d6e00; }
+.chip.chip-suscripcion-pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-activa { background: var(--ok-suave); color: var(--ok); }
-.chip.chip-suscripcion-gracia { background: var(--alerta-suave); color: #8d6e00; }
+.chip.chip-suscripcion-gracia { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-vencida { background: var(--error-suave); color: var(--error); }
 .chip.chip-suscripcion-cancelada,
-.chip.chip-suscripcion-cancelada_al_final { background: var(--gris-suave); color: #546e7a; }
+.chip.chip-suscripcion-cancelada_al_final { background: var(--gris-suave); color: var(--gris-texto); }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }
 .condiciones p { margin: 0.4rem 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .landing-laser { animation: landing-scan 4.6s ease-in-out infinite alternate; }
-  .landing-flotante-uno { animation: landing-float 6s ease-in-out infinite alternate; }
-  .landing-flotante-dos { animation: landing-float 7s ease-in-out -2s infinite alternate; }
   @keyframes landing-scan {
     from { transform: translateY(0); opacity: 0.35; }
     to {
@@ -4111,6 +4110,19 @@ button.foto-paquete-ampliar:hover { background: none; }
     from { transform: translateY(-5px); }
     to { transform: translateY(5px); }
   }
+}
+@supports not (height: 1cqh) {
+  @keyframes landing-scan {
+    from { transform: translateY(0); opacity: 0.35; }
+    to {
+      transform: translateY(78vh);
+      opacity: 0.95;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 901px) {
+  .landing-flotante-uno { animation: landing-float 6s ease-in-out infinite alternate; }
+  .landing-flotante-dos { animation: landing-float 7s ease-in-out -2s infinite alternate; }
 }
 @media (max-width: 900px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); }

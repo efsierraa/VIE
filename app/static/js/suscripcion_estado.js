@@ -2,6 +2,7 @@
 // Encadena un único timeout y pausa el sondeo cuando la pestaña está oculta;
 // si la red falla o se agota el tiempo, avisa y detiene el sondeo.
 
+// 75 intentos × 4 s ≈ 5 min de ventana de espera.
 const MAX_INTENTOS = 75;
 const INTERVALO_MS = 4000;
 const PRIMER_INTENTO_MS = 1000;
@@ -27,7 +28,6 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     let intentos = 0;
     let programado = null;
     let detenido = false;
-    let revisar = null;
     let navegando = false;
     let recargando = false;
 
@@ -62,7 +62,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       }
     };
 
-    revisar = async () => {
+    const revisar = async () => {
       programado = null;
       if (detenido || document.hidden) return;
       if (intentos >= MAX_INTENTOS) {
@@ -119,7 +119,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programar(INTERVALO_MS);
     };
 
-    document.querySelectorAll("form").forEach(form => {
+    document.querySelectorAll("form[data-suscripcion-form]").forEach(form => {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;

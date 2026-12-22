@@ -24,7 +24,8 @@ import secrets
 import threading
 import time
 from datetime import datetime, timedelta
-from urllib.parse import urlencode
+from decimal import Decimal, InvalidOperation
+from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 from sqlalchemy import func
@@ -479,7 +480,10 @@ def _suscripcion_por_referencia(db: Session, referencia) -> Suscripcion | None:
     ident = texto[len(prefijo):]
     if not (ident.isascii() and ident.isdigit()):
         return None
-    return db.get(Suscripcion, int(ident))
+    numero = int(ident)
+    if numero <= 0:
+        return None
+    return db.get(Suscripcion, numero)
 
 
 def token_publico_valido(token: str) -> bool:
@@ -527,9 +531,12 @@ def _activar_cuenta_si_pendiente(db: Session, suscripcion: Suscripcion, primera:
 
 def _monto_int(valor) -> int | None:
     try:
-        return int(round(float(valor)))
-    except (TypeError, ValueError):
+        numero = Decimal(str(valor))
+    except (InvalidOperation, TypeError, ValueError):
         return None
+    if not numero.is_finite() or numero != numero.to_integral_value():
+        return None
+    return int(numero)
 
 
 def registrar_pago_aprobado(
@@ -546,7 +553,9 @@ def registrar_pago_aprobado(
     referencia = str(referencia or "")[:120]
     if not referencia:
         return False
-    db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
+    db.query(Suscripcion).filter(
+        Suscripcion.id == suscripcion.id
+    ).with_for_update().populate_existing().first()
     existente = (
         db.query(PagoSuscripcion).filter(PagoSuscripcion.referencia == referencia).first()
     )
@@ -557,7 +566,9 @@ def registrar_pago_aprobado(
     moneda_recibida = str(moneda or "").upper()
     moneda_esperada = (suscripcion.moneda or "COP").upper()
     monto_invalido = monto_cop is None or monto_cop != precio_esperado
-    moneda_invalida = bool(moneda_recibida and moneda_recibida != moneda_esperada)
+    moneda_invalida = (
+        not moneda_recibida or moneda_recibida != moneda_esperada
+    )
     if monto_invalido or moneda_invalida:
         motivo = "pago_monto_distinto" if monto_invalido else "pago_moneda_distinta"
         marca = f"{motivo}:{str(referencia)[:80]}"
@@ -820,9 +831,14 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
         )
         return False
     cambio = False
-    for cobro in cobros:
-        if aplicar_cobro_autorizado(db, suscripcion, cobro):
-            cambio = True
+    try:
+        for cobro in cobros:
+            if aplicar_cobro_autorizado(db, suscripcion, cobro):
+                cambio = True
+    except Exception:
+        with _sync_lock:
+            _sync_ultimo.pop(suscripcion.id, None)
+        raise
     return cambio
 
 
@@ -976,8 +992,12 @@ def activar_manual(
     solicitud_id: int | None = None,
 ) -> PagoSuscripcion:
     """Registra un pago manual y extiende un mes; idempotente por referencia."""
-    db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
+    db.query(Suscripcion).filter(
+        Suscripcion.id == suscripcion.id
+    ).with_for_update().populate_existing().first()
     ref = (referencia or "").strip()[:500] or None
+    if ref is None and solicitud_id is None:
+        raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
         digest = hashlib.sha256(
@@ -1095,13 +1115,20 @@ def enlace_correo_manual(
 ) -> str:
     """mailto con la referencia de la suscripción, listo para abrir desde la UI."""
     cfg = config_lectura(db)
+    try:
+        destino = normalizar_email(cfg.email_ventas) or EMAIL_VENTAS_DEFECTO
+    except ContactoInvalido:
+        destino = EMAIL_VENTAS_DEFECTO
     asunto = i18n.traducir(
         idioma, "suscripcion.correo.asunto", referencia=suscripcion.id
     )
     cuerpo = i18n.traducir(
         idioma, "suscripcion.correo.cuerpo", referencia=suscripcion.id
     )
-    return f"mailto:{cfg.email_ventas}?{urlencode({'subject': asunto, 'body': cuerpo})}"
+    return (
+        f"mailto:{quote(destino, safe='@.+-_')}?"
+        f"{urlencode({'subject': asunto, 'body': cuerpo})}"
+    )
 
 
 def resolver_base_publica(request, db: Session) -> str:

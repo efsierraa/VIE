@@ -17,17 +17,21 @@
 </section>
 {% else %}
 {% set s = resumen.suscripcion %}
+{% set estados_validos = ('exenta', 'pendiente', 'activa', 'gracia', 'vencida', 'cancelada', 'cancelada_al_final') %}
+{% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
+{% set estado_clase = estado_actual if estado_actual != 'desconocido' else 'pendiente' %}
+{% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
 <section class="card suscripcion-panel" aria-labelledby="suscripcion-estado-titulo">
   <div class="suscripcion-panel-cabecera">
     <div>
       <p class="landing-eyebrow">{{ t('suscripcion.plan_titulo') }}</p>
       <h2 id="suscripcion-estado-titulo">{{ formatear_cop(resumen.precio_cop) }} <span>/ {{ t('suscripcion.mes') }}</span></h2>
     </div>
-    <span class="chip chip-suscripcion-{{ resumen.estado }}">{{ t('suscripcion.estado.' ~ resumen.estado) }}</span>
+    <span class="chip chip-suscripcion-{{ estado_clase }}">{{ estado_texto }}</span>
   </div>
 
   <dl class="suscripcion-datos">
-    <div><dt>{{ t('suscripcion.estado_actual') }}</dt><dd>{{ t('suscripcion.estado.' ~ resumen.estado) }}</dd></div>
+    <div><dt>{{ t('suscripcion.estado_actual') }}</dt><dd>{{ estado_texto }}</dd></div>
     {% if resumen.periodo_fin %}<div><dt>{{ t('suscripcion.vigente_hasta') }}</dt><dd>{{ resumen.periodo_fin|dt }}</dd></div>{% endif %}
     {% if resumen.gracia_hasta and resumen.estado == 'gracia' %}<div><dt>{{ t('suscripcion.gracia_hasta') }}</dt><dd>{{ resumen.gracia_hasta|dt }}</dd></div>{% endif %}
     {% if resumen.cancelar_al_final and resumen.acceso %}<div><dt>{{ t('suscripcion.renovacion') }}</dt><dd>{{ t('suscripcion.renovacion_cancelada') }}</dd></div>{% endif %}
@@ -100,7 +104,7 @@
           <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
           <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
           {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}
-          <td>{{ (pago.detalle or pago.referencia)|e }}</td>
+          <td>{{ (pago.detalle or pago.referencia or '')|truncate(160, true, '…')|e }}</td>
         </tr>
         {% endfor %}
       </tbody>

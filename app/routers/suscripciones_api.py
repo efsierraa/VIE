@@ -52,6 +52,7 @@ def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
                 suscripciones.sincronizar_pago_por_id(db, data_id)
             else:
                 log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
+            db.commit()
         except mercadopago.MercadoPagoNoConfigurado:
             db.rollback()
             log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
@@ -69,7 +70,6 @@ def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
             db.rollback()
             log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
             return 500, "suscripcion.error.webhook_interno"
-        db.commit()
     return None
 
 
@@ -84,8 +84,6 @@ async def webhook_mercado_pago(request: Request):
     if not secreto:
         log.warning("mercadopago_webhook_sin_secreto")
         raise _http_error(503, "suscripcion.error.webhook_no_configurado")
-    verificar_limite(request, "webhook-mercadopago", 600, 600)
-    registrar_intento(request, "webhook-mercadopago")
 
     try:
         cuerpo = await request.json()
@@ -120,6 +118,8 @@ async def webhook_mercado_pago(request: Request):
     if not tipo or not data_id:
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise _http_error(400, "suscripcion.error.webhook_invalido")
+    verificar_limite(request, "webhook-mercadopago", 600, 600)
+    registrar_intento(request, "webhook-mercadopago")
 
     resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:

@@ -1047,7 +1047,7 @@ class SolicitudPagoManual(Base):
         nullable=False,
         index=True,
     )
-    estado = Column(String(20), default="pendiente", nullable=False)
+    estado = Column(String(20), default="pendiente", nullable=False, index=True)
     nota = Column(pii.PiiText)
     creada_en = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
     atendida_en = Column(DateTime)
