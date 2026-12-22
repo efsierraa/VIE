@@ -649,12 +649,12 @@ def test_purga_cancelada_sin_periodo_fin(tenant_factory):
         _assert_intacto(db, reciente)
 
 
-def test_cancelada_reciente_con_periodo_fin_viejo_no_se_purga(tenant_factory):
+def test_cancelada_con_periodo_fin_reciente_no_se_purga(tenant_factory):
     ahora = datetime(2026, 12, 22, 12, 0, 0)
-    datos = tenant_factory(estado="cancelada", periodo_fin=restar_meses(ahora, 7))
+    datos = tenant_factory(estado="cancelada", periodo_fin=restar_meses(ahora, 5))
     with SessionLocal() as db:
         suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
-        suscripcion.cancelada_en = restar_meses(ahora, 5)
+        suscripcion.cancelada_en = restar_meses(ahora, 7)
         db.commit()
 
     with SessionLocal() as db:

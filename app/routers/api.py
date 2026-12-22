@@ -1802,9 +1802,7 @@ async def import_users_csv(
         # Se revalida con lock por fila para que importaciones concurrentes no
         # superen el cupo calculado antes de entrar al bucle.
         try:
-            suscripciones.verificar_cupo_usuarios(
-                db, conjunto_id, limite=limite_cuentas
-            )
+            suscripciones.verificar_cupo_usuarios(db, conjunto_id)
         except suscripciones.SuscripcionInvalida as exc:
             errores.append(
                 f"línea {num}: " + i18n.tr(request, exc.clave, **exc.parametros)

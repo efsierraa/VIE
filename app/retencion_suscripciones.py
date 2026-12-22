@@ -101,16 +101,15 @@ def restar_meses(fecha: datetime, meses: int) -> datetime:
 
 
 def _fecha_fin_efectiva(suscripcion: Suscripcion) -> datetime | None:
+    """Fin del acceso pagado; sin periodo, la fecha de cancelación."""
     fechas = [
         fecha
-        for fecha in (
-            suscripcion.periodo_fin,
-            suscripcion.gracia_hasta,
-            suscripcion.cancelada_en,
-        )
+        for fecha in (suscripcion.periodo_fin, suscripcion.gracia_hasta)
         if fecha is not None
     ]
-    return max(fechas) if fechas else None
+    if fechas:
+        return max(fechas)
+    return suscripcion.cancelada_en
 
 
 def _debe_purgarse(suscripcion: Suscripcion, momento: datetime, corte: datetime) -> bool:
