@@ -65,16 +65,29 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       enCurso = true;
       const controlador =
         typeof AbortController === "function" ? new AbortController() : null;
-      const temporizador = controlador
-        ? setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS)
-        : null;
+      let temporizador = null;
       try {
         const opciones = {
           headers: {"Accept": "application/json"},
           cache: "no-store"
         };
-        if (controlador) opciones.signal = controlador.signal;
-        const respuesta = await fetch(url, opciones);
+        let peticion;
+        if (controlador) {
+          opciones.signal = controlador.signal;
+          temporizador = setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS);
+          peticion = fetch(url, opciones);
+        } else {
+          peticion = Promise.race([
+            fetch(url, opciones),
+            new Promise((_, rechazar) => {
+              temporizador = setTimeout(
+                () => rechazar(new Error("tiempo agotado")),
+                FETCH_TIMEOUT_MS
+              );
+            })
+          ]);
+        }
+        const respuesta = await peticion;
         if (!respuesta.ok) throw new Error("estado no disponible");
         const datos = await respuesta.json();
         const cambio = Boolean(
@@ -110,7 +123,6 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;
-        recargarPendiente = false;
         cancelarProgramado();
       });
     });

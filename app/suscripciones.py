@@ -961,11 +961,13 @@ def iniciar_pago_mercadopago(
     url = mercadopago.url_inicio_checkout(respuesta)
     if not preapproval_id or not url:
         raise mercadopago.MercadoPagoError("Mercado Pago no devolvió la URL de pago")
+    error_anterior = None
     if anterior and anterior != preapproval_id:
         # Se cancela después de crear el nuevo para no dejar un cobro muerto si falla.
         try:
             mercadopago.cancelar_preapproval(anterior)
         except mercadopago.MercadoPagoError as exc:
+            error_anterior = f"preapproval_anterior_activo:{anterior}"[:200]
             log.warning(
                 "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
                 suscripcion.id,
@@ -974,7 +976,7 @@ def iniciar_pago_mercadopago(
             )
     suscripcion.preapproval_id = preapproval_id
     suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-    suscripcion.ultimo_error = None
+    suscripcion.ultimo_error = error_anterior
     suscripcion.cancelar_al_final = False
     suscripcion.cancelada_en = None
     if suscripcion.periodo_fin is None:
@@ -1083,6 +1085,12 @@ def activar_manual(
     monto_cop = _monto_int(monto)
     if monto_cop is None or monto_cop <= 0:
         monto_cop = int(suscripcion.precio_cop)
+    precio_esperado = int(suscripcion.precio_cop)
+    detalle_pago = ref
+    if monto_cop != precio_esperado:
+        detalle_pago = (
+            f"{ref or 'pago manual'} (monto {monto_cop} distinto de {precio_esperado})"
+        )[:500]
     ahora = utcnow()
     primera = suscripcion.periodo_fin is None
     base = _base_pago(suscripcion, ahora)
@@ -1097,7 +1105,7 @@ def activar_manual(
         periodo_inicio=base,
         periodo_fin=nuevo_fin,
         registrado_por=actor,
-        detalle=ref,
+        detalle=detalle_pago,
     )
     db.add(pago)
     suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora

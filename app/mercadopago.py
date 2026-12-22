@@ -230,6 +230,8 @@ def _firmas_de(cabecera: str) -> dict[str, str]:
         if clave in partes:
             return {}
         partes[clave] = valor.strip()
+    if set(partes) - {"ts", "v1"}:
+        return {}
     return partes
 
 
@@ -264,7 +266,7 @@ def validar_firma_webhook(
     momento = int(time.time()) if ahora is None else int(ahora)
     if abs(momento - ts_int) > TOLERANCIA_FIRMA_SEGUNDOS:
         return False
-    manifiesto = f"id:{data_limpio};request-id:{request_id};ts:{ts_int};"
+    manifiesto = f"id:{data_limpio};request-id:{request_id};ts:{ts};"
     esperada = hmac.new(
         str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()

@@ -183,6 +183,11 @@ def _ip_en_redes(ip: str) -> bool:
     return any(candidata in red for candidata in candidatas for red in PROXIES_CONFIABLES)
 
 
+def proxy_confiable(request: Request) -> bool:
+    """Indica si las cabeceras de proxy de esta petición son confiables."""
+    return _peer_confiable(_peer(request))
+
+
 def _peer_confiable(peer: str) -> bool:
     """Indica si se acepta la cabecera de IP presentada por este peer.
 
