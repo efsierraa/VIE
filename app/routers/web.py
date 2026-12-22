@@ -1379,16 +1379,18 @@ def _render_estado_suscripcion(
     resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
     admin = suscripcion.admin
     conjunto = suscripcion.conjunto
-    login_url = (
-        "/login?" + urlencode({"conjunto": conjunto.code, "usuario": admin.username})
-        if admin is not None and conjunto is not None
-        else "/login"
+    user_actual = current_user_or_none(request, db)
+    mostrar_detalle = bool(
+        user_actual is not None
+        and user_actual.role == ROLE_ADMIN
+        and getattr(user_actual, "conjunto_id", None) == suscripcion.conjunto_id
     )
+    login_url = "/login"
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
         {
-            "user": current_user_or_none(request, db),
+            "user": user_actual,
             "tabs": [],
             "suscripcion": suscripcion,
             "resumen": resumen,
@@ -1402,8 +1404,22 @@ def _render_estado_suscripcion(
             "referencia_manual": f"VIE-{suscripcion.id}",
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
+            "mostrar_detalle": mostrar_detalle,
         },
         status_code=status_code,
+    )
+
+
+def _render_estado_no_encontrada(request: Request, db: Session):
+    return templates.TemplateResponse(
+        request,
+        "suscripcion_estado.html",
+        {
+            "user": current_user_or_none(request, db),
+            "tabs": [],
+            "no_encontrada": True,
+        },
+        status_code=404,
     )
 
 
@@ -1413,18 +1429,13 @@ def suscripcion_estado_page(
     token: str,
     db: Session = Depends(get_db),
 ):
+    verificar_limite(request, "suscripcion-estado-pagina", 120, 600)
+    registrar_intento(request, "suscripcion-estado-pagina")
+    if not suscripciones.token_publico_valido(token):
+        return _render_estado_no_encontrada(request, db)
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
-        return templates.TemplateResponse(
-            request,
-            "suscripcion_estado.html",
-            {
-                "user": current_user_or_none(request, db),
-                "tabs": [],
-                "no_encontrada": True,
-            },
-            status_code=404,
-        )
+        return _render_estado_no_encontrada(request, db)
     return _render_estado_suscripcion(request, db, suscripcion)
 
 
@@ -1436,6 +1447,8 @@ def suscribirse_reintentar(
 ):
     verificar_limite(request, "suscripcion-reintentar", 20, 600)
     registrar_intento(request, "suscripcion-reintentar")
+    if not suscripciones.token_publico_valido(token):
+        raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         raise HTTPException(404, "suscripcion.error.token_invalido")
@@ -1458,6 +1471,8 @@ def suscribirse_manual(
 ):
     verificar_limite(request, "suscripcion-manual", 20, 600)
     registrar_intento(request, "suscripcion-manual")
+    if not suscripciones.token_publico_valido(token):
+        raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         raise HTTPException(404, "suscripcion.error.token_invalido")

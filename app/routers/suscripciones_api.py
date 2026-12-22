@@ -50,17 +50,23 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
 
     try:
         cuerpo = await request.json()
-    except (ValueError, UnicodeDecodeError, ClientDisconnect):
-        cuerpo = {}
+    except (ValueError, UnicodeDecodeError, ClientDisconnect) as exc:
+        log.warning("mercadopago_webhook_cuerpo_invalido tipo=%s", type(exc).__name__)
+        raise HTTPException(400, "suscripcion.error.webhook_invalido") from exc
     if not isinstance(cuerpo, dict):
-        cuerpo = {}
+        log.warning("mercadopago_webhook_cuerpo_no_objeto")
+        raise HTTPException(400, "suscripcion.error.webhook_invalido")
 
     tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
+    data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
     data_id = str(
-        request.query_params.get("data.id") or request.query_params.get("data_id") or ""
+        request.query_params.get("data.id")
+        or request.query_params.get("data_id")
+        or data_obj.get("id")
+        or ""
     ).strip()
 
-    # El mismo data.id de la query se firma y se usa para sincronizar.
+    # Se firma y se sincroniza exactamente el mismo data.id.
     firma_ok = mercadopago.validar_firma_webhook(
         request.headers.get("x-signature"),
         request.headers.get("x-request-id"),
@@ -71,7 +77,8 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         log.warning("mercadopago_webhook_firma_invalida tipo=%s", tipo)
         raise HTTPException(401, "suscripcion.error.firma_invalida")
     if not tipo or not data_id:
-        return {"ok": True, "ignorado": True}
+        log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
+        raise HTTPException(400, "suscripcion.error.webhook_invalido")
 
     try:
         if tipo == "subscription_preapproval":
@@ -97,6 +104,7 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(502, "suscripcion.error.mercadopago") from exc
     except Exception:
         db.rollback()
+        log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
         raise
     return {"ok": True}
 
@@ -198,6 +206,7 @@ def activar_solicitud_manual(
         db.query(SolicitudPagoManual)
         .options(joinedload(SolicitudPagoManual.suscripcion))
         .filter(SolicitudPagoManual.id == solicitud_id)
+        .with_for_update()
         .first()
     )
     if solicitud is None:
@@ -214,6 +223,7 @@ def activar_solicitud_manual(
         actor=admin.username,
         referencia=datos.referencia,
         monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+        solicitud_id=solicitud.id,
     )
     db.refresh(suscripcion)
     return _resultado_activacion(suscripcion)
@@ -242,6 +252,18 @@ def activar_suscripcion_manual(
     db: Session = Depends(get_db),
 ):
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
+    solicitud = (
+        db.query(SolicitudPagoManual)
+        .filter(
+            SolicitudPagoManual.suscripcion_id == suscripcion.id,
+            SolicitudPagoManual.estado == "pendiente",
+        )
+        .order_by(SolicitudPagoManual.id.desc())
+        .with_for_update()
+        .first()
+    )
+    if solicitud is None:
+        raise HTTPException(400, "suscripcion.error.sin_solicitud_pendiente")
     datos = data or ActivacionManualIn()
     suscripciones.activar_manual(
         db,
@@ -249,6 +271,7 @@ def activar_suscripcion_manual(
         actor=admin.username,
         referencia=datos.referencia,
         monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+        solicitud_id=solicitud.id,
     )
     db.refresh(suscripcion)
     return _resultado_activacion(suscripcion)

@@ -16,6 +16,7 @@ sin fila de suscripción es legado o creado por plataforma y queda exento.
 from __future__ import annotations
 
 import calendar
+import hashlib
 import logging
 import os
 import re
@@ -211,7 +212,11 @@ def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = No
         if suscripcion.estado == "cancelada" or suscripcion.cancelar_al_final:
             return "cancelada_al_final"
         return "activa"
-    if suscripcion.gracia_hasta is not None and momento < suscripcion.gracia_hasta:
+    if (
+        suscripcion.estado == "activa"
+        and suscripcion.gracia_hasta is not None
+        and momento < suscripcion.gracia_hasta
+    ):
         return "gracia"
     if suscripcion.estado == "cancelada":
         return "cancelada"
@@ -297,7 +302,7 @@ def resumen_suscripcion(
         "preapproval_id": suscripcion.preapproval_id if suscripcion is not None else None,
         "pago_automatico": pago_automatico,
         "puede_pagar": bool(suscripcion is not None and not pago_automatico),
-        "puede_cancelar": bool(cobro_vigente and estado in ESTADOS_CON_COBRO_AUTOMATICO),
+        "puede_cancelar": bool(cobro_vigente),
         "pagos": _pagos_recientes(suscripcion),
         "solicitud_manual": pendiente,
         "usuarios": int(usuarios),
@@ -535,19 +540,29 @@ def registrar_pago_aprobado(
     if existente is not None:
         return False
     monto_cop = _monto_int(monto)
-    if monto_cop is None or monto_cop != int(suscripcion.precio_cop):
+    moneda_recibida = str(moneda or "").upper()
+    moneda_esperada = (suscripcion.moneda or "COP").upper()
+    if monto_cop is None or monto_cop != int(suscripcion.precio_cop) or (
+        moneda_recibida and moneda_recibida != moneda_esperada
+    ):
+        motivo = "pago_monto_distinto" if monto_cop != int(suscripcion.precio_cop) else "pago_moneda_distinta"
+        suscripcion.ultimo_error = motivo
+        solicitar_pago_manual(
+            db,
+            suscripcion,
+            nota=(
+                f"Pago Mercado Pago {referencia}: recibido {monto} {moneda or ''}; "
+                f"esperado {suscripcion.precio_cop} {moneda_esperada}."
+            ),
+            commit=False,
+        )
+        db.commit()
         log.warning(
-            "suscripcion_pago_monto_distinto suscripcion=%s esperado=%s recibido=%s",
+            "suscripcion_pago_discrepancia suscripcion=%s motivo=%s esperado=%s recibido=%s moneda=%s",
             suscripcion.id,
+            motivo,
             suscripcion.precio_cop,
             monto,
-        )
-        return False
-    if moneda and str(moneda).upper() != (suscripcion.moneda or "COP").upper():
-        log.warning(
-            "suscripcion_pago_moneda_distinta suscripcion=%s esperada=%s recibida=%s",
-            suscripcion.id,
-            suscripcion.moneda,
             moneda,
         )
         return False
@@ -576,11 +591,12 @@ def registrar_pago_aprobado(
     suscripcion.ultimo_error = None
     _activar_cuenta_si_pendiente(db, suscripcion, primera)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         log.info("suscripcion_pago_duplicado referencia=%s", referencia)
         return False
+    db.commit()
     log.info(
         "suscripcion_pago_aprobado suscripcion=%s monto=%s periodo_fin=%s",
         suscripcion.id,
@@ -892,8 +908,23 @@ def activar_manual(
     actor: str,
     referencia: str | None = None,
     monto,
+    solicitud_id: int | None = None,
 ) -> PagoSuscripcion:
-    """Registra un pago manual y extiende un mes; usado por superadministración."""
+    """Registra un pago manual y extiende un mes; idempotente por referencia."""
+    ref = (referencia or "").strip()[:500] or None
+    referencia_pago = f"manual:{uuid4().hex}"
+    if ref:
+        digest = hashlib.sha256(
+            f"{suscripcion.id}:{ref}".encode("utf-8")
+        ).hexdigest()[:32]
+        referencia_pago = f"manual:ref:{digest}"
+        existente = (
+            db.query(PagoSuscripcion)
+            .filter(PagoSuscripcion.referencia == referencia_pago)
+            .first()
+        )
+        if existente is not None:
+            return existente
     monto_cop = _monto_int(monto)
     if monto_cop is None or monto_cop <= 0:
         monto_cop = int(suscripcion.precio_cop)
@@ -904,14 +935,14 @@ def activar_manual(
     pago = PagoSuscripcion(
         suscripcion_id=suscripcion.id,
         proveedor="manual",
-        referencia=f"manual:{uuid4().hex}",
+        referencia=referencia_pago,
         monto_cop=monto_cop,
         moneda=suscripcion.moneda or "COP",
         pagado_en=ahora,
         periodo_inicio=base,
         periodo_fin=nuevo_fin,
         registrado_por=actor,
-        detalle=(referencia or "").strip()[:500] or None,
+        detalle=ref,
     )
     db.add(pago)
     suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
@@ -923,10 +954,15 @@ def activar_manual(
     suscripcion.cancelada_en = None
     suscripcion.ultimo_error = None
     _activar_cuenta_si_pendiente(db, suscripcion, primera)
-    for solicitud in db.query(SolicitudPagoManual).filter(
+    solicitudes_pendientes = db.query(SolicitudPagoManual).filter(
         SolicitudPagoManual.suscripcion_id == suscripcion.id,
         SolicitudPagoManual.estado == "pendiente",
-    ):
+    )
+    if solicitud_id is not None:
+        solicitudes_pendientes = solicitudes_pendientes.filter(
+            SolicitudPagoManual.id == solicitud_id
+        )
+    for solicitud in solicitudes_pendientes:
         solicitud.estado = "atendida"
         solicitud.atendida_en = ahora
         solicitud.atendida_por = actor

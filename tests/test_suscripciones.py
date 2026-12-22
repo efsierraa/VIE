@@ -888,3 +888,90 @@ def test_estado_publico_valida_token(client):
         assert client.get("/api/suscripcion/estado/corto").status_code == 404
     finally:
         _limpiar_por_codigo(datos["codigo"])
+
+
+def test_estado_efectivo_no_da_gracia_a_cancelada_ni_pendiente():
+    ahora = utcnow()
+    cancelada = Suscripcion(
+        estado="cancelada",
+        periodo_fin=ahora - timedelta(days=1),
+        gracia_hasta=ahora + timedelta(days=5),
+    )
+    assert suscripciones.estado_efectivo(cancelada, ahora) == "cancelada"
+    cancelada.estado = "pendiente"
+    assert suscripciones.estado_efectivo(cancelada, ahora) == "pendiente"
+
+
+def test_activar_manual_atiende_una_solicitud_y_es_idempotente_por_referencia():
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo, estado="pendiente", periodo_fin=utcnow())
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            suscripcion.periodo_fin = None
+            suscripcion.periodo_inicio = None
+            primera = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="uno"
+            )
+            segunda = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="dos"
+            )
+            db.add_all([primera, segunda])
+            db.commit()
+            db.refresh(primera)
+            db.refresh(segunda)
+
+            pago = suscripciones.activar_manual(
+                db,
+                suscripcion,
+                actor="prueba",
+                referencia=f"TRF-{sufijo}",
+                monto=50000,
+                solicitud_id=primera.id,
+            )
+            db.refresh(primera)
+            db.refresh(segunda)
+            assert primera.estado == "atendida"
+            assert segunda.estado == "pendiente"
+
+            repetido = suscripciones.activar_manual(
+                db,
+                suscripcion,
+                actor="prueba",
+                referencia=f"TRF-{sufijo}",
+                monto=50000,
+                solicitud_id=segunda.id,
+            )
+            assert repetido.id == pago.id
+            assert db.query(PagoSuscripcion).filter(
+                PagoSuscripcion.suscripcion_id == suscripcion.id
+            ).count() == 1
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_webhook_acepta_data_id_en_cuerpo_y_rechaza_json_invalido(client, monkeypatch):
+    secreto = "secreto-webhook-test"
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    capturado = {}
+    monkeypatch.setattr(
+        suscripciones,
+        "sincronizar_cobro_autorizado_por_id",
+        lambda db, data_id: capturado.setdefault("id", data_id),
+    )
+    firma = _firma_webhook(secreto, "777", "req-1")
+    cuerpo = {"type": "subscription_authorized_payment", "data": {"id": "777"}}
+    r = client.post(
+        "/webhooks/mercadopago",
+        json=cuerpo,
+        headers={"x-request-id": "req-1", "x-signature": firma},
+    )
+    assert r.status_code == 200, r.text
+    assert capturado["id"] == "777"
+
+    r = client.post(
+        "/webhooks/mercadopago",
+        content=b"{",
+        headers={"content-type": "application/json"},
+    )
+    assert r.status_code == 400

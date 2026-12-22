@@ -40,11 +40,6 @@ def access_token() -> str:
     return (os.environ.get("VIE_MERCADOPAGO_ACCESS_TOKEN") or "").strip()
 
 
-def public_key() -> str:
-    """Se conserva para la configuración local; el flujo redirect no la usa."""
-    return (os.environ.get("VIE_MERCADOPAGO_PUBLIC_KEY") or "").strip()
-
-
 def webhook_secret() -> str:
     return (os.environ.get("VIE_MERCADOPAGO_WEBHOOK_SECRET") or "").strip()
 

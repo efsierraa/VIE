@@ -2,10 +2,29 @@
 // Reutiliza `pedir` de plataforma.js para el manejo común de errores y sesión.
 
 (() => {
-  const traducir = (clave, parametros) => {
-    if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
-    if (typeof window.t === "function") return window.t(clave, parametros);
-    return clave;
+  const pedirSeguro = async (url, metodo, datos) => {
+    if (typeof window.pedir !== "function") {
+      alert(window.tSeguro("js.comun.error"));
+      return null;
+    }
+    return window.pedir(url, metodo, datos);
+  };
+
+  const avisar = texto => {
+    if (typeof window.avisarEnPagina === "function") {
+      window.avisarEnPagina("suscripciones-aviso", texto);
+    } else {
+      alert(texto);
+    }
+  };
+
+  const enteroValido = campo => {
+    if (!campo || campo.value.trim() === "") return null;
+    const valor = Number(campo.value);
+    if (!Number.isInteger(valor)) return null;
+    const minimo = campo.min === "" ? -Infinity : Number(campo.min);
+    const maximo = campo.max === "" ? Infinity : Number(campo.max);
+    return valor >= minimo && valor <= maximo ? valor : null;
   };
 
   const formSuscripciones = document.getElementById("suscripciones-config-form");
@@ -15,16 +34,37 @@
       const boton = formSuscripciones.querySelector("button[type=submit]");
       if (boton) boton.disabled = true;
       try {
-        const datos = {
-          precio_cop: Number(formSuscripciones.elements.precio_cop.value),
-          limite_usuarios: Number(formSuscripciones.elements.limite_usuarios.value),
-          dias_gracia: Number(formSuscripciones.elements.dias_gracia.value),
-          email_ventas: formSuscripciones.elements.email_ventas.value.trim()
-        };
-        const respuesta = await pedir("/api/plataforma/suscripciones/config", "PATCH", datos);
-        if (respuesta) {
-          avisarEnPagina("suscripciones-aviso", traducir("js.suscripcion.config_guardada"));
+        const precio = enteroValido(formSuscripciones.elements.precio_cop);
+        if (precio === null) {
+          alert(window.tSeguro("suscripcion.error.precio_invalido"));
+          return;
         }
+        const limite = enteroValido(formSuscripciones.elements.limite_usuarios);
+        if (limite === null) {
+          alert(window.tSeguro("suscripcion.error.limite_invalido"));
+          return;
+        }
+        const diasGracia = enteroValido(formSuscripciones.elements.dias_gracia);
+        if (diasGracia === null) {
+          alert(window.tSeguro("suscripcion.error.gracia_invalida"));
+          return;
+        }
+        const email = formSuscripciones.elements.email_ventas.value.trim();
+        if (!email) {
+          alert(window.tSeguro("suscripcion.error.email_invalido"));
+          return;
+        }
+        const respuesta = await pedirSeguro(
+          "/api/plataforma/suscripciones/config",
+          "PATCH",
+          {
+            precio_cop: precio,
+            limite_usuarios: limite,
+            dias_gracia: diasGracia,
+            email_ventas: email
+          }
+        );
+        if (respuesta) avisar(window.tSeguro("js.suscripcion.config_guardada"));
       } finally {
         if (boton) boton.disabled = false;
       }
@@ -39,9 +79,12 @@
 
   if (document.readyState === "complete") abrirPanelSuscripciones();
   else window.addEventListener("load", abrirPanelSuscripciones);
+  window.addEventListener("hashchange", abrirPanelSuscripciones);
 
   const recargarSuscripciones = () => {
-    if (typeof recordarDestino === "function") recordarDestino("#suscripciones-config");
+    if (typeof window.recordarDestino === "function") {
+      window.recordarDestino("#suscripciones-config");
+    }
     history.replaceState(null, "", "#suscripciones-config");
     location.reload();
   };
@@ -51,26 +94,26 @@
     const boton = origen ? origen.closest("button[data-suscripcion-accion]") : null;
     if (!boton || boton.disabled) return;
     const accion = boton.dataset.suscripcionAccion;
-    const id = Number(boton.dataset.id);
-    if (!Number.isInteger(id) || id <= 0) return;
+    const solicitudId = Number(boton.dataset.solicitudId);
+    if (!Number.isInteger(solicitudId) || solicitudId <= 0) return;
     boton.disabled = true;
     try {
       if (accion === "solicitud-descartar") {
-        if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
-        const respuesta = await pedir(
-          `/api/plataforma/suscripciones/solicitudes/${id}/descartar`, "POST", {}
+        if (!confirm(window.tSeguro("js.suscripcion.confirmar_descartar"))) return;
+        const respuesta = await pedirSeguro(
+          `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
         );
         if (respuesta) recargarSuscripciones();
         return;
       }
-      if (accion !== "solicitud-activar" && accion !== "activar") return;
-      const referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
+      if (accion !== "solicitud-activar") return;
+      const referencia = prompt(window.tSeguro("js.suscripcion.referencia_prompt"));
       if (referencia === null) return;
-      if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
-      const url = accion === "solicitud-activar"
-        ? `/api/plataforma/suscripciones/solicitudes/${id}/activar`
-        : `/api/plataforma/suscripciones/${id}/activar`;
-      const respuesta = await pedir(url, "POST", {referencia: referencia.trim() || null});
+      if (!confirm(window.tSeguro("js.suscripcion.confirmar_activar"))) return;
+      const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
+      const respuesta = await pedirSeguro(
+        url, "POST", {referencia: referencia.trim() || null}
+      );
       if (respuesta) recargarSuscripciones();
     } finally {
       boton.disabled = false;

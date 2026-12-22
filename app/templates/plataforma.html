@@ -543,6 +543,7 @@
   </form>
 </dialog>
 
+{% if user and user.role == "superadmin" %}
 <details class="card" id="suscripciones-config">
   <summary>
     <span class="integracion-linea">
@@ -600,8 +601,8 @@
           <td>{{ formatear_cop(item.suscripcion.precio_cop) }}</td>
           <td>{{ item.solicitud.creada_en|dt }}</td>
           <td>
-            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
-            <button type="button" class="small danger" data-suscripcion-accion="solicitud-descartar" data-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_descartar') }}</button>
+            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            <button type="button" class="small danger" data-suscripcion-accion="solicitud-descartar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_descartar') }}</button>
           </td>
         </tr>
         {% endfor %}
@@ -640,7 +641,9 @@
           <td>{{ formatear_cop(item.s.precio_cop) }}</td>
           <td>{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
           <td>
-            <button type="button" class="small" data-suscripcion-accion="activar" data-id="{{ item.s.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            {% if item.solicitud %}
+            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            {% else %}—{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -651,6 +654,7 @@
   <p class="hint">{{ t('plataforma.suscripciones_sin_registros') }}</p>
   {% endif %}
 </details>
+{% endif %}
 
 {% for item in organizaciones %}
 {% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}

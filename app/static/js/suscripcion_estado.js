@@ -1,6 +1,6 @@
 // Sondea el estado público del pago mientras la suscripción está pendiente.
-// Al cambiar el estado recarga la página; si la red falla o se agota el tiempo,
-// lo avisa y detiene el sondeo para no ocultar el problema.
+// Encadena un único timeout y pausa el sondeo cuando la pestaña está oculta;
+// si la red falla o se agota el tiempo, avisa y detiene el sondeo.
 
 const MAX_INTENTOS = 75;
 const INTERVALO_MS = 4000;
@@ -16,7 +16,9 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     const textoError = raizEstado.dataset.pollError || "";
     let fallos = 0;
     let intentos = 0;
-    let intervalo = null;
+    let programado = null;
+    let detenido = false;
+    let revisar = null;
 
     const mostrarAviso = texto => {
       if (!aviso) return;
@@ -24,13 +26,26 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       aviso.hidden = false;
     };
 
+    const cancelarProgramado = () => {
+      if (programado !== null) clearTimeout(programado);
+      programado = null;
+    };
+
     const detener = texto => {
-      if (intervalo !== null) clearInterval(intervalo);
-      intervalo = null;
+      detenido = true;
+      cancelarProgramado();
       mostrarAviso(texto);
     };
 
-    const revisar = async () => {
+    const programar = ms => {
+      if (detenido || document.hidden) return;
+      cancelarProgramado();
+      programado = setTimeout(revisar, ms);
+    };
+
+    revisar = async () => {
+      programado = null;
+      if (detenido || document.hidden) return;
       if (intentos >= MAX_INTENTOS) {
         detener(textoError);
         return;
@@ -43,15 +58,29 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         fallos = 0;
         mostrarAviso(textoOk);
         if (datos && datos.estado && datos.estado !== "pendiente") {
+          detenido = true;
+          cancelarProgramado();
           location.reload();
+          return;
         }
       } catch (error) {
         fallos += 1;
-        if (fallos >= FALLOS_PERMITIDOS) detener(textoError);
+        if (fallos >= FALLOS_PERMITIDOS) {
+          detener(textoError);
+          return;
+        }
       }
+      programar(INTERVALO_MS);
     };
 
-    intervalo = setInterval(revisar, INTERVALO_MS);
-    setTimeout(revisar, PRIMER_INTENTO_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        cancelarProgramado();
+      } else if (!detenido && programado === null) {
+        programar(0);
+      }
+    });
+
+    programar(PRIMER_INTENTO_MS);
   }
 }

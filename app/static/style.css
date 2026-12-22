@@ -4136,9 +4136,6 @@ button.foto-paquete-ampliar:hover { background: none; }
   .suscripcion-acciones button { width: 100%; }
   .suscripcion-datos { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 380px) {
-  .suscripcion-datos { grid-template-columns: minmax(0, 1fr); }
-}
 @media (prefers-reduced-motion: reduce) {
   .landing-laser,
   .landing-flotante-uno,
