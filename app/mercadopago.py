@@ -15,7 +15,7 @@ import os
 import threading
 import time
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -53,7 +53,20 @@ def configurado() -> bool:
 
 
 def _base() -> str:
-    return (os.environ.get("VIE_MERCADOPAGO_API_BASE") or API_BASE_DEFECTO).rstrip("/")
+    bruto = (os.environ.get("VIE_MERCADOPAGO_API_BASE") or API_BASE_DEFECTO).strip()
+    base = bruto.rstrip("/")
+    parsed = urlparse(base)
+    if (
+        parsed.scheme != "https"
+        or not parsed.netloc
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise MercadoPagoError(
+            "VIE_MERCADOPAGO_API_BASE debe ser una URL HTTPS sin ruta"
+        )
+    return base
 
 
 def _cliente() -> httpx.Client:

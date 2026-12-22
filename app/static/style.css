@@ -4160,7 +4160,8 @@ button.foto-paquete-ampliar:hover { background: none; }
 .chip.chip-suscripcion-gracia { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-vencida { background: var(--error-suave); color: var(--error); }
 .chip.chip-suscripcion-cancelada,
-.chip.chip-suscripcion-cancelada_al_final { background: var(--gris-suave); color: var(--gris-texto); }
+.chip.chip-suscripcion-cancelada_al_final,
+.chip.chip-suscripcion-desconocido { background: var(--gris-suave); color: var(--gris-texto); }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }
 .condiciones p { margin: 0.4rem 0; }

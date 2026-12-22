@@ -49,8 +49,8 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
   tarjeta del plan y en condiciones, y se aplica automáticamente al arrancar y a
   diario mediante `purgar_conjuntos_vencidos` (también cubierto por
   `tests/test_retencion_suscripciones.py`).
-- La ayuda de clave indica **8 a 72 caracteres** y aclara que los acentos y
-  emojis cuentan como varios; el pie muestra la bandera de Colombia justo después
+- La ayuda de clave indica **8 a 72 bytes UTF-8 (hasta 72 letras sin acento)** y
+  aclara que los acentos y emojis ocupan más; el pie muestra la bandera de Colombia justo después
   de «hecho con amor en».
 - Las capturas de landing, venta, condiciones y gestión del admin se regeneraron
   con la app local el 22/12/2026 para reflejar estos cambios.

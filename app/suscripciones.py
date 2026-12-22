@@ -1446,9 +1446,8 @@ def activar_manual(
         ref_completa = ref
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
-        digest = hashlib.sha256(
-            f"{suscripcion.id}:{ref_completa}".encode("utf-8")
-        ).hexdigest()[:32]
+        referencia_normalizada = f"{suscripcion.id}:{ref_completa.strip().upper()}"
+        digest = hashlib.sha256(referencia_normalizada.encode("utf-8")).hexdigest()[:32]
         referencia_pago = f"manual:ref:{digest}"
         existente = (
             db.query(PagoSuscripcion)

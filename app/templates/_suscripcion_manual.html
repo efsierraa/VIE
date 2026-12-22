@@ -1,6 +1,7 @@
 {# Contrato: resumen.precio_cop, idioma y enlace_manual/email_soporte; los flags
    manual_mostrar_form, manual_mostrar_contacto y manual_action los define quien incluye el parcial.
    El POST está protegido en servidor por validación de Origin/Referer same-origin. #}
+{% set resumen = resumen|default({}) %}
 {% set manual_mostrar_form = manual_mostrar_form|default(false) %}
 {% set manual_mostrar_contacto = manual_mostrar_contacto|default(false) %}
 <section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">

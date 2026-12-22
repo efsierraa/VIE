@@ -2146,9 +2146,8 @@ def _verificar_secreto() -> None:
 
 
 async def _bucle_retencion_suscripciones() -> None:
-    """Ejecuta la retención de conjuntos vencidos una vez al día."""
+    """Ejecuta la retención al arrancar y luego una vez al día."""
     while True:
-        await asyncio.sleep(24 * 60 * 60)
         try:
             await asyncio.to_thread(_ejecutar_retencion_suscripciones)
         except Exception as exc:
@@ -2156,6 +2155,7 @@ async def _bucle_retencion_suscripciones() -> None:
                 "barrido_retencion_suscripciones_error tipo=%s",
                 type(exc).__name__,
             )
+        await asyncio.sleep(24 * 60 * 60)
 
 
 def _ejecutar_retencion_suscripciones() -> None:

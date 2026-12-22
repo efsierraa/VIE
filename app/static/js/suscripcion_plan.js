@@ -21,7 +21,12 @@
 
     const sincronizarExtra = () => {
       if (!selectorCantidad || !contenedorExtra || !plantillaExtra) return;
-      const total = Math.max(2, Number(selectorCantidad.value) || 2);
+      const minimo = Number(selectorCantidad.min) || 2;
+      const maximo = Number(selectorCantidad.max) || Infinity;
+      const total = Math.min(
+        maximo,
+        Math.max(minimo, Number(selectorCantidad.value) || minimo)
+      );
       const deseadas = total - 1;
       while (contenedorExtra.children.length > deseadas) {
         contenedorExtra.lastElementChild.remove();
@@ -73,7 +78,9 @@
         return modelo ? modelo.cloneNode(true) : null;
       };
       const sincronizar = () => {
-        const total = Math.max(1, Number(selector.value) || 1);
+        const minimo = Number(selector.min) || 1;
+        const maximo = Number(selector.max) || Infinity;
+        const total = Math.min(maximo, Math.max(minimo, Number(selector.value) || minimo));
         // Se conservan las filas existentes: sólo se quitan las sobrantes o se
         // añaden al final, sin destruir los valores ya escritos al aumentar.
         while (contenedor.children.length > total) {

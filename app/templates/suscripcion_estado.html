@@ -14,7 +14,7 @@
 {% else %}
 {# El checkout_token es un identificador público de seguimiento; la API devuelve solo estado mínimo. #}
 {% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
-{% set estado_clase = estado_actual if estado_actual != 'desconocido' else 'pendiente' %}
+{% set estado_clase = estado_actual %}
 {% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
 <section
   class="card suscripcion-estado{% if resumen.acceso %} suscripcion-estado-ok{% endif %}"
@@ -66,7 +66,7 @@
   <p>{{ t('suscripcion.estado_pagina.cancelada_texto') }}</p>
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada', 'cancelada_al_final') %}
+  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
   {% if pagos_habilitados %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>
