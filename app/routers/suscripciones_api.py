@@ -285,6 +285,10 @@ def descartar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
+    referencia = db.get(SolicitudPagoManual, solicitud_id)
+    if referencia is None:
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
+    _suscripcion_para_activar(db, referencia.suscripcion_id)
     solicitud = _bloquear_solicitud(db, solicitud_id)
     _validar_solicitud_pendiente(solicitud)
     suscripciones.descartar_solicitud_manual(db, solicitud, actor=admin.username)

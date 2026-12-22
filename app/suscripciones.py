@@ -1043,7 +1043,6 @@ def registrar_pago_aprobado(
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
         suscripcion.ultimo_error = motivo_no_reactivable
-        db.flush()
         log.warning(
             "suscripcion_pago_no_reactivable suscripcion=%s motivo=%s",
             suscripcion.id,
@@ -1732,7 +1731,6 @@ def activar_manual(
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
         suscripcion.ultimo_error = motivo_no_reactivable
-        db.flush()
         log.warning(
             "suscripcion_manual_no_reactivable suscripcion=%s motivo=%s",
             suscripcion.id,

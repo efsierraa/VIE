@@ -1100,7 +1100,6 @@ def test_pago_posterior_a_purga_no_reactiva_cuenta(config_guardada):
                 monto=50000,
                 moneda="COP",
             ) is False
-            db.refresh(suscripcion)
             assert suscripcion.estado == "pendiente"
             assert suscripcion.ultimo_error == "prueba_purgada"
             assert (

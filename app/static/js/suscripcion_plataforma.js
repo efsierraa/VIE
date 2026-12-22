@@ -201,7 +201,7 @@
           actualizarResumen(respuesta.config);
           avisar(traducir("js.suscripcion.config_guardada"));
         } else if (respuesta && respuesta.ok === true) {
-          avisarError(traducir("js.comun.error"));
+          console.warn("suscripciones_config_sin_resumen", respuesta);
         }
       } catch (error) {
         console.error("suscripciones_config_error", error);
