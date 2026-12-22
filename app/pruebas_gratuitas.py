@@ -656,6 +656,7 @@ def _purgar_una_prueba(
         return None
     conjunto = (
         db.query(Conjunto)
+        .enable_eagerloads(False)
         .filter(Conjunto.id == suscripcion.conjunto_id)
         .populate_existing()
         .with_for_update()
@@ -844,10 +845,11 @@ def purgar_pruebas_vencidas(
                 )
         except Exception as exc:  # un alta fallida no bloquea a las demás
             log.warning(
-                "prueba_purga_error conjunto_id=%s prueba_id=%s tipo=%s",
+                "prueba_purga_error conjunto_id=%s prueba_id=%s tipo=%s detalle=%s",
                 conjunto_id,
                 prueba_id,
                 type(exc).__name__,
+                str(exc)[:300],
             )
             if not db.is_active:
                 try:
