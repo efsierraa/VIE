@@ -2,6 +2,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Inactivo en una cuenta personal (GitHub no ofrece merge queue ahí); se
+  # conserva listo para una futura cola de merge si el repo pasa a organización.
+  merge_group:
   workflow_dispatch:
 
 permissions:

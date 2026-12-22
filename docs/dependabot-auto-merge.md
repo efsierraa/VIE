@@ -12,7 +12,7 @@ La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa
 
 GitHub no vuelve a ejecutar los checks al mergear una PR: reutiliza el último resultado del SHA de la PR. El 2026-12-22 el `pip-audit` de la PR #288 terminó a las 00:33:38 UTC sin hallazgos, el aviso `GHSA-rr9w-vmjp-9cg9` (`CVE-2026-137940`, Pillow 13.0.0) se actualizó en OSV a las 00:45:13 UTC, `tests` terminó a las 00:47:17 UTC y el merge ocurrió a las 00:48:06 UTC; el CI de `push` a `main` falló a las 00:48:42 UTC (run 50938539998, issue #292).
 
-GitHub solo ofrece cola de merge en repositorios públicos de una organización; este repo pertenece a la cuenta personal `efsierraa` y la API rechaza la regla `merge_queue` con `422 Invalid rule 'merge_queue'` (issue #295). La protección se aplica en dos capas:
+GitHub solo ofrece cola de merge en repositorios públicos de una organización; este repo pertenece a la cuenta personal `efsierraa` y la API rechaza la regla `merge_queue` con `422 Invalid rule 'merge_queue'` (issue #295). El workflow conserva el evento `merge_group` listo para si el repositorio pasa a una organización; mientras tanto la protección se aplica en dos capas:
 
 - `pip-audit` tiene `needs: tests`: corre al final del CI, después de la suite contra SQLite y PostgreSQL, así que su resultado se calcula cerca del momento en que se cumplen los checks requeridos.
 - `AGENTS.md` y el ruleset `pr-requerido` (que exige la rama actualizada con `main`) obligan a reejecutar el CI sobre el SHA exacto de la PR si `pip-audit` terminó hace más de 10 minutos o `main` recibió commits nuevos; el merge espera esa ejecución.
