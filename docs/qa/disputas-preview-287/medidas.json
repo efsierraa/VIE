@@ -1,0 +1,192 @@
+{
+  "metadata": {
+    "fecha": "2026-12-22T00:01:14.430Z",
+    "rama": "efsierraa/disputas-preview-287",
+    "commit": "db15d2222f",
+    "pagina": "GET /admin/disputas (detalle del caso)",
+    "servidor": "uvicorn local con SQLite aislada ignored/qa-287/vie.db",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "anchos": [
+      1280,
+      390
+    ],
+    "caso_con_foto": "bb2d5cff-0635-4736-a545-819cf6058e98",
+    "caso_fallo_forzado": "58e0caaf-1c2c-42e9-8f62-377fef2f85c6"
+  },
+  "medidas": [
+    {
+      "etiqueta": "detalle-1280",
+      "viewport": {
+        "w": 1280,
+        "h": 1000,
+        "movil": false
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "bodyScrollWidth": 1265,
+        "overflow": false
+      },
+      "drawer": {
+        "x": 793,
+        "y": 0,
+        "width": 472,
+        "height": 1000
+      },
+      "imagen": {
+        "src": "/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "currentSrc": "http://127.0.0.1:8791/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "alt": "Foto del paquete DBKTH7",
+        "naturalWidth": 640,
+        "naturalHeight": 420,
+        "rect": {
+          "x": 824,
+          "y": 654.28125,
+          "width": 70,
+          "height": 70
+        },
+        "completa": true
+      },
+      "boton": {
+        "ariaLabel": "Ampliar foto del paquete DBKTH7",
+        "ampliar": true,
+        "rect": {
+          "x": 823,
+          "y": 653.28125,
+          "width": 72,
+          "height": 72
+        },
+        "dentroDelDrawer": true
+      },
+      "enlace": {
+        "href": "/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "texto": "Ver foto",
+        "ampliar": true
+      },
+      "placeholderVisible": false,
+      "hint": [
+        "Guardada al recibir. Se borra sola 30 días después de la entrega."
+      ],
+      "foco": "drawer-titulo",
+      "drawerAbierto": true,
+      "visor": {
+        "abierto": true,
+        "naturalWidth": 640,
+        "srcIgualAlBoton": true,
+        "focoEntrada": "cerrar",
+        "cerrado": true,
+        "focoVuelveAlBoton": true
+      }
+    },
+    {
+      "etiqueta": "detalle-390",
+      "viewport": {
+        "w": 390,
+        "h": 1200,
+        "movil": true
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "overflow": false
+      },
+      "drawer": {
+        "x": 0,
+        "y": 96,
+        "width": 390,
+        "height": 1104
+      },
+      "imagen": {
+        "src": "/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "currentSrc": "http://127.0.0.1:8791/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "alt": "Foto del paquete DBKTH7",
+        "naturalWidth": 640,
+        "naturalHeight": 420,
+        "rect": {
+          "x": 27.59375,
+          "y": 762.5,
+          "width": 70,
+          "height": 70
+        },
+        "completa": true
+      },
+      "boton": {
+        "ariaLabel": "Ampliar foto del paquete DBKTH7",
+        "ampliar": true,
+        "rect": {
+          "x": 26.59375,
+          "y": 761.5,
+          "width": 72,
+          "height": 72
+        },
+        "dentroDelDrawer": true
+      },
+      "enlace": {
+        "href": "/api/packages/bb2d5cff-0635-4736-a545-819cf6058e98/foto",
+        "texto": "Ver foto",
+        "ampliar": true
+      },
+      "placeholderVisible": false,
+      "hint": [
+        "Guardada al recibir. Se borra sola 30 días después de la entrega."
+      ],
+      "foco": "drawer-titulo",
+      "drawerAbierto": true,
+      "visor": {
+        "abierto": true,
+        "naturalWidth": 640,
+        "srcIgualAlBoton": true,
+        "focoEntrada": "cerrar",
+        "cerrado": true,
+        "focoVuelveAlBoton": true
+      }
+    }
+  ],
+  "fallback": [
+    {
+      "etiqueta": "fallback-1280",
+      "viewport": {
+        "w": 1280,
+        "h": 1000,
+        "movil": false
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "overflow": false
+      },
+      "imgVisible": false,
+      "botonVisible": false,
+      "enlaceVisible": false,
+      "placeholderVisible": true,
+      "hint": [
+        "Sin foto del paquete."
+      ],
+      "drawerAbierto": true
+    },
+    {
+      "etiqueta": "fallback-390",
+      "viewport": {
+        "w": 390,
+        "h": 1200,
+        "movil": true
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "imgVisible": false,
+      "botonVisible": false,
+      "enlaceVisible": false,
+      "placeholderVisible": true,
+      "hint": [
+        "Sin foto del paquete."
+      ],
+      "drawerAbierto": true
+    }
+  ],
+  "errores_runtime": []
+}

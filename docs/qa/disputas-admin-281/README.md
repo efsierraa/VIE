@@ -58,6 +58,10 @@ confirmación, QR y movimiento reducido.
 | `prefers-reduced-motion` | Con la preferencia emulada, el panel abierto tiene `animation-name: none` y `transition-duration: 0s`. |
 | Errores de página | `Runtime.exceptionThrown` vacío durante todo el recorrido. |
 
+La miniatura real de la foto del paquete en el drawer (issue #287) se verificó aparte
+en móvil y escritorio, con el fallo de carga forzado, en
+[`docs/qa/disputas-preview-287/`](../disputas-preview-287/README.md).
+
 ## Límites
 
 - La sesión de QA usó `VIE_ENFORCE_ADMIN_2FA=0` sobre la base aislada; el flujo 2FA

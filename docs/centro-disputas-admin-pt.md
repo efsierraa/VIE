@@ -77,7 +77,10 @@ resolução e sem ação de confirmação.
 A evidência visível no cartão resume o método de entrega (QR, código ou busca) e se isenta
 o vigilante, o documento de quem reclamou e sua última conferência se houver, a foto do
 pacote e a foto do documento quando disponíveis. As imagens não são carregadas na lista;
-abrem no visualizador a partir do detalhe.
+ao abrir o detalhe é exibida a miniatura real da foto do pacote, e tanto a miniatura quanto
+o link **Ver foto** abrem o visualizador. Se a foto falta, expirou ou falha o carregamento,
+o cartão mostra o ícone do pacote com o estado vazio ou apagado em vez de uma imagem
+quebrada.
 
 ## Detalhe do caso
 
@@ -90,8 +93,10 @@ detalhe é carregado sob demanda e mostra, nesta ordem:
    telefone, descrição, data de entrega e quem entregou.
 3. **Evidência de entrega:** método de entrega e se isenta o vigilante; documento de quem
    reclamou com seu método, última conferência, resultado e ações para ver a foto do
-   documento ou conferi-lo de novo quando a assinatura permite; foto do pacote com o aviso
-   de retenção de 30 dias após a entrega.
+   documento ou conferi-lo de novo quando a assinatura permite; foto do pacote com sua
+   miniatura visível, o aviso de retenção de 30 dias após a entrega e o link **Ver foto**. A
+   miniatura e o link abrem o visualizador de imagens; a miniatura é um botão focável pelo
+   teclado.
 4. **Histórico de alterações:** os registros de edição do pacote, do mais recente ao mais
    antigo. Toda edição e confirmação de disputa fica no controle de edições.
 
@@ -148,4 +153,6 @@ os controles mantêm alvos de toque de pelo menos 44 px.
 Os testes focalizados da central de disputas estão em
 `tests/test_disputas_admin_281.py` (rotas, API, permissões por papel e condomínio, filtros,
 estados, renderização, sintaxe JS). As capturas e medições do Chrome headless estão em
-[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md).
+[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md); as da miniatura da
+foto no celular, no computador e com falha forçada de carregamento estão em
+[`docs/qa/disputas-preview-287/`](../qa/disputas-preview-287/README.md).

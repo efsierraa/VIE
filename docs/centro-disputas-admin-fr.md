@@ -79,7 +79,10 @@ résolution et n’ont aucune action de confirmation.
 La preuve visible sur la carte résume la méthode de livraison (QR, code ou recherche) et
 si elle dégage le garde, la pièce du réclamant et sa dernière vérification s’il y en a une,
 la photo du colis et la photo de la pièce lorsqu’elles sont disponibles. Les images ne sont
-pas chargées dans la liste ; elles s’ouvrent dans la visionneuse depuis le détail.
+pas chargées dans la liste ; à l’ouverture du détail, la miniature réelle de la photo du
+colis s’affiche, et la miniature comme le lien **Voir la photo** ouvrent la visionneuse. Si
+la photo manque, a expiré ou échoue au chargement, la carte affiche l’icône du colis avec
+l’état vide ou supprimé au lieu d’une image cassée.
 
 ## Détail du cas
 
@@ -93,7 +96,9 @@ mobile. Le détail est chargé à la demande et affiche, dans cet ordre :
 3. **Preuve de livraison :** méthode de livraison et si elle dégage le garde ; pièce du
    réclamant avec sa méthode, sa dernière vérification, le résultat et les actions pour voir
    la photo de la pièce ou la vérifier de nouveau lorsque la signature le permet ; photo du
-   colis avec l’avis de conservation de 30 jours après la livraison.
+   colis avec sa miniature visible, l’avis de conservation de 30 jours après la livraison et
+   le lien **Voir la photo**. La miniature et le lien ouvrent la visionneuse d’images ; la
+   miniature est un bouton accessible au clavier.
 4. **Historique des modifications :** les registres d’édition du colis, du plus récent au
    plus ancien. Chaque modification et confirmation de litige est consignée dans le
    contrôle des modifications.
@@ -156,4 +161,6 @@ gardent des cibles tactiles d’au moins 44 px.
 Les tests ciblés du centre des litiges se trouvent dans `tests/test_disputas_admin_281.py`
 (routes, API, permissions par rôle et immeuble, filtres, états, rendu, syntaxe JS). Les
 captures et mesures Chrome headless sont dans
-[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md).
+[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md) ; celles de la
+miniature de la photo sur mobile, ordinateur et avec échec forcé du chargement sont dans
+[`docs/qa/disputas-preview-287/`](../qa/disputas-preview-287/README.md).
