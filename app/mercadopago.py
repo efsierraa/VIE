@@ -224,8 +224,12 @@ def _firmas_de(cabecera: str) -> dict[str, str]:
     partes: dict[str, str] = {}
     for trozo in (cabecera or "").split(","):
         clave, separador, valor = trozo.strip().partition("=")
-        if separador:
-            partes[clave.strip().lower()] = valor.strip()
+        clave = clave.strip().lower()
+        if not separador or not clave:
+            continue
+        if clave in partes:
+            return {}
+        partes[clave] = valor.strip()
     return partes
 
 
@@ -239,8 +243,8 @@ def validar_firma_webhook(
 ) -> bool:
     """Valida `x-signature` con el manifiesto oficial de Mercado Pago.
 
-    Exige `data.id`, `x-request-id` y `ts`; no acepta manifiestos parciales ni
-    reinterpreta el timestamp. El `ts` debe caer dentro de la tolerancia.
+    Exige `data.id`, `x-request-id` y `ts`; no acepta manifiestos parciales.
+    El `ts` debe ser decimal sin signo y caer dentro de la tolerancia.
     """
     if not secret:
         return False

@@ -1,9 +1,9 @@
 // Sondea el estado público del pago mientras la suscripción está pendiente.
-// Encadena un único timeout y pausa el sondeo cuando la pestaña está oculta;
-// si la red falla o se agota el tiempo, avisa y detiene el sondeo.
+// Asume un único bloque `[data-suscripcion-estado]` por página. Encadena un
+// único timeout, pausa el sondeo cuando la pestaña está oculta y permite hasta
+// cinco minutos de tiempo activo; los fallos transitorios no detienen el sondeo.
 
-// 75 intentos × 4 s ≈ 5 min de ventana de espera.
-const MAX_INTENTOS = 75;
+const DURACION_ESPERA_MS = 5 * 60 * 1000;
 const INTERVALO_MS = 4000;
 const PRIMER_INTENTO_MS = 1000;
 const DEMORA_RECARGA_MS = 800;
@@ -22,7 +22,9 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     const aviso = raizEstado.querySelector("[data-suscripcion-poll]");
     const textoOk = raizEstado.dataset.pollOk || "";
     const textoError = raizEstado.dataset.pollError || "";
-    let intentos = 0;
+    let limiteEspera = Date.now() + DURACION_ESPERA_MS;
+    let ocultoDesde = null;
+    let recargarPendiente = false;
     let programado = null;
     let detenido = false;
     let navegando = false;
@@ -53,22 +55,14 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programado = setTimeout(revisar, ms);
     };
 
-    const recargarSiVisible = () => {
-      if (!document.hidden && !navegando) {
-        document.removeEventListener("visibilitychange", recargarSiVisible);
-        location.reload();
-      }
-    };
-
     const revisar = async () => {
       programado = null;
       if (detenido || document.hidden || enCurso) return;
-      if (intentos >= MAX_INTENTOS) {
+      if (Date.now() >= limiteEspera) {
         detener(textoError);
         return;
       }
       enCurso = true;
-      intentos += 1;
       const controlador =
         typeof AbortController === "function" ? new AbortController() : null;
       const temporizador = controlador
@@ -87,7 +81,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           datos && typeof datos.estado === "string" &&
           estadosTerminales.has(datos.estado)
         );
-        if (!cambio) mostrarAviso(textoOk);
+        mostrarAviso(textoOk);
         if (cambio) {
           if (recargando) return;
           recargando = true;
@@ -96,11 +90,9 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           setTimeout(() => {
             if (navegando) return;
             if (document.hidden) {
-              document.removeEventListener("visibilitychange", recargarSiVisible);
-              document.addEventListener("visibilitychange", recargarSiVisible);
+              recargarPendiente = true;
               return;
             }
-            document.removeEventListener("visibilitychange", recargarSiVisible);
             location.reload();
           }, DEMORA_RECARGA_MS);
           return;
@@ -118,16 +110,29 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;
+        recargarPendiente = false;
         cancelarProgramado();
       });
     });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
+        if (ocultoDesde === null) ocultoDesde = Date.now();
         cancelarProgramado();
-      } else if (!detenido && programado === null) {
-        programar(0);
+        return;
       }
+      if (recargarPendiente) {
+        recargarPendiente = false;
+        if (!navegando) {
+          location.reload();
+          return;
+        }
+      }
+      if (ocultoDesde !== null) {
+        limiteEspera += Date.now() - ocultoDesde;
+        ocultoDesde = null;
+      }
+      if (!detenido && programado === null) programar(0);
     });
 
     programar(PRIMER_INTENTO_MS);

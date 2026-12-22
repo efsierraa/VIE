@@ -916,9 +916,10 @@ PROVEEDORES_PAGO = ("mercadopago", "manual")
 class SuscripcionConfig(Base):
     """Configuración global de suscripciones (singleton id=1).
 
-    El precio y el límite se leen de aquí; los valores iniciales salen del
-    entorno (`VIE_SUSCRIPCION_*`). Los secretos de Mercado Pago no viven en la
-    base: se leen siempre de variables de entorno.
+    El precio y el límite se leen de aquí. `obtener_config` inicializa la fila
+    con `VIE_SUSCRIPCION_*`; los defaults de columna son solo respaldo para
+    inserciones manuales. Los secretos de Mercado Pago no viven en la base: se
+    leen siempre de variables de entorno.
     """
 
     __tablename__ = "suscripcion_config"

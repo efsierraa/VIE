@@ -4100,24 +4100,15 @@ button.foto-paquete-ampliar:hover { background: none; }
 @media (prefers-reduced-motion: no-preference) {
   .landing-laser { animation: landing-scan 4.6s ease-in-out infinite alternate; }
   @keyframes landing-scan {
-    from { transform: translateY(0); opacity: 0.35; }
+    from { top: 4%; opacity: 0.35; }
     to {
-      transform: translateY(86cqh);
+      top: 90%;
       opacity: 0.95;
     }
   }
   @keyframes landing-float {
     from { transform: translateY(-5px); }
     to { transform: translateY(5px); }
-  }
-}
-@supports not (height: 1cqh) {
-  @keyframes landing-scan {
-    from { transform: translateY(0); opacity: 0.35; }
-    to {
-      transform: translateY(78vh);
-      opacity: 0.95;
-    }
   }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 901px) {

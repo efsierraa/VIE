@@ -159,6 +159,7 @@
     } else {
       referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
       if (typeof referencia !== "string") return;
+      referencia = referencia.trim();
       if (referencia.length > 500) {
         avisar(traducir("js.suscripcion.referencia_larga"));
         return;
@@ -180,7 +181,7 @@
       }
       const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
       const respuesta = await pedirSeguro(
-        url, "POST", {referencia: referencia.trim().slice(0, 500) || null}
+        url, "POST", {referencia: referencia || null}
       );
       if (respuesta) {
         exito = true;

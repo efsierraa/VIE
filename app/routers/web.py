@@ -1236,7 +1236,50 @@ def _url_estado_suscripcion(
     return f"{ruta}?{urlencode(parametros)}" if parametros else ruta
 
 
-def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
+def _tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
+    if not valor:
+        return None
+    try:
+        partes = urlsplit(valor if "://" in valor else f"//{valor}")
+        esquema = (partes.scheme or "").lower()
+        if esquema not in ("http", "https"):
+            return None
+        host = (partes.hostname or "").lower()
+        if not host:
+            return None
+        puerto = partes.port or (443 if esquema == "https" else 80)
+    except ValueError:
+        return None
+    return esquema, host, puerto
+
+
+def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, int]]:
+    permitidos: set[tuple[str, str, int]] = set()
+    publica = ""
+    try:
+        reg = integraciones.obtener(db, crear=False)
+        publica = integraciones.url_publica_efectiva(
+            reg, base_peticion=str(request.base_url)
+        )
+    except Exception:
+        log.exception("origen_url_publica_error")
+    tupla = _tupla_origen(str(request.base_url))
+    if tupla:
+        permitidos.add(tupla)
+    if publica:
+        tupla = _tupla_origen(publica)
+        if tupla:
+            permitidos.add(tupla)
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    fwd = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    if proto in ("http", "https") and fwd:
+        tupla = _tupla_origen(f"{proto}://{fwd}")
+        if tupla:
+            permitidos.add(tupla)
+    return permitidos
+
+
+def _exigir_origen(request: Request, db: Session, *, requerido: bool = False) -> None:
     origen = request.headers.get("origin") or request.headers.get("referer")
     sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
     if sec_fetch_site == "cross-site":
@@ -1245,22 +1288,7 @@ def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
         if requerido and sec_fetch_site not in ("same-origin", "same-site"):
             raise HTTPException(403, "suscripcion.error.origen_invalido")
         return
-    host = (request.url.hostname or "").lower()
-    origen_partes = urlsplit(origen if "://" in origen else f"//{origen}")
-    origen_esquema = (origen_partes.scheme or request.url.scheme).lower()
-    try:
-        origen_puerto = origen_partes.port or (
-            443 if origen_esquema == "https" else 80
-        )
-    except ValueError as exc:
-        raise HTTPException(403, "suscripcion.error.origen_invalido") from exc
-    puerto = request.url.port or (443 if request.url.scheme == "https" else 80)
-    if (
-        not host
-        or (origen_partes.hostname or "").lower() != host
-        or origen_esquema != request.url.scheme.lower()
-        or origen_puerto != puerto
-    ):
+    if _tupla_origen(origen) not in _origenes_permitidos(request, db):
         raise HTTPException(403, "suscripcion.error.origen_invalido")
 
 
@@ -1320,7 +1348,7 @@ def suscribirse_post(
 ):
     verificar_limite(request, "suscribirse", 20, 600)
     registrar_intento(request, "suscribirse")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1538,7 +1566,7 @@ def suscribirse_reintentar(
 ):
     verificar_limite(request, "suscripcion-reintentar", 20, 600)
     registrar_intento(request, "suscripcion-reintentar")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     if not suscripciones.token_publico_valido(token):
         raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
@@ -1569,7 +1597,7 @@ def suscribirse_manual(
 ):
     verificar_limite(request, "suscripcion-manual", 20, 600)
     registrar_intento(request, "suscripcion-manual")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     if not suscripciones.token_publico_valido(token):
         raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
@@ -1658,7 +1686,7 @@ def suscripcion_pagar(
 ):
     verificar_limite(request, "suscripcion-pagar", 20, 600)
     registrar_intento(request, "suscripcion-pagar")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
@@ -1689,7 +1717,7 @@ def suscripcion_cancelar(
 ):
     verificar_limite(request, "suscripcion-cancelar", 20, 600)
     registrar_intento(request, "suscripcion-cancelar")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None or not suscripcion.preapproval_id:
         return RedirectResponse("/suscripcion?error=sin_pago_automatico", status_code=303)
@@ -1729,7 +1757,7 @@ def suscripcion_manual(
 ):
     verificar_limite(request, "suscripcion-manual-admin", 20, 600)
     registrar_intento(request, "suscripcion-manual-admin")
-    _exigir_origen(request, requerido=True)
+    _exigir_origen(request, db, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)

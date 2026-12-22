@@ -704,15 +704,36 @@ def registrar_pago_rechazado(db: Session, suscripcion: Suscripcion, motivo: str)
     return cambio
 
 
+def _registrar_pago_sin_id(
+    db: Session, suscripcion: Suscripcion, detalle: str
+) -> bool:
+    log.error(
+        "suscripcion_pago_aprobado_sin_id suscripcion=%s detalle=%s",
+        suscripcion.id,
+        detalle,
+    )
+    suscripcion.ultimo_error = "pago_sin_id"
+    solicitar_pago_manual(
+        db,
+        suscripcion,
+        nota="Pago Mercado Pago aprobado sin id; revisar con soporte.",
+        commit=False,
+    )
+    db.commit()
+    return False
+
+
 def aplicar_cobro_autorizado(db: Session, suscripcion: Suscripcion, cobro: dict) -> bool:
     """Procesa un objeto `/authorized_payments/{id}` de Mercado Pago."""
     pago = cobro.get("payment") if isinstance(cobro.get("payment"), dict) else {}
     estado = str(pago.get("status") or cobro.get("status") or "").lower()
-    pago_id = pago.get("id") or cobro.get("id")
-    referencia = f"mp:{pago_id}" if pago_id is not None else ""
+    pago_id = pago.get("id")
+    referencia = f"mp:{pago_id}" if pago_id not in (None, "") else ""
     monto = cobro.get("transaction_amount")
     moneda = cobro.get("currency_id")
     if estado == "approved":
+        if not referencia:
+            return _registrar_pago_sin_id(db, suscripcion, "authorized_payment")
         return registrar_pago_aprobado(
             db,
             suscripcion,
@@ -733,6 +754,8 @@ def aplicar_pago(db: Session, suscripcion: Suscripcion, pago: dict) -> bool:
     estado = str(pago.get("status") or "").lower()
     pago_id = pago.get("id")
     if estado == "approved":
+        if pago_id in (None, ""):
+            return _registrar_pago_sin_id(db, suscripcion, "payment")
         return registrar_pago_aprobado(
             db,
             suscripcion,
@@ -1176,7 +1199,7 @@ def resolver_base_publica(request, db: Session) -> str:
     """Base URL para `back_url`; usa la URL pública configurada si es HTTPS."""
     from app import integraciones
 
-    reg = integraciones.obtener(db, crear=True)
+    reg = integraciones.obtener(db, crear=False)
     url = integraciones.resolver_url_publica(reg, base_peticion=str(request.base_url))[0]
     return url or str(request.base_url).rstrip("/")
 
