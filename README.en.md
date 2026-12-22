@@ -53,22 +53,42 @@ On mobile, pages are organized with a bottom navigation bar.
 
 ## Subscriptions and landing page
 
-VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription per community:
-initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace days, and
-payment through Mercado Pago Suscripciones in COP. The **Organization plan** lets an
-organization with more than one community buy several communities from `/suscribirse` or
-add additional communities from `/suscripcion`, up to 10 by default (configurable in
-`/plataforma`). If Mercado Pago fails or is not
-configured, the purchase is handled by email at `soporte@vie-app.co`, and
-superadministration activates it from `/plataforma`. Superadministration can also
-disable online payments from `/plataforma → Suscripciones`; manual payment remains
-available. Expired
-communities keep their data for 6 months; existing communities without a registered
-subscription remain exempt.
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The
+official instance at `vie-app.co` is funded by a **paid** monthly subscription per
+community: initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace
+days after the paid period ends, and payment through Mercado Pago Suscripciones in COP. The
+**Organization plan** lets an organization with more than one community buy several
+communities from `/suscribirse` or add additional communities from `/suscripcion`, up to 10
+by default (configurable in `/plataforma`). If Mercado Pago fails or is not configured, the
+purchase is handled by email at `soporte@vie-app.co`, and superadministration activates it
+from `/plataforma`. Superadministration can also disable online payments from
+`/plataforma → Suscripciones`; manual payment remains available. Expired paid communities
+keep their data for 6 months; existing communities without a registered subscription remain
+exempt.
+
+The **30-day free trial** is off by default (`VIE_PRUEBA_HABILITADA=0`) and is enabled in
+`/plataforma → Suscripciones`. With the trial on, the first community of a new public signup
+whose canonical email has not used a trial is activated together with its administration
+when the account is created; additional communities from the Organization plan remain
+pending payment and inactive. During the trial the community allows up to 25 total accounts
+and cannot export its data. On day 30 access stops exactly at `fin_en`, with no grace
+period, and the daily sweep deletes the signup's operational data, accounts, requests, and
+support reports with local attachments if there is no approved payment or manual activation
+before the purge; only an eligibility record with HMAC hashes remains. Paid, grace, exempt,
+or legacy communities are untouched, and the 6-month retention for expired or canceled paid
+subscriptions remains a separate path. During the trial the administrator can pay with
+Mercado Pago or request manual payment; if approved or activated before the purge, the paid
+month starts when the trial ends if days remain (`max(hoy, fin_en)`). A rejected payment
+does not open grace during the trial, and a pending manual request does not stop the purge.
+Notices are only in the app (`/suscripcion`, `/admin`, and public status): there are no
+automatic trial emails or email verification in this delivery. The same canonical email
+cannot start a second trial but can make a paid signup. External backups and attachments
+already published in GitHub issues are not deleted automatically; the scope of that
+exception is still pending the maintainer's decision.
 
 - `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
   is the sales page. `/suscripcion` is where administrators manage the subscription, and
-  `/condiciones` publishes the terms of service. The technical flow, Mercado Pago
+  `/condiciones` publishes the terms of service. The technical flow, Mercado Pago and trial
   variables, and tunnel test are in [docs/suscripciones.md](docs/suscripciones.md).
 
 ## User documentation
@@ -331,11 +351,16 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Previous key only during a `VIE_PII_KEY` rotation; remove it when done | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
-| `VIE_RETENCION_VENCIDA_MESES` | Months before purging operational data of a community with an expired or canceled subscription | `6` |
+| `VIE_RETENCION_VENCIDA_MESES` | Months before purging operational data of a community with an expired or canceled paid subscription (does not apply to trial purge) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Initial monthly plan price per community (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Initial Organization plan community limit per organization (2 to 1000) | `10` |
-| `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the paid period ends | `5` |
+| `VIE_PRUEBA_HABILITADA` | `1` enables the 30-day free trial for the first community of a new public signup; also editable in `/plataforma → Suscripciones` | `0` |
+| `VIE_PRUEBA_DIAS` | Initial trial length in days | `30` |
+| `VIE_PRUEBA_LIMITE_USUARIOS` | Initial total account quota for a community on trial | `25` |
+| `VIE_PRUEBA_DIAS_AVISO` | Days before `fin_en` to show the expiry notice in the app | `5` |
+| `VIE_PRUEBA_HMAC_KEY` | Dedicated HMAC key for trial eligibility hashes; if missing, the backend derives or uses the server key (final behavior pending confirmation with backend) | empty |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Test Webhooks secret signature; validates `x-signature` | empty |

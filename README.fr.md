@@ -62,21 +62,45 @@ Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
 
 Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé
 gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel
-par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par immeuble,
-5 jours de grâce et paiement avec Mercado Pago Abonnements en COP. Le **forfait
-Organisation** permet à une organisation de plus d’un immeuble d’acheter plusieurs
-immeubles depuis `/suscribirse` ou d’en ajouter depuis `/suscripcion`, jusqu’à 10 par
-défaut (configurable dans `/plataforma`). Si Mercado Pago échoue ou n’est pas configuré, l’achat est traité par
-courriel à `soporte@vie-app.co`, et la superadministration l’active depuis `/plataforma`.
-La superadministration peut aussi désactiver les paiements en ligne depuis
-`/plataforma → Suscripciones` ; le paiement manuel reste disponible.
-Les immeubles expirés conservent leurs données pendant 6 mois ; les
+**payant** par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par
+immeuble, 5 jours de grâce après la fin de la période payée et paiement avec Mercado Pago
+Abonnements en COP. Le **forfait Organisation** permet à une organisation de plus d’un
+immeuble d’acheter plusieurs immeubles depuis `/suscribirse` ou d’en ajouter depuis
+`/suscripcion`, jusqu’à 10 par défaut (configurable dans `/plataforma`). Si Mercado Pago
+échoue ou n’est pas configuré, l’achat est traité par courriel à `soporte@vie-app.co`, et
+la superadministration l’active depuis `/plataforma`. La superadministration peut aussi
+désactiver les paiements en ligne depuis `/plataforma → Suscripciones` ; le paiement manuel
+reste disponible. Les immeubles payés expirés conservent leurs données pendant 6 mois ; les
 immeubles existants sans abonnement enregistré restent exemptés.
+
+L’**essai gratuit de 30 jours** est désactivé par défaut (`VIE_PRUEBA_HABILITADA=0`) et
+s’active dans `/plataforma → Suscripciones`. Avec l’essai actif, le premier immeuble d’une
+nouvelle inscription publique dont le courriel canonique n’a pas déjà utilisé un essai est
+activé avec son administration dès la création du compte ; les immeubles supplémentaires du
+forfait Organisation restent en attente de paiement et inactifs. Pendant l’essai, l’immeuble
+admet jusqu’à 25 comptes au total et ne permet pas d’exporter ses données. Au 30e jour,
+l’accès est coupé exactement à `fin_en`, sans période de grâce, et le balayage quotidien
+supprime les données opérationnelles, les comptes, les demandes et les signalements
+d’assistance avec leurs pièces jointes locales de l’inscription s’il n’y a pas de paiement
+approuvé ni d’activation manuelle avant la purge ; il ne reste qu’un registre d’éligibilité
+avec des hachages HMAC. Les immeubles payés, en grâce, exemptés ou hérités ne sont pas
+touchés, et la conservation de 6 mois des abonnements payés expirés ou annulés reste un
+parcours séparé. Pendant l’essai, l’administration peut payer avec Mercado Pago ou demander
+un paiement manuel ; s’il est approuvé ou activé avant la purge, le mois payé commence à la
+fin de l’essai s’il reste des jours (`max(hoy, fin_en)`). Un paiement refusé n’ouvre pas de
+période de grâce pendant l’essai et une demande manuelle en attente n’arrête pas la purge.
+Les avis sont uniquement dans l’application (`/suscripcion`, `/admin` et l’état public) : il
+n’y a ni courriels automatiques d’essai ni vérification de courriel dans cette livraison. Un
+même courriel canonique ne peut pas commencer deux essais, mais peut faire une inscription
+payante. Les sauvegardes externes et les pièces jointes déjà publiées dans des issues
+GitHub ne sont pas supprimées automatiquement ; la portée de cette exception reste en
+attente de la décision du mainteneur.
 
 - `/` est la page d’accueil publique ; `/login` reste la connexion actuelle et
   `/suscribirse` est la vente. `/suscripcion` est la gestion de l’administrateur et
   `/condiciones` publie les conditions du service. Le flux technique, les variables
-  Mercado Pago et le test avec tunnel sont dans [docs/suscripciones.md](docs/suscripciones.md).
+  Mercado Pago et essai, et le test avec tunnel sont dans
+  [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentation utilisateur
 
@@ -669,11 +693,16 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
-| `VIE_RETENCION_VENCIDA_MESES` | Mois avant purge des données opérationnelles d’un immeuble dont l’abonnement a expiré ou été annulé | `6` |
+| `VIE_RETENCION_VENCIDA_MESES` | Mois avant purge des données opérationnelles d’un immeuble dont l’abonnement payant a expiré ou été annulé (ne s’applique pas à la purge de l’essai) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Prix initial du forfait mensuel par immeuble (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite initiale d’immeubles par organisation pour le forfait Organisation (2 à 1000) | `10` |
-| `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période payée | `5` |
+| `VIE_PRUEBA_HABILITADA` | `1` active l’essai gratuit de 30 jours pour le premier immeuble d’une nouvelle inscription publique ; également modifiable dans `/plataforma → Suscripciones` | `0` |
+| `VIE_PRUEBA_DIAS` | Durée initiale de l’essai gratuit en jours | `30` |
+| `VIE_PRUEBA_LIMITE_USUARIOS` | Quota initial de comptes au total pour un immeuble en essai | `25` |
+| `VIE_PRUEBA_DIAS_AVISO` | Jours avant `fin_en` pour afficher l’avis d’expiration dans l’application | `5` |
+| `VIE_PRUEBA_HMAC_KEY` | Clé HMAC dédiée aux hachages d’éligibilité de l’essai ; si elle manque, le backend la dérive de la clé serveur ou l’utilise (comportement final à confirmer avec le backend) | vide |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Signature secrète Webhooks pour les tests ; valide `x-signature` | vide |

@@ -22,13 +22,16 @@ guía técnica y operativa de esa suscripción.
   tiene su propio 2FA, que se configura al entrar con el nuevo código.
 - Cada conjunto admite hasta **10.000 cuentas totales** (activas e inactivas). El
   límite se aplica al alta individual, al CSV de usuarios y al alta de admin en
-  plataforma, y se configura en `/plataforma`.
+  plataforma, y se configura en `/plataforma`. Durante la prueba gratuita el cupo
+  es de **25 cuentas totales**.
 - Los conjuntos sin fila de suscripción son legados o creados por plataforma y
   quedan **exentos**. Los conjuntos vendidos desde la landing nacen pendientes y
-  se activan con el pago aprobado o con activación manual.
+  se activan con el pago aprobado, la activación manual o una prueba gratuita
+  habilitada.
 - **Estados guardados:** `pendiente`, `activa`, `cancelada`. El estado efectivo
-  se deriva de las fechas: `pendiente`, `activa`, `cancelada_al_final`, `gracia`,
-  `vencida` o `exenta`.
+  se deriva de las fechas: `pendiente`, `prueba`, `prueba_vencida`, `activa`,
+  `cancelada_al_final`, `gracia`, `vencida` o `exenta`. La prueba gratuita usa
+  los estados nuevos `prueba` y `prueba_vencida`.
 - **Gracia:** 5 días por defecto desde el fin del periodo pagado. Durante la
   gracia se opera normal; al terminar, las páginas y la API operativas quedan
   bloqueadas (HTTP 402). Administración puede entrar solo a `/suscripcion` para
@@ -39,51 +42,157 @@ guía técnica y operativa de esa suscripción.
   configuración del asistente) y conserva Organización, Conjunto, Suscripción,
   pagos, solicitudes manuales, feedback con adjuntos y uso/auditoría del
   asistente. Corre al arrancar y a diario; `VIE_RETENCION_VENCIDA_MESES` ajusta
-  el plazo (6 por defecto).
+  el plazo (6 por defecto). La gracia y esta retención de 6 meses aplican a
+  suscripciones pagadas, no a la prueba gratuita.
 - **Cancelación:** se hace desde `/suscripcion` o Mercado Pago, aplica al final
   del periodo ya pagado y no genera reembolsos automáticos.
 - **Precio:** las suscripciones existentes conservan el precio con el que se
   crearon; los cambios de `/plataforma` aplican a las nuevas.
+
+## Prueba gratuita de 30 días
+
+La prueba gratuita está **apagada por defecto** (`VIE_PRUEBA_HABILITADA=0`). Se
+activa en `/plataforma → Suscripciones`; la configuración inicial sale de
+`VIE_PRUEBA_DIAS` (30), `VIE_PRUEBA_LIMITE_USUARIOS` (25),
+`VIE_PRUEBA_DIAS_AVISO` (5) y `VIE_PRUEBA_HMAC_KEY`. Los tres primeros valores
+se editan también en ese panel.
+
+```mermaid
+stateDiagram-v2
+  [*] --> prueba: Alta pública con prueba habilitada y correo elegible
+  [*] --> pendiente: Alta pagada o correo que ya usó prueba
+  pendiente --> activa: Pago aprobado o activación manual
+  prueba --> activa: Pago aprobado o activación manual antes de la purga
+  prueba --> prueba_vencida: Llega fin_en (sin gracia)
+  prueba_vencida --> activa: Pago aprobado o activación manual antes de la purga
+  prueba_vencida --> [*]: Barrido diario purga (hasta ~24 h después de fin_en)
+```
+
+### Alta y cupo
+
+- La prueba aplica al **primer Conjunto** de un alta pública nueva. Con el
+  interruptor activo, la Organización, el primer Conjunto y su cuenta de
+  administración nacen activos; los Conjuntos adicionales del plan Organización
+  quedan pendientes de pago e inactivos.
+- Un correo canónico solo puede iniciar una prueba. La canonicalización pasa a
+  minúsculas, elimina la etiqueta `+` y, en Gmail/Googlemail, ignora los puntos.
+  Si ese correo ya tiene una prueba registrada, el alta no inicia otra prueba y
+  sigue disponible como alta pagada.
+- `suscripciones_prueba` guarda una fila por Conjunto en prueba con `fin_en`
+  (fin exacto del acceso gratuito) y `verificada_en` nullable, reservada para
+  una verificación de correo futura. La `Suscripcion` del Conjunto sigue en
+  `pendiente` hasta que haya un pago aprobado o una activación manual.
+- `prueba_elegibilidad` conserva un registro mínimo por prueba iniciada con
+  hashes HMAC del correo canónico y señales de usuario u organización, sin
+  correo, usuario ni organización en claro. El registro se conserva después de
+  la purga para impedir una segunda prueba.
+- Durante la prueba el Conjunto admite **25 cuentas totales** (activas e
+  inactivas) y **no permite exportaciones de datos del Conjunto**.
+- En esta entrega no hay verificación de correo. `verificada_en` queda nullable
+  para añadirla cuando exista salida de correo operativa.
+
+### Estados efectivos
+
+- `prueba`: el Conjunto tiene una prueba activa con `ahora < fin_en`; el acceso
+  operativo es normal y el cupo es de 25 cuentas.
+- `prueba_vencida`: se alcanzó `fin_en` y la purga aún no ha corrido; el acceso
+  operativo queda bloqueado exactamente en `fin_en`, sin gracia, y la
+  administración puede entrar a `/suscripcion` para completar un pago mientras
+  el alta siga existiendo.
+- Los estados pagados (`pendiente`, `activa`, `gracia`, `vencida`,
+  `cancelada`, `cancelada_al_final`) y `exenta` conservan sus reglas. La prueba
+  no crea una gracia ni usa la retención de 6 meses de las suscripciones
+  pagadas.
+
+### Pagos y conversión
+
+- Durante la prueba la administración puede pagar con Mercado Pago o solicitar
+  pago manual. Si el pago se aprueba o activa manualmente **antes de que corra
+  la purga**, el Conjunto convierte a suscripción pagada y el mes pagado empieza
+  en `max(hoy, fin_en)` cuando aún quedan días de prueba; no se pierden días
+  gratis.
+- Un pago rechazado no abre gracia durante la prueba. Una solicitud manual
+  pendiente no detiene la baja si no hay pago aprobado antes de `fin_en`; la
+  interfaz lo advierte en `/condiciones` y `/suscripcion`.
+- Si al llegar el día 30 hay un `preapproval` pendiente, se cancela antes de
+  borrar. Si no se puede cancelar, la purga se pospone al siguiente barrido.
+
+### Vencimiento, purga y alcance
+
+- Al llegar `fin_en`, el estado efectivo pasa a `prueba_vencida` y el acceso
+  operativo se corta sin gracia. La purga corre en el barrido diario existente
+  (al arrancar y cada 24 h) mediante `purgar_pruebas_vencidas(db, ahora)`,
+  separada de la retención de 6 meses de suscripciones pagadas. Puede haber
+  hasta ~24 h entre el corte y el borrado.
+- Si no hubo pago aprobado ni activación manual, la purga borra los datos
+  operativos y PII del Conjunto, las cuentas, la Organización, los Conjuntos del
+  alta (incluidos los adicionales pendientes), la Suscripción y las solicitudes
+  de pago, el Feedback con sus adjuntos y archivos en `VIE_FEEDBACK_DIR`. Solo
+  queda el registro de elegibilidad con hashes HMAC; se liberan los nombres y
+  códigos del alta.
+- No se tocan los Conjuntos pagados, en gracia, exentos o legados. La retención
+  de 6 meses de suscripciones pagadas vencidas o canceladas sigue siendo un
+  camino separado.
+- **Excepciones:** los respaldos externos (volumen/PITR de Railway y los
+  `.sql.gz` fuera del repo) y los adjuntos ya publicados en issues de GitHub no
+  se borran automáticamente. El alcance legal de esas copias y de los adjuntos
+  publicados está pendiente de decisión del mantenedor; no se documenta como
+  aprobado.
+- **Avisos:** en esta entrega no hay correos automáticos de aviso de prueba. La
+  única salida de correo es SMTP y Railway bloquea SMTP en Free, Trial y Hobby;
+  el plan de la instancia oficial no se verifica desde el repo. Los avisos son
+  solo en la app (`/suscripcion`, panel `/admin`, estado público y login con
+  ayuda de soporte), con una bandera y una tarjeta de días restantes.
 
 ## Rutas
 
 | Ruta | Uso |
 |---|---|
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
-| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago. |
-| `/suscripcion` | Gestión del admin: estado, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización. |
-| `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado. |
-| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado, vigencia y referencia manual. El token no es una credencial de acceso. |
-| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés. |
+| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible activa el primer conjunto en prueba. |
+| `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización. |
+| `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
+| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia y referencia manual. El token no es una credencial de acceso. |
+| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; advierte que la prueba no tiene gracia y que una solicitud manual pendiente no detiene la baja. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
 | `/api/suscripcion/estado/<token>` | Estado mínimo sin datos personales para el sondeo de la página pública. |
-| `/api/plataforma/suscripciones/...` | Configuración y activación manual para superadministración. |
+| `/api/plataforma/suscripciones/...` | Configuración (incluido el interruptor y los parámetros de prueba) y activación manual para superadministración. |
 
 ## Flujo de compra
 
 1. La persona completa `/suscribirse` con organización, conjunto, código, país,
    nombres, apellidos, usuario, correo y clave.
-2. Se crean la organización (si es nueva), el conjunto, el admin y la suscripción
-   **pendientes**. El conjunto y el admin nacen inactivos. En `/suscribirse` el
-   plan Organización permite elegir la cantidad de conjuntos (2 hasta el tope) y
-   completa nombre y código de cada uno. La administración también agrega uno o
-   varios conjuntos adicionales desde el formulario del **plan Organización** en
-   `/suscripcion`; cada conjunto queda pendiente y su pago se sigue en
+2. Con la prueba gratuita activa y un correo canónico que no haya usado prueba,
+   la Organización, el primer Conjunto y su administración nacen activos en el
+   mismo alta. Se crea una fila en `suscripciones_prueba` con `fin_en`, la
+   `Suscripcion` queda `pendiente` y `prueba_elegibilidad` registra los hashes
+   HMAC. Los Conjuntos adicionales del plan Organización quedan pendientes de
+   pago e inactivos.
+3. Sin prueba (interruptor apagado o correo que ya usó una), se crean la
+   organización, todos los conjuntos, el admin y la suscripción **pendientes**;
+   el conjunto y el admin nacen inactivos. En `/suscribirse` el plan Organización
+   permite elegir la cantidad de conjuntos (2 hasta el tope) y completa nombre y
+   código de cada uno. La administración también agrega uno o varios conjuntos
+   adicionales desde el formulario del **plan Organización** en `/suscripcion`;
+   cada conjunto queda pendiente y su pago se sigue en
    `/suscripcion/estado/<token>` o desde la lista de conjuntos de la
    organización.
-3. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
+4. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
    comprador autoriza el medio de pago en el checkout y vuelve a
    `/suscripcion/estado/<token>`. Si la compra incluye varios conjuntos, se inicia el
    pago del primero y los demás quedan pendientes para pagarlos desde la lista de la
-   organización.
-4. El webhook `subscription_authorized_payment` o `payment` aprobado activa la
+   organización. Si el Conjunto está en prueba y el pago se aprueba antes de la
+   purga, convierte a suscripción pagada y el mes empieza en `max(hoy, fin_en)`.
+5. El webhook `subscription_authorized_payment` o `payment` aprobado activa la
    cuenta, extiende un mes y registra el pago. La referencia única
    `mp:<payment_id>` hace idempotentes ambos eventos y los reintentos.
-5. Si Mercado Pago no está configurado, falla o el comprador elige pago manual,
+6. Si Mercado Pago no está configurado, falla o el comprador elige pago manual,
    se registra una `solicitud_pago_manual` y se muestra el correo
    `soporte@vie-app.co` (configurable en `/plataforma`). Superadministración
    activa el pago desde `/plataforma`, lo que registra el pago manual y extiende
-   el conjunto por un mes.
+   el conjunto por un mes. Durante una prueba activa, la activación convierte el
+   Conjunto y el mes empieza en `max(hoy, fin_en)`; una solicitud pendiente no
+   detiene la purga al llegar `fin_en`.
 
 ## Variables de entorno
 
@@ -96,9 +205,14 @@ guía técnica y operativa de esa suscripción.
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial de la fila de configuración. | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto. | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización para el plan Organización (2 a 1000). | `10` |
-| `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales. | `5` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales de las suscripciones pagadas. | `5` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones. | `soporte@vie-app.co` |
-| `VIE_RETENCION_VENCIDA_MESES` | Meses de conservación de datos operativos tras vencer o cancelarse la suscripción. | `6` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses de conservación de datos operativos tras vencer o cancelarse una suscripción pagada (no aplica a la prueba gratuita). | `6` |
+| `VIE_PRUEBA_HABILITADA` | `1` enciende la prueba gratuita de 30 días al crear la configuración; después se edita con el interruptor de `/plataforma → Suscripciones`. | `0` |
+| `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días. | `30` |
+| `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales por Conjunto en prueba. | `25` |
+| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app. | `5` |
+| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC dedicada para los hashes de elegibilidad de la prueba. Si no se define, el backend deriva o usa la clave de servidor; el comportamiento exacto está pendiente de confirmar con backend en la rama base. | vacío |
 
 La app elige el par `_TEST` o `_PROD` según `en_produccion(env)`
 (`RAILWAY_ENVIRONMENT_NAME=production` o `VIE_ENV=production`); en local usa
@@ -110,12 +224,14 @@ servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
 `.env.example`. El operador carga estas variables en **Variables** del servicio
 web (ver [despliegue en Railway](../README.md#despliegue-gratuito)).
 
-El precio, el límite, el tope de conjuntos por organización, los días de gracia,
-el correo de soporte y el interruptor **Permitir pagos en línea con Mercado Pago**
-se editan también en `/plataforma → Suscripciones`; esa fila es la fuente para
-las suscripciones nuevas una vez creada. Al desactivar los pagos en línea se
-ocultan los botones de checkout, las rutas de pago automático responden con el
-aviso de pagos deshabilitados y la solicitud de pago manual sigue disponible.
+El precio, el límite general, el tope de conjuntos por organización, los días de
+gracia, el correo de soporte, el interruptor **Permitir pagos en línea con
+Mercado Pago** y la prueba gratuita (`prueba_habilitada`, `prueba_dias`,
+`prueba_limite_usuarios` y `prueba_dias_aviso`) se editan también en
+`/plataforma → Suscripciones`; esa fila es la fuente para las suscripciones
+nuevas una vez creada. Al desactivar los pagos en línea se ocultan los botones
+de checkout, las rutas de pago automático responden con el aviso de pagos
+deshabilitados y la solicitud de pago manual sigue disponible.
 El tope del plan Organización se valida al comprar conjuntos adicionales desde
 `/suscripcion`; las altas directas de superadministración son administrativas.
 
@@ -191,21 +307,97 @@ En `/plataforma`, el panel **Suscripciones** lista:
 - todas las suscripciones creadas desde la venta con su estado y vigencia.
 
 **Activar un mes** registra un `PagoSuscripcion` con proveedor `manual`, extiende
-el periodo desde el fin vigente o desde hoy, activa el conjunto y el admin si
-estaban pendientes, y marca las solicitudes pendientes como atendidas.
-**Descartar** solo cierra la solicitud, sin tocar el acceso.
+el periodo desde el fin vigente o desde hoy (en una prueba, desde
+`max(hoy, fin_en)`), activa el conjunto y el admin si estaban pendientes y
+convierte la prueba si seguía activa, y marca las solicitudes pendientes como
+atendidas. **Descartar** solo cierra la solicitud, sin tocar el acceso. Una
+solicitud manual pendiente no impide la purga de una prueba vencida.
 
 ## Comportamiento ante fallos
 
 - Si `crear_preapproval` falla o no hay Access Token, la compra queda pendiente
   con solicitud manual; la página de estado muestra el correo de soporte.
-- Un pago rechazado no extiende el periodo: si ya había un periodo, abre la
-  gracia; si era el primer pago, la suscripción sigue pendiente.
+- Un pago rechazado no extiende el periodo: si ya había un periodo pagado,
+  abre la gracia; si era el primer pago o el Conjunto está en prueba, no abre
+  gracia y la suscripción sigue pendiente o en prueba.
+- Si al llegar `fin_en` hay un `preapproval` pendiente de una prueba, se intenta
+  cancelar antes de borrar; si la cancelación falla, la purga se pospone al
+  siguiente barrido.
 - Un webhook duplicado o el mismo pago llegando por `payment` y por
   `subscription_authorized_payment` no extiende dos veces.
 - Un monto o moneda distintos al precio de la suscripción no se aceptan.
 - Suspender un conjunto desde plataforma sigue siendo una decisión separada: un
   pago no reactiva un conjunto desactivado por administración de plataforma.
-- Un conjunto vencido conserva sus datos por 6 meses; al confirmarse el pago
-  dentro de ese plazo se reactiva el acceso sin perder visitas, paquetes,
-  cuentas ni historial.
+- Un conjunto pagado vencido conserva sus datos por 6 meses; al confirmarse el
+  pago dentro de ese plazo se reactiva el acceso sin perder visitas, paquetes,
+  cuentas ni historial. Un Conjunto en prueba no recibe ese plazo: al llegar
+  `fin_en` se corta el acceso y el siguiente barrido diario lo purga si no hubo
+  pago aprobado.
+
+## Soporte y operación de la prueba
+
+### Verificar estado
+
+- En la app, `/suscripcion` (administración) y `/suscripcion/estado/<token>`
+  (público) muestran el estado y la vigencia; `/plataforma → Suscripciones`
+  muestra el estado de cada suscripción.
+- Para diagnóstico interno, `estado_efectivo` devuelve `prueba` mientras
+  `ahora < fin_en` y `prueba_vencida` desde `fin_en`; `suscripciones_prueba.fin_en`
+  es la fecha de corte. No confundir con `vencida` de una suscripción pagada:
+  `prueba_vencida` no tiene gracia ni retención de 6 meses.
+- Si el estado es `prueba_vencida`, el borrado ocurre en el siguiente barrido
+  diario. Revisa pagos aprobados y solicitudes manuales antes de responder: si
+  hubo pago o activación manual antes de la purga, el Conjunto convierte.
+
+### Cuenta borrada
+
+- Responde que la prueba terminó en `fin_en` sin pago aprobado antes de la purga
+  y que el barrido eliminó los datos operativos, las cuentas, el Conjunto y la
+  Organización del alta, los reportes con adjuntos locales y las solicitudes;
+  solo queda el registro de elegibilidad con hashes.
+- No prometas recuperación desde respaldos. Los respaldos externos y los
+  adjuntos ya publicados en GitHub no se borran automáticamente; cualquier
+  restauración exige aprobación previa del mantenedor.
+- Para continuar, la persona puede iniciar un alta pagada. El mismo correo
+  canónico puede pagar, pero no iniciar una segunda prueba.
+
+### Elegibilidad
+
+- Para confirmar si un correo ya usó una prueba, verifica solo la existencia
+  (sí/no) de la fila de `prueba_elegibilidad` para su correo canónico. No pegues
+  hashes HMAC, claves ni el correo completo en respuestas, capturas o tickets.
+- La canonicalización es: minúsculas, sin etiqueta `+`, y sin puntos en
+  Gmail/Googlemail.
+
+### Activar, desactivar y reversión
+
+- Activa o desactiva la prueba con el interruptor de
+  `/plataforma → Suscripciones` (`prueba_habilitada`) o cambia
+  `VIE_PRUEBA_HABILITADA` antes de la primera creación de la configuración.
+- Apagar el interruptor impide pruebas nuevas; las pruebas ya activas siguen su
+  ciclo hasta `fin_en`. No borra tablas ni datos.
+- Reversión segura: poner `prueba_habilitada=0` (o `VIE_PRUEBA_HABILITADA=0` y
+  redesplegar si la configuración aún no existe). El esquema es aditivo
+  (`suscripciones_prueba`, `prueba_elegibilidad`); no se eliminan tablas ni
+  columnas al revertir.
+
+## Plan de pruebas/QA
+
+Casos mínimos que deben cubrir las pruebas del cambio (en
+`tests/test_suscripciones.py`, `tests/test_retencion_suscripciones.py` o en los
+archivos nuevos del PR) y la QA visual:
+
+| Área | Caso |
+|---|---|
+| Alta con prueba | Interruptor apagado no activa prueba; encendido activa solo el primer Conjunto y su admin; adicionales quedan pendientes e inactivos. |
+| Elegibilidad | Canonicalización de mayúsculas, `+etiqueta` y puntos de Gmail; un segundo alta con el mismo correo canónico no inicia prueba; el alta pagada sigue disponible. |
+| Cupo y exportación | El Conjunto en prueba admite hasta 25 cuentas totales y rechaza exportaciones de datos. |
+| Conversión | Pago aprobado o activación manual antes de la purga convierte y el mes pagado empieza en `max(hoy, fin_en)`; pago rechazado no abre gracia; solicitud pendiente no frena la purga. |
+| Vencimiento y purga | Corte exacto en `fin_en`; barrido `purgar_pruebas_vencidas` idempotente, cancela preapproval pendiente y pospone si falla; borra datos, cuentas, Organización/Conjuntos, solicitudes, Feedback y adjuntos en `VIE_FEEDBACK_DIR`; conserva solo hashes de elegibilidad. |
+| No regresión | No toca Conjuntos pagados, en gracia, exentos o legados; la retención de 6 meses y la gracia de suscripciones pagadas siguen igual. |
+| Persistencia | Migración aditiva en SQLite y PostgreSQL; reinicio y ejecución repetida del barrido no duplican ni borran de más. |
+| Interfaces | i18n en español, inglés, portugués y francés; avisos en `/suscripcion`, `/admin` y estado público; advertencias en `/condiciones`; sin correos automáticos. |
+
+La QA visual y sus capturas se registran en
+[`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md) (capturas a
+cargo del worker posterior).

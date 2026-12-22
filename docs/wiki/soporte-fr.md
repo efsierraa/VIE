@@ -33,6 +33,7 @@ L’envoi complet du formulaire ne peut pas dépasser 32 Mio; s’il le dépasse
 - **L’issue et ses pièces jointes sont publiques.** Ne joignez pas de mots de passe, de pièces d’identité ni de données de tiers; l’application ne peut pas les détecter et l’avertissement et votre révision avant l’envoi sont la barrière.
 - Les mentions `@` dans le titre et la description sont neutralisées pour que GitHub n’avise personne.
 - Les fichiers sont enregistrés hors de `app/static`, avec un nom aléatoire, et leur téléchargement exige une session d’administration du même immeuble (ou la superadministration).
+- Si les signalements appartiennent à un compte en essai gratuit, le balayage de purge du 30e jour supprime les signalements et pièces jointes locales avec les données de l’immeuble ; les issues et assets déjà publiés sur GitHub restent publics et ne sont pas supprimés automatiquement.
 - `page_url` et l’agent utilisateur sont tronqués; le chemin est enregistré relatif, sans domaine.
 
 ## Statuts et nouvel essai
