@@ -36,7 +36,7 @@ No se usaron datos reales ni secretos de `.env`.
 | Comprobación | Resultado |
 |---|---|
 | Imagen en el drawer | `<img class="foto-paquete-img">` con `naturalWidth = 640`, `naturalHeight = 420` y `alt="Foto del paquete DBKTH7"` en 1280 y 390 px. |
-| Tamaño y posición | Miniatura de 72 × 72 px dentro del drawer, con imagen interior de 70 × 70 px y `object-fit: cover`. |
+| Tamaño y posición | Botón e imagen de 72 × 72 px dentro del drawer, con borde en la imagen y `object-fit: cover`. |
 | Scroll horizontal | `scrollWidth == clientWidth` en 1280 (1265/1265 con barra vertical) y 390 (390/390). |
 | Acciones | Botón de miniatura enfocable con `aria-label="Ampliar foto del paquete DBKTH7"` y enlace «Ver foto» con el mismo `href` del endpoint. |
 | Visor desde la miniatura | Abre con la misma URL de la foto, carga a `naturalWidth = 640`, enfoca ✕, cierra y devuelve el foco al botón de la miniatura. |

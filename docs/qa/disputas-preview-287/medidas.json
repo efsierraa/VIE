@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "fecha": "2026-12-22T00:13:07.878Z",
+    "fecha": "2026-12-22T00:18:04.395Z",
     "rama": "efsierraa/disputas-preview-287",
-    "commit": "b04dfb2e6c",
+    "commit": "33fd1931cd",
     "pagina": "GET /admin/disputas (detalle del caso)",
     "servidor": "uvicorn local con SQLite aislada ignored/qa-287/vie.db",
     "navegador": "Chrome/159.0.8154.113",
@@ -41,10 +41,10 @@
         "naturalWidth": 640,
         "naturalHeight": 420,
         "rect": {
-          "x": 824,
-          "y": 654.28125,
-          "width": 70,
-          "height": 70
+          "x": 823,
+          "y": 653.28125,
+          "width": 72,
+          "height": 72
         },
         "completa": true
       },
@@ -105,10 +105,10 @@
         "naturalWidth": 640,
         "naturalHeight": 420,
         "rect": {
-          "x": 27.59375,
-          "y": 762.5,
-          "width": 70,
-          "height": 70
+          "x": 26.59375,
+          "y": 761.5,
+          "width": 72,
+          "height": 72
         },
         "completa": true
       },
