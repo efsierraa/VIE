@@ -19,11 +19,7 @@
   --alerta-suave: #fff8e1;
   --info-suave: #e3f2fd;
   --info-texto: #1565c0;
-  --alerta-texto: #8d6e00;
-  --disputa: #ad1457;
-  --disputa-suave: #fce4ec;
   --superficie: #fff;
-  --texto: #263238;
   --gris-suave: #eceff1;
   --gris-hover: #cfd8dc;
   --radio: 10px;
@@ -2517,6 +2513,128 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   .dialogo-uso select { font-size: 16px; min-height: 44px; }
 }
 
+/* Centro de costos del asistente por conjunto (#282). */
+.wrap-ancho { max-width: 1120px; }
+.centro-costos { min-width: 0; }
+.centro-costos .card { min-width: 0; }
+.centro-costos section[id],
+.centro-costos [id] { scroll-margin-top: 1rem; }
+.migas { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; font-size: 0.85rem; color: var(--gris-texto); }
+.migas a { color: var(--verde-oscuro); }
+.cabecera-pagina h1 { margin-top: 0.25rem; }
+.alcance-conjunto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin: 0.5rem 0 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--verde);
+  border-left: 4px solid var(--verde);
+  border-radius: var(--radio);
+  background: var(--verde-suave);
+}
+.alcance-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin: 0; min-width: 0; }
+.alcance-texto { color: var(--gris-texto); }
+.chip.ambito { background: var(--verde-oscuro); color: #fff; display: inline-flex; align-items: center; gap: 0.25rem; }
+.chip.ambito svg { vertical-align: middle; }
+.aviso-plataforma p { margin: 0.3rem 0 0; }
+.seccion-anclas {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.1rem 0 0.35rem;
+  margin: 0 0 0.8rem;
+  white-space: nowrap;
+}
+.seccion-anclas a {
+  display: inline-block;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 999px;
+  color: var(--verde-oscuro);
+  text-decoration: none;
+  background: #fff;
+}
+.seccion-anclas a:hover { background: var(--verde-suave); }
+.centro-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+.columna-costos, .columna-lateral { display: grid; gap: 0.9rem; min-width: 0; }
+.columna-costos .card, .columna-lateral .card { margin-bottom: 0; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 0.6rem; }
+.card-head h2 { margin: 0; }
+.card-head a { color: var(--verde-oscuro); font-size: 0.9rem; }
+.gasto-principal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.5rem; margin: 0.4rem 0 0.6rem; }
+.gasto-cifra { font-size: 1.75rem; line-height: 1.1; color: var(--verde-oscuro); }
+.barra-progreso { margin: 0.35rem 0 0.5rem; }
+.barra-progreso progress { width: 100%; height: 0.65rem; accent-color: var(--verde); }
+.barra-progreso p { margin: 0.2rem 0 0; }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0.7rem 0; }
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--gris-suave);
+}
+.kpi strong { font-size: 1.05rem; }
+.kpi span { font-size: 0.8rem; color: var(--gris-texto); }
+.filtros-periodo { flex-wrap: wrap; margin-top: 0.6rem; }
+.filtros-periodo label { min-width: min(9.5rem, 100%); }
+.centro-costos .resumen-lista { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.centro-costos .resumen-lista li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--gris-suave); font-size: 0.9rem; }
+.centro-costos .resumen-lista li:last-child { border-bottom: 0; }
+.acciones-clave { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.6rem 0; }
+.form-clave { margin-top: 0.5rem; }
+.seguro-nota {
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  background: var(--info-suave);
+  color: var(--info-texto);
+}
+button.peligro,
+.button.peligro {
+  background: #fff;
+  color: var(--error);
+  border: 1px solid var(--error);
+}
+button.peligro:not(:disabled):hover,
+.button.peligro:not(:disabled):hover { background: var(--error-suave); color: var(--error); }
+.config-card { margin-top: 0.9rem; }
+.config-grupo { border: 1px solid var(--gris-borde); border-radius: 8px; padding: 0.6rem 0.75rem; margin: 0.7rem 0; min-width: 0; }
+.config-grupo legend { padding: 0 0.35rem; font-weight: 600; font-size: 0.9rem; color: var(--gris-texto); }
+.config-grupo .row label { flex: 1 1 11rem; min-width: min(11rem, 100%); }
+.token-bloque { margin-top: 0.5rem; padding: 0.6rem; border: 1px dashed var(--gris-borde); border-radius: 8px; }
+.token-bloque .token { display: block; overflow-wrap: anywhere; margin-bottom: 0.4rem; }
+.centro-costos .table-wrap { overflow-x: auto; }
+.centro-costos .uso-tabla { min-width: 0; }
+.centro-costos #uso-usuarios table { min-width: 560px; }
+.centro-costos #eventos table { min-width: 640px; }
+.centro-costos .tabla-precios { min-width: 620px; }
+.centro-costos .tabla-precios input { min-width: 6rem; }
+.centro-costos .paginador { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.6rem; }
+@media (min-width: 960px) {
+  .centro-rejilla { grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr); }
+  .acciones-clave { flex-direction: row; flex-wrap: wrap; }
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .centro-costos .card { padding: 0.85rem; }
+  .cabecera-pagina h1 { font-size: 1.25rem; }
+  .gasto-cifra { font-size: 1.75rem; }
+  .acciones-clave button,
+  .form-clave button,
+  .config-card button[type="submit"],
+  .exportar-card button[type="submit"],
+  .seccion-anclas a { min-height: 44px; }
+  .acciones-clave button,
+  .form-clave button { width: 100%; }
+  .centro-costos .table-wrap { margin-left: -0.2rem; margin-right: -0.2rem; }
+  .centro-costos .paginador { flex-wrap: wrap; }
+  .filtros-periodo button { width: 100%; }
+}
 /* ---------- Centro de disputas de administración (#281) ---------- */
 .wrap-disputas { max-width: 1040px; }
 .wrap-disputas :is(button, .button, a.small, input, select, summary):focus-visible,
@@ -2862,7 +2980,7 @@ dialog.dialogo-entrega button:focus-visible {
     align-items: end;
   }
 }
-.resumen-lista {
+.wrap-disputas .resumen-lista {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2870,8 +2988,8 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.4rem 0.8rem;
   margin: 0.2rem 0 0.6rem;
 }
-.resumen-lista strong { font-size: 0.95rem; }
-.resumen-lista .hint { margin: 0; }
+.wrap-disputas .resumen-lista strong { font-size: 0.95rem; }
+.wrap-disputas .resumen-lista .hint { margin: 0; }
 .disputas-rango { margin: 0 0 0.6rem; }
 
 /* Lista de casos */

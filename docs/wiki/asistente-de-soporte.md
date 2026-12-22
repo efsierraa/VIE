@@ -40,6 +40,14 @@ La única fuente permitida es la wiki de GitHub de VIE (`https://github.com/efsi
 
 El asistente usa las páginas en inglés (`*-en.md`) cuando el idioma activo de la interfaz es inglés y las páginas en español cuando es español; si el idioma activo no tiene páginas coincidentes, recurre a las disponibles como respaldo. El modelo recibe la instrucción de responder en el idioma activo. Las referencias que devuelve se validan en el servidor contra las páginas reales de la wiki; cualquier página inexistente se descarta y, si la respuesta no queda respaldada por ninguna página real, se muestra el aviso de no cobertura con enlace a `/soporte`.
 
+## Clave propia del conjunto (administración)
+
+La administración de cada conjunto puede abrir `/admin/asistente` desde el menú de administración o desde la tarjeta **Asistente de soporte** de `/admin`. Mientras no guarde una clave propia, su conjunto hereda la clave, el presupuesto y los límites de la plataforma y la página muestra el estado de herencia.
+
+Al guardar o reemplazar una **clave API de OpenCode Go**, queda cifrada con `VIE_CREDENTIALS_KEY`, nunca se muestra ni se rellena automáticamente y las preguntas del conjunto pasan a usar esa clave y su propio presupuesto mensual (tokens y USD), precios por modelo con herencia de los globales, allowance dinámica, demoras/umbral y presupuesto duro. El centro muestra solo el uso de ese conjunto: gasto, restante, proyección, serie diaria, uso por usuario, eventos recientes y exportación JSON/CSV con token revocable acotado al conjunto.
+
+El interruptor global de plataforma sigue siendo maestro: si la superadministración desactiva el asistente, la clave propia no lo reactiva. Si la clave propia no se puede descifrar, el asistente del conjunto queda no disponible y no se usa la clave de plataforma en su lugar; hay que reemplazarla o eliminarla. Eliminar la clave devuelve el conjunto a la herencia de plataforma y revoca su token de exportación. El límite diario por persona y los ajustes individuales siguen siendo política global del superadministrador y no se editan desde esta página. La guía técnica está en [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).
+
 ## Configuración de plataforma
 
 La superadministración de plataforma controla el asistente desde `/plataforma → Asistente de soporte`:

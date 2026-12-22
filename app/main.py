@@ -821,6 +821,98 @@ def _agregar_presupuesto_asistente() -> None:
         )
 
 
+def _agregar_asistente_conjunto() -> None:
+    """Agrega columnas de ámbito por conjunto al asistente (#282).
+
+    `create_all` ya crea `asistente_config_conjunto` y
+    `asistente_precio_conjunto` cuando faltan. Esta migración solo completa
+    las tablas existentes: `asistente_uso_evento.clave_origen` (los eventos
+    previos quedan como `plataforma`) y `asistente_auditoria.conjunto_id`.
+    Idempotente en SQLite y PostgreSQL.
+    """
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    pendientes: list[tuple[str, str, str]] = []
+    if "asistente_uso_evento" in tablas:
+        existentes = {
+            c["name"] for c in insp.get_columns("asistente_uso_evento")
+        }
+        if "clave_origen" not in existentes:
+            pendientes.append(
+                (
+                    "asistente_uso_evento",
+                    "clave_origen",
+                    "VARCHAR(20) DEFAULT 'plataforma' NOT NULL",
+                )
+            )
+    if "asistente_auditoria" in tablas:
+        existentes = {c["name"] for c in insp.get_columns("asistente_auditoria")}
+        if "conjunto_id" not in existentes:
+            pendientes.append(("asistente_auditoria", "conjunto_id", "INTEGER"))
+    if pendientes:
+        agregar = (
+            "ADD COLUMN IF NOT EXISTS "
+            if engine.dialect.name == "postgresql"
+            else "ADD COLUMN "
+        )
+        for tabla, nombre, definicion in pendientes:
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} {agregar}{nombre} {definicion}"
+                    )
+            except SQLAlchemyError as error:
+                if _error_de_conexion(error):
+                    raise
+                actuales = {
+                    c["name"] for c in inspect(engine).get_columns(tabla)
+                }
+                if nombre not in actuales:
+                    _vie_log.exception(
+                        "asistente_conjunto_migracion_fallo columna=%s.%s original=%s",
+                        tabla,
+                        nombre,
+                        error,
+                    )
+                    raise RuntimeError(
+                        "No se pudo agregar la columna por conjunto del asistente: "
+                        f"{tabla}.{nombre}"
+                    ) from error
+                _vie_log.warning(
+                    "asistente_conjunto_columna_ya_existente columna=%s.%s error=%s",
+                    tabla,
+                    nombre,
+                    error,
+                )
+    if "asistente_auditoria" in tablas:
+        columnas_auditoria = {
+            c["name"] for c in inspect(engine).get_columns("asistente_auditoria")
+        }
+        if "conjunto_id" in columnas_auditoria:
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "CREATE INDEX IF NOT EXISTS "
+                        "ix_asistente_auditoria_conjunto_id "
+                        "ON asistente_auditoria (conjunto_id)"
+                    )
+            except SQLAlchemyError as error:
+                if _error_de_conexion(error):
+                    raise
+                existe = any(
+                    indice.get("name") == "ix_asistente_auditoria_conjunto_id"
+                    for indice in inspect(engine).get_indexes("asistente_auditoria")
+                )
+                if not existe:
+                    _vie_log.exception(
+                        "asistente_auditoria_indice_conjunto_no_creado original=%s",
+                        error,
+                    )
+                    raise RuntimeError(
+                        "No se pudo crear el índice de conjunto en asistente_auditoria"
+                    ) from error
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -1369,41 +1461,68 @@ def _migrar_pii() -> None:
 
     if "asistente_usuario_politica" in tablas:
         with engine.begin() as conn:
-            duplicados = conn.exec_driver_sql(
+            duplicados_cuenta = conn.exec_driver_sql(
+                "SELECT user_id, COUNT(*) FROM asistente_usuario_politica "
+                "WHERE user_id IS NOT NULL GROUP BY user_id HAVING COUNT(*) > 1"
+            ).all()
+            duplicados_legado = conn.exec_driver_sql(
                 "SELECT username_hash, COUNT(*) FROM asistente_usuario_politica "
-                "WHERE username_hash IS NOT NULL "
+                "WHERE user_id IS NULL AND username_hash IS NOT NULL "
                 "GROUP BY username_hash HAVING COUNT(*) > 1"
             ).all()
-        if duplicados:
-            detalle = ", ".join(str(fila[0])[:12] for fila in duplicados[:5])
+        if duplicados_cuenta or duplicados_legado:
+            detalle = ", ".join(
+                str(fila[0])[:12] for fila in (duplicados_cuenta + duplicados_legado)[:5]
+            )
             raise RuntimeError(
-                "Hay políticas de usuario repetidas en asistente_usuario_politica "
-                f"y no se puede crear el índice único: {detalle}. Corrige los "
-                "duplicados y vuelve a arrancar."
+                "Hay políticas de usuario repetidas por cuenta o legado sin user_id "
+                f"en asistente_usuario_politica y no se puede crear el índice único: {detalle}. "
+                "Corrige los duplicados y vuelve a arrancar."
             )
         insp_pol = inspect(engine)
         restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
         indices = insp_pol.get_indexes("asistente_usuario_politica")
-        with engine.begin() as conn:
-            for restriccion in restricciones:
-                if list(restriccion.get("column_names") or []) == ["username"]:
-                    conn.exec_driver_sql(
-                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
-                        f'"{restriccion["name"]}"'
-                    )
-            for indice in indices:
-                if not indice.get("unique"):
-                    continue
-                if list(indice.get("column_names") or []) != ["username"]:
-                    continue
-                if indice.get("duplicates_constraint"):
-                    continue
-                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
-            conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS "
-                "uq_asistente_usuario_politica_username_hash "
-                "ON asistente_usuario_politica (username_hash)"
-            )
+        # Mantener alineado con `AsistenteUsuarioPolitica.__table_args__`
+        # (app/models.py), fuente de verdad de los dos índices parciales.
+        # Crear primero las protecciones nuevas y retirar las antiguas en la
+        # misma transacción: si la creación falla, la tabla conserva su índice
+        # único anterior y no queda una ventana sin unicidad.
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    "uq_asistente_usuario_politica_user_id "
+                    "ON asistente_usuario_politica (user_id) "
+                    "WHERE user_id IS NOT NULL"
+                )
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    "uq_asistente_usuario_politica_legacy_username_hash "
+                    "ON asistente_usuario_politica (username_hash) "
+                    "WHERE user_id IS NULL"
+                )
+                for restriccion in restricciones:
+                    if list(restriccion.get("column_names") or []) == ["username"]:
+                        conn.exec_driver_sql(
+                            'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
+                            f'"{restriccion["name"]}"'
+                        )
+                for indice in indices:
+                    if not indice.get("unique"):
+                        continue
+                    columnas = list(indice.get("column_names") or [])
+                    nombre = indice.get("name") or ""
+                    if columnas == ["username"]:
+                        if indice.get("duplicates_constraint"):
+                            continue
+                        conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+                    elif nombre == "uq_asistente_usuario_politica_username_hash":
+                        conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+        except IntegrityError as error:
+            raise RuntimeError(
+                "No se pudieron crear los índices únicos parciales de "
+                f"asistente_usuario_politica; el índice legado se conserva: {error}"
+            ) from error
     if "asistente_uso_evento" in tablas:
         with engine.begin() as conn:
             for nombre in (
@@ -1691,6 +1810,7 @@ def _ensure_schema():
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
     _agregar_presupuesto_asistente()  # #265: presupuesto, límites y exportación
+    _agregar_asistente_conjunto()  # #282: configuración y eventos por conjunto
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)

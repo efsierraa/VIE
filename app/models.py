@@ -697,6 +697,65 @@ class AsistenteUsoDiario(Base):
     solicitudes = Column(Integer, default=0, nullable=False)
 
 
+class AsistenteConfigConjunto(Base):
+    """Configuración propia del asistente para un conjunto (#282).
+
+    Mientras `api_key_cifrada` está vacía o es nula, el conjunto hereda la
+    clave, el presupuesto y los límites globales de `asistente_config`. Con
+    clave propia legible, las solicitudes del conjunto usan esa clave y esta
+    configuración. El interruptor `habilitado` de `asistente_config` sigue
+    siendo maestro. `api_key_cifrada` se guarda con Fernet
+    (`VIE_CREDENTIALS_KEY`) y nunca se devuelve ni se registra.
+    """
+
+    __tablename__ = "asistente_config_conjunto"
+
+    id = Column(Integer, primary_key=True)
+    conjunto_id = Column(
+        Integer, ForeignKey("conjuntos.id"), nullable=False, unique=True
+    )
+    api_key_cifrada = Column(Text)
+    presupuesto_mensual_tokens = Column(Integer, default=0, nullable=False)
+    presupuesto_mensual_usd = Column(
+        Numeric(12, 6), default=0, nullable=False
+    )
+    allowance_dinamica = Column(Boolean, default=False, nullable=False)
+    margen_dinamico_pct = Column(Integer, default=0, nullable=False)
+    delay_umbral_solicitudes = Column(Integer, default=0, nullable=False)
+    delay_segundos = Column(Integer, default=0, nullable=False)
+    presupuesto_duro = Column(Boolean, default=False, nullable=False)
+    export_token_hash = Column(String(128), index=True)
+    export_token_creado_at = Column(DateTime)
+    export_token_ultimo_uso_at = Column(DateTime)
+    actualizado_por = Column(pii.PiiText)
+    actualizado_at = Column(
+        DateTime,
+        default=utcnow,
+        onupdate=utcnow,
+        server_default=func.current_timestamp(),
+        nullable=False,
+    )
+
+
+class AsistentePrecioConjunto(Base):
+    """Override de precio por modelo para un conjunto (#282).
+
+    Solo se guardan los modelos que el conjunto sobrescribe; los demás heredan
+    `asistente_precio`. Si tampoco hay precio global, el costo es 0.
+    """
+
+    __tablename__ = "asistente_precio_conjunto"
+
+    conjunto_id = Column(
+        Integer, ForeignKey("conjuntos.id"), primary_key=True
+    )
+    modelo = Column(String(120), primary_key=True)
+    entrada_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
+    salida_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
+    actualizado_por = Column(pii.PiiText)
+    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class AsistentePrecio(Base):
     """Precio configurable por modelo, en USD por millón de tokens (#265).
 
@@ -717,16 +776,29 @@ class AsistenteUsuarioPolitica(Base):
 
     `allowance_diaria` NULL significa sin override (se usa la dinámica o el
     cupo global); 0 bloquea al usuario. `penalizacion_hasta` en UTC activa un
-    429 con `Retry-After` mientras esté vigente. La clave lógica es `username`,
-    la misma que usa el endpoint `/usuarios/{username}` y los eventos.
+    429 con `Retry-After` mientras esté vigente. La identidad de la política es
+    `user_id` (una por cuenta); las filas legadas con `user_id` NULL conservan
+    unicidad por `username_hash` solo si el username no es ambiguo.
     """
 
     __tablename__ = "asistente_usuario_politica"
     __table_args__ = (
+        # Una política por cuenta; los homónimos de conjuntos distintos pueden
+        # tener policies independientes. Las filas legadas sin cuenta conservan
+        # unicidad por username_hash para el fallback por username.
         Index(
-            "uq_asistente_usuario_politica_username_hash",
+            "uq_asistente_usuario_politica_user_id",
+            "user_id",
+            unique=True,
+            sqlite_where=text("user_id IS NOT NULL"),
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_asistente_usuario_politica_legacy_username_hash",
             "username_hash",
             unique=True,
+            sqlite_where=text("user_id IS NULL"),
+            postgresql_where=text("user_id IS NULL"),
         ),
     )
 
@@ -778,6 +850,11 @@ class AsistenteUsoEvento(Base):
     allowance_efectiva = Column(Integer)
     retry_after = Column(Integer)
     motivo = Column(String(40), default="", nullable=False)
+    # #282: "propia" si la solicitud se atendió con la clave del conjunto;
+    # "plataforma" si usó la clave global o un rechazo previo a clave propia.
+    clave_origen = Column(
+        String(20), default="plataforma", server_default="plataforma", nullable=False
+    )
 
 
 class AsistenteAuditoria(Base):
@@ -787,6 +864,9 @@ class AsistenteAuditoria(Base):
     conjunto; por eso los cambios de presupuesto, precios, políticas y token
     de exportación se guardan aquí con actor y fecha, además del log
     estructurado. Nunca guarda secretos ni hashes de token.
+
+    `conjunto_id` no lleva FK a propósito, igual que `AsistenteUsoEvento`:
+    la auditoría y el historial de uso se conservan si el conjunto se elimina.
     """
 
     __tablename__ = "asistente_auditoria"
@@ -796,6 +876,8 @@ class AsistenteAuditoria(Base):
     actor = Column(pii.PiiActor, nullable=False)
     actor_hash = Column(String(64), nullable=False)
     actor_id = Column(Integer)
+    # #282: conjunto afectado cuando la acción es del administrador del conjunto.
+    conjunto_id = Column(Integer, index=True)
     accion = Column(String(60), nullable=False)
     entidad = Column(pii.PiiText, nullable=False)
     detalle = Column(pii.PiiText, nullable=False, default="")

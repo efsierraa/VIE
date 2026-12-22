@@ -399,6 +399,20 @@ l’application répond 429 sans appeler le modèle. Architecture, variables, so
 évaluation des réponses dans [docs/asistente-soporte.md](docs/asistente-soporte.md). La
 page utilisateur est dans la wiki : [Assistant d’assistance](docs/wiki/asistente-de-soporte-fr.md).
 
+Depuis #282, l’administration de chaque copropriété peut enregistrer sa propre clé API
+dans `/admin/asistente`, accessible depuis la carte **Assistant de soutien** de `/admin`
+et le menu d’administration. Avec une clé propre lisible, les questions de la copropriété
+utilisent cette clé, son budget mensuel en jetons et USD, les prix par modèle avec repli
+sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son centre
+de coûts affiche uniquement l’utilisation de cette copropriété (résumé, série,
+utilisateurs, événements, exportation JSON/CSV et jeton révocable). Sans clé propre, elle
+hérite de la plateforme. L’interrupteur global du superadministrateur reste maître et une
+clé illisible bloque la copropriété sans repli sur la clé de la plateforme. Les agrégats
+globaux de `/plataforma` mesurent seulement `clave_origen='plataforma'`; les limites par
+personne restent une politique globale du superadministrateur. Le guide technique et les
+points d’accès sont dans
+[docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#per-building-own-configuration-282).
+
 ### Invitations et rappels automatiques
 
 Les inscriptions individuelles — tout rôle depuis `/admin/cuentas` et les administrateurs
