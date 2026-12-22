@@ -415,7 +415,7 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
 4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.
 5. Click **Deploy**. The first build installs `requirements.txt` (~2 min). HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.
 
-> **Variables and blueprint.** The repo does not include a Railway blueprint: build and start live in `railpack.json`, and variables and secrets are defined in the service panel.
+> **Variables and blueprint.** The repo does not include a Railway blueprint: build and start live in `railpack.json`, and variables and secrets are defined in the service panel. `railpack.json` installs `git` in the runtime so the support assistant can clone the wiki.
 
 ### Step 3 — Create the superadministrator
 

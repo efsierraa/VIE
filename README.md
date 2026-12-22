@@ -858,7 +858,8 @@ minutos sin tráfico saliente; la siguiente solicitud los despierta.
 
 > **Variables y blueprint.** El repo no incluye un blueprint de Railway: la build y el
 > arranque viven en `railpack.json`, y las variables y secretos se definen en el panel del
-> servicio.
+> servicio. `railpack.json` instala `git` en el runtime para que el asistente de soporte
+> clone la wiki.
 
 ### Paso 3 — Crear el superadministrador
 
