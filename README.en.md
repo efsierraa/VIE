@@ -60,7 +60,9 @@ organization with more than one community buy several communities from `/suscrib
 add additional communities from `/suscripcion`, up to 10 by default (configurable in
 `/plataforma`). If Mercado Pago fails or is not
 configured, the purchase is handled by email at `soporte@vie-app.co`, and
-superadministration activates it from `/plataforma`. Expired
+superadministration activates it from `/plataforma`. Superadministration can also
+disable online payments from `/plataforma → Suscripciones`; manual payment remains
+available. Expired
 communities keep their data for 6 months; existing communities without a registered
 subscription remain exempt.
 

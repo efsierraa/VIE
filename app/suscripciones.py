@@ -208,6 +208,7 @@ def actualizar_config(
     dias_gracia,
     email_soporte,
     actor: str,
+    pagos_habilitados: bool | None = None,
 ) -> SuscripcionConfig:
     precio = _entero_rango(
         precio_cop, minimo=MIN_PRECIO, maximo=MAX_PRECIO, clave="suscripcion.error.precio_invalido"
@@ -233,12 +234,16 @@ def actualizar_config(
         raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido") from exc
     if not correo_soporte:
         raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido")
+    if pagos_habilitados is not None and not isinstance(pagos_habilitados, bool):
+        raise SuscripcionInvalida("suscripcion.error.pagos_habilitados_invalido")
     reg = obtener_config(db, crear=True)
     reg.precio_cop = precio
     reg.limite_usuarios = limite
     reg.max_conjuntos_organizacion = max_conjuntos
     reg.dias_gracia = gracia
     reg.email_soporte = correo_soporte
+    if pagos_habilitados is not None:
+        reg.pagos_habilitados = pagos_habilitados
     reg.actualizado_por = actor
     db.commit()
     db.refresh(reg)
@@ -357,8 +362,10 @@ def resumen_suscripcion(
         "cancelada_en": suscripcion.cancelada_en if suscripcion is not None else None,
         "preapproval_id": suscripcion.preapproval_id if suscripcion is not None else None,
         "pago_automatico": pago_automatico,
+        "pagos_habilitados": bool(cfg.pagos_habilitados),
         "puede_pagar": bool(
             suscripcion is not None
+            and cfg.pagos_habilitados
             and not pago_automatico
             and estado != "cancelada_al_final"
         ),
@@ -1276,6 +1283,8 @@ def iniciar_pago_mercadopago(
     base_url: str,
 ) -> str:
     """Crea el preapproval y devuelve la URL de checkout; no persiste si falla."""
+    if not config_lectura(db).pagos_habilitados:
+        raise SuscripcionInvalida("suscripcion.error.pagos_deshabilitados")
     if not mercadopago.configurado():
         raise mercadopago.MercadoPagoNoConfigurado("Mercado Pago no está configurado")
     db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()

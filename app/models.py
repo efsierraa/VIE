@@ -930,6 +930,7 @@ class SuscripcionConfig(Base):
     max_conjuntos_organizacion = Column(Integer, default=10, nullable=False)
     dias_gracia = Column(Integer, default=5, nullable=False)
     email_soporte = Column(String(320), default="soporte@vie-app.co", nullable=False)
+    pagos_habilitados = Column(Boolean, default=True, nullable=False)
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(
         DateTime, default=utcnow, onupdate=utcnow, server_default=func.now(), nullable=False

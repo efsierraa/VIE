@@ -106,6 +106,10 @@
           avisar(traducir("suscripcion.error.email_soporte_invalido"));
           return;
         }
+        const campoPagosHabilitados = formSuscripciones.elements.pagos_habilitados;
+        const pagosHabilitados = campoPagosHabilitados
+          ? campoPagosHabilitados.checked
+          : true;
         const respuesta = await pedirSeguro(
           "/api/plataforma/suscripciones/config",
           "PATCH",
@@ -114,7 +118,8 @@
             limite_usuarios: limite,
             max_conjuntos_organizacion: maxConjuntos,
             dias_gracia: diasGracia,
-            email_soporte: emailSoporte
+            email_soporte: emailSoporte,
+            pagos_habilitados: pagosHabilitados
           }
         );
         if (respuesta && respuesta.ok === true) {

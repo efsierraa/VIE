@@ -3,6 +3,9 @@
 {% block content %}
 <h1>{{ t('suscripcion.titulo') }}</h1>
 <p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
+{% if not config.pagos_habilitados %}
+<p class="alert alerta" role="status">{{ t('suscripcion.pagos_deshabilitados_aviso') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>
+{% endif %}
 
 {% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
@@ -133,7 +136,7 @@
     </label>
     <p class="hint">{{ t('suscripcion.organizacion.admin_nota') }}</p>
     <div class="suscripcion-acciones">
-      <button type="submit" name="accion" value="mercadopago">{{ t('suscripcion.organizacion.pagar_mp') }}</button>
+      <button type="submit" name="accion" value="mercadopago"{% if not config.pagos_habilitados %} disabled{% endif %}>{{ t('suscripcion.organizacion.pagar_mp') }}</button>
       <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
     </div>
   </form>
@@ -148,7 +151,7 @@
       <strong>{{ item.nombre }}</strong> <code>{{ item.codigo }}</code>
       <span class="chip chip-suscripcion-{{ item.estado if item.estado in estados_validos else 'pendiente' }}">{{ t('suscripcion.estado.' ~ (item.estado if item.estado in estados_validos else 'desconocido')) }}</span>
       {% if not item.actual and item.token %}
-      {% if item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia', 'cancelada_al_final') %}
+      {% if config.pagos_habilitados and item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia', 'cancelada_al_final') %}
       <form method="post" action="/suscribirse/reintentar/{{ item.token|urlencode }}" class="suscripcion-pago-inline">
         <button type="submit" class="small">{{ t('suscripcion.organizacion.pagar_conjunto_mp') }}</button>
       </form>

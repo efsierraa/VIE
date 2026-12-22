@@ -553,6 +553,7 @@
         <span class="chip">{{ formatear_cop(suscripcion_config.precio_cop, idioma) }}</span>
         <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios, idioma)) }}</span>
         <span class="chip">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
+        <span class="chip {{ 'estado-activo' if suscripcion_config.pagos_habilitados else 'pendiente' }}">{{ t('plataforma.suscripciones_chip_pagos_on' if suscripcion_config.pagos_habilitados else 'plataforma.suscripciones_chip_pagos_off') }}</span>
         <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
       </span>
     </span>
@@ -579,6 +580,11 @@
     <label>{{ t('plataforma.suscripciones_email') }}
       <input name="email_soporte" type="email" maxlength="320" value="{{ suscripcion_config.email_soporte|e }}" required>
     </label>
+    <label class="check">
+      <input name="pagos_habilitados" type="checkbox"{% if suscripcion_config.pagos_habilitados %} checked{% endif %}>
+      {{ t('plataforma.suscripciones_pagos_habilitados') }}
+    </label>
+    <p class="hint">{{ t('plataforma.suscripciones_pagos_ayuda') }}</p>
     <p class="hint">{{ t('plataforma.suscripciones_config_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>

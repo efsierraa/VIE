@@ -1215,6 +1215,7 @@ AVISOS_SUSCRIPCION = {
 ERRORES_SUSCRIPCION = {
     "cancelar_fallo": "suscripcion.error.cancelar_fallo",
     "mp_no_disponible": "suscripcion.error.mercadopago",
+    "pagos_deshabilitados": "suscripcion.error.pagos_deshabilitados",
     "pago_activo": "suscripcion.error.pago_automatico_activo",
     "pago_no_disponible": "suscripcion.error.pago_no_disponible",
     "sin_pago_automatico": "suscripcion.error.sin_pago_automatico",
@@ -1230,6 +1231,8 @@ def _mensaje_de_tabla(tabla: dict[str, str], codigo: str | None) -> str | None:
 def _codigo_error_pago(exc: suscripciones.SuscripcionInvalida) -> str:
     if exc.clave == "suscripcion.error.pago_automatico_activo":
         return "pago_activo"
+    if exc.clave == "suscripcion.error.pagos_deshabilitados":
+        return "pagos_deshabilitados"
     return "pago_no_disponible"
 
 
@@ -1437,6 +1440,14 @@ def suscribirse_post(
             status_code=400,
         )
     config = suscripciones.config_lectura(db)
+    if accion_normalizada == "mercadopago" and not config.pagos_habilitados:
+        return _render_suscribirse(
+            request,
+            db,
+            formulario,
+            i18n.t("suscripcion.error.pagos_deshabilitados"),
+            status_code=400,
+        )
     if plan_normalizado == "organizacion":
         maximo = int(config.max_conjuntos_organizacion)
         if cantidad < 2 or cantidad > maximo:
@@ -1627,6 +1638,7 @@ def _render_estado_suscripcion(
             "referencia_manual": f"VIE-{suscripcion.id}",
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
+            "pagos_habilitados": resumen["pagos_habilitados"],
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
             "mostrar_detalle": mostrar_detalle,
@@ -1648,6 +1660,7 @@ def _render_estado_no_encontrada(request: Request, db: Session):
             "idioma": i18n.idioma_contexto(),
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
+            "pagos_habilitados": suscripciones.config_lectura(db).pagos_habilitados,
         },
         status_code=404,
         headers={"Cache-Control": "no-store"},
@@ -1832,7 +1845,9 @@ def suscripcion_pagar(
     except suscripciones.SuscripcionInvalida as exc:
         db.rollback()
         log.info("suscripcion_pago_rechazado id=%s clave=%s", suscripcion.id, exc.clave)
-        return RedirectResponse("/suscripcion?error=pago_no_disponible", status_code=303)
+        return RedirectResponse(
+            f"/suscripcion?error={_codigo_error_pago(exc)}", status_code=303
+        )
 
 
 @router.post("/suscripcion/cancelar")
@@ -1908,6 +1923,18 @@ def suscripcion_organizacion_conjuntos(
                 db,
                 user,
                 error_texto=i18n.t("suscripcion.error.accion_invalida"),
+                formulario_org=formulario,
+            ),
+            status_code=400,
+        )
+    if accion_normalizada == "mercadopago" and not suscripciones.config_lectura(db).pagos_habilitados:
+        return templates.TemplateResponse(
+            request,
+            "suscripcion.html",
+            _contexto_pagina_suscripcion(
+                db,
+                user,
+                error_texto=i18n.t("suscripcion.error.pagos_deshabilitados"),
                 formulario_org=formulario,
             ),
             status_code=400,

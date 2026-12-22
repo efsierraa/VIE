@@ -158,6 +158,7 @@ class ConfigSuscripcionIn(BaseModel):
     max_conjuntos_organizacion: int
     dias_gracia: int
     email_soporte: str
+    pagos_habilitados: bool | None = None
 
 
 @api_router.patch("/plataforma/suscripciones/config")
@@ -175,6 +176,7 @@ def actualizar_config_suscripcion(
             dias_gracia=data.dias_gracia,
             email_soporte=data.email_soporte,
             actor=admin.username,
+            pagos_habilitados=data.pagos_habilitados,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc
@@ -186,6 +188,7 @@ def actualizar_config_suscripcion(
             "max_conjuntos_organizacion": reg.max_conjuntos_organizacion,
             "dias_gracia": reg.dias_gracia,
             "email_soporte": reg.email_soporte,
+            "pagos_habilitados": reg.pagos_habilitados,
         },
     }
 

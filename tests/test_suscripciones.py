@@ -1421,3 +1421,95 @@ def test_plan_organizacion_lote_mercadopago_ofrece_pago_por_conjunto(client):
         _limpiar_por_codigo(codigo_uno)
         _limpiar_por_codigo(codigo_dos)
         _limpiar_por_codigo(datos["codigo"])
+
+
+def test_pagos_deshabilitados_bloquea_mp_y_conserva_manual(client):
+    sufijo = uuid4().hex[:6]
+    super_user, super_pass = _crear_superadmin(sufijo)
+    with SessionLocal() as db:
+        reg = suscripciones.obtener_config(db, crear=True)
+        original = (
+            reg.precio_cop,
+            reg.limite_usuarios,
+            reg.max_conjuntos_organizacion,
+            reg.dias_gracia,
+            reg.email_soporte,
+            reg.pagos_habilitados,
+        )
+        reg.pagos_habilitados = False
+        db.commit()
+    datos = _datos_alta(sufijo)
+    try:
+        publico = TestClient(app)
+        pagina = publico.get("/suscribirse")
+        assert pagina.status_code == 200
+        assert "pagos en línea están temporalmente deshabilitados" in pagina.text
+        assert 'value="mercadopago" disabled' in pagina.text
+
+        r = publico.post(
+            "/suscribirse",
+            data={**datos, "accion": "mercadopago"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 400
+        assert "deshabilitados temporalmente" in r.text
+        with SessionLocal() as db:
+            assert (
+                db.query(Conjunto).filter(Conjunto.code == datos["codigo"]).first()
+                is None
+            )
+
+        r = publico.post(
+            "/suscribirse",
+            data={**datos, "accion": "manual"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        with SessionLocal() as db:
+            conjunto = (
+                db.query(Conjunto).filter(Conjunto.code == datos["codigo"]).first()
+            )
+            assert conjunto is not None
+            suscripcion = (
+                db.query(Suscripcion)
+                .filter(Suscripcion.conjunto_id == conjunto.id)
+                .one()
+            )
+            assert suscripcion.estado == "pendiente"
+            assert suscripcion.ultimo_error is None
+
+        plataforma = TestClient(app)
+        login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
+        panel = plataforma.get("/plataforma")
+        assert panel.status_code == 200
+        assert 'name="pagos_habilitados"' in panel.text
+        assert "Pagos deshabilitados" in panel.text
+        r = plataforma.patch(
+            "/api/plataforma/suscripciones/config",
+            json={
+                "precio_cop": original[0],
+                "limite_usuarios": original[1],
+                "max_conjuntos_organizacion": original[2],
+                "dias_gracia": original[3],
+                "email_soporte": original[4],
+                "pagos_habilitados": True,
+            },
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["config"]["pagos_habilitados"] is True
+    finally:
+        with SessionLocal() as db:
+            reg = suscripciones.obtener_config(db, crear=True)
+            (
+                reg.precio_cop,
+                reg.limite_usuarios,
+                reg.max_conjuntos_organizacion,
+                reg.dias_gracia,
+                reg.email_soporte,
+                reg.pagos_habilitados,
+            ) = original
+            db.commit()
+        _limpiar_por_codigo(datos["codigo"])
+        _borrar_superadmin(super_user)

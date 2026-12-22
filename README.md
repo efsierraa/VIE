@@ -67,7 +67,9 @@ organización con más de un conjunto comprar varios conjuntos desde `/suscribir
 agregar conjuntos adicionales desde `/suscripcion`, hasta 10 por defecto (configurable
 en `/plataforma`). Si Mercado Pago falla o no está
 configurado, la compra se gestiona por correo a `soporte@vie-app.co`
-y superadministración la activa desde `/plataforma`. Los conjuntos vencidos conservan sus
+y superadministración la activa desde `/plataforma`. La superadministración también puede
+deshabilitar los pagos en línea desde `/plataforma → Suscripciones`; el pago manual sigue
+disponible. Los conjuntos vencidos conservan sus
 datos por 6 meses; los existentes sin suscripción registrada quedan exentos.
 
 - `/` es la landing pública; `/login` sigue siendo el acceso actual y `/suscribirse` es la

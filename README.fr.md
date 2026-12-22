@@ -68,6 +68,8 @@ Organisation** permet à une organisation de plus d’un immeuble d’acheter pl
 immeubles depuis `/suscribirse` ou d’en ajouter depuis `/suscripcion`, jusqu’à 10 par
 défaut (configurable dans `/plataforma`). Si Mercado Pago échoue ou n’est pas configuré, l’achat est traité par
 courriel à `soporte@vie-app.co`, et la superadministration l’active depuis `/plataforma`.
+La superadministration peut aussi désactiver les paiements en ligne depuis
+`/plataforma → Suscripciones` ; le paiement manuel reste disponible.
 Les immeubles expirés conservent leurs données pendant 6 mois ; les
 immeubles existants sans abonnement enregistré restent exemptés.
 

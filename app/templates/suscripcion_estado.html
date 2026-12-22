@@ -4,6 +4,7 @@
 {% set estados_validos = estados_validos|default([], true) %}
 {% set estados_terminales = estados_terminales|default(['activa', 'gracia', 'vencida', 'cancelada', 'cancelada_al_final'], true) %}
 {% set resumen = resumen|default({}) %}
+{% set pagos_habilitados = pagos_habilitados|default(true, true) %}
 {% if no_encontrada %}
 <section class="card narrow center">
   <h1>{{ t('suscripcion.estado_pagina.no_encontrada_titulo') }}</h1>
@@ -66,11 +67,15 @@
   {% endif %}
 
   {% if resumen.estado in ('pendiente', 'vencida', 'cancelada', 'cancelada_al_final') %}
+  {% if pagos_habilitados %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>
     </form>
   </div>
+  {% else %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.pagos_deshabilitados_aviso') }}</p>
+  {% endif %}
   {% endif %}
 </section>
 

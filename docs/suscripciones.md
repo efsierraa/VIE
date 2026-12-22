@@ -103,10 +103,13 @@ servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
 `.env.example`. El operador carga estas variables en **Variables** del servicio
 web (ver [despliegue en Railway](../README.md#despliegue-gratuito)).
 
-El precio, el límite, el tope de conjuntos por organización, los días de gracia
-y el correo de soporte se editan también en `/plataforma → Suscripciones`; esa
-fila es la fuente para las suscripciones nuevas una vez creada. El tope del
-plan Organización se valida al comprar conjuntos adicionales desde
+El precio, el límite, el tope de conjuntos por organización, los días de gracia,
+el correo de soporte y el interruptor **Permitir pagos en línea con Mercado Pago**
+se editan también en `/plataforma → Suscripciones`; esa fila es la fuente para
+las suscripciones nuevas una vez creada. Al desactivar los pagos en línea se
+ocultan los botones de checkout, las rutas de pago automático responden con el
+aviso de pagos deshabilitados y la solicitud de pago manual sigue disponible.
+El tope del plan Organización se valida al comprar conjuntos adicionales desde
 `/suscripcion`; las altas directas de superadministración son administrativas.
 
 ## Configurar Mercado Pago

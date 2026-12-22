@@ -67,7 +67,9 @@ permite que uma organização com mais de um condomínio compre vários condomí
 `/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por padrão
 (configurável em `/plataforma`). Se o Mercado Pago
 falhar ou não estiver configurado, a compra é tratada por e-mail em `soporte@vie-app.co`,
-e a superadministração a ativa em `/plataforma`. Condomínios
+e a superadministração a ativa em `/plataforma`. A superadministração também pode
+desativar os pagamentos online em `/plataforma → Suscripciones`; o pagamento manual
+continua disponível. Condomínios
 vencidos preservam os dados por 6 meses; condomínios existentes sem assinatura registrada
 ficam isentos.
 

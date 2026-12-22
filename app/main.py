@@ -1818,7 +1818,12 @@ def _ensure_schema():
     columnas_suscripcion = {
         columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
     }
-    if "max_conjuntos_organizacion" not in columnas_suscripcion or "email_soporte" not in columnas_suscripcion:
+    if (
+        "max_conjuntos_organizacion" not in columnas_suscripcion
+        or "email_soporte" not in columnas_suscripcion
+        or "pagos_habilitados" not in columnas_suscripcion
+    ):
+        default_pagos = "TRUE" if engine.dialect.name == "postgresql" else "1"
         try:
             with engine.begin() as conn:
                 if "max_conjuntos_organizacion" not in columnas_suscripcion:
@@ -1830,6 +1835,11 @@ def _ensure_schema():
                     conn.exec_driver_sql(
                         "ALTER TABLE suscripcion_config ADD COLUMN "
                         "email_soporte VARCHAR(320) DEFAULT 'soporte@vie-app.co' NOT NULL"
+                    )
+                if "pagos_habilitados" not in columnas_suscripcion:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE suscripcion_config ADD COLUMN "
+                        f"pagos_habilitados BOOLEAN DEFAULT {default_pagos} NOT NULL"
                     )
         except SQLAlchemyError as exc:
             _vie_log.warning(

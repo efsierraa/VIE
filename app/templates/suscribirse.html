@@ -4,6 +4,9 @@
 {% block content %}
 <h1>{{ t('suscribirse.titulo') }}</h1>
 <p class="hint">{{ t('suscribirse.intro')|html_catalogo }}</p>
+{% if not config.pagos_habilitados %}
+<p class="alert alerta" role="status">{{ t('suscripcion.pagos_deshabilitados_aviso') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>
+{% endif %}
 
 <div class="suscripcion-grid">
   <fieldset class="suscripcion-planes">
@@ -118,7 +121,7 @@
       </fieldset>
 
       <div class="suscripcion-acciones">
-        <button type="submit" name="accion" value="mercadopago">{{ t('suscribirse.pagar_mp') }}</button>
+        <button type="submit" name="accion" value="mercadopago"{% if not config.pagos_habilitados %} disabled{% endif %}>{{ t('suscribirse.pagar_mp') }}</button>
         <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscribirse.pago_manual') }}</button>
       </div>
       <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>

@@ -43,6 +43,8 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
 - En la compra de varios conjuntos con Mercado Pago, cada conjunto pendiente
   conserva su propio pago; la lista de la organización ofrece **Pagar con Mercado
   Pago** por conjunto y la página pública de estado permite reintentar.
+- El panel `/plataforma → Suscripciones` permite habilitar o deshabilitar los pagos
+  en línea si Mercado Pago falla; el pago manual sigue disponible.
 - La retención de datos tras el vencimiento se muestra como **6 meses** en la
   tarjeta del plan y en condiciones, y se aplica automáticamente al arrancar y a
   diario mediante `purgar_conjuntos_vencidos` (también cubierto por
