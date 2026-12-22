@@ -2514,7 +2514,7 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   .dialogo-uso select { font-size: 16px; min-height: 44px; }
 }
 
-/* Centro de costos del asistente por conjunto (#282). */
+/* Uso y costos del asistente por conjunto (#282). */
 .wrap-ancho { max-width: 1120px; }
 .centro-costos { min-width: 0; }
 .centro-costos .card { min-width: 0; }
@@ -2626,12 +2626,12 @@ button.peligro:not(:disabled):hover,
   .cabecera-pagina h1 { font-size: 1.25rem; }
   .gasto-cifra { font-size: 1.75rem; }
   .acciones-clave button,
-  .form-clave button,
+  .form-clave button:not(.pw-eye),
   .config-card button[type="submit"],
   .exportar-card button[type="submit"],
   .seccion-anclas a { min-height: 44px; }
   .acciones-clave button,
-  .form-clave button { width: 100%; }
+  .form-clave button:not(.pw-eye) { width: 100%; }
   .centro-costos .table-wrap { margin-left: -0.2rem; margin-right: -0.2rem; }
   .centro-costos .paginador { flex-wrap: wrap; }
   .filtros-periodo button { width: 100%; }

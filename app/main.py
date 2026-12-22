@@ -39,7 +39,7 @@ from app.utils import utcnow
 
 
 class _JsonFormatter(logging.Formatter):
-    """Logs JSON a stdout: Render los recoge; retención 7 días en plan gratis."""
+    """Logs JSON a stdout: Railpack los envía al visor de logs de Railway."""
 
     def format(self, record: logging.LogRecord) -> str:
         mensaje = record.getMessage()
@@ -68,7 +68,7 @@ class _RedactarPiiFilter(logging.Filter):
             record._vie_pii_redactado = True
         except Exception as exc:
             # Nunca emitir el mensaje original si falla la redacción; se
-            # conserva el formato JSON de los logs de Render.
+            # conserva el formato JSON de los logs de Railway.
             sys.stderr.write(
                 json.dumps(
                     {
@@ -2226,8 +2226,8 @@ async def _preparar_arranque(app: FastAPI) -> None:
     """Prepara la base sin bloquear el arranque de Uvicorn.
 
     Uvicorn no abre el puerto hasta que el lifespan retorna. Si las migraciones
-    corren dentro del lifespan, Render no detecta el puerto durante el despertar
-    del servicio gratuito y responde 503 hibernate-wake-error. Esta tarea corre
+    corren dentro del lifespan, el servicio tarda en aceptar conexiones al
+    despertar el contenedor. Esta tarea corre
     las migraciones en un hilo y reintenta solo los errores de conexión, hasta
     `MAX_INTENTOS_ARRANQUE`; si un intento vence, no se relanza otro hilo
     mientras el anterior siga vivo: la tarea tardía marca la app lista si
@@ -2586,8 +2586,8 @@ async def request_id(request: Request, call_next):
 
 @app.get("/health")
 def health() -> JSONResponse:
-    """Salud pública para Render/uptime: app + base de datos + commit en vivo."""
-    version = os.environ.get("RENDER_GIT_COMMIT", "")[:10]
+    """Salud pública para Railway/uptime: app + base de datos + commit en vivo."""
+    version = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:10]
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

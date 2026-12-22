@@ -56,9 +56,9 @@ Un échec du release des pièces jointes n’empêche pas de créer l’issue : 
 
 L’administration examine les signalements de l’immeuble dans `/admin/soporte` et réessaie ceux qui sont `pendiente` ou `error`. Si un signalement est déjà `enviado`, le nouvel essai renvoie son statut actuel sans créer une autre issue; les pièces jointes déjà publiées ne sont pas téléversées de nouveau.
 
-## Assistant d’assistance
+## Assistant de soutien
 
-Le bouton flottant de l’application inclut **Assistant**, un dialogue pour les questions d’utilisation qui répond à partir de la wiki de VIE comme seule source et cite les pages utilisées. Si la wiki ne couvre pas la question, si l’assistant est désactivé ou hors quota, ou si le modèle ou la wiki échoue, le lien **Continuer dans Assistance** ouvre ce formulaire avec un brouillon de la question, la dernière réponse ou l’avis, les références, les photos jointes si elles tiennent et la langue. Rien n’est publié automatiquement : vérifiez le texte, joignez ce qui manque et cochez la case de consentement avant d’envoyer; le brouillon est effacé après un envoi réussi. L’assistant oriente seulement : il ne signale pas d’erreurs et n’accède pas aux données des résidents, des visites ni des colis. Détails dans [Assistant d’assistance](asistente-de-soporte-fr).
+Le bouton flottant de l’application inclut **Assistant de soutien**, un dialogue pour les questions d’utilisation qui répond à partir de la wiki de VIE comme seule source et cite les pages utilisées. Si la wiki ne couvre pas la question, si l’assistant est désactivé ou hors quota, ou si le modèle ou la wiki échoue, le lien **Continuer dans Assistance** ouvre ce formulaire avec un brouillon de la question, la dernière réponse ou l’avis, les références, les photos jointes si elles tiennent et la langue. Rien n’est publié automatiquement : vérifiez le texte, joignez ce qui manque et cochez la case de consentement avant d’envoyer; le brouillon est effacé après un envoi réussi. L’assistant oriente seulement : il ne signale pas d’erreurs et n’accède pas aux données des résidents, des visites ni des colis. Détails dans [Assistant de soutien](asistente-de-soporte-fr).
 
 ## Configuration de la publication
 

@@ -26,7 +26,7 @@ The token needs permissions on the repository where issues are published:
 | Fine-grained | Access to repository `efsierraa/VIE`; **Issues: Read and write** and **Contents: Read and write** (release assets use Contents) |
 | Classic | `repo`; if the repository is public, `public_repo` is enough |
 
-Configure `VIE_GITHUB_TOKEN` in the environment. On Render it is a secret (`sync: false` in `render.yaml`); locally, in `.env`. The token is read on each call and is never written to logs or to the report's `error` field.
+Configure `VIE_GITHUB_TOKEN` in the environment. On Railway it is a service variable; locally, in `.env`. The token is read on each call and is never written to logs or to the report's `error` field.
 
 `VIE_GITHUB_REPO` defines the repository and defaults to `efsierraa/VIE`. `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLOADS_URL` exist to point at a test server; in production they keep their default values (`https://api.github.com` and `https://uploads.github.com`).
 
@@ -86,7 +86,7 @@ Administration retries from `/admin/soporte` or with `POST /api/admin/feedback/{
 4. **404**: check `VIE_GITHUB_REPO` and that the token can see the repository. A 404 when looking up the release is normal: the module creates it afterward.
 5. **Timeout or connection error**: the limit is 20 seconds per request. Check outbound access to `api.github.com` and `uploads.github.com`.
 6. **Attachments are not saved**: verify that `VIE_FEEDBACK_DIR` exists or can be created and that the process has write permission.
-7. **Render deployment**: the service disk is ephemeral. A saved attachment not yet published is lost on redeploy; the issue is created anyway, with a note that it could not be uploaded. Do not use this folder as permanent storage.
+7. **Railway deployment**: the service disk is ephemeral. A saved attachment not yet published is lost on redeploy; the issue is created anyway, with a note that it could not be uploaded. Do not use this folder as permanent storage.
 
 To test without touching GitHub, point `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLOADS_URL` at a local server that responds with the same endpoints. The `tests/test_soporte.py` suite does this with `ThreadingHTTPServer`.
 
@@ -99,7 +99,7 @@ To test without touching GitHub, point `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLO
 | `VIE_GITHUB_API_URL` | GitHub API; tests only | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Uploads server; tests only | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder | `data/feedback` |
-| `VIE_APP_VERSION` | Version shown in the issue; if missing, `RENDER_GIT_COMMIT` is used | empty |
+| `VIE_APP_VERSION` | Version shown in the issue; if missing, `RAILWAY_GIT_COMMIT_SHA` is used | empty |
 
 ## Retention
 

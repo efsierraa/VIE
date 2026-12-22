@@ -25,12 +25,12 @@ flowchart LR
   I --> J
 ```
 
-La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador. La misma clave de cifrado protege la clave API del asistente que se guarda desde `/plataforma → Asistente de soporte`; ver [`docs/asistente-soporte.md`](asistente-soporte.md).
+La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador. La misma clave de cifrado protege la clave API del asistente que se guarda desde `/plataforma → Configuración del asistente`; ver [`docs/asistente-soporte.md`](asistente-soporte.md).
 
 ## Antes de empezar
 
-1. **Clave de cifrado.** Define `VIE_CREDENTIALS_KEY` en el entorno de la app (en Render, como variable generada por `render.yaml`; en local, en `.env`). Es una clave estable: si se pierde o cambia, las credenciales guardadas y la clave API del asistente no se pueden descifrar y el panel pide reingresarlas.
-2. **URL pública HTTPS.** La base de los enlaces puede venir de tres fuentes, en este orden de prioridad: la URL guardada en el panel, `RENDER_EXTERNAL_URL` si Render la inyecta (por ejemplo, `https://vie.onrender.com`) y el origen HTTPS de la petición actual. La URL debe ser `https://`, sin ruta, query ni parámetros. Un subdominio de Render no tiene costo; un dominio propio se configura en Render y se paga al registrador.
+1. **Clave de cifrado.** Define `VIE_CREDENTIALS_KEY` en el entorno de la app (en Railway, variable del servicio; en local, en `.env`). Es una clave estable: si se pierde o cambia, las credenciales guardadas y la clave API del asistente no se pueden descifrar y el panel pide reingresarlas.
+2. **URL pública HTTPS.** La base de los enlaces puede venir de tres fuentes, en este orden de prioridad: la URL guardada en el panel, `RAILWAY_PUBLIC_DOMAIN` si Railway la inyecta (la app le antepone `https://`, por ejemplo, `https://vie-production-xxxx.up.railway.app`) y el origen HTTPS de la petición actual. La URL debe ser `https://`, sin ruta, query ni parámetros. El dominio de Railway no tiene costo; un dominio propio se configura en Railway y se paga al registrador.
 3. **Acceso de superadministrador.** Entra con el código de plataforma `plataforma` y abre `/plataforma`. Si todavía no existe el superadministrador, créalo con `seed_platform.py` como explica el [README](../README.md#despliegue-gratuito).
 
 > Si `VIE_CREDENTIALS_KEY` no está definida, el panel no puede guardar credenciales. La URL pública y los interruptores se pueden editar, pero los canales quedan sin configurar.
@@ -40,9 +40,9 @@ La configuración no se guarda en variables de entorno una vez importada: vive e
 En `/plataforma`, abre **Integraciones de mensajes** y revisa **URL pública**.
 
 - Es la base de los enlaces que salen por correo o WhatsApp: `https://tu-dominio/invitacion/<token>`.
-- La URL efectiva se elige en este orden: la URL guardada en el panel; si no hay, `RENDER_EXTERNAL_URL` cuando Render la inyecta; si tampoco existe, el origen HTTPS de la petición actual. Una URL guardada de dominio propio siempre tiene prioridad sobre la de Render.
-- En Render ya no hace falta guardar la URL para usar `RENDER_EXTERNAL_URL` como respaldo: la app la toma automáticamente. Si quieres confirmar la URL propuesta o usar un dominio propio, pulsa **Guardar URL**.
-- Si ninguna de las tres fuentes ofrece una URL HTTPS válida —sin URL guardada, sin `RENDER_EXTERNAL_URL` y con la app abierta por HTTP local, por ejemplo—, no se envían invitaciones automáticas: el intento queda como `sin_url`. El enlace manual sigue disponible y, en HTTP local, usa el origen actual del navegador.
+- La URL efectiva se elige en este orden: la URL guardada en el panel; si no hay, `RAILWAY_PUBLIC_DOMAIN` cuando Railway la inyecta; si tampoco existe, el origen HTTPS de la petición actual. Una URL guardada de dominio propio siempre tiene prioridad sobre el dominio de Railway.
+- En Railway ya no hace falta guardar la URL para usar `RAILWAY_PUBLIC_DOMAIN` como respaldo: la app le antepone `https://` y la toma automáticamente. Si quieres confirmar la URL propuesta o usar un dominio propio, pulsa **Guardar URL**.
+- Si ninguna de las tres fuentes ofrece una URL HTTPS válida —sin URL guardada, sin `RAILWAY_PUBLIC_DOMAIN` y con la app abierta por HTTP local, por ejemplo—, no se envían invitaciones automáticas: el intento queda como `sin_url`. El enlace manual sigue disponible y, en HTTP local, usa el origen actual del navegador.
 - Cambiar la URL no invalida invitaciones ya emitidas; solo cambia la base de los enlaces nuevos.
 
 ## Paso 2 — Correo (SMTP)
@@ -70,7 +70,7 @@ La configuración SMTP es global para toda la plataforma. Cada administrador de 
 
 El servidor donde corre la app necesita abrir conexiones salientes a los puertos SMTP del proveedor.
 
-**Render gratuito.** Los servicios web gratuitos bloquean la salida a los puertos `25`, `465` y `587` desde el 26 de septiembre de 2025. `Probar conexión` falla con `OSError: error de red` aunque el usuario y la contraseña sean correctos. Los planes pagados permiten `465` y `587`; el puerto `25` está bloqueado en todos los servicios ([Outbound Connection Limits](https://render.com/docs/outbound-connections)).
+**Railway.** En los planes Free, Trial y Hobby la salida SMTP está deshabilitada: `Probar conexión` falla aunque el usuario y la contraseña sean correctos. El plan Pro y superiores la habilita; tras cambiar de plan hay que redesplegar el servicio para que el cambio se aplique. Railway recomienda proveedores con API HTTPS (Resend, SendGrid, Mailgun, Postmark) en todos los planes ([Outbound Networking](https://docs.railway.com/networking/outbound-networking)).
 
 **Gmail gratis.** Una cuenta personal de Gmail sirve como SMTP sin costo, con verificación en dos pasos activa y una contraseña de aplicación de 16 caracteres creada en <https://myaccount.google.com/apppasswords>. No sirve la contraseña normal de la cuenta.
 
@@ -85,7 +85,7 @@ El servidor donde corre la app necesita abrir conexiones salientes a los puertos
 
 Gmail limita el envío a alrededor de 500 destinatarios por día en cuentas gratuitas ([límites de Gmail](https://support.google.com/mail/answer/22839)). Si el remitente no es la cuenta autenticada ni un alias verificado, Gmail lo reescribe. Las cuentas de Google Workspace ya no aceptan usuario y contraseña en apps de terceros: exigen OAuth 2.0, que VIE no implementa.
 
-**Alternativas en Render gratuito:** subir el servicio a un plan pagado y conservar Gmail u otro SMTP; o usar un proveedor con API HTTPS en el puerto 443 (Resend, Brevo), que exige agregar esa integración al código porque VIE solo envía por SMTP. Para comprobar solo las credenciales, `Probar conexión` funciona desde una instancia local de VIE, donde los puertos SMTP no están bloqueados.
+**Alternativas en Railway:** subir el servicio al plan Pro y conservar Gmail u otro SMTP; o usar un proveedor con API HTTPS en el puerto 443 (Resend, Brevo), que exige agregar esa integración al código porque VIE solo envía por SMTP. Para comprobar solo las credenciales, `Probar conexión` funciona desde una instancia local de VIE, donde el SMTP no está bloqueado.
 
 ## Paso 3 — WhatsApp con Twilio
 
@@ -178,8 +178,8 @@ Antes de existir este panel, SMTP y Twilio se configuraban con `VIE_SMTP_*` y `V
 
 ## Diagnóstico
 
-1. **No se envía ninguna invitación automáticamente:** el estado del intento dice `sin_url` cuando no hay ninguna URL pública HTTPS utilizable (sin URL guardada, sin `RENDER_EXTERNAL_URL` y con la app abierta por HTTP), o `no_configurado`/`error` cuando faltan canales o fallan. Revisa la URL guardada, `RENDER_EXTERNAL_URL` o que la app se abra por HTTPS, además del canal encendido en `/admin`, el interruptor maestro y las credenciales configuradas. El panel muestra el motivo en el estado del intento y siempre deja el enlace manual.
-2. **Correo no configurado:** guarda SMTP y pulsa **Probar conexión**. Revisa host, puerto, TLS, usuario y remitente autorizado. Si en Render la prueba devuelve `OSError: error de red`, revisa el plan del servicio: el plan gratuito bloquea los puertos `25`, `465` y `587` (ver [Requisitos del proveedor y de red](#requisitos-del-proveedor-y-de-red)).
+1. **No se envía ninguna invitación automáticamente:** el estado del intento dice `sin_url` cuando no hay ninguna URL pública HTTPS utilizable (sin URL guardada, sin `RAILWAY_PUBLIC_DOMAIN` y con la app abierta por HTTP), o `no_configurado`/`error` cuando faltan canales o fallan. Revisa la URL guardada, `RAILWAY_PUBLIC_DOMAIN` o que la app se abra por HTTPS, además del canal encendido en `/admin`, el interruptor maestro y las credenciales configuradas. El panel muestra el motivo en el estado del intento y siempre deja el enlace manual.
+2. **Correo no configurado:** guarda SMTP y pulsa **Probar conexión**. Revisa host, puerto, TLS, usuario y remitente autorizado. Si en Railway la prueba falla aunque las credenciales sean correctas, revisa el plan del servicio: Free, Trial y Hobby bloquean la salida SMTP; el plan Pro la habilita tras redesplegar (ver [Requisitos del proveedor y de red](#requisitos-del-proveedor-y-de-red)).
 3. **WhatsApp no configurado o falla:** revisa SID, token, remitente `whatsapp:+...`, modo y plantillas. En producción sin plantilla aprobada no se llama a Twilio.
 4. **Twilio responde 401/403:** credenciales incorrectas o permisos insuficientes. **404:** remitente o cuenta no disponible. **Error de red:** revisa salida a `api.twilio.com`.
 5. **Envío real falló pero el otro canal sigue:** es el comportamiento esperado; cada canal registra su propio estado.

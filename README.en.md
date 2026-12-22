@@ -166,11 +166,11 @@ Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issu
 
 ### Support assistant
 
-The floating button includes **Assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
+The floating button includes **Support assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
 
 It includes a single composer with a microphone (**Dictate question**, Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and send. Answers render safe Markdown (paragraphs, bold, lists, code, and links only to the wiki), with a **Thinking…** state while waiting; on desktop the dialog can be resized with a handle and remembers its size, while on mobile it fills the screen. It includes the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
-It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Assistant settings`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
 Since #265 the assistant records per-request telemetry (user, role, community, model, tokens,
 estimated cost, latency, and state; never the question text), applies a monthly budget in
@@ -179,11 +179,14 @@ allowance), and exposes to superadministration the summary, user table, and JSON
 with a revocable read-only token. The formulas, endpoints, and `curl` example are in
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
 
-Since #282 each building's administration can save its own API key at `/admin/asistente`,
-reachable from the **Support assistant** card on `/admin` and the administration menu. With
-a readable own key, the building's questions use that key, its monthly token and USD
+Since #282 each building's administration can save its own API key on the **Assistant usage
+and costs** page (`/admin/asistente`), reachable from the **Assistant usage and costs** card
+on `/admin` and the **Assistant costs** administration menu tab. The
+key field has an eye inside the field on the right to show or hide what is typed on mobile
+and desktop. With a readable own key, the building's questions use that key, its monthly
+token and USD
 budget, per-model prices with global fallback, dynamic allowance, delays/threshold, and
-hard budget; its cost center shows only that building's usage (summary, series, users,
+hard budget; its Assistant usage and costs panel shows only that building's usage (summary, series, users,
 events, JSON/CSV export, and revocable token). Without an own key it inherits the platform.
 The superadmin global switch remains the master control, and an unreadable key blocks the
 building without falling back to the platform key. Global `/plataforma` aggregates count
@@ -199,7 +202,7 @@ The invitation tries **email** first; if it is missing, turned off, or fails, it
 
 An `en_porteria` package notifies a resident with an account immediately and reminds them while it remains pending, with a three-day window between actual notices. If both channels are on and contacts exist, WhatsApp and email are sent on each notice; WhatsApp is the primary channel and a failure does not block the other. Third parties without accounts are not notified, nor is anyone notified on delivery, confirmation, or dispute. The message includes total, short code, tracking number, and description; never the photo.
 
-**Configuration.** The superadministrator configures the public HTTPS URL, SMTP, and Twilio in `/plataforma → Message integrations`, stores credentials encrypted with `VIE_CREDENTIALS_KEY`, and can test each connection. In `/admin`, each community administrator turns **email** and **WhatsApp** on or off for their community: email starts on and WhatsApp starts off. The email master switch is on when SMTP is configured; the WhatsApp master switch starts off. For invitation links, the effective URL follows this priority: the URL saved in the panel, Render's `RENDER_EXTERNAL_URL` if defined and valid, and the HTTPS origin of the current request. If there is no public HTTPS URL, automatic links are not sent and the manual link remains available; in local HTTP that manual link uses the browser origin.
+**Configuration.** The superadministrator configures the public HTTPS URL, SMTP, and Twilio in `/plataforma → Message integrations`, stores credentials encrypted with `VIE_CREDENTIALS_KEY`, and can test each connection. In `/admin`, each community administrator turns **email** and **WhatsApp** on or off for their community: email starts on and WhatsApp starts off. The email master switch is on when SMTP is configured; the WhatsApp master switch starts off. For invitation links, the effective URL follows this priority: the URL saved in the panel, Railway's `RAILWAY_PUBLIC_DOMAIN` turned into `https://` if defined and valid, and the HTTPS origin of the current request. If there is no public HTTPS URL, automatic links are not sent and the manual link remains available; in local HTTP that manual link uses the browser origin.
 
 Each WhatsApp message is charged to the Twilio account and Meta may charge per conversation or template. In production the app always sends Meta-approved templates for invitations and package notices; if the template is missing, it does not open a connection to Twilio and uses the fallback. The sandbox allows free text only to numbers joined to the sandbox. Twilio also requires recipient consent.
 
@@ -207,7 +210,7 @@ Package attempts are recorded in `notification_logs` with status `enviado`, `err
 
 The step-by-step guide — public URL, SMTP, Twilio, template variables, per-community activation, legacy credentials, and diagnostics — is in [docs/integraciones.md](docs/integraciones.md). Twilio costs, sandbox, production, and verification are in [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
-Render's free plan blocks outbound SMTP ports `25`, `465`, and `587`: with it, email cannot connect to Gmail or another server, and invitations use the manual link. Gmail serves as free SMTP with two-step verification, an app password, and a limit of around 500 recipients per day. Requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+Railway's Free, Trial, and Hobby plans block outbound SMTP: with them, email cannot connect to Gmail or another server, and invitations use the manual link. The Pro plan and above enables SMTP after redeploying the service. Gmail serves as SMTP with two-step verification, an app password, and a limit of around 500 recipients per day. Requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
 ## Organizations and communities
 
@@ -315,8 +318,8 @@ Open `http://127.0.0.1:8000`.
 
 | Variable | Description | Default |
 |---|---|---|
-| `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Render or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
-| `VIE_ENV` | `production` marks the environment as production even without `RENDER` | empty |
+| `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Railway or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
+| `VIE_ENV` | `production` marks production on another provider or when the Railway environment is not named `production` | empty |
 | `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
 | `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials and the assistant API key saved from the panel | empty |
 | `VIE_PII_KEY` | Dedicated key for encrypting PII at rest ([policy](docs/pii-en.md)); if missing it is derived from `VIE_SECRET` with a warning | empty |
@@ -327,7 +330,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
 | `VIE_VENTAS_EMAIL` | Visible email for manual payment and Mercado Pago fallback | `admin@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Render | empty |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Railway | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Webhooks secret signature; validates `x-signature` | empty |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
 | `VIE_RATE_LIMIT` | `1` enables rate limits (global and per route); `0` for tests | `1` |
@@ -335,7 +338,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Seconds to refill the burst | `60` |
 | `VIE_RATE_LIMIT_MAX_CLAVES` | Maximum IPs stored in each counter map | `10000` |
 | `VIE_MAX_REQUEST_BYTES` | Maximum request size in bytes; `0` disables it | `33554432` (32 MiB) |
-| `VIE_CLIENT_IP_HEADER` | Proxy IP header: empty (socket), `cf-connecting-ip`, `x-forwarded-for` | empty |
+| `VIE_CLIENT_IP_HEADER` | Proxy IP header: empty (socket), `x-real-ip`, `cf-connecting-ip`, `x-forwarded-for` | empty |
 | `VIE_PROXY_CONFIABLE` | `1` accepts the header even without `VIE_TRUSTED_PROXIES` (only behind an edge) | empty |
 | `VIE_PROXY_HOPS` | Trusted hops from the right with `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IPs/CIDRs of proxies whose header is accepted | empty |
@@ -355,13 +358,13 @@ Open `http://127.0.0.1:8000`.
 | `VIE_WIKI_ALLOW_LOCAL` | Tests/development only: `1` allows `file://`/`http://` remotes and local paths outside production | `0` |
 | `VIE_WIKI_CACHE_DIR` | Cache directory for the wiki clone | system temp |
 
-Messaging is configured from `/plataforma → Message integrations`. The `VIE_SMTP_*` and `VIE_WHATSAPP_*` variables are only imported once at startup if the database does not yet have credentials; the complete guide is in [docs/integraciones.md](docs/integraciones.md). On Render free plans, SMTP ports `25`, `465`, and `587` are blocked.
+Messaging is configured from `/plataforma → Message integrations`. The `VIE_SMTP_*` and `VIE_WHATSAPP_*` variables are only imported once at startup if the database does not yet have credentials; the complete guide is in [docs/integraciones.md](docs/integraciones.md). On Railway Free, Trial, and Hobby plans, outbound SMTP is blocked; Pro and above enables it after redeploying the service.
 
 ## Mobile demo
 
 To test the scanner on a phone, the app must be served over HTTPS: the camera only works in a secure context. Locally, uvicorn uses a self-signed certificate issued for the LAN IP (`192.168.x.x`). The browser shows a non-private connection warning ("Connection is not secure", "La conexión no es privada") because the certificate was signed by your PC, not by a certificate authority the browser recognizes. **This is expected and not an app failure.**
 
-In production (Render), the certificate is issued by a public CA and the browser validates it without warning. The warning only exists in the local demo.
+In production (Railway), the certificate is issued by a public CA and the browser validates it without warning. The warning only exists in the local demo.
 
 ### Remove the warning with mkcert
 
@@ -408,35 +411,40 @@ Do not disable TLS verification to remove the warning: neither `verify=False` in
 
 ## Free deployment
 
-The repository includes [`render.yaml`](render.yaml): Render reads that file and creates the service on its own.
-If you update an existing service, check that its **Start Command** in the dashboard includes
-`--no-proxy-headers` (or recreate it from the blueprint); if it keeps the old command, do not
-consider the client IP trustworthy. Details in [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
-The database runs on **Neon** (permanent free Postgres).
+Railway runs the service and the project's Postgres. The repo includes [`railpack.json`](railpack.json), which fixes the uvicorn start command with `--no-proxy-headers`, and [`.python-version`](.python-version), which pins Python 3.13.5. Railpack detects `requirements.txt` and builds the image without a custom `Dockerfile`. Railway's Free plan costs USD 0 per month, includes USD 5 of monthly usage, and suspends services after 5–10 minutes without outbound traffic; the next request wakes them.
 
-### Step 1 — Database on Neon
+> **SMTP email on the free plan.** On Railway, Free, Trial, and Hobby plans block outbound SMTP; Pro and above enables it and requires redeploying the service. `Test connection` and SMTP sends fail even if Gmail is configured correctly, and invitations remain available as a manual link. For automatic email, upgrade to Pro or integrate an HTTPS API provider, which is not implemented today. Gmail requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
-1. Create an account at [neon.tech](https://neon.tech) (free, no card).
-2. Create a project and copy the **connection string** (it looks like `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
+### Step 1 — Project and database on Railway
 
-### Step 2 — Create the service on Render
+1. Create an account at [railway.com](https://railway.com) with your GitHub account and a new project.
+2. In the project, **New → Database → PostgreSQL**. Railway creates the Postgres service with `DATABASE_URL` on the private network and `DATABASE_PUBLIC_URL` on the public TCP proxy.
+3. Note the Postgres service name (default `Postgres`). You will use it in the web service reference `${{Postgres.DATABASE_URL}}`.
 
-1. Go to [dashboard.render.com](https://dashboard.render.com) with your GitHub account.
-2. **New + → Blueprint** → select the `efsierraa/VIE` repo.
-3. Render reads `render.yaml` and asks for `VIE_DATABASE_URL` → paste the Neon URL.
-4. **Apply** → first build (~2 min). HTTPS is included, so the guard's camera works. Render assigns a URL like `https://vie.onrender.com` and exposes `RENDER_EXTERNAL_URL`: the app uses it automatically as a fallback for invitation links even if you do not save a URL. If you want to confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Render's. `render.yaml` also generates `VIE_CREDENTIALS_KEY` to encrypt credentials you save from the panel and asks for `VIE_PII_KEY` (like `VIE_DATABASE_URL`): generate a random key, paste it in Render, and keep it outside Render; if your existing service has no `VIE_PII_KEY`, set it in Render or the app will derive it from `VIE_SECRET` with a warning.
+### Step 2 — Create the web service from the repo
 
-You can also use the button:
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
+1. In the project, **New → GitHub Repo** → select `efsierraa/VIE`. Railway builds with Railpack using `railpack.json`.
+2. In **Settings → Networking → Public Networking**, click **Generate Domain**. Railway assigns a URL like `https://vie-production-xxxx.up.railway.app` and exposes `RAILWAY_PUBLIC_DOMAIN` without a scheme: the app prefixes `https://` and uses it as a fallback for invitation links even if you do not save a URL. To confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Railway's domain.
+3. In the web service's **Variables**, define:
+   - `VIE_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (reference to the Postgres service; adjust the name if you changed it).
+   - `VIE_SECRET`, `VIE_CREDENTIALS_KEY`, and `VIE_PII_KEY`: generate each one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` for `VIE_SECRET` and `secrets.token_urlsafe(32)` for the other two. `VIE_CREDENTIALS_KEY` encrypts SMTP/Twilio credentials and the assistant API key; `VIE_PII_KEY` encrypts PII and must be stored outside Railway (without it PII cannot be decrypted; if missing, the app derives it from `VIE_SECRET` with a warning).
+   - `VIE_COOKIE_SECURE=1`.
+   - `VIE_CLIENT_IP_HEADER=x-real-ip` and `VIE_PROXY_CONFIABLE=1`: Railway terminates TLS at its edge and forwards `X-Real-IP` with the client IP (see [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
+   - `VIE_GITHUB_REPO=efsierraa/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
+   - `VIE_FEEDBACK_DIR=data/feedback`. Without a volume the disk is ephemeral: to keep attachments across redeploys, mount a volume in **Settings → Volumes** and point `VIE_FEEDBACK_DIR` inside it.
+   - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
+   - Do not set `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA`, or `PORT`: Railway injects them. The app uses `RAILWAY_GIT_COMMIT_SHA` in `/health` and in reports.
+4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.
+5. Click **Deploy**. The first build installs `requirements.txt` (~2 min). HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.
 
-> **SMTP email on the free plan.** Render blocks outbound ports `25`, `465`, and `587` on free web services. `Test connection` and SMTP sends fail with `OSError: error de red` even if Gmail is configured correctly; invitations remain available as a manual link. For automatic email, upgrade the service to a paid Render plan (allows `465` and `587`) or integrate an HTTPS API provider, which is not implemented today. Gmail requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+> **Variables and blueprint.** The repo does not include a Railway blueprint: build and start live in `railpack.json`, and variables and secrets are defined in the service panel. `railpack.json` installs `git` in the runtime so the support assistant can clone the wiki.
 
 ### Step 3 — Create the superadministrator
 
-From your PC, pointing to the production database:
+Copy `DATABASE_PUBLIC_URL` from the Postgres service (or open a tunnel with `railway connect postgres --tunnel-only` using the Railway CLI) and run from your PC:
 
 ```powershell
-$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
+$env:VIE_DATABASE_URL = "<DATABASE_PUBLIC_URL from Railway>"
 $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 ```
@@ -446,6 +454,16 @@ Without `VIE_SEED_CLAVE`, the script asks for the password on the console. `--cl
 Sign in with code `plataforma` and create the organization, community, and its first administrator by invitation from `/plataforma`. That administrator then signs in with the community code.
 
 > The seed migrates the schema (columns and indexes). Stop the service before running it against a database in use.
+
+### Migrate data from Neon
+
+If you already have data on Neon, export it before switching traffic to the new service:
+
+1. Take a logical dump with `pg_dump` from your PC: `pg_dump "<Neon connection string>" --format=custom --no-owner --file=vie-neon.dump`.
+2. Create an empty database on Railway and restore: `pg_restore --no-owner --dbname="<Railway DATABASE_PUBLIC_URL>" vie-neon.dump`.
+3. Stop the web service during the final copy so no writes are lost, then point Railway to Postgres with `VIE_DATABASE_URL`. If you use Mercado Pago webhooks, update the public URL in its panel.
+
+> Restoring over a database in use is a destructive operation: it requires prior approval from the human maintainer per operation (`AGENTS.md`). The backup procedure and verification are in [docs/runbook-respaldos.md](docs/runbook-respaldos.md).
 
 ## Import users from CSV
 
@@ -496,13 +514,13 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - A resident requires apartment; if the building uses towers, also tower. Guard, pool, and admin leave both empty. If the building disabled towers, the `torre` column must exist but may be empty (its value is ignored).
 - If a row fails (duplicate username, invalid role, short password, invalid email...), the rest still imports and errors are listed at the end with their line number.
 
-Done: sign in at `https://vie-XXXX.onrender.com` with the community code and the invited administrator (or create residents and guards by CSV), and configure message integrations in `/plataforma` whenever you want automatic sends.
+Done: sign in at `https://vie-XXXX.up.railway.app` with the community code and the invited administrator (or create residents and guards by CSV), and configure message integrations in `/plataforma` whenever you want automatic sends.
 
 ### Free service wake-up
 
-Render suspends the free service after 15 minutes without traffic and reactivates it on the next visit; the first startup takes around a minute. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health`, `/i18n`, and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Neon does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
+Railway suspends the free service after 5–10 minutes without outbound traffic and wakes it on the next request; the first startup may take a while. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health`, `/i18n`, and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Railway Postgres does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
 
-If the service responds `503` with `x-render-routing: hibernate-wake-error`, Render could not wake the instance (for example, after exhausting the month's 750 free hours or due to a provider failure). Check the logs and service status in Render; this app behavior does not avoid free-plan suspension.
+If the service does not respond or returns `503`, check the deploy and app logs in Railway and that the Postgres service is running. The Free plan includes USD 5 of monthly usage; if it runs out, services stop until the next cycle. This app behavior does not avoid free-plan suspension.
 
 ## Import packages from CSV during an outage
 
@@ -544,7 +562,7 @@ Spanish version in
 
 - Passwords with bcrypt (minimum 8), signed sessions with expiration, authorization by community, role, and owner.
 - Mandatory TOTP 2FA for administration and platform ([guide](docs/2fa-admin-en.md)); QR codes signed with HMAC (separate salt) and single-use.
-- Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory. The client IP is resolved with a proxy policy on Render (`CF-Connecting-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory. The client IP is resolved with a proxy policy for Railway (`X-Real-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - Security headers (CSP, HSTS...), validated photos without EXIF.
 - Single-use invitations with HMAC token and 72-hour expiration; active links created before this change are still verified until regenerated.
 - PII encrypted at rest and keyed HMAC for exact searches, with idempotent migration, key rotation, and log redaction ([policy](docs/pii-en.md)).
@@ -560,7 +578,7 @@ Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_se
 .venv\Scripts\python -m pytest
 ```
 
-Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. Merges enter the merge queue (`merge_group`): the queue re-runs both checks on the integrated result right before advancing `main`, so a green `pip-audit` on the PR that went stale because the vulnerability feed changed is not enough. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
+Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. `pip-audit` runs after `tests` (`needs: tests`) and, if it finished more than 10 minutes ago or `main` received new commits, CI is re-run on the PR SHA before merging; GitHub does not offer a merge queue for personal-account repositories. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
 
 While Pillow 13.0.0 has no published patched release for `CVE-2026-137940`, `pip-audit` ignores that ID with a justified exception in `ci.yml`, documented in [`SECURITY.md`](SECURITY.md); issue #293 tracks its removal.
 

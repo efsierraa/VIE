@@ -337,7 +337,7 @@ def _bloque_presupuesto_propio(
 
 
 def estado_admin(db: Session, conjunto_id: int) -> dict:
-    """Estado efectivo del centro de costos del conjunto; nunca incluye la clave."""
+    """Estado efectivo del panel Uso y costos del asistente del conjunto; nunca incluye la clave."""
     resolucion = resolver_por_conjunto(db, conjunto_id)
     conjunto = db.get(Conjunto, conjunto_id)
     reg_c = resolucion.config_conjunto

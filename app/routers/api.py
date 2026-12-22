@@ -6002,7 +6002,9 @@ def _nombre_saneado(nombre: str | None) -> str:
 
 def _version_app() -> str:
     return _texto_truncado(
-        os.environ.get("VIE_APP_VERSION") or os.environ.get("RENDER_GIT_COMMIT") or "dev",
+        os.environ.get("VIE_APP_VERSION")
+        or os.environ.get("RAILWAY_GIT_COMMIT_SHA")
+        or "dev",
         80,
     )
 

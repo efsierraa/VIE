@@ -58,7 +58,7 @@ Administración revisa los reportes del conjunto en `/admin/soporte` y reintenta
 
 ## Asistente de soporte
 
-El botón flotante de la app incluye **Asistente**, un diálogo para preguntas de uso que responde con la wiki de VIE como única fuente y cita las páginas usadas. Si la wiki no cubre la pregunta, si el asistente está desactivado o sin cupo, o si falla el modelo o la wiki, el enlace **Continuar en Soporte** abre este formulario con un borrador de la pregunta, la última respuesta o aviso, las referencias, las fotos adjuntas si caben y el idioma. Nada se publica automáticamente: revisa el texto, adjunta lo que falte y marca el consentimiento antes de enviar; el borrador se limpia tras un envío exitoso. El asistente solo orienta: no reporta errores ni consulta datos de residentes, visitas o paquetes. Detalle en [Asistente de soporte](asistente-de-soporte).
+El botón flotante de la app incluye **Asistente de soporte**, un diálogo para preguntas de uso que responde con la wiki de VIE como única fuente y cita las páginas usadas. Si la wiki no cubre la pregunta, si el asistente está desactivado o sin cupo, o si falla el modelo o la wiki, el enlace **Continuar en Soporte** abre este formulario con un borrador de la pregunta, la última respuesta o aviso, las referencias, las fotos adjuntas si caben y el idioma. Nada se publica automáticamente: revisa el texto, adjunta lo que falte y marca el consentimiento antes de enviar; el borrador se limpia tras un envío exitoso. El asistente solo orienta: no reporta errores ni consulta datos de residentes, visitas o paquetes. Detalle en [Asistente de soporte](asistente-de-soporte).
 
 ## Configuración de publicación
 

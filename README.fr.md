@@ -54,7 +54,7 @@ une tâche de guérite :
 | **Admin · Historique** | Filtrer les entrées, colis et piscine par type, date, statut, texte ou destination; exporter vers Excel; assigner des colis même après livraison; contrôler les modifications (qui a changé quoi et quand); et réémettre le QR des visites `pendiente` ou `dentro` et des colis `en_porteria`, avec envoi WhatsApp et téléchargement depuis une seule carte |
 | **Piscine** | Enregistrer les entrées et sorties des adultes, enfants et invités |
 | **Assistance** | Envoyer des signalements avec pièces jointes qui deviennent des issues GitHub |
-| **Assistant d’assistance** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
+| **Assistant de soutien** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
 
 Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
 
@@ -384,9 +384,9 @@ dans `/admin/soporte` et un nouvel essai est possible. Un échec du release ou d
 n’empêche pas l’issue : elle est créée quand même avec une note dans le corps. Guide
 complet, permissions du jeton et diagnostics dans [docs/soporte-fr.md](docs/soporte-fr.md).
 
-### Assistant d’assistance
+### Assistant de soutien
 
-Le bouton flottant inclut **Assistant**, un dialogue qui répond aux questions
+Le bouton flottant inclut **Assistant de soutien**, un dialogue qui répond aux questions
 d’utilisation avec la wiki de VIE comme seule source et enlace les pages qui appuient
 chaque réponse. Si la wiki ne couvre pas la question, il renvoie vers `/soporte`. Il répond
 dans la langue active de l’interface et préfère les pages `*-fr.md` lorsque l’interface
@@ -405,7 +405,7 @@ Rien n’est publié automatiquement : le formulaire exige le consentement et le
 est effacé après un envoi réussi.
 
 Il utilise OpenCode Go (`deepseek-v4.1-flash` par défaut). La superadministration de la
-plateforme configure la clé API depuis `/plataforma → Assistant d’assistance`; elle est
+plateforme configure la clé API depuis `/plataforma → Configuration de l’assistant`; elle est
 enregistrée chiffrée avec `VIE_CREDENTIALS_KEY` et n’est jamais affichée. Si aucune clé
 n’est enregistrée, l’application utilise `VIE_AGENTE_API_KEY` en solution de rechange;
 sans aucune des deux, elle répond indisponible et le panneau l’affiche. La même carte
@@ -413,14 +413,18 @@ active ou désactive l’assistant et fixe une limite journalière **globale** d
 (date UTC; `0` ou vide = sans limite). Le compteur est persistant, et lorsqu’il est épuisé
 l’application répond 429 sans appeler le modèle. Architecture, variables, source wiki et
 évaluation des réponses dans [docs/asistente-soporte.md](docs/asistente-soporte.md). La
-page utilisateur est dans la wiki : [Assistant d’assistance](docs/wiki/asistente-de-soporte-fr.md).
+page utilisateur est dans la wiki : [Assistant de soutien](docs/wiki/asistente-de-soporte-fr.md).
 
 Depuis #282, l’administration de chaque copropriété peut enregistrer sa propre clé API
-dans `/admin/asistente`, accessible depuis la carte **Assistant de soutien** de `/admin`
-et le menu d’administration. Avec une clé propre lisible, les questions de la copropriété
+dans `/admin/asistente`, la page **Utilisation et coûts de l’assistant**, accessible
+depuis la carte **Utilisation et coûts de l’assistant** de `/admin` et l’entrée **Coûts de
+l’assistant** du menu d’administration. Le champ de la clé comporte un œil dans le champ, à droite,
+pour afficher ou masquer la saisie sur mobile et ordinateur. Avec une clé propre lisible,
+les questions de la copropriété
 utilisent cette clé, son budget mensuel en jetons et USD, les prix par modèle avec repli
-sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son centre
-de coûts affiche uniquement l’utilisation de cette copropriété (résumé, série,
+sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son panneau
+Utilisation et coûts de l’assistant affiche uniquement l’utilisation de cette copropriété
+(résumé, série,
 utilisateurs, événements, exportation JSON/CSV et jeton révocable). Sans clé propre, elle
 hérite de la plateforme. L’interrupteur global du superadministrateur reste maître et une
 clé illisible bloque la copropriété sans repli sur la clé de la plateforme. Les agrégats
@@ -458,10 +462,10 @@ dans `/plataforma → Intégrations de messagerie`, enregistre les identifiants 
 `VIE_CREDENTIALS_KEY` et peut tester chaque connexion. Dans `/admin`, chaque administrateur
 d’immeuble active ou désactive **courriel** et **WhatsApp** pour son immeuble : le
 courriel commence actif et WhatsApp inactif. Pour les liens d’invitation, l’URL effective
-suit cette priorité : l’URL enregistrée dans le panneau, `RENDER_EXTERNAL_URL` de Render si
-elle est définie et valide, puis l’origine HTTPS de la requête courante. S’il n’y a pas
-d’URL HTTPS publique, aucun lien automatique n’est envoyé et le lien manuel reste
-disponible.
+suit cette priorité : l’URL enregistrée dans le panneau, `RAILWAY_PUBLIC_DOMAIN` de
+Railway, converti en `https://`, s’il est défini et valide, puis l’origine HTTPS de la
+requête courante. S’il n’y a pas d’URL HTTPS publique, aucun lien automatique n’est envoyé
+et le lien manuel reste disponible.
 
 Chaque message WhatsApp est facturé au compte Twilio et Meta peut facturer par
 conversation ou modèle. En production, l’application envoie toujours des modèles approuvés
@@ -486,11 +490,12 @@ immeuble, identifiants hérités et diagnostics — est dans
 production et la vérification sont dans
 [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
-Le plan gratuit de Render bloque les ports SMTP sortants `25`, `465` et `587` : avec lui,
-le courriel ne peut pas se connecter à Gmail ou à un autre serveur et les invitations
-utilisent le lien manuel. Gmail sert de SMTP gratuit avec la vérification en deux étapes,
-un mot de passe d’application et une limite d’environ 500 destinataires par jour.
-Exigences et alternatives dans
+Sur Railway, les plans Free, Trial et Hobby bloquent le SMTP sortant : avec eux, le
+courriel ne peut pas se connecter à Gmail ou à un autre serveur et les invitations
+utilisent le lien manuel. Le plan Pro ou supérieur active le SMTP après redéploiement du
+service. Gmail sert de SMTP avec la vérification en deux étapes, un mot de passe
+d’application et une limite d’environ 500 destinataires par jour. Exigences et
+alternatives dans
 [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
 ## Organisations et immeubles
@@ -651,8 +656,8 @@ Ouvrez `http://127.0.0.1:8000`.
 
 | Variable | Description | Défaut |
 |---|---|---|
-| `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoire en production (Render ou `VIE_ENV=production`) | `sqlite:///./vie.db` seulement en local |
-| `VIE_ENV` | `production` marque l’environnement comme production même sans `RENDER` | vide |
+| `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoire en production (Railway ou `VIE_ENV=production`) | `sqlite:///./vie.db` seulement en local |
+| `VIE_ENV` | `production` marque la production sur un autre fournisseur ou si l’environnement Railway ne s’appelle pas `production` | vide |
 | `VIE_SECRET` | Secret de signature des QR et des sessions | `dev-secret-change-me` (à changer!) |
 | `VIE_CREDENTIALS_KEY` | Clé de chiffrement des identifiants SMTP/Twilio et de la clé API de l’assistant enregistrés dans le panneau | vide |
 | `VIE_PII_KEY` | Clé dédiée pour chiffrer la PII au repos ([politique](docs/pii-fr.md)) ; si elle manque, elle est dérivée de `VIE_SECRET` avec avertissement | vide |
@@ -663,7 +668,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
 | `VIE_VENTAS_EMAIL` | Courriel visible pour le paiement manuel et le repli Mercado Pago | `admin@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token Mercado Pago Abonnements (`TEST-` ou `APP_USR-`) ; uniquement dans `.env` ou Render | vide |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token Mercado Pago Abonnements (`TEST-` ou `APP_USR-`) ; uniquement dans `.env` ou Railway | vide |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Signature secrète Webhooks ; valide `x-signature` | vide |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
 | `VIE_RATE_LIMIT` | `1` active les limites de débit (globale et par route); `0` pour les tests | `1` |
@@ -671,7 +676,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Secondes pour recharger la rafale | `60` |
 | `VIE_RATE_LIMIT_MAX_CLAVES` | Maximum d’IP enregistrées dans chaque carte de compteurs | `10000` |
 | `VIE_MAX_REQUEST_BYTES` | Taille maximale de requête en octets; `0` la désactive | `33554432` (32 MiO) |
-| `VIE_CLIENT_IP_HEADER` | En-tête d’IP proxy : vide (socket), `cf-connecting-ip`, `x-forwarded-for` | vide |
+| `VIE_CLIENT_IP_HEADER` | En-tête d’IP proxy : vide (socket), `x-real-ip`, `cf-connecting-ip`, `x-forwarded-for` | vide |
 | `VIE_PROXY_CONFIABLE` | `1` accepte l’en-tête même sans `VIE_TRUSTED_PROXIES` (seulement derrière un bord) | vide |
 | `VIE_PROXY_HOPS` | Sauts de confiance depuis la droite avec `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IP/CIDR des proxies dont l’en-tête est accepté | vide |
@@ -694,8 +699,8 @@ Ouvrez `http://127.0.0.1:8000`.
 La messagerie se configure depuis `/plataforma → Intégrations de messagerie`. Les
 variables `VIE_SMTP_*` et `VIE_WHATSAPP_*` ne sont importées qu’une fois au démarrage si
 la base n’a pas encore d’identifiants; le guide complet est dans
-[docs/integraciones.md](docs/integraciones.md). Sur les plans gratuits de Render, les ports
-SMTP `25`, `465` et `587` sont bloqués.
+[docs/integraciones.md](docs/integraciones.md). Sur Railway, les plans Free, Trial et
+Hobby bloquent le SMTP sortant; le plan Pro ou supérieur l’active après redéploiement.
 
 ## Démonstration mobile
 
@@ -706,7 +711,7 @@ un avertissement de connexion non privée (« La connexion n’est pas privée �
 certificat a été signé par votre PC et non par une autorité reconnue par le navigateur.
 **C’est normal et ce n’est pas un échec de l’application.**
 
-En production (Render), le certificat est émis par une autorité publique et le navigateur
+En production (Railway), le certificat est émis par une autorité publique et le navigateur
 le valide sans avertissement. L’avertissement n’existe que dans la démonstration locale.
 
 ### Supprimer l’avertissement avec mkcert
@@ -776,53 +781,87 @@ navigateur n’envoie pas les cookies `Secure` sur HTTP et la connexion échoue.
 
 ## Déploiement gratuit
 
-Le dépôt inclut [`render.yaml`](render.yaml) : Render lit ce fichier et crée le service
-tout seul. Si vous mettez à jour un service existant, vérifiez que sa **Commande de
-démarrage** dans le tableau de bord inclut `--no-proxy-headers` (ou recréez-le depuis le
-plan directeur); si elle garde l’ancienne commande, ne considérez pas l’IP client comme
-fiable. Détails dans [docs/seguridad-ddos.md](docs/seguridad-ddos.md). La base de données
-tourne sur **Neon** (Postgres gratuit permanent).
+Railway exécute le service et le Postgres du projet. Le dépôt inclut
+[`railpack.json`](railpack.json), qui fixe la commande de démarrage d’uvicorn avec
+`--no-proxy-headers`, et [`.python-version`](.python-version), qui fixe Python 3.13.5.
+Railpack détecte `requirements.txt` et construit l’image sans `Dockerfile` propre. Le plan
+Free de Railway coûte 0 USD par mois, inclut 5 USD d’utilisation mensuelle et suspend les
+services après 5 à 10 minutes sans trafic sortant; la requête suivante les réveille.
 
-### Étape 1 — Base de données sur Neon
-
-1. Créez un compte sur [neon.tech](https://neon.tech) (gratuit, sans carte).
-2. Créez un projet et copiez la **chaîne de connexion** (elle ressemble à
-   `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
-
-### Étape 2 — Créer le service sur Render
-
-1. Allez sur [dashboard.render.com](https://dashboard.render.com) avec votre compte GitHub.
-2. **New + → Blueprint** → sélectionnez le dépôt `efsierraa/VIE`.
-3. Render lit `render.yaml` et demande `VIE_DATABASE_URL` → collez l’URL Neon.
-4. **Apply** → premier build (~2 min). HTTPS est inclus, donc la caméra du garde
-   fonctionne. Render attribue une URL comme `https://vie.onrender.com` et expose
-   `RENDER_EXTERNAL_URL` : l’application l’utilise automatiquement en solution de rechange
-   pour les liens d’invitation même si vous n’enregistrez pas d’URL. Si vous voulez
-   confirmer une URL ou utiliser un domaine personnalisé, enregistrez-la dans
-   `/plataforma → Intégrations de messagerie`; l’URL enregistrée a priorité sur celle de
-   Render. `render.yaml` génère aussi `VIE_CREDENTIALS_KEY` pour chiffrer les identifiants
-   que vous enregistrez depuis le panneau et demande `VIE_PII_KEY` (comme
-   `VIE_DATABASE_URL`) : générez une clé aléatoire, collez-la dans Render et conservez-la
-   hors de Render ; si votre service existant n’a pas `VIE_PII_KEY`, définissez-la dans
-   Render ou l’application la dérivera de `VIE_SECRET` avec un avertissement.
-
-Vous pouvez aussi utiliser le bouton :
-[![Déployer sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
-
-> **Courriel SMTP sur le plan gratuit.** Render bloque les ports sortants `25`, `465` et
-> `587` sur les services web gratuits. **Tester la connexion** et les envois SMTP échouent
-> avec `OSError: error de red` même si Gmail est correctement configuré; les invitations
-> restent disponibles comme lien manuel. Pour le courriel automatique, passez le service à
-> un plan Render payant (autorise `465` et `587`) ou intégrez un fournisseur d’API HTTPS,
-> qui n’est pas implémenté aujourd’hui. Exigences Gmail et alternatives dans
+> **Courriel SMTP sur le plan gratuit.** Sur Railway, les plans Free, Trial et Hobby
+> bloquent le SMTP sortant; le plan Pro ou supérieur l’active et exige de redéployer le
+> service. **Tester la connexion** et les envois SMTP échouent même si Gmail est
+> correctement configuré, et les invitations restent disponibles comme lien manuel. Pour le
+> courriel automatique, passez au plan Pro ou intégrez un fournisseur d’API HTTPS, qui
+> n’est pas implémenté aujourd’hui. Exigences Gmail et alternatives dans
 > [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+### Étape 1 — Projet et base de données sur Railway
+
+1. Créez un compte sur [railway.com](https://railway.com) avec votre compte GitHub et un
+   nouveau projet.
+2. Dans le projet, **New → Database → PostgreSQL**. Railway crée le service Postgres avec
+   `DATABASE_URL` sur le réseau privé et `DATABASE_PUBLIC_URL` sur le proxy TCP public.
+3. Notez le nom du service Postgres (par défaut `Postgres`). Vous l’utiliserez dans la
+   référence du service web `${{Postgres.DATABASE_URL}}`.
+
+### Étape 2 — Créer le service web depuis le dépôt
+
+1. Dans le projet, **New → GitHub Repo** → sélectionnez `efsierraa/VIE`. Railway construit
+   avec Railpack en utilisant `railpack.json`.
+2. Dans **Settings → Networking → Public Networking**, cliquez sur **Generate Domain**.
+   Railway attribue une URL comme `https://vie-production-xxxx.up.railway.app` et expose
+   `RAILWAY_PUBLIC_DOMAIN` sans schéma : l’application ajoute `https://` et l’utilise comme
+   solution de rechange pour les liens d’invitation même si vous n’enregistrez pas d’URL.
+   Pour confirmer une URL ou utiliser un domaine personnalisé, enregistrez-la dans
+   `/plataforma → Intégrations de messagerie`; l’URL enregistrée a priorité sur le domaine
+   de Railway.
+3. Dans **Variables** du service web, définissez :
+   - `VIE_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (référence au service Postgres;
+     ajustez le nom si vous l’avez changé).
+   - `VIE_SECRET`, `VIE_CREDENTIALS_KEY` et `VIE_PII_KEY` : générez chacune avec
+     `python -c "import secrets; print(secrets.token_urlsafe(48))"` pour `VIE_SECRET` et
+     `secrets.token_urlsafe(32)` pour les deux autres. `VIE_CREDENTIALS_KEY` chiffre les
+     identifiants SMTP/Twilio et la clé API de l’assistant; `VIE_PII_KEY` chiffre la PII et
+     doit être conservée hors de Railway (sans elle la PII n’est pas déchiffrable; si elle
+     manque, l’application la dérive de `VIE_SECRET` avec un avertissement).
+   - `VIE_COOKIE_SECURE=1`.
+   - `VIE_CLIENT_IP_HEADER=x-real-ip` et `VIE_PROXY_CONFIABLE=1` : Railway termine TLS à
+     son bord et transmet `X-Real-IP` avec l’IP du client (voir
+     [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
+   - `VIE_GITHUB_REPO=efsierraa/VIE` et, si vous voulez publier les signalements
+     d’assistance, `VIE_GITHUB_TOKEN` avec `issues:write` et `contents:write`; sans jeton
+     les signalements restent en attente.
+   - `VIE_FEEDBACK_DIR=data/feedback`. Sans volume, le disque est éphémère : pour conserver
+     les pièces jointes entre redéploiements, montez un volume dans **Settings → Volumes**
+     et pointez `VIE_FEEDBACK_DIR` à l’intérieur.
+   - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` et les
+     variables héritées `VIE_SMTP_*`, `VIE_WHATSAPP_*` si vous venez d’une configuration par
+     environnement.
+   - Ne définissez pas `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` ni `PORT` :
+     Railway les injecte. L’application utilise `RAILWAY_GIT_COMMIT_SHA` dans `/health` et
+     dans les signalements.
+4. Dans **Settings → Deploy → Healthcheck Path**, définissez `/health`. Le point de
+   terminaison vérifie l’application, la base de données et le commit, et ne consomme pas
+   la limite de débit.
+5. Cliquez sur **Deploy**. Le premier build installe `requirements.txt` (~2 min). HTTPS est
+   inclus, donc la caméra du garde fonctionne. Si le déploiement échoue, consultez les
+   journaux de build; si l’application démarre mais `/health` répond 503, vérifiez
+   `VIE_DATABASE_URL` et que le service Postgres est actif.
+
+> **Variables et blueprint.** Le dépôt n’inclut pas de blueprint Railway : la construction
+> et le démarrage vivent dans `railpack.json`, et les variables et secrets se définissent
+> dans le panneau du service. `railpack.json` installe `git` dans le runtime pour que
+> l’assistant de support puisse cloner le wiki.
 
 ### Étape 3 — Créer le superadministrateur
 
-Depuis votre PC, en pointant vers la base de production :
+Copiez `DATABASE_PUBLIC_URL` du service Postgres (ou ouvrez un tunnel avec
+`railway connect postgres --tunnel-only` depuis la CLI de Railway) et exécutez depuis votre
+PC :
 
 ```powershell
-$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
+$env:VIE_DATABASE_URL = "<DATABASE_PUBLIC_URL de Railway>"
 $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 ```
@@ -837,6 +876,24 @@ avec le code de l’immeuble.
 
 > Le seed migre le schéma (colonnes et index). Arrêtez le service avant de l’exécuter
 > contre une base en usage.
+
+### Migrer les données depuis Neon
+
+Si vous avez déjà des données sur Neon, exportez-les avant de basculer le trafic vers le
+nouveau service :
+
+1. Prenez un vidage logique avec `pg_dump` depuis votre PC :
+   `pg_dump "<chaîne de connexion Neon>" --format=custom --no-owner --file=vie-neon.dump`.
+2. Créez une base vide sur Railway et restaurez :
+   `pg_restore --no-owner --dbname="<DATABASE_PUBLIC_URL de Railway>" vie-neon.dump`.
+3. Arrêtez le service web pendant la copie finale pour ne perdre aucune écriture, puis
+   pointez Railway vers Postgres avec `VIE_DATABASE_URL`. Si vous utilisez les webhooks de
+   Mercado Pago, mettez à jour l’URL publique dans leur panneau.
+
+> Restaurer sur une base en usage est une opération destructive : elle exige
+> l’approbation préalable du mainteneur humain par opération (`AGENTS.md`). La procédure de
+> sauvegarde et la vérification sont dans
+> [docs/runbook-respaldos.md](docs/runbook-respaldos.md).
 
 ## Importer des utilisateurs par CSV
 
@@ -904,21 +961,22 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 
 ### Réveil du service gratuit
 
-Render suspend le service gratuit après 15 minutes sans trafic et le réactive à la visite
-suivante; le premier démarrage prend environ une minute. Au démarrage, l’application ouvre
-le port HTTP sans attendre les migrations : la préparation de la base tourne en arrière-plan,
-`/health`, `/i18n` et `/static` répondent immédiatement, et les autres routes attendent que
-le schéma soit prêt (ou répondent 503 avec `Retry-After` si l’attente dépasse 75 secondes).
-La connexion Postgres a un délai de 10 secondes, chaque tentative de démarrage est coupée
-à 60 secondes et les erreurs de connexion sont réessayées toutes les 5 secondes jusqu’à 12
-tentatives, pour qu’un Neon suspendu ne laisse pas le démarrage bloqué sans ouvrir le port.
-Si les tentatives sont épuisées, les routes répondent 503 immédiatement et le journal
-enregistre l’échec de démarrage de la base.
+Railway suspend le service gratuit après 5 à 10 minutes sans trafic sortant et le réactive
+à la requête suivante; le premier démarrage peut prendre du temps. Au démarrage,
+l’application ouvre le port HTTP sans attendre les migrations : la préparation de la base
+tourne en arrière-plan, `/health`, `/i18n` et `/static` répondent immédiatement, et les
+autres routes attendent que le schéma soit prêt (ou répondent 503 avec `Retry-After` si
+l’attente dépasse 75 secondes). La connexion Postgres a un délai de 10 secondes, chaque
+tentative de démarrage est coupée à 60 secondes et les erreurs de connexion sont
+réessayées toutes les 5 secondes jusqu’à 12 tentatives, pour qu’un Postgres de Railway
+suspendu ne laisse pas le démarrage bloqué sans ouvrir le port. Si les tentatives sont
+épuisées, les routes répondent 503 immédiatement et le journal enregistre l’échec de
+démarrage de la base.
 
-Si le service répond `503` avec `x-render-routing: hibernate-wake-error`, Render n’a pas
-pu réveiller l’instance (par exemple après avoir épuisé les 750 heures gratuites du mois ou
-à cause d’une défaillance du fournisseur). Vérifiez les journaux et l’état du service dans
-Render; ce comportement de l’application n’évite pas la suspension du plan gratuit.
+Si le service ne répond pas ou répond `503`, vérifiez les journaux du déploiement et de
+l’application dans Railway et que le service Postgres est actif. Le plan Free inclut 5 USD
+d’utilisation mensuelle; s’ils sont épuisés, les services s’arrêtent jusqu’au cycle suivant.
+Ce comportement de l’application n’évite pas la suspension du plan gratuit.
 
 ## Importer des colis par CSV pendant une panne
 
@@ -967,8 +1025,8 @@ l’administration est dans
 - Limite globale par IP (seau à jetons configurable, `429` avec `Retry-After`), limites
   par route pour connexion, 2FA, invitations, scans, changements de mot de passe et
   intégrations, et taille maximale de requête (`413`) avec mémoire bornée. L’IP client est
-  résolue avec une politique de proxy sur Render (`CF-Connecting-IP` et uvicorn sans
-  en-têtes proxy); voir [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+  résolue avec une politique de proxy pour Railway (`X-Real-IP` et uvicorn sans en-têtes
+  proxy); voir [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - En-têtes de sécurité (CSP, HSTS…), photos validées sans EXIF.
 - Invitations à usage unique avec jeton HMAC et expiration de 72 heures ; les liens actifs antérieurs restent vérifiés jusqu’à régénération.
 - PII chiffrée au repos et HMAC keyé pour les recherches exactes, avec migration idempotente, rotation de clé et rédaction dans les journaux ([politique](docs/pii-fr.md)).
@@ -995,11 +1053,12 @@ Audit complet et correspondance SOC 2 / loi 1581 dans
 Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL
 dans [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Les contrôles
 requis sont `tests` et `pip-audit` : une mise à jour de dépendance qui casse PostgreSQL ou
-introduit une vulnérabilité connue ne fusionne pas. La fusion passe par la file de fusion
-(`merge_group`) : la file relance les deux contrôles sur le résultat intégré juste avant
-d’avancer `main`, donc un `pip-audit` vert sur la PR devenu obsolète parce que le flux de
-vulnérabilités a changé ne suffit pas. Les actions sont épinglées par SHA et Dependabot
-active l’auto-fusion sur ses PR; la fusion attend l’approbation humaine et ces contrôles.
+introduit une vulnérabilité connue ne fusionne pas. `pip-audit` s’exécute après `tests`
+(`needs: tests`) et, s’il a terminé il y a plus de 10 minutes ou si `main` a reçu de nouveaux
+commits, le CI est relancé sur le SHA de la PR avant la fusion ; GitHub n’offre pas de file
+de fusion pour les dépôts de comptes personnels. Les actions sont épinglées par SHA et
+Dependabot active l’auto-fusion sur ses PR; la fusion attend l’approbation humaine et ces
+contrôles.
 
 Tant que Pillow 13.0.0 n’a pas de version corrigée publiée pour `CVE-2026-137940`,
 `pip-audit` ignore cet identifiant avec une exception justifiée dans `ci.yml` et consignée

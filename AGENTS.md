@@ -109,12 +109,12 @@ que:
 - los checks requeridos y Code Scanning estén en verde;
 - no queden hallazgos abiertos de OpenCodeReview;
 - en un stack, el merge respete el orden de abajo hacia arriba;
-- el merge entre por la cola de merge del ruleset `pr-requerido` (`merge_queue`), que
-  ejecuta `tests` y `pip-audit` con `merge_group` sobre el resultado integrado justo antes
-  de entrar a `main`. Un resultado de `pull_request`, aunque esté en verde, puede quedar
-  obsoleto si cambia el feed de vulnerabilidades o la base; no se usa como prueba final.
-  Si la cola no está disponible, re-ejecuta los checks requeridos sobre el SHA exacto que
-  se va a mergear y espera a que terminen antes de mergear.
+- `tests` y `pip-audit` estén en verde; `pip-audit` corre después de `tests`
+  (`needs: tests`). Si `pip-audit` terminó hace más de 10 minutos o `main` recibió
+  commits nuevos, reejecuta el CI sobre el SHA exacto de la PR
+  (`gh workflow run ci.yml --ref <rama>` o `gh run rerun <id>`) y espera a que termine
+  antes de mergear. GitHub no ofrece cola de merge para repositorios de cuentas
+  personales, así que no se usa un `pip-audit` viejo como prueba final.
 
 Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot sigue la
 misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
@@ -165,6 +165,13 @@ El detalle operativo de respaldos y restauraciones está en
 Quien coordina trabaja como orquestador: divide el trabajo en slices independientes
 y los delega a workers en paralelo. El coordinador conserva el plan, la integración
 y la decisión de alcance; un worker no redefine el problema.
+
+Cuando el mantenedor pide crear uno o más workers, el agente actúa como orquestador y no
+como ejecutor de la tarea: parte el trabajo en encargos autocontenidos, crea los workers
+como hijos de su workspace (`--worktree new-child`) y les entrega el contexto, la rama, la
+evidencia de aceptación y el flujo obligatorio del repositorio. No crea workers huérfanos
+en worktrees existentes sueltos ni hace la tarea en paralelo con ellos. El coordinador
+espera el reporte de cada worker y verifica los huecos o contradicciones antes de cerrar.
 
 Ante errores 429 o rate limit del proveedor, los agentes y workers reintentan
 automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener la tarea

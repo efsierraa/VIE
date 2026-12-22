@@ -14,7 +14,7 @@ en [`app/pii.py`](../app/pii.py).
 |---|---|
 | **Titular** | Persona cuyos datos se tratan: residente, visitante, domiciliario, guarda, administrador o invitado a piscina. |
 | **Responsable** | Quien decide el tratamiento. En el modelo multiempresa, la empresa de seguridad para la operación que administra; la administración y el consejo para los datos que deciden. |
-| **Encargado** | Quien trata datos por cuenta del responsable. VIE es la herramienta; el proveedor que la opera es encargado y Render/Neon son subencargados. |
+| **Encargado** | Quien trata datos por cuenta del responsable. VIE es la herramienta; el proveedor que la opera es encargado y Railway es el subencargado de cómputo y base de datos. |
 | **Conjunto** | Unidad operativa y frontera de datos. Cada cuenta, visita, paquete, registro de piscina y edición pertenece a un `conjunto_id`. |
 | **PII** | Dato personal identificable o vinculable a una persona. Incluye nombres, apellidos, documento, celular, correo, usuario, destino, texto libre asociado, fotos y metadatos de soporte. |
 | **Dato sensible** | Dato cuya divulgación puede afectar la intimidad o generar discriminación. En VIE el caso principal es la foto de soporte de documento de identidad y, de forma indirecta, la combinación de documento, nombre y destino. |
@@ -241,7 +241,7 @@ revisión legal ni el registro ante la SIC cuando aplique.
 | `users.totp_backup_hashes` SHA-256 sin clave | El issue mantiene el algoritmo actual de códigos de respaldo y no los hace reversibles | Hash plano de códigos de un solo uso | Códigos aleatorios de un solo uso, límite de intentos de login 2FA, se eliminan al usarse o al regenerar |
 | `document_evidence_photos.image` Fernet derivado de `VIE_SECRET` | Formato previo a #263; cambiarlo sin capa de compatibilidad rompería fotos existentes | La clave depende de `VIE_SECRET` y no de `VIE_PII_KEY` | Se conserva `VIE_SECRET` estable; la foto sigue cifrada, con retención 12 meses y acceso solo guarda/admin; una migración futura puede añadir prefijo y rotación |
 | Búsqueda parcial y orden en memoria | Cifrar impide `ILIKE` y `ORDER BY` sobre el texto | Costo de CPU/memoria en conjuntos grandes | La consulta se acota al conjunto y a los filtros no cifrados; se conservan los límites de resultados y la paginación; evaluar índice de prefijos si el volumen crece |
-| Logs con redacción por patrón | El texto libre de terceros puede no coincidir con un patrón conocido | Un valor atípico podría quedar en un log | El código evita registrar campos PII y `cambios`; el logger redacta etiquetas y valores conocidos; logs con retención de 7 días en Render |
+| Logs con redacción por patrón | El texto libre de terceros puede no coincidir con un patrón conocido | Un valor atípico podría quedar en un log | El código evita registrar campos PII y `cambios`; el logger redacta etiquetas y valores conocidos; Railway conserva los logs 3 días en Free, 7 en Trial/Hobby y 30 en Pro ([retención](https://docs.railway.com/observability/logs#log-retention)) |
 | Exportaciones y respaldos contienen PII en claro | El archivo Excel y el volcado son para uso autorizado; el cifrado de columna no cubre el archivo exportado | Copia fuera del servidor sin control | Solo admin autorizado descarga; el respaldo se cifra antes de salir del servidor; el responsable define borrado y acceso |
 
 ## Verificación

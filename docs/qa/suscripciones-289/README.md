@@ -49,7 +49,7 @@ caché al cambiar su contenido.
 ## Pendiente de la prueba real de Mercado Pago
 
 La prueba de extremo a extremo contra Mercado Pago queda pendiente de que el
-mantenedor cargue en `.env` local (o en Render) las credenciales de prueba
+mantenedor cargue en `.env` local (o en el panel de Railway) las credenciales de prueba
 `TEST-`, la firma secreta del webhook y registre la URL pública del túnel en el
 panel. No se usaron credenciales de producción para generar cobros. El
 procedimiento está en [`docs/suscripciones.md`](../../suscripciones.md).

@@ -1,4 +1,4 @@
-// Centro de costos y configuración del asistente por conjunto (#282).
+// Uso y costos del asistente y configuración por conjunto (#282).
 // Las acciones de clave, configuración, exportación y token usan la API
 // /api/admin/asistente; el conjunto se deriva de la sesión en el servidor.
 // Ningún valor de clave se guarda en el DOM, sessionStorage ni logs: el campo

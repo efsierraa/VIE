@@ -34,13 +34,26 @@ def test_sin_senales_de_produccion_usa_sqlite():
     assert resolver_database_url({"VIE_ENV": "development"}) == "sqlite:///./vie.db"
 
 
-@pytest.mark.parametrize("senal", [{"RENDER": "true"}, {"VIE_ENV": "production"}])
+@pytest.mark.parametrize(
+    "senal", [{"RAILWAY_ENVIRONMENT_NAME": "production"}, {"VIE_ENV": "production"}]
+)
 def test_produccion_sin_url_falla(senal):
     with pytest.raises(RuntimeError, match="VIE_DATABASE_URL"):
         resolver_database_url(senal)
 
 
-@pytest.mark.parametrize("senal", [{"RENDER": "true"}, {"VIE_ENV": "production"}])
+def test_entorno_railway_distinto_de_production_no_es_produccion():
+    for senal in (
+        {"RAILWAY_ENVIRONMENT_NAME": "staging"},
+        {"RAILWAY_ENVIRONMENT_NAME": "preview"},
+        {"RAILWAY_ENVIRONMENT_NAME": ""},
+    ):
+        assert resolver_database_url(senal) == "sqlite:///./vie.db"
+
+
+@pytest.mark.parametrize(
+    "senal", [{"RAILWAY_ENVIRONMENT_NAME": "production"}, {"VIE_ENV": "production"}]
+)
 def test_url_definida_gana_en_produccion(senal):
     url = "postgresql://usuario:clave@host/db"
     assert resolver_database_url({**senal, "VIE_DATABASE_URL": url}) == url

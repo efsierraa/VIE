@@ -71,10 +71,10 @@ guía técnica y operativa de esa suscripción.
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales. | `5` |
 | `VIE_VENTAS_EMAIL` | Correo visible de ventas y fallback manual. | `admin@vie-app.co` |
 
-Los secretos viven solo en `.env` local (ignorado) o en las variables de Render;
-nunca se guardan en la base, en el repositorio ni en `.env.example`. En Render
-están declaradas con `sync: false` en `render.yaml` para que el operador las
-cargue en el panel.
+Los secretos viven solo en `.env` local (ignorado) o en las variables del
+servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
+`.env.example`. El operador carga estas variables en **Variables** del servicio
+web (ver [despliegue en Railway](../README.md#despliegue-gratuito)).
 
 El precio, el límite, los días de gracia y el correo de ventas se editan también
 en `/plataforma → Suscripciones`; esa fila es la fuente para las suscripciones
@@ -85,19 +85,20 @@ nuevas una vez creada.
 1. En **Tus integraciones → Webhooks → Configurar notificaciones**, usa la URL
    `https://<host>/webhooks/mercadopago`.
 2. En pruebas, la URL debe ser un túnel HTTPS que apunte al servidor local; en
-   producción, la URL pública de Render con HTTPS (nunca un túnel).
+   producción, la URL pública de Railway con HTTPS (nunca un túnel).
 3. Activa los eventos: **Planes y suscripciones** (entrega
    `subscription_preapproval` y `subscription_authorized_payment`) y **Pagos**
    (entrega `payment`). No se usa `subscription_preapproval_plan` porque la
    integración no crea planes: crea preapprovals sin plan asociado.
 4. Guarda y copia la firma secreta al `.env` local como
-   `VIE_MERCADOPAGO_WEBHOOK_SECRET` o al panel de Render.
+   `VIE_MERCADOPAGO_WEBHOOK_SECRET` o al panel de variables de Railway.
 5. Carga el Access Token de prueba (`TEST-...`) en `VIE_MERCADOPAGO_ACCESS_TOKEN`.
    Las credenciales `APP_USR-...` son de producción: no las uses para pruebas
    locales.
 6. Para que el checkout regrese a la URL correcta, configura la URL pública del
-   túnel en `/plataforma → Integraciones de mensajes → URL pública` o en
-   `RENDER_EXTERNAL_URL` del `.env`. El valor debe ser HTTPS y sin ruta.
+   túnel en `/plataforma → Integraciones de mensajes → URL pública`. En Railway,
+   si no hay URL guardada, la app usa `RAILWAY_PUBLIC_DOMAIN` como respaldo. El
+   valor debe ser HTTPS y sin ruta.
 
 El endpoint valida el manifiesto oficial `id:<data.id>;request-id:<id>;ts:<ts>;`
 con HMAC-SHA256, tolera 15 minutos de desfase y rechaza con `401` una firma
@@ -123,7 +124,8 @@ Cloudflare imprime una URL `https://<algo>.trycloudflare.com`. Esa es la base:
 
 - URL de prueba del webhook: `https://<algo>.trycloudflare.com/webhooks/mercadopago`
 - URL pública para `back_url`: `https://<algo>.trycloudflare.com` en
-  `/plataforma → Integraciones` o `RENDER_EXTERNAL_URL` del `.env`.
+  `/plataforma → Integraciones` (en Railway, si no se guarda, la app usa
+  `RAILWAY_PUBLIC_DOMAIN` como respaldo).
 
 El túnel debe seguir abierto durante toda la prueba. El servidor local debe
 levantarse de nuevo después de cambiar `.env`, porque las variables se leen al

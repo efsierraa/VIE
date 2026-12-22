@@ -54,7 +54,7 @@ from sqlalchemy.orm import Session
 from app import asistente_conjunto, asistente_presupuesto, i18n, integraciones
 from app.database import SessionLocal
 from app.models import AsistenteConfig, AsistenteUsoDiario, AsistenteUsoEvento
-from app.utils import utcnow
+from app.utils import en_produccion, utcnow
 
 log = logging.getLogger("vie")
 
@@ -565,9 +565,7 @@ def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = 
 
 
 def _en_produccion() -> bool:
-    return "RENDER" in os.environ or (
-        os.environ.get("VIE_ENV") or ""
-    ).strip().lower() == "production"
+    return en_produccion(os.environ)
 
 
 def _permite_wiki_local() -> bool:
