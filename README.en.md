@@ -538,7 +538,7 @@ Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_se
 .venv\Scripts\python -m pytest
 ```
 
-Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. Merges enter the merge queue (`merge_group`): the queue re-runs both checks on the integrated result right before advancing `main`, so a green `pip-audit` on the PR that went stale because the vulnerability feed changed is not enough. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
+Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. `pip-audit` runs after `tests` (`needs: tests`) and, if it finished more than 10 minutes ago or `main` received new commits, CI is re-run on the PR SHA before merging; GitHub does not offer a merge queue for personal-account repositories. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
 
 While Pillow 13.0.0 has no published patched release for `CVE-2026-137940`, `pip-audit` ignores that ID with a justified exception in `ci.yml`, documented in [`SECURITY.md`](SECURITY.md); issue #293 tracks its removal.
 

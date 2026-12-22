@@ -973,11 +973,12 @@ Audit complet et correspondance SOC 2 / loi 1581 dans
 Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL
 dans [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Les contrôles
 requis sont `tests` et `pip-audit` : une mise à jour de dépendance qui casse PostgreSQL ou
-introduit une vulnérabilité connue ne fusionne pas. La fusion passe par la file de fusion
-(`merge_group`) : la file relance les deux contrôles sur le résultat intégré juste avant
-d’avancer `main`, donc un `pip-audit` vert sur la PR devenu obsolète parce que le flux de
-vulnérabilités a changé ne suffit pas. Les actions sont épinglées par SHA et Dependabot
-active l’auto-fusion sur ses PR; la fusion attend l’approbation humaine et ces contrôles.
+introduit une vulnérabilité connue ne fusionne pas. `pip-audit` s’exécute après `tests`
+(`needs: tests`) et, s’il a terminé il y a plus de 10 minutes ou si `main` a reçu de nouveaux
+commits, le CI est relancé sur le SHA de la PR avant la fusion ; GitHub n’offre pas de file
+de fusion pour les dépôts de comptes personnels. Les actions sont épinglées par SHA et
+Dependabot active l’auto-fusion sur ses PR; la fusion attend l’approbation humaine et ces
+contrôles.
 
 Tant que Pillow 13.0.0 n’a pas de version corrigée publiée pour `CVE-2026-137940`,
 `pip-audit` ignore cet identifiant avec une exception justifiée dans `ci.yml` et consignée
