@@ -1807,9 +1807,16 @@ async def import_users_csv(
             )
         except suscripciones.SuscripcionInvalida as exc:
             if exc.clave != "suscripcion.error.limite_usuarios":
-                raise HTTPException(
-                    400, i18n.tr(request, exc.clave, **exc.parametros)
-                ) from exc
+                errores.append(
+                    f"línea {num}: "
+                    + i18n.tr(request, exc.clave, **exc.parametros)
+                )
+                omitidas = sum(
+                    1
+                    for fila_restante in filas[num:]
+                    if any(c.strip() for c in fila_restante)
+                )
+                break
             errores.append(
                 f"línea {num}: "
                 + i18n.tr(

@@ -32,7 +32,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     const textoOk = raizEstado.dataset.pollOk || "";
     const textoError = raizEstado.dataset.pollError || textoOk;
     let limiteEspera = Date.now() + DURACION_ESPERA_MS;
-    let ocultoDesde = null;
+    let ocultoDesde = document.hidden ? Date.now() : null;
     let recargarPendiente = false;
     let programado = null;
     let detenido = false;

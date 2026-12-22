@@ -4,6 +4,7 @@ import hashlib
 from collections.abc import Mapping
 import io
 import logging
+import os
 import secrets
 import unicodedata
 from datetime import datetime, time, timedelta, timezone
@@ -125,7 +126,7 @@ from app.tenancy import (
     exigir_conjunto,
     normalizar_codigo,
 )
-from app.utils import BOGOTA, format_duration, patron_like, utcnow
+from app.utils import BOGOTA, en_produccion, format_duration, patron_like, utcnow
 
 
 def _aplicar_zona_efectiva(perfil: PerfilPais, conjunto) -> PerfilPais:
@@ -1249,16 +1250,24 @@ def _preparar_token_publico(
     return suscripcion
 
 
-def _url_estado_suscripcion(
-    suscripcion: Suscripcion, *, manual: bool = False, error: str | None = None
+def _url_estado_token(
+    token: str, *, manual: bool = False, error: str | None = None
 ) -> str:
-    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
+    ruta = f"/suscripcion/estado/{quote(token, safe='')}"
     parametros: dict[str, str] = {}
     if manual:
         parametros["manual"] = "1"
     if error:
         parametros["error"] = error
     return f"{ruta}?{urlencode(parametros)}" if parametros else ruta
+
+
+def _url_estado_suscripcion(
+    suscripcion: Suscripcion, *, manual: bool = False, error: str | None = None
+) -> str:
+    return _url_estado_token(
+        suscripcion.checkout_token, manual=manual, error=error
+    )
 
 
 def _tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
@@ -1304,7 +1313,7 @@ def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, i
     tupla_publica = _tupla_origen(publica) if publica else None
     if tupla_publica:
         permitidos.add(tupla_publica)
-    else:
+    elif not en_produccion(os.environ):
         tupla = _tupla_origen(str(request.base_url))
         if tupla and _host_local_o_prueba(tupla[1]):
             permitidos.add(tupla)
@@ -1424,14 +1433,16 @@ def suscribirse_post(
         db.rollback()
         log.exception("suscripcion_post_error")
         raise
+    token_estado = suscripcion.checkout_token
+    id_estado = suscripcion.id
     if accion_normalizada == "manual":
         try:
             suscripciones.solicitar_pago_manual(db, suscripcion)
         except Exception:
             db.rollback()
-            log.exception("suscripcion_solicitud_manual_error id=%s", suscripcion.id)
+            log.exception("suscripcion_solicitud_manual_error id=%s", id_estado)
             return RedirectResponse(
-                _url_estado_suscripcion(suscripcion, error="manual_fallo"),
+                _url_estado_token(token_estado, error="manual_fallo"),
                 status_code=303,
             )
         return RedirectResponse(
@@ -1444,11 +1455,11 @@ def suscribirse_post(
         db.rollback()
         log.warning(
             "suscripcion_post_pago_rechazado id=%s clave=%s",
-            suscripcion.id,
+            id_estado,
             exc.clave,
         )
         return RedirectResponse(
-            _url_estado_suscripcion(suscripcion, error=_codigo_error_pago(exc)),
+            _url_estado_token(token_estado, error=_codigo_error_pago(exc)),
             status_code=303,
         )
 
