@@ -223,18 +223,18 @@ def buscar_autorizado_por_pago(pago_id: str | int) -> dict[str, Any] | None:
     return None
 
 
-def _firmas_de(cabecera: str) -> dict[str, str]:
+def _firmas_de(cabecera: str) -> dict[str, str] | None:
     partes: dict[str, str] = {}
     for trozo in (cabecera or "").split(","):
         clave, separador, valor = trozo.strip().partition("=")
         clave = clave.strip().lower()
         if not separador or not clave:
-            continue
+            return None
         if clave in partes:
-            return {}
+            return None
         partes[clave] = valor.strip()
     if set(partes) - {"ts", "v1"}:
-        return {}
+        return None
     return partes
 
 
@@ -260,6 +260,8 @@ def validar_firma_webhook(
     if not data_limpio or len(data_limpio) > 160 or not request_id:
         return False
     firma = _firmas_de(x_signature or "")
+    if firma is None:
+        return False
     ts = firma.get("ts", "")
     v1 = firma.get("v1", "")
     if not ts or not v1 or not ts.isdigit() or len(ts) > 20:

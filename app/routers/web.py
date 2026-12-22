@@ -1278,6 +1278,19 @@ def _tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
     return esquema, host, puerto
 
 
+def _host_local_o_prueba(host: str) -> bool:
+    if host in ("localhost", "testserver", "::1") or host.startswith("127."):
+        return True
+    if host.startswith(("192.168.", "10.", "169.254.")):
+        return True
+    if host.startswith("172."):
+        try:
+            return 16 <= int(host.split(".")[1]) <= 31
+        except (IndexError, ValueError):
+            return False
+    return host.startswith(("fc", "fd"))
+
+
 def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, int]]:
     permitidos: set[tuple[str, str, int]] = set()
     publica = ""
@@ -1288,12 +1301,12 @@ def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, i
         )
     except Exception:
         log.exception("origen_url_publica_error")
-    tupla = _tupla_origen(str(request.base_url))
-    if tupla:
-        permitidos.add(tupla)
-    if publica:
-        tupla = _tupla_origen(publica)
-        if tupla:
+    tupla_publica = _tupla_origen(publica) if publica else None
+    if tupla_publica:
+        permitidos.add(tupla_publica)
+    else:
+        tupla = _tupla_origen(str(request.base_url))
+        if tupla and _host_local_o_prueba(tupla[1]):
             permitidos.add(tupla)
     return permitidos
 
@@ -1302,13 +1315,13 @@ def _exigir_origen(request: Request, db: Session, *, requerido: bool = False) ->
     origen = request.headers.get("origin") or request.headers.get("referer")
     sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
     if sec_fetch_site == "cross-site":
-        raise HTTPException(403, "suscripcion.error.origen_invalido")
+        raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
     if not origen:
         if requerido and sec_fetch_site not in ("same-origin", "same-site"):
-            raise HTTPException(403, "suscripcion.error.origen_invalido")
+            raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
         return
     if _tupla_origen(origen) not in _origenes_permitidos(request, db):
-        raise HTTPException(403, "suscripcion.error.origen_invalido")
+        raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
 
 
 def _render_suscribirse(

@@ -291,7 +291,6 @@ def activar_suscripcion_manual(
             raise _http_error(404, "suscripcion.error.no_encontrada")
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
-    db.refresh(solicitud)
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(

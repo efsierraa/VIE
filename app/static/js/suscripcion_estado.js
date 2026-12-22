@@ -59,8 +59,12 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     };
 
     const programar = ms => {
-      if (detenido || document.hidden) return;
       cancelarProgramado();
+      if (detenido || document.hidden) return;
+      if (Date.now() >= limiteEspera) {
+        detener(textoError);
+        return;
+      }
       programado = setTimeout(revisar, ms);
     };
 
@@ -109,7 +113,10 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           detenido = true;
           cancelarProgramado();
           setTimeout(() => {
-            if (navegando) return;
+            if (navegando) {
+              recargando = false;
+              return;
+            }
             if (document.hidden) {
               recargarPendiente = true;
               return;
@@ -131,6 +138,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;
+        recargarPendiente = false;
+        recargando = false;
         cancelarProgramado();
         setTimeout(() => {
           if (!navegando) return;

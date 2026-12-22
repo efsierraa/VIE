@@ -15,7 +15,7 @@
       <li>{{ t('suscribirse.plan_punto_1', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
       <li>{{ t('suscribirse.plan_punto_2') }}</li>
       <li>{{ t('suscribirse.plan_punto_3') }}</li>
-      <li>{{ t('suscribirse.plan_punto_4') }}</li>
+      <li>{{ t('suscribirse.plan_punto_4', gracia=config.dias_gracia) }}</li>
     </ul>
     <div class="suscripcion-oss">
       <p><strong>{{ t('suscribirse.oss_titulo') }}</strong> {{ t('suscribirse.oss_texto')|html_catalogo }}</p>

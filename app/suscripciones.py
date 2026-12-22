@@ -657,7 +657,7 @@ def registrar_pago_aprobado(
             _activar_cuenta_si_pendiente(db, suscripcion, primera)
             db.flush()
     except IntegrityError:
-        db.rollback()
+        # El savepoint de `begin_nested` ya revirtió el INSERT duplicado.
         log.info("suscripcion_pago_duplicado referencia=%s", referencia)
         return False
     db.commit()
@@ -672,6 +672,9 @@ def registrar_pago_aprobado(
 
 def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
     """Registra una devolución o contracargo y revoca el acceso vigente."""
+    db.query(Suscripcion).filter(
+        Suscripcion.id == suscripcion.id
+    ).with_for_update().populate_existing().first()
     ahora = utcnow()
     suscripcion.ultimo_error = motivo
     suscripcion.estado = ESTADO_CANCELADA
@@ -679,17 +682,19 @@ def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str)
     suscripcion.cancelada_en = suscripcion.cancelada_en or ahora
     if suscripcion.periodo_fin is not None and suscripcion.periodo_fin > ahora:
         suscripcion.periodo_fin = ahora
-    if suscripcion.preapproval_id:
+    preapproval_id = suscripcion.preapproval_id
+    db.commit()
+    if preapproval_id:
         try:
-            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+            mercadopago.cancelar_preapproval(preapproval_id)
             suscripcion.preapproval_id = None
+            db.commit()
         except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
             log.warning(
                 "suscripcion_revertir_cancelar_fallo suscripcion=%s tipo=%s",
                 suscripcion.id,
                 type(exc).__name__,
             )
-    db.commit()
     log.warning(
         "suscripcion_pago_revertido suscripcion=%s motivo=%s",
         suscripcion.id,
@@ -700,6 +705,9 @@ def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str)
 
 def registrar_pago_rechazado(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
     """Un cobro rechazado no extiende el periodo; abre la gracia si ya había periodo."""
+    db.query(Suscripcion).filter(
+        Suscripcion.id == suscripcion.id
+    ).with_for_update().populate_existing().first()
     ahora = utcnow()
     cambio = False
     if suscripcion.ultimo_error != motivo:
@@ -1180,15 +1188,17 @@ def activar_manual(
     db.query(Suscripcion).filter(
         Suscripcion.id == suscripcion.id
     ).with_for_update().populate_existing().first()
-    ref = (referencia or "").strip()[:500] or None
+    ref_completa = (referencia or "").strip()
+    ref = ref_completa[:500] or None
     if ref is None and solicitud_id is None:
         raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
     if ref is None and solicitud_id is not None:
         ref = f"solicitud:{int(solicitud_id)}"
+        ref_completa = ref
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
         digest = hashlib.sha256(
-            f"{suscripcion.id}:{ref}".encode("utf-8")
+            f"{suscripcion.id}:{ref_completa}".encode("utf-8")
         ).hexdigest()[:32]
         referencia_pago = f"manual:ref:{digest}"
         existente = (
@@ -1292,7 +1302,14 @@ def verificar_cupo_usuarios(
     cantidad = int(adicionales)
     if cantidad < 0:
         raise ValueError("adicionales no puede ser negativo")
-    db.query(Conjunto.id).filter(Conjunto.id == conjunto_id).with_for_update().first()
+    fila = (
+        db.query(Conjunto.id)
+        .filter(Conjunto.id == conjunto_id)
+        .with_for_update()
+        .first()
+    )
+    if fila is None:
+        raise SuscripcionInvalida("suscripcion.error.conjunto_no_encontrado")
     limite_cfg = (
         int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
     )
