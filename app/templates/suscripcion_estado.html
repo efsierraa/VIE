@@ -34,7 +34,7 @@
   data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"
   aria-labelledby="estado-suscripcion-titulo"
 >
-  <p class="landing-eyebrow">{{ t('suscripcion.estado_pagina.eyebrow') }}</p>
+  <p class="landing-eyebrow">{{ t('suscripcion.estado_pagina.eyebrow_prueba') if (en_prueba or prueba_vencida) else t('suscripcion.estado_pagina.eyebrow') }}</p>
   <h1 id="estado-suscripcion-titulo">{{ t('suscripcion.estado_pagina.titulo') }}</h1>
   <p class="suscripcion-estado-chip"><span class="chip chip-suscripcion-{{ estado_clase }}">{{ estado_texto }}</span></p>
   {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
