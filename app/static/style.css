@@ -630,7 +630,7 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 .chip.role-residente { background: var(--verde-suave); color: var(--verde-oscuro); }
 .chip.role-piscina { background: #bbdefb; color: #0d47a0; }
 .chip.tipo-adulto { background: var(--verde-suave); color: var(--verde-oscuro); }
-.chip.tipo-nino { background: var(--alerta-suave); color: #8d6e00; }
+.chip.tipo-nino { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.tipo-invitado { background: #ede7f6; color: #4527a0; }
 a.chip { text-decoration: none; cursor: pointer; }
 a.chip:hover { filter: brightness(0.95); }
@@ -641,23 +641,23 @@ a.chip:hover { filter: brightness(0.95); }
   100% { box-shadow: none; background: #fff; }
 }
 .destello { animation: destello 1.1s ease-out; }
-.chip.status-pendiente { background: var(--alerta-suave); color: #8d6e00; }
+.chip.status-pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.status-dentro { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-finalizada { background: var(--gris-suave); color: #546e7a; }
 .chip.status-cancelada { background: var(--error-suave); color: var(--error); }
-.chip.status-en_porteria { background: var(--alerta-suave); color: #8d6e00; }
+.chip.status-en_porteria { background: var(--alerta-suave); color: var(--alerta-texto); }
 img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 1px; }
 .chip.status-entregado { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-confirmado { background: var(--ok-suave); color: var(--ok); }
 .chip.status-disputa { background: #fce4ec; color: #ad1457; }
 .chip.extendida { background: #ede7f6; color: #4527a0; }
 .chip.editada { background: #ede7f6; color: #4527a0; }
-.chip.sin-canal { background: var(--alerta-suave); color: #8d6e00; }
+.chip.sin-canal { background: var(--alerta-suave); color: var(--alerta-texto); }
 td small.auto { color: var(--gris-texto); font-style: italic; }
-.chip.manual { background: var(--alerta-suave); color: #8d6e00; }
+.chip.manual { background: var(--alerta-suave); color: var(--alerta-texto); }
 /* Método de entrega: el QR firmado es la vía segura; código y búsqueda son alternativas. */
 .chip.metodo-qr { background: var(--verde); color: #fff; font-weight: 600; }
-.chip.metodo-alternativa { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed var(--alerta); }
+.chip.metodo-alternativa { background: var(--alerta-suave); color: var(--alerta-texto); border: 1px dashed var(--alerta); }
 .chip.metodo-sin-registro { background: var(--gris-suave); color: var(--gris-texto); }
 
 /* Confirmación de una entrega sin QR */
@@ -712,7 +712,7 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
 .alert.error { background: var(--error-suave); color: var(--error); }
 .alert.ok { background: var(--ok-suave); color: var(--ok); }
-.alert.alerta { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed var(--alerta); }
+.alert.alerta { background: var(--alerta-suave); color: var(--alerta-texto); border: 1px dashed var(--alerta); }
 
 /* Enlace de invitación: una sola línea larga que debe caber sin romper el layout */
 .link-largo { word-break: break-all; }
@@ -1223,8 +1223,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .chip.url-respaldo { background: var(--info-suave); color: var(--info-texto); }
 .conjunto[data-recomendado="1"] { border-color: var(--verde); box-shadow: 0 0 0 2px var(--verde-suave); }
 .conjunto[data-coincide="1"] { border-color: var(--alerta); box-shadow: 0 0 0 3px var(--alerta-suave); }
-.chip.recomendada { background: var(--alerta-suave); color: #8d6e00; }
-.chip.pendiente { background: var(--alerta-suave); color: #8d6e00; }
+.chip.recomendada { background: var(--alerta-suave); color: var(--alerta-texto); }
+.chip.pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .vacio p { margin: 0; color: var(--gris-texto); }
 
 .hidden { display: none; }
@@ -2413,7 +2413,7 @@ small.nota-manual { color: var(--gris-texto); }
 #paquetes-csv-tabla [data-columna="motivo"] { overflow-wrap: anywhere; }
 .chip.estado-csv-crear,
 .chip.estado-csv-creado { background: var(--ok-suave); color: var(--ok); }
-.chip.estado-csv-duplicado { background: var(--alerta-suave); color: #8d6e00; }
+.chip.estado-csv-duplicado { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.estado-csv-error { background: var(--error-suave); color: var(--error); }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
 .table-wrap #paquetes-csv-tabla { min-width: 0; }
@@ -3688,7 +3688,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   overflow: hidden;
   contain: paint;
   border-radius: 26px;
-  background: linear-gradient(135deg, #0d2c16 0%, #1b5e20 52%, #2e7d32 100%);
+  background: linear-gradient(135deg, #0d2c16 0%, var(--verde-oscuro) 52%, var(--verde) 100%);
   color: #fff;
   box-shadow: 0 18px 46px rgba(19, 63, 27, 0.2);
 }
@@ -3814,7 +3814,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   padding: 0.6rem 0.8rem;
   border: 1px solid #d7ead9;
   border-radius: 12px;
-  background: #fff;
+  background: var(--superficie);
   color: #1f2a2e;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3854,7 +3854,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   overflow: hidden;
   border: 1px solid var(--gris-borde);
   border-radius: 18px;
-  background: #fff;
+  background: var(--superficie);
   box-shadow: 0 10px 26px rgba(27, 94, 32, 0.08);
 }
 .landing-captura-grande { grid-column: 1 / -1; }
@@ -3882,7 +3882,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   padding: clamp(1.2rem, 3vw, 2rem);
   border: 1px solid #d7ead9;
   border-radius: 22px;
-  background: linear-gradient(160deg, #f0f8f1, #fff);
+  background: linear-gradient(160deg, #f0f8f1, var(--superficie));
 }
 .landing-pasos {
   display: grid;
@@ -3932,9 +3932,9 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 .landing-oss p { margin: 0 0 1rem; color: #d8ecda; line-height: 1.6; }
 .landing-oss .landing-github {
-  background: #fff;
-  color: #1b5e20;
-  border-color: #fff;
+  background: var(--superficie);
+  color: var(--verde-oscuro);
+  border-color: var(--superficie);
   font-weight: 700;
 }
 .landing-oss-lista {
@@ -3961,7 +3961,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   padding: clamp(1.6rem, 5vw, 3.2rem);
   border: 1px solid #d7ead9;
   border-radius: 24px;
-  background: #fff;
+  background: var(--superficie);
   text-align: center;
   box-shadow: 0 12px 30px rgba(27, 94, 32, 0.07);
 }
@@ -4140,10 +4140,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   .landing-oss,
   .landing-final { border-radius: 16px; }
   .landing-acciones { align-items: stretch; }
-  .landing-acciones .button,
-  .landing-acciones button { flex: 1 1 100%; }
+  .landing-acciones > * { flex: 1 1 100%; }
   .suscripcion-acciones { align-items: stretch; flex-direction: column; }
-  .suscripcion-acciones form,
-  .suscripcion-acciones button { width: 100%; }
+  .suscripcion-acciones > * { width: 100%; }
   .suscripcion-datos { grid-template-columns: minmax(0, 1fr); }
 }

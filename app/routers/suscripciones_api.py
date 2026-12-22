@@ -281,6 +281,7 @@ def activar_suscripcion_manual(
             SolicitudPagoManual.estado == "pendiente",
         )
         .order_by(SolicitudPagoManual.id.desc())
+        .limit(1)
         .with_for_update()
         .populate_existing()
         .first()

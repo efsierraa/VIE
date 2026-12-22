@@ -1799,13 +1799,17 @@ async def import_users_csv(
         nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
         celular = fila[7].strip() if con_celular and len(fila) > 7 else None
         email = fila[8].strip() if con_email and len(fila) > 8 else None
+        # Se revalida con lock por fila para que importaciones concurrentes no
+        # superen el cupo calculado antes de entrar al bucle.
         try:
             suscripciones.verificar_cupo_usuarios(
                 db, conjunto_id, limite=limite_cuentas
             )
         except suscripciones.SuscripcionInvalida as exc:
             if exc.clave != "suscripcion.error.limite_usuarios":
-                raise
+                raise HTTPException(
+                    400, i18n.tr(request, exc.clave, **exc.parametros)
+                ) from exc
             errores.append(
                 f"línea {num}: "
                 + i18n.tr(

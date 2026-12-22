@@ -23,6 +23,7 @@ import re
 import secrets
 import threading
 import time
+from collections import OrderedDict
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
@@ -85,7 +86,7 @@ ESTADOS_TERMINALES_SONDEO = frozenset(
 _TOKEN_PUBLICO_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
 SYNC_COOLDOWN_SEGUNDOS = 10
 _sync_lock = threading.Lock()
-_sync_ultimo: dict[int, float] = {}
+_sync_ultimo: OrderedDict[int, float] = OrderedDict()
 ERROR_PAGO_SIN_CONFIGURAR = "mercadopago_sin_configurar"
 ERROR_PAGO_FALLO = "mercadopago_error"
 ERROR_PAGO_RECHAZADO = "pago_rechazado"
@@ -654,7 +655,7 @@ def registrar_pago_aprobado(
             _activar_cuenta_si_pendiente(db, suscripcion, primera)
             db.flush()
     except IntegrityError:
-        db.refresh(suscripcion)
+        db.rollback()
         log.info("suscripcion_pago_duplicado referencia=%s", referencia)
         return False
     db.commit()
@@ -877,6 +878,20 @@ def sincronizar_pago_por_id(db: Session, pago_id: str) -> Suscripcion | None:
         suscripcion = _suscripcion_por_referencia(db, pago.get("external_reference"))
     if suscripcion is None:
         return None
+    existente = (
+        db.query(PagoSuscripcion)
+        .filter(PagoSuscripcion.referencia == f"mp:{pago_id}")
+        .first()
+    )
+    if existente is not None:
+        if existente.suscripcion_id != suscripcion.id:
+            log.warning(
+                "pago_referencia_otra_suscripcion pago=%s suscripcion=%s",
+                pago_id,
+                suscripcion.id,
+            )
+            return None
+        return suscripcion
     if suscripcion.preapproval_id:
         if preapproval_pago:
             if preapproval_pago != suscripcion.preapproval_id:
@@ -896,7 +911,7 @@ def sincronizar_pago_por_id(db: Session, pago_id: str) -> Suscripcion | None:
                 pago_id,
                 type(exc).__name__,
             )
-            cobro = None
+            raise
         preapproval_cobro = (
             str(cobro.get("preapproval_id") or "").strip() if cobro else ""
         )
@@ -937,14 +952,9 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
         if ultimo is not None and ahora - ultimo < SYNC_COOLDOWN_SEGUNDOS:
             return False
         _sync_ultimo[suscripcion.id] = ahora
-        if len(_sync_ultimo) > 2000:
-            for clave, momento in list(_sync_ultimo.items()):
-                if ahora - momento > SYNC_COOLDOWN_SEGUNDOS * 10:
-                    _sync_ultimo.pop(clave, None)
-            exceso = len(_sync_ultimo) - 2000
-            if exceso > 0:
-                for clave, _ in sorted(_sync_ultimo.items(), key=lambda par: par[1])[:exceso]:
-                    _sync_ultimo.pop(clave, None)
+        _sync_ultimo.move_to_end(suscripcion.id)
+        while len(_sync_ultimo) > 2000:
+            _sync_ultimo.popitem(last=False)
     try:
         cobros = mercadopago.buscar_autorizado_por_preapproval(suscripcion.preapproval_id)
     except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
@@ -968,6 +978,47 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     return cambio
 
 
+def _preapproval_corresponde(preapproval: dict, suscripcion: Suscripcion) -> bool:
+    auto = preapproval.get("auto_recurring")
+    if not isinstance(auto, dict):
+        return False
+    monto = _monto_int(auto.get("transaction_amount"))
+    moneda = str(auto.get("currency_id") or "").strip().upper()
+    return (
+        monto == int(suscripcion.precio_cop)
+        and moneda == (suscripcion.moneda or "COP").strip().upper()
+    )
+
+
+def _cancelar_preapproval_huerfano(db: Session, suscripcion: Suscripcion) -> None:
+    marca = "preapproval_anterior_activo:"
+    error = (suscripcion.ultimo_error or "").strip()
+    if not error.startswith(marca):
+        return
+    huerfano = error[len(marca):].strip()
+    if not huerfano:
+        suscripcion.ultimo_error = None
+        db.commit()
+        return
+    try:
+        mercadopago.cancelar_preapproval(huerfano)
+    except mercadopago.MercadoPagoError as exc:
+        log.warning(
+            "suscripcion_cancelar_huerfano_fallo suscripcion=%s tipo=%s status=%s",
+            suscripcion.id,
+            type(exc).__name__,
+            exc.status,
+        )
+        raise
+    suscripcion.ultimo_error = None
+    db.commit()
+    log.info(
+        "suscripcion_cancelar_huerfano_ok suscripcion=%s preapproval=%s",
+        suscripcion.id,
+        huerfano,
+    )
+
+
 def iniciar_pago_mercadopago(
     db: Session,
     suscripcion: Suscripcion,
@@ -979,6 +1030,7 @@ def iniciar_pago_mercadopago(
         raise mercadopago.MercadoPagoNoConfigurado("Mercado Pago no está configurado")
     db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
     db.refresh(suscripcion)
+    _cancelar_preapproval_huerfano(db, suscripcion)
     admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
     conjunto = db.get(Conjunto, suscripcion.conjunto_id)
     if conjunto is None:
@@ -1000,7 +1052,7 @@ def iniciar_pago_mercadopago(
             "pending",
             "authorized",
             "active",
-        ):
+        ) and _preapproval_corresponde(existente, suscripcion):
             url_existente = mercadopago.url_inicio_checkout(existente)
             if url_existente:
                 return url_existente

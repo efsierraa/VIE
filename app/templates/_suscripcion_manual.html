@@ -1,4 +1,6 @@
-{# POST protegido en servidor por validación de Origin/Referer same-origin. #}
+{# Contrato: resumen.precio_cop, idioma y enlace_manual/email_ventas; los flags
+   manual_mostrar_form, manual_mostrar_contacto y manual_action los define quien incluye el parcial.
+   El POST está protegido en servidor por validación de Origin/Referer same-origin. #}
 <section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">
   <h2 id="suscripcion-manual-titulo">{{ t('suscripcion.manual_titulo') }}</h2>
   <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
