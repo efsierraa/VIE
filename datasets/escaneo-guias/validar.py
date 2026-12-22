@@ -23,7 +23,7 @@ def validar_manifiesto(manifiesto):
                   "real", "synthetic", "public", "files", "preprocessing"):
         if clave not in manifiesto:
             falla(f"falta la clave {clave} en manifest.json")
-    if set(manifiesto["labels"]) != {"48751783997", "JTC000272949224", "JTC000282490061", "48849795524", "48856449971", "48856449945"}:
+    if set(manifiesto["labels"]) != {"48751783997", "JTC000272949224", "JTC000282490061", "48849795524", "48856449971", "48856449945", "48861231231", "48869477736", "JTC000270453477"}:
         falla("las etiquetas del manifiesto no coinciden con el groundtruth")
     for rel, esperado in manifiesto["files"].items():
         ruta = DS / rel

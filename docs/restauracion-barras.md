@@ -128,8 +128,8 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `1 551` perfiles reales curados de doce videos con splits `1 190 train / 189 val / 172 test`,
-  `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
+  `1 821` perfiles reales curados de quince videos con splits `1 412 train / 219 val / 190 test`,
+  `40` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
 - El modelo v8 parte de la familia v3/v7 y se ajusta con los `48 000` sintéticos, los
@@ -433,5 +433,16 @@ El dataset `2026-12-18.11` añade dos videos con etiquetas STI1 y tracking numbe
 nuevos: `14-22-14` (24,35 s, guía `48856449971`, 45 perfiles) y `14-22-46`
 (33,18 s, guía `48856449945`, 169 perfiles). En total suma **214 perfiles reales**
 y llega a **1 551** de doce videos (`1 190 train / 189 val / 172 test`). El catálogo
+`raw-material.json`, el manifiesto, las muestras y las pruebas del dataset quedaron
+actualizados; no se reentrenó el modelo en este cambio.
+
+
+### Videos `2026-12-21 21-39-53.mp4`, `21-45-11.mp4` y `21-45-49.mp4` (dataset `.12`)
+
+El dataset `2026-12-21.12` añade tres videos con tracking numbers nuevos:
+`21-39-53` (18,72 s, guía `48861231231`, 97 perfiles), `21-45-11`
+(17,93 s, guía `48869477736`, 90 perfiles) y `21-45-49` (25,58 s, guía
+`JTC000270453477`, 83 perfiles). En total suma **270 perfiles reales** y llega a
+**1 821** de quince videos (`1 412 train / 219 val / 190 test`). El catálogo
 `raw-material.json`, el manifiesto, las muestras y las pruebas del dataset quedaron
 actualizados; no se reentrenó el modelo en este cambio.
