@@ -27,7 +27,15 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app import i18n, integraciones, limitador, mercadopago, pii, recordatorios
+from app import (
+    i18n,
+    integraciones,
+    limitador,
+    mercadopago,
+    pii,
+    recordatorios,
+    retencion_suscripciones,
+)
 from app.auth import SuscripcionVencida
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
@@ -1822,6 +1830,14 @@ def _ensure_schema():
                     "ALTER TABLE suscripcion_config ADD COLUMN "
                     "email_soporte VARCHAR(320) DEFAULT 'soporte@vie-app.co' NOT NULL"
                 )
+    if "email_ventas" in columnas_suscripcion:
+        # Columna legada del correo de ventas: al retirarla del modelo, una
+        # base existente la conserva NOT NULL y bloquearía el alta de la fila
+        # de configuración. Se elimina tras crear email_soporte.
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "ALTER TABLE suscripcion_config DROP COLUMN email_ventas"
+            )
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
@@ -2101,6 +2117,24 @@ def _verificar_secreto() -> None:
     )
 
 
+async def _bucle_retencion_suscripciones() -> None:
+    """Ejecuta la retención de conjuntos vencidos una vez al día."""
+    while True:
+        await asyncio.sleep(24 * 60 * 60)
+        try:
+            await asyncio.to_thread(_ejecutar_retencion_suscripciones)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_retencion_suscripciones_error tipo=%s",
+                type(exc).__name__,
+            )
+
+
+def _ejecutar_retencion_suscripciones() -> None:
+    with SessionLocal() as db:
+        retencion_suscripciones.purgar_conjuntos_vencidos(db)
+
+
 def _reportar_barrido(tarea: asyncio.Task) -> None:
     """Si el bucle muere fuera de lo previsto, deja rastro en el log."""
     if tarea.cancelled():
@@ -2165,6 +2199,7 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
             api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
             api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
             api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
+            retencion_suscripciones.purgar_conjuntos_vencidos,  # 6 meses tras vencer
         )
         for limpieza in limpiezas:
             if detener():
@@ -2413,15 +2448,20 @@ async def lifespan(app: FastAPI):
     barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
     app.state.barrido_recordatorios = barrido
     barrido.add_done_callback(_reportar_barrido)
+    retencion = asyncio.create_task(_bucle_retencion_suscripciones())
+    app.state.barrido_retencion = retencion
     try:
         yield
     finally:
         app.state.cerrando = True
         app.state.parada_arranque.set()
         barrido.cancel()
+        retencion.cancel()
         preparacion.cancel()
         with suppress(asyncio.CancelledError):
             await barrido
+        with suppress(asyncio.CancelledError):
+            await retencion
         with suppress(asyncio.CancelledError, asyncio.TimeoutError):
             await asyncio.wait_for(preparacion, timeout=ESPERA_APAGADO_SEGUNDOS)
         tardia = getattr(app.state, "tarea_tardia", None)
@@ -2444,6 +2484,7 @@ async def lifespan(app: FastAPI):
         app.state.arranque_timeout = False
         app.state.cerrando = False
         app.state.parada_arranque = None
+        app.state.barrido_retencion = None
         mercadopago.cerrar_cliente()
 
 

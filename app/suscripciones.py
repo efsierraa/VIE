@@ -62,7 +62,6 @@ DIAS_GRACIA_DEFECTO = 5
 MAX_CONJUNTOS_ORG_DEFECTO = 10
 MIN_CONJUNTOS_ORG = 2
 MAX_CONJUNTOS_ORG = 1000
-EMAIL_VENTAS_DEFECTO = "admin@vie-app.co"
 EMAIL_SOPORTE_DEFECTO = "soporte@vie-app.co"
 MAX_PRECIO = 100_000_000
 MIN_PRECIO = 1000
@@ -116,14 +115,6 @@ def _entero_entorno(nombre: str, defecto: int, minimo: int, maximo: int) -> int:
     return valor if minimo <= valor <= maximo else defecto
 
 
-def _email_entorno() -> str:
-    try:
-        correo = normalizar_email(os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO)
-    except ContactoInvalido:
-        correo = EMAIL_VENTAS_DEFECTO
-    return correo or EMAIL_VENTAS_DEFECTO
-
-
 def _email_soporte_entorno() -> str:
     try:
         correo = normalizar_email(
@@ -154,7 +145,6 @@ def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> S
         dias_gracia=_entero_entorno(
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
-        email_ventas=_email_entorno(),
         email_soporte=_email_soporte_entorno(),
     )
     db.add(reg)
@@ -195,7 +185,6 @@ def config_lectura(db: Session) -> SuscripcionConfig:
         dias_gracia=_entero_entorno(
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
-        email_ventas=_email_entorno(),
         email_soporte=_email_soporte_entorno(),
     )
 
@@ -217,7 +206,6 @@ def actualizar_config(
     limite_usuarios,
     max_conjuntos_organizacion,
     dias_gracia,
-    email_ventas,
     email_soporte,
     actor: str,
 ) -> SuscripcionConfig:
@@ -240,12 +228,6 @@ def actualizar_config(
         dias_gracia, minimo=0, maximo=MAX_DIAS_GRACIA, clave="suscripcion.error.gracia_invalida"
     )
     try:
-        correo = normalizar_email(email_ventas)
-    except ContactoInvalido as exc:
-        raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
-    if not correo:
-        raise SuscripcionInvalida("suscripcion.error.email_invalido")
-    try:
         correo_soporte = normalizar_email(email_soporte)
     except ContactoInvalido as exc:
         raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido") from exc
@@ -256,7 +238,6 @@ def actualizar_config(
     reg.limite_usuarios = limite
     reg.max_conjuntos_organizacion = max_conjuntos
     reg.dias_gracia = gracia
-    reg.email_ventas = correo
     reg.email_soporte = correo_soporte
     reg.actualizado_por = actor
     db.commit()
@@ -382,7 +363,6 @@ def resumen_suscripcion(
         "solicitud_manual": pendiente,
         "usuarios": int(usuarios),
         "limite_usuarios": cfg.limite_usuarios,
-        "email_ventas": cfg.email_ventas,
         "email_soporte": cfg.email_soporte,
         "dias_gracia": cfg.dias_gracia,
         "actualizado": suscripcion is not None and bool(suscripcion.periodo_fin),
@@ -396,46 +376,104 @@ def resumen_organizacion(
     config: SuscripcionConfig | None = None,
 ) -> dict:
     """Datos del plan Organización: conjuntos actuales de la organización y tope."""
+    maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
     if conjunto is None or not conjunto.organization_id:
         return {
             "organizacion": None,
             "conjuntos": 0,
-            "max_conjuntos": int((config or config_lectura(db)).max_conjuntos_organizacion),
+            "max_conjuntos": maximo,
             "puede_agregar": False,
+            "disponibles": 0,
+            "lista": [],
         }
-    total = int(
-        db.query(func.count(Conjunto.id))
+    filas = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion))
         .filter(Conjunto.organization_id == conjunto.organization_id)
-        .scalar()
-        or 0
+        .order_by(Conjunto.id)
+        .all()
     )
-    maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
+    total = len(filas)
+    lista = []
+    for fila in filas:
+        suscripcion = getattr(fila, "suscripcion", None)
+        lista.append(
+            {
+                "nombre": fila.name,
+                "codigo": fila.code,
+                "actual": fila.id == conjunto.id,
+                "estado": estado_efectivo(suscripcion),
+                "token": suscripcion.checkout_token if suscripcion is not None else "",
+            }
+        )
     return {
         "organizacion": conjunto.organization,
         "conjuntos": total,
         "max_conjuntos": maximo,
         "puede_agregar": total < maximo,
+        "disponibles": max(0, maximo - total),
+        "lista": lista,
     }
 
 
-def crear_suscripcion_organizacion(
+def _validar_nombre_codigo_conjunto(
+    db: Session,
+    *,
+    organization_id: int | None,
+    conjunto: str,
+    codigo: str,
+    codigos_vistos: set[str],
+    nombres_vistos: set[str],
+    pais_normalizado: str,
+) -> tuple[str, str]:
+    nombre = _texto_obligatorio(
+        conjunto,
+        minimo=2,
+        maximo=MAX_LARGO_NOMBRE,
+        clave="suscripcion.error.conjunto_invalido",
+    )
+    try:
+        codigo_normalizado = validar_codigo(codigo)
+    except ValueError as exc:
+        raise SuscripcionInvalida("suscripcion.error.codigo_invalido") from exc
+    if codigo_normalizado in codigos_vistos:
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    if nombre.lower() in nombres_vistos:
+        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
+    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    if organization_id is not None and (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.organization_id == organization_id,
+            func.lower(Conjunto.name) == nombre.lower(),
+        )
+        .first()
+    ):
+        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
+    codigos_vistos.add(codigo_normalizado)
+    nombres_vistos.add(nombre.lower())
+    return nombre, codigo_normalizado
+
+
+def crear_suscripciones_organizacion(
     db: Session,
     *,
     admin: User,
-    conjunto: str,
-    codigo: str,
+    conjuntos: list[tuple[str, str]],
     pais: str,
-) -> Suscripcion:
-    """Crea un Conjunto adicional bajo la organización del admin actual.
+) -> list[Suscripcion]:
+    """Crea uno o varios Conjuntos adicionales bajo la organización del admin.
 
-    La nueva cuenta de administración reutiliza usuario, correo, nombres y
-    clave del admin que compra, pero es una fila propia con su propio 2FA y su
-    propia suscripción pendiente. El tope de conjuntos de la organización se
-    valida con bloqueo de su fila para impedir que dos compras simultáneas lo
-    superen.
+    Cada Conjunto nace pendiente con una cuenta de administración propia que
+    reutiliza usuario, correo, nombres y clave del admin que compra. El tope de
+    la organización se valida con bloqueo de su fila para impedir que compras
+    simultáneas lo superen.
     """
     if admin.role != ROLE_ADMIN or admin.conjunto_id is None:
         raise SuscripcionInvalida("suscripcion.error.solo_admin_organizacion")
+    if not conjuntos:
+        raise SuscripcionInvalida("suscripcion.error.conjuntos_incompletos")
     actual = db.get(Conjunto, admin.conjunto_id)
     if actual is None:
         raise SuscripcionInvalida("suscripcion.error.conjunto_no_encontrado")
@@ -455,87 +493,84 @@ def crear_suscripcion_organizacion(
         .scalar()
         or 0
     )
-    if total >= maximo:
+    if total + len(conjuntos) > maximo:
         raise SuscripcionInvalida(
             "suscripcion.error.max_conjuntos_organizacion", limite=maximo
         )
-    nombre = _texto_obligatorio(
-        conjunto,
-        minimo=2,
-        maximo=MAX_LARGO_NOMBRE,
-        clave="suscripcion.error.conjunto_invalido",
-    )
-    try:
-        codigo_normalizado = validar_codigo(codigo)
-    except ValueError as exc:
-        raise SuscripcionInvalida("suscripcion.error.codigo_invalido") from exc
     try:
         pais_normalizado = validar_codigo_pais(pais)
     except PaisInvalido as exc:
         raise SuscripcionInvalida("suscripcion.error.pais_invalido") from exc
-    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
-        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
-    if (
-        db.query(Conjunto)
-        .filter(
-            Conjunto.organization_id == actual.organization_id,
-            func.lower(Conjunto.name) == nombre.lower(),
-        )
-        .first()
-    ):
-        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
     try:
         correo = normalizar_email(admin.email)
     except ContactoInvalido as exc:
         raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
     if not correo:
         raise SuscripcionInvalida("suscripcion.error.email_invalido")
-    nuevo_conjunto = Conjunto(
-        organization_id=actual.organization_id,
-        name=nombre,
-        code=codigo_normalizado,
-        pais=pais_normalizado,
-        active=False,
-    )
-    db.add(nuevo_conjunto)
-    db.flush()
-    nuevo_admin = User(
-        username=admin.username,
-        password_hash=admin.password_hash,
-        nombres=admin.nombres,
-        apellidos=admin.apellidos,
-        role=ROLE_ADMIN,
-        conjunto_id=nuevo_conjunto.id,
-        email=admin.email,
-        active=False,
-    )
-    db.add(nuevo_admin)
-    db.flush()
-    suscripcion = Suscripcion(
-        conjunto_id=nuevo_conjunto.id,
-        admin_id=nuevo_admin.id,
-        estado=ESTADO_PENDIENTE,
-        proveedor=PROVEEDOR_MERCADOPAGO,
-        precio_cop=cfg.precio_cop,
-        moneda="COP",
-        payer_email=correo,
-        checkout_token=secrets.token_urlsafe(32),
-    )
-    db.add(suscripcion)
+    codigos_vistos: set[str] = set()
+    nombres_vistos: set[str] = set()
+    validados = [
+        _validar_nombre_codigo_conjunto(
+            db,
+            organization_id=actual.organization_id,
+            conjunto=nombre,
+            codigo=codigo,
+            codigos_vistos=codigos_vistos,
+            nombres_vistos=nombres_vistos,
+            pais_normalizado=pais_normalizado,
+        )
+        for nombre, codigo in conjuntos
+    ]
+    creadas: list[Suscripcion] = []
+    for nombre, codigo_normalizado in validados:
+        nuevo_conjunto = Conjunto(
+            organization_id=actual.organization_id,
+            name=nombre,
+            code=codigo_normalizado,
+            pais=pais_normalizado,
+            active=False,
+        )
+        db.add(nuevo_conjunto)
+        db.flush()
+        nuevo_admin = User(
+            username=admin.username,
+            password_hash=admin.password_hash,
+            nombres=admin.nombres,
+            apellidos=admin.apellidos,
+            role=ROLE_ADMIN,
+            conjunto_id=nuevo_conjunto.id,
+            email=admin.email,
+            active=False,
+        )
+        db.add(nuevo_admin)
+        db.flush()
+        suscripcion = Suscripcion(
+            conjunto_id=nuevo_conjunto.id,
+            admin_id=nuevo_admin.id,
+            estado=ESTADO_PENDIENTE,
+            proveedor=PROVEEDOR_MERCADOPAGO,
+            precio_cop=cfg.precio_cop,
+            moneda="COP",
+            payer_email=correo,
+            checkout_token=secrets.token_urlsafe(32),
+        )
+        db.add(suscripcion)
+        creadas.append(suscripcion)
     try:
         db.commit()
-        db.refresh(suscripcion)
+        for suscripcion in creadas:
+            db.refresh(suscripcion)
     except IntegrityError as exc:
         db.rollback()
         raise SuscripcionInvalida("suscripcion.error.datos_duplicados") from exc
     log.info(
-        "suscripcion_organizacion_creada suscripcion=%s conjunto=%s org=%s admin=%s",
-        suscripcion.id,
-        nuevo_conjunto.code,
+        "suscripciones_organizacion_creadas cantidad=%s org=%s admin=%s codigos=%s",
+        len(creadas),
         actual.organization_id,
         admin.username,
+        ",".join(codigo for _, codigo in validados),
     )
-    return suscripcion
+    return creadas
 
 
 def _texto_obligatorio(valor: str | None, *, minimo: int, maximo: int, clave: str) -> str:
@@ -554,13 +589,11 @@ def _validar_password(password: str) -> str:
     return valor
 
 
-def crear_suscripcion_pendiente(
+def crear_suscripciones_pendientes(
     db: Session,
     *,
     organizacion: str | None,
-    org_existente: Organization | None = None,
-    conjunto: str,
-    codigo: str,
+    conjuntos: list[tuple[str, str]],
     pais: str,
     nombres: str,
     apellidos: str,
@@ -568,57 +601,31 @@ def crear_suscripcion_pendiente(
     email: str,
     password: str,
     commit: bool = True,
-) -> Suscripcion:
-    """Crea Organización (si falta), Conjunto, admin y suscripción pendientes.
+) -> list[Suscripcion]:
+    """Crea Organización (si falta), uno o varios Conjuntos, sus admins y suscripciones.
 
-    El Conjunto y el admin nacen inactivos. La activación ocurre únicamente al
+    Los Conjuntos y admins nacen inactivos. La activación ocurre únicamente al
     aprobarse el primer pago o por activación manual de plataforma.
     """
     from app.auth import hash_password  # import diferido: auth importa este módulo
 
-    cfg = obtener_config(db, crear=True, commit=commit)
-
-    nombre_org = None
-    if org_existente is None:
-        nombre_org = _texto_obligatorio(
-            organizacion, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.org_invalida"
-        )
-        repetida = (
-            db.query(Organization)
-            .filter(func.lower(Organization.name) == nombre_org.lower())
-            .first()
-        )
-        if repetida is not None:
-            raise SuscripcionInvalida("suscripcion.error.org_existente")
-        org = None
-    else:
-        org = org_existente
-
-    nombre_conjunto = _texto_obligatorio(
-        conjunto, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.conjunto_invalido"
+    if not conjuntos:
+        raise SuscripcionInvalida("suscripcion.error.conjuntos_incompletos")
+    cfg = obtener_config(db, crear=True, commit=False)
+    nombre_org = _texto_obligatorio(
+        organizacion, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="suscripcion.error.org_invalida"
     )
-    try:
-        codigo_normalizado = validar_codigo(codigo)
-    except ValueError as exc:
-        raise SuscripcionInvalida("suscripcion.error.codigo_invalido") from exc
+    repetida = (
+        db.query(Organization)
+        .filter(func.lower(Organization.name) == nombre_org.lower())
+        .first()
+    )
+    if repetida is not None:
+        raise SuscripcionInvalida("suscripcion.error.org_existente")
     try:
         pais_normalizado = validar_codigo_pais(pais)
     except PaisInvalido as exc:
         raise SuscripcionInvalida("suscripcion.error.pais_invalido") from exc
-
-    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
-        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
-    if (
-        org is not None
-        and db.query(Conjunto)
-        .filter(
-            Conjunto.organization_id == org.id,
-            func.lower(Conjunto.name) == nombre_conjunto.lower(),
-        )
-        .first()
-    ):
-        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
-
     nombre_admin = _texto_obligatorio(
         nombres, minimo=2, maximo=MAX_LARGO_NOMBRE, clave="error.usuario.nombres_obligatorios"
     )
@@ -636,60 +643,76 @@ def crear_suscripcion_pendiente(
     if not correo:
         raise SuscripcionInvalida("error.email_invalido")
     clave = _validar_password(password)
-
-    if org is None:
-        org = Organization(name=nombre_org)
-        db.add(org)
+    org = Organization(name=nombre_org)
+    db.add(org)
+    db.flush()
+    codigos_vistos: set[str] = set()
+    nombres_vistos: set[str] = set()
+    validados = [
+        _validar_nombre_codigo_conjunto(
+            db,
+            organization_id=org.id,
+            conjunto=nombre,
+            codigo=codigo,
+            codigos_vistos=codigos_vistos,
+            nombres_vistos=nombres_vistos,
+            pais_normalizado=pais_normalizado,
+        )
+        for nombre, codigo in conjuntos
+    ]
+    password_hash = hash_password(clave)
+    creadas: list[Suscripcion] = []
+    for nombre, codigo_normalizado in validados:
+        nuevo_conjunto = Conjunto(
+            organization_id=org.id,
+            name=nombre,
+            code=codigo_normalizado,
+            pais=pais_normalizado,
+            active=False,
+        )
+        db.add(nuevo_conjunto)
         db.flush()
-
-    nuevo_conjunto = Conjunto(
-        organization_id=org.id,
-        name=nombre_conjunto,
-        code=codigo_normalizado,
-        pais=pais_normalizado,
-        active=False,
-    )
-    db.add(nuevo_conjunto)
-    db.flush()
-    admin = User(
-        username=usuario,
-        password_hash=hash_password(clave),
-        nombres=nombre_admin,
-        apellidos=apellido_admin,
-        role="admin",
-        conjunto_id=nuevo_conjunto.id,
-        email=correo,
-        active=False,
-    )
-    db.add(admin)
-    db.flush()
-    suscripcion = Suscripcion(
-        conjunto_id=nuevo_conjunto.id,
-        admin_id=admin.id,
-        estado=ESTADO_PENDIENTE,
-        proveedor=PROVEEDOR_MERCADOPAGO,
-        precio_cop=cfg.precio_cop,
-        moneda="COP",
-        payer_email=correo,
-        checkout_token=secrets.token_urlsafe(32),
-    )
-    db.add(suscripcion)
+        admin = User(
+            username=usuario,
+            password_hash=password_hash,
+            nombres=nombre_admin,
+            apellidos=apellido_admin,
+            role="admin",
+            conjunto_id=nuevo_conjunto.id,
+            email=correo,
+            active=False,
+        )
+        db.add(admin)
+        db.flush()
+        suscripcion = Suscripcion(
+            conjunto_id=nuevo_conjunto.id,
+            admin_id=admin.id,
+            estado=ESTADO_PENDIENTE,
+            proveedor=PROVEEDOR_MERCADOPAGO,
+            precio_cop=cfg.precio_cop,
+            moneda="COP",
+            payer_email=correo,
+            checkout_token=secrets.token_urlsafe(32),
+        )
+        db.add(suscripcion)
+        creadas.append(suscripcion)
     try:
         if commit:
             db.commit()
-            db.refresh(suscripcion)
+            for suscripcion in creadas:
+                db.refresh(suscripcion)
         else:
             db.flush()
     except IntegrityError as exc:
         db.rollback()
         raise SuscripcionInvalida("suscripcion.error.datos_duplicados") from exc
     log.info(
-        "suscripcion_pendiente_creada suscripcion=%s conjunto=%s org=%s",
-        suscripcion.id,
-        nuevo_conjunto.code,
+        "suscripciones_pendientes_creadas cantidad=%s org=%s codigos=%s",
+        len(creadas),
         org.id,
+        ",".join(codigo for _, codigo in validados),
     )
-    return suscripcion
+    return creadas
 
 
 def _suscripcion_por_referencia(db: Session, referencia) -> Suscripcion | None:
@@ -1514,11 +1537,11 @@ def verificar_cupo_usuarios(
 
 
 def enlace_correo_contacto(email: str | None) -> str:
-    """mailto seguro a partir del correo de ventas configurado."""
+    """mailto seguro a partir del correo de soporte configurado."""
     try:
-        destino = normalizar_email(email) or EMAIL_VENTAS_DEFECTO
+        destino = normalizar_email(email) or EMAIL_SOPORTE_DEFECTO
     except ContactoInvalido:
-        destino = EMAIL_VENTAS_DEFECTO
+        destino = EMAIL_SOPORTE_DEFECTO
     return f"mailto:{quote(destino, safe='@.+-_')}"
 
 
@@ -1527,11 +1550,10 @@ def enlace_correo_manual(
     suscripcion: Suscripcion,
     *,
     idioma: str | None = None,
-    soporte: bool = False,
 ) -> str:
     """mailto con la referencia de la suscripción, listo para abrir desde la UI."""
     cfg = config_lectura(db)
-    destino = cfg.email_soporte if soporte else cfg.email_ventas
+    destino = cfg.email_soporte
     asunto = i18n.traducir(
         idioma, "suscripcion.correo.asunto", referencia=suscripcion.id
     )

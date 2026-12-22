@@ -63,10 +63,11 @@ O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hos
 graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal por
 condomínio: preço inicial de **50.000 COP/mês**, até 10.000 contas por condomínio, 5 dias
 de carência e pagamento com Mercado Pago Assinaturas em COP. O **plano Organização**
-permite que uma organização com mais de um condomínio compre condomínios adicionais em
-`/suscripcion`, até 10 por padrão (configurável em `/plataforma`). Se o Mercado Pago
-falhar ou não estiver configurado, a compra é tratada por e-mail em `admin@vie-app.co` ou
-`soporte@vie-app.co`, e a superadministração a ativa em `/plataforma`. Condomínios
+permite que uma organização com mais de um condomínio compre vários condomínios em
+`/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por padrão
+(configurável em `/plataforma`). Se o Mercado Pago
+falhar ou não estiver configurado, a compra é tratada por e-mail em `soporte@vie-app.co`,
+e a superadministração a ativa em `/plataforma`. Condomínios
 vencidos preservam os dados por 6 meses; condomínios existentes sem assinatura registrada
 ficam isentos.
 
@@ -646,7 +647,7 @@ link uma única vez para copiá-lo ou abri-lo no WhatsApp ou no e-mail.
 
 A administração do condomínio cria o resto das contas em **Contas** com o mesmo
 fluxo de convite: morador, vigilante, piscina ou admin. O convidado abre o link, define
-sua senha (8 a 72 bytes), fica ativo e entra pelo login normal com o código do
+sua senha (8 a 72 caracteres; acentos e emojis contam como vários), fica ativo e entra pelo login normal com o código do
 condomínio. O link vale **72 horas** e é de uso único; **Reenviar convite** ou **Novo
 convite** gera um novo e invalida o anterior. Desativar a conta revoga o link
 pendente. Enquanto a conta estiver pendente não se pode usar «Senha» nem ativá-la.
@@ -704,11 +705,11 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Chave anterior apenas durante uma rotação de `VIE_PII_KEY`; remova ao terminar | vazio |
 | `VIE_COOKIE_SECURE` | `1` para cookies só por HTTPS (produção) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas e pacotes terminais | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar dados operacionais de um condomínio com assinatura vencida ou cancelada | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Preço inicial do plano mensal por condomínio (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite inicial de contas por condomínio | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite inicial de condomínios por organização para o plano Organização (2 a 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Dias de carência após o fim do período | `5` |
-| `VIE_VENTAS_EMAIL` | E-mail visível para pagamento manual e fallback do Mercado Pago | `admin@vie-app.co` |
 | `VIE_SOPORTE_EMAIL` | E-mail visível de suporte no fallback manual e nos termos | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Assinaturas (`TEST-` ou `APP_USR-`); só em `.env` ou Railway | vazio |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta de Webhooks; valida `x-signature` | vazio |

@@ -58,16 +58,16 @@ O guia operacional de URL pública, SMTP, Twilio, modelos, custos e diagnóstico
 
 A landing pública está em `/` e leva ao login atual (`/login`) e à venda (`/suscribirse`). Explica que o código do VIE é livre (MIT), que qualquer pessoa pode copiar, fazer fork, adaptar e auto-hospedar de graça, e que a assinatura do serviço hospedado financia a manutenção e o desenvolvimento contínuo. `/suscripcion` é a gestão do administrador do condomínio e `/condiciones` publica os termos do serviço.
 
-Cada **condomínio** tem sua própria assinatura mensal e sua própria conta de administração. O **plano Organização** permite que uma organização com mais de um condomínio compre condomínios adicionais em `/suscripcion` até o limite configurável (10 por padrão). O preço inicial é de 50.000 COP/mês por condomínio e cada condomínio admite até 10.000 contas. Condomínios vencidos preservam os dados por 6 meses; os existentes sem assinatura registrada e os criados diretamente pela plataforma ficam isentos.
+Cada **condomínio** tem sua própria assinatura mensal e sua própria conta de administração. O **plano Organização** permite que uma organização com mais de um condomínio compre condomínios adicionais em `/suscripcion` até o limite configurável (10 por padrão). O preço inicial é de 50.000 COP/mês por condomínio e cada condomínio admite até 10.000 contas. Condomínios vencidos preservam os dados por 6 meses e depois são purgados automaticamente se não forem renovados; os existentes sem assinatura registrada e os criados diretamente pela plataforma ficam isentos.
 
 Em **`/plataforma → Assinaturas`**, a superadministração:
 
-- configura o preço mensal em COP, o limite de contas, o máximo de condomínios por organização, os dias de carência e os e-mails de vendas e suporte;
+- configura o preço mensal em COP, o limite de contas, o máximo de condomínios por organização, os dias de carência e o e-mail de suporte;
 - revisa as solicitações de pagamento manual criadas quando o Mercado Pago falha ou o comprador escolhe transferência;
 - ativa um mês de serviço para uma solicitação ou assinatura, o que registra o pagamento manual e ativa o condomínio e seu admin se estavam pendentes;
 - descarta solicitações manuais sem tocar no acesso e consulta o estado e a vigência das assinaturas.
 
-O pagamento automático usa Mercado Pago Assinaturas em COP e um webhook assinado em `/webhooks/mercadopago`. Se o Mercado Pago não estiver configurado ou falhar, a compra mostra `admin@vie-app.co` e `soporte@vie-app.co` e fica registrada para ativação manual. As credenciais do Mercado Pago são carregadas no `.env` local ou nas variáveis da Railway; nunca são salvas no banco nem mostradas no painel. O procedimento técnico e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+O pagamento automático usa Mercado Pago Assinaturas em COP e um webhook assinado em `/webhooks/mercadopago`. Se o Mercado Pago não estiver configurado ou falhar, a compra mostra `soporte@vie-app.co` e fica registrada para ativação manual. As credenciais do Mercado Pago são carregadas no `.env` local ou nas variáveis da Railway; nunca são salvas no banco nem mostradas no painel. O procedimento técnico e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Contas da equipe
 

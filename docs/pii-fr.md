@@ -198,8 +198,11 @@ existant non réversible, **Exception** documentée ci-dessous.
 Les règles de [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md)
 restent applicables : photos de colis 30 jours après remise, visites et colis terminaux
 12 mois, photos justificatives d’identité 12 mois, et `edit_logs`/comptages comme preuve
-d’audit. Le chiffrement ne modifie ni les délais ni la suppression ; supprimer une ligne
-supprime ses jetons et ses hash.
+d’audit pendant l’exploitation de l’immeuble. Pour un immeuble dont l’abonnement est
+expiré ou annulé, les données opérationnelles et les PII (y compris les `edit_logs`)
+sont purgées automatiquement 6 mois calendaires après la fin effective de l’accès ; les
+comptages et l’usage/audit de l’assistant sont conservés. Le chiffrement ne modifie ni les délais ni la suppression ;
+supprimer une ligne supprime ses jetons et ses hash.
 
 ## Adéquation SOC 2 et loi 1581
 

@@ -576,14 +576,9 @@
         <input name="max_conjuntos_organizacion" type="number" min="2" max="1000" step="1" inputmode="numeric" value="{{ suscripcion_config.max_conjuntos_organizacion }}" required>
       </label>
     </div>
-    <div class="row">
-      <label>{{ t('plataforma.suscripciones_email') }}
-        <input name="email_ventas" type="email" maxlength="320" value="{{ suscripcion_config.email_ventas|e }}" required>
-      </label>
-      <label>{{ t('plataforma.suscripciones_email_soporte') }}
-        <input name="email_soporte" type="email" maxlength="320" value="{{ suscripcion_config.email_soporte|e }}" required>
-      </label>
-    </div>
+    <label>{{ t('plataforma.suscripciones_email') }}
+      <input name="email_soporte" type="email" maxlength="320" value="{{ suscripcion_config.email_soporte|e }}" required>
+    </label>
     <p class="hint">{{ t('plataforma.suscripciones_config_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>

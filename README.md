@@ -63,9 +63,10 @@ El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoaloja
 La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual por conjunto:
 precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de gracia y
 pago con Mercado Pago Suscripciones en COP. El **plan Organización** permite a una
-organización con más de un conjunto comprar conjuntos adicionales desde `/suscripcion`,
-hasta 10 por defecto (configurable en `/plataforma`). Si Mercado Pago falla o no está
-configurado, la compra se gestiona por correo a `admin@vie-app.co` o `soporte@vie-app.co`
+organización con más de un conjunto comprar varios conjuntos desde `/suscribirse` o
+agregar conjuntos adicionales desde `/suscripcion`, hasta 10 por defecto (configurable
+en `/plataforma`). Si Mercado Pago falla o no está
+configurado, la compra se gestiona por correo a `soporte@vie-app.co`
 y superadministración la activa desde `/plataforma`. Los conjuntos vencidos conservan sus
 datos por 6 meses; los existentes sin suscripción registrada quedan exentos.
 
@@ -646,7 +647,7 @@ enlace una sola vez para copiarlo o abrirlo en WhatsApp o correo.
 
 Administración del conjunto crea al resto de las cuentas desde **Cuentas** con el mismo
 flujo de invitación: residente, guarda, piscina o admin. El invitado abre el enlace, define
-su clave (8 a 72 bytes), queda activo y entra por el login normal con el código del
+su clave (8 a 72 caracteres; los acentos y emojis cuentan como varios), queda activo y entra por el login normal con el código del
 conjunto. El enlace vale **72 horas** y un solo uso; **Reenviar invitación** o **Nueva
 invitación** genera uno nuevo e invalida el anterior. Desactivar la cuenta revoca el enlace
 pendiente. Mientras la cuenta esté pendiente no se puede usar «Clave» ni activarla.
@@ -704,11 +705,11 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clave anterior solo durante una rotación de `VIE_PII_KEY`; se retira al terminar | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar datos operativos de un conjunto con suscripción vencida o cancelada | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial del plan mensual por conjunto (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización del plan Organización (2 a 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo | `5` |
-| `VIE_VENTAS_EMAIL` | Correo visible para pago manual y fallback de Mercado Pago | `admin@vie-app.co` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Suscripciones (`TEST-` o `APP_USR-`); solo en `.env` o Railway | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta de Webhooks; valida `x-signature` | vacío |

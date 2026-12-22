@@ -63,7 +63,6 @@ for _variable in (
     "VIE_SUSCRIPCION_LIMITE_USUARIOS",
     "VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION",
     "VIE_SUSCRIPCION_DIAS_GRACIA",
-    "VIE_VENTAS_EMAIL",
     "VIE_SOPORTE_EMAIL",
 ):
     os.environ[_variable] = ""

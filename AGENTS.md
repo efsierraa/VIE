@@ -403,6 +403,16 @@ La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servid
 desde `/static` y se enlaza con `estatico()`.
 
 
+## Retención automática de suscripciones vencidas
+
+Cuando una suscripción de Conjunto queda vencida o cancelada y han pasado 6 meses
+calendario desde el fin efectivo del acceso, la app purga automáticamente los datos
+operativos y PII del Conjunto: visitas, paquetes, piscina, cuentas, invitaciones,
+ediciones, fotos documentales y configuración del asistente. Conserva la Organización,
+el Conjunto, la Suscripción, los pagos, las solicitudes manuales, el feedback con sus
+adjuntos y el uso/auditoría del asistente. La purga corre al arrancar y a diario
+(`VIE_RETENCION_VENCIDA_MESES`, 6 por defecto); no requiere intervención manual.
+
 ## Bitácora de experimentos
 
 Todo intento de datos, modelo o decodificador se registra en

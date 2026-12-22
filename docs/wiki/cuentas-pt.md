@@ -20,7 +20,7 @@ Em `/admin/cuentas` (administração do condomínio) ou `/plataforma` (primeiro 
 1. A conta é criada **inativa** com nomes, sobrenomes, usuário, papel e pelo menos um contato: e-mail ou celular móvel com WhatsApp.
 2. O aplicativo tenta enviar o convite por **e-mail** e, se faltar, estiver desligado ou falhar, por **WhatsApp**. Nunca envia ambos se o primeiro tiver sucesso.
 3. Se não houver canal configurado ou se ele falhar, a conta não é revertida: o link do convite é mostrado uma única vez com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**.
-4. O convidado abre `/invitacion/<token>`, define sua senha (8 a 72 bytes), fica ativo e entra por `/login` com o código do condomínio.
+4. O convidado abre `/invitacion/<token>`, define sua senha (8 a 72 caracteres; acentos e emojis contam como vários), fica ativo e entra por `/login` com o código do condomínio.
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 ## Senha e 2FA
 
-- A senha deve ter entre 8 e 72 bytes. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
+- A senha deve ter entre 8 e 72 caracteres; acentos e emojis contam como vários. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
 - Quando a conta já está ativa, a administração pode atribuir uma senha em **Contas**.
 - **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
 - Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).

@@ -159,7 +159,6 @@ class ConfigSuscripcionIn(BaseModel):
     limite_usuarios: int
     max_conjuntos_organizacion: int
     dias_gracia: int
-    email_ventas: str
     email_soporte: str
 
 
@@ -176,7 +175,6 @@ def actualizar_config_suscripcion(
             limite_usuarios=data.limite_usuarios,
             max_conjuntos_organizacion=data.max_conjuntos_organizacion,
             dias_gracia=data.dias_gracia,
-            email_ventas=data.email_ventas,
             email_soporte=data.email_soporte,
             actor=admin.username,
         )
@@ -189,7 +187,6 @@ def actualizar_config_suscripcion(
             "limite_usuarios": reg.limite_usuarios,
             "max_conjuntos_organizacion": reg.max_conjuntos_organizacion,
             "dias_gracia": reg.dias_gracia,
-            "email_ventas": reg.email_ventas,
             "email_soporte": reg.email_soporte,
         },
     }

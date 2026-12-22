@@ -200,8 +200,12 @@ reversible existente, **Excepción** documentada abajo.
 Se mantiene lo documentado en [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md):
 fotos de paquetes 30 días después de la entrega, visitas y paquetes terminales 12
 meses, fotos de soporte de documento 12 meses, y `edit_logs`/conteos como evidencia
-de auditoría. El cifrado no cambia los plazos ni el borrado; al borrar una fila se
-borran sus tokens y hashes.
+de auditoría mientras el Conjunto opera. En un Conjunto con suscripción vencida o
+cancelada, sus datos operativos y PII (incluidos los `edit_logs`) se purgan
+automáticamente a los 6 meses calendario del fin efectivo del acceso; los conteos y el
+uso/auditoría del asistente se conservan.
+El cifrado no cambia los plazos ni el borrado; al borrar una fila se borran sus tokens
+y hashes.
 
 ## Encaje con SOC 2 y Ley 1581
 

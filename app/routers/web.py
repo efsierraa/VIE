@@ -1207,6 +1207,7 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
 
 AVISOS_SUSCRIPCION = {
     "cancelada": "suscripcion.aviso.renovacion_cancelada",
+    "conjuntos_agregados": "suscripcion.aviso.conjuntos_agregados",
     "exenta": "suscripcion.aviso.exenta",
     "manual_solicitada": "suscripcion.aviso.manual_solicitada",
     "pago_activo": "suscripcion.aviso.pago_activo",
@@ -1352,9 +1353,6 @@ def _render_suscribirse(
             "formulario": formulario,
             "error": error,
             "enlace_manual": suscripciones.enlace_correo_contacto(
-                config.email_ventas
-            ),
-            "enlace_soporte": suscripciones.enlace_correo_contacto(
                 config.email_soporte
             ),
         },
@@ -1371,7 +1369,15 @@ def suscribirse_page(request: Request, db: Session = Depends(get_db)):
     return _render_suscribirse(
         request,
         db,
-        {"pais": PAIS_DEFECTO, "organizacion": "", "conjunto": "", "codigo": ""},
+        {
+            "pais": PAIS_DEFECTO,
+            "organizacion": "",
+            "conjunto": "",
+            "codigo": "",
+            "plan": "conjunto",
+            "cantidad": 1,
+            "extras": [],
+        },
     )
 
 
@@ -1387,10 +1393,19 @@ def suscribirse_post(
     username: str = Form(""),
     email: str = Form(""),
     password: str = Form(""),
+    plan: str = Form("conjunto"),
+    cantidad: int = Form(1),
+    conjunto_extra: list[str] = Form([]),
+    codigo_extra: list[str] = Form([]),
     accion: str = Form("mercadopago"),
     db: Session = Depends(get_db),
 ):
     _preparar_post_suscripcion(request, db, "suscribirse")
+    plan_normalizado = (plan or "conjunto").strip().lower()
+    extras = [
+        {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}
+        for i, nombre in enumerate(conjunto_extra)
+    ]
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1400,6 +1415,9 @@ def suscribirse_post(
         "apellidos": apellidos,
         "username": username.strip(),
         "email": email,
+        "plan": plan_normalizado,
+        "cantidad": cantidad,
+        "extras": extras,
     }
     accion_normalizada = (accion or "").strip().lower()
     if accion_normalizada not in ("mercadopago", "manual"):
@@ -1410,12 +1428,47 @@ def suscribirse_post(
             i18n.t("suscripcion.error.accion_invalida"),
             status_code=400,
         )
+    if plan_normalizado not in ("conjunto", "organizacion"):
+        return _render_suscribirse(
+            request,
+            db,
+            formulario,
+            i18n.t("suscripcion.error.plan_invalido"),
+            status_code=400,
+        )
+    config = suscripciones.config_lectura(db)
+    if plan_normalizado == "organizacion":
+        maximo = int(config.max_conjuntos_organizacion)
+        if cantidad < 2 or cantidad > maximo:
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.t("suscripcion.error.cantidad_invalida", maximo=maximo),
+                status_code=400,
+            )
+        if (
+            len(conjunto_extra) != cantidad - 1
+            or len(codigo_extra) != cantidad - 1
+            or any(not nombre.strip() or not codigo_extra[i].strip() for i, nombre in enumerate(conjunto_extra))
+        ):
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.t("suscripcion.error.conjuntos_incompletos"),
+                status_code=400,
+            )
+        pares = [(conjunto, codigo)] + [
+            (conjunto_extra[i], codigo_extra[i]) for i in range(cantidad - 1)
+        ]
+    else:
+        pares = [(conjunto, codigo)]
     try:
-        suscripcion = suscripciones.crear_suscripcion_pendiente(
+        creadas = suscripciones.crear_suscripciones_pendientes(
             db,
             organizacion=organizacion,
-            conjunto=conjunto,
-            codigo=codigo,
+            conjuntos=pares,
             pais=pais,
             nombres=nombres,
             apellidos=apellidos,
@@ -1436,11 +1489,13 @@ def suscribirse_post(
         db.rollback()
         log.exception("suscripcion_post_error")
         raise
+    suscripcion = creadas[0]
     token_estado = suscripcion.checkout_token
     id_estado = suscripcion.id
     if accion_normalizada == "manual":
         try:
-            suscripciones.solicitar_pago_manual(db, suscripcion)
+            for creada in creadas:
+                suscripciones.solicitar_pago_manual(db, creada)
         except Exception:
             db.rollback()
             log.exception("suscripcion_solicitud_manual_error id=%s", id_estado)
@@ -1541,7 +1596,6 @@ def _render_estado_suscripcion(
             "periodo_fin",
             "gracia_hasta",
             "precio_cop",
-            "email_ventas",
             "email_soporte",
         )
     }
@@ -1569,11 +1623,7 @@ def _render_estado_suscripcion(
             "enlace_manual": suscripciones.enlace_correo_manual(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
-            "email_ventas": resumen["email_ventas"],
             "email_soporte": resumen["email_soporte"],
-            "enlace_soporte": suscripciones.enlace_correo_manual(
-                db, suscripcion, idioma=i18n.idioma_contexto(), soporte=True
-            ),
             "referencia_manual": f"VIE-{suscripcion.id}",
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
@@ -1713,13 +1763,6 @@ def _contexto_pagina_suscripcion(
     enlace_manual = (
         suscripciones.enlace_correo_manual(db, suscripcion, idioma=i18n.idioma_contexto())
         if suscripcion is not None
-        else suscripciones.enlace_correo_contacto(config.email_ventas)
-    )
-    enlace_soporte = (
-        suscripciones.enlace_correo_manual(
-            db, suscripcion, idioma=i18n.idioma_contexto(), soporte=True
-        )
-        if suscripcion is not None
         else suscripciones.enlace_correo_contacto(config.email_soporte)
     )
     return {
@@ -1738,12 +1781,10 @@ def _contexto_pagina_suscripcion(
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
         "estados_validos": suscripciones.ESTADOS_VISIBLES,
         "enlace_manual": enlace_manual,
-        "enlace_soporte": enlace_soporte,
-        "email_ventas": resumen["email_ventas"],
         "email_soporte": resumen["email_soporte"],
         "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
         "formulario_org": formulario_org
-        or {"conjunto": "", "codigo": "", "pais": PAIS_DEFECTO},
+        or {"conjunto": "", "codigo": "", "pais": PAIS_DEFECTO, "cantidad": 1, "extras": []},
     }
 
 
@@ -1835,20 +1876,29 @@ def suscripcion_cancelar(
 @router.post("/suscripcion/organizacion/conjuntos")
 def suscripcion_organizacion_conjuntos(
     request: Request,
-    conjunto: str = Form(""),
-    codigo: str = Form(""),
+    cantidad: int = Form(1),
+    conjunto: list[str] = Form([]),
+    codigo: list[str] = Form([]),
     pais: str = Form(PAIS_DEFECTO),
     accion: str = Form("mercadopago"),
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
-    """Compra un Conjunto adicional para la organización del admin actual."""
+    """Compra uno o varios Conjuntos adicionales para la organización del admin."""
     _preparar_post_suscripcion(request, db, "suscripcion-organizacion")
+    nombres = list(conjunto)
+    codigos = [valor.strip().lower() for valor in codigo]
     formulario = {
-        "conjunto": conjunto,
-        "codigo": codigo.strip().lower(),
+        "conjunto": nombres[0] if nombres else "",
+        "codigo": codigos[0] if codigos else "",
         "pais": pais,
+        "cantidad": cantidad,
+        "extras": [
+            {"conjunto": nombre, "codigo": codigo_extra}
+            for nombre, codigo_extra in zip(nombres[1:], codigos[1:])
+        ],
     }
+    nombre_admin = user.username
     accion_normalizada = (accion or "").strip().lower()
     if accion_normalizada not in ("mercadopago", "manual"):
         return templates.TemplateResponse(
@@ -1862,19 +1912,35 @@ def suscripcion_organizacion_conjuntos(
             ),
             status_code=400,
         )
+    if (
+        cantidad < 1
+        or len(nombres) != cantidad
+        or len(codigos) != cantidad
+        or any(not nombre.strip() or not codigo_extra.strip() for nombre, codigo_extra in zip(nombres, codigos))
+    ):
+        return templates.TemplateResponse(
+            request,
+            "suscripcion.html",
+            _contexto_pagina_suscripcion(
+                db,
+                user,
+                error_texto=i18n.t("suscripcion.error.conjuntos_incompletos"),
+                formulario_org=formulario,
+            ),
+            status_code=400,
+        )
     try:
-        suscripcion = suscripciones.crear_suscripcion_organizacion(
+        creadas = suscripciones.crear_suscripciones_organizacion(
             db,
             admin=user,
-            conjunto=conjunto,
-            codigo=codigo,
+            conjuntos=list(zip(nombres, codigos)),
             pais=pais,
         )
     except suscripciones.SuscripcionInvalida as exc:
         db.rollback()
         log.info(
             "suscripcion_organizacion_rechazada admin=%s clave=%s parametros=%s",
-            user.username,
+            nombre_admin,
             exc.clave,
             exc.parametros,
         )
@@ -1891,8 +1957,25 @@ def suscripcion_organizacion_conjuntos(
         )
     except Exception:
         db.rollback()
-        log.exception("suscripcion_organizacion_error admin=%s", user.username)
+        log.exception("suscripcion_organizacion_error admin=%s", nombre_admin)
         raise
+    if len(creadas) > 1:
+        if accion_normalizada == "manual":
+            try:
+                for creada in creadas:
+                    suscripciones.solicitar_pago_manual(db, creada)
+            except Exception:
+                db.rollback()
+                log.exception(
+                    "suscripcion_organizacion_manual_error admin=%s", nombre_admin
+                )
+                return RedirectResponse(
+                    "/suscripcion?error=manual_fallo", status_code=303
+                )
+        return RedirectResponse(
+            "/suscripcion?aviso=conjuntos_agregados", status_code=303
+        )
+    suscripcion = creadas[0]
     token = suscripcion.checkout_token
     if accion_normalizada == "manual":
         try:

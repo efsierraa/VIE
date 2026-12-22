@@ -194,9 +194,11 @@ non-reversible hash, **Exception** documented below.
 
 The rules in [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md)
 stand: package photos 30 days after delivery, terminal visits and packages 12 months,
-document support photos 12 months, and `edit_logs`/counts as audit evidence.
-Encryption does not change retention or deletion; deleting a row deletes its tokens
-and hashes.
+document support photos 12 months, and `edit_logs`/counts as audit evidence while the
+community operates. For a community with an expired or canceled subscription, operational
+and PII data (including `edit_logs`) is purged automatically 6 calendar months after
+effective access ends; counts and assistant usage/audit are retained. Encryption does not change
+retention or deletion; deleting a row deletes its tokens and hashes.
 
 ## SOC 2 and Law 1581 fit
 

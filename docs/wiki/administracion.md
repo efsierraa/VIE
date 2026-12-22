@@ -42,7 +42,7 @@ El cambio se guarda con el mismo botón **Guardar configuración** y queda en el
 En `/admin/cuentas` creas y administras las cuentas de tu conjunto: `admin`, `guarda`, `residente` y `piscina`.
 
 - **Nueva cuenta:** se crea inactiva con al menos un contacto (correo o celular móvil con WhatsApp). La app intenta enviar la invitación por correo y, si no puede, por WhatsApp; siempre muestra el enlace manual con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**.
-- **Invitación:** dura 72 horas, sirve una sola vez y se invalida al reenviarla o generar una nueva. Mientras está pendiente no se puede asignar clave ni activar manualmente. El invitado define su clave (8 a 72 bytes) en `/invitacion/<token>` y luego entra con el código del conjunto.
+- **Invitación:** dura 72 horas, sirve una sola vez y se invalida al reenviarla o generar una nueva. Mientras está pendiente no se puede asignar clave ni activar manualmente. El invitado define su clave (8 a 72 caracteres; los acentos y emojis cuentan como varios) en `/invitacion/<token>` y luego entra con el código del conjunto.
 - **Reenviar invitación / Nueva invitación:** genera un enlace nuevo e invalida el anterior. Desactivar la cuenta revoca el enlace pendiente.
 - **Importar usuarios desde CSV:** crea cuentas activas con la columna `clave`; revisa el formato en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 - **Activar, desactivar, asignar clave y reiniciar 2FA:** se hace desde la misma lista de cuentas. El reinicio de 2FA exige un motivo y queda registrado.
@@ -91,11 +91,11 @@ La administración del conjunto entra a **`/suscripcion`** desde el menú o desd
 - cuántas cuentas usa el conjunto frente al límite;
 - el historial de pagos aprobados, con proveedor y referencia;
 - los botones para pagar o reintentar con Mercado Pago, solicitar pago manual y cancelar la renovación automática;
-- el formulario del **plan Organización** para comprar un conjunto adicional mientras no se alcance el tope.
+- el formulario del **plan Organización** para comprar uno o varios conjuntos adicionales mientras no se alcance el tope.
 
-Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan por 6 meses y se reactivan al confirmar el pago. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
+Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan por 6 meses, se purgan automáticamente si sigue vencida al cumplirse ese plazo y se reactivan al confirmar el pago antes de esa fecha. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
 
-Si Mercado Pago no está disponible o falla, se muestran los correos de ventas (`admin@vie-app.co` por defecto) y soporte (`soporte@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Si Mercado Pago no está disponible o falla, se muestra el correo de soporte (`soporte@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Soporte y perfil
 

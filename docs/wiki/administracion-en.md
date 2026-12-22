@@ -42,7 +42,7 @@ The change is saved with the same **Save configuration** button and is recorded 
 In `/admin/cuentas` you create and manage your community's accounts: `admin`, `guarda`, `residente`, and `piscina`.
 
 - **New account:** created inactive with at least one contact (email or WhatsApp-enabled mobile phone). The app tries to send the invitation by email and, if it cannot, by WhatsApp; it always shows the manual link with **Copy link**, **Open WhatsApp**, and **Open email**.
-- **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 bytes) at `/invitacion/<token>` and then signs in with the community code.
+- **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 characters; accents and emojis count as several) at `/invitacion/<token>` and then signs in with the community code.
 - **Resend invitation / New invitation:** generates a new link and invalidates the previous one. Deactivating the account revokes the pending link.
 - **Import users from CSV:** creates active accounts with the `clave` column; check the format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
 - **Activate, deactivate, assign password, and reset 2FA:** done from the same account list. Resetting 2FA requires a reason and is recorded.
@@ -91,11 +91,11 @@ Community administration opens **`/suscripcion`** from the menu or the **Subscri
 - how many accounts the community uses against the limit;
 - the history of approved payments, with provider and reference;
 - buttons to pay or retry with Mercado Pago, request manual payment, and cancel automatic renewal;
-- the **Organization plan** form to buy an additional community while the limit is not reached.
+- the **Organization plan** form to buy one or more additional communities while the limit is not reached.
 
-Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is kept for 6 months and reactivated when payment is confirmed. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
+Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is kept for 6 months, is purged automatically if still expired at the end of that period, and is reactivated when payment is confirmed before then. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
 
-If Mercado Pago is unavailable or fails, the sales email (`admin@vie-app.co` by default) and support email (`soporte@vie-app.co` by default) are shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+If Mercado Pago is unavailable or fails, the support email (`soporte@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Support and profile
 

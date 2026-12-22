@@ -3998,6 +3998,50 @@ button.foto-paquete-ampliar:hover { background: none; }
   border-color: #c5d9ee;
   background: linear-gradient(160deg, #eef5fb, #fff);
 }
+.suscripcion-plan-opcion {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.suscripcion-plan-opcion:hover {
+  border-color: #6f9f7a;
+}
+.suscripcion-plan-opcion:has(.suscripcion-plan-radio:checked),
+.suscripcion-plan-opcion.plan-seleccionado {
+  border-color: var(--verde);
+  box-shadow: 0 0 0 2px rgba(27, 94, 32, 0.16);
+}
+.suscripcion-plan-radio {
+  position: absolute;
+  top: 1.05rem;
+  right: 1.05rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--verde);
+  cursor: pointer;
+}
+.suscripcion-plan-opcion .landing-eyebrow,
+.suscripcion-plan-opcion h2 { padding-right: 1.7rem; }
+.plan-extra-fila { margin-top: 0.5rem; }
+.suscripcion-organizacion-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.suscripcion-pago-inline { margin: 0; display: inline; }
+.suscripcion-organizacion-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 10px;
+}
 .suscripcion-precio {
   display: flex;
   align-items: baseline;

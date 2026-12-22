@@ -90,17 +90,6 @@
           "suscripcion.error.gracia_invalida"
         );
         if (diasGracia === null) return;
-        const campoEmail = formSuscripciones.elements.email_ventas;
-        const email = campoEmail ? campoEmail.value.trim() : "";
-        if (
-          !campoEmail ||
-          !email ||
-          !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
-        ) {
-          if (campoEmail && typeof campoEmail.focus === "function") campoEmail.focus();
-          avisar(traducir("suscripcion.error.email_invalido"));
-          return;
-        }
         const campoEmailSoporte = formSuscripciones.elements.email_soporte;
         const emailSoporte = campoEmailSoporte ? campoEmailSoporte.value.trim() : "";
         if (
@@ -122,7 +111,6 @@
             limite_usuarios: limite,
             max_conjuntos_organizacion: maxConjuntos,
             dias_gracia: diasGracia,
-            email_ventas: email,
             email_soporte: emailSoporte
           }
         );

@@ -84,15 +84,45 @@
   <p class="hint">{{ t('suscripcion.organizacion.texto', precio=formatear_cop(config.precio_cop, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
   <p><strong>{{ t('suscripcion.organizacion.conteo', actuales=formatear_entero(org.conjuntos, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</strong></p>
   {% if org.puede_agregar %}
-  <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form">
-    <div class="row">
-      <label>{{ t('suscribirse.conjunto') }}
-        <input name="conjunto" required minlength="2" maxlength="120" value="{{ formulario_org.conjunto|default('')|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
-      </label>
-      <label>{{ t('suscribirse.codigo') }}
-        <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ formulario_org.codigo|default('')|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
-      </label>
+  <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>
+    <label>{{ t('suscripcion.organizacion.cantidad') }}
+      <select name="cantidad" data-cantidad-conjuntos>
+        {% for numero in range(1, org.disponibles + 1) %}
+        <option value="{{ numero }}"{% if (formulario_org.cantidad|default(1))|int == numero %} selected{% endif %}>{{ numero }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="hint">{{ t('suscripcion.organizacion.cantidad_ayuda', maximo=formatear_entero(org.disponibles, idioma)) }}</p>
+    <div id="organizacion-conjuntos" data-conjuntos-extra data-conjuntos-modo="total">
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" value="{{ formulario_org.conjunto|default('')|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ formulario_org.codigo|default('')|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+      {% for extra in formulario_org.extras|default([]) %}
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" value="{{ extra.conjunto|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ extra.codigo|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+      {% endfor %}
     </div>
+    <template id="organizacion-conjunto-plantilla">
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+    </template>
     <label>{{ t('suscribirse.pais') }}
       <select name="pais" required>
         {% for opcion in paises_opciones() %}
@@ -108,6 +138,25 @@
   </form>
   {% else %}
   <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  {% endif %}
+  {% if org.lista|length > 1 %}
+  <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>
+  <ul class="suscripcion-organizacion-lista">
+    {% for item in org.lista %}
+    <li>
+      <strong>{{ item.nombre }}</strong> <code>{{ item.codigo }}</code>
+      <span class="chip chip-suscripcion-{{ item.estado if item.estado in estados_validos else 'pendiente' }}">{{ t('suscripcion.estado.' ~ (item.estado if item.estado in estados_validos else 'desconocido')) }}</span>
+      {% if not item.actual and item.token %}
+      {% if item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia', 'cancelada_al_final') %}
+      <form method="post" action="/suscribirse/reintentar/{{ item.token|urlencode }}" class="suscripcion-pago-inline">
+        <button type="submit" class="small">{{ t('suscripcion.organizacion.pagar_conjunto_mp') }}</button>
+      </form>
+      {% endif %}
+      <a href="/suscripcion/estado/{{ item.token|urlencode }}">{{ t('suscripcion.organizacion.ver_estado') }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
   {% endif %}
 </section>
 {% endif %}
@@ -156,4 +205,7 @@
   <p class="hint"><a href="/condiciones">{{ t('suscripcion.condiciones') }}</a></p>
 </section>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ estatico('/static/js/suscripcion_plan.js') }}" defer></script>
 {% endblock %}

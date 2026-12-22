@@ -1992,7 +1992,10 @@ def assign_password(
     if len(data.nueva) < 8:
         raise HTTPException(400, "La clave debe tener al menos 8 caracteres")
     if len(data.nueva.encode()) > 72:
-        raise HTTPException(400, "La clave no puede superar 72 bytes")
+        raise HTTPException(
+            400,
+            "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
+        )
     user = usuario_conjunto(db, user_id, admin)
     inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
     if inv is not None and inv.used_at is None:
@@ -2212,7 +2215,10 @@ def change_my_password(
     if len(data.nueva) < 8:
         raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")
     if len(data.nueva.encode()) > 72:
-        raise HTTPException(400, "La clave no puede superar 72 bytes")
+        raise HTTPException(
+            400,
+            "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
+        )
     user.password_hash = hash_password(data.nueva)
     db.commit()
     log.info("clave_cambiada usuario=%s", user.username)

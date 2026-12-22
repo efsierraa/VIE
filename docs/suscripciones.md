@@ -33,6 +33,13 @@ guía técnica y operativa de esa suscripción.
   gracia se opera normal; al terminar, las páginas y la API operativas quedan
   bloqueadas (HTTP 402). Administración puede entrar solo a `/suscripcion` para
   pagar; los datos se conservan por 6 meses y se reactivan al confirmar el pago.
+  Si al cumplirse esos 6 meses la suscripción sigue vencida o cancelada, la
+  retención automática purga los datos operativos y PII del Conjunto (visitas,
+  paquetes, piscina, cuentas, invitaciones, ediciones, fotos documentales y
+  configuración del asistente) y conserva Organización, Conjunto, Suscripción,
+  pagos, solicitudes manuales, feedback con adjuntos y uso/auditoría del
+  asistente. Corre al arrancar y a diario; `VIE_RETENCION_VENCIDA_MESES` ajusta
+  el plazo (6 por defecto).
 - **Cancelación:** se hace desde `/suscripcion` o Mercado Pago, aplica al final
   del periodo ya pagado y no genera reembolsos automáticos.
 - **Precio:** las suscripciones existentes conservan el precio con el que se
@@ -45,7 +52,7 @@ guía técnica y operativa de esa suscripción.
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
 | `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago. |
 | `/suscripcion` | Gestión del admin: estado, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización. |
-| `POST /suscripcion/organizacion/conjuntos` | Compra un conjunto adicional para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado. |
+| `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado. |
 | `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado, vigencia y referencia manual. El token no es una credencial de acceso. |
 | `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
@@ -57,21 +64,26 @@ guía técnica y operativa de esa suscripción.
 1. La persona completa `/suscribirse` con organización, conjunto, código, país,
    nombres, apellidos, usuario, correo y clave.
 2. Se crean la organización (si es nueva), el conjunto, el admin y la suscripción
-   **pendientes**. El conjunto y el admin nacen inactivos. Para comprar un
-   conjunto adicional, la administración usa el formulario del **plan
-   Organización** en `/suscripcion`; el nuevo conjunto queda pendiente y el pago
-   se sigue en `/suscripcion/estado/<token>`.
-3. Con **Mercado Pago** se crea un `preapproval` mensual en COP. El comprador
-   autoriza el medio de pago en el checkout y vuelve a
-   `/suscripcion/estado/<token>`.
+   **pendientes**. El conjunto y el admin nacen inactivos. En `/suscribirse` el
+   plan Organización permite elegir la cantidad de conjuntos (2 hasta el tope) y
+   completa nombre y código de cada uno. La administración también agrega uno o
+   varios conjuntos adicionales desde el formulario del **plan Organización** en
+   `/suscripcion`; cada conjunto queda pendiente y su pago se sigue en
+   `/suscripcion/estado/<token>` o desde la lista de conjuntos de la
+   organización.
+3. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
+   comprador autoriza el medio de pago en el checkout y vuelve a
+   `/suscripcion/estado/<token>`. Si la compra incluye varios conjuntos, se inicia el
+   pago del primero y los demás quedan pendientes para pagarlos desde la lista de la
+   organización.
 4. El webhook `subscription_authorized_payment` o `payment` aprobado activa la
    cuenta, extiende un mes y registra el pago. La referencia única
    `mp:<payment_id>` hace idempotentes ambos eventos y los reintentos.
 5. Si Mercado Pago no está configurado, falla o el comprador elige pago manual,
-   se registra una `solicitud_pago_manual` y se muestran los correos
-   `admin@vie-app.co` y `soporte@vie-app.co` (configurables en `/plataforma`).
-   Superadministración activa el pago desde `/plataforma`, lo que registra el
-   pago manual y extiende el conjunto por un mes.
+   se registra una `solicitud_pago_manual` y se muestra el correo
+   `soporte@vie-app.co` (configurable en `/plataforma`). Superadministración
+   activa el pago desde `/plataforma`, lo que registra el pago manual y extiende
+   el conjunto por un mes.
 
 ## Variables de entorno
 
@@ -83,8 +95,8 @@ guía técnica y operativa de esa suscripción.
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto. | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización para el plan Organización (2 a 1000). | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales. | `5` |
-| `VIE_VENTAS_EMAIL` | Correo visible de ventas y fallback manual. | `admin@vie-app.co` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones. | `soporte@vie-app.co` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses de conservación de datos operativos tras vencer o cancelarse la suscripción. | `6` |
 
 Los secretos viven solo en `.env` local (ignorado) o en las variables del
 servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
@@ -92,11 +104,10 @@ servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
 web (ver [despliegue en Railway](../README.md#despliegue-gratuito)).
 
 El precio, el límite, el tope de conjuntos por organización, los días de gracia
-y los correos de ventas y soporte se editan también en
-`/plataforma → Suscripciones`; esa fila es la fuente para las suscripciones
-nuevas una vez creada. El tope del plan Organización se valida al comprar
-conjuntos adicionales desde `/suscripcion`; las altas directas de
-superadministración son administrativas.
+y el correo de soporte se editan también en `/plataforma → Suscripciones`; esa
+fila es la fuente para las suscripciones nuevas una vez creada. El tope del
+plan Organización se valida al comprar conjuntos adicionales desde
+`/suscripcion`; las altas directas de superadministración son administrativas.
 
 ## Configurar Mercado Pago
 
@@ -170,8 +181,7 @@ estaban pendientes, y marca las solicitudes pendientes como atendidas.
 ## Comportamiento ante fallos
 
 - Si `crear_preapproval` falla o no hay Access Token, la compra queda pendiente
-  con solicitud manual; la página de estado muestra los correos de ventas y
-  soporte.
+  con solicitud manual; la página de estado muestra el correo de soporte.
 - Un pago rechazado no extiende el periodo: si ya había un periodo, abre la
   gracia; si era el primer pago, la suscripción sigue pendiente.
 - Un webhook duplicado o el mismo pago llegando por `payment` y por

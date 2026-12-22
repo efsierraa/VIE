@@ -56,10 +56,11 @@ On mobile, pages are organized with a bottom navigation bar.
 VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription per community:
 initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace days, and
 payment through Mercado Pago Suscripciones in COP. The **Organization plan** lets an
-organization with more than one community buy additional communities from `/suscripcion`,
-up to 10 by default (configurable in `/plataforma`). If Mercado Pago fails or is not
-configured, the purchase is handled by email at `admin@vie-app.co` or
-`soporte@vie-app.co`, and superadministration activates it from `/plataforma`. Expired
+organization with more than one community buy several communities from `/suscribirse` or
+add additional communities from `/suscripcion`, up to 10 by default (configurable in
+`/plataforma`). If Mercado Pago fails or is not
+configured, the purchase is handled by email at `soporte@vie-app.co`, and
+superadministration activates it from `/plataforma`. Expired
 communities keep their data for 6 months; existing communities without a registered
 subscription remain exempt.
 
@@ -280,7 +281,7 @@ Sign in with code `plataforma` and that username. If the superadministrator lose
 
 From `/plataforma`, the superadministrator creates the organization, the community, and its first administrator with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the link once to copy it or open it in WhatsApp or email.
 
-Community administration creates the remaining accounts from **Accounts** with the same invitation flow: resident, guard, pool, or admin. The invitee opens the link, sets their password (8 to 72 bytes), becomes active, and signs in through normal login with the community code. The link is valid for **72 hours** and single use; **Resend invitation** or **New invitation** generates a new one and invalidates the previous one. Deactivating the account revokes the pending link. While the account is pending, "Password" cannot be used and it cannot be activated.
+Community administration creates the remaining accounts from **Accounts** with the same invitation flow: resident, guard, pool, or admin. The invitee opens the link, sets their password (8 to 72 characters; accents and emojis count as several), becomes active, and signs in through normal login with the community code. The link is valid for **72 hours** and single use; **Resend invitation** or **New invitation** generates a new one and invalidates the previous one. Deactivating the account revokes the pending link. While the account is pending, "Password" cannot be used and it cannot be activated.
 
 The administration CSV still creates active accounts with its `clave` column.
 
@@ -328,11 +329,11 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Previous key only during a `VIE_PII_KEY` rotation; remove it when done | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Months before purging operational data of a community with an expired or canceled subscription | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Initial monthly plan price per community (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Initial Organization plan community limit per organization (2 to 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
-| `VIE_VENTAS_EMAIL` | Visible email for manual payment and Mercado Pago fallback | `admin@vie-app.co` |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Railway | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Webhooks secret signature; validates `x-signature` | empty |

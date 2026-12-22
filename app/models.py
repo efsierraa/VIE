@@ -929,7 +929,6 @@ class SuscripcionConfig(Base):
     limite_usuarios = Column(Integer, default=10000, nullable=False)
     max_conjuntos_organizacion = Column(Integer, default=10, nullable=False)
     dias_gracia = Column(Integer, default=5, nullable=False)
-    email_ventas = Column(String(320), default="admin@vie-app.co", nullable=False)
     email_soporte = Column(String(320), default="soporte@vie-app.co", nullable=False)
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(

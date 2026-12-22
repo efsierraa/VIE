@@ -64,11 +64,11 @@ Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hé
 gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel
 par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par immeuble,
 5 jours de grâce et paiement avec Mercado Pago Abonnements en COP. Le **forfait
-Organisation** permet à une organisation de plus d’un immeuble d’acheter des immeubles
-supplémentaires depuis `/suscripcion`, jusqu’à 10 par défaut (configurable dans
-`/plataforma`). Si Mercado Pago échoue ou n’est pas configuré, l’achat est traité par
-courriel à `admin@vie-app.co` ou `soporte@vie-app.co`, et la superadministration l’active
-depuis `/plataforma`. Les immeubles expirés conservent leurs données pendant 6 mois ; les
+Organisation** permet à une organisation de plus d’un immeuble d’acheter plusieurs
+immeubles depuis `/suscribirse` ou d’en ajouter depuis `/suscripcion`, jusqu’à 10 par
+défaut (configurable dans `/plataforma`). Si Mercado Pago échoue ou n’est pas configuré, l’achat est traité par
+courriel à `soporte@vie-app.co`, et la superadministration l’active depuis `/plataforma`.
+Les immeubles expirés conservent leurs données pendant 6 mois ; les
 immeubles existants sans abonnement enregistré restent exemptés.
 
 - `/` est la page d’accueil publique ; `/login` reste la connexion actuelle et
@@ -608,7 +608,7 @@ WhatsApp ou le courriel.
 
 L’administration de l’immeuble crée les autres comptes depuis **Comptes** avec le même
 flux d’invitation : résident, garde, piscine ou admin. La personne invitée ouvre le lien,
-définit son mot de passe (8 à 72 octets), devient active et se connecte par la connexion
+définit son mot de passe (8 à 72 caractères ; les accents et les emojis comptent pour plusieurs), devient active et se connecte par la connexion
 normale avec le code de l’immeuble. Le lien est valable **72 heures** et à usage unique;
 **Renvoyer l’invitation** ou **Nouvelle invitation** en génère un nouveau et invalide le
 précédent. Désactiver le compte révoque le lien en attente. Tant que le compte est en
@@ -667,11 +667,11 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Mois avant purge des données opérationnelles d’un immeuble dont l’abonnement a expiré ou été annulé | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Prix initial du forfait mensuel par immeuble (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite initiale d’immeubles par organisation pour le forfait Organisation (2 à 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
-| `VIE_VENTAS_EMAIL` | Courriel visible pour le paiement manuel et le repli Mercado Pago | `admin@vie-app.co` |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token Mercado Pago Abonnements (`TEST-` ou `APP_USR-`) ; uniquement dans `.env` ou Railway | vide |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Signature secrète Webhooks ; valide `x-signature` | vide |

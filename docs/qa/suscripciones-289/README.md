@@ -25,21 +25,31 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
 
 ## Plan Organización y correos de contacto
 
-- `/suscribirse` muestra los dos planes: **VIE Conjunto** y **VIE Organización**
-  (hasta 10 conjuntos por defecto, configurable en `/plataforma`). La nota de
-  código abierto (MIT), autoalojamiento gratuito y financiamiento del desarrollo
-  continuo sigue visible al ofrecer la suscripción.
+- `/suscribirse` muestra los dos planes como tarjetas seleccionables: **VIE
+  Conjunto** y **VIE Organización**. Al elegir Organización se muestra el
+  selector de cantidad de conjuntos (2 al tope configurable, 10 por defecto) y
+  las filas para nombre y código de los adicionales; cada tarjeta es un control
+  de radio accesible. La nota de código abierto (MIT), autoalojamiento gratuito y
+  financiamiento del desarrollo continuo sigue visible al ofrecer la suscripción.
 - `/suscripcion` muestra el **Plan para organizaciones**, el conteo de conjuntos
-  (`Conjuntos de tu organización: X de N`) y el formulario para comprar un conjunto
-  adicional. Se probó por HTTP local con `vie.db`: el segundo conjunto quedó
-  pendiente, creó su propia cuenta de administración con el mismo usuario y clave
-  y respondió con la página pública de seguimiento; al superar el tope la compra
-  se rechaza con `400`.
-- El fallback manual muestra `admin@vie-app.co` y `soporte@vie-app.co` en venta,
-  gestión, estado público y condiciones. Ambos correos y el tope de conjuntos se
+  (`Conjuntos de tu organización: X de N`), el selector de cantidad y las filas
+  para comprar varios conjuntos adicionales. Se probó por HTTP local con `vie.db`:
+  los conjuntos adicionales quedaron pendientes, cada uno creó su propia cuenta
+  de administración con el mismo usuario y clave y respondió con la página pública
+  de seguimiento; al superar el tope la compra se rechaza con `400`.
+- El fallback manual muestra `soporte@vie-app.co` en venta, gestión, estado
+  público y condiciones. El correo de soporte y el tope de conjuntos se
   configuran en `/plataforma → Suscripciones` y por variables de entorno.
+- En la compra de varios conjuntos con Mercado Pago, cada conjunto pendiente
+  conserva su propio pago; la lista de la organización ofrece **Pagar con Mercado
+  Pago** por conjunto y la página pública de estado permite reintentar.
 - La retención de datos tras el vencimiento se muestra como **6 meses** en la
-  tarjeta del plan y en condiciones.
+  tarjeta del plan y en condiciones, y se aplica automáticamente al arrancar y a
+  diario mediante `purgar_conjuntos_vencidos` (también cubierto por
+  `tests/test_retencion_suscripciones.py`).
+- La ayuda de clave indica **8 a 72 caracteres** y aclara que los acentos y
+  emojis cuentan como varios; el pie muestra la bandera de Colombia justo después
+  de «hecho con amor en».
 - Las capturas de landing, venta, condiciones y gestión del admin se regeneraron
   con la app local el 22/12/2026 para reflejar estos cambios.
 

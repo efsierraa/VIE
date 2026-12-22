@@ -195,9 +195,11 @@ existente não reversível, **Exceção** documentada abaixo.
 
 Mantém-se o documentado em [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md):
 fotos de pacotes 30 dias após a entrega, visitas e pacotes terminais 12 meses, fotos
-de suporte de documento 12 meses, e `edit_logs`/contagens como evidência de
-auditoria. A cifra não altera prazos nem exclusão; ao apagar uma linha apagam-se seus
-tokens e hashes.
+de suporte de documento 12 meses, e `edit_logs`/contagens como evidência de auditoria
+enquanto o condomínio opera. Para um condomínio com assinatura vencida ou cancelada, os
+dados operacionais e a PII (incluindo `edit_logs`) são purgados automaticamente 6 meses
+calendário após o fim efetivo do acesso; contagens e uso/auditoria do assistente são
+conservados. A cifra não altera prazos nem exclusão; ao apagar uma linha apagam-se seus tokens e hashes.
 
 ## Encaixe com SOC 2 e Lei 1581
 
