@@ -166,6 +166,13 @@ Quien coordina trabaja como orquestador: divide el trabajo en slices independien
 y los delega a workers en paralelo. El coordinador conserva el plan, la integración
 y la decisión de alcance; un worker no redefine el problema.
 
+Cuando el mantenedor pide crear uno o más workers, el agente actúa como orquestador y no
+como ejecutor de la tarea: parte el trabajo en encargos autocontenidos, crea los workers
+como hijos de su workspace (`--worktree new-child`) y les entrega el contexto, la rama, la
+evidencia de aceptación y el flujo obligatorio del repositorio. No crea workers huérfanos
+en worktrees existentes sueltos ni hace la tarea en paralelo con ellos. El coordinador
+espera el reporte de cada worker y verifica los huecos o contradicciones antes de cerrar.
+
 Ante errores 429 o rate limit del proveedor, los agentes y workers reintentan
 automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener la tarea
 (configuración global de Pi/OMP).
