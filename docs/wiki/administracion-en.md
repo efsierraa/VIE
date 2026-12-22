@@ -83,18 +83,19 @@ The dispute remains two-party: administration only confirms the gate side and th
 
 ## Hosted service subscription
 
-VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription **per community**: initial price 50,000 COP/month, up to 10,000 accounts, and 5 grace days. The subscription pays for the hosted service, maintenance, and continuous development; it does not buy the code.
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription **per community**: initial price 50,000 COP/month, up to 10,000 accounts, and 5 grace days. The **Organization plan** lets an organization buy additional communities from `/suscripcion` up to the configurable limit (10 by default). The subscription pays for the hosted service, maintenance, and continuous development; it does not buy the code.
 
 Community administration opens **`/suscripcion`** from the menu or the **Subscription** link in the header. There it sees:
 
 - the plan status, price, and active-until date;
 - how many accounts the community uses against the limit;
 - the history of approved payments, with provider and reference;
-- buttons to pay or retry with Mercado Pago, request manual payment, and cancel automatic renewal.
+- buttons to pay or retry with Mercado Pago, request manual payment, and cancel automatic renewal;
+- the **Organization plan** form to buy an additional community while the limit is not reached.
 
-Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is preserved and reactivated when payment is confirmed. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
+Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is kept for 6 months and reactivated when payment is confirmed. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
 
-If Mercado Pago is unavailable or fails, the sales email (`admin@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+If Mercado Pago is unavailable or fails, the sales email (`admin@vie-app.co` by default) and support email (`soporte@vie-app.co` by default) are shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Support and profile
 

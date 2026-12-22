@@ -6,6 +6,7 @@
 <p class="hint">{{ t('suscribirse.intro')|html_catalogo }}</p>
 
 <div class="suscripcion-grid">
+  <div class="suscripcion-planes">
   <section class="card suscripcion-plan" aria-labelledby="plan-titulo">
     <p class="landing-eyebrow">{{ t('suscribirse.plan_eyebrow') }}</p>
     <h2 id="plan-titulo">{{ t('suscribirse.plan_titulo') }}</h2>
@@ -17,11 +18,20 @@
       <li>{{ t('suscribirse.plan_punto_3') }}</li>
       <li>{{ t('suscribirse.plan_punto_4', gracia=config.dias_gracia) }}</li>
     </ul>
-    <div class="suscripcion-oss">
-      <p><strong>{{ t('suscribirse.oss_titulo') }}</strong> {{ t('suscribirse.oss_texto')|html_catalogo }}</p>
-      <p class="hint">{{ t('suscribirse.oss_autohospedaje') }}</p>
-    </div>
   </section>
+
+  <section class="card suscripcion-plan suscripcion-plan-organizacion" aria-labelledby="plan-organizacion-titulo">
+    <p class="landing-eyebrow">{{ t('suscribirse.plan_org_eyebrow') }}</p>
+    <h2 id="plan-organizacion-titulo">{{ t('suscribirse.plan_org_titulo') }}</h2>
+    <p class="suscripcion-precio"><strong>{{ formatear_cop(config.precio_cop, idioma) }}</strong><span>{{ t('suscribirse.plan_mes') }}</span></p>
+    <p class="hint">{{ t('suscribirse.plan_org_por_conjunto', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</p>
+    <ul class="suscripcion-lista">
+      <li>{{ t('suscribirse.plan_org_punto_1') }}</li>
+      <li>{{ t('suscribirse.plan_org_punto_2', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</li>
+      <li>{{ t('suscribirse.plan_org_punto_3', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
+    </ul>
+  </section>
+  </div>
 
   <section class="card" aria-labelledby="form-suscripcion-titulo">
     <h2 id="form-suscripcion-titulo">{{ t('suscribirse.form_titulo') }}</h2>
@@ -76,7 +86,8 @@
         <button type="submit" name="accion" value="mercadopago">{{ t('suscribirse.pagar_mp') }}</button>
         <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscribirse.pago_manual') }}</button>
       </div>
-      <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_ventas)|e }}</a></p>
+      <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_ventas)|e }}</a> {{ t('suscribirse.manual_o') }} <a href="{{ enlace_soporte|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>
+      <p class="hint"><strong>{{ t('suscribirse.oss_titulo') }}</strong> {{ t('suscribirse.oss_texto')|html_catalogo }} {{ t('suscribirse.oss_autohospedaje') }}</p>
       <p class="hint">{{ t('suscribirse.condiciones_pre') }} <a href="/condiciones">{{ t('suscribirse.condiciones') }}</a>.</p>
     </form>
   </section>

@@ -38,6 +38,7 @@ from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
     ESTADOS_SUSCRIPCION,
     PROVEEDORES_PAGO,
+    ROLE_ADMIN,
     Conjunto,
     Organization,
     PagoSuscripcion,
@@ -58,7 +59,11 @@ ID_CONFIG = 1
 PRECIO_DEFECTO = 50000
 LIMITE_DEFECTO = 10000
 DIAS_GRACIA_DEFECTO = 5
+MAX_CONJUNTOS_ORG_DEFECTO = 10
+MIN_CONJUNTOS_ORG = 2
+MAX_CONJUNTOS_ORG = 1000
 EMAIL_VENTAS_DEFECTO = "admin@vie-app.co"
+EMAIL_SOPORTE_DEFECTO = "soporte@vie-app.co"
 MAX_PRECIO = 100_000_000
 MIN_PRECIO = 1000
 MAX_LIMITE_USUARIOS = 1_000_000
@@ -119,6 +124,16 @@ def _email_entorno() -> str:
     return correo or EMAIL_VENTAS_DEFECTO
 
 
+def _email_soporte_entorno() -> str:
+    try:
+        correo = normalizar_email(
+            os.environ.get("VIE_SOPORTE_EMAIL") or EMAIL_SOPORTE_DEFECTO
+        )
+    except ContactoInvalido:
+        correo = EMAIL_SOPORTE_DEFECTO
+    return correo or EMAIL_SOPORTE_DEFECTO
+
+
 def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:
     """Fila única de configuración; los defaults salen del entorno."""
     reg = db.get(SuscripcionConfig, ID_CONFIG)
@@ -130,10 +145,17 @@ def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> S
         limite_usuarios=_entero_entorno(
             "VIE_SUSCRIPCION_LIMITE_USUARIOS", LIMITE_DEFECTO, 1, MAX_LIMITE_USUARIOS
         ),
+        max_conjuntos_organizacion=_entero_entorno(
+            "VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION",
+            MAX_CONJUNTOS_ORG_DEFECTO,
+            MIN_CONJUNTOS_ORG,
+            MAX_CONJUNTOS_ORG,
+        ),
         dias_gracia=_entero_entorno(
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
         email_ventas=_email_entorno(),
+        email_soporte=_email_soporte_entorno(),
     )
     db.add(reg)
     if not commit:
@@ -164,10 +186,17 @@ def config_lectura(db: Session) -> SuscripcionConfig:
         limite_usuarios=_entero_entorno(
             "VIE_SUSCRIPCION_LIMITE_USUARIOS", LIMITE_DEFECTO, 1, MAX_LIMITE_USUARIOS
         ),
+        max_conjuntos_organizacion=_entero_entorno(
+            "VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION",
+            MAX_CONJUNTOS_ORG_DEFECTO,
+            MIN_CONJUNTOS_ORG,
+            MAX_CONJUNTOS_ORG,
+        ),
         dias_gracia=_entero_entorno(
             "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
         ),
         email_ventas=_email_entorno(),
+        email_soporte=_email_soporte_entorno(),
     )
 
 
@@ -186,8 +215,10 @@ def actualizar_config(
     *,
     precio_cop,
     limite_usuarios,
+    max_conjuntos_organizacion,
     dias_gracia,
     email_ventas,
+    email_soporte,
     actor: str,
 ) -> SuscripcionConfig:
     precio = _entero_rango(
@@ -199,6 +230,12 @@ def actualizar_config(
         maximo=MAX_LIMITE_USUARIOS,
         clave="suscripcion.error.limite_invalido",
     )
+    max_conjuntos = _entero_rango(
+        max_conjuntos_organizacion,
+        minimo=MIN_CONJUNTOS_ORG,
+        maximo=MAX_CONJUNTOS_ORG,
+        clave="suscripcion.error.max_conjuntos_invalido",
+    )
     gracia = _entero_rango(
         dias_gracia, minimo=0, maximo=MAX_DIAS_GRACIA, clave="suscripcion.error.gracia_invalida"
     )
@@ -208,11 +245,19 @@ def actualizar_config(
         raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
     if not correo:
         raise SuscripcionInvalida("suscripcion.error.email_invalido")
+    try:
+        correo_soporte = normalizar_email(email_soporte)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido") from exc
+    if not correo_soporte:
+        raise SuscripcionInvalida("suscripcion.error.email_soporte_invalido")
     reg = obtener_config(db, crear=True)
     reg.precio_cop = precio
     reg.limite_usuarios = limite
+    reg.max_conjuntos_organizacion = max_conjuntos
     reg.dias_gracia = gracia
     reg.email_ventas = correo
+    reg.email_soporte = correo_soporte
     reg.actualizado_por = actor
     db.commit()
     db.refresh(reg)
@@ -338,9 +383,159 @@ def resumen_suscripcion(
         "usuarios": int(usuarios),
         "limite_usuarios": cfg.limite_usuarios,
         "email_ventas": cfg.email_ventas,
+        "email_soporte": cfg.email_soporte,
         "dias_gracia": cfg.dias_gracia,
         "actualizado": suscripcion is not None and bool(suscripcion.periodo_fin),
     }
+
+
+def resumen_organizacion(
+    db: Session,
+    conjunto: Conjunto | None,
+    *,
+    config: SuscripcionConfig | None = None,
+) -> dict:
+    """Datos del plan Organización: conjuntos actuales de la organización y tope."""
+    if conjunto is None or not conjunto.organization_id:
+        return {
+            "organizacion": None,
+            "conjuntos": 0,
+            "max_conjuntos": int((config or config_lectura(db)).max_conjuntos_organizacion),
+            "puede_agregar": False,
+        }
+    total = int(
+        db.query(func.count(Conjunto.id))
+        .filter(Conjunto.organization_id == conjunto.organization_id)
+        .scalar()
+        or 0
+    )
+    maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
+    return {
+        "organizacion": conjunto.organization,
+        "conjuntos": total,
+        "max_conjuntos": maximo,
+        "puede_agregar": total < maximo,
+    }
+
+
+def crear_suscripcion_organizacion(
+    db: Session,
+    *,
+    admin: User,
+    conjunto: str,
+    codigo: str,
+    pais: str,
+) -> Suscripcion:
+    """Crea un Conjunto adicional bajo la organización del admin actual.
+
+    La nueva cuenta de administración reutiliza usuario, correo, nombres y
+    clave del admin que compra, pero es una fila propia con su propio 2FA y su
+    propia suscripción pendiente. El tope de conjuntos de la organización se
+    valida con bloqueo de su fila para impedir que dos compras simultáneas lo
+    superen.
+    """
+    if admin.role != ROLE_ADMIN or admin.conjunto_id is None:
+        raise SuscripcionInvalida("suscripcion.error.solo_admin_organizacion")
+    actual = db.get(Conjunto, admin.conjunto_id)
+    if actual is None:
+        raise SuscripcionInvalida("suscripcion.error.conjunto_no_encontrado")
+    cfg = obtener_config(db, crear=True, commit=False)
+    organizacion = (
+        db.query(Organization.id)
+        .filter(Organization.id == actual.organization_id)
+        .with_for_update()
+        .first()
+    )
+    if organizacion is None:
+        raise SuscripcionInvalida("suscripcion.error.organizacion_no_encontrada")
+    maximo = int(cfg.max_conjuntos_organizacion)
+    total = int(
+        db.query(func.count(Conjunto.id))
+        .filter(Conjunto.organization_id == actual.organization_id)
+        .scalar()
+        or 0
+    )
+    if total >= maximo:
+        raise SuscripcionInvalida(
+            "suscripcion.error.max_conjuntos_organizacion", limite=maximo
+        )
+    nombre = _texto_obligatorio(
+        conjunto,
+        minimo=2,
+        maximo=MAX_LARGO_NOMBRE,
+        clave="suscripcion.error.conjunto_invalido",
+    )
+    try:
+        codigo_normalizado = validar_codigo(codigo)
+    except ValueError as exc:
+        raise SuscripcionInvalida("suscripcion.error.codigo_invalido") from exc
+    try:
+        pais_normalizado = validar_codigo_pais(pais)
+    except PaisInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.pais_invalido") from exc
+    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo_normalizado).first():
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    if (
+        db.query(Conjunto)
+        .filter(
+            Conjunto.organization_id == actual.organization_id,
+            func.lower(Conjunto.name) == nombre.lower(),
+        )
+        .first()
+    ):
+        raise SuscripcionInvalida("suscripcion.error.conjunto_duplicado")
+    try:
+        correo = normalizar_email(admin.email)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
+    if not correo:
+        raise SuscripcionInvalida("suscripcion.error.email_invalido")
+    nuevo_conjunto = Conjunto(
+        organization_id=actual.organization_id,
+        name=nombre,
+        code=codigo_normalizado,
+        pais=pais_normalizado,
+        active=False,
+    )
+    db.add(nuevo_conjunto)
+    db.flush()
+    nuevo_admin = User(
+        username=admin.username,
+        password_hash=admin.password_hash,
+        nombres=admin.nombres,
+        apellidos=admin.apellidos,
+        role=ROLE_ADMIN,
+        conjunto_id=nuevo_conjunto.id,
+        email=admin.email,
+        active=False,
+    )
+    db.add(nuevo_admin)
+    db.flush()
+    suscripcion = Suscripcion(
+        conjunto_id=nuevo_conjunto.id,
+        admin_id=nuevo_admin.id,
+        estado=ESTADO_PENDIENTE,
+        proveedor=PROVEEDOR_MERCADOPAGO,
+        precio_cop=cfg.precio_cop,
+        moneda="COP",
+        payer_email=correo,
+        checkout_token=secrets.token_urlsafe(32),
+    )
+    db.add(suscripcion)
+    try:
+        db.commit()
+        db.refresh(suscripcion)
+    except IntegrityError as exc:
+        db.rollback()
+        raise SuscripcionInvalida("suscripcion.error.datos_duplicados") from exc
+    log.info(
+        "suscripcion_organizacion_creada suscripcion=%s conjunto=%s org=%s admin=%s",
+        suscripcion.id,
+        nuevo_conjunto.code,
+        actual.organization_id,
+        admin.username,
+    )
+    return suscripcion
 
 
 def _texto_obligatorio(valor: str | None, *, minimo: int, maximo: int, clave: str) -> str:
@@ -1328,10 +1523,15 @@ def enlace_correo_contacto(email: str | None) -> str:
 
 
 def enlace_correo_manual(
-    db: Session, suscripcion: Suscripcion, *, idioma: str | None = None
+    db: Session,
+    suscripcion: Suscripcion,
+    *,
+    idioma: str | None = None,
+    soporte: bool = False,
 ) -> str:
     """mailto con la referencia de la suscripción, listo para abrir desde la UI."""
     cfg = config_lectura(db)
+    destino = cfg.email_soporte if soporte else cfg.email_ventas
     asunto = i18n.traducir(
         idioma, "suscripcion.correo.asunto", referencia=suscripcion.id
     )
@@ -1339,7 +1539,7 @@ def enlace_correo_manual(
         idioma, "suscripcion.correo.cuerpo", referencia=suscripcion.id
     )
     return (
-        f"{enlace_correo_contacto(cfg.email_ventas)}?"
+        f"{enlace_correo_contacto(destino)}?"
         f"{urlencode({'subject': asunto, 'body': cuerpo})}"
     )
 

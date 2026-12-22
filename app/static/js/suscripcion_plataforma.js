@@ -80,6 +80,11 @@
           "suscripcion.error.limite_invalido"
         );
         if (limite === null) return;
+        const maxConjuntos = validarEntero(
+          formSuscripciones.elements.max_conjuntos_organizacion,
+          "suscripcion.error.max_conjuntos_invalido"
+        );
+        if (maxConjuntos === null) return;
         const diasGracia = validarEntero(
           formSuscripciones.elements.dias_gracia,
           "suscripcion.error.gracia_invalida"
@@ -96,14 +101,29 @@
           avisar(traducir("suscripcion.error.email_invalido"));
           return;
         }
+        const campoEmailSoporte = formSuscripciones.elements.email_soporte;
+        const emailSoporte = campoEmailSoporte ? campoEmailSoporte.value.trim() : "";
+        if (
+          !campoEmailSoporte ||
+          !emailSoporte ||
+          !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailSoporte)
+        ) {
+          if (campoEmailSoporte && typeof campoEmailSoporte.focus === "function") {
+            campoEmailSoporte.focus();
+          }
+          avisar(traducir("suscripcion.error.email_soporte_invalido"));
+          return;
+        }
         const respuesta = await pedirSeguro(
           "/api/plataforma/suscripciones/config",
           "PATCH",
           {
             precio_cop: precio,
             limite_usuarios: limite,
+            max_conjuntos_organizacion: maxConjuntos,
             dias_gracia: diasGracia,
-            email_ventas: email
+            email_ventas: email,
+            email_soporte: emailSoporte
           }
         );
         if (respuesta && respuesta.ok === true) {

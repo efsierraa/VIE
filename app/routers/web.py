@@ -1354,6 +1354,9 @@ def _render_suscribirse(
             "enlace_manual": suscripciones.enlace_correo_contacto(
                 config.email_ventas
             ),
+            "enlace_soporte": suscripciones.enlace_correo_contacto(
+                config.email_soporte
+            ),
         },
         status_code=status_code,
     )
@@ -1539,6 +1542,7 @@ def _render_estado_suscripcion(
             "gracia_hasta",
             "precio_cop",
             "email_ventas",
+            "email_soporte",
         )
     }
     if not mostrar_detalle:
@@ -1566,6 +1570,10 @@ def _render_estado_suscripcion(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
             "email_ventas": resumen["email_ventas"],
+            "email_soporte": resumen["email_soporte"],
+            "enlace_soporte": suscripciones.enlace_correo_manual(
+                db, suscripcion, idioma=i18n.idioma_contexto(), soporte=True
+            ),
             "referencia_manual": f"VIE-{suscripcion.id}",
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
@@ -1689,6 +1697,56 @@ def _suscripcion_de_admin(user: User) -> Suscripcion | None:
     return getattr(conjunto, "suscripcion", None) if conjunto is not None else None
 
 
+def _contexto_pagina_suscripcion(
+    db: Session,
+    user: User,
+    *,
+    aviso: str | None = None,
+    error: str | None = None,
+    error_texto: str | None = None,
+    formulario_org: dict[str, str] | None = None,
+) -> dict:
+    """Contexto común de gestión de suscripción y plan Organización."""
+    resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
+    config = suscripciones.config_lectura(db)
+    suscripcion = _suscripcion_de_admin(user)
+    enlace_manual = (
+        suscripciones.enlace_correo_manual(db, suscripcion, idioma=i18n.idioma_contexto())
+        if suscripcion is not None
+        else suscripciones.enlace_correo_contacto(config.email_ventas)
+    )
+    enlace_soporte = (
+        suscripciones.enlace_correo_manual(
+            db, suscripcion, idioma=i18n.idioma_contexto(), soporte=True
+        )
+        if suscripcion is not None
+        else suscripciones.enlace_correo_contacto(config.email_soporte)
+    )
+    return {
+        "user": user,
+        "tabs": _nav_con_disputas(db, user, "suscripcion") if resumen["acceso"] else [],
+        "resumen": resumen,
+        "resumen_organizacion": suscripciones.resumen_organizacion(
+            db, user.conjunto, config=config
+        ),
+        "config": config,
+        "aviso": _mensaje_de_tabla(AVISOS_SUSCRIPCION, aviso),
+        "error": error_texto
+        if error_texto is not None
+        else _mensaje_de_tabla(ERRORES_SUSCRIPCION, error),
+        "mostrar_manual": resumen["estado"]
+        not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
+        "estados_validos": suscripciones.ESTADOS_VISIBLES,
+        "enlace_manual": enlace_manual,
+        "enlace_soporte": enlace_soporte,
+        "email_ventas": resumen["email_ventas"],
+        "email_soporte": resumen["email_soporte"],
+        "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
+        "formulario_org": formulario_org
+        or {"conjunto": "", "codigo": "", "pais": PAIS_DEFECTO},
+    }
+
+
 @router.get("/suscripcion", response_class=HTMLResponse)
 def suscripcion_page(
     request: Request,
@@ -1700,31 +1758,10 @@ def suscripcion_page(
 ):
     if manual:
         aviso = "manual_solicitada"
-    resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
-    config = suscripciones.config_lectura(db)
-    suscripcion = _suscripcion_de_admin(user)
-    enlace_manual = (
-        suscripciones.enlace_correo_manual(db, suscripcion, idioma=i18n.idioma_contexto())
-        if suscripcion is not None
-        else suscripciones.enlace_correo_contacto(config.email_ventas)
-    )
     return templates.TemplateResponse(
         request,
         "suscripcion.html",
-        {
-            "user": user,
-            "tabs": _nav_con_disputas(db, user, "suscripcion") if resumen["acceso"] else [],
-            "resumen": resumen,
-            "config": config,
-            "aviso": _mensaje_de_tabla(AVISOS_SUSCRIPCION, aviso),
-            "error": _mensaje_de_tabla(ERRORES_SUSCRIPCION, error),
-            "mostrar_manual": resumen["estado"]
-            not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
-            "estados_validos": suscripciones.ESTADOS_VISIBLES,
-            "enlace_manual": enlace_manual,
-            "email_ventas": resumen["email_ventas"],
-            "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
-        },
+        _contexto_pagina_suscripcion(db, user, aviso=aviso, error=error),
     )
 
 
@@ -1793,6 +1830,95 @@ def suscripcion_cancelar(
         )
         return RedirectResponse("/suscripcion?error=cancelar_fallo", status_code=303)
     return RedirectResponse("/suscripcion?aviso=cancelada", status_code=303)
+
+
+@router.post("/suscripcion/organizacion/conjuntos")
+def suscripcion_organizacion_conjuntos(
+    request: Request,
+    conjunto: str = Form(""),
+    codigo: str = Form(""),
+    pais: str = Form(PAIS_DEFECTO),
+    accion: str = Form("mercadopago"),
+    user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
+    db: Session = Depends(get_db),
+):
+    """Compra un Conjunto adicional para la organización del admin actual."""
+    _preparar_post_suscripcion(request, db, "suscripcion-organizacion")
+    formulario = {
+        "conjunto": conjunto,
+        "codigo": codigo.strip().lower(),
+        "pais": pais,
+    }
+    accion_normalizada = (accion or "").strip().lower()
+    if accion_normalizada not in ("mercadopago", "manual"):
+        return templates.TemplateResponse(
+            request,
+            "suscripcion.html",
+            _contexto_pagina_suscripcion(
+                db,
+                user,
+                error_texto=i18n.t("suscripcion.error.accion_invalida"),
+                formulario_org=formulario,
+            ),
+            status_code=400,
+        )
+    try:
+        suscripcion = suscripciones.crear_suscripcion_organizacion(
+            db,
+            admin=user,
+            conjunto=conjunto,
+            codigo=codigo,
+            pais=pais,
+        )
+    except suscripciones.SuscripcionInvalida as exc:
+        db.rollback()
+        log.info(
+            "suscripcion_organizacion_rechazada admin=%s clave=%s parametros=%s",
+            user.username,
+            exc.clave,
+            exc.parametros,
+        )
+        return templates.TemplateResponse(
+            request,
+            "suscripcion.html",
+            _contexto_pagina_suscripcion(
+                db,
+                user,
+                error_texto=i18n.t(exc.clave, **exc.parametros),
+                formulario_org=formulario,
+            ),
+            status_code=400,
+        )
+    except Exception:
+        db.rollback()
+        log.exception("suscripcion_organizacion_error admin=%s", user.username)
+        raise
+    token = suscripcion.checkout_token
+    if accion_normalizada == "manual":
+        try:
+            suscripciones.solicitar_pago_manual(db, suscripcion)
+        except Exception:
+            db.rollback()
+            log.exception("suscripcion_organizacion_manual_error id=%s", suscripcion.id)
+            return RedirectResponse(
+                _url_estado_token(token, manual=True, error="manual_fallo"),
+                status_code=303,
+            )
+        return RedirectResponse(
+            _url_estado_suscripcion(suscripcion, manual=True), status_code=303
+        )
+    try:
+        return _iniciar_pago_suscripcion(db, suscripcion, request)
+    except suscripciones.SuscripcionInvalida as exc:
+        db.rollback()
+        log.warning(
+            "suscripcion_organizacion_pago_rechazado id=%s clave=%s",
+            suscripcion.id,
+            exc.clave,
+        )
+        return RedirectResponse(
+            _url_estado_token(token, error=_codigo_error_pago(exc)), status_code=303
+        )
 
 
 @router.post("/suscripcion/manual")

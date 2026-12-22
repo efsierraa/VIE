@@ -3985,9 +3985,18 @@ button.foto-paquete-ampliar:hover { background: none; }
   gap: 1rem;
   align-items: start;
 }
+.suscripcion-planes {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
 .suscripcion-plan {
   border-color: #c8e6c9;
   background: linear-gradient(160deg, #eef8ef, #fff);
+}
+.suscripcion-plan-organizacion {
+  border-color: #c5d9ee;
+  background: linear-gradient(160deg, #eef5fb, #fff);
 }
 .suscripcion-precio {
   display: flex;

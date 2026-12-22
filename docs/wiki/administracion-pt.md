@@ -83,18 +83,19 @@ A disputa continua em duas partes: a administração só confirma o lado da port
 
 ## Assinatura do serviço hospedado
 
-O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hospedado de graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal **por condomínio**: preço inicial de 50.000 COP/mês, até 10.000 contas e 5 dias de carência. A assinatura paga o serviço hospedado, a manutenção e o desenvolvimento contínuo; não compra o código.
+O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hospedado de graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal **por condomínio**: preço inicial de 50.000 COP/mês, até 10.000 contas e 5 dias de carência. O **plano Organização** permite comprar condomínios adicionais para a mesma organização em `/suscripcion` até o limite configurável (10 por padrão). A assinatura paga o serviço hospedado, a manutenção e o desenvolvimento contínuo; não compra o código.
 
 A administração do condomínio entra em **`/suscripcion`** pelo menu ou pelo link **Assinatura** do cabeçalho. Ali vê:
 
 - o estado do plano, o preço e a data de vigência;
 - quantas contas o condomínio usa frente ao limite;
 - o histórico de pagamentos aprovados, com provedor e referência;
-- os botões para pagar ou tentar novamente com Mercado Pago, solicitar pagamento manual e cancelar a renovação automática.
+- os botões para pagar ou tentar novamente com Mercado Pago, solicitar pagamento manual e cancelar a renovação automática;
+- o formulário do **plano Organização** para comprar um condomínio adicional enquanto o limite não for atingido.
 
-Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **ativa**, **em carência**, **vencida**, **cancelada** e **cancelada até o fim do período**. Se uma cobrança falhar, o condomínio mantém 5 dias de carência. Ao terminar, a operação é bloqueada e só a administração pode entrar em `/suscripcion` para pagar; os dados são preservados e reativados ao confirmar o pagamento. Cancelar interrompe a próxima renovação e mantém o acesso até o fim do período já pago, sem reembolsos automáticos.
+Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **ativa**, **em carência**, **vencida**, **cancelada** e **cancelada até o fim do período**. Se uma cobrança falhar, o condomínio mantém 5 dias de carência. Ao terminar, a operação é bloqueada e só a administração pode entrar em `/suscripcion` para pagar; os dados são preservados por 6 meses e reativados ao confirmar o pagamento. Cancelar interrompe a próxima renovação e mantém o acesso até o fim do período já pago, sem reembolsos automáticos.
 
-Se o Mercado Pago não estiver disponível ou falhar, o e-mail de vendas (`admin@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`. A página pública de acompanhamento sem sessão mostra apenas o estado, a vigência e a referência manual; organização, condomínio, conta e preço aparecem ao entrar como administração. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Se o Mercado Pago não estiver disponível ou falhar, os e-mails de vendas (`admin@vie-app.co` por padrão) e suporte (`soporte@vie-app.co` por padrão) são mostrados e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`. A página pública de acompanhamento sem sessão mostra apenas o estado, a vigência e a referência manual; organização, condomínio, conta e preço aparecem ao entrar como administração. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Suporte e perfil
 

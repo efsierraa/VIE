@@ -29,10 +29,10 @@
   <p>{{ t('condiciones.datos_texto')|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.manual_titulo') }}</h2>
-  <p>{{ t('condiciones.manual_texto', email=(config.email_ventas|e))|html_catalogo }}</p>
+  <p>{{ t('condiciones.manual_texto', email=(config.email_ventas|e), email_soporte=(config.email_soporte|e))|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.contacto_titulo') }}</h2>
-  <p>{{ t('condiciones.contacto_texto', email=(config.email_ventas|e))|html_catalogo }}</p>
+  <p>{{ t('condiciones.contacto_texto', email=(config.email_ventas|e), email_soporte=(config.email_soporte|e))|html_catalogo }}</p>
 
   <p class="hint"><a href="/suscribirse">{{ t('condiciones.volver') }}</a> · <a href="/acerca">{{ t('condiciones.acerca') }}</a></p>
 </section>

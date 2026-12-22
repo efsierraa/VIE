@@ -552,6 +552,7 @@
       <span class="integracion-resumen">
         <span class="chip">{{ formatear_cop(suscripcion_config.precio_cop, idioma) }}</span>
         <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios, idioma)) }}</span>
+        <span class="chip">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
         <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
       </span>
     </span>
@@ -571,10 +572,18 @@
       <label>{{ t('plataforma.suscripciones_gracia') }}
         <input name="dias_gracia" type="number" min="0" max="90" step="1" inputmode="numeric" value="{{ suscripcion_config.dias_gracia }}" required>
       </label>
+      <label>{{ t('plataforma.suscripciones_max_conjuntos') }}
+        <input name="max_conjuntos_organizacion" type="number" min="2" max="1000" step="1" inputmode="numeric" value="{{ suscripcion_config.max_conjuntos_organizacion }}" required>
+      </label>
     </div>
-    <label>{{ t('plataforma.suscripciones_email') }}
-      <input name="email_ventas" type="email" maxlength="320" value="{{ suscripcion_config.email_ventas|e }}" required>
-    </label>
+    <div class="row">
+      <label>{{ t('plataforma.suscripciones_email') }}
+        <input name="email_ventas" type="email" maxlength="320" value="{{ suscripcion_config.email_ventas|e }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_email_soporte') }}
+        <input name="email_soporte" type="email" maxlength="320" value="{{ suscripcion_config.email_soporte|e }}" required>
+      </label>
+    </div>
     <p class="hint">{{ t('plataforma.suscripciones_config_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>

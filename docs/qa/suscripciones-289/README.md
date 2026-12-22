@@ -23,6 +23,26 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
   vencimiento, bloqueo de páginas y API, cancelación, activación manual, límite
   de cuentas, validación de origen, token y datos públicos, y fallback a pago manual.
 
+## Plan Organización y correos de contacto
+
+- `/suscribirse` muestra los dos planes: **VIE Conjunto** y **VIE Organización**
+  (hasta 10 conjuntos por defecto, configurable en `/plataforma`). La nota de
+  código abierto (MIT), autoalojamiento gratuito y financiamiento del desarrollo
+  continuo sigue visible al ofrecer la suscripción.
+- `/suscripcion` muestra el **Plan para organizaciones**, el conteo de conjuntos
+  (`Conjuntos de tu organización: X de N`) y el formulario para comprar un conjunto
+  adicional. Se probó por HTTP local con `vie.db`: el segundo conjunto quedó
+  pendiente, creó su propia cuenta de administración con el mismo usuario y clave
+  y respondió con la página pública de seguimiento; al superar el tope la compra
+  se rechaza con `400`.
+- El fallback manual muestra `admin@vie-app.co` y `soporte@vie-app.co` en venta,
+  gestión, estado público y condiciones. Ambos correos y el tope de conjuntos se
+  configuran en `/plataforma → Suscripciones` y por variables de entorno.
+- La retención de datos tras el vencimiento se muestra como **6 meses** en la
+  tarjeta del plan y en condiciones.
+- Las capturas de landing, venta, condiciones y gestión del admin se regeneraron
+  con la app local el 22/12/2026 para reflejar estos cambios.
+
 - El webhook real en el túnel respondió `503` mientras
   `VIE_MERCADOPAGO_WEBHOOK_SECRET` está vacío; es el comportamiento esperado
   hasta cargar la firma secreta que genera el panel de Mercado Pago.

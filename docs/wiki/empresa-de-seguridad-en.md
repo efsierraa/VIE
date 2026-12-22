@@ -58,16 +58,16 @@ The operating guide for public URL, SMTP, Twilio, templates, costs, and diagnost
 
 The public landing page is `/` and links to the current sign-in (`/login`) and to sales (`/suscribirse`). It explains that VIE's code is free (MIT), that anyone can copy, fork, adapt, and self-host it for free, and that the hosted-service subscription funds maintenance and continuous development. `/suscripcion` is the community administrator's management page, and `/condiciones` publishes the terms of service.
 
-Each **community** has its own monthly subscription and its own administration account. A new community in the same organization is purchased from `/suscripcion`; the initial price is 50,000 COP/month and each community supports up to 10,000 accounts. Existing communities without a registered subscription and those created directly by the platform remain exempt.
+Each **community** has its own monthly subscription and its own administration account. The **Organization plan** lets an organization with more than one community buy additional communities from `/suscripcion` up to the configurable limit (10 by default). The initial price is 50,000 COP/month per community and each community supports up to 10,000 accounts. Expired communities keep their data for 6 months; existing communities without a registered subscription and those created directly by the platform remain exempt.
 
 In **`/plataforma → Subscriptions`**, superadministration:
 
-- configures the monthly price in COP, the account limit, the grace days, and the sales email;
+- configures the monthly price in COP, the account limit, the maximum communities per organization, the grace days, and the sales and support emails;
 - reviews manual payment requests created when Mercado Pago fails or the buyer chooses a transfer;
 - activates one month of service for a request or subscription, which records the manual payment and activates the community and its admin if they were pending;
 - discards manual requests without touching access and checks the status and active-until date of subscriptions.
 
-Automatic payment uses Mercado Pago Suscripciones in COP and a signed webhook at `/webhooks/mercadopago`. If Mercado Pago is not configured or fails, the purchase shows `admin@vie-app.co` and is recorded for manual activation. Mercado Pago credentials are loaded from local `.env` or Render environment variables; they are never stored in the database or shown in the panel. The technical procedure and tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Automatic payment uses Mercado Pago Suscripciones in COP and a signed webhook at `/webhooks/mercadopago`. If Mercado Pago is not configured or fails, the purchase shows `admin@vie-app.co` and `soporte@vie-app.co` and is recorded for manual activation. Mercado Pago credentials are loaded from local `.env` or Railway environment variables; they are never stored in the database or shown in the panel. The technical procedure and tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Staff accounts
 

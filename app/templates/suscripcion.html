@@ -76,6 +76,42 @@
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios, idioma), limite=formatear_entero(resumen.limite_usuarios, idioma)) }}</p>
 </section>
 
+{% set org = resumen_organizacion|default({}) %}
+{% if org %}
+<section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
+  <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
+  <h2 id="organizacion-plan-titulo">{{ t('suscripcion.organizacion.titulo') }}</h2>
+  <p class="hint">{{ t('suscripcion.organizacion.texto', precio=formatear_cop(config.precio_cop, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  <p><strong>{{ t('suscripcion.organizacion.conteo', actuales=formatear_entero(org.conjuntos, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</strong></p>
+  {% if org.puede_agregar %}
+  <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form">
+    <div class="row">
+      <label>{{ t('suscribirse.conjunto') }}
+        <input name="conjunto" required minlength="2" maxlength="120" value="{{ formulario_org.conjunto|default('')|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+      </label>
+      <label>{{ t('suscribirse.codigo') }}
+        <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ formulario_org.codigo|default('')|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+      </label>
+    </div>
+    <label>{{ t('suscribirse.pais') }}
+      <select name="pais" required>
+        {% for opcion in paises_opciones() %}
+        <option value="{{ opcion.codigo }}"{% if (formulario_org.pais|default('CO'))|upper == opcion.codigo %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="hint">{{ t('suscripcion.organizacion.admin_nota') }}</p>
+    <div class="suscripcion-acciones">
+      <button type="submit" name="accion" value="mercadopago">{{ t('suscripcion.organizacion.pagar_mp') }}</button>
+      <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% set manual_action = "/suscripcion/manual" %}
 {% set manual_mostrar_form = mostrar_manual %}
 {% set manual_mostrar_contacto = resumen.estado in ('activa', 'cancelada_al_final') %}

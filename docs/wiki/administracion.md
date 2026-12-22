@@ -83,18 +83,19 @@ La disputa sigue siendo de dos partes: la administración solo confirma el lado 
 
 ## Suscripciones del servicio alojado
 
-El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis. La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual **por conjunto**: precio inicial de 50.000 COP/mes, hasta 10.000 cuentas y 5 días de gracia. La suscripción paga el servicio alojado, el mantenimiento y el desarrollo continuo; no compra el código.
+El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis. La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual **por conjunto**: precio inicial de 50.000 COP/mes, hasta 10.000 cuentas y 5 días de gracia. El **plan Organización** permite comprar conjuntos adicionales para la misma organización desde `/suscripcion` hasta el tope configurable (10 por defecto). La suscripción paga el servicio alojado, el mantenimiento y el desarrollo continuo; no compra el código.
 
 La administración del conjunto entra a **`/suscripcion`** desde el menú o desde el enlace **Suscripción** de la cabecera. Allí ve:
 
 - el estado del plan, el precio y la fecha de vigencia;
 - cuántas cuentas usa el conjunto frente al límite;
 - el historial de pagos aprobados, con proveedor y referencia;
-- los botones para pagar o reintentar con Mercado Pago, solicitar pago manual y cancelar la renovación automática.
+- los botones para pagar o reintentar con Mercado Pago, solicitar pago manual y cancelar la renovación automática;
+- el formulario del **plan Organización** para comprar un conjunto adicional mientras no se alcance el tope.
 
-Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan y se reactivan al confirmar el pago. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
+Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan por 6 meses y se reactivan al confirmar el pago. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
 
-Si Mercado Pago no está disponible o falla, se muestra el correo de ventas (`admin@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Si Mercado Pago no está disponible o falla, se muestran los correos de ventas (`admin@vie-app.co` por defecto) y soporte (`soporte@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Soporte y perfil
 

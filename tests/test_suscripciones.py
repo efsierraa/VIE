@@ -716,8 +716,10 @@ def test_plataforma_configura_precio_limite_gracia_y_correo(client):
         valores_originales = (
             original.precio_cop,
             original.limite_usuarios,
+            original.max_conjuntos_organizacion,
             original.dias_gracia,
             original.email_ventas,
+            original.email_soporte,
         )
     try:
         plataforma = TestClient(app)
@@ -727,22 +729,28 @@ def test_plataforma_configura_precio_limite_gracia_y_correo(client):
             json={
                 "precio_cop": 51000,
                 "limite_usuarios": 12000,
+                "max_conjuntos_organizacion": 12,
                 "dias_gracia": 7,
                 "email_ventas": "ventas_prueba@example.com",
+                "email_soporte": "soporte_prueba@example.com",
             },
         )
         assert r.status_code == 200, r.text
         assert r.json()["config"]["precio_cop"] == 51000
+        assert r.json()["config"]["max_conjuntos_organizacion"] == 12
         panel = plataforma.get("/plataforma").text
         assert "51.000 COP" in panel
         assert "ventas_prueba@example.com" in panel
+        assert "soporte_prueba@example.com" in panel
         r = plataforma.patch(
             "/api/plataforma/suscripciones/config",
             json={
                 "precio_cop": 100,
                 "limite_usuarios": 10000,
+                "max_conjuntos_organizacion": 12,
                 "dias_gracia": 5,
                 "email_ventas": "ventas_prueba@example.com",
+                "email_soporte": "soporte_prueba@example.com",
             },
         )
         assert r.status_code == 400
@@ -752,8 +760,10 @@ def test_plataforma_configura_precio_limite_gracia_y_correo(client):
             (
                 reg.precio_cop,
                 reg.limite_usuarios,
+                reg.max_conjuntos_organizacion,
                 reg.dias_gracia,
                 reg.email_ventas,
+                reg.email_soporte,
             ) = valores_originales
             db.commit()
         _borrar_superadmin(super_user)
@@ -1096,4 +1106,163 @@ def test_cancelar_en_mercado_pago_trata_404_como_cancelada(monkeypatch):
             assert result.estado == "cancelada"
             assert result.cancelar_al_final is True
     finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_plan_organizacion_agrega_conjuntos_y_respeta_limite(client):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo)
+    codigo_nuevo = f"o{sufijo}"
+    codigo_extra = f"x{sufijo}"
+    with SessionLocal() as db:
+        cfg = suscripciones.obtener_config(db, crear=True)
+        max_anterior = cfg.max_conjuntos_organizacion
+        cfg.max_conjuntos_organizacion = 2
+        db.commit()
+    try:
+        venta = client.get("/suscribirse")
+        assert "VIE Organización" in venta.text
+        assert "admin@vie-app.co" in venta.text
+        assert "soporte@vie-app.co" in venta.text
+        condiciones = client.get("/condiciones")
+        assert "admin@vie-app.co" in condiciones.text
+        assert "soporte@vie-app.co" in condiciones.text
+
+        admin = TestClient(app)
+        login(admin, datos["admin_user"], conjunto=datos["codigo"])
+        pagina = admin.get("/suscripcion")
+        assert pagina.status_code == 200
+        assert "Plan para organizaciones" in pagina.text
+        assert "1 de 2" in pagina.text
+
+        r = admin.post(
+            "/suscripcion/organizacion/conjuntos",
+            data={
+                "conjunto": f"Segundo {sufijo}",
+                "codigo": codigo_nuevo,
+                "pais": "CO",
+                "accion": "manual",
+            },
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303, r.text
+        assert r.headers["location"].startswith("/suscripcion/estado/")
+        assert "manual=1" in r.headers["location"]
+        assert admin.get(r.headers["location"]).status_code == 200
+
+        with SessionLocal() as db:
+            original = db.get(Conjunto, datos["conjunto_id"])
+            segundo = db.query(Conjunto).filter(Conjunto.code == codigo_nuevo).one()
+            assert segundo.organization_id == original.organization_id
+            assert segundo.active is False
+            admin_original = db.get(User, datos["admin_id"])
+            nuevo_admin = (
+                db.query(User)
+                .filter(User.conjunto_id == segundo.id, User.role == "admin")
+                .one()
+            )
+            assert nuevo_admin.username == admin_original.username
+            assert nuevo_admin.password_hash == admin_original.password_hash
+            assert nuevo_admin.email == admin_original.email
+            assert nuevo_admin.active is False
+            nueva_susc = (
+                db.query(Suscripcion)
+                .filter(Suscripcion.conjunto_id == segundo.id)
+                .one()
+            )
+            assert nueva_susc.estado == "pendiente"
+            assert nueva_susc.precio_cop == 50000
+            assert suscripciones.solicitud_manual_pendiente(db, nueva_susc.id) is not None
+            suscripciones.activar_manual(
+                db,
+                nueva_susc,
+                actor="prueba",
+                referencia=f"org-{sufijo}",
+                monto=50000,
+            )
+            segundo_id = segundo.id
+            organizacion_id = segundo.organization_id
+
+        cliente_nuevo = TestClient(app)
+        login(cliente_nuevo, datos["admin_user"], conjunto=codigo_nuevo)
+        assert cliente_nuevo.get("/admin").status_code == 200
+
+        rechazada = admin.post(
+            "/suscripcion/organizacion/conjuntos",
+            data={
+                "conjunto": f"Tercero {sufijo}",
+                "codigo": codigo_extra,
+                "pais": "CO",
+                "accion": "manual",
+            },
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert rechazada.status_code == 400
+        assert "máximo de 2 conjuntos" in rechazada.text
+        with SessionLocal() as db:
+            assert (
+                db.query(Conjunto)
+                .filter(Conjunto.organization_id == organizacion_id)
+                .count()
+                == 2
+            )
+            assert db.query(Conjunto).filter(Conjunto.code == codigo_extra).first() is None
+            assert db.get(Conjunto, segundo_id).active is True
+    finally:
+        with SessionLocal() as db:
+            cfg = suscripciones.obtener_config(db, crear=True)
+            cfg.max_conjuntos_organizacion = max_anterior
+            db.commit()
+        _limpiar_por_codigo(codigo_nuevo)
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_plan_organizacion_mercadopago_crea_preapproval_propio(client, monkeypatch):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo)
+    codigo_nuevo = f"m{sufijo}"
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-access-token")
+    capturado = {}
+    monkeypatch.setattr(
+        mercadopago,
+        "crear_preapproval",
+        lambda **kwargs: capturado.update(kwargs)
+        or {
+            "id": "pre-org-123",
+            "init_point": "https://checkout.mercadopago.test/pre-org-123",
+            "sandbox_init_point": "https://sandbox.mercadopago.test/pre-org-123",
+        },
+    )
+    try:
+        admin = TestClient(app)
+        login(admin, datos["admin_user"], conjunto=datos["codigo"])
+        r = admin.post(
+            "/suscripcion/organizacion/conjuntos",
+            data={
+                "conjunto": f"MP {sufijo}",
+                "codigo": codigo_nuevo,
+                "pais": "CO",
+                "accion": "mercadopago",
+            },
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303, r.text
+        assert r.headers["location"].startswith("https://sandbox.mercadopago.test/")
+        assert capturado["external_reference"].startswith("vie-suscripcion-")
+        assert capturado["monto_cop"] == 50000
+        with SessionLocal() as db:
+            nuevo = db.query(Conjunto).filter(Conjunto.code == codigo_nuevo).one()
+            suscripcion = (
+                db.query(Suscripcion)
+                .filter(Suscripcion.conjunto_id == nuevo.id)
+                .one()
+            )
+            assert suscripcion.estado == "pendiente"
+            assert suscripcion.preapproval_id == "pre-org-123"
+            assert suscripcion.precio_cop == 50000
+    finally:
+        _limpiar_por_codigo(codigo_nuevo)
         _limpiar_por_codigo(datos["codigo"])

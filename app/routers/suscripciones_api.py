@@ -157,8 +157,10 @@ def estado_publico_suscripcion(
 class ConfigSuscripcionIn(BaseModel):
     precio_cop: int
     limite_usuarios: int
+    max_conjuntos_organizacion: int
     dias_gracia: int
     email_ventas: str
+    email_soporte: str
 
 
 @api_router.patch("/plataforma/suscripciones/config")
@@ -172,8 +174,10 @@ def actualizar_config_suscripcion(
             db,
             precio_cop=data.precio_cop,
             limite_usuarios=data.limite_usuarios,
+            max_conjuntos_organizacion=data.max_conjuntos_organizacion,
             dias_gracia=data.dias_gracia,
             email_ventas=data.email_ventas,
+            email_soporte=data.email_soporte,
             actor=admin.username,
         )
     except suscripciones.SuscripcionInvalida as exc:
@@ -183,8 +187,10 @@ def actualizar_config_suscripcion(
         "config": {
             "precio_cop": reg.precio_cop,
             "limite_usuarios": reg.limite_usuarios,
+            "max_conjuntos_organizacion": reg.max_conjuntos_organizacion,
             "dias_gracia": reg.dias_gracia,
             "email_ventas": reg.email_ventas,
+            "email_soporte": reg.email_soporte,
         },
     }
 

@@ -82,18 +82,19 @@ Le litige reste à deux parties : l’administration ne confirme que le côté g
 
 ## Abonnement au service hébergé
 
-Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel **par immeuble** : prix initial de 50 000 COP/mois, jusqu’à 10 000 comptes et 5 jours de grâce. L’abonnement paie le service hébergé, la maintenance et le développement continu ; il n’achète pas le code.
+Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel **par immeuble** : prix initial de 50 000 COP/mois, jusqu’à 10 000 comptes et 5 jours de grâce. Le **forfait Organisation** permet d’acheter des immeubles supplémentaires pour la même organisation depuis `/suscripcion` jusqu’à la limite configurable (10 par défaut). L’abonnement paie le service hébergé, la maintenance et le développement continu ; il n’achète pas le code.
 
 L’administration de l’immeuble ouvre **`/suscripcion`** depuis le menu ou le lien **Abonnement** de l’en-tête. Elle y voit :
 
 - l’état du forfait, le prix et la date de fin de validité ;
 - le nombre de comptes utilisés par l’immeuble par rapport à la limite ;
 - l’historique des paiements approuvés, avec fournisseur et référence ;
-- les boutons pour payer ou réessayer avec Mercado Pago, demander un paiement manuel et annuler le renouvellement automatique.
+- les boutons pour payer ou réessayer avec Mercado Pago, demander un paiement manuel et annuler le renouvellement automatique ;
+- le formulaire du **forfait Organisation** pour acheter un immeuble supplémentaire tant que la limite n’est pas atteinte.
 
-États visibles : **paiement en attente** (le compte n’est pas encore actif), **actif**, **en période de grâce**, **expiré**, **annulé** et **annulé jusqu’à la fin de la période**. Si un paiement échoue, l’immeuble conserve 5 jours de grâce. Passé ce délai, l’exploitation est bloquée et seule l’administration peut entrer dans `/suscripcion` pour payer ; les données sont conservées et réactivées dès la confirmation du paiement. L’annulation arrête le prochain renouvellement et maintient l’accès jusqu’à la fin de la période déjà payée, sans remboursement automatique.
+États visibles : **paiement en attente** (le compte n’est pas encore actif), **actif**, **en période de grâce**, **expiré**, **annulé** et **annulé jusqu’à la fin de la période**. Si un paiement échoue, l’immeuble conserve 5 jours de grâce. Passé ce délai, l’exploitation est bloquée et seule l’administration peut entrer dans `/suscripcion` pour payer ; les données sont conservées pendant 6 mois et réactivées dès la confirmation du paiement. L’annulation arrête le prochain renouvellement et maintient l’accès jusqu’à la fin de la période déjà payée, sans remboursement automatique.
 
-Si Mercado Pago est indisponible ou échoue, le courriel des ventes (`admin@vie-app.co` par défaut) est affiché et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma`. La page publique de suivi sans session affiche seulement l’état, la validité et la référence manuelle ; l’organisation, l’immeuble, le compte et le prix apparaissent après connexion en tant qu’administration. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Si Mercado Pago est indisponible ou échoue, les courriels des ventes (`admin@vie-app.co` par défaut) et de l’assistance (`soporte@vie-app.co` par défaut) sont affichés et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma`. La page publique de suivi sans session affiche seulement l’état, la validité et la référence manuelle ; l’organisation, l’immeuble, le compte et le prix apparaissent après connexion en tant qu’administration. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Assistance et profil
 

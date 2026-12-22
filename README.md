@@ -62,9 +62,12 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis.
 La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual por conjunto:
 precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de gracia y
-pago con Mercado Pago Suscripciones en COP. Si Mercado Pago falla o no está configurado, la
-compra se gestiona por correo a `admin@vie-app.co` y superadministración la activa desde
-`/plataforma`. Los conjuntos existentes sin suscripción registrada quedan exentos.
+pago con Mercado Pago Suscripciones en COP. El **plan Organización** permite a una
+organización con más de un conjunto comprar conjuntos adicionales desde `/suscripcion`,
+hasta 10 por defecto (configurable en `/plataforma`). Si Mercado Pago falla o no está
+configurado, la compra se gestiona por correo a `admin@vie-app.co` o `soporte@vie-app.co`
+y superadministración la activa desde `/plataforma`. Los conjuntos vencidos conservan sus
+datos por 6 meses; los existentes sin suscripción registrada quedan exentos.
 
 - `/` es la landing pública; `/login` sigue siendo el acceso actual y `/suscribirse` es la
   venta. `/suscripcion` es la gestión del administrador y `/condiciones` publica las
@@ -703,8 +706,10 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial del plan mensual por conjunto (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto | `10000` |
+| `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización del plan Organización (2 a 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo | `5` |
 | `VIE_VENTAS_EMAIL` | Correo visible para pago manual y fallback de Mercado Pago | `admin@vie-app.co` |
+| `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Suscripciones (`TEST-` o `APP_USR-`); solo en `.env` o Railway | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta de Webhooks; valida `x-signature` | vacío |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |

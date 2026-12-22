@@ -1,4 +1,5 @@
-{# Contrato: resumen.precio_cop, idioma y enlace_manual/email_ventas; los flags
+{# Contrato: resumen.precio_cop, idioma, enlace_manual/email_ventas y
+   enlace_soporte/email_soporte; los flags
    manual_mostrar_form, manual_mostrar_contacto y manual_action los define quien incluye el parcial.
    El POST está protegido en servidor por validación de Origin/Referer same-origin. #}
 {% set manual_mostrar_form = manual_mostrar_form|default(false) %}
@@ -10,6 +11,9 @@
     <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual|default('') }}</code></dd></div>
     <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop, idioma) }}</dd></div>
     <div><dt>{{ t('suscripcion.manual_email') }}</dt><dd><a href="{{ enlace_manual|default('')|e }}">{{ email_ventas|default('')|e }}</a></dd></div>
+    {% if email_soporte is defined and email_soporte %}
+    <div><dt>{{ t('suscripcion.manual_email_soporte') }}</dt><dd><a href="{{ enlace_soporte|default('')|e }}">{{ email_soporte|e }}</a></dd></div>
+    {% endif %}
   </dl>
   {% if resumen.solicitud_manual %}
   <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>

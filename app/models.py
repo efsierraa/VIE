@@ -916,10 +916,10 @@ PROVEEDORES_PAGO = ("mercadopago", "manual")
 class SuscripcionConfig(Base):
     """Configuración global de suscripciones (singleton id=1).
 
-    El precio y el límite se leen de aquí. `obtener_config` inicializa la fila
-    con `VIE_SUSCRIPCION_*`; los defaults de columna son solo respaldo para
-    inserciones manuales. Los secretos de Mercado Pago no viven en la base: se
-    leen siempre de variables de entorno.
+    El precio, los límites y los correos se leen de aquí. `obtener_config`
+    inicializa la fila con `VIE_SUSCRIPCION_*` y `VIE_*_EMAIL`; los defaults de
+    columna son solo respaldo para inserciones manuales. Los secretos de
+    Mercado Pago no viven en la base: se leen siempre de variables de entorno.
     """
 
     __tablename__ = "suscripcion_config"
@@ -927,8 +927,10 @@ class SuscripcionConfig(Base):
     id = Column(Integer, primary_key=True)
     precio_cop = Column(Integer, default=50000, nullable=False)
     limite_usuarios = Column(Integer, default=10000, nullable=False)
+    max_conjuntos_organizacion = Column(Integer, default=10, nullable=False)
     dias_gracia = Column(Integer, default=5, nullable=False)
     email_ventas = Column(String(320), default="admin@vie-app.co", nullable=False)
+    email_soporte = Column(String(320), default="soporte@vie-app.co", nullable=False)
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(
         DateTime, default=utcnow, onupdate=utcnow, server_default=func.now(), nullable=False

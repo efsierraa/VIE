@@ -53,13 +53,15 @@ On mobile, pages are organized with a bottom navigation bar.
 
 ## Subscriptions and landing page
 
-VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The
-official instance at `vie-app.co` is funded by a monthly subscription per community:
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription per community:
 initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace days, and
-payment through Mercado Pago Suscripciones in COP. If Mercado Pago fails or is not
-configured, the purchase is handled by email at `admin@vie-app.co` and superadministration
-activates it from `/plataforma`. Existing communities without a registered subscription
-remain exempt.
+payment through Mercado Pago Suscripciones in COP. The **Organization plan** lets an
+organization with more than one community buy additional communities from `/suscripcion`,
+up to 10 by default (configurable in `/plataforma`). If Mercado Pago fails or is not
+configured, the purchase is handled by email at `admin@vie-app.co` or
+`soporte@vie-app.co`, and superadministration activates it from `/plataforma`. Expired
+communities keep their data for 6 months; existing communities without a registered
+subscription remain exempt.
 
 - `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
   is the sales page. `/suscripcion` is where administrators manage the subscription, and
@@ -328,8 +330,10 @@ Open `http://127.0.0.1:8000`.
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Initial monthly plan price per community (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
+| `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Initial Organization plan community limit per organization (2 to 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
 | `VIE_VENTAS_EMAIL` | Visible email for manual payment and Mercado Pago fallback | `admin@vie-app.co` |
+| `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Railway | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Webhooks secret signature; validates `x-signature` | empty |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |

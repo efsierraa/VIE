@@ -1807,6 +1807,21 @@ def _agregar_columnas_contingencia_paquetes() -> None:
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    columnas_suscripcion = {
+        columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
+    }
+    if "max_conjuntos_organizacion" not in columnas_suscripcion or "email_soporte" not in columnas_suscripcion:
+        with engine.begin() as conn:
+            if "max_conjuntos_organizacion" not in columnas_suscripcion:
+                conn.exec_driver_sql(
+                    "ALTER TABLE suscripcion_config ADD COLUMN "
+                    "max_conjuntos_organizacion INTEGER DEFAULT 10 NOT NULL"
+                )
+            if "email_soporte" not in columnas_suscripcion:
+                conn.exec_driver_sql(
+                    "ALTER TABLE suscripcion_config ADD COLUMN "
+                    "email_soporte VARCHAR(320) DEFAULT 'soporte@vie-app.co' NOT NULL"
+                )
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
