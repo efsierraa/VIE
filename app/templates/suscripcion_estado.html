@@ -7,7 +7,7 @@
 {% set pagos_habilitados = pagos_habilitados|default(true, true) %}
 {% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
 {% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
-{% set correo_soporte = resumen.email_soporte|default(email_soporte|default(config.email_soporte if config is defined and config.email_soporte is defined else 'soporte@vie-app.co', true), true) %}
+{% set correo_soporte = (resumen.email_soporte if resumen is defined and resumen.email_soporte else email_soporte|default('soporte@vie-app.co', true)) %}
 {% if no_encontrada %}
 <section class="card narrow center">
   {% if borrada|default(false) %}
@@ -60,7 +60,7 @@
 
   {% if en_prueba %}
   <p class="alert ok" role="status">{{ t('suscripcion.estado_pagina.prueba_titulo') }}</p>
-  <p>{{ t('suscripcion.estado_pagina.prueba_texto', dias=resumen.dias_restantes|default(0)) }}</p>
+  <p>{{ t('suscripcion.estado_pagina.prueba_texto', dias=(resumen.dias_restantes if resumen.dias_restantes is not none else 0)) }}</p>
   <p><a class="button" href="{{ login_url }}">{{ t('suscripcion.estado_pagina.ir_login') }}</a></p>
   {% elif prueba_vencida %}
   <p class="alert error" role="status">{{ t('suscripcion.estado_pagina.prueba_vencida_titulo') }}</p>

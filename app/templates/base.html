@@ -53,9 +53,9 @@
   </nav>
 </header>
 <main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
-{% if prueba_aviso is defined and prueba_aviso and user is defined and user and user.role == 'admin' %}
+{% if prueba_aviso is defined and prueba_aviso and user is defined and user and user.role == 'admin' and ruta_actual != '/suscripcion' %}
 <p class="alert {{ 'error' if prueba_aviso.por_vencer|default(false) else 'alerta' }} banda-prueba" role="status">
-  {{ t('suscripcion.bandera_prueba', dias=prueba_aviso.dias_restantes|default(0), fecha=(prueba_aviso.fecha_fin|dt if prueba_aviso.fecha_fin is defined and prueba_aviso.fecha_fin else '—')) }}
+  {{ t('suscripcion.bandera_prueba', dias=prueba_aviso.dias_restantes|default(0), fecha=prueba_aviso.fecha_fin|default(none)|dt) }}
   <a href="/suscripcion">{{ t('suscripcion.bandera_prueba_enlace') }}</a>
 </p>
 {% endif %}

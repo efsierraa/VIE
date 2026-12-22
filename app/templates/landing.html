@@ -126,7 +126,7 @@
       <li>{{ t('landing.prueba_gratis_punto_3', dias=prueba_dias) }}</li>
       <li>{{ t('landing.prueba_gratis_punto_4') }}</li>
     </ul>
-    <p class="hint">{{ t('landing.prueba_gratis_soporte', email=correo_soporte) }}</p>
+    <p class="hint">{{ t('landing.prueba_gratis_soporte', email=correo_soporte|e) }}</p>
     <div class="landing-acciones landing-acciones-centradas">
       <a class="button landing-cta" href="/suscribirse">{{ t('landing.prueba_gratis_cta', dias=prueba_dias) }}</a>
     </div>

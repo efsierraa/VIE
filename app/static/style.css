@@ -4185,6 +4185,16 @@ button.foto-paquete-ampliar:hover { background: none; }
   color: #fff;
   border-color: var(--verde-oscuro);
 }
+.landing-final .landing-cta:active {
+  background: var(--verde-oscuro);
+  color: #fff;
+  border-color: var(--verde-oscuro);
+}
+.landing-final .landing-cta:disabled,
+.landing-final .landing-cta[aria-disabled="true"] {
+  opacity: .6;
+  cursor: not-allowed;
+}
 .chip.chip-suscripcion-exenta { background: var(--info-suave); color: var(--info-texto); }
 .chip.chip-suscripcion-pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-activa { background: var(--ok-suave); color: var(--ok); }

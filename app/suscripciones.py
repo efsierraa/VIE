@@ -416,6 +416,11 @@ def acceso_permitido(conjunto, ahora: datetime | None = None) -> bool:
     return estado_efectivo(suscripcion, ahora) in ESTADOS_CON_ACCESO
 
 
+def en_prueba(suscripcion, ahora: datetime | None = None) -> bool:
+    """True durante la prueba y en la ventana vencida antes de la purga."""
+    return estado_efectivo(suscripcion, ahora) in ("prueba", "prueba_vencida")
+
+
 def _pagos_recientes(db: Session, suscripcion: Suscripcion | None) -> list[dict]:
     if suscripcion is None:
         return []
@@ -850,7 +855,6 @@ def crear_suscripciones_pendientes(
                 pais=pais_normalizado,
             )
         except ContactoInvalido as exc:
-            db.rollback()
             raise SuscripcionInvalida("error.email_invalido") from exc
     password_hash = hash_password(clave)
     ahora_prueba = utcnow() if usar_prueba else None
@@ -1037,10 +1041,7 @@ def registrar_pago_aprobado(
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
         suscripcion.ultimo_error = motivo_no_reactivable
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
+        db.flush()
         log.warning(
             "suscripcion_pago_no_reactivable suscripcion=%s motivo=%s",
             suscripcion.id,
@@ -1727,10 +1728,7 @@ def activar_manual(
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
         suscripcion.ultimo_error = motivo_no_reactivable
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
+        db.flush()
         log.warning(
             "suscripcion_manual_no_reactivable suscripcion=%s motivo=%s",
             suscripcion.id,

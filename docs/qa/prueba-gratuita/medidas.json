@@ -6,7 +6,17 @@
     "servidor": "uvicorn local con SQLite aislada ignored/qa-308 (eliminada al terminar); VIE_ENFORCE_ADMIN_2FA=0, VIE_COOKIE_SECURE=0, VIE_RATE_LIMIT=0, VIE_DEV=1",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
-    "pagina": "GET /, /suscribirse, /suscripcion, /admin, /admin/historial, /plataforma, /condiciones, /suscripcion/estado/<token>, /login",
+    "paginas": [
+      "GET /",
+      "GET /suscribirse",
+      "GET /suscripcion",
+      "GET /admin",
+      "GET /admin/historial",
+      "GET /plataforma",
+      "GET /condiciones",
+      "GET /suscripcion/estado/<token>",
+      "GET /login"
+    ],
     "anchos": [
       390,
       1280

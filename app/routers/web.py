@@ -1275,11 +1275,7 @@ def _suscripcion_en_prueba(
     )
     if conjunto is None:
         return False
-    suscripcion = getattr(conjunto, "suscripcion", None)
-    return suscripciones.estado_efectivo(suscripcion, ahora) in (
-        "prueba",
-        "prueba_vencida",
-    )
+    return suscripciones.en_prueba(getattr(conjunto, "suscripcion", None), ahora)
 
 
 def _preparar_token_publico(
@@ -1398,6 +1394,7 @@ def _render_suscribirse(
             "formulario": formulario,
             "error": error,
             "modo_pago": bool(modo_pago),
+            "pago_forzado": bool(modo_pago),
             "prueba_habilitada": bool(config.prueba_habilitada and not modo_pago),
             "prueba_ya_usada": bool(prueba_ya_usada),
             "alta_pagada_url": "/suscribirse?pago=1",
@@ -3738,6 +3735,7 @@ def admin_historial_page(
     pagina_p: str = "1",
     pagina_ed: str = "1",
     pagina_s: str = "1",
+    error: str | None = None,
     db: Session = Depends(get_db),
 ):
     zona = _zona_de_usuario(user)
@@ -4025,6 +4023,7 @@ def admin_historial_page(
         {
             "user": user,
             "prueba_aviso": _prueba_aviso(db, user),
+            "error": error,
             "tipo": tipo,
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,

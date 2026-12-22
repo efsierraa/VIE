@@ -73,7 +73,7 @@ Todas están en español, en escritorio 1280 × 1000 y móvil 390 × 1200; el su
 
 ## Mediciones
 
-`medidas.json` registra las 36 capturas con `archivo`, `ruta`, `viewport`, `scroll_width`, `client_width`, `scroll_height`, `body_scroll_width` y `overflow`, además de la metadata de fecha, rama, commit, servidor, navegador y protocolo.
+`medidas.json` registra las 36 capturas con `archivo`, `ruta`, `viewport`, `scroll_width`, `client_width`, `scroll_height`, `body_scroll_width` y `overflow`, además de la metadata de fecha, rama, commit, servidor, navegador, protocolo y `paginas` (lista de rutas capturadas).
 
 Resultado: **36 de 36 capturas sin desbordamiento horizontal del documento**. En todas, `scroll_width === client_width` y `body_scroll_width === client_width` a 1280 y a 390 px; `overflow` es `false`. Las tablas anchas de `/plataforma` y del historial de pagos quedan dentro de `.table-wrap` con desplazamiento interno; no ensanchan la página.
 

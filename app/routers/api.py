@@ -5569,9 +5569,7 @@ def _conjunto_en_prueba(db: Session, conjunto_id: int) -> bool:
     )
     if conjunto is None:
         return False
-    return suscripciones.estado_efectivo(
-        getattr(conjunto, "suscripcion", None)
-    ) in ("prueba", "prueba_vencida")
+    return suscripciones.en_prueba(getattr(conjunto, "suscripcion", None))
 
 
 # --- Asistencia por conjunto (administrador del conjunto, #282) --------------

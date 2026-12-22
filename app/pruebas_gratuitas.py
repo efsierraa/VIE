@@ -797,11 +797,11 @@ def _purgar_una_prueba(
 
 
 def _eliminar_archivos(claves: list[str], resumen: dict[str, int]) -> None:
-    base = directorio_adjuntos()
+    base = directorio_adjuntos().resolve()
     for clave in claves:
         try:
             ruta = (base / clave).resolve()
-            if ruta.parent != base:
+            if ruta == base or not ruta.is_relative_to(base):
                 log.warning("prueba_purga_archivo_ruta_invalida")
                 resumen["archivos_adjuntos_error"] += 1
                 continue
@@ -869,6 +869,9 @@ def purgar_pruebas_vencidas(
         if resultado.get("pospuesta"):
             resumen["pruebas_pospuestas"] += 1
             continue
+        # Cada candidata se confirma por separado: un fallo de commit revierte
+        # solo su transacción y las altas anteriores ya persistidas siguen
+        # contabilizadas; los archivos se eliminan únicamente tras el commit.
         try:
             db.commit()
         except Exception as exc:
