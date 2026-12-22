@@ -1819,25 +1819,43 @@ def _ensure_schema():
         columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
     }
     if "max_conjuntos_organizacion" not in columnas_suscripcion or "email_soporte" not in columnas_suscripcion:
-        with engine.begin() as conn:
-            if "max_conjuntos_organizacion" not in columnas_suscripcion:
-                conn.exec_driver_sql(
-                    "ALTER TABLE suscripcion_config ADD COLUMN "
-                    "max_conjuntos_organizacion INTEGER DEFAULT 10 NOT NULL"
-                )
-            if "email_soporte" not in columnas_suscripcion:
-                conn.exec_driver_sql(
-                    "ALTER TABLE suscripcion_config ADD COLUMN "
-                    "email_soporte VARCHAR(320) DEFAULT 'soporte@vie-app.co' NOT NULL"
-                )
-    if "email_ventas" in columnas_suscripcion:
-        # Columna legada del correo de ventas: al retirarla del modelo, una
-        # base existente la conserva NOT NULL y bloquearía el alta de la fila
-        # de configuración. Se elimina tras crear email_soporte.
-        with engine.begin() as conn:
-            conn.exec_driver_sql(
-                "ALTER TABLE suscripcion_config DROP COLUMN email_ventas"
+        try:
+            with engine.begin() as conn:
+                if "max_conjuntos_organizacion" not in columnas_suscripcion:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE suscripcion_config ADD COLUMN "
+                        "max_conjuntos_organizacion INTEGER DEFAULT 10 NOT NULL"
+                    )
+                if "email_soporte" not in columnas_suscripcion:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE suscripcion_config ADD COLUMN "
+                        "email_soporte VARCHAR(320) DEFAULT 'soporte@vie-app.co' NOT NULL"
+                    )
+        except SQLAlchemyError as exc:
+            _vie_log.warning(
+                "suscripcion_config_columnas_error error=%s",
+                _sin_credenciales(str(exc))[:200],
             )
+    if "email_ventas" in columnas_suscripcion:
+        # Columna legada del correo de ventas: una base existente puede
+        # conservarla NOT NULL y bloquear el alta de la fila de configuración.
+        # La retirada es best-effort: si el motor no permite DROP COLUMN se
+        # conserva la columna y se registra el aviso sin impedir el arranque.
+        actuales = {
+            columna["name"]
+            for columna in inspect(engine).get_columns("suscripcion_config")
+        }
+        if "email_soporte" in actuales:
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE suscripcion_config DROP COLUMN email_ventas"
+                    )
+            except SQLAlchemyError as exc:
+                _vie_log.warning(
+                    "suscripcion_config_email_ventas_no_eliminada error=%s",
+                    _sin_credenciales(str(exc))[:200],
+                )
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
@@ -2135,13 +2153,13 @@ def _ejecutar_retencion_suscripciones() -> None:
         retencion_suscripciones.purgar_conjuntos_vencidos(db)
 
 
-def _reportar_barrido(tarea: asyncio.Task) -> None:
+def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:
     """Si el bucle muere fuera de lo previsto, deja rastro en el log."""
     if tarea.cancelled():
         return
     error = tarea.exception()
     if error is not None:
-        _vie_log.error("barrido_recordatorios_terminó tipo=%s", type(error).__name__)
+        _vie_log.error("%s_terminó tipo=%s", nombre, type(error).__name__)
 
 
 REINTENTO_ARRANQUE_SEGUNDOS = 5
@@ -2450,6 +2468,9 @@ async def lifespan(app: FastAPI):
     barrido.add_done_callback(_reportar_barrido)
     retencion = asyncio.create_task(_bucle_retencion_suscripciones())
     app.state.barrido_retencion = retencion
+    retencion.add_done_callback(
+        lambda tarea: _reportar_barrido(tarea, "barrido_retencion_suscripciones")
+    )
     try:
         yield
     finally:
@@ -2485,7 +2506,10 @@ async def lifespan(app: FastAPI):
         app.state.cerrando = False
         app.state.parada_arranque = None
         app.state.barrido_retencion = None
-        mercadopago.cerrar_cliente()
+        try:
+            mercadopago.cerrar_cliente()
+        except Exception as exc:
+            _vie_log.warning("mercadopago_cierre_error tipo=%s", type(exc).__name__)
 
 
 class EstaticosConCache(StaticFiles):

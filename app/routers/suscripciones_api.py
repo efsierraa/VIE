@@ -86,8 +86,6 @@ async def webhook_mercado_pago(request: Request):
         log.warning("mercadopago_webhook_sin_secreto")
         raise _http_error(503, "suscripcion.error.webhook_no_configurado")
 
-    verificar_limite(request, "webhook-mercadopago-entrada", 600, 600)
-    registrar_intento(request, "webhook-mercadopago-entrada")
     try:
         cuerpo = await request.json()
     except (ValueError, UnicodeDecodeError, ClientDisconnect) as exc:

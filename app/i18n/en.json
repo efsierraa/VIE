@@ -56,6 +56,7 @@
   "suscribirse.titulo": "Subscribe your community to VIE",
   "suscribirse.intro": "<strong>One monthly plan per community.</strong> VIE's code is open and can be self-hosted for free; this subscription pays for the official service at <code>vie-app.co</code>, maintenance, and continuous development.",
   "suscribirse.plan_eyebrow": "Monthly plan",
+  "suscribirse.plan_selector_legend": "Choose your plan",
   "suscribirse.plan_titulo": "VIE Community",
   "suscribirse.plan_mes": "COP / month",
   "suscribirse.plan_por_conjunto": "Charged per residential community. The Organization plan lets you buy several communities at once here or from /suscripcion.",

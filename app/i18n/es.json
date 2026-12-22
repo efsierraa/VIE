@@ -56,6 +56,7 @@
   "suscribirse.titulo": "Suscribe tu conjunto a VIE",
   "suscribirse.intro": "<strong>Un plan mensual por conjunto.</strong> El código de VIE es abierto y se puede autoalojar gratis; esta suscripción paga el servicio oficial en <code>vie-app.co</code>, el mantenimiento y el desarrollo continuo.",
   "suscribirse.plan_eyebrow": "Plan mensual",
+  "suscribirse.plan_selector_legend": "Elige tu plan",
   "suscribirse.plan_titulo": "VIE Conjunto",
   "suscribirse.plan_mes": "COP / mes",
   "suscribirse.plan_por_conjunto": "Se cobra por cada conjunto residencial. El plan Organización permite comprar varios conjuntos a la vez aquí o desde /suscripcion.",

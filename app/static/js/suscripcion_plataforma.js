@@ -35,6 +35,8 @@
     alert(texto);
   };
 
+  // Los límites de los inputs replican el contrato del servidor, que siempre
+  // revalida en `suscripciones.actualizar_config` al recibir el PATCH.
   const enteroValido = campo => {
     if (!campo) return null;
     const texto = campo.value.trim();
@@ -138,10 +140,9 @@
   window.addEventListener("hashchange", abrirPanelSuscripciones);
 
   const recargarSuscripciones = () => {
-    let recordar = null;
-    if (typeof recordarDestino === "function") recordar = recordarDestino;
-    else if (typeof window.recordarDestino === "function") recordar = window.recordarDestino;
-    if (recordar) recordar("#suscripciones-config");
+    if (typeof window.recordarDestino === "function") {
+      window.recordarDestino("#suscripciones-config");
+    }
     location.reload();
   };
 

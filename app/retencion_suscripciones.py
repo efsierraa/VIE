@@ -14,7 +14,7 @@ import logging
 import os
 from datetime import datetime
 
-from sqlalchemy import func
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -101,7 +101,16 @@ def restar_meses(fecha: datetime, meses: int) -> datetime:
 
 
 def _fecha_fin_efectiva(suscripcion: Suscripcion) -> datetime | None:
-    return suscripcion.periodo_fin or suscripcion.cancelada_en
+    fechas = [
+        fecha
+        for fecha in (
+            suscripcion.periodo_fin,
+            suscripcion.gracia_hasta,
+            suscripcion.cancelada_en,
+        )
+        if fecha is not None
+    ]
+    return max(fechas) if fechas else None
 
 
 def _debe_purgarse(suscripcion: Suscripcion, momento: datetime, corte: datetime) -> bool:
@@ -120,13 +129,15 @@ def suscripciones_candidatas(
     """Suscripciones cuya retención ya expiró, listas para bloquear y re-verificar."""
     momento = ahora or utcnow()
     corte = restar_meses(momento, _meses_retencion(meses))
-    fecha_fin = func.coalesce(Suscripcion.periodo_fin, Suscripcion.cancelada_en)
     filas = (
         db.query(Suscripcion)
         .filter(
             Suscripcion.estado.in_(("activa", "cancelada")),
-            fecha_fin.isnot(None),
-            fecha_fin <= corte,
+            or_(
+                Suscripcion.periodo_fin <= corte,
+                Suscripcion.gracia_hasta <= corte,
+                Suscripcion.cancelada_en <= corte,
+            ),
         )
         .order_by(Suscripcion.id)
         .all()
@@ -136,6 +147,10 @@ def suscripciones_candidatas(
 
 def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
     conteo = _resumen_vacio()
+    usuario_ids = [
+        fila[0]
+        for fila in db.query(User.id).filter(User.conjunto_id == conjunto_id).all()
+    ]
 
     conteo["fotos_documento"] = (
         db.query(DocumentEvidencePhoto)
@@ -165,29 +180,110 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         .filter(Visit.conjunto_id == conjunto_id)
         .delete(synchronize_session=False)
     )
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            conteo["visitas"] += (
+                db.query(Visit)
+                .filter(
+                    Visit.conjunto_id != conjunto_id,
+                    Visit.resident_id.in_(lote),
+                )
+                .delete(synchronize_session=False)
+            )
+            db.query(Visit).filter(
+                Visit.conjunto_id != conjunto_id,
+                Visit.entry_guard_id.in_(lote),
+            ).update({Visit.entry_guard_id: None}, synchronize_session=False)
+            db.query(Visit).filter(
+                Visit.conjunto_id != conjunto_id,
+                Visit.exit_guard_id.in_(lote),
+            ).update({Visit.exit_guard_id: None}, synchronize_session=False)
     conteo["paquetes"] = (
         db.query(Package)
         .filter(Package.conjunto_id == conjunto_id)
         .delete(synchronize_session=False)
     )
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            conteo["paquetes"] += (
+                db.query(Package)
+                .filter(
+                    Package.conjunto_id != conjunto_id,
+                    Package.resident_id.in_(lote),
+                )
+                .delete(synchronize_session=False)
+            )
+            db.query(Package).filter(
+                Package.conjunto_id != conjunto_id,
+                Package.delivered_by.in_(lote),
+            ).update({Package.delivered_by: None}, synchronize_session=False)
 
     # El vínculo niño/acompañante es una FK a la misma tabla: se anula antes
     # de borrar para que el orden funcione también con FKs activas.
-    db.query(PoolAccess).filter(
-        PoolAccess.conjunto_id == conjunto_id,
-        PoolAccess.acompanante_acceso_id.isnot(None),
-    ).update({PoolAccess.acompanante_acceso_id: None}, synchronize_session=False)
+    pool_ids = [
+        fila[0]
+        for fila in db.query(PoolAccess.id)
+        .filter(PoolAccess.conjunto_id == conjunto_id)
+        .all()
+    ]
+    for inicio in range(0, len(pool_ids), _LOTE_IDS):
+        lote = pool_ids[inicio : inicio + _LOTE_IDS]
+        db.query(PoolAccess).filter(
+            PoolAccess.acompanante_acceso_id.in_(lote)
+        ).update({PoolAccess.acompanante_acceso_id: None}, synchronize_session=False)
     conteo["piscina"] = (
         db.query(PoolAccess)
         .filter(PoolAccess.conjunto_id == conjunto_id)
         .delete(synchronize_session=False)
     )
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            for campo in (
+                PoolAccess.resident_id,
+                PoolAccess.entry_guard_id,
+                PoolAccess.exit_guard_id,
+            ):
+                db.query(PoolAccess).filter(
+                    PoolAccess.conjunto_id != conjunto_id,
+                    campo.in_(lote),
+                ).update({campo: None}, synchronize_session=False)
 
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            db.query(DocumentEvidencePhoto).filter(
+                DocumentEvidencePhoto.conjunto_id != conjunto_id,
+                DocumentEvidencePhoto.created_by_id.in_(lote),
+            ).update(
+                {DocumentEvidencePhoto.created_by_id: None},
+                synchronize_session=False,
+            )
+            db.query(PackageDocumentCheck).filter(
+                PackageDocumentCheck.conjunto_id != conjunto_id,
+                PackageDocumentCheck.verifier_id.in_(lote),
+            ).update(
+                {PackageDocumentCheck.verifier_id: None},
+                synchronize_session=False,
+            )
     conteo["ediciones"] = (
         db.query(EditLog)
         .filter(EditLog.conjunto_id == conjunto_id)
         .delete(synchronize_session=False)
     )
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            conteo["ediciones"] += (
+                db.query(EditLog)
+                .filter(
+                    EditLog.conjunto_id != conjunto_id,
+                    EditLog.editor_id.in_(lote),
+                )
+                .delete(synchronize_session=False)
+            )
     conteo["config_asistente_conjunto"] = (
         db.query(AsistenteConfigConjunto)
         .filter(AsistenteConfigConjunto.conjunto_id == conjunto_id)
@@ -199,9 +295,6 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         .delete(synchronize_session=False)
     )
 
-    usuario_ids = [
-        fila[0] for fila in db.query(User.id).filter(User.conjunto_id == conjunto_id).all()
-    ]
     for inicio in range(0, len(usuario_ids), _LOTE_IDS):
         lote = usuario_ids[inicio : inicio + _LOTE_IDS]
         conteo["politicas_asistente"] += (
@@ -221,7 +314,10 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         )
         conteo["feedback_desvinculado"] += (
             db.query(Feedback)
-            .filter(Feedback.user_id.in_(lote))
+            .filter(
+                Feedback.user_id.in_(lote),
+                Feedback.conjunto_id == conjunto_id,
+            )
             .update({Feedback.user_id: None}, synchronize_session=False)
         )
     if usuario_ids:
@@ -268,11 +364,21 @@ def purgar_conjuntos_vencidos(
                 )
                 if bloqueada is not None and _debe_purgarse(bloqueada, momento, corte):
                     conteo = _purgar_conjunto(db, bloqueada.conjunto_id)
-            db.commit()
         except Exception as exc:  # un Conjunto fallido no bloquea a los demás
-            db.rollback()
+            if not db.is_active:
+                db.rollback()
             log.warning(
                 "retencion_suscripcion_error conjunto_id=%s tipo=%s",
+                conjunto_id,
+                type(exc).__name__,
+            )
+            continue
+        try:
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            log.warning(
+                "retencion_suscripcion_commit_error conjunto_id=%s tipo=%s",
                 conjunto_id,
                 type(exc).__name__,
             )

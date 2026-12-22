@@ -76,8 +76,9 @@
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios, idioma), limite=formatear_entero(resumen.limite_usuarios, idioma)) }}</p>
 </section>
 
-{% set org = resumen_organizacion|default({}) %}
-{% if org %}
+  {% set org = resumen_organizacion|default({}) %}
+  {% set org_disponibles = org.disponibles|default(0, true)|int %}
+  {% if org %}
 <section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
   <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
   <h2 id="organizacion-plan-titulo">{{ t('suscripcion.organizacion.titulo') }}</h2>
@@ -87,7 +88,7 @@
   <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>
     <label>{{ t('suscripcion.organizacion.cantidad') }}
       <select name="cantidad" data-cantidad-conjuntos>
-        {% for numero in range(1, org.disponibles + 1) %}
+        {% for numero in range(1, org_disponibles + 1) %}
         <option value="{{ numero }}"{% if (formulario_org.cantidad|default(1))|int == numero %} selected{% endif %}>{{ numero }}</option>
         {% endfor %}
       </select>
@@ -181,11 +182,13 @@
         </tr>
       </thead>
       <tbody>
+        {% set proveedores_validos = ('mercadopago', 'manual') %}
         {% for pago in resumen.pagos %}
         <tr>
           <td>{{ pago.pagado_en|dt }}</td>
           <td>{{ formatear_cop(pago.monto_cop, idioma) }}</td>
-          <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
+          {% set proveedor_actual = pago.proveedor if pago.proveedor in proveedores_validos else 'manual' %}
+          <td>{{ t('suscripcion.proveedor.' ~ proveedor_actual) }}</td>
           <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
           {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}
           <td>{{ (pago.detalle or pago.referencia or '')|truncate(160, true, '…') }}</td>

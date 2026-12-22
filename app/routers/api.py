@@ -1806,24 +1806,8 @@ async def import_users_csv(
                 db, conjunto_id, limite=limite_cuentas
             )
         except suscripciones.SuscripcionInvalida as exc:
-            if exc.clave != "suscripcion.error.limite_usuarios":
-                errores.append(
-                    f"línea {num}: "
-                    + i18n.tr(request, exc.clave, **exc.parametros)
-                )
-                omitidas = sum(
-                    1
-                    for fila_restante in filas[num:]
-                    if any(c.strip() for c in fila_restante)
-                )
-                break
             errores.append(
-                f"línea {num}: "
-                + i18n.tr(
-                    request,
-                    "suscripcion.error.limite_usuarios",
-                    limite=limite_cuentas,
-                )
+                f"línea {num}: " + i18n.tr(request, exc.clave, **exc.parametros)
             )
             # `num` es la línea 1-based de la fila actual; `filas[num:]`
             # empieza en la fila siguiente y cuenta las que quedan sin procesar.

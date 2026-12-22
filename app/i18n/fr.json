@@ -56,6 +56,7 @@
   "suscribirse.titulo": "Abonnez votre immeuble à VIE",
   "suscribirse.intro": "<strong>Un forfait mensuel par immeuble.</strong> Le code de VIE est libre et peut être auto-hébergé gratuitement ; cet abonnement paie le service officiel sur <code>vie-app.co</code>, la maintenance et le développement continu.",
   "suscribirse.plan_eyebrow": "Forfait mensuel",
+  "suscribirse.plan_selector_legend": "Choisissez votre forfait",
   "suscribirse.plan_titulo": "VIE Immeuble",
   "suscribirse.plan_mes": "COP / mois",
   "suscribirse.plan_por_conjunto": "Facturé par immeuble résidentiel. Le forfait Organisation permet d’acheter plusieurs immeubles à la fois ici ou depuis /suscripcion.",

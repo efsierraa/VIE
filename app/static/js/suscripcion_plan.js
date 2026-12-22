@@ -12,6 +12,13 @@
     );
     const plantillaExtra = document.getElementById("plan-extra-plantilla");
 
+    const clonarFila = plantilla => {
+      const modelo = plantilla && plantilla.content
+        ? plantilla.content.firstElementChild
+        : null;
+      return modelo ? modelo.cloneNode(true) : null;
+    };
+
     const sincronizarExtra = () => {
       if (!selectorCantidad || !contenedorExtra || !plantillaExtra) return;
       const total = Math.max(2, Number(selectorCantidad.value) || 2);
@@ -20,7 +27,9 @@
         contenedorExtra.lastElementChild.remove();
       }
       while (contenedorExtra.children.length < deseadas) {
-        contenedorExtra.appendChild(plantillaExtra.content.firstElementChild.cloneNode(true));
+        const fila = clonarFila(plantillaExtra);
+        if (!fila) return;
+        contenedorExtra.appendChild(fila);
       }
     };
 
@@ -57,13 +66,23 @@
     );
     const plantilla = document.getElementById("organizacion-conjunto-plantilla");
     if (selector && contenedor && plantilla) {
+      const clonarFilaOrganizacion = () => {
+        const modelo = plantilla.content
+          ? plantilla.content.firstElementChild
+          : null;
+        return modelo ? modelo.cloneNode(true) : null;
+      };
       const sincronizar = () => {
         const total = Math.max(1, Number(selector.value) || 1);
+        // Se conservan las filas existentes: sólo se quitan las sobrantes o se
+        // añaden al final, sin destruir los valores ya escritos al aumentar.
         while (contenedor.children.length > total) {
           contenedor.lastElementChild.remove();
         }
         while (contenedor.children.length < total) {
-          contenedor.appendChild(plantilla.content.firstElementChild.cloneNode(true));
+          const fila = clonarFilaOrganizacion();
+          if (!fila) return;
+          contenedor.appendChild(fila);
         }
       };
       selector.addEventListener("change", sincronizar);

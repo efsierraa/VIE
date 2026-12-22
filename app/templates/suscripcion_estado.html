@@ -32,10 +32,10 @@
 
   <dl class="suscripcion-datos">
     {% if mostrar_detalle %}
-    <div><dt>{{ t('suscripcion.estado_pagina.organizacion') }}</dt><dd>{{ organizacion.name if organizacion else '—' }}</dd></div>
-    <div><dt>{{ t('suscripcion.estado_pagina.conjunto') }}</dt><dd>{{ conjunto.name if conjunto else '—' }}</dd></div>
-    <div><dt>{{ t('suscripcion.estado_pagina.codigo') }}</dt><dd><code>{{ conjunto.code if conjunto else '—' }}</code></dd></div>
-    <div><dt>{{ t('suscripcion.estado_pagina.admin') }}</dt><dd>{{ admin.username if admin else '—' }}</dd></div>
+    <div><dt>{{ t('suscripcion.estado_pagina.organizacion') }}</dt><dd>{{ (organizacion.name if organizacion else '—')|e }}</dd></div>
+    <div><dt>{{ t('suscripcion.estado_pagina.conjunto') }}</dt><dd>{{ (conjunto.name if conjunto else '—')|e }}</dd></div>
+    <div><dt>{{ t('suscripcion.estado_pagina.codigo') }}</dt><dd><code>{{ (conjunto.code if conjunto else '—')|e }}</code></dd></div>
+    <div><dt>{{ t('suscripcion.estado_pagina.admin') }}</dt><dd>{{ (admin.username if admin else '—')|e }}</dd></div>
     <div><dt>{{ t('suscripcion.estado_pagina.precio') }}</dt><dd>{{ formatear_cop(resumen.precio_cop, idioma) }} / {{ t('suscripcion.mes') }}</dd></div>
     {% endif %}
     {% if resumen.periodo_fin %}

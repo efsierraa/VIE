@@ -6,7 +6,8 @@
 <p class="hint">{{ t('suscribirse.intro')|html_catalogo }}</p>
 
 <div class="suscripcion-grid">
-  <div class="suscripcion-planes">
+  <fieldset class="suscripcion-planes">
+  <legend>{{ t('suscribirse.plan_selector_legend') }}</legend>
   <label class="card suscripcion-plan suscripcion-plan-opcion{% if formulario.plan|default('conjunto') != 'organizacion' %} plan-seleccionado{% endif %}">
     <input class="suscripcion-plan-radio" type="radio" name="plan" value="conjunto" form="form-suscripcion"{% if formulario.plan|default('conjunto') != 'organizacion' %} checked{% endif %}>
     <span class="landing-eyebrow">{{ t('suscribirse.plan_eyebrow') }}</span>
@@ -33,7 +34,7 @@
       <li>{{ t('suscribirse.plan_org_punto_3', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
     </ul>
   </label>
-  </div>
+  </fieldset>
 
   <section class="card" aria-labelledby="form-suscripcion-titulo">
     <h2 id="form-suscripcion-titulo">{{ t('suscribirse.form_titulo') }}</h2>

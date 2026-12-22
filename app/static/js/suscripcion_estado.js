@@ -90,6 +90,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           temporizador = setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS);
           peticion = fetch(url, opciones);
         } else {
+          // Sin AbortController (navegadores antiguos) el fetch no se cancela
+          // al vencer el plazo; el sondeo espera el rechazo antes de reintentar.
           const tiempoAgotado = new Promise((_, rechazar) => {
             temporizador = setTimeout(
               () => rechazar(new Error("tiempo agotado")),
@@ -170,7 +172,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           location.reload();
           return;
         }
-        recargarPendiente = false;
+        // El envío sigue en curso: se conserva el aviso para que el timeout
+        // del submit o el próximo cambio de visibilidad recargue al terminar.
         return;
       }
       if (ocultoDesde !== null) {

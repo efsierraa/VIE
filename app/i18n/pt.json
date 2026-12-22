@@ -56,6 +56,7 @@
   "suscribirse.titulo": "Assine seu condomínio ao VIE",
   "suscribirse.intro": "<strong>Um plano mensal por condomínio.</strong> O código do VIE é aberto e pode ser auto-hospedado de graça; esta assinatura paga o serviço oficial em <code>vie-app.co</code>, a manutenção e o desenvolvimento contínuo.",
   "suscribirse.plan_eyebrow": "Plano mensal",
+  "suscribirse.plan_selector_legend": "Escolha seu plano",
   "suscribirse.plan_titulo": "VIE Condomínio",
   "suscribirse.plan_mes": "COP / mês",
   "suscribirse.plan_por_conjunto": "Cobrado por cada condomínio residencial. O plano Organização permite comprar vários condomínios de uma vez aqui ou em /suscripcion.",

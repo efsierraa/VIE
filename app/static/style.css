@@ -2,6 +2,10 @@
   --verde: #2e7d32;
   --verde-oscuro: #1b5e20;
   --verde-suave: #e8f5e9;
+  --verde-profundo: #1b3a23;
+  --verde-secundario: #4b6b53;
+  --texto-oscuro: #263238;
+  --gris-oscuro: #455a64;
   --verde-indicador: var(--verde-oscuro);
   /* Colores del indicador medidos en docs/qa/indicador-159: 7,87:1 y 6,57:1 con blanco. */
   --verde-marco: #43a047;
@@ -3841,7 +3845,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .landing-seccion-cabecera h2,
 .landing-como h2 {
   margin-bottom: 0.4rem;
-  color: #1b3a23;
+  color: var(--verde-profundo);
   font-size: clamp(1.55rem, 3vw, 2.3rem);
 }
 .landing-capturas {
@@ -3877,7 +3881,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   font-size: 0.9rem;
   line-height: 1.45;
 }
-.landing-captura figcaption strong { color: #1b3a23; font-size: 1rem; }
+.landing-captura figcaption strong { color: var(--verde-profundo); font-size: 1rem; }
 .landing-como {
   padding: clamp(1.2rem, 3vw, 2rem);
   border: 1px solid #d7ead9;
@@ -3912,8 +3916,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   font-weight: 800;
   letter-spacing: 0.04em;
 }
-.landing-pasos h3 { margin-bottom: 0.35rem; color: #1b3a23; font-size: 1.05rem; }
-.landing-pasos p { margin: 0; color: #455a64; font-size: 0.92rem; line-height: 1.5; }
+.landing-pasos h3 { margin-bottom: 0.35rem; color: var(--verde-profundo); font-size: 1.05rem; }
+.landing-pasos p { margin: 0; color: var(--gris-oscuro); font-size: 0.92rem; line-height: 1.5; }
 .landing-oss {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
@@ -3967,17 +3971,17 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 .landing-final h2 {
   margin-bottom: 0.6rem;
-  color: #1b3a23;
+  color: var(--verde-profundo);
   font-size: clamp(1.6rem, 3.2vw, 2.4rem);
 }
-.landing-final p { margin: 0 auto 0.7rem; max-width: 40rem; color: #455a64; }
+.landing-final p { margin: 0 auto 0.7rem; max-width: 40rem; color: var(--gris-oscuro); }
 .landing-final p.landing-precio {
   color: var(--verde-oscuro);
   font-size: 1.12rem;
   font-weight: 800;
 }
 .landing-legal { font-size: 0.85rem; }
-.landing-legal a { color: #5f6a6d; }
+.landing-legal a { color: var(--gris-texto); }
 
 .suscripcion-grid {
   display: grid;
@@ -3989,6 +3993,17 @@ button.foto-paquete-ampliar:hover { background: none; }
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.suscripcion-planes legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  color: var(--gris-texto);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 .suscripcion-plan {
   border-color: #c8e6c9;
@@ -4047,10 +4062,10 @@ button.foto-paquete-ampliar:hover { background: none; }
   align-items: baseline;
   gap: 0.35rem;
   margin: 0.5rem 0 0.25rem;
-  color: #1b5e20;
+  color: var(--verde-oscuro);
 }
 .suscripcion-precio strong { font-size: 2.1rem; letter-spacing: -0.035em; }
-.suscripcion-precio span { color: #4b6b53; font-size: 0.9rem; font-weight: 700; }
+.suscripcion-precio span { color: var(--verde-secundario); font-size: 0.9rem; font-weight: 700; }
 .suscripcion-lista {
   display: flex;
   flex-direction: column;
@@ -4063,7 +4078,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
-  color: #37474f;
+  color: var(--verde-secundario);
   font-size: 0.92rem;
   line-height: 1.45;
 }
@@ -4092,7 +4107,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .suscripcion-fieldset legend {
   margin-bottom: 0.55rem;
   padding: 0;
-  color: #263238;
+  color: var(--texto-oscuro);
   font-weight: 800;
 }
 .suscripcion-acciones {
@@ -4115,13 +4130,13 @@ button.foto-paquete-ampliar:hover { background: none; }
   border-left: 3px solid var(--verde-suave);
 }
 .suscripcion-datos dt {
-  color: #5f6a6d;
+  color: var(--gris-texto);
   font-size: 0.78rem;
   font-weight: 700;
 }
 .suscripcion-datos dd {
   margin: 0.12rem 0 0;
-  color: #263238;
+  color: var(--texto-oscuro);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -4135,8 +4150,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   justify-content: space-between;
   gap: 0.8rem;
 }
-.suscripcion-panel-cabecera h2 { margin: 0; color: #1b5e20; }
-.suscripcion-panel-cabecera h2 span { color: #5f6a6d; font-size: 0.9rem; font-weight: 600; }
+.suscripcion-panel-cabecera h2 { margin: 0; color: var(--verde-oscuro); }
+.suscripcion-panel-cabecera h2 span { color: var(--gris-texto); font-size: 0.9rem; font-weight: 600; }
 .suscripcion-manual { border-color: #f0d793; background: linear-gradient(160deg, #fffdf5, #fff); }
 .suscripcion .hint { line-height: 1.5; }
 .chip.chip-suscripcion-exenta { background: var(--info-suave); color: var(--info-texto); }
