@@ -3360,8 +3360,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
 .evidencia-acciones { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; margin-top: 0.5rem; align-items: center; }
 .evidencia-acciones .small { min-height: 44px; }
 .foto-paquete { display: flex; gap: 0.7rem; align-items: center; min-width: 0; }
-.foto-paquete-miniatura,
-.foto-paquete-ampliar {
+.foto-paquete-miniatura {
   flex: none;
   width: 4.5rem;
   height: 4.5rem;
@@ -3373,15 +3372,27 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   color: var(--gris-texto);
 }
 .foto-paquete-ampliar {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
   display: block;
   padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
   overflow: hidden;
   line-height: 0;
-  cursor: zoom-in;
 }
-button.foto-paquete-ampliar:hover { background: var(--gris-suave); }
-button.foto-paquete-ampliar:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
-.foto-paquete-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Vence al hover global de button; la foto y su borde cubren todo el botón. */
+button.foto-paquete-ampliar:hover { background: none; }
+.foto-paquete-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
 .foto-paquete-miniatura svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .foto-paquete-texto { min-width: 0; }
 .foto-paquete-texto p { margin: 0; font-size: 0.85rem; }
