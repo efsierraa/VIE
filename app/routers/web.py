@@ -914,6 +914,7 @@ def login_page(
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
     conjunto_actual = conjunto_por_codigo(db, codigo) if CODIGO_RE.fullmatch(codigo) else None
+    config_login = suscripciones.config_lectura(db)
     response = templates.TemplateResponse(
         request,
         "login.html",
@@ -922,7 +923,8 @@ def login_page(
             "conjunto": codigo,
             "username": usuario,
             "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
-            "email_soporte": suscripciones.config_lectura(db).email_soporte,
+            "email_soporte": config_login.email_soporte,
+            "prueba_habilitada": bool(config_login.prueba_habilitada),
         },
     )
     if request.cookies.get(SESSION_COOKIE):
@@ -998,6 +1000,7 @@ def login(
                 ip,
                 ip_socket(request),
             )
+        config_login = suscripciones.config_lectura(db)
         return templates.TemplateResponse(
             request,
             "login.html",
@@ -1009,7 +1012,8 @@ def login(
                 "perfil": perfil_traducido_seguro(
                     conjunto_actual.pais if conjunto_actual else None
                 ),
-                "email_soporte": suscripciones.config_lectura(db).email_soporte,
+                "email_soporte": config_login.email_soporte,
+                "prueba_habilitada": bool(config_login.prueba_habilitada),
             },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
@@ -1787,6 +1791,7 @@ def _render_estado_suscripcion(
 
 
 def _render_estado_no_encontrada(request: Request, db: Session):
+    config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
@@ -1797,7 +1802,8 @@ def _render_estado_no_encontrada(request: Request, db: Session):
             "idioma": i18n.idioma_contexto(),
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
-            "pagos_habilitados": suscripciones.config_lectura(db).pagos_habilitados,
+            "pagos_habilitados": config.pagos_habilitados,
+            "email_soporte": config.email_soporte,
         },
         status_code=404,
         headers={"Cache-Control": "no-store"},

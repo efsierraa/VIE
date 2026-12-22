@@ -125,7 +125,13 @@
 
 <section class="card" id="suscripcion-cuentas">
   <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
+  {% if prueba_vencida %}
+  {% set prueba_actual = resumen.suscripcion.prueba if resumen.suscripcion and resumen.suscripcion.prueba else none %}
+  {% set limite_cuentas = prueba_actual.limite_usuarios if prueba_actual else (config.prueba_limite_usuarios|default(25)) %}
+  <p>{{ t('suscripcion.prueba_vencida_cuentas', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(limite_cuentas, idioma)) }}</p>
+  {% else %}
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(25)), idioma)) }}</p>
+  {% endif %}
 </section>
 
   {% set org = resumen_organizacion|default({}) %}
@@ -135,6 +141,9 @@
   <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
   <h2 id="organizacion-plan-titulo">{{ t('suscripcion.organizacion.titulo') }}</h2>
   <p class="hint">{{ t('suscripcion.organizacion.texto', precio=formatear_cop(config.precio_cop, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  {% if en_prueba or prueba_vencida %}
+  <p class="alert alerta" role="status">{{ t('suscribirse.plan_prueba_aviso', dias=prueba_dias) }}</p>
+  {% endif %}
   <p><strong>{{ t('suscripcion.organizacion.conteo', actuales=formatear_entero(org.conjuntos, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</strong></p>
   {% if org.puede_agregar and org_disponibles > 0 %}
   <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>

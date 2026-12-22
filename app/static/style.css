@@ -4172,6 +4172,19 @@ button.foto-paquete-ampliar:hover { background: none; }
   text-align: left;
 }
 .landing-prueba-gratis .suscripcion-lista li { color: var(--gris-oscuro); }
+/* Las tarjetas finales son blancas: el CTA necesita contraste propio, no el
+   botón blanco del hero oscuro. */
+.landing-final .landing-cta {
+  background: var(--verde);
+  color: #fff;
+  border-color: var(--verde);
+}
+.landing-final .landing-cta:hover,
+.landing-final .landing-cta:focus-visible {
+  background: var(--verde-oscuro);
+  color: #fff;
+  border-color: var(--verde-oscuro);
+}
 .chip.chip-suscripcion-exenta { background: var(--info-suave); color: var(--info-texto); }
 .chip.chip-suscripcion-pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-activa { background: var(--ok-suave); color: var(--ok); }
