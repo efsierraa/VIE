@@ -434,6 +434,10 @@
       imagen.addEventListener(
         "error",
         () => {
+          // Si el detalle ya se reemplazó, no toques DOM desconectado.
+          if (!fila.isConnected) return;
+          // Al fallar la carga el bloque queda como el estado sin foto: sin
+          // enlace para no ofrecer una acción que también fallaría.
           boton.remove();
           acciones.remove();
           retencion.textContent = textoFotoVacia(caso);
