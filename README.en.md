@@ -337,8 +337,10 @@ Open `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Initial Organization plan community limit per organization (2 to 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Mercado Pago Suscripciones Access Token (`TEST-` or `APP_USR-`); only in `.env` or Railway | empty |
-| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Webhooks secret signature; validates `x-signature` | empty |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Test Webhooks secret signature; validates `x-signature` | empty |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Mercado Pago Suscripciones Access Token for production | empty |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Production Webhooks secret signature; validates `x-signature` | empty |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
 | `VIE_RATE_LIMIT` | `1` enables rate limits (global and per route); `0` for tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Maximum burst per IP; `0` disables only the global limit | `600` |
@@ -439,7 +441,7 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
    - `VIE_CLIENT_IP_HEADER=x-real-ip` and `VIE_PROXY_CONFIABLE=1`: Railway terminates TLS at its edge and forwards `X-Real-IP` with the client IP (see [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
    - `VIE_GITHUB_REPO=efsierraa/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
    - `VIE_FEEDBACK_DIR=data/feedback`. Without a volume the disk is ephemeral: to keep attachments across redeploys, mount a volume in **Settings → Volumes** and point `VIE_FEEDBACK_DIR` inside it.
-   - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
+   - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
    - Do not set `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA`, or `PORT`: Railway injects them. The app uses `RAILWAY_GIT_COMMIT_SHA` in `/health` and in reports.
 4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.
 5. Click **Deploy**. The first build installs `requirements.txt` (~2 min). HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.

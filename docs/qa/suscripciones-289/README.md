@@ -56,8 +56,8 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
   con la app local el 22/12/2026 para reflejar estos cambios.
 
 - El webhook real en el túnel respondió `503` mientras
-  `VIE_MERCADOPAGO_WEBHOOK_SECRET` está vacío; es el comportamiento esperado
-  hasta cargar la firma secreta que genera el panel de Mercado Pago.
+  `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` está vacío; es el comportamiento
+  esperado hasta cargar la firma secreta que genera el panel de Mercado Pago.
 
 ## Capturas
 

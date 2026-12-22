@@ -675,8 +675,10 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite initiale d’immeubles par organisation pour le forfait Organisation (2 à 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token Mercado Pago Abonnements (`TEST-` ou `APP_USR-`) ; uniquement dans `.env` ou Railway | vide |
-| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Signature secrète Webhooks ; valide `x-signature` | vide |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Signature secrète Webhooks pour les tests ; valide `x-signature` | vide |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token Mercado Pago Abonnements pour la production | vide |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Signature secrète Webhooks pour la production ; valide `x-signature` | vide |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
 | `VIE_RATE_LIMIT` | `1` active les limites de débit (globale et par route); `0` pour les tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Rafale maximale par IP; `0` désactive seulement la limite globale | `600` |
@@ -842,7 +844,7 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
    - `VIE_FEEDBACK_DIR=data/feedback`. Sans volume, le disque est éphémère : pour conserver
      les pièces jointes entre redéploiements, montez un volume dans **Settings → Volumes**
      et pointez `VIE_FEEDBACK_DIR` à l’intérieur.
-   - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` et les
+   - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` et les
      variables héritées `VIE_SMTP_*`, `VIE_WHATSAPP_*` si vous venez d’une configuration par
      environnement.
    - Ne définissez pas `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` ni `PORT` :

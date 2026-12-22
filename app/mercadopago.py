@@ -19,6 +19,8 @@ from urllib.parse import quote, urlparse
 
 import httpx
 
+from app.utils import en_produccion
+
 log = logging.getLogger("vie")
 
 API_BASE_DEFECTO = "https://api.mercadopago.com"
@@ -40,12 +42,18 @@ class MercadoPagoError(RuntimeError):
         self.status = status
 
 
+def _variable_mercadopago(nombre: str) -> str:
+    """Lee el par _PROD o _TEST según ``en_produccion(env)``."""
+    sufijo = "PROD" if en_produccion(os.environ) else "TEST"
+    return (os.environ.get(f"VIE_MERCADOPAGO_{nombre}_{sufijo}") or "").strip()
+
+
 def access_token() -> str:
-    return (os.environ.get("VIE_MERCADOPAGO_ACCESS_TOKEN") or "").strip()
+    return _variable_mercadopago("ACCESS_TOKEN")
 
 
 def webhook_secret() -> str:
-    return (os.environ.get("VIE_MERCADOPAGO_WEBHOOK_SECRET") or "").strip()
+    return _variable_mercadopago("WEBHOOK_SECRET")
 
 
 def configurado() -> bool:

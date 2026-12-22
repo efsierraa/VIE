@@ -713,8 +713,10 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización del plan Organización (2 a 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo | `5` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Suscripciones (`TEST-` o `APP_USR-`); solo en `.env` o Railway | vacío |
-| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta de Webhooks; valida `x-signature` | vacío |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción | vacío |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Firma secreta de Webhooks para pruebas; valida `x-signature` | vacío |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Suscripciones para producción | vacío |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Firma secreta de Webhooks para producción; valida `x-signature` | vacío |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
 | `VIE_RATE_LIMIT` | `1` activa límites de tasa (global y por ruta); `0` para pruebas | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Ráfaga máxima por IP; `0` desactiva solo el límite global | `600` |
@@ -873,9 +875,9 @@ minutos sin tráfico saliente; la siguiente solicitud los despierta.
    - `VIE_FEEDBACK_DIR=data/feedback`. Sin volumen el disco es efímero: si quieres
      conservar adjuntos entre redespliegues, monta un volumen en **Settings → Volumes** y
      apunta `VIE_FEEDBACK_DIR` a una ruta dentro de él.
-   - Opcionales: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` y las
-     variables heredadas `VIE_SMTP_*` y `VIE_WHATSAPP_*` si vienes de configuración por
-     entorno.
+   - Opcionales: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`,
+     `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` y las variables heredadas `VIE_SMTP_*` y
+     `VIE_WHATSAPP_*` si vienes de configuración por entorno.
    - No definas `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` ni `PORT`: Railway las
      inyecta. La app usa `RAILWAY_GIT_COMMIT_SHA` en `/health` y en los reportes.
 4. En **Settings → Deploy → Healthcheck Path**, define `/health`. El endpoint valida app,

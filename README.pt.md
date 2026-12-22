@@ -713,8 +713,10 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite inicial de condomínios por organização para o plano Organização (2 a 1000) | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Dias de carência após o fim do período | `5` |
 | `VIE_SOPORTE_EMAIL` | E-mail visível de suporte no fallback manual e nos termos | `soporte@vie-app.co` |
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Assinaturas (`TEST-` ou `APP_USR-`); só em `.env` ou Railway | vazio |
-| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Assinatura secreta de Webhooks; valida `x-signature` | vazio |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Assinaturas para testes; usado fora de produção | vazio |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Assinatura secreta de Webhooks para testes; valida `x-signature` | vazio |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Assinaturas para produção | vazio |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Assinatura secreta de Webhooks para produção; valida `x-signature` | vazio |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP de admin e superadmin; `0` só testes | `1` |
 | `VIE_RATE_LIMIT` | `1` ativa limites de taxa (global e por rota); `0` para testes | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Rajada máxima por IP; `0` desativa só o limite global | `600` |
@@ -873,7 +875,7 @@ Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os s
    - `VIE_FEEDBACK_DIR=data/feedback`. Sem volume o disco é efêmero: para conservar anexos
      entre reimplantações, monte um volume em **Settings → Volumes** e aponte
      `VIE_FEEDBACK_DIR` para dentro dele.
-   - Opcionais: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` e as
+   - Opcionais: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` e as
      variáveis legadas `VIE_SMTP_*`, `VIE_WHATSAPP_*` se você vem de configuração por
      ambiente.
    - Não defina `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` nem `PORT`: a Railway as

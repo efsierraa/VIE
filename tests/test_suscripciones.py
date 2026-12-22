@@ -308,8 +308,8 @@ def test_mercadopago_crea_checkout_y_webhook_idempotente_activa(client, monkeypa
     sufijo = uuid4().hex[:6]
     datos = _datos_alta(sufijo)
     secreto = "secreto-webhook-test"
-    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-access-token")
-    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-access-token")
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
     monkeypatch.setattr(
         mercadopago,
         "crear_preapproval",
@@ -416,7 +416,7 @@ def test_mercadopago_crea_checkout_y_webhook_idempotente_activa(client, monkeypa
             ).count() == 1
 
         # El webhook exige el secreto configurado.
-        monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", "")
+        monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", "")
         r = client.post(
             "/webhooks/mercadopago?data.id=777",
             json=cuerpo,
@@ -636,14 +636,22 @@ def test_firma_y_cuerpo_de_mercadopago(monkeypatch):
         "currency_id": "COP",
     }
 
-    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+    monkeypatch.setenv("VIE_ENV", "")
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", "secreto-test")
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD", "secreto-prod")
+    assert mercadopago.access_token() == "TEST-token"
+    assert mercadopago.webhook_secret() == "secreto-test"
     assert mercadopago.url_inicio_checkout(
         {
             "init_point": "https://produccion/checkout",
             "sandbox_init_point": "https://sandbox/checkout",
         }
     ) == "https://sandbox/checkout"
-    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "APP_USR-token")
+    monkeypatch.setenv("VIE_ENV", "production")
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_PROD", "APP_USR-token")
+    assert mercadopago.access_token() == "APP_USR-token"
+    assert mercadopago.webhook_secret() == "secreto-prod"
     assert mercadopago.url_inicio_checkout(
         {
             "init_point": "https://produccion/checkout",
@@ -677,7 +685,7 @@ def test_pago_con_monto_distinto_no_activa():
 def test_fallo_de_mercado_pago_genera_solicitud_manual(client, monkeypatch):
     sufijo = uuid4().hex[:6]
     datos = _datos_alta(sufijo)
-    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "")
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "")
     try:
         r = client.post(
             "/suscribirse",
@@ -809,7 +817,7 @@ def test_gracia_con_preapproval_no_ofrece_segundo_checkout(monkeypatch):
             assert resumen["puede_pagar"] is False
             assert resumen["puede_cancelar"] is True
 
-        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
         monkeypatch.setattr(
             mercadopago,
             "crear_preapproval",
@@ -863,7 +871,7 @@ def test_fallo_al_crear_preapproval_conserva_el_anterior(monkeypatch):
     )
     try:
         cancelados = []
-        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
         monkeypatch.setattr(
             mercadopago,
             "crear_preapproval",
@@ -1005,7 +1013,7 @@ def test_activar_manual_atiende_una_solicitud_y_es_idempotente_por_referencia():
 
 def test_webhook_acepta_data_id_en_cuerpo_y_rechaza_json_invalido(client, monkeypatch):
     secreto = "secreto-webhook-test"
-    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
     capturado = {}
     monkeypatch.setattr(
         suscripciones,
@@ -1032,7 +1040,7 @@ def test_webhook_acepta_data_id_en_cuerpo_y_rechaza_json_invalido(client, monkey
 
 def test_webhook_traduce_error_de_mercado_pago(client, monkeypatch):
     secreto = "secreto-webhook-test"
-    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
     monkeypatch.setattr(
         suscripciones,
         "sincronizar_pago_por_id",
@@ -1051,7 +1059,7 @@ def test_webhook_traduce_error_de_mercado_pago(client, monkeypatch):
 
 def test_webhook_rechaza_data_id_distinto_entre_query_y_cuerpo(client, monkeypatch):
     secreto = "secreto-webhook-test"
-    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
     firma = _firma_webhook(secreto, "777", "req-1")
     r = client.post(
         "/webhooks/mercadopago?data.id=777",
@@ -1059,6 +1067,119 @@ def test_webhook_rechaza_data_id_distinto_entre_query_y_cuerpo(client, monkeypat
         headers={"x-request-id": "req-1", "x-signature": firma},
     )
     assert r.status_code == 400
+
+
+def test_webhook_pago_reintenta_si_cobro_autorizado_no_esta_disponible(
+    client, monkeypatch
+):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(
+        sufijo, estado="pendiente", preapproval_id="pre-race-pago"
+    )
+    secreto = "secreto-webhook-test"
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
+    pago = {
+        "id": 901,
+        "status": "approved",
+        "transaction_amount": 50000,
+        "currency_id": "COP",
+        "external_reference": f"vie-suscripcion-{datos['suscripcion_id']}",
+        "status_detail": "accredited",
+    }
+    cobro = {
+        "id": 902,
+        "preapproval_id": "pre-race-pago",
+        "transaction_amount": 50000,
+        "currency_id": "COP",
+        "status": "processed",
+        "payment": {"id": 901, "status": "approved", "status_detail": "accredited"},
+    }
+    respuestas = [None, cobro]
+
+    def _buscar_autorizado(_pago_id):
+        return respuestas.pop(0) if respuestas else cobro
+
+    monkeypatch.setattr(mercadopago, "consultar_pago", lambda _id: pago)
+    monkeypatch.setattr(
+        mercadopago, "buscar_autorizado_por_pago", _buscar_autorizado
+    )
+    try:
+        firma = _firma_webhook(secreto, "901", "req-pago-race")
+        r = client.post(
+            "/webhooks/mercadopago?data.id=901",
+            json={"type": "payment", "data": {"id": "901"}},
+            headers={"x-request-id": "req-pago-race", "x-signature": firma},
+        )
+        assert r.status_code == 502
+        with SessionLocal() as db:
+            assert db.get(Suscripcion, datos["suscripcion_id"]).estado == "pendiente"
+
+        firma2 = _firma_webhook(secreto, "901", "req-pago-race-2")
+        r = client.post(
+            "/webhooks/mercadopago?data.id=901",
+            json={"type": "payment", "data": {"id": "901"}},
+            headers={"x-request-id": "req-pago-race-2", "x-signature": firma2},
+        )
+        assert r.status_code == 200
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            assert suscripcion.estado == "activa"
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+                .count()
+                == 1
+            )
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_webhook_cobro_autorizado_reintenta_sin_pago_final(client, monkeypatch):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(
+        sufijo, estado="pendiente", preapproval_id="pre-race-cobro"
+    )
+    secreto = "secreto-webhook-test"
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST", secreto)
+    cobro = {
+        "id": 904,
+        "preapproval_id": "pre-race-cobro",
+        "transaction_amount": 50000,
+        "currency_id": "COP",
+        "status": "processed",
+        "payment": {"id": 903, "status": "in_process"},
+    }
+    monkeypatch.setattr(mercadopago, "consultar_autorizado", lambda _id: cobro)
+    try:
+        firma = _firma_webhook(secreto, "904", "req-cobro-race")
+        r = client.post(
+            "/webhooks/mercadopago?data.id=904",
+            json={"type": "subscription_authorized_payment", "data": {"id": "904"}},
+            headers={"x-request-id": "req-cobro-race", "x-signature": firma},
+        )
+        assert r.status_code == 502
+        with SessionLocal() as db:
+            assert db.get(Suscripcion, datos["suscripcion_id"]).estado == "pendiente"
+
+        cobro["payment"] = {
+            "id": 903,
+            "status": "approved",
+            "status_detail": "accredited",
+        }
+        firma2 = _firma_webhook(secreto, "904", "req-cobro-race-2")
+        r = client.post(
+            "/webhooks/mercadopago?data.id=904",
+            json={"type": "subscription_authorized_payment", "data": {"id": "904"}},
+            headers={"x-request-id": "req-cobro-race-2", "x-signature": firma2},
+        )
+        assert r.status_code == 200
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            assert suscripcion.estado == "activa"
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
 
 
 def test_suscribirse_rechaza_origen_externo(client):
@@ -1087,7 +1208,7 @@ def test_cancelar_en_mercado_pago_trata_404_como_cancelada(monkeypatch):
         preapproval_id="pre-ya-cancelado",
     )
     try:
-        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-token")
         monkeypatch.setattr(
             mercadopago,
             "cancelar_preapproval",
@@ -1216,7 +1337,7 @@ def test_plan_organizacion_mercadopago_crea_preapproval_propio(client, monkeypat
     sufijo = uuid4().hex[:8]
     datos = _entorno_con_suscripcion(sufijo)
     codigo_nuevo = f"m{sufijo}"
-    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-access-token")
+    monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN_TEST", "TEST-access-token")
     capturado = {}
     monkeypatch.setattr(
         mercadopago,

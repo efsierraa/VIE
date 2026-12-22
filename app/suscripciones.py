@@ -1106,6 +1106,21 @@ def sincronizar_cobro_autorizado_por_id(
             preapproval_id,
         )
         return None
+    pago = cobro.get("payment") if isinstance(cobro.get("payment"), dict) else {}
+    estado_cobro = str(cobro.get("status") or "").lower()
+    estado_pago = str(pago.get("status") or "").lower()
+    if estado_cobro == "processed" and estado_pago not in (
+        "approved",
+        "rejected",
+        "cancelled",
+        "refunded",
+        "charged_back",
+    ):
+        # Mercado Pago puede notificar antes de exponer el estado final del
+        # pago; sin 2xx reintenta la notificación.
+        raise mercadopago.MercadoPagoError(
+            "Cobro autorizado sin estado final", status=503
+        )
     aplicar_cobro_autorizado(db, suscripcion, cobro)
     return suscripcion
 
@@ -1158,9 +1173,16 @@ def sincronizar_pago_por_id(db: Session, pago_id: str) -> Suscripcion | None:
                 type(exc).__name__,
             )
             raise
-        preapproval_cobro = (
-            str(cobro.get("preapproval_id") or "").strip() if cobro else ""
-        )
+        if cobro is None:
+            log.warning(
+                "pago_cobro_autorizado_no_disponible suscripcion=%s pago=%s",
+                suscripcion.id,
+                pago_id,
+            )
+            raise mercadopago.MercadoPagoError(
+                "Cobro autorizado aún no disponible", status=503
+            )
+        preapproval_cobro = str(cobro.get("preapproval_id") or "").strip()
         if not preapproval_cobro or preapproval_cobro != suscripcion.preapproval_id:
             log.warning(
                 "pago_no_vinculado_suscripcion suscripcion=%s pago=%s",

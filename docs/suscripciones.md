@@ -89,14 +89,21 @@ guía técnica y operativa de esa suscripción.
 
 | Variable | Uso | Defecto |
 |---|---|---|
-| `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de la aplicación. Pruebas: `TEST-...`; producción: `APP_USR-...`. | vacío |
-| `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta que genera Mercado Pago al guardar Webhooks. | vacío |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción. | vacío |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Firma secreta de Webhooks para pruebas; valida `x-signature`. | vacío |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Suscripciones para producción. | vacío |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Firma secreta de Webhooks para producción; valida `x-signature`. | vacío |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial de la fila de configuración. | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto. | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización para el plan Organización (2 a 1000). | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales. | `5` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones. | `soporte@vie-app.co` |
 | `VIE_RETENCION_VENCIDA_MESES` | Meses de conservación de datos operativos tras vencer o cancelarse la suscripción. | `6` |
+
+La app elige el par `_TEST` o `_PROD` según `en_produccion(env)`
+(`RAILWAY_ENVIRONMENT_NAME=production` o `VIE_ENV=production`); en local usa
+`_TEST`. Las variables `VIE_MERCADOPAGO_PUBLIC_KEY_TEST` y
+`VIE_MERCADOPAGO_PUBLIC_KEY_PROD` no las usa este flujo de redirección.
 
 Los secretos viven solo en `.env` local (ignorado) o en las variables del
 servicio web en Railway; nunca se guardan en la base, en el repositorio ni en
@@ -123,10 +130,14 @@ El tope del plan Organización se valida al comprar conjuntos adicionales desde
    (entrega `payment`). No se usa `subscription_preapproval_plan` porque la
    integración no crea planes: crea preapprovals sin plan asociado.
 4. Guarda y copia la firma secreta al `.env` local como
-   `VIE_MERCADOPAGO_WEBHOOK_SECRET` o al panel de variables de Railway.
-5. Carga el Access Token de prueba (`TEST-...`) en `VIE_MERCADOPAGO_ACCESS_TOKEN`.
-   Las credenciales `APP_USR-...` son de producción: no las uses para pruebas
-   locales.
+   `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` o al panel de variables de Railway
+   como `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`.
+5. Carga el Access Token de la aplicación en
+   `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` (local) o
+   `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` (producción). En Suscripciones, las
+   pruebas usan una cuenta vendedora de prueba y una compradora del mismo país;
+   las credenciales de la aplicación de esa cuenta vendedora pueden verse como
+   `APP_USR-...`. No uses en pruebas la cuenta real del negocio.
 6. Para que el checkout regrese a la URL correcta, configura la URL pública del
    túnel en `/plataforma → Integraciones de mensajes → URL pública`. En Railway,
    si no hay URL guardada, la app usa `RAILWAY_PUBLIC_DOMAIN` como respaldo. El
@@ -136,7 +147,10 @@ El endpoint valida el manifiesto oficial `id:<data.id>;request-id:<id>;ts:<ts>;`
 con HMAC-SHA256, tolera 15 minutos de desfase y rechaza con `401` una firma
 inválida. Si falta la firma secreta responde `503`. Ante un evento válido,
 consulta siempre el recurso en la API de Mercado Pago antes de activar, extender
-o rechazar una suscripción; nunca confía en el cuerpo del webhook.
+o rechazar una suscripción; nunca confía en el cuerpo del webhook. Si el cobro
+autorizado aún no aparece o está en `processed` sin un estado final del pago,
+responde `502` para que Mercado Pago reintente la notificación; la página de
+estado también concilia los cobros pendientes.
 
 ## Prueba local con Wi-Fi y túnel
 
