@@ -403,6 +403,23 @@
     return texto(caso.foto_expirada ? "paquetes.imagen_borrada" : "disputas.sin_foto_paquete");
   }
 
+  function mostrarFotoVacia(caso, fila, cuerpoFoto, piezas) {
+    const boton = piezas && piezas.boton ? piezas.boton : null;
+    const acciones = piezas && piezas.acciones ? piezas.acciones : null;
+    const retencion = piezas && piezas.retencion ? piezas.retencion : null;
+    const teniaFoco = Boolean(boton && document.activeElement === boton);
+    if (boton) boton.remove();
+    if (acciones) acciones.remove();
+    const hint = retencion || crear("p", "hint");
+    hint.textContent = textoFotoVacia(caso);
+    if (!retencion) cuerpoFoto.appendChild(hint);
+    fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
+    if (teniaFoco) {
+      cuerpoFoto.tabIndex = -1;
+      cuerpoFoto.focus({preventScroll: true});
+    }
+  }
+
   function bloqueFoto(caso) {
     const bloque = crear("div", "evidencia-bloque");
     const fila = crear("div", "foto-paquete");
@@ -421,7 +438,6 @@
         texto("disputas.ampliar_foto_alt", {referencia})
       );
       const imagen = crear("img", "foto-paquete-img");
-      imagen.src = urlFoto;
       imagen.alt = alt;
       boton.appendChild(imagen);
       const retencion = crear("p", "hint", texto("disputas.foto_retencion"));
@@ -436,20 +452,16 @@
         () => {
           // Si el detalle ya se reemplazó, no toques DOM desconectado.
           if (!fila.isConnected) return;
-          // Al fallar la carga el bloque queda como el estado sin foto: sin
-          // enlace para no ofrecer una acción que también fallaría.
-          boton.remove();
-          acciones.remove();
-          retencion.textContent = textoFotoVacia(caso);
-          fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
+          mostrarFotoVacia(caso, fila, cuerpoFoto, {boton, acciones, retencion});
         },
         {once: true}
       );
+      imagen.src = urlFoto;
       anadir(fila, boton, cuerpoFoto);
       anadir(cuerpoFoto, retencion, acciones);
     } else {
-      anadir(fila, miniaturaVaciaPaquete(), cuerpoFoto);
-      cuerpoFoto.appendChild(crear("p", "hint", textoFotoVacia(caso)));
+      anadir(fila, cuerpoFoto);
+      mostrarFotoVacia(caso, fila, cuerpoFoto);
     }
     bloque.appendChild(fila);
     return bloque;

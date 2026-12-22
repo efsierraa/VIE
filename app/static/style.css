@@ -1491,6 +1491,7 @@ a.github:hover { background: #000; }
   .dialogo-camara .row { flex-direction: column; align-items: stretch; }
   .dialogo-camara .row button,
   .dialogo-camara #config-camara-permitir { width: 100%; }
+  /* Las miniaturas con tamaño fijo de 72 px ya superan el objetivo de 44 px. */
   button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton):not(.foto-paquete-ampliar),
   .button { min-height: 44px; }
   td button.small,
@@ -3380,7 +3381,6 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   border: 0;
   border-radius: 8px;
   background: none;
-  overflow: hidden;
   line-height: 0;
 }
 /* Vence al hover global de button; la foto y su borde cubren todo el botón. */
