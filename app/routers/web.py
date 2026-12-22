@@ -16,9 +16,17 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from sqlalchemy import and_, case, false, func, or_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload, load_only
 
-from app import asistente_soporte, i18n, integraciones, pii
+from app import (
+    asistente_conjunto,
+    asistente_presupuesto,
+    asistente_soporte,
+    i18n,
+    integraciones,
+    pii,
+)
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -106,7 +114,12 @@ from app.paquetes_presentacion import (
     ultimas_verificaciones as obtener_ultimas_verificaciones,
 )
 from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
-from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
+from app.tenancy import (
+    CODIGO_RE,
+    conjunto_por_codigo,
+    exigir_conjunto,
+    normalizar_codigo,
+)
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 
@@ -254,6 +267,7 @@ NAVEGACION = {
     "admin": [
         ("inicio", "/admin", "nav.inicio"),
         ("disputas", "/admin/disputas", "nav.disputas"),
+        ("asistente", "/admin/asistente", "nav.asistente"),
         ("cuentas", "/admin/cuentas", "nav.cuentas"),
         ("paquetes-csv", "/admin/paquetes/csv", "nav.paquetes_csv"),
         ("historial", "/admin/historial", "nav.historial"),
@@ -1829,6 +1843,19 @@ def piscina_page(
 # --- Admin · Inicio (dashboard) ----------------------------------------------
 
 
+def _estado_admin_asistente_seguro(cid: int, *, contexto: str) -> dict:
+    """Estado del asistente tolerante a fallos: nunca rompe la página."""
+    try:
+        return asistente_conjunto.estado_admin_seguro(cid)
+    except SQLAlchemyError as exc:
+        log.warning(
+            "admin_asistente_estado_error contexto=%s tipo=%s",
+            contexto,
+            type(exc).__name__,
+        )
+        return asistente_conjunto.estado_admin_no_disponible(cid)
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(
     request: Request,
@@ -1838,7 +1865,7 @@ def admin_page(
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
     start_utc, _ = day_window_utc(today_local, zona)
-    cid = user.conjunto_id
+    cid = exigir_conjunto(user)
     stats = {
         "hoy": db.query(Visit)
         .filter(Visit.conjunto_id == cid, Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
@@ -1876,6 +1903,7 @@ def admin_page(
     )
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
+    asistente_estado = _estado_admin_asistente_seguro(cid, contexto="admin")
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
     zona_pais = zona_pais_de(conjunto).key
@@ -1918,6 +1946,7 @@ def admin_page(
             "zona_horaria_pais": zona_pais,
             "zona_pais_nombre": zona_pais_nombre,
             "zona_horaria_origen": zona_origen,
+            "asistente_estado": asistente_estado,
             "email_habilitado": bool(
                 conjunto
                 and conjunto.email_habilitado
@@ -1934,6 +1963,247 @@ def admin_page(
             ),
             "whatsapp_configurado": canales["whatsapp_configurado"],
             "whatsapp_maestro_habilitado": canales["whatsapp_maestro_habilitado"],
+        },
+    )
+
+
+def _datos_grafica_serie(serie: list[dict]) -> dict:
+    """Coordenadas SVG de la serie diaria; sin estilos inline."""
+    valores = [float(fila.get("costo_usd") or 0) for fila in serie]
+    maximo = max(valores) if valores else 0.0
+    total = sum(valores)
+    n = len(serie)
+    ancho_total = 720.0
+    margen = 8.0
+    base_y = 150.0
+    alto = 120.0
+    util = ancho_total - margen * 2
+    espacio = util / max(n, 1)
+    ancho_barra = max(1.0, espacio * 0.72)
+    barras = []
+    for indice, fila in enumerate(serie):
+        valor = float(fila.get("costo_usd") or 0)
+        altura = (valor / maximo * alto) if maximo > 0 else 0.0
+        x = margen + indice * espacio + (espacio - ancho_barra) / 2
+        barras.append(
+            {
+                "x": round(x, 2),
+                "y": round(base_y - altura, 2),
+                "ancho": round(ancho_barra, 2),
+                "alto": round(max(altura, 0.0), 2),
+                "fecha": fila.get("fecha", ""),
+                "costo_usd": fila.get("costo_usd", "0.000000"),
+                "solicitudes": fila.get("solicitudes", 0),
+                "tokens_total": fila.get("tokens_total", 0),
+            }
+        )
+    paso_etiqueta = max(1, n // 6)
+    indices_etiqueta = (
+        set(range(0, n, paso_etiqueta)) | {n - 1}
+        if n > 0
+        else set()
+    )
+    etiquetas = [
+        {
+            "x": round(margen + indice * espacio + espacio / 2, 2),
+            "texto": (
+                fecha[5:] if len(fecha) >= 10 else fecha
+            ),
+        }
+        for indice in sorted(indices_etiqueta)
+        for fecha in [str(serie[indice].get("fecha") or "")]
+    ]
+    return {
+        "barras": barras,
+        "etiquetas": etiquetas,
+        "maximo": asistente_presupuesto.formatear_usd(maximo),
+        "total": asistente_presupuesto.formatear_usd(total),
+        "altura_base": base_y,
+        "ancho": ancho_total,
+    }
+
+
+@router.get("/admin/asistente", response_class=HTMLResponse)
+def admin_asistente_page(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    pagina_u: str | None = None,
+    pagina_e: str | None = None,
+    user: User = Depends(require_page("admin")),
+    db: Session = Depends(get_db),
+):
+    """Centro de costos y configuración propia del asistente (#282)."""
+    cid = exigir_conjunto(user)
+    estado = _estado_admin_asistente_seguro(cid, contexto="centro_costos")
+    hoy = utcnow().date()
+    desde_defecto = hoy.replace(day=1).isoformat()
+    hasta_defecto = hoy.isoformat()
+    periodo_error = ""
+    datos_error = ""
+    resumen = None
+    usuarios = None
+    eventos = None
+    grafica = None
+    kpis = {"usuarios_activos": 0, "dias_con_consumo": 0}
+    periodo = {"desde": desde_defecto, "hasta": hasta_defecto}
+    if estado.get("clave_propia_legible"):
+        desde_efectivo = desde if desde and desde.strip() else desde_defecto
+        hasta_efectivo = hasta if hasta and hasta.strip() else hasta_defecto
+        try:
+            inicio, fin = asistente_presupuesto.resolver_periodo(
+                desde_efectivo, hasta_efectivo, hoy=hoy
+            )
+            periodo = {"desde": inicio.isoformat(), "hasta": fin.isoformat()}
+            resumen = asistente_presupuesto.resumen(
+                db,
+                desde=periodo["desde"],
+                hasta=periodo["hasta"],
+                conjunto_id=cid,
+                clave_origen="propia",
+            )
+            grafica = _datos_grafica_serie(resumen["serie_diaria"])
+            kpis = {
+                "usuarios_activos": asistente_presupuesto.contar_usuarios_activos(
+                    db,
+                    inicio,
+                    fin,
+                    conjunto_id=cid,
+                    clave_origen="propia",
+                ),
+                "dias_con_consumo": sum(
+                    1
+                    for dia in resumen["serie_diaria"]
+                    if int(dia.get("solicitudes") or 0) > 0
+                ),
+            }
+            try:
+                usuarios = asistente_presupuesto.listar_usuarios(
+                    db,
+                    desde=periodo["desde"],
+                    hasta=periodo["hasta"],
+                    pagina=pagina_u,
+                    por_pagina=15,
+                    conjunto_id=cid,
+                    clave_origen="propia",
+                )
+            except asistente_presupuesto.DatoAsistenteInvalido as exc:
+                datos_error = i18n.tr(request, exc.clave, **exc.parametros)
+            try:
+                eventos = asistente_presupuesto.listar_eventos(
+                    db,
+                    desde=periodo["desde"],
+                    hasta=periodo["hasta"],
+                    pagina=pagina_e,
+                    por_pagina=20,
+                    conjunto_id=cid,
+                    clave_origen="propia",
+                )
+            except asistente_presupuesto.DatoAsistenteInvalido as exc:
+                datos_error = datos_error or i18n.tr(
+                    request, exc.clave, **exc.parametros
+                )
+        except asistente_presupuesto.DatoAsistenteInvalido as exc:
+            periodo_error = i18n.tr(request, exc.clave, **exc.parametros)
+            try:
+                inicio, fin = asistente_presupuesto.resolver_periodo(
+                    desde_defecto, hasta_defecto, hoy=hoy
+                )
+                periodo = {"desde": inicio.isoformat(), "hasta": fin.isoformat()}
+            except asistente_presupuesto.DatoAsistenteInvalido as fallback_exc:
+                log.warning(
+                    "admin_asistente_periodo_fallback usuario=%s tipo=%s",
+                    user.username,
+                    type(fallback_exc).__name__,
+                )
+        except SQLAlchemyError as exc:  # la página no debe caerse por un fallo de BD
+            log.warning(
+                "admin_asistente_carga_error usuario=%s tipo=%s",
+                user.username,
+                type(exc).__name__,
+                exc_info=True,
+            )
+            try:
+                db.rollback()
+            except SQLAlchemyError:
+                log.warning("admin_asistente_rollback_error", exc_info=True)
+            datos_error = i18n.tr(
+                request, "asistente.config_almacenamiento_no_disponible"
+            )
+    def _url_pagina(pagina_usuario=None, pagina_evento=None):
+        params = {
+            "desde": periodo["desde"],
+            "hasta": periodo["hasta"],
+        }
+        if pagina_usuario:
+            params["pagina_u"] = pagina_usuario
+        if pagina_evento:
+            params["pagina_e"] = pagina_evento
+        return "/admin/asistente?" + urlencode(params)
+
+    url_u_ant = url_u_sig = url_e_ant = url_e_sig = ""
+    if usuarios is not None:
+        total = usuarios.get("total", 0)
+        por_pagina = max(1, usuarios.get("por_pagina", 15))
+        pagina = usuarios.get("pagina", 1)
+        paginas = max(1, (total + por_pagina - 1) // por_pagina)
+        if pagina > 1:
+            url_u_ant = _url_pagina(
+                pagina_usuario=pagina - 1,
+                pagina_evento=eventos.get("pagina") if eventos else None,
+            )
+        if pagina < paginas:
+            url_u_sig = _url_pagina(
+                pagina_usuario=pagina + 1,
+                pagina_evento=eventos.get("pagina") if eventos else None,
+            )
+    if eventos is not None:
+        total = eventos.get("total", 0)
+        por_pagina = max(1, eventos.get("por_pagina", 20))
+        pagina = eventos.get("pagina", 1)
+        paginas = max(1, (total + por_pagina - 1) // por_pagina)
+        if pagina > 1:
+            url_e_ant = _url_pagina(
+                pagina_usuario=usuarios.get("pagina") if usuarios else None,
+                pagina_evento=pagina - 1,
+            )
+        if pagina < paginas:
+            url_e_sig = _url_pagina(
+                pagina_usuario=usuarios.get("pagina") if usuarios else None,
+                pagina_evento=pagina + 1,
+            )
+    return templates.TemplateResponse(
+        request,
+        "admin_asistente.html",
+        {
+            "user": user,
+            "conjunto": user.conjunto,
+            "estado": estado,
+            "presupuesto": resumen["presupuesto"] if resumen else None,
+            "resumen": resumen,
+            "usuarios": usuarios,
+            "eventos": eventos,
+            "grafica": grafica,
+            "kpis": kpis,
+            "periodo": periodo,
+            "periodo_error": periodo_error,
+            "datos_error": datos_error,
+            "url_u_ant": url_u_ant,
+            "url_u_sig": url_u_sig,
+            "url_e_ant": url_e_ant,
+            "url_e_sig": url_e_sig,
+            "tabs": nav_de("admin", "asistente"),
+            "max_api_key": asistente_soporte.MAX_API_KEY,
+            "max_presupuesto_tokens": asistente_presupuesto.MAX_PRESUPUESTO_TOKENS,
+            "max_presupuesto_usd": format(
+                asistente_presupuesto.MAX_PRESUPUESTO_USD, "f"
+            ),
+            "max_precio_usd_millon": format(
+                asistente_presupuesto.MAX_PRECIO_USD_MILLON, "f"
+            ),
+            "max_margen_pct": asistente_presupuesto.MAX_MARGEN_PCT,
+            "max_delay_segundos": asistente_presupuesto.MAX_DELAY_SEGUNDOS,
+            "max_delay_umbral": asistente_presupuesto.MAX_DELAY_UMBRAL,
         },
     )
 

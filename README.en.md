@@ -163,6 +163,18 @@ allowance), and exposes to superadministration the summary, user table, and JSON
 with a revocable read-only token. The formulas, endpoints, and `curl` example are in
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
 
+Since #282 each building's administration can save its own API key at `/admin/asistente`,
+reachable from the **Support assistant** card on `/admin` and the administration menu. With
+a readable own key, the building's questions use that key, its monthly token and USD
+budget, per-model prices with global fallback, dynamic allowance, delays/threshold, and
+hard budget; its cost center shows only that building's usage (summary, series, users,
+events, JSON/CSV export, and revocable token). Without an own key it inherits the platform.
+The superadmin global switch remains the master control, and an unreadable key blocks the
+building without falling back to the platform key. Global `/plataforma` aggregates count
+only `clave_origen='plataforma'`; per-person limits remain a global superadmin policy. The
+technical guide and endpoints are in
+[docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#per-building-own-configuration-282).
+
 ### Invitations and automatic reminders
 
 Individual sign-ups — any role from `/admin/cuentas` and administrators from `/plataforma` — create an **inactive** account with at least one contact (email or WhatsApp-enabled mobile phone) and send an invitation to set the password. The invitation lasts **72 hours**, works only once, and is regenerated from the same account; while it is pending, a password cannot be assigned and the account cannot be activated manually. The administration CSV keeps its `clave` column and creates active accounts.

@@ -84,5 +84,5 @@ La disputa sigue siendo de dos partes: la administración solo confirma el lado 
 ## Soporte y perfil
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.
-- El botón flotante incluye **Asistente**, que responde dudas de uso con la wiki de VIE y enlaza a `/soporte` cuando no cubre la pregunta. La clave del proveedor se configura solo desde `/plataforma`, se guarda cifrada y nunca se muestra. Ver [Asistente de soporte](asistente-de-soporte).
+- El botón flotante incluye **Asistente**, que responde dudas de uso con la wiki de VIE y enlaza a `/soporte` cuando no cubre la pregunta. La clave del proveedor se configura desde `/plataforma` o, para tu conjunto, desde `/admin/asistente`; se guarda cifrada y nunca se muestra. Ver [Asistente de soporte](asistente-de-soporte).
 - En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados del conjunto: **código de barras** (predeterminado) o **QR**. La elección se guarda en el conjunto y afecta todos los pases y reclamos del conjunto, incluidos los que crean, reemiten, comparten o descargan residentes, guardas y administración; el resto de los roles ve el formato actual sin control. Ver [Visitas](visitas) y [Paquetes](paquetes).

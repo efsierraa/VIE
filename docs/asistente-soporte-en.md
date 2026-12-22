@@ -126,7 +126,7 @@ Issue #265 adds per-request telemetry, a monthly budget, per-model prices, indiv
 
 - `asistente_uso_evento`: one row per request that reaches the model or per rejection, delay, or error. It stores `created_at`, `fecha_utc`, `username`, `rol`, `conjunto_id`, `conjunto` (snapshot), `user_id` (optional snapshot), `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd` (`NUMERIC(12,6)`), `estado` (`ok`, `rechazada`, `demorada`, `error`), `latencia_ms`, `demorada`, `allowance_efectiva`, `retry_after`, and `motivo`. It never stores the question, answer, photos, or other private data.
 - `asistente_precio`: price per model in USD per million tokens (`modelo` primary key, `entrada_usd_millon`, `salida_usd_millon`). A model without a row costs `0.000000`.
-- `asistente_usuario_politica`: unique `username` key (the same one used by the endpoint and events); nullable `allowance_diaria` (`NULL` = no override, `0` blocks), `delay_segundos`, `penalizacion_hasta` in UTC, `actualizado_por`, and `actualizado_at`.
+- `asistente_usuario_politica`: one policy per account (`user_id` unique when non-null) and, for legacy rows without an account, unique `username_hash`; nullable `allowance_diaria` (`NULL` = no override, `0` blocks), `delay_segundos`, `penalizacion_hasta` in UTC, `actualizado_por`, and `actualizado_at`. Homonyms in different buildings can have independent policies; a legacy row only applies when `username` identifies a single account.
 - `asistente_auditoria`: platform changes with `actor`, `actor_id`, `accion`, `entidad`, `detalle` JSON, and `created_at`. It does not use `edit_logs` because that table requires `conjunto_id` and the superadministrator belongs to no community; it adds to the structured log (`asistente_presupuesto_actualizado`, `asistente_usuario_politica_actualizada`, `asistente_export_token_generado`, `asistente_export_token_revocado`). It never stores the token or its hash.
 - `asistente_config` gains `presupuesto_mensual_tokens` (0 = no cap), `presupuesto_mensual_usd` (`NUMERIC(12,6)`, 0 = no cap), `allowance_dinamica`, `margen_dinamico_pct` (0–100), `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (SHA-256), `export_token_creado_at`, and `export_token_ultimo_uso_at`. `_agregar_presupuesto_asistente()` adds the columns idempotently on SQLite and PostgreSQL; new tables are created by `Base.metadata.create_all`. Neutral defaults preserve `limite_diario=0` and behavior without a configured budget.
 
@@ -161,7 +161,7 @@ All use a `ROLE_SUPERADMIN` session (`require_api(ROLE_SUPERADMIN)`) except bear
 | `GET /api/plataforma/asistente/export-token/estado` | `{ok, activo, creado_at, ultimo_uso_at}`; never returns the token or hash. |
 | `POST /api/plataforma/asistente/export-token` | Generates a random token (`secrets.token_urlsafe(32)`), stores only its SHA-256, and returns it once in `token`; audited. |
 | `DELETE /api/plataforma/asistente/export-token` | Revokes the current token (hash and dates to `null`); audited. |
-| `GET /api/plataforma/asistente/exportar` | Superadmin session **or** read-only `Authorization: Bearer <token>` (no CSRF, rate limit 60 requests per IP every 60 s; authentication is checked before the rate limit). Filters `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina` (1..10,000), `por_pagina` (1..1000, default 100). Stable order by `created_at` and `id`; `total` counts all filtered rows. Does not include question content. |
+| `GET /api/plataforma/asistente/exportar` | Superadmin session **or** read-only `Authorization: Bearer <token>` (no CSRF, rate limit 60 requests per IP every 60 s; authentication is checked before the rate limit). The `/api/admin/asistente/exportar` route applies its 60-requests-per-IP limit every 60 s before validating the bearer or session. Filters `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina` (1..10,000), `por_pagina` (1..1000, default 100). Stable order by `created_at` and `id`; `total` counts all filtered rows. Does not include question content. |
 
 Example export with a read-only token:
 
@@ -181,6 +181,58 @@ The JSON returns `ok`, `generado_at`, `periodo`, `total`, `pagina`, `por_pagina`
 - `asistente_uso_evento` and `asistente_auditoria` have no automatic purge: they retain usage history and platform changes. Growth is one row per request, rejection, delay, or error and one per administrative change; they do not contain question text, answers, or photos. To apply a different retention, delete rows by `fecha_utc` (events) or `created_at` (audit).
 - Budget, price, policy, and token changes are stored in `asistente_auditoria` (actor, actor_id, action, entity, JSON detail, and date) and in the structured log; they never include the API key, the export token, or its hash.
 - There are no new environment variables for #265: budget, prices, policies, and token live in the database and are managed through the superadministration API. `VIE_AGENTE_MODELO` still defines the model name whose prices are applied.
+
+## Per-building own configuration (#282)
+
+A building administrator can save its own OpenCode Go API key at `/admin/asistente`. Platform configuration still lives in `AsistenteConfig` (singleton `id=1`), and its `habilitado` switch is the master control: if the superadmin disables the assistant, no building key re-enables it.
+
+### Model and migration
+
+- `asistente_config_conjunto`: one row per `conjunto_id` (unique) with `api_key_cifrada` (Fernet using `VIE_CREDENTIALS_KEY`, never plaintext and never returned), monthly token and USD budget, `allowance_dinamica`, `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (HMAC only, not the token), token timestamps, and `actualizado_por`/`actualizado_at` auditing.
+- `asistente_precio_conjunto`: composite key (`conjunto_id`, `modelo`) with `entrada_usd_millon` and `salida_usd_millon`; it stores overrides only. A model without an override uses the global `asistente_precio`; if neither price exists, it costs `0.000000`.
+- `asistente_uso_evento.clave_origen`: `'propia'` or `'plataforma'` (default `'plataforma'` for existing rows). `asistente_auditoria.conjunto_id` identifies building administration actions.
+- `PATCH /api/plataforma/asistente/usuarios/{username}` accepts `user_id` or `conjunto_id` query selectors to disambiguate homonyms; a selector that does not match the URL returns 404 and no selector with multiple matches returns 409 `usuario_ambiguo`.
+- New tables are created by `Base.metadata.create_all`; `_agregar_asistente_conjunto()` in `_ensure_schema()` idempotently adds the columns to existing SQLite and PostgreSQL databases (PostgreSQL uses `ADD COLUMN IF NOT EXISTS`). Existing rows and keys are not altered.
+
+### Configuration precedence
+
+1. `AsistenteConfig.habilitado=false` disables the assistant for every building, even with an own key (`503 desactivado`).
+2. If the building has no stored own key, it inherits the global key and configuration: the global saved key or `VIE_AGENTE_API_KEY`, global budget, global prices, global `limite_diario`, and the `asistente_uso_diario` counter. Its events are recorded with `clave_origen='plataforma'`, the user's `conjunto_id`, and consume the global budget.
+3. If the building has a readable own key, its requests use that key, its monthly budget, its prices (override with global fallback), its dynamic allowance, delays/threshold, and hard budget. Its events are recorded with `clave_origen='propia'` and consume only the building budget. They do not use the global daily quota or `asistente_uso_diario`. The provider model and URL remain global (`VIE_AGENTE_MODELO` and `VIE_AGENTE_URL`) and are controlled by the operator; the building key is sent only to that validated URL and its administrator cannot change it.
+4. If an own key is stored but cannot be decrypted (missing `VIE_CREDENTIALS_KEY` or wrong key), the building assistant becomes unavailable (`motivo=api_key_ilegible`) and does not fall back to the platform key. The administrator must replace or remove it.
+5. Per-user limits in `asistente_usuario_politica` (allowance, delay, and penalty) remain a global superadmin policy and are not exposed in `/admin/asistente`; they are matched by `user_id` when the policy has an account so homonyms in different buildings are not mixed. A legacy row without `user_id` only applies when `username` is unique among accounts; with homonyms it is ignored for both.
+
+### Security and secrets
+
+- The API key is validated with `normalizar_api_key` and stored encrypted with `integraciones.cifrar()`; if `VIE_CREDENTIALS_KEY` is missing, saving an own key is rejected (`400`).
+- The key never appears in JSON responses, HTML, logs, auditing, exports, or a form value. The key field is `type="password"`, `autocomplete="new-password"`, has no `value`, and is cleared on close or cancel; replacing never preloads the current key. Removing the key asks for destructive confirmation in a `<dialog>` with initial focus on Cancel and revokes the export token.
+- Every `/api/admin/asistente/*` route requires `ROLE_ADMIN` and derives `conjunto_id` from the session; the superadmin, other roles, and any different `conjunto_id` query parameter return `403`/`401`. A Bearer export token only authorizes `/api/admin/asistente/exportar` and is scoped to the building that generated it.
+- Mutations are audited in `asistente_auditoria` with `actor`, `actor_id`, `conjunto_id`, `accion`, `entidad`, and JSON `detalle` containing no secrets, plus the structured log (`asistente_clave_propia_guardada`, `asistente_clave_propia_eliminada`, `asistente_presupuesto_conjunto_actualizado`, `asistente_export_token_conjunto_generado`, `asistente_export_token_conjunto_revocado`). `actualizado_por` and `detalle` are PII columns encrypted by the `pii.PiiText`/`PiiActor` TypeDecorator.
+
+### Aggregates and costs
+
+- `construir_contexto`, `resumen`, `listar_usuarios`, `listar_eventos`, `exportar`, and `contar_usuarios_activos` receive `conjunto_id` and `clave_origen`. The administrator center always calls them with its own `conjunto_id` and `clave_origen='propia'`; it cannot see events or settings from another building.
+- The global `/plataforma` panel and `/api/plataforma/asistente/*` endpoints measure `clave_origen='plataforma'` only (all pre-#282 and inherited rows). Usage paid with an own key appears only in that building's cost center and does not consume the global budget. The `/plataforma` interface states this with the `plataforma.uso_nota_claves_propias` key.
+- Costs use `precios_por_modelo(db, conjunto_id=...)` (building override over global) and `calcular_costo_modelo`; totals and series group days in UTC. Projection, dynamic allowance, hard budget, and delays reuse the formulas in `app/asistente_presupuesto.py` with the selected scope.
+- `GET /api/admin/asistente/exportar` adds `clave_origen` to the CSV header and JSON; the building CSV includes the building name and period in `Content-Disposition`. Token exports compare the stored HMAC against the received token, mark `export_token_ultimo_uso_at`, and never expose the token or its hash.
+
+### Building administration API
+
+All routes require a `ROLE_ADMIN` session (the building comes from the session, never from the client) except the export bearer:
+
+| Route | Purpose |
+|---|---|
+| `GET /api/admin/asistente/estado` | Effective status: `origen_efectivo` (`propia`, `plataforma`, `ilegible`), encryption availability, reason, `plataforma_habilitada`, audit metadata, token status, and `presupuesto` only when the own key is readable. |
+| `POST /api/admin/asistente/clave` | Body `{api_key}`; validates, encrypts, saves or replaces, and audits. `400 clave_invalida` or `configuracion_invalida` when encryption is missing. |
+| `DELETE /api/admin/asistente/clave` | Removes the key, revokes the export token, and keeps the configured budget. |
+| `PATCH /api/admin/asistente/presupuesto` | Subset of `presupuesto_mensual_tokens`, `presupuesto_mensual_usd`, `precios`, `allowance_dinamica`, `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`. Requires a readable own key (`409 sin_clave_propia`). |
+| `GET /api/admin/asistente/resumen` | `periodo`, `presupuesto`, `totales`, `serie_diaria`, `por_rol`, and `top_usuarios` for the building and `clave_origen='propia'`. |
+| `GET /api/admin/asistente/usuarios` | Paged building users; no global per-user policy fields. |
+| `GET /api/admin/asistente/eventos` | Paged recent building events with `clave_origen`. |
+| `GET/POST/DELETE /api/admin/asistente/export-token` (+ `/estado`) | Building export token status, generation (token returned once; requires an own key), and revocation. |
+| `GET /api/admin/asistente/exportar` | JSON/CSV for the building with `clave_origen='propia'`; administrator session or `Authorization: Bearer <token>` for the building. |
+
+The `/admin/asistente` interface shows onboarding while inheriting from the platform, the dashboard and cost settings with an own key, alerts for an unreadable key or disabled platform, and does not reuse the superadmin accordion or IDs. Its entry point is in `/admin` (`#asistente-acceso`) and the administration navigation. Copy lives in all four catalogs (`es`, `en`, `pt`, `fr`).
 
 ## Interface
 

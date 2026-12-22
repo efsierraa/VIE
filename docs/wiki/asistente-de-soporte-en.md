@@ -40,6 +40,14 @@ The only allowed source is VIE's GitHub wiki (`https://github.com/efsierraa/VIE/
 
 The assistant selects the English wiki pages (`*-en.md`) when the active interface language is English and the Spanish pages when it is Spanish. If the active language has no matching pages, it uses the available wiki pages as a fallback. The model is instructed to answer in the active language, and the references it returns are validated on the server against the real wiki pages. Any nonexistent page is discarded; if no real page supports the answer, the no-coverage notice with a `/soporte` link is shown.
 
+## Building-owned key (administration)
+
+Each building's administration can open `/admin/asistente` from the administration menu or from the **Support assistant** card on `/admin`. Until it saves its own key, the building inherits the platform key, budget, and limits, and the page shows the inherited state.
+
+When an **OpenCode Go API key** is saved or replaced, it is stored encrypted with `VIE_CREDENTIALS_KEY`, is never shown or filled in automatically, and the building's questions start using that key and its own monthly budget (tokens and USD), per-model prices with fallback to the global ones, dynamic allowance, delays/threshold, and hard budget. The center shows only that building's usage: spend, remaining, projection, daily series, usage by user, recent events, and JSON/CSV export with a revocable token scoped to the building.
+
+The platform-wide switch remains the master control: if the superadministration disables the assistant, the own key cannot re-enable it. If the own key cannot be decrypted, the building's assistant becomes unavailable and the platform key is not used instead; replace or remove the key. Removing the key returns the building to platform inheritance and revokes its export token. The per-person daily limit and individual adjustments remain a global superadmin policy and are not edited on this page. The technical guide is in [`docs/asistente-soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte-en.md).
+
 ## Platform settings
 
 Platform superadministration controls the assistant from `/plataforma → Support assistant`:

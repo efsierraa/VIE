@@ -42,7 +42,9 @@ from app.database import SessionLocal
 from app.models import (
     AsistenteAuditoria,
     AsistenteConfig,
+    AsistenteConfigConjunto,
     AsistentePrecio,
+    AsistentePrecioConjunto,
     AsistenteUsoEvento,
     AsistenteUsuarioPolitica,
     Conjunto,
@@ -104,7 +106,10 @@ CAMPOS_EXPORTACION = (
     "latencia_ms",
     "demorada",
     "allowance_efectiva",
+    "clave_origen",
 )
+
+CLAVES_ORIGEN = ("plataforma", "propia")
 
 
 class DatoAsistenteInvalido(ValueError):
@@ -589,14 +594,28 @@ def calcular_costo_modelo(
     )
 
 
-def precios_por_modelo(db: Session) -> dict[str, dict[str, Decimal]]:
-    return {
+def precios_por_modelo(
+    db: Session, *, conjunto_id: int | None = None
+) -> dict[str, dict[str, Decimal]]:
+    """Precios efectivos: globales con override del conjunto si se indica."""
+    precios = {
         fila.modelo: {
             "entrada_usd_millon": cuantizar_usd(fila.entrada_usd_millon),
             "salida_usd_millon": cuantizar_usd(fila.salida_usd_millon),
         }
         for fila in db.query(AsistentePrecio).all()
     }
+    if conjunto_id is not None:
+        for fila in (
+            db.query(AsistentePrecioConjunto)
+            .filter(AsistentePrecioConjunto.conjunto_id == conjunto_id)
+            .all()
+        ):
+            precios[fila.modelo] = {
+                "entrada_usd_millon": cuantizar_usd(fila.entrada_usd_millon),
+                "salida_usd_millon": cuantizar_usd(fila.salida_usd_millon),
+            }
+    return precios
 
 
 def proyectar_mes(valor: Any, ahora: datetime) -> Decimal:
@@ -638,40 +657,61 @@ def _inicio_mes_siguiente(ahora: datetime) -> str:
     return f"{ahora.year:04d}-{ahora.month + 1:02d}-01"
 
 
+def _alcance_eventos(
+    consulta,
+    *,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+):
+    """Filtra eventos por origen de clave y, si aplica, por conjunto."""
+    consulta = consulta.filter(AsistenteUsoEvento.clave_origen == clave_origen)
+    if conjunto_id is not None:
+        consulta = consulta.filter(AsistenteUsoEvento.conjunto_id == conjunto_id)
+    return consulta
+
+
 def construir_contexto(
-    db: Session, *, config: AsistenteConfig | None = None, ahora: datetime | None = None
+    db: Session,
+    *,
+    config: Any = None,
+    ahora: datetime | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> ContextoPresupuesto:
     momento = ahora or utcnow()
     inicio = _inicio_mes(momento)
     siguiente = _inicio_mes_siguiente(momento)
+    consulta_solicitudes = db.query(func.count(AsistenteUsoEvento.id)).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio,
+        AsistenteUsoEvento.fecha_utc < siguiente,
+        AsistenteUsoEvento.estado == "ok",
+    )
     solicitudes_mes = (
-        db.query(func.count(AsistenteUsoEvento.id))
-        .filter(
-            AsistenteUsoEvento.fecha_utc >= inicio,
-            AsistenteUsoEvento.fecha_utc < siguiente,
-            AsistenteUsoEvento.estado == "ok",
-        )
-        .scalar()
+        _alcance_eventos(
+            consulta_solicitudes, conjunto_id=conjunto_id, clave_origen=clave_origen
+        ).scalar()
         or 0
     )
-    fila = (
-        db.query(
-            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
-            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
-        )
-        .filter(
-            AsistenteUsoEvento.fecha_utc >= inicio,
-            AsistenteUsoEvento.fecha_utc < siguiente,
-        )
-        .one()
+    consulta_suma = db.query(
+        func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+        func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+    ).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio,
+        AsistenteUsoEvento.fecha_utc < siguiente,
     )
+    fila = _alcance_eventos(
+        consulta_suma, conjunto_id=conjunto_id, clave_origen=clave_origen
+    ).one()
     tokens_mes = int(fila[0] or 0)
     costo_mes = cuantizar_usd(fila[1] or 0)
     fecha_hoy = momento.strftime("%Y-%m-%d")
+    consulta_demanda = db.query(
+        func.count(func.distinct(AsistenteUsoEvento.username_hash))
+    ).filter(AsistenteUsoEvento.fecha_utc == fecha_hoy)
     demanda = (
-        db.query(func.count(func.distinct(AsistenteUsoEvento.username_hash)))
-        .filter(AsistenteUsoEvento.fecha_utc == fecha_hoy)
-        .scalar()
+        _alcance_eventos(
+            consulta_demanda, conjunto_id=conjunto_id, clave_origen=clave_origen
+        ).scalar()
         or 0
     )
     dias_mes = calendar.monthrange(momento.year, momento.month)[1]
@@ -911,30 +951,100 @@ def evaluar_limites(
 
 
 def contar_eventos_usuario(
-    db: Session, username: str, fecha_utc: str, *, estados: tuple[str, ...]
+    db: Session,
+    username: str,
+    fecha_utc: str,
+    *,
+    estados: tuple[str, ...],
+    conjunto_id: int | None = None,
+    clave_origen: str | None = None,
 ) -> int:
     if not username or not estados:
         return 0
-    return int(
-        db.query(func.count(AsistenteUsoEvento.id))
-        .filter(
-            AsistenteUsoEvento.username == username,
-            AsistenteUsoEvento.fecha_utc == fecha_utc,
-            AsistenteUsoEvento.estado.in_(estados),
-        )
-        .scalar()
-        or 0
+    consulta = db.query(func.count(AsistenteUsoEvento.id)).filter(
+        AsistenteUsoEvento.username == username,
+        AsistenteUsoEvento.fecha_utc == fecha_utc,
+        AsistenteUsoEvento.estado.in_(estados),
     )
+    if clave_origen is not None:
+        consulta = consulta.filter(AsistenteUsoEvento.clave_origen == clave_origen)
+    if conjunto_id is not None:
+        consulta = consulta.filter(AsistenteUsoEvento.conjunto_id == conjunto_id)
+    return int(consulta.scalar() or 0)
 
 
-def obtener_politica(db: Session, username: str) -> AsistenteUsuarioPolitica | None:
+def _normalizar_username(valor: Any) -> str:
+    return str(valor or "").strip().lower()
+
+
+def _usernames_ambiguos(db: Session, usernames: set[str]) -> set[str]:
+    """Usernames que identifican más de una cuenta; no admiten fallback legado.
+
+    No se agrupa por `User.username` (cifrado no determinista): se filtra por
+    `username_hash` con el comparador PII y se cuentan los nombres descifrados.
+    """
+    normalizados = {
+        _normalizar_username(username)
+        for username in usernames
+        if _normalizar_username(username)
+    }
+    if not normalizados:
+        return set()
+    conteos: dict[str, int] = {}
+    filas = (
+        db.query(User.username, User.username_hash)
+        .filter(User.username.in_(normalizados))
+        .all()
+    )
+    for nombre, _hash in filas:
+        clave = _normalizar_username(nombre)
+        conteos[clave] = conteos.get(clave, 0) + 1
+    return {nombre for nombre, conteo in conteos.items() if conteo > 1}
+
+
+def _username_es_unico(db: Session, username: str) -> bool:
+    """True si ninguna otra cuenta comparte el username (evita cruzar conjuntos)."""
     if not username:
+        return True
+    return not _usernames_ambiguos(db, {username})
+
+
+def obtener_politica(
+    db: Session, username: str, *, user_id: int | None = None
+) -> AsistenteUsuarioPolitica | None:
+    username_clave = _normalizar_username(username)
+    if not username_clave and user_id is None:
         return None
-    return (
+    legada: AsistenteUsuarioPolitica | None = None
+    if username_clave and _username_es_unico(db, username_clave):
+        legada = (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(
+                AsistenteUsuarioPolitica.username == username_clave,
+                AsistenteUsuarioPolitica.user_id.is_(None),
+            )
+            .first()
+        )
+    if user_id is not None:
+        fila = (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.user_id == user_id)
+            .first()
+        )
+        if fila is not None:
+            return fila
+        # La política legada solo aplica si el username no es ambiguo entre
+        # cuentas; nunca se usa la de otro homónimo de conjunto distinto.
+        return legada
+    if legada is not None:
+        return legada
+    filas = (
         db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username == username)
-        .first()
+        .filter(AsistenteUsuarioPolitica.username == username_clave)
+        .limit(2)
+        .all()
     )
+    return filas[0] if len(filas) == 1 else None
 
 
 # --- Registro de eventos y auditoría ---
@@ -967,6 +1077,7 @@ def registrar_evento_uso(
     motivo: str = "",
     fecha_utc: str | None = None,
     ahora: datetime | None = None,
+    clave_origen: str = "plataforma",
 ) -> bool:
     """Guarda un evento de uso en una sesión corta propia.
 
@@ -1002,6 +1113,7 @@ def registrar_evento_uso(
         ),
         retry_after=int(retry_after) if retry_after is not None else None,
         motivo=(motivo or "").strip()[:40],
+        clave_origen=clave_origen if clave_origen in CLAVES_ORIGEN else "plataforma",
     )
     try:
         with SessionLocal() as db_evento:
@@ -1021,6 +1133,7 @@ def _agregar_auditoria(
     entidad: str,
     detalle: Any,
     ahora: datetime | None = None,
+    conjunto_id: int | None = None,
 ) -> tuple[str, str]:
     username = getattr(actor, "username", None) or str(actor or "") or "sistema"
     actor_id = getattr(actor, "id", None)
@@ -1037,6 +1150,7 @@ def _agregar_auditoria(
             accion=accion[:60],
             entidad=entidad[:120],
             detalle=texto or "",
+            conjunto_id=conjunto_id,
         )
     )
     return username[:50], texto
@@ -1049,15 +1163,66 @@ def _config_actual(db: Session) -> AsistenteConfig | None:
     return db.get(AsistenteConfig, ID_CONFIG)
 
 
+def _precios_con_origen(db: Session, conjunto_id: int) -> list[dict]:
+    """Precios efectivos del conjunto con origen y fallback global."""
+    globales = {
+        fila.modelo: fila
+        for fila in db.query(AsistentePrecio).order_by(AsistentePrecio.modelo).all()
+    }
+    propios = {
+        fila.modelo: fila
+        for fila in db.query(AsistentePrecioConjunto)
+        .filter(AsistentePrecioConjunto.conjunto_id == conjunto_id)
+        .all()
+    }
+    resultado = []
+    for modelo in sorted(set(globales) | set(propios)):
+        global_fila = globales.get(modelo)
+        propia = propios.get(modelo)
+        vigente = propia if propia is not None else global_fila
+        resultado.append(
+            {
+                "modelo": modelo,
+                "entrada_usd_millon": formatear_usd(
+                    vigente.entrada_usd_millon if vigente is not None else 0
+                ),
+                "salida_usd_millon": formatear_usd(
+                    vigente.salida_usd_millon if vigente is not None else 0
+                ),
+                "origen": "propio" if propia is not None else "plataforma",
+                "entrada_global_usd_millon": (
+                    formatear_usd(global_fila.entrada_usd_millon)
+                    if global_fila is not None
+                    else None
+                ),
+                "salida_global_usd_millon": (
+                    formatear_usd(global_fila.salida_usd_millon)
+                    if global_fila is not None
+                    else None
+                ),
+            }
+        )
+    return resultado
+
+
 def serializar_presupuesto(
     db: Session,
-    config: AsistenteConfig | None = None,
+    config: Any = None,
     *,
     contexto: ContextoPresupuesto | None = None,
     ahora: datetime | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str | None = None,
 ) -> dict:
     momento = ahora or utcnow()
-    contexto_actual = contexto or construir_contexto(db, config=config, ahora=momento)
+    origen = clave_origen or ("propia" if conjunto_id is not None else "plataforma")
+    contexto_actual = contexto or construir_contexto(
+        db,
+        config=config,
+        ahora=momento,
+        conjunto_id=conjunto_id,
+        clave_origen=origen,
+    )
     tope_tokens = int(getattr(config, "presupuesto_mensual_tokens", 0) or 0)
     tope_usd = cuantizar_usd(getattr(config, "presupuesto_mensual_usd", 0) or 0)
     restante_tokens = (
@@ -1068,14 +1233,10 @@ def serializar_presupuesto(
         if tope_usd == 0
         else formatear_usd(max(tope_usd - contexto_actual.costo_mes, Decimal("0")))
     )
-    precios = [
-        {
-            "modelo": fila.modelo,
-            "entrada_usd_millon": formatear_usd(fila.entrada_usd_millon),
-            "salida_usd_millon": formatear_usd(fila.salida_usd_millon),
-        }
-        for fila in db.query(AsistentePrecio).order_by(AsistentePrecio.modelo).all()
-    ]
+    if conjunto_id is None:
+        precios = _precios_como_lista(db)
+    else:
+        precios = _precios_con_origen(db, conjunto_id)
     return {
         "mensual_tokens": tope_tokens,
         "mensual_costo_usd": formatear_usd(tope_usd),
@@ -1239,15 +1400,11 @@ def _entrada_usuario(
     agregado: tuple,
     ultimo_evento: AsistenteUsoEvento | None,
     politica: AsistenteUsuarioPolitica | None,
-    config: AsistenteConfig | None,
+    config: Any,
     contexto: ContextoPresupuesto,
+    exponer_politicas: bool = True,
 ) -> dict:
     solicitudes, tokens_total, costo, demoradas, rechazadas = agregado
-    override = (
-        int(politica.allowance_diaria)
-        if politica is not None and politica.allowance_diaria is not None
-        else None
-    )
     rol = (ultimo_evento.rol if ultimo_evento is not None else "") or (
         user.role if user is not None else ""
     )
@@ -1259,7 +1416,7 @@ def _entrada_usuario(
     nombre = ""
     if user is not None:
         nombre = f"{user.nombres or ''} {user.apellidos or ''}".strip()
-    return {
+    entrada = {
         "username": username,
         "nombre": nombre,
         "rol": rol,
@@ -1267,30 +1424,230 @@ def _entrada_usuario(
         "solicitudes": int(solicitudes or 0),
         "tokens_total": int(tokens_total or 0),
         "costo_usd": formatear_usd(costo or 0),
-        "allowance_diaria": override,
-        "allowance_efectiva": calcular_allowance_efectiva(config, contexto, override),
-        "delay_segundos": int(politica.delay_segundos or 0) if politica is not None else 0,
-        "penalizacion_hasta": _serializar_penalizacion(
-            politica.penalizacion_hasta if politica is not None else None
-        ),
-        "demoradas": int(demoradas or 0),
-        "rechazadas": int(rechazadas or 0),
+    }
+    if exponer_politicas:
+        override = (
+            int(politica.allowance_diaria)
+            if politica is not None and politica.allowance_diaria is not None
+            else None
+        )
+        entrada.update(
+            {
+                "allowance_diaria": override,
+                "allowance_efectiva": calcular_allowance_efectiva(
+                    config, contexto, override
+                ),
+                "delay_segundos": (
+                    int(politica.delay_segundos or 0) if politica is not None else 0
+                ),
+                "penalizacion_hasta": _serializar_penalizacion(
+                    politica.penalizacion_hasta if politica is not None else None
+                ),
+            }
+        )
+    entrada.update(
+        {
+            "demoradas": int(demoradas or 0),
+            "rechazadas": int(rechazadas or 0),
+        }
+    )
+    return entrada
+
+
+def _usuarios_para_eventos(
+    db: Session,
+    eventos: dict[str, AsistenteUsoEvento | None],
+    *,
+    conjunto_id: int | None = None,
+    user_id: int | None = None,
+) -> dict[str, User | None]:
+    """Resuelve la cuenta de cada evento por user_id y conjunto_id.
+
+    Nunca elige el primer User global por username: en un alcance por conjunto
+    solo acepta cuentas de ese conjunto y, sin alcance, solo una coincidencia
+    única cuando el evento no trae cuenta ni conjunto.
+    """
+    resultado: dict[str, User | None] = {}
+    if user_id is not None:
+        cuenta = db.get(User, int(user_id))
+        if cuenta is not None and (
+            conjunto_id is None or cuenta.conjunto_id == conjunto_id
+        ):
+            norm_cuenta = _normalizar_username(cuenta.username)
+            for username in eventos:
+                if _normalizar_username(username) == norm_cuenta:
+                    resultado[username] = cuenta
+                    break
+    ids = {
+        int(evento.user_id)
+        for evento in eventos.values()
+        if evento is not None and evento.user_id is not None
+    }
+    por_id: dict[int, User] = {}
+    if ids:
+        for cuenta in db.query(User).filter(User.id.in_(ids)).all():
+            if conjunto_id is not None and cuenta.conjunto_id != conjunto_id:
+                continue
+            por_id[cuenta.id] = cuenta
+    pendientes: dict[str, AsistenteUsoEvento | None] = {}
+    for username, evento in eventos.items():
+        if username in resultado:
+            continue
+        if evento is not None and evento.user_id is not None:
+            cuenta = por_id.get(int(evento.user_id))
+            if cuenta is not None and (
+                evento.conjunto_id is None
+                or cuenta.conjunto_id == evento.conjunto_id
+            ):
+                resultado[username] = cuenta
+                continue
+        pendientes[username] = evento
+    if pendientes:
+        objetivo_conjunto = (
+            int(conjunto_id) if conjunto_id is not None else None
+        )
+        por_conjunto_username: dict[tuple[int, str], list[User]] = {}
+        normalizados = {
+            username: _normalizar_username(username) for username in pendientes
+        }
+        usernames_pendientes = {
+            valor for valor in normalizados.values() if valor
+        }
+        if objetivo_conjunto is not None:
+            # `users` tiene índice único (conjunto_id, username_hash): dentro de
+            # un mismo conjunto no hay homónimos; la ambigüedad solo existe al
+            # resolver sin conjunto y se devuelve None.
+            conjuntos_objetivo = {objetivo_conjunto}
+        else:
+            conjuntos_objetivo = {
+                int(evento.conjunto_id)
+                for evento in pendientes.values()
+                if evento is not None and evento.conjunto_id is not None
+            }
+        if conjuntos_objetivo and usernames_pendientes:
+            for cuenta in (
+                db.query(User)
+                .filter(
+                    User.username.in_(usernames_pendientes),
+                    User.conjunto_id.in_(conjuntos_objetivo),
+                )
+                .order_by(User.id)
+                .all()
+            ):
+                norm_cuenta = _normalizar_username(cuenta.username)
+                por_conjunto_username.setdefault(
+                    (cuenta.conjunto_id, norm_cuenta), []
+                ).append(cuenta)
+        por_username: dict[str, list[User]] = {}
+        sin_conjunto = {
+            _normalizar_username(username)
+            for username, evento in pendientes.items()
+            if objetivo_conjunto is None
+            and (evento is None or evento.conjunto_id is None)
+            and _normalizar_username(username)
+        }
+        if sin_conjunto:
+            for cuenta in (
+                db.query(User)
+                .filter(User.username.in_(sin_conjunto))
+                .order_by(User.id)
+                .all()
+            ):
+                por_username.setdefault(
+                    _normalizar_username(cuenta.username), []
+                ).append(cuenta)
+        for username, evento in pendientes.items():
+            norm_username = normalizados[username]
+            objetivo = objetivo_conjunto
+            if (
+                objetivo is None
+                and evento is not None
+                and evento.conjunto_id is not None
+            ):
+                objetivo = int(evento.conjunto_id)
+            if objetivo is not None:
+                candidatas = por_conjunto_username.get(
+                    (objetivo, norm_username), []
+                )
+                cuenta = candidatas[0] if len(candidatas) == 1 else None
+            else:
+                candidatas = por_username.get(norm_username, [])
+                cuenta = candidatas[0] if len(candidatas) == 1 else None
+            resultado[username] = cuenta
+    for username in eventos:
+        resultado.setdefault(username, None)
+    return resultado
+
+
+def _politicas_para_usuarios(
+    db: Session,
+    usuarios: dict[str, User | None],
+) -> dict[str, AsistenteUsuarioPolitica | None]:
+    """Asocia la política exacta por user_id y el fallback legado por username."""
+    ids = {cuenta.id for cuenta in usuarios.values() if cuenta is not None}
+    por_user_id: dict[int, AsistenteUsuarioPolitica] = {}
+    if ids:
+        for fila in (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.user_id.in_(ids))
+            .all()
+        ):
+            por_user_id[fila.user_id] = fila
+    legacy: dict[str, AsistenteUsuarioPolitica] = {}
+    usernames = {
+        username
+        for username in usuarios
+        if _normalizar_username(username)
+    }
+    ambiguos = _usernames_ambiguos(db, usernames)
+    if usernames:
+        # Las filas legadas sin user_id solo son seguras cuando el username
+        # identifica una única cuenta; con homónimos no se aplican a ninguna.
+        legados_utiles = usernames - ambiguos
+        if legados_utiles:
+            for fila in (
+                db.query(AsistenteUsuarioPolitica)
+                .filter(
+                    AsistenteUsuarioPolitica.username.in_(legados_utiles),
+                    AsistenteUsuarioPolitica.user_id.is_(None),
+                )
+                .all()
+            ):
+                legacy[_normalizar_username(fila.username)] = fila
+    resultado: dict[str, AsistenteUsuarioPolitica | None] = {}
+    for username, cuenta in usuarios.items():
+        fila = por_user_id.get(cuenta.id) if cuenta is not None else None
+        clave = _normalizar_username(username)
+        if fila is None and clave not in ambiguos:
+            fila = legacy.get(clave)
+        resultado[username] = fila
+    return resultado
+
+
+def _nombres_conjuntos_usuarios(
+    db: Session, usuarios: dict[str, User | None]
+) -> dict[int, str]:
+    ids = {
+        cuenta.conjunto_id
+        for cuenta in usuarios.values()
+        if cuenta is not None and cuenta.conjunto_id is not None
+    }
+    if not ids:
+        return {}
+    return {
+        fila.id: fila.name or ""
+        for fila in db.query(Conjunto).filter(Conjunto.id.in_(ids)).all()
     }
 
 
-def _mapa_usuarios(db: Session) -> dict[str, User]:
-    usuarios: dict[str, User] = {}
-    for usuario in db.query(User).order_by(User.id).all():
-        usuarios.setdefault(usuario.username, usuario)
-    return usuarios
-
-
-def _mapa_conjuntos(db: Session) -> dict[int, str]:
-    return {fila.id: fila.name for fila in db.query(Conjunto).all()}
-
-
 def _agregados_uso(
-    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    solo: set[str] | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> list[tuple]:
     """Agrega por username_hash y toma el username del evento más reciente.
 
@@ -1314,6 +1671,9 @@ def _agregados_uso(
     ).filter(
         AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
         AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    consulta = _alcance_eventos(
+        consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
     )
     if solo is not None:
         if not solo:
@@ -1347,19 +1707,36 @@ def _agregados_uso(
 
 
 def _agregados_por_username(
-    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    solo: set[str] | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> dict[str, tuple]:
     return {
         username: (solicitudes, tokens, costo, demoradas, rechazadas)
         for username, solicitudes, tokens, costo, demoradas, rechazadas in _agregados_uso(
-            db, inicio, fin, solo=solo
+            db,
+            inicio,
+            fin,
+            solo=solo,
+            conjunto_id=conjunto_id,
+            clave_origen=clave_origen,
         )
         if username
     }
 
 
 def _ultimos_eventos(
-    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    solo: set[str] | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> dict[str, AsistenteUsoEvento]:
     subconsulta = (
         db.query(
@@ -1370,6 +1747,9 @@ def _ultimos_eventos(
             AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
             AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
         )
+    )
+    subconsulta = _alcance_eventos(
+        subconsulta, conjunto_id=conjunto_id, clave_origen=clave_origen
     )
     if solo is not None:
         if not solo:
@@ -1384,6 +1764,16 @@ def _ultimos_eventos(
     return {evento.username: evento for evento in filas}
 
 
+def _config_para_alcance(db: Session, conjunto_id: int | None) -> Any:
+    if conjunto_id is None:
+        return _config_actual(db)
+    return (
+        db.query(AsistenteConfigConjunto)
+        .filter(AsistenteConfigConjunto.conjunto_id == conjunto_id)
+        .first()
+    )
+
+
 def _entradas_usuarios(
     db: Session,
     inicio: date,
@@ -1391,28 +1781,64 @@ def _entradas_usuarios(
     *,
     ahora: datetime | None = None,
     solo: set[str] | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+    user_id: int | None = None,
+    exponer_politicas: bool | None = None,
 ) -> list[dict]:
     momento = ahora or utcnow()
-    config = _config_actual(db)
-    contexto = construir_contexto(db, config=config, ahora=momento)
-    usuarios = _mapa_usuarios(db)
-    conjuntos = _mapa_conjuntos(db)
-    agregados = _agregados_por_username(db, inicio, fin, solo=solo)
-    ultimos = _ultimos_eventos(db, inicio, fin, solo=solo)
+    config = _config_para_alcance(db, conjunto_id)
+    contexto = construir_contexto(
+        db,
+        config=config,
+        ahora=momento,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
+    agregados = _agregados_por_username(
+        db,
+        inicio,
+        fin,
+        solo=solo,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
+    ultimos = _ultimos_eventos(
+        db,
+        inicio,
+        fin,
+        solo=solo,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
     if solo is None:
-        candidatos = {
-            username
-            for username, usuario in usuarios.items()
-            if usuario.role != "superadmin"
-        } | set(agregados)
+        consulta_usuarios = db.query(User.username).filter(
+            User.role != "superadmin"
+        )
+        if user_id is not None:
+            consulta_usuarios = consulta_usuarios.filter(User.id == int(user_id))
+        if conjunto_id is not None:
+            consulta_usuarios = consulta_usuarios.filter(
+                User.conjunto_id == conjunto_id
+            )
+        candidatos = {fila[0] for fila in consulta_usuarios.all()} | set(
+            agregados
+        )
     else:
         candidatos = set(solo)
-    politicas = {
-        fila.username: fila
-        for fila in db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username.in_(candidatos or {""}))
-        .all()
-    }
+    eventos = {username: ultimos.get(username) for username in candidatos}
+    usuarios = _usuarios_para_eventos(
+        db,
+        eventos,
+        conjunto_id=conjunto_id,
+        user_id=user_id,
+    )
+    if exponer_politicas is None:
+        exponer_politicas = conjunto_id is None
+    politicas = (
+        _politicas_para_usuarios(db, usuarios) if exponer_politicas else {}
+    )
+    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
     entradas = []
     for username in candidatos:
         usuario = usuarios.get(username)
@@ -1425,10 +1851,11 @@ def _entradas_usuarios(
                 user=usuario,
                 conjunto_nombre=conjunto_nombre,
                 agregado=agregados.get(username, (0, 0, 0, 0, 0)),
-                ultimo_evento=ultimos.get(username),
+                ultimo_evento=eventos.get(username),
                 politica=politicas.get(username),
                 config=config,
                 contexto=contexto,
+                exponer_politicas=exponer_politicas,
             )
         )
     return entradas
@@ -1445,18 +1872,21 @@ WITH agg AS (
            MAX(id) AS ultimo_id
     FROM asistente_uso_evento
     WHERE fecha_utc >= :inicio AND fecha_utc <= :fin
+      __FILTRO_AGG__
     GROUP BY username_hash
 ),
 ultimos AS (
     SELECT a.username_hash, e.username, e.rol, e.conjunto
     FROM asistente_uso_evento e
     JOIN agg a ON a.ultimo_id = e.id
+    WHERE e.clave_origen = :clave_origen __FILTRO_ULTIMO__
 ),
 user_first AS (
     SELECT u.id, u.username_hash, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
     FROM users u
     WHERE u.id = (
         SELECT MIN(u2.id) FROM users u2 WHERE u2.username_hash = u.username_hash
+        __FILTRO_USER2__
     )
 ),
 base AS (
@@ -1468,7 +1898,7 @@ base AS (
            c.name AS conjunto_usuario
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
-    WHERE f.role <> 'superadmin'
+    WHERE f.role <> 'superadmin' __FILTRO_BASE__
     UNION ALL
     SELECT f.username_hash,
            f.username,
@@ -1479,7 +1909,7 @@ base AS (
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
     JOIN agg a ON a.username_hash = f.username_hash
-    WHERE f.role = 'superadmin'
+    WHERE f.role = 'superadmin' __FILTRO_BASE__
     UNION ALL
     SELECT a.username_hash, ul.username, '' AS nombres, '' AS apellidos,
            '' AS rol_usuario, '' AS conjunto_usuario
@@ -1508,6 +1938,28 @@ detalle AS (
 """
 
 
+def _cte_usuarios_sql(conjunto_id: int | None) -> str:
+    """CTE acotado: `agg`, `ultimos` y `base` comparten alcance y origen."""
+    filtro_agg = "AND clave_origen = :clave_origen"
+    filtro_ultimo = ""
+    filtro_user2 = ""
+    filtro_base = ""
+    if conjunto_id is not None:
+        filtro_agg += " AND conjunto_id = :conjunto_id"
+        filtro_ultimo = "AND e.conjunto_id = :conjunto_id"
+        filtro_user2 = "AND u2.conjunto_id = :conjunto_id"
+        filtro_base = "AND f.conjunto_id = :conjunto_id"
+    sql = (
+        _CTE_USUARIOS.replace("__FILTRO_AGG__", filtro_agg)
+        .replace("__FILTRO_ULTIMO__", filtro_ultimo)
+        .replace("__FILTRO_USER2__", filtro_user2)
+        .replace("__FILTRO_BASE__", filtro_base)
+    )
+    if "__FILTRO_" in sql:
+        raise RuntimeError("Plantilla CTE de usuarios con marcador sin sustituir")
+    return sql
+
+
 def listar_usuarios(
     db: Session,
     *,
@@ -1517,12 +1969,16 @@ def listar_usuarios(
     pagina: Any = None,
     por_pagina: Any = None,
     ahora: datetime | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> dict:
     """Lista usuarios del asistente con filtro y paginación.
 
     La agregación se hace por `username_hash`; como los nombres y usuarios se
     guardan cifrados, el texto se descifra y se filtra/ordena en memoria sobre
-    la página completa del periodo (el panel es de plataforma y acotado).
+    la página completa del periodo (el panel es de plataforma y acotado). Con
+    `conjunto_id` el alcance es solo ese conjunto y `clave_origen` propia; no
+    se devuelven políticas individuales del superadministrador.
     """
     momento = ahora or utcnow()
     inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
@@ -1530,10 +1986,16 @@ def listar_usuarios(
         pagina, por_pagina, max_por_pagina=MAX_USUARIOS_POR_PAGINA
     )
     termino = _normalizar_texto_busqueda(buscar)
-    parametros = {"inicio": inicio.isoformat(), "fin": fin.isoformat()}
+    parametros = {
+        "inicio": inicio.isoformat(),
+        "fin": fin.isoformat(),
+        "clave_origen": clave_origen,
+    }
+    if conjunto_id is not None:
+        parametros["conjunto_id"] = conjunto_id
     ejecucion = db.execute(
         text(
-            _CTE_USUARIOS
+            _cte_usuarios_sql(conjunto_id)
             + "SELECT d.username, d.nombres, d.apellidos, d.rol, d.conjunto, "
             "d.solicitudes, d.tokens_total, d.costo_total, d.demoradas, "
             "d.rechazadas FROM detalle d"
@@ -1584,49 +2046,65 @@ def listar_usuarios(
             "por_pagina": tamano_pagina,
             "usuarios": [],
         }
-    config = _config_actual(db)
-    contexto = construir_contexto(db, config=config, ahora=momento)
+    config = _config_para_alcance(db, conjunto_id)
+    contexto = construir_contexto(
+        db,
+        config=config,
+        ahora=momento,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
     usernames = [fila["username"] for fila in filas]
-    politicas = {
-        politica.username: politica
-        for politica in db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username.in_(usernames))
-        .all()
-    }
+    politicas = (
+        {
+            politica.username: politica
+            for politica in db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.username.in_(usernames))
+            .all()
+        }
+        if conjunto_id is None
+        else {}
+    )
     usuarios = []
     for fila in filas:
         username = fila["username"]
         politica = politicas.get(username)
-        override = (
-            int(politica.allowance_diaria)
-            if politica is not None and politica.allowance_diaria is not None
-            else None
-        )
-        usuarios.append(
-            {
-                "username": username,
-                "nombre": fila["nombre"] or "",
-                "rol": fila["rol"] or "",
-                "conjunto": fila["conjunto"] or "",
-                "solicitudes": int(fila["solicitudes"] or 0),
-                "tokens_total": int(fila["tokens_total"] or 0),
-                "costo_usd": formatear_usd(fila["costo_total"] or 0),
-                "allowance_diaria": override,
-                "allowance_efectiva": calcular_allowance_efectiva(
-                    config, contexto, override
-                ),
-                "delay_segundos": (
-                    int(politica.delay_segundos or 0)
-                    if politica is not None
-                    else 0
-                ),
-                "penalizacion_hasta": _serializar_penalizacion(
-                    politica.penalizacion_hasta if politica is not None else None
-                ),
-                "demoradas": int(fila["demoradas"] or 0),
-                "rechazadas": int(fila["rechazadas"] or 0),
-            }
-        )
+        entrada = {
+            "username": username,
+            "nombre": fila["nombre"] or "",
+            "rol": fila["rol"] or "",
+            "conjunto": fila["conjunto"] or "",
+            "solicitudes": int(fila["solicitudes"] or 0),
+            "tokens_total": int(fila["tokens_total"] or 0),
+            "costo_usd": formatear_usd(fila["costo_total"] or 0),
+            "demoradas": int(fila["demoradas"] or 0),
+            "rechazadas": int(fila["rechazadas"] or 0),
+        }
+        if conjunto_id is None:
+            override = (
+                int(politica.allowance_diaria)
+                if politica is not None and politica.allowance_diaria is not None
+                else None
+            )
+            entrada.update(
+                {
+                    "allowance_diaria": override,
+                    "allowance_efectiva": calcular_allowance_efectiva(
+                        config, contexto, override
+                    ),
+                    "delay_segundos": (
+                        int(politica.delay_segundos or 0)
+                        if politica is not None
+                        else 0
+                    ),
+                    "penalizacion_hasta": _serializar_penalizacion(
+                        politica.penalizacion_hasta
+                        if politica is not None
+                        else None
+                    ),
+                }
+            )
+        usuarios.append(entrada)
     return {
         "ok": True,
         "total": total,
@@ -1636,7 +2114,14 @@ def listar_usuarios(
     }
 
 
-def _resumen_totales(db: Session, inicio: date, fin: date) -> dict:
+def _resumen_totales(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+) -> dict:
     consulta = db.query(
         func.count(AsistenteUsoEvento.id),
         func.coalesce(func.sum(AsistenteUsoEvento.tokens_entrada), 0),
@@ -1655,6 +2140,9 @@ def _resumen_totales(db: Session, inicio: date, fin: date) -> dict:
     ).filter(
         AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
         AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    consulta = _alcance_eventos(
+        consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
     )
     fila = consulta.one()
     solicitudes = int(fila[0] or 0)
@@ -1680,8 +2168,36 @@ def _resumen_totales(db: Session, inicio: date, fin: date) -> dict:
     }
 
 
-def _resumen_serie(db: Session, inicio: date, fin: date) -> list[dict]:
-    filas = (
+def contar_usuarios_activos(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+) -> int:
+    consulta = db.query(
+        func.count(func.distinct(AsistenteUsoEvento.username_hash))
+    ).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        AsistenteUsoEvento.estado != "rechazada",
+    )
+    consulta = _alcance_eventos(
+        consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
+    )
+    return int(consulta.scalar() or 0)
+
+
+def _resumen_serie(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+) -> list[dict]:
+    consulta = (
         db.query(
             AsistenteUsoEvento.fecha_utc,
             func.count(AsistenteUsoEvento.id),
@@ -1699,6 +2215,11 @@ def _resumen_serie(db: Session, inicio: date, fin: date) -> list[dict]:
         .filter(
             AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
             AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+    )
+    filas = (
+        _alcance_eventos(
+            consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
         )
         .group_by(AsistenteUsoEvento.fecha_utc)
         .all()
@@ -1732,8 +2253,15 @@ def _resumen_serie(db: Session, inicio: date, fin: date) -> list[dict]:
     return serie
 
 
-def _resumen_por_rol(db: Session, inicio: date, fin: date) -> list[dict]:
-    filas = (
+def _resumen_por_rol(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+) -> list[dict]:
+    consulta = (
         db.query(
             AsistenteUsoEvento.rol,
             func.count(AsistenteUsoEvento.id),
@@ -1743,6 +2271,11 @@ def _resumen_por_rol(db: Session, inicio: date, fin: date) -> list[dict]:
         .filter(
             AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
             AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+    )
+    filas = (
+        _alcance_eventos(
+            consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
         )
         .group_by(AsistenteUsoEvento.rol)
         .all()
@@ -1768,13 +2301,19 @@ def _resumen_top_usuarios(
     fin: date,
     *,
     ahora: datetime,
-    config: AsistenteConfig | None,
+    config: Any,
     contexto: ContextoPresupuesto,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> list[dict]:
     filas = [
         (username, solicitudes, tokens, costo, demoradas)
         for username, solicitudes, tokens, costo, demoradas, _rechazadas in _agregados_uso(
-            db, inicio, fin
+            db,
+            inicio,
+            fin,
+            conjunto_id=conjunto_id,
+            clave_origen=clave_origen,
         )
     ]
     filas.sort(
@@ -1784,50 +2323,63 @@ def _resumen_top_usuarios(
     if not seleccion:
         return []
     usernames = {fila[0] for fila in seleccion}
-    usuarios = _mapa_usuarios(db)
-    conjuntos = _mapa_conjuntos(db)
-    ultimos = _ultimos_eventos(db, inicio, fin, solo=usernames)
-    politicas = {
-        fila.username: fila
-        for fila in db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username.in_(usernames))
-        .all()
-    }
+    ultimos = _ultimos_eventos(
+        db,
+        inicio,
+        fin,
+        solo=usernames,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
+    eventos = {username: ultimos.get(username) for username in usernames}
+    usuarios = _usuarios_para_eventos(
+        db, eventos, conjunto_id=conjunto_id
+    )
+    politicas = (
+        _politicas_para_usuarios(db, usuarios)
+        if conjunto_id is None
+        else {}
+    )
+    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
     resultado = []
     for username, solicitudes, tokens, costo, demoradas in seleccion:
         usuario = usuarios.get(username)
         conjunto_nombre = ""
         if usuario is not None and usuario.conjunto_id is not None:
             conjunto_nombre = conjuntos.get(usuario.conjunto_id, "")
-        evento = ultimos.get(username)
+        evento = eventos.get(username)
         politica = politicas.get(username)
-        override = (
-            int(politica.allowance_diaria)
-            if politica is not None and politica.allowance_diaria is not None
-            else None
-        )
         nombre = ""
         if usuario is not None:
             nombre = f"{usuario.nombres or ''} {usuario.apellidos or ''}".strip()
-        resultado.append(
-            {
-                "username": username,
-                "nombre": nombre,
-                "rol": (evento.rol if evento is not None else "")
-                or (usuario.role if usuario is not None else ""),
-                "conjunto": (evento.conjunto if evento is not None else None)
-                or conjunto_nombre
-                or "",
-                "solicitudes": int(solicitudes or 0),
-                "tokens_total": int(tokens or 0),
-                "costo_usd": formatear_usd(costo or 0),
-                "allowance_diaria": override,
-                "allowance_efectiva": calcular_allowance_efectiva(
-                    config, contexto, override
-                ),
-                "demoradas": int(demoradas or 0),
-            }
-        )
+        entrada = {
+            "username": username,
+            "nombre": nombre,
+            "rol": (evento.rol if evento is not None else "")
+            or (usuario.role if usuario is not None else ""),
+            "conjunto": (evento.conjunto if evento is not None else None)
+            or conjunto_nombre
+            or "",
+            "solicitudes": int(solicitudes or 0),
+            "tokens_total": int(tokens or 0),
+            "costo_usd": formatear_usd(costo or 0),
+            "demoradas": int(demoradas or 0),
+        }
+        if conjunto_id is None:
+            override = (
+                int(politica.allowance_diaria)
+                if politica is not None and politica.allowance_diaria is not None
+                else None
+            )
+            entrada.update(
+                {
+                    "allowance_diaria": override,
+                    "allowance_efectiva": calcular_allowance_efectiva(
+                        config, contexto, override
+                    ),
+                }
+            )
+        resultado.append(entrada)
     return resultado
 
 
@@ -1837,12 +2389,25 @@ def resumen(
     desde: str | None,
     hasta: str | None,
     ahora: datetime | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
 ) -> dict:
-    """Resumen para la dashboard: totales, serie, rol, top y presupuesto."""
+    """Resumen para la dashboard: totales, serie, rol, top y presupuesto.
+
+    Sin `conjunto_id` resume el uso global con clave de plataforma. Con
+    `conjunto_id` y `clave_origen="propia"` resume solo el uso pagado con la
+    clave propia de ese conjunto y su presupuesto.
+    """
     momento = ahora or utcnow()
     inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
-    config = _config_actual(db)
-    contexto = construir_contexto(db, config=config, ahora=momento)
+    config = _config_para_alcance(db, conjunto_id)
+    contexto = construir_contexto(
+        db,
+        config=config,
+        ahora=momento,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
     return {
         "ok": True,
         "periodo": {
@@ -1851,13 +2416,31 @@ def resumen(
             "zona_horaria": "UTC",
         },
         "presupuesto": serializar_presupuesto(
-            db, config, contexto=contexto, ahora=momento
+            db,
+            config,
+            contexto=contexto,
+            ahora=momento,
+            conjunto_id=conjunto_id,
+            clave_origen=clave_origen,
         ),
-        "totales": _resumen_totales(db, inicio, fin),
-        "serie_diaria": _resumen_serie(db, inicio, fin),
-        "por_rol": _resumen_por_rol(db, inicio, fin),
+        "totales": _resumen_totales(
+            db, inicio, fin, conjunto_id=conjunto_id, clave_origen=clave_origen
+        ),
+        "serie_diaria": _resumen_serie(
+            db, inicio, fin, conjunto_id=conjunto_id, clave_origen=clave_origen
+        ),
+        "por_rol": _resumen_por_rol(
+            db, inicio, fin, conjunto_id=conjunto_id, clave_origen=clave_origen
+        ),
         "top_usuarios": _resumen_top_usuarios(
-            db, inicio, fin, ahora=momento, config=config, contexto=contexto
+            db,
+            inicio,
+            fin,
+            ahora=momento,
+            config=config,
+            contexto=contexto,
+            conjunto_id=conjunto_id,
+            clave_origen=clave_origen,
         ),
     }
 
@@ -1868,22 +2451,52 @@ def actualizar_politica_usuario(
     datos: Any,
     *,
     actor: User | str,
+    user_id: int | None = None,
+    conjunto_id: int | None = None,
     ahora: datetime | None = None,
 ) -> dict:
-    """Valida, aplica y audita un PATCH de política individual."""
+    """Valida, aplica y audita un PATCH de política individual.
+
+    El conflicto entre homónimos de conjuntos distintos se evita filtrando por
+    `user_id` o `conjunto_id` cuando se indican; sin selector y con más de una
+    cuenta coincidente responde 409 en lugar de elegir la primera.
+    """
     momento = ahora or utcnow()
     username = (username_entrada or "").strip().lower()
-    usuario = (
-        db.query(User).filter(User.username == username).order_by(User.id).first()
-        if username
-        else None
+    consulta = db.query(User)
+    if username:
+        consulta = consulta.filter(User.username == username)
+    if user_id is not None:
+        consulta = consulta.filter(User.id == int(user_id))
+    if conjunto_id is not None:
+        consulta = consulta.filter(User.conjunto_id == int(conjunto_id))
+    usuarios = (
+        consulta.order_by(User.id).limit(2).all()
+        if username or user_id is not None
+        else []
     )
-    if usuario is None:
+    if not usuarios:
         raise DatoAsistenteInvalido(
             "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
         )
+    if len(usuarios) > 1:
+        raise DatoAsistenteInvalido(
+            "usuario_ambiguo", "asistente.usuario_ambiguo", status_code=409
+        )
+    usuario = usuarios[0]
+    if user_id is not None and int(usuario.id) != int(user_id):
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
+    if conjunto_id is not None and int(usuario.conjunto_id or 0) != int(conjunto_id):
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
+    username = _normalizar_username(usuario.username) or username
+    usuario_id = int(usuario.id)
+    usuario_conjunto_id = usuario.conjunto_id
     normalizado = normalizar_politica_patch(datos, ahora=momento)
-    politica = obtener_politica(db, username)
+    politica = obtener_politica(db, username, user_id=usuario_id)
     if politica is None:
         politica = AsistenteUsuarioPolitica(username=username, user_id=usuario.id)
         db.add(politica)
@@ -1951,7 +2564,14 @@ def actualizar_politica_usuario(
         db.rollback()
     inicio = momento.date() - timedelta(days=DIAS_POR_DEFECTO - 1)
     entradas = _entradas_usuarios(
-        db, inicio, momento.date(), ahora=momento, solo={username}
+        db,
+        inicio,
+        momento.date(),
+        ahora=momento,
+        solo={username},
+        conjunto_id=usuario_conjunto_id,
+        user_id=usuario_id,
+        exponer_politicas=True,
     )
     if not entradas:
         raise DatoAsistenteInvalido(
@@ -2127,6 +2747,7 @@ def serializar_evento_exportacion(evento: AsistenteUsoEvento) -> dict:
             if evento.allowance_efectiva is not None
             else None
         ),
+        "clave_origen": evento.clave_origen or "plataforma",
     }
 
 
@@ -2187,6 +2808,93 @@ def _csv_exportacion(filas: list[dict]) -> str:
     return salida.getvalue()
 
 
+def _filtrar_eventos(
+    db: Session,
+    *,
+    inicio: date,
+    fin: date,
+    username: str | None = None,
+    rol: str | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+):
+    filtro_username = (username or "").strip().lower() or None
+    filtro_rol = (rol or "").strip() or None
+    consulta = db.query(AsistenteUsoEvento).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    consulta = _alcance_eventos(
+        consulta, conjunto_id=conjunto_id, clave_origen=clave_origen
+    )
+    if filtro_username:
+        consulta = consulta.filter(AsistenteUsoEvento.username == filtro_username)
+    if filtro_rol:
+        consulta = consulta.filter(AsistenteUsoEvento.rol == filtro_rol)
+    return consulta
+
+
+def listar_eventos(
+    db: Session,
+    *,
+    desde: str | None = None,
+    hasta: str | None = None,
+    username: str | None = None,
+    rol: str | None = None,
+    conjunto_id: int | None = None,
+    clave_origen: str = "plataforma",
+    pagina: Any = None,
+    por_pagina: Any = None,
+    ahora: datetime | None = None,
+) -> dict:
+    """Eventos del alcance ordenados del más reciente al más antiguo."""
+    momento = ahora or utcnow()
+    inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
+    numero_pagina, tamano_pagina = normalizar_paginacion(
+        pagina, por_pagina, max_por_pagina=MAX_EXPORT_POR_PAGINA
+    )
+    consulta = _filtrar_eventos(
+        db,
+        inicio=inicio,
+        fin=fin,
+        username=username,
+        rol=rol,
+        conjunto_id=conjunto_id,
+        clave_origen=clave_origen,
+    )
+    total = consulta.count()
+    inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    if inicio_pagina >= total:
+        eventos = []
+    else:
+        eventos = (
+            consulta.order_by(
+                AsistenteUsoEvento.created_at.desc(), AsistenteUsoEvento.id.desc()
+            )
+            .offset(inicio_pagina)
+            .limit(tamano_pagina)
+            .all()
+        )
+    filas = []
+    for evento in eventos:
+        fila = serializar_evento_exportacion(evento)
+        fila["motivo"] = evento.motivo or ""
+        fila["retry_after"] = evento.retry_after
+        filas.append(fila)
+    return {
+        "ok": True,
+        "periodo": {
+            "desde": inicio.isoformat(),
+            "hasta": fin.isoformat(),
+            "zona_horaria": "UTC",
+        },
+        "total": total,
+        "pagina": numero_pagina,
+        "por_pagina": tamano_pagina,
+        "eventos": filas,
+    }
+
+
 def exportar(
     db: Session,
     *,
@@ -2199,6 +2907,8 @@ def exportar(
     pagina: Any = None,
     por_pagina: Any = None,
     ahora: datetime | None = None,
+    clave_origen: str = "plataforma",
+    etiqueta_conjunto: str | None = None,
 ) -> dict:
     """Consulta eventos filtrados y devuelve el payload JSON o el CSV."""
     momento = ahora or utcnow()
@@ -2210,18 +2920,15 @@ def exportar(
         max_por_pagina=MAX_EXPORT_POR_PAGINA,
     )
     conjunto = normalizar_conjunto_id(conjunto_id)
-    filtro_username = (username or "").strip().lower() or None
-    filtro_rol = (rol or "").strip() or None
-    consulta = db.query(AsistenteUsoEvento).filter(
-        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
-        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    consulta = _filtrar_eventos(
+        db,
+        inicio=inicio,
+        fin=fin,
+        username=username,
+        rol=rol,
+        conjunto_id=conjunto,
+        clave_origen=clave_origen,
     )
-    if filtro_username:
-        consulta = consulta.filter(AsistenteUsoEvento.username == filtro_username)
-    if filtro_rol:
-        consulta = consulta.filter(AsistenteUsoEvento.rol == filtro_rol)
-    if conjunto is not None:
-        consulta = consulta.filter(AsistenteUsoEvento.conjunto_id == conjunto)
     total = consulta.count()
     inicio_pagina = (numero_pagina - 1) * tamano_pagina
     if inicio_pagina >= total:
@@ -2242,6 +2949,13 @@ def exportar(
         "zona_horaria": "UTC",
     }
     if formato_normalizado == "csv":
+        prefijo = "asistente-uso"
+        if etiqueta_conjunto:
+            slug = re.sub(
+                r"[^A-Za-z0-9._-]+", "-", etiqueta_conjunto.strip()
+            ).strip("-")[:40]
+            if slug:
+                prefijo = f"{prefijo}-{slug}"
         return {
             "formato": "csv",
             "contenido": _csv_exportacion(filas),
@@ -2249,17 +2963,20 @@ def exportar(
             "pagina": numero_pagina,
             "por_pagina": tamano_pagina,
             "filas": len(filas),
-            "nombre_archivo": f"asistente-uso-{inicio.isoformat()}-{fin.isoformat()}.csv",
+            "nombre_archivo": f"{prefijo}-{inicio.isoformat()}-{fin.isoformat()}.csv",
         }
+    payload = {
+        "ok": True,
+        "generado_at": formatear_iso_utc(momento),
+        "periodo": periodo,
+        "total": total,
+        "pagina": numero_pagina,
+        "por_pagina": tamano_pagina,
+        "filas": filas,
+    }
+    if etiqueta_conjunto:
+        payload["conjunto"] = etiqueta_conjunto
     return {
         "formato": "json",
-        "payload": {
-            "ok": True,
-            "generado_at": formatear_iso_utc(momento),
-            "periodo": periodo,
-            "total": total,
-            "pagina": numero_pagina,
-            "por_pagina": tamano_pagina,
-            "filas": filas,
-        },
+        "payload": payload,
     }

@@ -20,6 +20,16 @@ def test_acerca_es_publica_y_completa(client):
     assert 'class="fab"' not in r.text
 
 
+def test_acerca_muestra_bloque_asistente_solo_a_admin(client):
+    texto = "La administración de cada conjunto puede guardar"
+    assert texto not in client.get("/acerca").text
+    login(client, "guarda1")
+    assert texto not in client.get("/acerca").text
+    client.cookies.clear()
+    login(client, "admin1")
+    assert texto in client.get("/acerca").text
+
+
 def test_acerca_en_frances(client):
     client.cookies.set("vie_idioma", "fr")
     r = client.get("/acerca")

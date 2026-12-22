@@ -451,6 +451,19 @@ usuarios y la exportación JSON/CSV con un token de solo lectura revocable. Las 
 endpoints y el ejemplo de `curl` están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
+Desde #282 la administración de cada conjunto puede guardar su propia clave API en
+`/admin/asistente`, con entrada desde la tarjeta **Asistente de soporte** de `/admin` y el
+menú de administración. Con clave propia legible, las preguntas del conjunto usan esa
+clave, su presupuesto mensual en tokens y USD, precios por modelo con herencia de los
+globales, allowance dinámica, delays/umbral y presupuesto duro; su centro de costos muestra
+solo el uso de ese conjunto (resumen, serie, usuarios, eventos, exportación JSON/CSV y token
+revocable). Sin clave propia hereda la plataforma. El interruptor global del superadmin
+sigue siendo maestro y una clave ilegible bloquea al conjunto sin caer a la clave de
+plataforma. Los agregados globales de `/plataforma` miden solo `clave_origen='plataforma'`;
+los límites por persona siguen siendo política global del superadministrador. La guía
+técnica y los endpoints están en
+[docs/asistente-soporte.md](docs/asistente-soporte.md#configuración-propia-por-conjunto-282).
+
 ### Invitaciones y recordatorios automáticos
 
 Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde

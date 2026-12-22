@@ -126,7 +126,7 @@ El issue #265 agrega telemetría por solicitud, presupuesto mensual, precios por
 
 - `asistente_uso_evento`: una fila por solicitud que llega al modelo o por rechazo, demora o error. Guarda `created_at`, `fecha_utc`, `username`, `rol`, `conjunto_id`, `conjunto` (snapshot), `user_id` (snapshot opcional), `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd` (`NUMERIC(12,6)`), `estado` (`ok`, `rechazada`, `demorada`, `error`), `latencia_ms`, `demorada`, `allowance_efectiva`, `retry_after` y `motivo`. Nunca guarda la pregunta, la respuesta, las fotos ni otros datos privados.
 - `asistente_precio`: precio por modelo en USD por millón de tokens (`modelo` como clave primaria, `entrada_usd_millon`, `salida_usd_millon`). Un modelo sin fila cuesta `0.000000`.
-- `asistente_usuario_politica`: clave `username` única (la misma del endpoint y de los eventos); `allowance_diaria` nullable (`NULL` = sin override, `0` bloquea), `delay_segundos`, `penalizacion_hasta` en UTC, `actualizado_por` y `actualizado_at`.
+- `asistente_usuario_politica`: una política por cuenta (`user_id` único cuando no es nulo) y, para filas legadas sin cuenta, `username_hash` único; `allowance_diaria` nullable (`NULL` = sin override, `0` bloquea), `delay_segundos`, `penalizacion_hasta` en UTC, `actualizado_por` y `actualizado_at`. Los homónimos de conjuntos distintos pueden tener políticas independientes; una fila legada solo aplica si el `username` identifica una única cuenta.
 - `asistente_auditoria`: cambios de plataforma con `actor`, `actor_id`, `accion`, `entidad`, `detalle` JSON y `created_at`. No usa `edit_logs` porque esa tabla exige `conjunto_id` y el superadministrador no pertenece a un conjunto; se suma al log estructurado (`asistente_presupuesto_actualizado`, `asistente_usuario_politica_actualizada`, `asistente_export_token_generado`, `asistente_export_token_revocado`). Nunca guarda el token ni su hash.
 - `asistente_config` suma `presupuesto_mensual_tokens` (0 = sin tope), `presupuesto_mensual_usd` (`NUMERIC(12,6)`, 0 = sin tope), `allowance_dinamica`, `margen_dinamico_pct` (0–100), `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (SHA-256), `export_token_creado_at` y `export_token_ultimo_uso_at`. `_agregar_presupuesto_asistente()` agrega las columnas de forma idempotente en SQLite y PostgreSQL; las tablas nuevas las crea `Base.metadata.create_all`. Los valores por defecto neutros preservan `limite_diario=0` y el comportamiento sin presupuesto configurado.
 
@@ -161,7 +161,7 @@ Todos usan sesión `ROLE_SUPERADMIN` (`require_api(ROLE_SUPERADMIN)`) salvo la e
 | `GET /api/plataforma/asistente/export-token/estado` | `{ok, activo, creado_at, ultimo_uso_at}`; nunca devuelve token ni hash. |
 | `POST /api/plataforma/asistente/export-token` | Genera un token aleatorio (`secrets.token_urlsafe(32)`), guarda solo su SHA-256 y lo devuelve una vez en `token`; audita. |
 | `DELETE /api/plataforma/asistente/export-token` | Revoca el token vigente (hash y fechas a `null`); audita. |
-| `GET /api/plataforma/asistente/exportar` | Sesión superadmin **o** `Authorization: Bearer <token>` de solo lectura (sin CSRF, límite de 60 solicitudes por IP cada 60 s; la autenticación se comprueba antes del límite). Filtros `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina` (1..10.000), `por_pagina` (1..1000, por defecto 100). Orden estable por `created_at` e `id`; `total` cuenta todas las filas filtradas. No incluye contenido de preguntas. |
+| `GET /api/plataforma/asistente/exportar` | Sesión superadmin **o** `Authorization: Bearer <token>` de solo lectura (sin CSRF, límite de 60 solicitudes por IP cada 60 s; la autenticación se comprueba antes del límite). La ruta `/api/admin/asistente/exportar` aplica su límite de 60 solicitudes por IP cada 60 s antes de validar el bearer o la sesión. Filtros `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina` (1..10.000), `por_pagina` (1..1000, por defecto 100). Orden estable por `created_at` e `id`; `total` cuenta todas las filas filtradas. No incluye contenido de preguntas. |
 
 Ejemplo de exportación con token de solo lectura:
 
@@ -181,6 +181,58 @@ El JSON devuelve `ok`, `generado_at`, `periodo`, `total`, `pagina`, `por_pagina`
 - `asistente_uso_evento` y `asistente_auditoria` no tienen purga automática: conservan el histórico de uso y los cambios de plataforma. El crecimiento es una fila por solicitud, rechazo, demora o error y una por cambio administrativo; no contienen el texto de preguntas, respuestas ni fotos. Para aplicar una retención distinta, borra filas por `fecha_utc` (eventos) o `created_at` (auditoría).
 - Los cambios de presupuesto, precios, políticas y token quedan en `asistente_auditoria` (actor, actor_id, acción, entidad, detalle JSON y fecha) y en el log estructurado; nunca incluyen la clave API, el token de exportación ni su hash.
 - No hay variables de entorno nuevas para #265: el presupuesto, los precios, las políticas y el token viven en la base y se gestionan desde la API de superadministración. `VIE_AGENTE_MODELO` sigue definiendo el nombre del modelo cuyos precios se aplican.
+
+## Configuración propia por conjunto (#282)
+
+Un administrador de conjunto puede guardar su propia clave API de OpenCode Go en `/admin/asistente`. La configuración de plataforma sigue viviendo en `AsistenteConfig` (singleton `id=1`) y su interruptor `habilitado` es maestro: si el superadministrador apaga el asistente, ninguna clave propia lo reactiva.
+
+### Modelo y migración
+
+- `asistente_config_conjunto`: una fila por `conjunto_id` (único) con `api_key_cifrada` (Fernet con `VIE_CREDENTIALS_KEY`, nunca en claro y nunca devuelta), presupuesto mensual en tokens y USD, `allowance_dinamica`, `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (solo HMAC, no el token), fechas del token y auditoría `actualizado_por`/`actualizado_at`.
+- `asistente_precio_conjunto`: clave compuesta (`conjunto_id`, `modelo`) con `entrada_usd_millon` y `salida_usd_millon`; solo guarda overrides. Un modelo sin override usa `asistente_precio` global; si tampoco existe precio global, cuesta `0.000000`.
+- `asistente_uso_evento.clave_origen`: `'propia'` o `'plataforma'` (por defecto `'plataforma'` para filas existentes). `asistente_auditoria.conjunto_id` identifica las acciones de administración del conjunto.
+- `PATCH /api/plataforma/asistente/usuarios/{username}` acepta `user_id` o `conjunto_id` de query para desambiguar homónimos; si el selector no coincide con la URL responde 404 y sin selector una coincidencia múltiple responde 409 `usuario_ambiguo`.
+- Las tablas nuevas las crea `Base.metadata.create_all`; `_agregar_asistente_conjunto()` en `_ensure_schema()` agrega de forma idempotente las columnas a bases existentes en SQLite y PostgreSQL (en PostgreSQL con `ADD COLUMN IF NOT EXISTS`). El respaldo no altera filas ni claves existentes.
+
+### Precedencia de configuración
+
+1. `AsistenteConfig.habilitado=false` desactiva el asistente para todos los conjuntos, incluso con clave propia (`503 desactivado`).
+2. Si el conjunto no tiene clave propia almacenada, hereda la clave y configuración globales: la clave guardada global o `VIE_AGENTE_API_KEY`, el presupuesto global, precios globales, `limite_diario` global y contador `asistente_uso_diario`. Sus eventos se registran con `clave_origen='plataforma'`, `conjunto_id` del usuario y consumen el presupuesto global.
+3. Si el conjunto tiene clave propia legible, sus solicitudes usan esa clave, su presupuesto mensual, sus precios (override con fallback global), su allowance dinámica, sus delays/umbral y su presupuesto duro. Sus eventos se registran con `clave_origen='propia'` y solo consumen el presupuesto del conjunto. No usan el cupo diario global ni `asistente_uso_diario`. El modelo y la URL del proveedor siguen siendo globales (`VIE_AGENTE_MODELO` y `VIE_AGENTE_URL`) y los controla el operador; la clave del conjunto solo se envía a esa URL validada y su administrador no puede cambiarla.
+4. Si hay una clave propia almacenada pero no se puede descifrar (falta `VIE_CREDENTIALS_KEY` o no abre con la clave actual), el asistente del conjunto queda no disponible (`motivo=api_key_ilegible`) y no cae a la clave de plataforma. El administrador debe reemplazarla o eliminarla.
+5. Los límites individuales de `asistente_usuario_politica` (allowance, delay y penalización por usuario) siguen siendo política global del superadministrador y no se exponen en `/admin/asistente`; se aplican por `user_id` cuando la política tiene cuenta asociada para no mezclar homónimos de conjuntos distintos. Una fila legada sin `user_id` solo se aplica si el `username` es único entre las cuentas; con homónimos se ignora para ambos.
+
+### Seguridad y secretos
+
+- La clave API se valida con `normalizar_api_key` y se guarda cifrada con `integraciones.cifrar()`; si falta `VIE_CREDENTIALS_KEY` no se permite guardar una clave propia (`400`).
+- Nunca aparece en respuestas JSON, HTML, logs, auditoría, exportaciones ni en el campo de formulario. El campo de clave es `type="password"`, `autocomplete="new-password"`, sin `value` y se vacía al cerrar o cancelar; reemplazar nunca precarga la clave actual. Eliminar clave pide confirmación destructiva en un `<dialog>` con foco inicial en Cancelar y revoca el token de exportación.
+- Todas las rutas `/api/admin/asistente/*` exigen `ROLE_ADMIN` y derivan `conjunto_id` de la sesión; el superadministrador, otros roles y cualquier `conjunto_id` de query distinto responden `403`/`401`. Un token Bearer de exportación solo autoriza `/api/admin/asistente/exportar` y queda acotado al conjunto que lo generó.
+- Las mutaciones se auditan en `asistente_auditoria` con `actor`, `actor_id`, `conjunto_id`, `accion`, `entidad` y `detalle` JSON sin secretos, además del log estructurado (`asistente_clave_propia_guardada`, `asistente_clave_propia_eliminada`, `asistente_presupuesto_conjunto_actualizado`, `asistente_export_token_conjunto_generado`, `asistente_export_token_conjunto_revocado`). `actualizado_por` y `detalle` son columnas PII cifradas por el TypeDecorator `pii.PiiText`/`PiiActor`.
+
+### Agregados y costos
+
+- `construir_contexto`, `resumen`, `listar_usuarios`, `listar_eventos`, `exportar` y `contar_usuarios_activos` reciben `conjunto_id` y `clave_origen`. El centro del administrador llama siempre con su `conjunto_id` y `clave_origen='propia'`; no puede ver eventos ni configuraciones de otro conjunto.
+- El panel global `/plataforma` y los endpoints `/api/plataforma/asistente/*` miden solo `clave_origen='plataforma'` (todas las filas anteriores a #282 y las heredadas). El uso pagado con clave propia se consulta únicamente en el centro de costos de su conjunto y no consume el presupuesto global. Esta separación está documentada también en la interfaz de `/plataforma` con la clave `plataforma.uso_nota_claves_propias`.
+- Los costos se calculan con `precios_por_modelo(db, conjunto_id=...)` (override del conjunto sobre el global) y `calcular_costo_modelo`; la serie y los totales agrupan días UTC. Proyección, allowance dinámica, presupuesto duro y delays reutilizan las fórmulas de `app/asistente_presupuesto.py` con el alcance indicado.
+- `GET /api/admin/asistente/exportar` agrega `clave_origen` a la cabecera CSV y al JSON; el CSV de conjunto incluye el nombre del conjunto y el periodo en `Content-Disposition`. La exportación con token valida el HMAC guardado contra el token recibido, marca `export_token_ultimo_uso_at` y nunca expone el token ni su hash.
+
+### API de administración del conjunto
+
+Todas exigen sesión `ROLE_ADMIN` (el conjunto se obtiene de la sesión; nunca del cliente) salvo el bearer de exportación:
+
+| Ruta | Uso |
+|---|---|
+| `GET /api/admin/asistente/estado` | Estado efectivo: `origen_efectivo` (`propia`, `plataforma`, `ilegible`), cifrado disponible, motivo, `plataforma_habilitada`, metadatos de auditoría, estado del token y bloque `presupuesto` solo con clave propia legible. |
+| `POST /api/admin/asistente/clave` | Body `{api_key}`; valida, cifra, guarda o reemplaza y audita. `400 clave_invalida` o `configuracion_invalida` si falta cifrado. |
+| `DELETE /api/admin/asistente/clave` | Elimina la clave, revoca el token de exportación y conserva el presupuesto configurado. |
+| `PATCH /api/admin/asistente/presupuesto` | Subconjunto de `presupuesto_mensual_tokens`, `presupuesto_mensual_usd`, `precios`, `allowance_dinamica`, `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`. Requiere clave propia legible (`409 sin_clave_propia`). |
+| `GET /api/admin/asistente/resumen` | `periodo`, `presupuesto`, `totales`, `serie_diaria`, `por_rol` y `top_usuarios` del conjunto y `clave_origen='propia'`. |
+| `GET /api/admin/asistente/usuarios` | Usuarios paginados del conjunto; sin campos de política individual global. |
+| `GET /api/admin/asistente/eventos` | Eventos recientes paginados del conjunto con `clave_origen`. |
+| `GET/POST/DELETE /api/admin/asistente/export-token` (+ `/estado`) | Estado, generación (token devuelto una sola vez; requiere clave propia) y revocación del token de exportación del conjunto. |
+| `GET /api/admin/asistente/exportar` | JSON/CSV del conjunto con `clave_origen='propia'`; sesión de administrador o `Authorization: Bearer <token>` del conjunto. |
+
+La interfaz `/admin/asistente` muestra onboarding mientras se hereda de plataforma, dashboard y configuración de costos con clave propia, alertas para clave ilegible o plataforma desactivada, y no reutiliza los IDs ni el acordeón del superadministrador. La entrada está en `/admin` (`#asistente-acceso`) y en la navegación de administración. Los textos viven en los cuatro catálogos (`es`, `en`, `pt`, `fr`).
 
 ## Interfaz
 
