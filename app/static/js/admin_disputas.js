@@ -410,14 +410,15 @@
     cuerpoFoto.appendChild(crear("strong", "", texto("disputas.foto_paquete")));
     const urlFoto = caso.foto_disponible ? urlConUuid(URLS.foto, caso.uuid) : "";
     if (urlFoto) {
-      const alt = texto("paquetes.foto_paquete_alt", {referencia: referenciaDe(caso)});
-      const boton = crear("button", "foto-paquete-miniatura foto-paquete-ampliar");
+      const referencia = referenciaDe(caso);
+      const alt = texto("paquetes.foto_paquete_alt", {referencia});
+      const boton = crear("button", "foto-paquete-ampliar");
       boton.type = "button";
       boton.dataset.ampliarImagen = "";
       boton.dataset.imagenAlt = alt;
       boton.setAttribute(
         "aria-label",
-        texto("disputas.ampliar_foto_alt", {referencia: referenciaDe(caso)})
+        texto("disputas.ampliar_foto_alt", {referencia})
       );
       const imagen = crear("img", "foto-paquete-img");
       imagen.src = urlFoto;
@@ -430,14 +431,16 @@
       enlace.dataset.ampliarImagen = "";
       enlace.dataset.imagenAlt = alt;
       acciones.appendChild(enlace);
-      imagen.addEventListener("error", () => {
-        if (!imagen.isConnected) return;
-        boton.remove();
-        retencion.remove();
-        acciones.remove();
-        fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
-        cuerpoFoto.appendChild(crear("p", "hint", textoFotoVacia(caso)));
-      });
+      imagen.addEventListener(
+        "error",
+        () => {
+          boton.remove();
+          acciones.remove();
+          retencion.textContent = textoFotoVacia(caso);
+          fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
+        },
+        {once: true}
+      );
       anadir(fila, boton, cuerpoFoto);
       anadir(cuerpoFoto, retencion, acciones);
     } else {
