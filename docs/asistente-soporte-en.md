@@ -81,7 +81,7 @@ Default provider: OpenCode Go with an OpenAI Chat Completions-compatible endpoin
 | `VIE_AGENTE_VISION` | No | `0` | `1` only if the configured model accepts images. With `0`, photos are validated and returned as metadata for the Support draft, but they are not sent to the model and `aviso_fotos` is shown. |
 | `VIE_WIKI_DIR` | No | empty | Injectable local wiki directory (tests/local operation). |
 | `VIE_WIKI_REMOTE` | No | `https://github.com/efsierraa/VIE.wiki.git` | Wiki Git remote. It must be HTTPS without embedded credentials and with host `github.com` (unless `VIE_WIKI_ALLOW_LOCAL=1` outside production); `file://`, `http://`, and local paths are accepted only with that flag. Cloning uses a filtered Git environment and `GIT_CONFIG_NOSYSTEM=1`. |
-| `VIE_WIKI_ALLOW_LOCAL` | No | `0` | Tests/development only: `1` allows `file://`/`http://` remotes and absolute local paths; ignored in production (`RENDER` or `VIE_ENV=production`). |
+| `VIE_WIKI_ALLOW_LOCAL` | No | `0` | Tests/development only: `1` allows `file://`/`http://` remotes and absolute local paths; ignored in production (`RAILWAY_ENVIRONMENT_NAME=production` or `VIE_ENV=production`). |
 | `VIE_WIKI_CACHE_DIR` | No | system temp directory | Cache directory for the wiki clone. |
 | `VIE_WIKI_BRANCH` | No | `master` | Wiki branch cloned/updated. |
 

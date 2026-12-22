@@ -22,7 +22,7 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Límite global por IP (token bucket, `429` con `Retry-After`), límites por ruta contra
   fuerza bruta (login, 2FA, invitaciones, escaneos, cambio de clave e integraciones) y
   tamaño máximo de solicitud (`413`) con memoria acotada; IP resuelta con política de
-  proxy para Render (`docs/seguridad-ddos.md`)
+  proxy para Railway (`docs/seguridad-ddos.md`)
 - Fotos de paquetes validadas y re-codificadas en el servidor (sin EXIF/GPS, reescalado forzado)
 - Cabeceras de seguridad (CSP, nosniff, X-Frame-Options, Referrer-Policy, HSTS en producción)
 - Eventos de seguridad en el log JSON (logins, 2FA, cambios de clave, altas/bajas, reinicios 2FA, entregas)

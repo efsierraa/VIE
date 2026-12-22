@@ -64,8 +64,8 @@
         {% set url_efectiva = integracion.public_url_efectiva | default("") %}
         {% if url_origen == "guardada" %}
         <span class="chip estado-activo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_guardada') }}</span>
-        {% elif url_origen == "render" %}
-        <span class="chip url-respaldo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_render') }}</span>
+        {% elif url_origen == "railway" %}
+        <span class="chip url-respaldo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_railway') }}</span>
         {% elif url_origen == "peticion" %}
         <span class="chip url-respaldo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_peticion') }}</span>
         {% else %}
@@ -87,13 +87,13 @@
 
   <form class="form" data-accion="url-publica">
     <h3>{{ t('plataforma.url_publica') }}</h3>
-    <label>{{ t('plataforma.url_publica_label') }} <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="{{ t('plataforma.url_publica_title') }}" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="https://vie.onrender.com"></label>
+    <label>{{ t('plataforma.url_publica_label') }} <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="{{ t('plataforma.url_publica_title') }}" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="{{ t('plataforma.url_publica_placeholder') }}"></label>
     {% if integracion.public_url_sugerida and not integracion.public_url %}
-    <p class="hint">{{ t('plataforma.render_propone') }} <code>{{ integracion.public_url_sugerida }}</code>. {{ t('plataforma.revisala') }}</p>
+    <p class="hint">{{ t('plataforma.railway_propone') }} <code>{{ integracion.public_url_sugerida }}</code>. {{ t('plataforma.revisala') }}</p>
     {% endif %}
     {% set url_ayuda = {
       "guardada": ("plataforma.url_ayuda_guardada", "plataforma.url_usa_enlaces"),
-      "render": ("plataforma.url_ayuda_render", "plataforma.url_guardala"),
+      "railway": ("plataforma.url_ayuda_railway", "plataforma.url_guardala"),
       "peticion": ("plataforma.url_ayuda_peticion", "plataforma.url_guardala"),
     }.get(url_origen) %}
     {% if url_ayuda %}

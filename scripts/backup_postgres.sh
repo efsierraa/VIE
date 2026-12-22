@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Respaldo lógico de Neon con pg_dump. Requiere VIE_DATABASE_URL.
+# Respaldo lógico de Postgres (Railway) con pg_dump. Requiere VIE_DATABASE_URL.
 set -euo pipefail
 DESTINO="${1:-./backups}"
 [ -n "${VIE_DATABASE_URL:-}" ] || { echo "Define VIE_DATABASE_URL antes." >&2; exit 1; }

@@ -40,8 +40,8 @@ El token necesita permisos sobre el repositorio donde se publican los issues:
 | Fine-grained | Acceso al repositorio `efsierraa/VIE`; **Issues: Read and write** y **Contents: Read and write** (los assets del release usan Contents) |
 | Clásico | `repo`; si el repositorio es público basta `public_repo` |
 
-Configura `VIE_GITHUB_TOKEN` en el entorno. En Render va como secreto
-(`sync: false` en `render.yaml`); en local, en `.env`. El token se lee en cada
+Configura `VIE_GITHUB_TOKEN` en el entorno. En Railway va como variable del
+servicio; en local, en `.env`. El token se lee en cada
 llamada y nunca se escribe en los logs ni en el campo `error` del reporte.
 
 `VIE_GITHUB_REPO` define el repositorio y por defecto es `efsierraa/VIE`.
@@ -128,7 +128,7 @@ tienen `public_url` no se vuelven a subir.
    Comprueba la salida a `api.github.com` y `uploads.github.com`.
 6. **No se guardan los adjuntos**: verifica que `VIE_FEEDBACK_DIR` exista o se
    pueda crear y que el proceso tenga permiso de escritura.
-7. **Despliegue en Render**: el disco del servicio es efímero. Un adjunto
+7. **Despliegue en Railway**: el disco del servicio es efímero. Un adjunto
    guardado y todavía no publicado se pierde al redesplegar; el issue se crea
    igual, con la nota de que no se pudo subir. No uses esta carpeta como
    archivo permanente.
@@ -146,7 +146,7 @@ La suite `tests/test_soporte.py` lo hace con `ThreadingHTTPServer`.
 | `VIE_GITHUB_API_URL` | API de GitHub; solo para pruebas | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Servidor de uploads; solo para pruebas | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos | `data/feedback` |
-| `VIE_APP_VERSION` | Versión que se muestra en el issue; si falta se usa `RENDER_GIT_COMMIT` | vacío |
+| `VIE_APP_VERSION` | Versión que se muestra en el issue; si falta se usa `RAILWAY_GIT_COMMIT_SHA` | vacío |
 
 ## Retención
 

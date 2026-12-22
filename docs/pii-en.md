@@ -13,7 +13,7 @@ decision maps to SOC 2 and Colombia's Law 1581. The shared code layer is in
 |---|---|
 | **Data subject** | Person whose data is processed: resident, visitor, delivery worker, guard, administrator, or pool guest. |
 | **Controller** | Who decides the processing. In the multi-community model, the security company for the operation it manages; the administration and board for the data they decide. |
-| **Processor** | Who processes data on the controller's behalf. VIE is the tool; the provider operating it is a processor, and Render/Neon are subprocessors. |
+| **Processor** | Who processes data on the controller's behalf. VIE is the tool; the provider operating it is a processor, and Railway is the compute and database subprocessor. |
 | **Community** | Operational unit and data boundary. Every account, visit, package, pool record, and edit belongs to a `conjunto_id`. |
 | **PII** | Personal data that identifies or can be linked to a person: names, surnames, ID number, phone, email, username, destination, free text, photos, and support metadata. |
 | **Sensitive data** | Data whose disclosure may affect privacy or cause discrimination. In VIE the main case is the document support photo and, indirectly, the combination of ID number, name, and destination. |
@@ -235,7 +235,7 @@ registration where applicable.
 | `users.totp_backup_hashes` unkeyed SHA-256 | The issue keeps the current backup-code algorithm and does not make them reversible | Plain hash of single-use codes | Random single-use codes, 2FA login rate limit, removed on use or regeneration |
 | `document_evidence_photos.image` Fernet derived from `VIE_SECRET` | Format predating #263; changing it without a compatibility layer would break existing photos | Key depends on `VIE_SECRET`, not `VIE_PII_KEY` | Keep `VIE_SECRET` stable; photo remains encrypted, 12-month retention, guard/admin access only; a future migration can add a prefix and rotation |
 | Partial search and ordering in memory | Encryption prevents `ILIKE` and `ORDER BY` on text | CPU/memory cost on large communities | Query is scoped to the community and non-encrypted filters; result limits and pagination are preserved; evaluate a prefix index if volume grows |
-| Pattern-based log redaction | Third-party free text may not match a known pattern | An atypical value could remain in a log | Code avoids logging PII fields and `cambios`; logger redacts labels and known values; Render log retention is 7 days |
+| Pattern-based log redaction | Third-party free text may not match a known pattern | An atypical value could remain in a log | Code avoids logging PII fields and `cambios`; logger redacts labels and known values; Railway keeps logs 3 days on Free, 7 on Trial/Hobby, and 30 on Pro ([retention](https://docs.railway.com/observability/logs#log-retention)) |
 | Exports and backups contain plaintext PII | Excel file and dump are for authorized use; column encryption does not cover the exported file | Copy outside the server without control | Only authorized admin downloads; backup is encrypted before leaving the server; controller defines deletion and access |
 
 ## Verification

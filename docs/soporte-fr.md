@@ -26,7 +26,7 @@ Le jeton doit avoir des permissions sur le dépôt où les issues sont publiées
 | Fine-grained | Accès au dépôt `efsierraa/VIE`; **Issues: Read and write** et **Contents: Read and write** (les assets du release utilisent Contents) |
 | Classique | `repo`; si le dépôt est public, `public_repo` suffit |
 
-Configurez `VIE_GITHUB_TOKEN` dans l’environnement. Sur Render, il va comme secret (`sync: false` dans `render.yaml`); en local, dans `.env`. Le jeton est lu à chaque appel et n’est jamais écrit dans les journaux ni dans le champ `error` du signalement.
+Configurez `VIE_GITHUB_TOKEN` dans l’environnement. Sur Railway, c’est une variable du service; en local, dans `.env`. Le jeton est lu à chaque appel et n’est jamais écrit dans les journaux ni dans le champ `error` du signalement.
 
 `VIE_GITHUB_REPO` définit le dépôt et vaut `efsierraa/VIE` par défaut. `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPLOADS_URL` existent pour pointer vers un serveur de test; en production, ils restent à leurs valeurs par défaut (`https://api.github.com` et `https://uploads.github.com`).
 
@@ -86,7 +86,7 @@ L’administration réessaie depuis `/admin/soporte` ou avec `POST /api/admin/fe
 4. **404** : vérifiez `VIE_GITHUB_REPO` et que le jeton peut voir le dépôt. Un 404 en cherchant le release est normal : le module le crée ensuite.
 5. **Timeout ou erreur de connexion** : la limite est de 20 secondes par requête. Vérifiez l’accès sortant à `api.github.com` et `uploads.github.com`.
 6. **Pièces jointes non enregistrées** : vérifiez que `VIE_FEEDBACK_DIR` existe ou peut être créé et que le processus a la permission d’écrire.
-7. **Déploiement Render** : le disque du service est éphémère. Une pièce jointe enregistrée pas encore publiée est perdue au redéploiement; l’issue est créée quand même, avec une note indiquant qu’elle n’a pas pu être téléversée. N’utilisez pas ce dossier comme stockage permanent.
+7. **Déploiement Railway** : le disque du service est éphémère. Une pièce jointe enregistrée pas encore publiée est perdue au redéploiement; l’issue est créée quand même, avec une note indiquant qu’elle n’a pas pu être téléversée. N’utilisez pas ce dossier comme stockage permanent.
 
 Pour tester sans toucher GitHub, pointez `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPLOADS_URL` vers un serveur local qui répond avec les mêmes points de terminaison. La suite `tests/test_soporte.py` le fait avec `ThreadingHTTPServer`.
 
@@ -99,7 +99,7 @@ Pour tester sans toucher GitHub, pointez `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPL
 | `VIE_GITHUB_API_URL` | API GitHub; tests seulement | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Serveur de téléversement; tests seulement | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes | `data/feedback` |
-| `VIE_APP_VERSION` | Version affichée dans l’issue; si elle manque, `RENDER_GIT_COMMIT` est utilisée | vide |
+| `VIE_APP_VERSION` | Version affichée dans l’issue; si elle manque, `RAILWAY_GIT_COMMIT_SHA` est utilisée | vide |
 
 ## Rétention
 

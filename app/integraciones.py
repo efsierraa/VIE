@@ -137,10 +137,24 @@ def validar_url_publica(valor: str | None) -> str:
     return f"https://{partes.netloc}"
 
 
+def _url_publica_railway() -> str:
+    """Dominio público de Railway, con esquema HTTPS.
+
+    Railway expone `RAILWAY_PUBLIC_DOMAIN` sin esquema (por ejemplo
+    `vie-production.up.railway.app`). Si ya trae esquema, se valida tal cual.
+    """
+    dominio = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    if not dominio:
+        return ""
+    if "://" not in dominio:
+        dominio = f"https://{dominio}"
+    return dominio
+
+
 def url_publica_sugerida() -> str:
-    """Valor inicial que propone Render; no se guarda hasta que lo confirmen."""
+    """Valor inicial que propone Railway; no se guarda hasta que lo confirmen."""
     try:
-        return validar_url_publica(os.environ.get("RENDER_EXTERNAL_URL", ""))
+        return validar_url_publica(_url_publica_railway())
     except IntegracionInvalida:
         return ""
 
@@ -152,12 +166,12 @@ def resolver_url_publica(
 ) -> tuple[str, str]:
     """URL pública efectiva y su origen, sin persistir candidatos de entorno o petición.
 
-    Prioridad: guardada en la base, `RENDER_EXTERNAL_URL` y, por último, el
-    origen HTTPS de la petición actual. Un candidato inválido se ignora y se
-    pasa al siguiente."""
+    Prioridad: guardada en la base, dominio público de Railway
+    (`RAILWAY_PUBLIC_DOMAIN`) y, por último, el origen HTTPS de la petición
+    actual. Un candidato inválido se ignora y se pasa al siguiente."""
     candidatos = (
         ("guardada", getattr(reg, "public_url", None) if reg is not None else None),
-        ("render", os.environ.get("RENDER_EXTERNAL_URL", "")),
+        ("railway", _url_publica_railway()),
         ("peticion", base_peticion),
     )
     for origen, candidato in candidatos:

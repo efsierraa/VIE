@@ -65,7 +65,7 @@ def entorno(tmp_path, monkeypatch):
         "VIE_GITHUB_API_URL",
         "VIE_GITHUB_UPLOADS_URL",
         "VIE_APP_VERSION",
-        "RENDER_GIT_COMMIT",
+        "RAILWAY_GIT_COMMIT_SHA",
     ):
         monkeypatch.delenv(variable, raising=False)
     with SessionLocal() as db:

@@ -39,7 +39,7 @@ Pillow 13.0.0 no tiene versión corregida publicada (`fixed_in: []`; la última 
 
 OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Como en cualquier PR, solo se ejecuta si un mantenedor la invoca comentando `/open-code-review` o `@open-code-review`; abrir el PR de Dependabot no la dispara. El mecanismo está en [`docs/revision-opencode-review.md`](revision-opencode-review.md).
 
-El CI no levanta un despliegue de vista previa ni ejecuta pruebas de navegador. Las versiones de `requirements.txt` usan rangos `>=`; una instalación en Render puede resolver una versión más nueva que la probada en el PR. Para cerrar ese hueco hace falta fijar las versiones en un lockfile y desplegar desde él.
+El CI no levanta un despliegue de vista previa ni ejecuta pruebas de navegador. Las versiones de `requirements.txt` usan rangos `>=`; una instalación en Railway puede resolver una versión más nueva que la probada en el PR. Para cerrar ese hueco hace falta fijar las versiones en un lockfile y desplegar desde él.
 
 ## Por qué usa `pull_request_target`
 

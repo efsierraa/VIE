@@ -125,7 +125,7 @@ Lo que ya está en la app —visitas, paquetes, piscina, historial, multi-conjun
 
 - **Backend**: Python con FastAPI y SQLAlchemy; SQLite en local y Postgres en producción.
 - **Frontend**: Jinja2 y JavaScript vanilla, sin framework ni paso de build; PWA instalable en el celular. Pensada para los celulares económicos que suelen haber en portería.
-- **Despliegue**: Render y Neon en planes gratuitos, con HTTPS incluido para que la cámara funcione.
+- **Despliegue**: Railway en plan gratuito, con Postgres y HTTPS incluidos para que la cámara funcione. El correo SMTP exige el plan Pro o superior.
 - **Calidad**: pruebas con pytest, análisis de dependencias con pip-audit y CodeQL; CI en cada push y PR.
 - Arquitectura simple y mantenible por la comunidad, priorizando **funcionar sin fricción** sobre promesas de features infinitas.
 

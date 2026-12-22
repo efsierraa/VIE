@@ -5,24 +5,25 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from app.utils import en_produccion
+
 SQLITE_POR_DEFECTO = "sqlite:///./vie.db"
 
 
 def resolver_database_url(env) -> str:
     """URL de la base de datos, o error si producción no la define.
 
-    En producción (Render o VIE_ENV=production) SQLite sería un archivo efímero:
+    En producción (Railway o VIE_ENV=production) SQLite sería un archivo efímero:
     perder todo al redesplegar. Por eso la URL es obligatoria ahí.
     """
     url = env.get("VIE_DATABASE_URL")
     if url:
         return url
-    en_produccion = "RENDER" in env or env.get("VIE_ENV") == "production"
-    if en_produccion:
+    if en_produccion(env):
         raise RuntimeError(
             "Falta VIE_DATABASE_URL: en producción la app no arranca sobre SQLite "
-            "efímera. Configura la URL de Postgres en Render (render.yaml la marca "
-            "sync: false)."
+            "efímera. En Railway define VIE_DATABASE_URL como referencia a la "
+            "variable DATABASE_URL del servicio Postgres."
         )
     return SQLITE_POR_DEFECTO
 
@@ -40,7 +41,7 @@ def argumentos_conexion(url: str) -> dict:
     """Argumentos de conexión por motor.
 
     En Postgres el timeout evita que un arranque quede colgado esperando a la
-    base (Neon suspendido o red caída) antes de abrir el puerto HTTP.
+    base (Postgres de Railway suspendido o red caída) antes de abrir el puerto HTTP.
     """
     motor = _motor_de(url)
     if motor == "sqlite":
@@ -50,7 +51,7 @@ def argumentos_conexion(url: str) -> dict:
     return {}
 
 
-load_dotenv()  # local: lee .env (no rastreado); en Render no existe y es un no-op
+load_dotenv()  # local: lee .env (no rastreado); en Railway no existe y es un no-op
 DATABASE_URL = resolver_database_url(os.environ)
 MOTOR_DATABASE = _motor_de(DATABASE_URL)
 
