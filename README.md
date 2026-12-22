@@ -1001,12 +1001,11 @@ Auditoría completa y mapeo a SOC 2 / Ley 1581 en
 Cada push y cada PR ejecutan en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) la
 suite completa de `pytest` contra SQLite y contra PostgreSQL, además de `pip-audit`. Los
 checks requeridos son `tests` y `pip-audit`: una actualización de dependencias que rompa
-PostgreSQL o introduzca una vulnerabilidad conocida no se fusiona. El merge entra por la
-cola de merge (`merge_group`): la cola vuelve a ejecutar ambos checks sobre el resultado
-integrado justo antes de avanzar `main`, así que un `pip-audit` en verde de la PR que quedó
-obsoleto porque cambió el feed de vulnerabilidades no basta. Las actions están fijadas por
-SHA y Dependabot activa auto-merge en sus PRs; el merge espera la aprobación humana y esos
-checks.
+PostgreSQL o introduzca una vulnerabilidad conocida no se fusiona. `pip-audit` corre
+después de `tests` (`needs: tests`) y, si terminó hace más de 10 minutos o `main` recibió
+commits nuevos, el CI se reejecuta sobre el SHA de la PR antes de mergear; GitHub no ofrece
+cola de merge para repositorios de cuentas personales. Las actions están fijadas por SHA y
+Dependabot activa auto-merge en sus PRs; el merge espera la aprobación humana y esos checks.
 
 Mientras Pillow 13.0.0 no tenga una versión corregida publicada para `CVE-2026-137940`,
 `pip-audit` ignora ese ID con una excepción justificada en `ci.yml` y registrada en

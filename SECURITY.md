@@ -57,12 +57,19 @@ está en [AGENTS.md](AGENTS.md).
 
 ## Dependencias y CI
 
-`pip-audit --desc -r requirements.txt` corre en cada push, cada PR y cada entrada de la
-cola de merge (`merge_group`) y es un check requerido junto con `tests`. La cola de merge
-del ruleset `pr-requerido` ejecuta ambos checks sobre el resultado integrado justo antes de
-entrar a `main`; un resultado anterior de la PR no se reutiliza. Así se evita que un aviso
-de seguridad publicado entre el check de la PR y el merge deje `main` en rojo, como pasó
-en el run 50938539998 (issue #292).
+`pip-audit --desc -r requirements.txt` es un check requerido junto con `tests` y corre
+después de `tests` (`needs: tests`) en cada push, PR y `workflow_dispatch`. Así el
+resultado del feed de vulnerabilidades se calcula cerca del momento en que se cumplen los
+checks requeridos.
+
+GitHub no ofrece cola de merge para repositorios públicos de una cuenta personal (la API
+rechaza la regla `merge_queue` con 422; issue #295), así que la protección adicional es
+operativa: el ruleset `pr-requerido` exige la rama actualizada con `main` y `AGENTS.md`
+obliga a reejecutar el CI sobre el SHA exacto de la PR si `pip-audit` terminó hace más de
+10 minutos o `main` recibió commits nuevos, esperar a que termine y mergear con ese
+resultado. El incidente del run 50938539998 (issue #292) ocurrió porque el aviso se
+publicó entre un `pip-audit` de 00:33 UTC y un merge de 00:48 UTC; con la auditoría al
+final del CI y la reejecución previa al merge, esa ventana no queda abierta.
 
 Mientras Pillow 13.0.0 no tenga una versión corregida publicada para `CVE-2026-137940`
 (`GHSA-rr9w-vmjp-9cg9`; rango afectado `<= 13.0.0`), el CI pasa

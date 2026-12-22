@@ -109,12 +109,12 @@ que:
 - los checks requeridos y Code Scanning estén en verde;
 - no queden hallazgos abiertos de OpenCodeReview;
 - en un stack, el merge respete el orden de abajo hacia arriba;
-- el merge entre por la cola de merge del ruleset `pr-requerido` (`merge_queue`), que
-  ejecuta `tests` y `pip-audit` con `merge_group` sobre el resultado integrado justo antes
-  de entrar a `main`. Un resultado de `pull_request`, aunque esté en verde, puede quedar
-  obsoleto si cambia el feed de vulnerabilidades o la base; no se usa como prueba final.
-  Si la cola no está disponible, re-ejecuta los checks requeridos sobre el SHA exacto que
-  se va a mergear y espera a que terminen antes de mergear.
+- `tests` y `pip-audit` estén en verde; `pip-audit` corre después de `tests`
+  (`needs: tests`). Si `pip-audit` terminó hace más de 10 minutos o `main` recibió
+  commits nuevos, reejecuta el CI sobre el SHA exacto de la PR
+  (`gh workflow run ci.yml --ref <rama>` o `gh run rerun <id>`) y espera a que termine
+  antes de mergear. GitHub no ofrece cola de merge para repositorios de cuentas
+  personales, así que no se usa un `pip-audit` viejo como prueba final.
 
 Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot sigue la
 misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
