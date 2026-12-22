@@ -13,7 +13,7 @@ decisão se encaixa no SOC 2 e na Lei 1581 da Colômbia. A camada comum está em
 |---|---|
 | **Titular** | Pessoa cujos dados são tratados: morador, visitante, entregador, vigilante, administrador ou convidado da piscina. |
 | **Responsável** | Quem decide o tratamento. No modelo multiempresa, a empresa de segurança para a operação que administra; a administração e o conselho para os dados que decidem. |
-| **Encarregado** | Quem trata dados em nome do responsável. O VIE é a ferramenta; o provedor que o opera é encarregado e Render/Neon são subencarregados. |
+| **Encarregado** | Quem trata dados em nome do responsável. O VIE é a ferramenta; o provedor que o opera é encarregado e a Railway é a subencarregada de computação e banco de dados. |
 | **Conjunto** | Unidade operacional e fronteira de dados. Cada conta, visita, pacote, registro de piscina e edição pertence a um `conjunto_id`. |
 | **PII** | Dado pessoal identificável ou vinculável a uma pessoa: nomes, sobrenomes, documento, celular, e-mail, usuário, destino, texto livre, fotos e metadados de suporte. |
 | **Dado sensível** | Dado cuja divulgação pode afetar a privacidade ou gerar discriminação. No VIE o caso principal é a foto de suporte de documento e, indiretamente, a combinação de documento, nome e destino. |
@@ -236,7 +236,7 @@ na SIC quando aplicável.
 | `users.totp_backup_hashes` SHA-256 sem chave | O issue mantém o algoritmo atual dos códigos de reserva e não os torna reversíveis | Hash plano de códigos de uso único | Códigos aleatórios de uso único, limite de tentativas de login 2FA, removidos ao usar ou regenerar |
 | `document_evidence_photos.image` Fernet derivado de `VIE_SECRET` | Formato anterior a #263; mudar sem camada de compatibilidade quebraria fotos existentes | A chave depende de `VIE_SECRET`, não de `VIE_PII_KEY` | Mantém-se `VIE_SECRET` estável; a foto continua cifrada, com retenção de 12 meses e acesso só vigilante/admin; uma migração futura pode adicionar prefixo e rotação |
 | Busca parcial e ordenação em memória | A cifra impede `ILIKE` e `ORDER BY` sobre o texto | Custo de CPU/memória em conjuntos grandes | A consulta é limitada ao conjunto e aos filtros não cifrados; limites de resultados e paginação são preservados; avaliar índice de prefixos se o volume crescer |
-| Logs com redação por padrão | Texto livre de terceiros pode não corresponder a um padrão conhecido | Um valor atípico poderia ficar num log | O código evita registrar campos PII e `cambios`; o logger redige rótulos e valores conhecidos; retenção de logs de 7 dias no Render |
+| Logs com redação por padrão | Texto livre de terceiros pode não corresponder a um padrão conhecido | Um valor atípico poderia ficar num log | O código evita registrar campos PII e `cambios`; o logger redige rótulos e valores conhecidos; a Railway conserva logs por 3 dias no Free, 7 no Trial/Hobby e 30 no Pro ([retenção](https://docs.railway.com/observability/logs#log-retention)) |
 | Exportações e backups contêm PII em claro | O arquivo Excel e o dump são para uso autorizado; a cifra de coluna não cobre o arquivo exportado | Cópia fora do servidor sem controle | Só admin autorizado baixa; o backup é cifrado antes de sair do servidor; o responsável define exclusão e acesso |
 
 ## Verificação

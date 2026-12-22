@@ -2,7 +2,7 @@
 
 El despliegue gratuito es una sola instancia; si se escala a varias, los
 contadores deben compartirse en un almacén externo (Redis o similar). Este
-módulo no sustituye la protección volumétrica del borde (Render/Cloudflare).
+módulo no sustituye la protección volumétrica del borde (Railway).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _entero_entorno(nombre: str, defecto: int, minimo: int = 0) -> int:
 
 def _modo_ip_entorno() -> str:
     valor = os.environ.get("VIE_CLIENT_IP_HEADER", "").strip().lower()
-    return valor if valor in ("cf-connecting-ip", "x-forwarded-for") else ""
+    return valor if valor in ("cf-connecting-ip", "x-forwarded-for", "x-real-ip") else ""
 
 
 def _redes_confiables_entorno() -> tuple:
@@ -196,8 +196,8 @@ def _peer_confiable(peer: str) -> bool:
 
 
 def _ip_desde_cabecera(request: Request) -> str:
-    if MODO_IP == "cf-connecting-ip":
-        valores = request.headers.getlist("cf-connecting-ip")
+    if MODO_IP in ("cf-connecting-ip", "x-real-ip"):
+        valores = request.headers.getlist(MODO_IP)
         if len(valores) != 1:
             return ""
         return _normalizar_ip(valores[0])

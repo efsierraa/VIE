@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-Respaldo lógico de Neon (Postgres) con pg_dump. Guarda un .sql.gz con fecha.
+Respaldo lógico de Postgres (Railway) con pg_dump. Guarda un .sql.gz con fecha.
 
 .DESCRIPTION
-Requiere pg_dump en PATH y $env:VIE_DATABASE_URL con sslmode=require.
+Requiere pg_dump en PATH y $env:VIE_DATABASE_URL con la URL de Postgres (por ejemplo DATABASE_PUBLIC_URL de Railway o una conexión local por túnel).
 El archivo es gzip real (compatible con gunzip/zcat), no un ZIP.
 No sobrescribe un respaldo existente: si ya hay uno para ese minuto, falla.
 Evidencia SOC2/CC: guarda el archivo + anota la prueba trimestral en docs/respaldos-evidencia.md
@@ -12,8 +12,8 @@ Evidencia SOC2/CC: guarda el archivo + anota la prueba trimestral en docs/respal
 Carpeta donde se escribe el respaldo. Por defecto .\backups
 
 .EXAMPLE
-$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
-.\scripts\backup_neon.ps1
+$env:VIE_DATABASE_URL = "postgresql://usuario:clave@host:puerto/basedatos"
+.\scripts\backup_postgres.ps1
 #>
 param([string]$Destino = ".\backups")
 $ErrorActionPreference = "Stop"
@@ -28,7 +28,7 @@ function Remove-Temporal([string]$Ruta, [switch]$EnClaro) {
     }
 }
 
-if (-not $env:VIE_DATABASE_URL) { throw "Define VIE_DATABASE_URL antes (connection string de Neon)." }
+if (-not $env:VIE_DATABASE_URL) { throw "Define VIE_DATABASE_URL antes (connection string de Postgres)." }
 New-Item -ItemType Directory -Path $Destino -Force | Out-Null
 $fecha = Get-Date -Format "yyyyMMdd-HHmm"
 $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
@@ -78,5 +78,5 @@ try {
 }
 Write-Output "Respaldo: $archivo"
 Write-Output "Restaura solo en una base de pruebas vacía; sobre producción exige aprobación explícita previa del mantenedor humano por operación (AGENTS.md):"
-Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://.../neondb_test?sslmode=require'"
+Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://usuario:clave@host:puerto/restore_drill'"
 Write-Output "  gunzip -c `"$archivo`" | psql `$env:VIE_RESTORE_URL"

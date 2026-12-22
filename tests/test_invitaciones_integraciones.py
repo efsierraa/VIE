@@ -153,7 +153,7 @@ def test_sin_url_publica_no_envia_automaticamente(db_tmp):
 def test_resolver_url_publica_prioriza_url_guardada(db_tmp, monkeypatch):
     db, _, _ = db_tmp
     reg = integraciones.guardar_publica(db, "https://guardada.example.com", por="jefe")
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://render.example.com")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "railway.example.com")
 
     url, origen = integraciones.resolver_url_publica(
         reg, base_peticion="https://peticion.example.com/"
@@ -173,7 +173,7 @@ def test_resolver_url_publica_ignora_candidatos_invalidos(db_tmp, monkeypatch):
     reg = integraciones.obtener(db, crear=True)
     reg.public_url = "http://guardada-sin-https.example.com"
     db.commit()
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://render.example.com/ruta")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "railway.example.com/ruta")
 
     url, origen = integraciones.resolver_url_publica(
         reg, base_peticion="https://peticion.example.com/"
@@ -182,23 +182,33 @@ def test_resolver_url_publica_ignora_candidatos_invalidos(db_tmp, monkeypatch):
     assert (url, origen) == ("https://peticion.example.com", "peticion")
 
 
-def test_sin_url_guardada_usa_render(db_tmp, monkeypatch):
+def test_sin_url_guardada_usa_railway(db_tmp, monkeypatch):
     db, _, _ = db_tmp
     reg = integraciones.obtener(db, crear=True)
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://vie.onrender.com/")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "vie.up.railway.app")
 
     url, origen = integraciones.resolver_url_publica(
         reg, base_peticion="https://peticion.example.com/"
     )
 
-    assert (url, origen) == ("https://vie.onrender.com", "render")
-    assert integraciones.url_publica_efectiva(reg) == "https://vie.onrender.com"
+    assert (url, origen) == ("https://vie.up.railway.app", "railway")
+    assert integraciones.url_publica_efectiva(reg) == "https://vie.up.railway.app"
+    assert integraciones.url_publica_sugerida() == "https://vie.up.railway.app"
 
 
-def test_sin_url_guardada_ni_render_usa_peticion_https(db_tmp, monkeypatch):
+def test_url_publica_sugerida_acepta_esquema_y_rechaza_ruta(monkeypatch):
+    monkeypatch.setenv(
+        "RAILWAY_PUBLIC_DOMAIN", "https://vie.up.railway.app/"
+    )
+    assert integraciones.url_publica_sugerida() == "https://vie.up.railway.app"
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "vie.up.railway.app/ruta")
+    assert integraciones.url_publica_sugerida() == ""
+
+
+def test_sin_url_guardada_ni_railway_usa_peticion_https(db_tmp, monkeypatch):
     db, _, _ = db_tmp
     reg = integraciones.obtener(db, crear=True)
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "")
 
     assert integraciones.resolver_url_publica(
         reg, base_peticion="https://vie.example.com/"
@@ -210,7 +220,7 @@ def test_sin_url_guardada_ni_render_usa_peticion_https(db_tmp, monkeypatch):
 
 def test_enviar_invitacion_usa_origen_https_de_la_peticion(db_tmp, monkeypatch):
     db, user, _ = db_tmp
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "")
     token = invitaciones.nueva_invitacion(db, user)
     db.commit()
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
@@ -237,7 +247,7 @@ def test_enviar_invitacion_usa_origen_https_de_la_peticion(db_tmp, monkeypatch):
 
 def test_enviar_invitacion_sin_url_y_peticion_http_no_envia(db_tmp, monkeypatch):
     db, user, _ = db_tmp
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "")
     token = invitaciones.nueva_invitacion(db, user)
     db.commit()
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
@@ -266,7 +276,7 @@ def test_enviar_invitacion_sin_url_y_peticion_http_no_envia(db_tmp, monkeypatch)
 
 def test_contexto_ui_expone_url_efectiva_origen_y_cifrado(db_tmp, monkeypatch):
     db, _, _ = db_tmp
-    monkeypatch.setenv("RENDER_EXTERNAL_URL", "")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "")
 
     ui = integraciones.contexto_ui(db, base_peticion="https://vie.example.com/")
 

@@ -494,10 +494,10 @@ mensagens` a URL pública HTTPS, SMTP e Twilio, salva as credenciais cifradas co
 condomínio liga ou desliga **e-mail** e **WhatsApp** para seu condomínio: o e-mail nasce
 ligado e o WhatsApp nasce desligado. O interruptor mestre de e-mail fica ligado quando o SMTP está
 configurado; o interruptor mestre de WhatsApp nasce desligado. Para os links de convite, a URL
-efetiva segue esta prioridade: a URL salva no painel, `RENDER_EXTERNAL_URL` do Render
-se estiver definida e for válida, e a origem HTTPS da requisição atual. Se não houver nenhuma
-URL pública HTTPS, não se enviam links automáticos e o link manual fica disponível;
-em HTTP local esse link manual usa a origem do navegador.
+efetiva segue esta prioridade: a URL salva no painel, `RAILWAY_PUBLIC_DOMAIN` do
+Railway, convertido em `https://`, se estiver definido e for válido, e a origem HTTPS da
+requisição atual. Se não houver nenhuma URL pública HTTPS, não se enviam links automáticos
+e o link manual fica disponível; em HTTP local esse link manual usa a origem do navegador.
 
 Cada mensagem de WhatsApp é cobrada na conta da Twilio e a Meta pode cobrar por
 conversa ou modelo. Em produção o app envia sempre modelos aprovados pela Meta
@@ -519,10 +519,11 @@ condomínio, credenciais legadas e diagnóstico— está em
 [docs/integraciones.md](docs/integraciones.md). Os custos, sandbox, produção e
 verificação da Twilio estão em [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
-O plano gratuito do Render bloqueia a saída para as portas SMTP `25`, `465` e `587`: com ele
-o e-mail não consegue conectar com o Gmail nem com outro servidor, e os convites usam o link
-manual. O Gmail serve como SMTP grátis com verificação em duas etapas, senha de
-aplicativo e um limite de cerca de 500 destinatários por dia. Requisitos e alternativas
+Os planos Free, Trial e Hobby da Railway bloqueiam a saída SMTP: com eles o e-mail não
+consegue conectar com o Gmail nem com outro servidor, e os convites usam o link manual. O
+plano Pro ou superior habilita SMTP após reimplantar o serviço. O Gmail serve como SMTP com
+verificação em duas etapas, senha de aplicativo e um limite de cerca de 500 destinatários
+por dia. Requisitos e alternativas
 em [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
 ## Organizações e condomínios
@@ -676,8 +677,8 @@ Abre `http://127.0.0.1:8000`.
 
 | Variável | Descrição | Padrão |
 |---|---|---|
-| `VIE_DATABASE_URL` | URL SQLAlchemy; obrigatória em produção (Render ou `VIE_ENV=production`) | `sqlite:///./vie.db` só local |
-| `VIE_ENV` | `production` marca o ambiente como produção mesmo que não exista `RENDER` | vazio |
+| `VIE_DATABASE_URL` | URL SQLAlchemy; obrigatória em produção (Railway ou `VIE_ENV=production`) | `sqlite:///./vie.db` só local |
+| `VIE_ENV` | `production` marca o ambiente como produção mesmo que não exista `RAILWAY_ENVIRONMENT_NAME` | vazio |
 | `VIE_SECRET` | Segredo para assinar QR e sessões | `dev-secret-change-me` (mude-o!) |
 | `VIE_CREDENTIALS_KEY` | Chave para cifrar as credenciais SMTP/Twilio e a chave de API do assistente salvas pelo painel | vazio |
 | `VIE_PII_KEY` | Chave dedicada para cifrar em repouso a PII ([política](docs/pii-pt.md)); se faltar é derivada de `VIE_SECRET` com aviso | vazio |
@@ -690,7 +691,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Segundos de recarga da rajada | `60` |
 | `VIE_RATE_LIMIT_MAX_CLAVES` | Máximo de IPs em cada mapa de contadores | `10000` |
 | `VIE_MAX_REQUEST_BYTES` | Tamanho máximo da requisição em bytes; `0` o desativa | `33554432` (32 MiB) |
-| `VIE_CLIENT_IP_HEADER` | Cabeçalho de IP do proxy: vazio (socket), `cf-connecting-ip`, `x-forwarded-for` | vazio |
+| `VIE_CLIENT_IP_HEADER` | Cabeçalho de IP do proxy: vazio (socket), `x-real-ip`, `cf-connecting-ip`, `x-forwarded-for` | vazio |
 | `VIE_PROXY_CONFIABLE` | `1` aceita o cabeçalho mesmo sem `VIE_TRUSTED_PROXIES` (só atrás de um edge) | vazio |
 | `VIE_PROXY_HOPS` | Saltos confiáveis a partir da direita com `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IPs/CIDR de proxies cujo cabeçalho é aceito | vazio |
@@ -712,8 +713,9 @@ Abre `http://127.0.0.1:8000`.
 
 O serviço de mensagens é configurado em `/plataforma → Integrações de mensagens`. As variáveis
 `VIE_SMTP_*` e `VIE_WHATSAPP_*` só são importadas uma vez ao iniciar se o banco ainda não tiver
-credenciais; o guia completo está em [docs/integraciones.md](docs/integraciones.md). Em
-planos gratuitos do Render as portas SMTP `25`, `465` e `587` estão bloqueadas.
+credenciais; o guia completo está em [docs/integraciones.md](docs/integraciones.md). Na
+Railway, os planos Free, Trial e Hobby bloqueiam a saída SMTP; o plano Pro ou superior a
+habilita após reimplantar o serviço.
 
 ## Demo pelo celular
 
@@ -724,7 +726,7 @@ o IP da LAN (`192.168.x.x`). O navegador mostra um aviso de conexão não privad
 PC, não por uma autoridade certificadora que o navegador reconheça. **É esperado e não é uma
 falha do app.**
 
-Em produção (Render), o certificado é emitido por uma CA pública e o navegador o valida sem
+Em produção (Railway), o certificado é emitido por uma CA pública e o navegador o valida sem
 aviso. O aviso só existe na demo local.
 
 ### Remover o aviso com mkcert
@@ -788,52 +790,82 @@ navegador não envia cookies `Secure` por HTTP e o login falha.
 
 ## Implantação gratuita
 
-O repo inclui [`render.yaml`](render.yaml): o Render lê esse arquivo e cria o serviço sozinho.
-Se atualizar um serviço já criado, verifique se o **Start Command** dele no dashboard
-inclui `--no-proxy-headers` (ou recrie-o a partir do blueprint); se conservar o comando
-anterior, o IP do cliente não deve ser considerado confiável. Detalhes em
-[docs/seguridad-ddos.md](docs/seguridad-ddos.md).
-O banco de dados fica no **Neon** (Postgres gratuito permanente).
+A Railway executa o serviço e o Postgres do projeto. O repo inclui
+[`railpack.json`](railpack.json), que fixa a inicialização do uvicorn com
+`--no-proxy-headers`, e [`.python-version`](.python-version), que fixa Python 3.13.5. O
+Railpack detecta `requirements.txt` e constrói a imagem sem `Dockerfile` próprio. O plano
+Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os serviços após
+5 a 10 minutos sem tráfego de saída; a requisição seguinte os desperta.
 
-### Passo 1 — Banco de dados na Neon
-
-1. Crie uma conta em [neon.tech](https://neon.tech) (grátis, sem cartão).
-2. Crie um projeto e copie o **connection string** (aparece assim:
-   `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
-
-### Passo 2 — Criar o serviço no Render
-
-1. Entre em [dashboard.render.com](https://dashboard.render.com) com sua conta do GitHub.
-2. **New + → Blueprint** → selecione o repo `efsierraa/VIE`.
-3. O Render lerá `render.yaml` e pedirá o valor de `VIE_DATABASE_URL` → cole a URL da Neon.
-4. **Apply** → primeira compilação (~2 min). HTTPS incluído, então a câmera do vigilante
-   funciona. O Render atribui uma URL como `https://vie.onrender.com` e expõe
-   `RENDER_EXTERNAL_URL`: o app a usa automaticamente como backup para os links de
-   convite mesmo que você não salve uma URL. Se quiser confirmar uma URL ou usar um domínio
-   próprio, salve-a em `/plataforma → Integrações de mensagens`; a URL salva tem
-   prioridade sobre a do Render. `render.yaml` também gera `VIE_CREDENTIALS_KEY` para
-   cifrar as credenciais que você salva pelo painel e pede `VIE_PII_KEY` (como
-   `VIE_DATABASE_URL`): gere uma chave aleatória, cole no Render e guarde fora do
-   Render; se o seu serviço existente não tem `VIE_PII_KEY`, defina-a no Render ou o app
-   derivará a chave de `VIE_SECRET` com aviso.
-
-Também pode usar o botão:
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
-
-> **E-mail SMTP no plano gratuito.** O Render bloqueia a saída para as portas `25`, `465` e
-> `587` em serviços web gratuitos. `Probar conexión` e os envios SMTP falham com
-> `OSError: error de red` mesmo que o Gmail esteja bem configurado; os convites ficam
-> disponíveis como link manual. Para e-mail automático, suba o serviço para um plano pago
-> do Render (permite `465` e `587`) ou integre um provedor por API HTTPS, que hoje não está
-> implementado. Requisitos do Gmail e alternativas em
+> **E-mail SMTP no plano gratuito.** Na Railway, os planos Free, Trial e Hobby bloqueiam a
+> saída SMTP; o plano Pro ou superior a habilita e exige reimplantar o serviço.
+> `Probar conexión` e os envios SMTP falham mesmo com o Gmail bem configurado, e os convites
+> ficam disponíveis como link manual. Para e-mail automático, suba para o plano Pro ou
+> integre um provedor por API HTTPS, que hoje não está implementado. Requisitos do Gmail e
+> alternativas em
 > [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+### Passo 1 — Projeto e banco de dados na Railway
+
+1. Crie uma conta em [railway.com](https://railway.com) com sua conta GitHub e um projeto
+   novo.
+2. No projeto, **New → Database → PostgreSQL**. A Railway cria o serviço Postgres com
+   `DATABASE_URL` na rede privada e `DATABASE_PUBLIC_URL` no proxy TCP público.
+3. Anote o nome do serviço Postgres (por padrão `Postgres`). Você o usará na referência do
+   serviço web `${{Postgres.DATABASE_URL}}`.
+
+### Passo 2 — Criar o serviço web a partir do repo
+
+1. No projeto, **New → GitHub Repo** → selecione `efsierraa/VIE`. A Railway constrói com
+   Railpack usando `railpack.json`.
+2. Em **Settings → Networking → Public Networking**, clique em **Generate Domain**. A
+   Railway atribui uma URL como `https://vie-production-xxxx.up.railway.app` e expõe
+   `RAILWAY_PUBLIC_DOMAIN` sem esquema: o app acrescenta `https://` e a usa como reserva
+   para os links de convite mesmo que você não salve uma URL. Para confirmar uma URL ou usar
+   um domínio próprio, salve-a em `/plataforma → Integrações de mensagens`; a URL salva tem
+   prioridade sobre o domínio da Railway.
+3. Em **Variables** do serviço web, defina:
+   - `VIE_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (referência ao serviço Postgres;
+     ajuste o nome se o mudou).
+   - `VIE_SECRET`, `VIE_CREDENTIALS_KEY` e `VIE_PII_KEY`: gere cada uma com
+     `python -c "import secrets; print(secrets.token_urlsafe(48))"` para `VIE_SECRET` e
+     `secrets.token_urlsafe(32)` para as outras duas. `VIE_CREDENTIALS_KEY` cifra as
+     credenciais SMTP/Twilio e a chave API do assistente; `VIE_PII_KEY` cifra a PII e deve
+     ser guardada fora da Railway (sem ela a PII não é decifrada; se faltar, o app a deriva
+     de `VIE_SECRET` com aviso).
+   - `VIE_COOKIE_SECURE=1`.
+   - `VIE_CLIENT_IP_HEADER=x-real-ip` e `VIE_PROXY_CONFIABLE=1`: a Railway termina TLS na
+     borda e encaminha `X-Real-IP` com o IP do cliente (veja
+     [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
+   - `VIE_GITHUB_REPO=efsierraa/VIE` e, se quiser publicar relatórios de suporte,
+     `VIE_GITHUB_TOKEN` com `issues:write` e `contents:write`; sem token os relatórios ficam
+     pendentes.
+   - `VIE_FEEDBACK_DIR=data/feedback`. Sem volume o disco é efêmero: para conservar anexos
+     entre reimplantações, monte um volume em **Settings → Volumes** e aponte
+     `VIE_FEEDBACK_DIR` para dentro dele.
+   - Opcionais: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` e as
+     variáveis legadas `VIE_SMTP_*`, `VIE_WHATSAPP_*` se você vem de configuração por
+     ambiente.
+   - Não defina `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` nem `PORT`: a Railway as
+     injeta. O app usa `RAILWAY_GIT_COMMIT_SHA` em `/health` e nos relatórios.
+4. Em **Settings → Deploy → Healthcheck Path**, defina `/health`. O endpoint valida app,
+   banco de dados e commit, e não consome o limite de taxa.
+5. Clique em **Deploy**. A primeira compilação instala `requirements.txt` (~2 min). HTTPS
+   está incluído, então a câmera do vigilante funciona. Se o deploy falhar, verifique os
+   logs de build; se o app iniciar mas `/health` retornar 503, verifique `VIE_DATABASE_URL`
+   e se o serviço Postgres está ativo.
+
+> **Variáveis e blueprint.** O repo não inclui um blueprint da Railway: a compilação e a
+> inicialização ficam em `railpack.json`, e as variáveis e segredos são definidos no painel
+> do serviço.
 
 ### Passo 3 — Criar o superadministrador
 
-No seu PC, apontando para o banco de produção:
+Copie `DATABASE_PUBLIC_URL` do serviço Postgres (ou abra um túnel com
+`railway connect postgres --tunnel-only` usando a CLI da Railway) e execute do seu PC:
 
 ```powershell
-$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
+$env:VIE_DATABASE_URL = "<DATABASE_PUBLIC_URL da Railway>"
 $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 ```
@@ -846,6 +878,22 @@ primeiro administrador por convite. Esse administrador já entra com o código d
 
 > O seed migra o esquema (colunas e índices). Pare o serviço antes de executá-lo
 > contra um banco em uso.
+
+### Migrar dados do Neon
+
+Se você já tem dados no Neon, exporte-os antes de mudar o tráfego para o serviço novo:
+
+1. Faça um dump lógico com `pg_dump` do seu PC:
+   `pg_dump "<connection string do Neon>" --format=custom --no-owner --file=vie-neon.dump`.
+2. Crie um banco vazio na Railway e restaure:
+   `pg_restore --no-owner --dbname="<DATABASE_PUBLIC_URL da Railway>" vie-neon.dump`.
+3. Pare o serviço web durante a cópia final para não perder escritas e depois aponte a
+   Railway para o Postgres com `VIE_DATABASE_URL`. Se você usa webhooks do Mercado Pago,
+   atualize a URL pública no painel deles.
+
+> Restaurar sobre um banco em uso é uma operação destrutiva: exige aprovação prévia do
+> mantenedor humano por operação (`AGENTS.md`). O procedimento de backup e a verificação
+> estão em [docs/runbook-respaldos.md](docs/runbook-respaldos.md).
 
 ## Importar usuários por CSV
 
@@ -907,26 +955,27 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - Se uma linha falhar (usuário repetido, papel inválido, senha curta, e-mail inválido...), o
   resto é importado igual e no final os erros são listados com seu número de linha.
 
-Pronto: entre em `https://vie-XXXX.onrender.com` com o código do condomínio e o
+Pronto: entre em `https://vie-XXXX.up.railway.app` com o código do condomínio e o
 administrador convidado (ou crie moradores e vigilantes por CSV), e configure as integrações
 de mensagens em `/plataforma` quando quiser envios automáticos.
 
 ### Despertar do serviço gratuito
 
-O Render suspende o serviço gratuito após 15 minutos sem tráfego e o reativa com a
-visita seguinte; a primeira inicialização leva cerca de um minuto. Ao iniciar, o app abre
-a porta HTTP sem esperar pelas migrações: a preparação do banco roda em segundo
-plano, `/health`, `/i18n` e `/static` respondem imediatamente, e as demais rotas esperam até que o
+A Railway suspende o serviço gratuito após 5 a 10 minutos sem tráfego de saída e o reativa
+com a requisição seguinte; a primeira inicialização pode demorar. Ao iniciar, o app abre a
+porta HTTP sem esperar pelas migrações: a preparação do banco roda em segundo plano,
+`/health`, `/i18n` e `/static` respondem imediatamente, e as demais rotas esperam até que o
 esquema esteja pronto (ou retornam 503 com `Retry-After` se a espera superar 75 segundos). A
 conexão ao Postgres tem um timeout de 10 segundos, cada tentativa de inicialização é cortada
 aos 60 segundos e os erros de conexão são repetidos a cada 5 segundos até 12 tentativas,
-para que um Neon suspenso não deixe a inicialização pendurada sem abrir a porta. Se se esgotarem
-as tentativas, as rotas retornam 503 imediatamente e o log registra `arranque_db_fallo`.
+para que um Postgres da Railway suspenso não deixe a inicialização pendurada sem abrir a
+porta. Se se esgotarem as tentativas, as rotas retornam 503 imediatamente e o log registra
+`arranque_db_fallo`.
 
-Se o serviço responder `503` com `x-render-routing: hibernate-wake-error`, o Render não conseguiu
-despertar a instância (por exemplo, por esgotar as 750 horas gratuitas do mês ou por uma
-falha do provedor). Verifique os logs e o status do serviço no Render; este
-comportamento do app não evita a suspensão do plano gratuito.
+Se o serviço não responder ou responder `503`, verifique os logs do deploy e do app na
+Railway e se o serviço Postgres está ativo. O plano Free inclui 5 USD de uso mensal; se
+acabar, os serviços param até o próximo ciclo. Este comportamento do app não evita a
+suspensão do plano gratuito.
 
 ## Importar pacotes por CSV durante uma queda
 
@@ -975,7 +1024,7 @@ inglês em
 - Limite global por IP (token bucket configurável, `429` com `Retry-After`), limites por
   rota para login, 2FA, convite, escaneamentos, troca de senha e integrações, e tamanho
   máximo de requisição (`413`) com memória limitada. O IP do cliente é resolvido com
-  política de proxy no Render (`CF-Connecting-IP` e uvicorn sem proxy headers); veja
+  política de proxy para Railway (`X-Real-IP` e uvicorn sem proxy headers); veja
   [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - Cabeçalhos de segurança (CSP, HSTS...), fotos validadas e sem EXIF.
 - Convites de uso único com token HMAC e vencimento em 72 horas; links ativos anteriores continuam sendo verificados até serem regenerados.

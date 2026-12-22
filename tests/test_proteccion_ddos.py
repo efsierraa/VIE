@@ -362,6 +362,66 @@ def test_xff_falsificado_no_evade_el_limite_global(monkeypatch):
     assert r.status_code == 200
 
 
+def test_modo_ip_entorno_acepta_x_real_ip(monkeypatch):
+    monkeypatch.setenv("VIE_CLIENT_IP_HEADER", "X-Real-IP")
+    assert limitador._modo_ip_entorno() == "x-real-ip"
+
+
+def test_ip_cliente_x_real_ip_y_cabecera_duplicada(monkeypatch):
+    monkeypatch.setattr(limitador, "MODO_IP", "x-real-ip")
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
+
+    peticion = _request(cabeceras=[("x-real-ip", "198.51.100.7")])
+    assert limitador.ip_cliente(peticion) == "198.51.100.7"
+
+    duplicada = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [
+                (b"x-real-ip", b"198.51.100.7"),
+                (b"x-real-ip", b"198.51.100.8"),
+            ],
+            "client": ("10.0.0.5", 1234),
+        }
+    )
+    assert limitador.ip_cliente(duplicada) == "10.0.0.5"
+
+    invalida = _request(cabeceras=[("x-real-ip", "no-es-ip")])
+    assert limitador.ip_cliente(invalida) == "10.0.0.5"
+
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    monkeypatch.setattr(limitador, "CONFIAR_PROXY", False)
+    sin_opt_in = _request(cabeceras=[("x-real-ip", "198.51.100.7")])
+    assert limitador.ip_cliente(sin_opt_in) == "10.0.0.5"
+
+
+def test_x_real_ip_aisla_el_limite_global(monkeypatch):
+    _activar_global(monkeypatch, maximo=2)
+    monkeypatch.setattr(limitador, "MODO_IP", "x-real-ip")
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
+    cliente = TestClient(app, client=("10.0.0.5", 1234))
+    for indice in range(2):
+        r = cliente.get(
+            "/acerca",
+            headers={
+                "X-Real-IP": "198.51.100.7",
+                "X-Forwarded-For": f"192.0.2.{indice + 1}",
+            },
+        )
+        assert r.status_code == 200
+    r = cliente.get(
+        "/acerca",
+        headers={"X-Real-IP": "198.51.100.7", "X-Forwarded-For": "192.0.2.99"},
+    )
+    assert r.status_code == 429
+    r = cliente.get("/acerca", headers={"X-Real-IP": "198.51.100.8"})
+    assert r.status_code == 200
+
+
 def test_ip_cliente_cf_connecting_ip_y_peer_no_confiable(monkeypatch):
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
