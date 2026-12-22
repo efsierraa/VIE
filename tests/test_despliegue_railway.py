@@ -13,3 +13,10 @@ def test_railpack_arranca_uvicorn_con_puerto_y_no_proxy_headers():
     assert "--host 0.0.0.0" in comando
     assert "--port ${PORT:-8000}" in comando
     assert "--no-proxy-headers" in comando
+
+
+def test_railpack_instala_git_en_runtime_conservando_paquetes_por_defecto():
+    config = json.loads((RAIZ_REPO / "railpack.json").read_text(encoding="utf-8"))
+    paquetes = config["deploy"]["aptPackages"]
+    assert paquetes[0] == "..."
+    assert "git" in paquetes

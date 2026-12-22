@@ -829,7 +829,8 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
 
 > **Variables et blueprint.** Le dépôt n’inclut pas de blueprint Railway : la construction
 > et le démarrage vivent dans `railpack.json`, et les variables et secrets se définissent
-> dans le panneau du service.
+> dans le panneau du service. `railpack.json` installe `git` dans le runtime pour que
+> l’assistant de support puisse cloner le wiki.
 
 ### Étape 3 — Créer le superadministrateur
 

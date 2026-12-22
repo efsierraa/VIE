@@ -857,7 +857,8 @@ Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os s
 
 > **Variáveis e blueprint.** O repo não inclui um blueprint da Railway: a compilação e a
 > inicialização ficam em `railpack.json`, e as variáveis e segredos são definidos no painel
-> do serviço.
+> do serviço. `railpack.json` instala `git` no runtime para que o assistente de suporte
+> clone a wiki.
 
 ### Passo 3 — Criar o superadministrador
 
