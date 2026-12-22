@@ -2,6 +2,7 @@ name: CI
 on:
   push:
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
@@ -56,4 +57,9 @@ jobs:
           cache: pip
       - run: pip install pip-audit
       # Bloqueante a propósito: una vulnerabilidad conocida detiene el CI.
-      - run: pip-audit --desc -r requirements.txt
+      # Excepción temporal (seguimiento en el issue #293): Pillow 13.0.0 todavía
+      # no tiene versión corregida publicada para CVE-2026-137940
+      # (GHSA-rr9w-vmjp-9cg9). VIE solo acepta JPEG, PNG y WebP y no llama a
+      # ImageMath; el fallo exige ImageMath con enteros sobre un TIFF manipulado.
+      # Retirar --ignore-vuln cuando Pillow publique una versión corregida.
+      - run: pip-audit --desc -r requirements.txt --ignore-vuln CVE-2026-137940
