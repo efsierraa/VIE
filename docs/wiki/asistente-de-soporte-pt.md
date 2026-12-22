@@ -2,11 +2,11 @@
 
 # Assistente de suporte
 
-O botão flutuante do aplicativo inclui **Assistente**, disponível para qualquer conta com sessão nas telas que mostram o menu flutuante (não aparece no login, convite, `/soporte` nem `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
+O botão flutuante do aplicativo inclui **Assistente de suporte**, disponível para qualquer conta com sessão nas telas que mostram o menu flutuante (não aparece no login, convite, `/soporte` nem `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
 
 ## Como usá-lo
 
-1. Toque no botão flutuante e escolha **Assistente**.
+1. Toque no botão flutuante e escolha **Assistente de suporte**.
 2. Escreva a pergunta no campo do rodapé. Os ícones de microfone, foto e enviar ficam dentro do mesmo compositor. Com teclado, `Enter` envia e `Shift+Enter` faz uma quebra de linha.
 3. Enquanto o assistente responde, aparece **Pensando…** com pontos animados. A resposta é formatada com parágrafos, negrito, listas, código e links para a wiki; o HTML que vier na resposta é exibido como texto.
 4. A resposta inclui links para as páginas da wiki do VIE que a sustentam. Se a wiki não cobrir a pergunta, o assistente o diz e oferece o link para `/soporte`.
@@ -42,15 +42,15 @@ O assistente usa as páginas em inglês (`*-en.md`) quando o idioma ativo da int
 
 ## Chave própria do conjunto (administração)
 
-A administração de cada conjunto pode abrir `/admin/asistente` pelo menu de administração ou pelo cartão **Assistente de suporte** em `/admin`. Enquanto não guardar uma chave própria, o conjunto herda a chave, o orçamento e os limites da plataforma, e a página mostra o estado de herança.
+A administração de cada conjunto pode abrir `/admin/asistente` pelo menu de administração ou pelo cartão **Uso e custos do assistente** em `/admin`. Enquanto não guardar uma chave própria, o conjunto herda a chave, o orçamento e os limites da plataforma, e a página mostra o estado de herança.
 
-Ao guardar ou substituir uma **chave API do OpenCode Go**, ela fica cifrada com `VIE_CREDENTIALS_KEY`, nunca é mostrada nem preenchida automaticamente, e as perguntas do conjunto passam a usar essa chave e seu próprio orçamento mensal (tokens e USD), preços por modelo com herança dos globais, allowance dinâmica, demoras/limite e orçamento rígido. O campo da chave API tem um botão em forma de olho dentro do campo, à direita, que mostra ou oculta o que se digita no celular e no computador; nunca preenche a chave guardada. O centro mostra apenas o uso desse conjunto: gasto, restante, projeção, série diária, uso por usuário, eventos recentes e exportação JSON/CSV com token revogável limitado ao conjunto.
+Ao guardar ou substituir uma **chave API do OpenCode Go**, ela fica cifrada com `VIE_CREDENTIALS_KEY`, nunca é mostrada nem preenchida automaticamente, e as perguntas do conjunto passam a usar essa chave e seu próprio orçamento mensal (tokens e USD), preços por modelo com herança dos globais, allowance dinâmica, demoras/limite e orçamento rígido. O campo da chave API tem um botão em forma de olho dentro do campo, à direita, que mostra ou oculta o que se digita no celular e no computador; nunca preenche a chave guardada. O painel Uso e custos do assistente mostra apenas o uso desse conjunto: gasto, restante, projeção, série diária, uso por usuário, eventos recentes e exportação JSON/CSV com token revogável limitado ao conjunto.
 
 O interruptor global da plataforma continua sendo o mestre: se a superadministração desativar o assistente, a chave própria não o reativa. Se a chave própria não puder ser decifrada, o assistente do conjunto fica indisponível e a chave da plataforma não é usada em seu lugar; é preciso substituí-la ou removê-la. Remover a chave devolve o conjunto à herança da plataforma e revoga seu token de exportação. O limite diário por pessoa e os ajustes individuais continuam sendo política global do superadministrador e não são editados nessa página. O guia técnico está em [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).
 
 ## Configuração da plataforma
 
-A superadministração da plataforma controla o assistente em `/plataforma → Assistente de suporte`:
+A superadministração da plataforma controla o assistente em `/plataforma → Configuração do assistente`:
 
 - **Assistente ativo:** interruptor para habilitá-lo ou desabilitá-lo em toda a plataforma.
 - **Chave API do OpenCode Go:** campo de senha para guardar ou substituir a chave do provedor. É guardada cifrada com `VIE_CREDENTIALS_KEY`, nunca é mostrada e tem prioridade sobre `VIE_AGENTE_API_KEY`. Se já houver uma chave guardada, deixar o campo vazio conserva a atual; **Excluir chave guardada** a apaga após confirmar. Se faltar `VIE_CREDENTIALS_KEY` ou a chave guardada não puder ser decifrada, o painel avisa e pede para digitá-la de novo ou excluí-la; a reserva do ambiente continua funcionando.

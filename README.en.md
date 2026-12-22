@@ -150,11 +150,11 @@ Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issu
 
 ### Support assistant
 
-The floating button includes **Assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
+The floating button includes **Support assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
 
 It includes a single composer with a microphone (**Dictate question**, Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and send. Answers render safe Markdown (paragraphs, bold, lists, code, and links only to the wiki), with a **Thinking…** state while waiting; on desktop the dialog can be resized with a handle and remembers its size, while on mobile it fills the screen. It includes the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
-It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Assistant settings`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
 Since #265 the assistant records per-request telemetry (user, role, community, model, tokens,
 estimated cost, latency, and state; never the question text), applies a monthly budget in
@@ -163,13 +163,14 @@ allowance), and exposes to superadministration the summary, user table, and JSON
 with a revocable read-only token. The formulas, endpoints, and `curl` example are in
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
 
-Since #282 each building's administration can save its own API key at `/admin/asistente`,
-reachable from the **Support assistant** card on `/admin` and the administration menu. The
+Since #282 each building's administration can save its own API key on the **Assistant usage
+and costs** page (`/admin/asistente`), reachable from the **Assistant usage and costs** card
+on `/admin` and the **Assistant costs** administration menu tab. The
 key field has an eye inside the field on the right to show or hide what is typed on mobile
 and desktop. With a readable own key, the building's questions use that key, its monthly
 token and USD
 budget, per-model prices with global fallback, dynamic allowance, delays/threshold, and
-hard budget; its cost center shows only that building's usage (summary, series, users,
+hard budget; its Assistant usage and costs panel shows only that building's usage (summary, series, users,
 events, JSON/CSV export, and revocable token). Without an own key it inherits the platform.
 The superadmin global switch remains the master control, and an unreadable key blocks the
 building without falling back to the platform key. Global `/plataforma` aggregates count

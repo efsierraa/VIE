@@ -1,12 +1,12 @@
 **Langue / Language:** [Español](asistente-de-soporte) | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt) | Français
 
-# Assistant d’assistance
+# Assistant de soutien
 
-Le bouton flottant de l’application inclut **Assistant**, disponible sur les écrans qui affichent le menu flottant (il n’apparaît pas dans `/soporte` ni dans `/admin/soporte`). Il ouvre un dialogue pour répondre aux questions d’utilisation sans quitter l’application.
+Le bouton flottant de l’application inclut **Assistant de soutien**, disponible sur les écrans qui affichent le menu flottant (il n’apparaît pas dans `/soporte` ni dans `/admin/soporte`). Il ouvre un dialogue pour répondre aux questions d’utilisation sans quitter l’application.
 
 ## Comment l’utiliser
 
-1. Touchez le bouton flottant et choisissez **Assistant**.
+1. Touchez le bouton flottant et choisissez **Assistant de soutien**.
 2. Écrivez la question dans le champ du pied. Les icônes de microphone, de photo et d’envoi sont dans le même compositeur. Au clavier, `Enter` envoie et `Shift+Enter` insère un saut de ligne.
 3. Pendant que l’assistant répond, **Réflexion…** s’affiche avec des points animés. La réponse est formatée en paragraphes, gras, listes, code et liens vers la wiki; le HTML qui arrive dans la réponse est affiché comme texte.
 4. La réponse inclut des liens vers les pages de la wiki de VIE qui l’appuient. Si la wiki ne couvre pas la question, l’assistant le dit et offre le lien vers `/soporte`.
@@ -42,15 +42,15 @@ L’assistant utilise les pages en français (`*-fr.md`) lorsque la langue activ
 
 ## Clé propre de la copropriété (administration)
 
-L’administration de chaque copropriété peut ouvrir `/admin/asistente` depuis le menu d’administration ou la carte **Assistant de soutien** de `/admin`. Tant qu’elle n’enregistre pas de clé propre, la copropriété hérite de la clé, du budget et des limites de la plateforme, et la page affiche l’état d’héritage.
+L’administration de chaque copropriété peut ouvrir `/admin/asistente` depuis le menu d’administration ou la carte **Utilisation et coûts de l’assistant** de `/admin`. Tant qu’elle n’enregistre pas de clé propre, la copropriété hérite de la clé, du budget et des limites de la plateforme, et la page affiche l’état d’héritage.
 
-Lorsqu’une **clé API OpenCode Go** est enregistrée ou remplacée, elle est chiffrée avec `VIE_CREDENTIALS_KEY`, n’est jamais affichée ni remplie automatiquement, et les questions de la copropriété utilisent cette clé et son propre budget mensuel (jetons et USD), les prix par modèle avec repli sur les prix globaux, l’allocation dynamique, les délais/seuil et le budget strict. Le champ de la clé API comporte un bouton en forme d’œil dans le champ, à droite, qui affiche ou masque la saisie sur mobile et ordinateur ; il ne préremplit jamais la clé enregistrée. Le centre affiche uniquement l’utilisation de cette copropriété : dépense, restant, projection, série quotidienne, utilisation par utilisateur, événements récents et exportation JSON/CSV avec un jeton révocable limité à la copropriété.
+Lorsqu’une **clé API OpenCode Go** est enregistrée ou remplacée, elle est chiffrée avec `VIE_CREDENTIALS_KEY`, n’est jamais affichée ni remplie automatiquement, et les questions de la copropriété utilisent cette clé et son propre budget mensuel (jetons et USD), les prix par modèle avec repli sur les prix globaux, l’allocation dynamique, les délais/seuil et le budget strict. Le champ de la clé API comporte un bouton en forme d’œil dans le champ, à droite, qui affiche ou masque la saisie sur mobile et ordinateur ; il ne préremplit jamais la clé enregistrée. Le panneau Utilisation et coûts de l’assistant affiche uniquement l’utilisation de cette copropriété : dépense, restant, projection, série quotidienne, utilisation par utilisateur, événements récents et exportation JSON/CSV avec un jeton révocable limité à la copropriété.
 
 L’interrupteur global de la plateforme reste maître : si la superadministration désactive l’assistant, la clé propre ne le réactive pas. Si la clé propre ne peut pas être déchiffrée, l’assistant de la copropriété devient indisponible et la clé de la plateforme n’est pas utilisée à sa place; il faut la remplacer ou la supprimer. Supprimer la clé renvoie la copropriété à l’héritage de la plateforme et révoque son jeton d’exportation. La limite journalière par personne et les ajustements individuels restent une politique globale du superadministrateur et ne sont pas modifiés sur cette page. Le guide technique est dans [`docs/asistente-soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte-en.md).
 
 ## Configuration de la plateforme
 
-La superadministration de la plateforme contrôle l’assistant depuis `/plataforma → Assistant d’assistance` :
+La superadministration de la plateforme contrôle l’assistant depuis `/plataforma → Configuration de l’assistant` :
 
 - **Assistant activé :** interrupteur pour l’activer ou le désactiver dans toute la plateforme.
 - **Clé API OpenCode Go :** champ de mot de passe pour enregistrer ou remplacer la clé du fournisseur. Elle est enregistrée chiffrée avec `VIE_CREDENTIALS_KEY`, n’est jamais affichée et a priorité sur `VIE_AGENTE_API_KEY`. S’il y a déjà une clé enregistrée, laisser le champ vide conserve l’actuelle; **Supprimer la clé enregistrée** l’efface après confirmation. Si `VIE_CREDENTIALS_KEY` manque ou si la clé enregistrée ne peut pas être déchiffrée, le panneau avertit et demande de la saisir de nouveau ou de la supprimer; la solution de rechange de l’environnement continue de fonctionner.

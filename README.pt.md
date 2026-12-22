@@ -423,7 +423,7 @@ mesmo assim com uma nota no corpo. Guia completo, permissões do token e diagnó
 
 ### Assistente de suporte
 
-O botão flutuante inclui **Assistente**, um diálogo que responde dúvidas de uso com a
+O botão flutuante inclui **Assistente de suporte**, um diálogo que responde dúvidas de uso com a
 wiki do VIE como única fonte e vincula as páginas que respaldam cada resposta. Se a
 wiki não cobre a pergunta, encaminha para `/soporte`. Responde no idioma ativo da
 interface e prefere as páginas `*-en.md` da wiki quando o idioma é inglês. Não consulta
@@ -432,7 +432,7 @@ dados privados de moradores, visitas, pacotes nem contas, e não executa ações
 Inclui um compositor único com microfone (**Ditar pergunta**, Web Speech API quando o navegador permite; o texto fica editável, não se envia nem guarda áudio), anexar até **3 fotos JPEG/PNG/WebP de 2 MB cada uma** (6 MB no total) com pré-visualização e remover, e enviar. As respostas são exibidas com Markdown seguro (parágrafos, negrito, listas, código e links apenas para a wiki), com estado **Pensando…** enquanto se aguarda; no desktop o diálogo é redimensionado com uma alça e lembra o tamanho, e no celular ocupa a tela. Inclui o link **Continuar no Suporte** que abre `/soporte` com um rascunho em `sessionStorage` da pergunta, última resposta ou aviso, referências, fotos se couberem e idioma. Nada é publicado automaticamente: o formulário exige consentimento e o rascunho é limpo ao enviar. As fotos só são enviadas ao modelo com `VIE_AGENTE_VISION=1`; se o modelo não tiver visão, um aviso é mostrado e elas são conservadas para o repasse.
 
 Usa OpenCode Go (`deepseek-v4.1-flash` por padrão). A superadministração configura a
-chave de API em `/plataforma → Assistente de suporte`; ela é salva cifrada com
+chave de API em `/plataforma → Configuração do assistente`; ela é salva cifrada com
 `VIE_CREDENTIALS_KEY` e nunca é mostrada. Se não houver chave salva, o app usa
 `VIE_AGENTE_API_KEY` como backup; sem nenhuma das duas responde indisponível e o
 painel indica isso. O mesmo cartão liga ou desliga o assistente e fixa um limite diário
@@ -451,13 +451,15 @@ JSON/CSV com um token de somente leitura revogável. As fórmulas, endpoints e o
 [docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
 Desde #282 a administração de cada conjunto pode salvar sua própria chave de API em
-`/admin/asistente`, com entrada pelo cartão **Assistente de suporte** de `/admin` e pelo
-menu de administração. O campo da chave tem um olho dentro do campo, à direita, para
+`/admin/asistente`, a página **Uso e custos do assistente**, com entrada pelo cartão
+**Uso e custos do assistente** de `/admin` e pela aba **Custos do assistente** do menu de
+administração. O campo da chave tem um olho dentro do campo, à direita, para
 mostrar ou ocultar o que se digita no celular e no computador. Com chave própria legível,
 as perguntas do conjunto usam essa
 chave, seu orçamento mensal em tokens e USD, preços por modelo com herança dos globais,
-allowance dinâmica, delays/limite e orçamento rígido; o centro de custos mostra apenas o
-uso desse conjunto (resumo, série, usuários, eventos, exportação JSON/CSV e token
+allowance dinâmica, delays/limite e orçamento rígido; o painel Uso e custos do assistente
+mostra apenas o uso desse conjunto (resumo, série, usuários, eventos, exportação JSON/CSV e
+token
 revogável). Sem chave própria herda a plataforma. O interruptor global do superadmin
 continua sendo o mestre e uma chave ilegível bloqueia o conjunto sem cair na chave da
 plataforma. Os agregados globais de `/plataforma` medem apenas `clave_origen='plataforma'`;

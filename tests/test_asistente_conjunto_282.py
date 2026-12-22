@@ -1,4 +1,4 @@
-"""Clave API propia, presupuesto y centro de costos por conjunto (#282)."""
+"""Clave API propia, presupuesto y panel Uso y costos del asistente por conjunto (#282)."""
 
 from __future__ import annotations
 

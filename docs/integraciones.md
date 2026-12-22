@@ -25,7 +25,7 @@ flowchart LR
   I --> J
 ```
 
-La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador. La misma clave de cifrado protege la clave API del asistente que se guarda desde `/plataforma → Asistente de soporte`; ver [`docs/asistente-soporte.md`](asistente-soporte.md).
+La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador. La misma clave de cifrado protege la clave API del asistente que se guarda desde `/plataforma → Configuración del asistente`; ver [`docs/asistente-soporte.md`](asistente-soporte.md).
 
 ## Antes de empezar
 

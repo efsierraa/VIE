@@ -37,7 +37,7 @@ La liste sélectionnée vit dans `ZONAS_POR_PAIS` (`app/paises.py`) pour chaque 
 
 Tout ce qui dépend de l’heure locale utilise la zone effective de l’immeuble : dates et heures affichées (`fmt_dt`/`fmt_date`), « aujourd’hui » à l’écran, limites de jour de l’historique, métriques et exportations, `fecha_hoy`, rappels de colis et leur clé journalière, et validation, aperçu et formatage des dates du CSV de contingence. Les données navigateur (`data-perfil-pais`, `perfil_ui` et `perfil_json`) portent la zone effective de l’immeuble. Les horodatages enregistrés restent en UTC, et changer la zone ne modifie pas les instants existants; les expirations, QR et jetons de sécurité ne sont pas réinterprétés en heure locale.
 
-**Limite journalière de l’assistant d’assistance (#212) :** la limite de requêtes reste globale pour toute la plateforme et se réinitialise à minuit UTC; elle ne se réinitialise ni ne se découpe par zone horaire d’immeuble (décision explicite de #258).
+**Limite journalière de l’assistant de soutien (#212) :** la limite de requêtes reste globale pour toute la plateforme et se réinitialise à minuit UTC; elle ne se réinitialise ni ne se découpe par zone horaire d’immeuble (décision explicite de #258).
 
 ## Migration et registres existants
 

@@ -424,7 +424,7 @@ nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
 
 ### Asistente de soporte
 
-El botón flotante incluye **Asistente**, un diálogo que responde dudas de uso con la
+El botón flotante incluye **Asistente de soporte**, un diálogo que responde dudas de uso con la
 wiki de VIE como única fuente y enlaza las páginas que respaldan cada respuesta. Si la
 wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de la
 interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
@@ -433,7 +433,7 @@ datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta accione
 Incluye un compositor único con micrófono (**Dictar pregunta**, Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), adjuntar hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y enviar. Las respuestas se muestran con Markdown seguro (párrafos, negritas, listas, código y enlaces solo a la wiki), con estado **Pensando…** mientras se espera; en escritorio el diálogo se redimensiona con asa y recuerda el tamaño, y en móvil ocupa la pantalla. Incluye el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
 
 Usa OpenCode Go (`deepseek-v4.1-flash` por defecto). La superadministración configura la
-clave API desde `/plataforma → Asistente de soporte`; se guarda cifrada con
+clave API desde `/plataforma → Configuración del asistente`; se guarda cifrada con
 `VIE_CREDENTIALS_KEY` y nunca se muestra. Si no hay clave guardada, la app usa
 `VIE_AGENTE_API_KEY` como respaldo; sin ninguna de las dos responde no disponible y el
 panel lo indica. La misma tarjeta enciende o apaga el asistente y fija un límite diario
@@ -452,13 +452,15 @@ endpoints y el ejemplo de `curl` están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
 Desde #282 la administración de cada conjunto puede guardar su propia clave API en
-`/admin/asistente`, con entrada desde la tarjeta **Asistente de soporte** de `/admin` y el
-menú de administración. El campo de la clave tiene un ojo dentro del campo, a la derecha,
+`/admin/asistente`, la página **Uso y costos del asistente**, con entrada desde la tarjeta
+**Uso y costos del asistente** de `/admin` y la pestaña **Costos del asistente** del menú
+de administración. El campo de la clave tiene un ojo dentro del campo, a la derecha,
 para mostrar u ocultar lo que se escribe en móvil y escritorio. Con clave propia legible,
 las preguntas del conjunto usan esa
 clave, su presupuesto mensual en tokens y USD, precios por modelo con herencia de los
-globales, allowance dinámica, delays/umbral y presupuesto duro; su centro de costos muestra
-solo el uso de ese conjunto (resumen, serie, usuarios, eventos, exportación JSON/CSV y token
+globales, allowance dinámica, delays/umbral y presupuesto duro; su panel Uso y costos del
+asistente muestra solo el uso de ese conjunto (resumen, serie, usuarios, eventos,
+exportación JSON/CSV y token
 revocable). Sin clave propia hereda la plataforma. El interruptor global del superadmin
 sigue siendo maestro y una clave ilegible bloquea al conjunto sin caer a la clave de
 plataforma. Los agregados globales de `/plataforma` miden solo `clave_origen='plataforma'`;

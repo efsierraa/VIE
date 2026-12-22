@@ -24,7 +24,7 @@ Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, co
 | **Piscine** | Entrées et sorties d’adultes, d’enfants et d’invités, avec accompagnateur obligatoire. | [Piscine](piscina-fr) |
 | **Comptes et invitations** | Création de comptes, invitations de 72 heures, mots de passe, 2FA et permissions par rôle. | [Comptes](cuentas-fr) |
 | **Assistance** | Signalements avec captures ou vidéo publiés comme issues GitHub. | [Assistance](soporte-fr) |
-| **Assistant d’assistance** | Questions d’utilisation répondues seulement avec la wiki, avec voix, photos facultatives, références, limite journalière, clé du fournisseur configurable dans la plateforme et brouillon pour Assistance. | [Assistant d’assistance](asistente-de-soporte-fr) |
+| **Assistant de soutien** | Questions d’utilisation répondues seulement avec la wiki, avec voix, photos facultatives, références, limite journalière, clé du fournisseur configurable dans la plateforme et brouillon pour Assistance. | [Assistant de soutien](asistente-de-soporte-fr) |
 | **Pièces d’identité** | Types par pays : la Colombie par code ou photo; le Mexique, les États-Unis, le Canada et le Brésil avec numéro manuel et photo justificative (dont `PID` au Canada). | [Pièces d’identité](documentos-de-identidad-fr) |
 
 ## Limites d’utilisation et messages fréquents
