@@ -2513,7 +2513,7 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   .dialogo-uso select { font-size: 16px; min-height: 44px; }
 }
 
-/* Centro de costos del asistente por conjunto (#282). */
+/* Uso y costos del asistente por conjunto (#282). */
 .wrap-ancho { max-width: 1120px; }
 .centro-costos { min-width: 0; }
 .centro-costos .card { min-width: 0; }
