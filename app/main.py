@@ -27,7 +27,7 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app import i18n, integraciones, limitador, pii, recordatorios
+from app import i18n, integraciones, limitador, mercadopago, pii, recordatorios
 from app.auth import SuscripcionVencida
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
@@ -2429,6 +2429,7 @@ async def lifespan(app: FastAPI):
         app.state.arranque_timeout = False
         app.state.cerrando = False
         app.state.parada_arranque = None
+        mercadopago.cerrar_cliente()
 
 
 class EstaticosConCache(StaticFiles):

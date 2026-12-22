@@ -6,6 +6,7 @@ const MAX_INTENTOS = 75;
 const INTERVALO_MS = 4000;
 const PRIMER_INTENTO_MS = 1000;
 const DEMORA_RECARGA_MS = 800;
+const FETCH_TIMEOUT_MS = 10000;
 const FALLOS_PERMITIDOS = 3;
 const ESTADOS_TERMINALES = new Set([
   "activa",
@@ -32,6 +33,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
 
     const mostrarAviso = texto => {
       if (!aviso || !texto) return;
+      if (!aviso.hidden && aviso.textContent === texto) return;
       aviso.textContent = texto;
       aviso.hidden = false;
     };
@@ -53,6 +55,13 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programado = setTimeout(revisar, ms);
     };
 
+    const recargarSiVisible = () => {
+      if (!document.hidden && !navegando) {
+        document.removeEventListener("visibilitychange", recargarSiVisible);
+        location.reload();
+      }
+    };
+
     revisar = async () => {
       programado = null;
       if (detenido || document.hidden) return;
@@ -61,11 +70,18 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         return;
       }
       intentos += 1;
+      const controlador =
+        typeof AbortController === "function" ? new AbortController() : null;
+      const temporizador = controlador
+        ? setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS)
+        : null;
       try {
-        const respuesta = await fetch(url, {
+        const opciones = {
           headers: {"Accept": "application/json"},
           cache: "no-store"
-        });
+        };
+        if (controlador) opciones.signal = controlador.signal;
+        const respuesta = await fetch(url, opciones);
         if (!respuesta.ok) throw new Error("estado no disponible");
         const datos = await respuesta.json();
         fallos = 0;
@@ -82,11 +98,11 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           setTimeout(() => {
             if (navegando) return;
             if (document.hidden) {
-              document.addEventListener("visibilitychange", () => {
-                if (!document.hidden && !navegando) location.reload();
-              }, {once: true});
+              document.removeEventListener("visibilitychange", recargarSiVisible);
+              document.addEventListener("visibilitychange", recargarSiVisible);
               return;
             }
+            document.removeEventListener("visibilitychange", recargarSiVisible);
             location.reload();
           }, DEMORA_RECARGA_MS);
           return;
@@ -97,6 +113,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           detener(textoError);
           return;
         }
+      } finally {
+        clearTimeout(temporizador);
       }
       programar(INTERVALO_MS);
     };

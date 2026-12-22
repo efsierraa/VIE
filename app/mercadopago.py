@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -23,7 +24,8 @@ log = logging.getLogger("vie")
 API_BASE_DEFECTO = "https://api.mercadopago.com"
 TIMEOUT_SEGUNDOS = 15.0
 TOLERANCIA_FIRMA_SEGUNDOS = 5 * 60
-_cliente_local = threading.local()
+_cliente_http: httpx.Client | None = None
+_cliente_lock = threading.Lock()
 
 
 class MercadoPagoNoConfigurado(RuntimeError):
@@ -55,11 +57,19 @@ def _base() -> str:
 
 
 def _cliente() -> httpx.Client:
-    cliente = getattr(_cliente_local, "cliente", None)
-    if cliente is None:
-        cliente = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
-        _cliente_local.cliente = cliente
-    return cliente
+    global _cliente_http
+    with _cliente_lock:
+        if _cliente_http is None:
+            _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
+        return _cliente_http
+
+
+def cerrar_cliente() -> None:
+    global _cliente_http
+    with _cliente_lock:
+        if _cliente_http is not None:
+            _cliente_http.close()
+            _cliente_http = None
 
 
 def _detalle_error(respuesta: httpx.Response) -> str:
@@ -166,19 +176,25 @@ def url_inicio_checkout(respuesta: dict[str, Any]) -> str:
 
 
 def consultar_preapproval(preapproval_id: str) -> dict[str, Any]:
-    return _pedir("GET", f"/preapproval/{preapproval_id}")
+    return _pedir("GET", f"/preapproval/{quote(str(preapproval_id), safe='')}")
 
 
 def cancelar_preapproval(preapproval_id: str) -> dict[str, Any]:
-    return _pedir("PUT", f"/preapproval/{preapproval_id}", cuerpo={"status": "cancelled"})
+    return _pedir(
+        "PUT",
+        f"/preapproval/{quote(str(preapproval_id), safe='')}",
+        cuerpo={"status": "cancelled"},
+    )
 
 
 def consultar_pago(pago_id: str | int) -> dict[str, Any]:
-    return _pedir("GET", f"/v1/payments/{pago_id}")
+    return _pedir("GET", f"/v1/payments/{quote(str(pago_id), safe='')}")
 
 
 def consultar_autorizado(autorizado_id: str | int) -> dict[str, Any]:
-    return _pedir("GET", f"/authorized_payments/{autorizado_id}")
+    return _pedir(
+        "GET", f"/authorized_payments/{quote(str(autorizado_id), safe='')}"
+    )
 
 
 def buscar_autorizado_por_preapproval(preapproval_id: str) -> list[dict[str, Any]]:

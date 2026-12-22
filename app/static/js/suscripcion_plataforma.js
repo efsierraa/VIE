@@ -2,23 +2,37 @@
 // Reutiliza `pedir` de plataforma.js para el manejo común de errores y sesión.
 
 (() => {
-  const traducir = clave =>
-    typeof window.tSeguro === "function" ? window.tSeguro(clave) : clave;
+  const traducir = clave => {
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave);
+    if (typeof window.t === "function") return window.t(clave);
+    return clave;
+  };
+
+  const obtenerPedir = () => {
+    if (typeof pedir === "function") return pedir;
+    if (typeof window.pedir === "function") return window.pedir;
+    return null;
+  };
 
   const pedirSeguro = async (url, metodo, datos) => {
-    if (typeof window.pedir !== "function") {
+    const funcionPedir = obtenerPedir();
+    if (!funcionPedir) {
       alert(traducir("js.comun.error"));
       return null;
     }
-    return window.pedir(url, metodo, datos);
+    return funcionPedir(url, metodo, datos);
   };
 
   const avisar = texto => {
+    if (typeof avisarEnPagina === "function") {
+      avisarEnPagina("suscripciones-aviso", texto);
+      return;
+    }
     if (typeof window.avisarEnPagina === "function") {
       window.avisarEnPagina("suscripciones-aviso", texto);
-    } else {
-      alert(texto);
+      return;
     }
+    alert(texto);
   };
 
   const enteroValido = campo => {
@@ -43,10 +57,13 @@
     return valor;
   };
 
+  let enviandoConfig = false;
   const formSuscripciones = document.getElementById("suscripciones-config-form");
   if (formSuscripciones) {
     formSuscripciones.addEventListener("submit", async evento => {
       evento.preventDefault();
+      if (enviandoConfig) return;
+      enviandoConfig = true;
       const boton = formSuscripciones.querySelector("button[type=submit]");
       if (boton) boton.disabled = true;
       try {
@@ -86,6 +103,7 @@
         console.error("suscripciones_config_error", error);
         avisar(traducir("js.comun.error"));
       } finally {
+        enviandoConfig = false;
         if (boton) boton.disabled = false;
       }
     });
@@ -102,10 +120,10 @@
   window.addEventListener("hashchange", abrirPanelSuscripciones);
 
   const recargarSuscripciones = () => {
-    if (typeof window.recordarDestino === "function") {
-      window.recordarDestino("#suscripciones-config");
-    }
-    location.hash = "#suscripciones-config";
+    let recordar = null;
+    if (typeof recordarDestino === "function") recordar = recordarDestino;
+    else if (typeof window.recordarDestino === "function") recordar = window.recordarDestino;
+    if (recordar) recordar("#suscripciones-config");
     location.reload();
   };
 

@@ -612,6 +612,9 @@
   {% else %}
   <p class="hint">{{ t('plataforma.suscripciones_sin_solicitudes') }}</p>
   {% endif %}
+  {% if solicitudes_truncadas %}
+  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas') }}</p>
+  {% endif %}
 
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
   {% if suscripciones_plataforma %}
@@ -635,7 +638,10 @@
           <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
           <td>{{ item.admin.username if item.admin else '—' }}</td>
           <td>
-            <span class="chip chip-suscripcion-{{ item.estado }}">{{ t('suscripcion.estado.' ~ item.estado) }}</span>
+            {% set estados_validos = ('exenta', 'pendiente', 'activa', 'cancelada_al_final', 'gracia', 'vencida', 'cancelada') %}
+            {% set estado_clase = item.estado if item.estado in estados_validos else 'pendiente' %}
+            {% set estado_texto = item.estado if item.estado in estados_validos else 'desconocido' %}
+            <span class="chip chip-suscripcion-{{ estado_clase }}">{{ t('suscripcion.estado.' ~ estado_texto) }}</span>
             {% if item.solicitud %}<span class="chip pendiente">{{ t('plataforma.suscripciones_solicitud_pendiente') }}</span>{% endif %}
           </td>
           <td>{{ formatear_cop(item.s.precio_cop) }}</td>
@@ -652,6 +658,9 @@
   </div>
   {% else %}
   <p class="hint">{{ t('plataforma.suscripciones_sin_registros') }}</p>
+  {% endif %}
+  {% if suscripciones_truncadas %}
+  <p class="hint">{{ t('plataforma.suscripciones_lista_truncada') }}</p>
   {% endif %}
 </details>
 {% endif %}

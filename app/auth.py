@@ -204,6 +204,14 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     return user
 
 
+def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> bool:
+    return (
+        not permitir_vencida
+        and user.role != ROLE_SUPERADMIN
+        and not acceso_permitido(user.conjunto)
+    )
+
+
 def require_api(*roles, permitir_vencida: bool = False):
     """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol.
 
@@ -217,11 +225,7 @@ def require_api(*roles, permitir_vencida: bool = False):
             raise HTTPException(status_code=401, detail="No autenticado")
         if roles and user.role not in roles:
             raise HTTPException(status_code=403, detail="No autorizado")
-        if (
-            not permitir_vencida
-            and user.role != ROLE_SUPERADMIN
-            and not acceso_permitido(user.conjunto)
-        ):
+        if _suscripcion_bloqueada(user, permitir_vencida=permitir_vencida):
             raise HTTPException(status_code=402, detail="suscripcion.error.vencida")
         return user
 
@@ -257,11 +261,7 @@ def require_page(*roles, permitir_vencida: bool = False):
             raise LoginRequired
         if roles and user.role not in roles:
             raise PageForbidden(user)
-        if (
-            not permitir_vencida
-            and user.role != ROLE_SUPERADMIN
-            and not acceso_permitido(user.conjunto)
-        ):
+        if _suscripcion_bloqueada(user, permitir_vencida=permitir_vencida):
             raise SuscripcionVencida(user)
         return user
 

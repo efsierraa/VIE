@@ -37,6 +37,10 @@ def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
     return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
 
 
+def _http_error(codigo: int, clave: str) -> HTTPException:
+    return HTTPException(codigo, i18n.t(clave))
+
+
 def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
     with SessionLocal() as db:
         try:
@@ -78,16 +82,18 @@ async def webhook_mercado_pago(request: Request):
     secreto = mercadopago.webhook_secret()
     if not secreto:
         log.warning("mercadopago_webhook_sin_secreto")
-        raise HTTPException(503, "suscripcion.error.webhook_no_configurado")
+        raise _http_error(503, "suscripcion.error.webhook_no_configurado")
+    verificar_limite(request, "webhook-mercadopago", 600, 600)
+    registrar_intento(request, "webhook-mercadopago")
 
     try:
         cuerpo = await request.json()
     except (ValueError, UnicodeDecodeError, ClientDisconnect) as exc:
         log.warning("mercadopago_webhook_cuerpo_invalido tipo=%s", type(exc).__name__)
-        raise HTTPException(400, "suscripcion.error.webhook_invalido") from exc
+        raise _http_error(400, "suscripcion.error.webhook_invalido") from exc
     if not isinstance(cuerpo, dict):
         log.warning("mercadopago_webhook_cuerpo_no_objeto")
-        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+        raise _http_error(400, "suscripcion.error.webhook_invalido")
 
     tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
     data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
@@ -97,7 +103,7 @@ async def webhook_mercado_pago(request: Request):
     data_id_body = str(data_obj.get("id") or "").strip()
     if data_id_query and data_id_body and data_id_query != data_id_body:
         log.warning("mercadopago_webhook_data_id_distinto tipo=%s", tipo)
-        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+        raise _http_error(400, "suscripcion.error.webhook_invalido")
     data_id = data_id_query or data_id_body
 
     # Se firma y se sincroniza exactamente el mismo data.id.
@@ -109,15 +115,15 @@ async def webhook_mercado_pago(request: Request):
     )
     if not firma_ok:
         log.warning("mercadopago_webhook_firma_invalida tipo=%s", tipo)
-        raise HTTPException(401, "suscripcion.error.firma_invalida")
+        raise _http_error(401, "suscripcion.error.firma_invalida")
     if not tipo or not data_id:
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
-        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+        raise _http_error(400, "suscripcion.error.webhook_invalido")
 
     resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:
         codigo, clave = resultado
-        raise HTTPException(codigo, clave)
+        raise _http_error(codigo, clave)
     return {"ok": True}
 
 
@@ -131,16 +137,15 @@ def estado_publico_suscripcion(
     verificar_limite(request, "suscripcion-estado-api", 120, 600)
     registrar_intento(request, "suscripcion-estado-api")
     if not suscripciones.token_publico_valido(token):
-        raise HTTPException(404, "suscripcion.error.token_invalido")
+        raise _http_error(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
-        raise HTTPException(404, "suscripcion.error.token_invalido")
+        raise _http_error(404, "suscripcion.error.token_invalido")
     estado = suscripciones.estado_efectivo(suscripcion)
     return JSONResponse(
         {
             "estado": estado,
             "acceso": estado in suscripciones.ESTADOS_CON_ACCESO,
-            "actualizado": bool(suscripcion.periodo_fin),
         },
         headers={"Cache-Control": "no-store"},
     )
@@ -194,7 +199,7 @@ def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
         .first()
     )
     if suscripcion is None:
-        raise HTTPException(404, "suscripcion.error.no_encontrada")
+        raise _http_error(404, "suscripcion.error.no_encontrada")
     return suscripcion
 
 
@@ -221,7 +226,7 @@ def activar_solicitud_manual(
         .scalar()
     )
     if suscripcion_id is None:
-        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
@@ -234,9 +239,9 @@ def activar_solicitud_manual(
         .first()
     )
     if solicitud is None:
-        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
     if solicitud.estado != "pendiente":
-        raise HTTPException(400, "suscripcion.error.solicitud_atendida")
+        raise _http_error(400, "suscripcion.error.solicitud_atendida")
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,
@@ -256,11 +261,28 @@ def descartar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    solicitud = db.get(SolicitudPagoManual, solicitud_id)
+    suscripcion_id = (
+        db.query(SolicitudPagoManual.suscripcion_id)
+        .filter(SolicitudPagoManual.id == solicitud_id)
+        .scalar()
+    )
+    if suscripcion_id is None:
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
+    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
+    solicitud = (
+        db.query(SolicitudPagoManual)
+        .filter(
+            SolicitudPagoManual.id == solicitud_id,
+            SolicitudPagoManual.suscripcion_id == suscripcion.id,
+        )
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
     if solicitud is None:
-        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
     if solicitud.estado != "pendiente":
-        raise HTTPException(400, "suscripcion.error.solicitud_atendida")
+        raise _http_error(400, "suscripcion.error.solicitud_atendida")
     suscripciones.descartar_solicitud_manual(db, solicitud, actor=admin.username)
     return {"ok": True}
 
@@ -284,7 +306,7 @@ def activar_suscripcion_manual(
         .first()
     )
     if solicitud is None:
-        raise HTTPException(400, "suscripcion.error.sin_solicitud_pendiente")
+        raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,

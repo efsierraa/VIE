@@ -543,6 +543,7 @@ def registrar_pago_aprobado(
     pagado_en: datetime | None = None,
 ) -> bool:
     """Registra un pago aprobado y extiende un mes; idempotente por referencia."""
+    referencia = str(referencia or "")[:120]
     if not referencia:
         return False
     db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
@@ -559,7 +560,17 @@ def registrar_pago_aprobado(
     moneda_invalida = bool(moneda_recibida and moneda_recibida != moneda_esperada)
     if monto_invalido or moneda_invalida:
         motivo = "pago_monto_distinto" if monto_invalido else "pago_moneda_distinta"
-        suscripcion.ultimo_error = f"{motivo}:{str(referencia)[:80]}"
+        marca = f"{motivo}:{str(referencia)[:80]}"
+        if suscripcion.ultimo_error == marca and solicitud_manual_pendiente(
+            db, suscripcion.id
+        ) is not None:
+            log.info(
+                "suscripcion_pago_discrepancia_repetida suscripcion=%s referencia=%s",
+                suscripcion.id,
+                referencia,
+            )
+            return False
+        suscripcion.ultimo_error = marca
         solicitar_pago_manual(
             db,
             suscripcion,
@@ -587,7 +598,7 @@ def registrar_pago_aprobado(
     pago = PagoSuscripcion(
         suscripcion_id=suscripcion.id,
         proveedor=PROVEEDOR_MERCADOPAGO,
-        referencia=referencia[:120],
+        referencia=referencia,
         monto_cop=monto_cop,
         moneda=suscripcion.moneda or "COP",
         pagado_en=ahora,

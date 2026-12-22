@@ -18,6 +18,7 @@ services:
         sync: false  # access token de Mercado Pago (TEST- en pruebas, APP_USR- en produccion)
       - key: VIE_MERCADOPAGO_WEBHOOK_SECRET
         sync: false  # firma secreta de Webhooks > Configurar notificaciones
+      # VIE_MERCADOPAGO_API_BASE es opcional para pruebas o proxies; no se define en Render.
       - key: VIE_COOKIE_SECURE
         value: "1"
       # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo

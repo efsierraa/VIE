@@ -1513,11 +1513,11 @@ async def create_user(
     # La validación de contacto y documento usa el país del conjunto destino,
     # la misma convención que crear_admin en plataforma.
     pais = _pais_de_conjunto_id(db, conjunto_id)
+    celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
     try:
         suscripciones.verificar_cupo_usuarios(db, conjunto_id)
     except suscripciones.SuscripcionInvalida as exc:
         raise HTTPException(400, i18n.t(exc.clave, **exc.parametros)) from exc
-    celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
     try:
         user = _crear_usuario(
             db,
@@ -1801,7 +1801,7 @@ async def import_users_csv(
                 f"línea {num}: "
                 + i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas)
             )
-            continue
+            break
         try:
             _crear_usuario(
                 db,

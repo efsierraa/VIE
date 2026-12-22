@@ -1246,10 +1246,9 @@ def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
             raise HTTPException(403, "suscripcion.error.origen_invalido")
         return
     permitidos = {
-        _host_web(request.headers.get("host") or ""),
-        (request.url.hostname or "").lower(),
+        host for host in ((request.url.hostname or "").lower(),) if host
     }
-    if _host_web(origen) not in permitidos:
+    if not permitidos or _host_web(origen) not in permitidos:
         raise HTTPException(403, "suscripcion.error.origen_invalido")
 
 
@@ -1358,7 +1357,15 @@ def suscribirse_post(
             _url_estado_suscripcion(suscripcion, manual=True),
             status_code=303,
         )
-    return _iniciar_pago_suscripcion(db, suscripcion, request)
+    try:
+        return _iniciar_pago_suscripcion(db, suscripcion, request)
+    except suscripciones.SuscripcionInvalida as exc:
+        log.warning(
+            "suscripcion_post_pago_rechazado id=%s clave=%s",
+            suscripcion.id,
+            exc.clave,
+        )
+        return RedirectResponse(_url_estado_suscripcion(suscripcion), status_code=303)
 
 
 def _iniciar_pago_suscripcion(
@@ -1440,6 +1447,7 @@ def _render_estado_suscripcion(
             "enlace_manual": suscripciones.enlace_correo_manual(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
+            "email_ventas": resumen["email_ventas"],
             "referencia_manual": f"VIE-{suscripcion.id}",
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
@@ -1580,6 +1588,7 @@ def suscripcion_page(
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
             "enlace_manual": enlace_manual,
+            "email_ventas": resumen["email_ventas"],
             "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
         },
     )
@@ -1689,9 +1698,11 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
             joinedload(Suscripcion.admin),
         )
         .order_by(Suscripcion.id.desc())
-        .limit(100)
+        .limit(101)
         .all()
     )
+    suscripciones_truncadas = len(filas) > 100
+    filas = filas[:100]
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(
@@ -1713,9 +1724,11 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         )
         .filter(SolicitudPagoManual.estado == "pendiente")
         .order_by(SolicitudPagoManual.id.desc())
-        .limit(100)
+        .limit(101)
         .all()
     )
+    solicitudes_truncadas = len(solicitudes) > 100
+    solicitudes = solicitudes[:100]
     pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
     for solicitud in solicitudes:
         pendientes_por_suscripcion.setdefault(solicitud.suscripcion_id, solicitud)
@@ -1750,7 +1763,9 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     return {
         "config": config,
         "suscripciones": vista,
+        "suscripciones_truncadas": suscripciones_truncadas,
         "solicitudes": solicitudes_vista,
+        "solicitudes_truncadas": solicitudes_truncadas,
     }
 
 
@@ -1894,7 +1909,9 @@ def plataforma_page(
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
+            "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
+            "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
