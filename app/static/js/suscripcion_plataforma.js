@@ -110,6 +110,25 @@
         const pagosHabilitados = campoPagosHabilitados
           ? campoPagosHabilitados.checked
           : true;
+        const pruebaDias = validarEntero(
+          formSuscripciones.elements.prueba_dias,
+          "suscripcion.error.prueba_dias_invalido"
+        );
+        if (pruebaDias === null) return;
+        const pruebaLimite = validarEntero(
+          formSuscripciones.elements.prueba_limite_usuarios,
+          "suscripcion.error.prueba_limite_invalido"
+        );
+        if (pruebaLimite === null) return;
+        const pruebaDiasAviso = validarEntero(
+          formSuscripciones.elements.prueba_dias_aviso,
+          "suscripcion.error.prueba_dias_aviso_invalido"
+        );
+        if (pruebaDiasAviso === null) return;
+        const campoPruebaHabilitada = formSuscripciones.elements.prueba_habilitada;
+        const pruebaHabilitada = campoPruebaHabilitada
+          ? campoPruebaHabilitada.checked
+          : false;
         const respuesta = await pedirSeguro(
           "/api/plataforma/suscripciones/config",
           "PATCH",
@@ -119,7 +138,11 @@
             max_conjuntos_organizacion: maxConjuntos,
             dias_gracia: diasGracia,
             email_soporte: emailSoporte,
-            pagos_habilitados: pagosHabilitados
+            pagos_habilitados: pagosHabilitados,
+            prueba_habilitada: pruebaHabilitada,
+            prueba_dias: pruebaDias,
+            prueba_limite_usuarios: pruebaLimite,
+            prueba_dias_aviso: pruebaDiasAviso
           }
         );
         if (respuesta && respuesta.ok === true) {

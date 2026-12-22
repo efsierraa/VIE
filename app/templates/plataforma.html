@@ -554,6 +554,7 @@
         <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios, idioma)) }}</span>
         <span class="chip">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
         <span class="chip {{ 'estado-activo' if suscripcion_config.pagos_habilitados else 'pendiente' }}">{{ t('plataforma.suscripciones_chip_pagos_on' if suscripcion_config.pagos_habilitados else 'plataforma.suscripciones_chip_pagos_off') }}</span>
+        <span class="chip {{ 'estado-activo' if suscripcion_config.prueba_habilitada|default(false) else 'pendiente' }}">{{ t('plataforma.suscripciones_chip_prueba_on' if suscripcion_config.prueba_habilitada|default(false) else 'plataforma.suscripciones_chip_prueba_off') }}</span>
         <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
       </span>
     </span>
@@ -585,6 +586,24 @@
       {{ t('plataforma.suscripciones_pagos_habilitados') }}
     </label>
     <p class="hint">{{ t('plataforma.suscripciones_pagos_ayuda') }}</p>
+    <h3>{{ t('plataforma.suscripciones_prueba_titulo') }}</h3>
+    <label class="switch" for="suscripciones-prueba-habilitada">
+      <input type="checkbox" id="suscripciones-prueba-habilitada" name="prueba_habilitada" role="switch" aria-describedby="suscripciones-prueba-ayuda"{% if suscripcion_config.prueba_habilitada|default(false) %} checked{% endif %}>
+      <span class="switch-pista" aria-hidden="true"></span>
+      <span>{{ t('plataforma.suscripciones_prueba_habilitada') }}</span>
+    </label>
+    <p class="hint" id="suscripciones-prueba-ayuda">{{ t('plataforma.suscripciones_prueba_ayuda')|html_catalogo }}</p>
+    <div class="row">
+      <label>{{ t('plataforma.suscripciones_prueba_dias') }}
+        <input name="prueba_dias" type="number" min="1" max="365" step="1" inputmode="numeric" value="{{ suscripcion_config.prueba_dias|default(30) }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_prueba_limite') }}
+        <input name="prueba_limite_usuarios" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="{{ suscripcion_config.prueba_limite_usuarios|default(25) }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_prueba_dias_aviso') }}
+        <input name="prueba_dias_aviso" type="number" min="0" max="365" step="1" inputmode="numeric" value="{{ suscripcion_config.prueba_dias_aviso|default(5) }}" required>
+      </label>
+    </div>
     <p class="hint">{{ t('plataforma.suscripciones_config_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>

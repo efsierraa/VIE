@@ -2,18 +2,26 @@
 {% block title %}{{ t('suscripcion.estado_pagina.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set estados_validos = estados_validos|default([], true) %}
-{% set estados_terminales = estados_terminales|default(['activa', 'gracia', 'vencida', 'cancelada', 'cancelada_al_final'], true) %}
+{% set estados_terminales = estados_terminales|default(['activa', 'gracia', 'vencida', 'cancelada', 'cancelada_al_final', 'prueba', 'prueba_vencida'], true) %}
 {% set resumen = resumen|default({}) %}
 {% set pagos_habilitados = pagos_habilitados|default(true, true) %}
+{% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
+{% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
+{% set correo_soporte = resumen.email_soporte|default(email_soporte|default(config.email_soporte if config is defined and config.email_soporte is defined else 'soporte@vie-app.co', true), true) %}
 {% if no_encontrada %}
 <section class="card narrow center">
+  {% if borrada|default(false) %}
+  <h1>{{ t('suscripcion.estado_pagina.borrada_titulo') }}</h1>
+  <p class="hint">{{ t('suscripcion.estado_pagina.borrada_texto', email_soporte=correo_soporte) }}</p>
+  {% else %}
   <h1>{{ t('suscripcion.estado_pagina.no_encontrada_titulo') }}</h1>
-  <p class="hint">{{ t('suscripcion.estado_pagina.no_encontrada_texto') }}</p>
+  <p class="hint">{{ t('suscripcion.estado_pagina.no_encontrada_texto', email_soporte=correo_soporte) }}</p>
+  {% endif %}
   <p><a class="button" href="/suscribirse">{{ t('suscripcion.estado_pagina.volver') }}</a></p>
 </section>
 {% else %}
 {# El checkout_token es un identificador público de seguimiento; la API devuelve solo estado mínimo. #}
-{% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
+{% set estado_actual = resumen.estado if (resumen.estado in estados_validos or resumen.estado in ('prueba', 'prueba_vencida')) else 'desconocido' %}
 {% set estado_clase = estado_actual %}
 {% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
 <section
@@ -45,9 +53,19 @@
     {% if resumen.gracia_hasta and resumen.estado == 'gracia' %}
     <div><dt>{{ t('suscripcion.estado_pagina.gracia_hasta') }}</dt><dd>{{ resumen.gracia_hasta|dt }}</dd></div>
     {% endif %}
+    {% if resumen.prueba_fin %}
+    <div><dt>{{ t('suscripcion.estado_pagina.prueba_fin') }}</dt><dd>{{ resumen.prueba_fin|dt }}</dd></div>
+    {% endif %}
   </dl>
 
-  {% if resumen.estado in ('activa', 'cancelada_al_final') %}
+  {% if en_prueba %}
+  <p class="alert ok" role="status">{{ t('suscripcion.estado_pagina.prueba_titulo') }}</p>
+  <p>{{ t('suscripcion.estado_pagina.prueba_texto', dias=resumen.dias_restantes|default(0)) }}</p>
+  <p><a class="button" href="{{ login_url }}">{{ t('suscripcion.estado_pagina.ir_login') }}</a></p>
+  {% elif prueba_vencida %}
+  <p class="alert error" role="status">{{ t('suscripcion.estado_pagina.prueba_vencida_titulo') }}</p>
+  <p>{{ t('suscripcion.estado_pagina.prueba_vencida_texto', email_soporte=correo_soporte) }}</p>
+  {% elif resumen.estado in ('activa', 'cancelada_al_final') %}
   <p class="alert ok" role="status">{{ t('suscripcion.estado_pagina.pago_aprobado') }}</p>
   <p>{{ t('suscripcion.estado_pagina.pago_aprobado_texto') }}</p>
   <p><a class="button" href="{{ login_url }}">{{ t('suscripcion.estado_pagina.ir_login') }}</a></p>
@@ -66,7 +84,7 @@
   <p>{{ t('suscripcion.estado_pagina.cancelada_texto') }}</p>
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
+  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') or prueba_vencida %}
   {% if pagos_habilitados %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>
@@ -83,6 +101,8 @@
 {% set manual_action = "/suscribirse/manual/" ~ (token|urlencode|e) %}
 {% set manual_mostrar_form = true %}
 {% set manual_mostrar_contacto = false %}
+{% set manual_prueba_aviso = en_prueba %}
+{% set manual_prueba_fin = resumen.prueba_fin %}
 {% include "_suscripcion_manual.html" %}
 {% endif %}
 

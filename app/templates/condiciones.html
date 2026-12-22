@@ -9,6 +9,12 @@
   <h2>{{ t('condiciones.servicio_titulo') }}</h2>
   <p>{{ t('condiciones.servicio_texto')|html_catalogo }}</p>
 
+  <h2>{{ t('condiciones.prueba_titulo') }}</h2>
+  <p>{{ t('condiciones.prueba_texto', dias=config.prueba_dias|default(30), limite=formatear_entero(config.prueba_limite_usuarios|default(25), idioma))|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.prueba_datos_titulo') }}</h2>
+  <p>{{ t('condiciones.prueba_datos_texto', dias=config.prueba_dias|default(30), email=(config.email_soporte|e))|html_catalogo }}</p>
+
   <h2>{{ t('condiciones.codigo_titulo') }}</h2>
   <p>{{ t('condiciones.codigo_texto')|html_catalogo }}</p>
 

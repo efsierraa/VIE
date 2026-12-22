@@ -7,6 +7,9 @@
 <section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">
   <h2 id="suscripcion-manual-titulo">{{ t('suscripcion.manual_titulo') }}</h2>
   <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
+  {% if manual_prueba_aviso|default(false) %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.prueba_manual_aviso', fecha=(manual_prueba_fin|dt if manual_prueba_fin is defined and manual_prueba_fin else '—')) }}</p>
+  {% endif %}
   <dl class="suscripcion-datos">
     <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual|default('') }}</code></dd></div>
     <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop|default(0), idioma) }}</dd></div>

@@ -11,6 +11,7 @@
       '[data-conjuntos-extra][data-conjuntos-modo="extras"]'
     );
     const plantillaExtra = document.getElementById("plan-extra-plantilla");
+    const avisoPrueba = document.querySelector("[data-plan-prueba-aviso]");
 
     const clonarFila = plantilla => {
       const modelo = plantilla && plantilla.content
@@ -51,6 +52,7 @@
         const radio = opcion.querySelector('input[name="plan"]');
         opcion.classList.toggle("plan-seleccionado", Boolean(radio && radio.checked));
       });
+      if (avisoPrueba) avisoPrueba.hidden = !esOrganizacion;
       if (esOrganizacion) sincronizarExtra();
     };
 
