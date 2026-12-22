@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "fecha": "2026-12-22T00:18:04.395Z",
+    "fecha": "2026-12-22T00:22:31.094Z",
     "rama": "efsierraa/disputas-preview-287",
-    "commit": "33fd1931cd",
+    "commit": "58905415ce",
     "pagina": "GET /admin/disputas (detalle del caso)",
     "servidor": "uvicorn local con SQLite aislada ignored/qa-287/vie.db",
     "navegador": "Chrome/159.0.8154.113",
