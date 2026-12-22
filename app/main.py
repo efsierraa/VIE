@@ -825,8 +825,8 @@ def _agregar_prueba_gratuita_config() -> None:
         if nombre in nombres_permitidos
     ]
     try:
-        with engine.begin() as conn:
-            for nombre, definicion in faltantes:
+        for nombre, definicion in faltantes:
+            with engine.begin() as conn:
                 conn.exec_driver_sql(
                     f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
                 )
@@ -2332,7 +2332,6 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
             api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
             api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
             retencion_suscripciones.purgar_conjuntos_vencidos,  # 6 meses tras vencer
-            _purgar_pruebas_vencidas_seguro,  # baja de pruebas gratuitas vencidas (#308)
         )
         for limpieza in limpiezas:
             if detener():

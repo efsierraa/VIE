@@ -130,7 +130,7 @@
   {% set limite_cuentas = (prueba_actual.limite_usuarios if prueba_actual else none)|default(config.prueba_limite_usuarios|default(25), true) %}
   <p>{{ t('suscripcion.prueba_vencida_cuentas', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(limite_cuentas, idioma)) }}</p>
   {% else %}
-  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(25)), idioma)) }}</p>
+  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(config.limite_usuarios|default(25)), true), idioma)) }}</p>
   {% endif %}
 </section>
 

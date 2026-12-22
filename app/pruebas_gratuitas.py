@@ -188,7 +188,10 @@ def reservar_elegibilidad(
     """
     from app.suscripciones import SuscripcionInvalida
 
-    canonico = canonicalizar_email_elegibilidad(email)
+    try:
+        canonico = canonicalizar_email_elegibilidad(email)
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("error.email_invalido") from exc
     fila = PruebaElegibilidad(
         email_hash=hash_email_elegibilidad(canonico),
         username_hash=hash_senal_elegibilidad("username", username),
@@ -376,14 +379,34 @@ def _purgar_datos_de_conjuntos(
         .filter(Package.conjunto_id.in_(conjunto_ids))
         .all()
     ]
+    organization_id = None
+    if conjunto_ids:
+        fila_org = (
+            db.query(Conjunto.organization_id)
+            .filter(Conjunto.id == conjunto_ids[0])
+            .first()
+        )
+        if fila_org is not None:
+            organization_id = int(fila_org[0])
+    otros_conjuntos: list[int] = []
+    if organization_id is not None:
+        otros_conjuntos = [
+            fila[0]
+            for fila in db.query(Conjunto.id)
+            .filter(
+                Conjunto.organization_id == organization_id,
+                Conjunto.id.notin_(conjunto_ids),
+            )
+            .all()
+        ]
     paquetes_ajenos: list[int] = []
-    if user_ids:
+    if user_ids and otros_conjuntos:
         for lote in _lotes(user_ids):
             paquetes_ajenos.extend(
                 fila[0]
                 for fila in db.query(Package.id)
                 .filter(
-                    Package.conjunto_id.notin_(conjunto_ids),
+                    Package.conjunto_id.in_(otros_conjuntos),
                     Package.resident_id.in_(lote),
                 )
                 .all()
@@ -410,7 +433,7 @@ def _purgar_datos_de_conjuntos(
     if user_ids:
         for lote in _lotes(user_ids):
             db.query(PackageDocumentCheck).filter(
-                PackageDocumentCheck.conjunto_id.notin_(conjunto_ids),
+                PackageDocumentCheck.conjunto_id.in_(otros_conjuntos),
                 PackageDocumentCheck.verifier_id.in_(lote),
             ).update(
                 {PackageDocumentCheck.verifier_id: None},
@@ -425,7 +448,7 @@ def _purgar_datos_de_conjuntos(
     if user_ids:
         for lote in _lotes(user_ids):
             db.query(DocumentEvidencePhoto).filter(
-                DocumentEvidencePhoto.conjunto_id.notin_(conjunto_ids),
+                DocumentEvidencePhoto.conjunto_id.in_(otros_conjuntos),
                 DocumentEvidencePhoto.created_by_id.in_(lote),
             ).update(
                 {DocumentEvidencePhoto.created_by_id: None},
@@ -442,17 +465,17 @@ def _purgar_datos_de_conjuntos(
             conteo["visitas"] += (
                 db.query(Visit)
                 .filter(
-                    Visit.conjunto_id.notin_(conjunto_ids),
+                    Visit.conjunto_id.in_(otros_conjuntos),
                     Visit.resident_id.in_(lote),
                 )
                 .delete(synchronize_session=False)
             )
             db.query(Visit).filter(
-                Visit.conjunto_id.notin_(conjunto_ids),
+                Visit.conjunto_id.in_(otros_conjuntos),
                 Visit.entry_guard_id.in_(lote),
             ).update({Visit.entry_guard_id: None}, synchronize_session=False)
             db.query(Visit).filter(
-                Visit.conjunto_id.notin_(conjunto_ids),
+                Visit.conjunto_id.in_(otros_conjuntos),
                 Visit.exit_guard_id.in_(lote),
             ).update({Visit.exit_guard_id: None}, synchronize_session=False)
 
@@ -470,7 +493,7 @@ def _purgar_datos_de_conjuntos(
     if user_ids:
         for lote in _lotes(user_ids):
             db.query(Package).filter(
-                Package.conjunto_id.notin_(conjunto_ids),
+                Package.conjunto_id.in_(otros_conjuntos),
                 Package.delivered_by.in_(lote),
             ).update({Package.delivered_by: None}, synchronize_session=False)
 
@@ -497,7 +520,7 @@ def _purgar_datos_de_conjuntos(
                 PoolAccess.exit_guard_id,
             ):
                 db.query(PoolAccess).filter(
-                    PoolAccess.conjunto_id.notin_(conjunto_ids),
+                    PoolAccess.conjunto_id.in_(otros_conjuntos),
                     campo.in_(lote),
                 ).update({campo: None}, synchronize_session=False)
 
@@ -511,7 +534,7 @@ def _purgar_datos_de_conjuntos(
             conteo["ediciones"] += (
                 db.query(EditLog)
                 .filter(
-                    EditLog.conjunto_id.notin_(conjunto_ids),
+                    EditLog.conjunto_id.in_(otros_conjuntos),
                     EditLog.editor_id.in_(lote),
                 )
                 .delete(synchronize_session=False)
@@ -562,7 +585,7 @@ def _purgar_datos_de_conjuntos(
                 .delete(synchronize_session=False)
             )
             db.query(Suscripcion).filter(
-                Suscripcion.conjunto_id.notin_(conjunto_ids),
+                Suscripcion.conjunto_id.in_(otros_conjuntos),
                 Suscripcion.admin_id.in_(lote),
             ).update({Suscripcion.admin_id: None}, synchronize_session=False)
 
