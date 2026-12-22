@@ -77,15 +77,14 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           temporizador = setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS);
           peticion = fetch(url, opciones);
         } else {
-          peticion = Promise.race([
-            fetch(url, opciones),
-            new Promise((_, rechazar) => {
-              temporizador = setTimeout(
-                () => rechazar(new Error("tiempo agotado")),
-                FETCH_TIMEOUT_MS
-              );
-            })
-          ]);
+          const tiempoAgotado = new Promise((_, rechazar) => {
+            temporizador = setTimeout(
+              () => rechazar(new Error("tiempo agotado")),
+              FETCH_TIMEOUT_MS
+            );
+          });
+          tiempoAgotado.catch(() => {});
+          peticion = Promise.race([fetch(url, opciones), tiempoAgotado]);
         }
         const respuesta = await peticion;
         if (!respuesta.ok) throw new Error("estado no disponible");
@@ -134,9 +133,16 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         return;
       }
       if (recargarPendiente) {
-        recargarPendiente = false;
         if (!navegando) {
+          recargarPendiente = false;
           location.reload();
+          return;
+        }
+        recargarPendiente = false;
+        detenido = false;
+        recargando = false;
+        if (programado === null) {
+          programar(0);
           return;
         }
       }

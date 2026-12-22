@@ -60,7 +60,10 @@ def _cliente() -> httpx.Client:
     global _cliente_http
     with _cliente_lock:
         if _cliente_http is None:
-            _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
+            _cliente_http = httpx.Client(
+                timeout=TIMEOUT_SEGUNDOS,
+                limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+            )
         return _cliente_http
 
 
@@ -246,8 +249,10 @@ def validar_firma_webhook(
     """Valida `x-signature` con el manifiesto oficial de Mercado Pago.
 
     Exige `data.id`, `x-request-id` y `ts`; no acepta manifiestos parciales.
-    El `ts` debe ser decimal sin signo y caer dentro de la tolerancia.
+    El `ts` debe ser decimal sin signo y caer dentro de la tolerancia. El
+    caller debe pasar el `data.id` real del payload, no un valor de cabecera.
     """
+    secret = str(secret).strip()
     if not secret:
         return False
     data_limpio = (data_id or "").strip()

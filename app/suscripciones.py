@@ -574,8 +574,8 @@ def registrar_pago_aprobado(
     pagado_en: datetime | None = None,
 ) -> bool:
     """Registra un pago aprobado y extiende un mes; idempotente por referencia."""
-    referencia = str(referencia or "")[:120]
-    if not referencia:
+    referencia = str(referencia or "").strip()
+    if not referencia or len(referencia) > 120:
         return False
     db.query(Suscripcion).filter(
         Suscripcion.id == suscripcion.id
@@ -667,10 +667,14 @@ def registrar_pago_aprobado(
 
 
 def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
-    """Registra una devolución o contracargo sin abrir periodo de gracia."""
-    if suscripcion.ultimo_error == motivo:
-        return False
+    """Registra una devolución o contracargo y revoca el acceso vigente."""
+    ahora = utcnow()
     suscripcion.ultimo_error = motivo
+    suscripcion.estado = ESTADO_CANCELADA
+    suscripcion.cancelar_al_final = True
+    suscripcion.cancelada_en = suscripcion.cancelada_en or ahora
+    if suscripcion.periodo_fin is not None and suscripcion.periodo_fin > ahora:
+        suscripcion.periodo_fin = ahora
     db.commit()
     log.warning(
         "suscripcion_pago_revertido suscripcion=%s motivo=%s",
@@ -865,7 +869,9 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     """Consulta Mercado Pago y aplica cobros aprobados aún no procesados.
 
     Se usa en la página pública de estado para no depender solo del webhook.
-    El cooldown es best-effort por proceso. Cualquier fallo de red se registra:
+    Cada cobro se confirma individualmente dentro de `aplicar_cobro_autorizado`,
+    por lo que un fallo posterior deja un lote parcial ya confirmado. El
+    cooldown es best-effort por proceso. Cualquier fallo de red se registra:
     el webhook sigue siendo la vía principal.
     """
     if not suscripcion.preapproval_id or not mercadopago.configurado():
