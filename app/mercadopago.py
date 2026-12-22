@@ -22,6 +22,7 @@ log = logging.getLogger("vie")
 API_BASE_DEFECTO = "https://api.mercadopago.com"
 TIMEOUT_SEGUNDOS = 15.0
 TOLERANCIA_FIRMA_SEGUNDOS = 15 * 60
+_cliente_http: httpx.Client | None = None
 
 
 class MercadoPagoNoConfigurado(RuntimeError):
@@ -50,6 +51,13 @@ def configurado() -> bool:
 
 def _base() -> str:
     return (os.environ.get("VIE_MERCADOPAGO_API_BASE") or API_BASE_DEFECTO).rstrip("/")
+
+
+def _cliente() -> httpx.Client:
+    global _cliente_http
+    if _cliente_http is None:
+        _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
+    return _cliente_http
 
 
 def _detalle_error(respuesta: httpx.Response) -> str:
@@ -82,14 +90,13 @@ def _pedir(
         "Accept": "application/json",
     }
     try:
-        with httpx.Client(timeout=TIMEOUT_SEGUNDOS) as cliente:
-            respuesta = cliente.request(
-                metodo,
-                _base() + ruta,
-                headers=cabeceras,
-                json=cuerpo,
-                params=parametros,
-            )
+        respuesta = _cliente().request(
+            metodo,
+            _base() + ruta,
+            headers=cabeceras,
+            json=cuerpo,
+            params=parametros,
+        )
     except httpx.HTTPError as exc:
         log.warning("mercadopago_sin_conexion metodo=%s ruta=%s tipo=%s", metodo, ruta, type(exc).__name__)
         raise MercadoPagoError("No se pudo conectar con Mercado Pago") from exc
@@ -139,12 +146,21 @@ def crear_preapproval(
 
 def url_inicio_checkout(respuesta: dict[str, Any]) -> str:
     """URL de checkout adecuada a las credenciales activas (prueba o producción)."""
-    token = access_token()
-    if token.startswith("TEST-"):
-        preferida = respuesta.get("sandbox_init_point") or respuesta.get("init_point")
+    usar_sandbox = access_token().startswith("TEST-")
+    if usar_sandbox:
+        preferida = respuesta.get("sandbox_init_point")
+        alternativa = respuesta.get("init_point")
     else:
-        preferida = respuesta.get("init_point") or respuesta.get("sandbox_init_point")
-    return str(preferida or "").strip()
+        preferida = respuesta.get("init_point")
+        alternativa = respuesta.get("sandbox_init_point")
+    url = str(preferida or "").strip()
+    if not url:
+        url = str(alternativa or "").strip()
+        if url:
+            log.warning(
+                "mercadopago_checkout_url_alternativa sandbox=%s", usar_sandbox
+            )
+    return url
 
 
 def consultar_preapproval(preapproval_id: str) -> dict[str, Any]:

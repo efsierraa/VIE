@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from app import i18n, mercadopago, suscripciones
@@ -36,50 +37,7 @@ def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
     return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
 
 
-@router.post("/webhooks/mercadopago")
-async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
-    """Recibe notificaciones de Mercado Pago y consulta el recurso real.
-
-    La firma se valida con el secreto de la aplicación; nunca se confía en el
-    cuerpo para decidir el estado. Las operaciones son idempotentes por pago.
-    """
-    secreto = mercadopago.webhook_secret()
-    if not secreto:
-        log.warning("mercadopago_webhook_sin_secreto")
-        raise HTTPException(503, "suscripcion.error.webhook_no_configurado")
-
-    try:
-        cuerpo = await request.json()
-    except (ValueError, UnicodeDecodeError, ClientDisconnect) as exc:
-        log.warning("mercadopago_webhook_cuerpo_invalido tipo=%s", type(exc).__name__)
-        raise HTTPException(400, "suscripcion.error.webhook_invalido") from exc
-    if not isinstance(cuerpo, dict):
-        log.warning("mercadopago_webhook_cuerpo_no_objeto")
-        raise HTTPException(400, "suscripcion.error.webhook_invalido")
-
-    tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
-    data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
-    data_id = str(
-        request.query_params.get("data.id")
-        or request.query_params.get("data_id")
-        or data_obj.get("id")
-        or ""
-    ).strip()
-
-    # Se firma y se sincroniza exactamente el mismo data.id.
-    firma_ok = mercadopago.validar_firma_webhook(
-        request.headers.get("x-signature"),
-        request.headers.get("x-request-id"),
-        data_id or None,
-        secreto,
-    )
-    if not firma_ok:
-        log.warning("mercadopago_webhook_firma_invalida tipo=%s", tipo)
-        raise HTTPException(401, "suscripcion.error.firma_invalida")
-    if not tipo or not data_id:
-        log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
-        raise HTTPException(400, "suscripcion.error.webhook_invalido")
-
+def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> None:
     try:
         if tipo == "subscription_preapproval":
             suscripciones.sincronizar_preapproval_por_id(db, data_id)
@@ -106,6 +64,55 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         db.rollback()
         log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
         raise
+
+
+@router.post("/webhooks/mercadopago")
+async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
+    """Recibe notificaciones de Mercado Pago y consulta el recurso real.
+
+    La firma se valida con el secreto de la aplicación; nunca se confía en el
+    cuerpo para decidir el estado. Las operaciones son idempotentes por pago.
+    """
+    secreto = mercadopago.webhook_secret()
+    if not secreto:
+        log.warning("mercadopago_webhook_sin_secreto")
+        raise HTTPException(503, "suscripcion.error.webhook_no_configurado")
+
+    try:
+        cuerpo = await request.json()
+    except (ValueError, UnicodeDecodeError, ClientDisconnect) as exc:
+        log.warning("mercadopago_webhook_cuerpo_invalido tipo=%s", type(exc).__name__)
+        raise HTTPException(400, "suscripcion.error.webhook_invalido") from exc
+    if not isinstance(cuerpo, dict):
+        log.warning("mercadopago_webhook_cuerpo_no_objeto")
+        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+
+    tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
+    data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
+    data_id_query = str(
+        request.query_params.get("data.id") or request.query_params.get("data_id") or ""
+    ).strip()
+    data_id_body = str(data_obj.get("id") or "").strip()
+    if data_id_query and data_id_body and data_id_query != data_id_body:
+        log.warning("mercadopago_webhook_data_id_distinto tipo=%s", tipo)
+        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+    data_id = data_id_query or data_id_body
+
+    # Se firma y se sincroniza exactamente el mismo data.id.
+    firma_ok = mercadopago.validar_firma_webhook(
+        request.headers.get("x-signature"),
+        request.headers.get("x-request-id"),
+        data_id or None,
+        secreto,
+    )
+    if not firma_ok:
+        log.warning("mercadopago_webhook_firma_invalida tipo=%s", tipo)
+        raise HTTPException(401, "suscripcion.error.firma_invalida")
+    if not tipo or not data_id:
+        log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
+        raise HTTPException(400, "suscripcion.error.webhook_invalido")
+
+    await run_in_threadpool(_sincronizar_webhook, db, tipo, data_id)
     return {"ok": True}
 
 
@@ -177,8 +184,8 @@ class ActivacionManualIn(BaseModel):
 def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
     suscripcion = (
         db.query(Suscripcion)
-        .options(joinedload(Suscripcion.conjunto), joinedload(Suscripcion.admin))
         .filter(Suscripcion.id == suscripcion_id)
+        .with_for_update()
         .first()
     )
     if suscripcion is None:
@@ -186,8 +193,9 @@ def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
     return suscripcion
 
 
-def _resultado_activacion(suscripcion: Suscripcion) -> dict:
-    pago = max(suscripcion.pagos, key=lambda fila: fila.id) if suscripcion.pagos else None
+def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
+    if pago is None:
+        pago = max(suscripcion.pagos, key=lambda fila: fila.id) if suscripcion.pagos else None
     return {
         "ok": True,
         "estado": suscripciones.estado_efectivo(suscripcion),
@@ -204,7 +212,14 @@ def activar_solicitud_manual(
 ):
     solicitud = (
         db.query(SolicitudPagoManual)
-        .options(joinedload(SolicitudPagoManual.suscripcion))
+        .filter(SolicitudPagoManual.id == solicitud_id)
+        .first()
+    )
+    if solicitud is None:
+        raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
+    suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
+    solicitud = (
+        db.query(SolicitudPagoManual)
         .filter(SolicitudPagoManual.id == solicitud_id)
         .with_for_update()
         .first()
@@ -213,11 +228,8 @@ def activar_solicitud_manual(
         raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
     if solicitud.estado != "pendiente":
         raise HTTPException(400, "suscripcion.error.solicitud_atendida")
-    suscripcion = solicitud.suscripcion or _suscripcion_para_activar(
-        db, solicitud.suscripcion_id
-    )
     datos = data or ActivacionManualIn()
-    suscripciones.activar_manual(
+    pago = suscripciones.activar_manual(
         db,
         suscripcion,
         actor=admin.username,
@@ -226,7 +238,7 @@ def activar_solicitud_manual(
         solicitud_id=solicitud.id,
     )
     db.refresh(suscripcion)
-    return _resultado_activacion(suscripcion)
+    return _resultado_activacion(suscripcion, pago)
 
 
 @api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/descartar")
@@ -265,7 +277,7 @@ def activar_suscripcion_manual(
     if solicitud is None:
         raise HTTPException(400, "suscripcion.error.sin_solicitud_pendiente")
     datos = data or ActivacionManualIn()
-    suscripciones.activar_manual(
+    pago = suscripciones.activar_manual(
         db,
         suscripcion,
         actor=admin.username,
@@ -274,4 +286,4 @@ def activar_suscripcion_manual(
         solicitud_id=solicitud.id,
     )
     db.refresh(suscripcion)
-    return _resultado_activacion(suscripcion)
+    return _resultado_activacion(suscripcion, pago)

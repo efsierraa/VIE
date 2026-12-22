@@ -14,12 +14,15 @@ solo en esta prueba: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
 - Alta manual real desde `/suscribirse`, solicitud registrada, activación desde
   `/api/plataforma/suscripciones/solicitudes/1/activar` con superadministración y
   entrada posterior de `admin_demo` en `/admin` y `/suscripcion`.
-- Página pública de estado `/suscripcion/estado/<token>` en escritorio y móvil.
+- Página pública de estado `/suscripcion/estado/<token>` en escritorio y móvil;
+  sin sesión muestra solo estado, vigencia y referencia manual, y oculta
+  organización, conjunto, cuenta y precio.
 - Panel `/plataforma → Suscripciones` con configuración y solicitud manual.
 - Condiciones del servicio `/condiciones`.
 - Pruebas automatizadas de firma de webhook, idempotencia de pago, gracia,
   vencimiento, bloqueo de páginas y API, cancelación, activación manual, límite
-  de cuentas y fallback a pago manual.
+  de cuentas, validación de origen, token y datos públicos, y fallback a pago manual.
+
 - El webhook real en el túnel respondió `503` mientras
   `VIE_MERCADOPAGO_WEBHOOK_SECRET` está vacío; es el comportamiento esperado
   hasta cargar la firma secreta que genera el panel de Mercado Pago.

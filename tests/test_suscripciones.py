@@ -228,6 +228,8 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
         estado = client.get(f"/suscripcion/estado/{token}")
         assert estado.status_code == 200
         assert "Pago manual" in estado.text
+        assert datos["conjunto"] not in estado.text
+        assert datos["username"] not in estado.text
         with SessionLocal() as db:
             correo_ventas = suscripciones.obtener_config(db, crear=True).email_ventas
         assert correo_ventas in estado.text
@@ -975,3 +977,52 @@ def test_webhook_acepta_data_id_en_cuerpo_y_rechaza_json_invalido(client, monkey
         headers={"content-type": "application/json"},
     )
     assert r.status_code == 400
+
+
+def test_webhook_rechaza_data_id_distinto_entre_query_y_cuerpo(client, monkeypatch):
+    secreto = "secreto-webhook-test"
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    firma = _firma_webhook(secreto, "777", "req-1")
+    r = client.post(
+        "/webhooks/mercadopago?data.id=777",
+        json={"type": "subscription_authorized_payment", "data": {"id": "999"}},
+        headers={"x-request-id": "req-1", "x-signature": firma},
+    )
+    assert r.status_code == 400
+
+
+def test_suscribirse_rechaza_origen_externo(client):
+    datos = _datos_alta(uuid4().hex[:6])
+    r = client.post(
+        "/suscribirse",
+        data={**datos, "accion": "manual"},
+        headers={"Origin": "https://example.invalid"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+
+
+def test_cancelar_en_mercado_pago_trata_404_como_cancelada(monkeypatch):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(
+        sufijo,
+        estado="activa",
+        periodo_fin=utcnow() + timedelta(days=5),
+        preapproval_id="pre-ya-cancelado",
+    )
+    try:
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setattr(
+            mercadopago,
+            "cancelar_preapproval",
+            lambda _id: (_ for _ in ()).throw(
+                mercadopago.MercadoPagoError("no encontrado", status=404)
+            ),
+        )
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            result = suscripciones.cancelar_en_mercado_pago(db, suscripcion)
+            assert result.estado == "cancelada"
+            assert result.cancelar_al_final is True
+    finally:
+        _limpiar_por_codigo(datos["codigo"])

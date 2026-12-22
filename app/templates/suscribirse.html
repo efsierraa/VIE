@@ -76,7 +76,7 @@
         <button type="submit" name="accion" value="mercadopago">{{ t('suscribirse.pagar_mp') }}</button>
         <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscribirse.pago_manual') }}</button>
       </div>
-      <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual }}">{{ t('suscribirse.manual_enlace', email=config.email_ventas) }}</a></p>
+      <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_ventas) }}</a></p>
       <p class="hint">{{ t('suscribirse.condiciones_pre') }} <a href="/condiciones">{{ t('suscribirse.condiciones') }}</a>.</p>
     </form>
   </section>

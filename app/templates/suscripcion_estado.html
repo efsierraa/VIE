@@ -13,8 +13,8 @@
   data-suscripcion-estado
   data-estado="{{ resumen.estado }}"
   data-estado-url="/api/suscripcion/estado/{{ suscripcion.checkout_token }}"
-  data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando') }}"
-  data-poll-error="{{ t('suscripcion.estado_pagina.poll_error') }}"
+  data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando')|e }}"
+  data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"
   aria-labelledby="estado-suscripcion-titulo"
 >
   <p class="landing-eyebrow">{{ t('suscripcion.estado_pagina.eyebrow') }}</p>
@@ -56,7 +56,7 @@
   <p>{{ t('suscripcion.estado_pagina.cancelada_texto') }}</p>
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'gracia', 'vencida', 'cancelada') %}
+  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ suscripcion.checkout_token }}">
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>
@@ -72,7 +72,7 @@
   <dl class="suscripcion-datos">
     <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual }}</code></dd></div>
     <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop) }}</dd></div>
-    <div><dt>{{ t('suscripcion.manual_email') }}</dt><dd><a href="{{ enlace_manual }}">{{ resumen.email_ventas }}</a></dd></div>
+    <div><dt>{{ t('suscripcion.manual_email') }}</dt><dd><a href="{{ enlace_manual|e }}">{{ resumen.email_ventas }}</a></dd></div>
   </dl>
   {% if resumen.solicitud_manual %}
   <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>

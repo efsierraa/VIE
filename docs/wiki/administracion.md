@@ -94,7 +94,7 @@ La administración del conjunto entra a **`/suscripcion`** desde el menú o desd
 
 Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **activa**, **en periodo de gracia**, **vencida**, **cancelada** y **cancelada hasta el final del periodo**. Si un cobro falla, el conjunto conserva 5 días de gracia. Al terminar, la operación queda bloqueada y solo la administración puede entrar a `/suscripcion` para pagar; los datos se conservan y se reactivan al confirmar el pago. Cancelar detiene la próxima renovación y mantiene el acceso hasta el final del periodo ya pagado, sin reembolsos automáticos.
 
-Si Mercado Pago no está disponible o falla, se muestra el correo de ventas (`admin@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Si Mercado Pago no está disponible o falla, se muestra el correo de ventas (`admin@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Soporte y perfil
 

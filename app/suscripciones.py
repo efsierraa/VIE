@@ -21,6 +21,8 @@ import logging
 import os
 import re
 import secrets
+import threading
+import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -66,6 +68,9 @@ ESTADOS_CON_ACCESO_PAGADO = frozenset({"activa", "cancelada_al_final"})
 ESTADOS_CON_COBRO_AUTOMATICO = frozenset({"activa", "gracia"})
 ESTADOS_QUE_PERMITEN_PAGO = frozenset({"pendiente", "vencida", "gracia", "cancelada"})
 _TOKEN_PUBLICO_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
+SYNC_COOLDOWN_SEGUNDOS = 10
+_sync_lock = threading.Lock()
+_sync_ultimo: dict[int, float] = {}
 ERROR_PAGO_SIN_CONFIGURAR = "mercadopago_sin_configurar"
 ERROR_PAGO_FALLO = "mercadopago_error"
 ERROR_PAGO_RECHAZADO = "pago_rechazado"
@@ -479,7 +484,7 @@ def token_publico_valido(token: str) -> bool:
 
 def suscripcion_por_token(db: Session, token: str) -> Suscripcion | None:
     valor = (token or "").strip()
-    if not valor or len(valor) > 80:
+    if not _TOKEN_PUBLICO_RE.fullmatch(valor):
         return None
     return (
         db.query(Suscripcion)
@@ -534,6 +539,7 @@ def registrar_pago_aprobado(
     """Registra un pago aprobado y extiende un mes; idempotente por referencia."""
     if not referencia:
         return False
+    db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
     existente = (
         db.query(PagoSuscripcion).filter(PagoSuscripcion.referencia == referencia).first()
     )
@@ -546,7 +552,7 @@ def registrar_pago_aprobado(
         moneda_recibida and moneda_recibida != moneda_esperada
     ):
         motivo = "pago_monto_distinto" if monto_cop != int(suscripcion.precio_cop) else "pago_moneda_distinta"
-        suscripcion.ultimo_error = motivo
+        suscripcion.ultimo_error = f"{motivo}:{str(referencia)[:80]}"
         solicitar_pago_manual(
             db,
             suscripcion,
@@ -768,9 +774,24 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     """
     if not suscripcion.preapproval_id or not mercadopago.configurado():
         return False
+    ahora = time.monotonic()
+    with _sync_lock:
+        ultimo = _sync_ultimo.get(suscripcion.id)
+        if ultimo is not None and ahora - ultimo < SYNC_COOLDOWN_SEGUNDOS:
+            return False
+        _sync_ultimo[suscripcion.id] = ahora
+        if len(_sync_ultimo) > 2000:
+            for clave, momento in list(_sync_ultimo.items()):
+                if ahora - momento > SYNC_COOLDOWN_SEGUNDOS * 10:
+                    _sync_ultimo.pop(clave, None)
     try:
         cobros = mercadopago.buscar_autorizado_por_preapproval(suscripcion.preapproval_id)
-    except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado):
+    except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
+        log.warning(
+            "suscripcion_sync_cobros_fallo suscripcion=%s tipo=%s",
+            suscripcion.id,
+            type(exc).__name__,
+        )
         return False
     cambio = False
     for cobro in cobros:
@@ -855,7 +876,14 @@ def cancelar_en_mercado_pago(
         raise SuscripcionInvalida("suscripcion.error.sin_pago_automatico")
     if suscripcion.cancelar_al_final or suscripcion.estado == "cancelada":
         return suscripcion
-    mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+    try:
+        mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+    except mercadopago.MercadoPagoError as exc:
+        if exc.status != 404:
+            raise
+        log.info(
+            "suscripcion_cancelar_ya_cancelada suscripcion=%s", suscripcion.id
+        )
     suscripcion.estado = "cancelada"
     suscripcion.cancelar_al_final = True
     suscripcion.cancelada_en = utcnow()
@@ -911,6 +939,7 @@ def activar_manual(
     solicitud_id: int | None = None,
 ) -> PagoSuscripcion:
     """Registra un pago manual y extiende un mes; idempotente por referencia."""
+    db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
     ref = (referencia or "").strip()[:500] or None
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
@@ -1007,21 +1036,11 @@ def enlace_correo_manual(
 ) -> str:
     """mailto con asunto y cuerpo del Conjunto, listo para abrir desde la UI."""
     cfg = config_lectura(db)
-    conjunto = suscripcion.conjunto or db.get(Conjunto, suscripcion.conjunto_id)
-    admin = suscripcion.admin or (db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None)
-    nombre_conjunto = conjunto.name if conjunto is not None else ""
-    codigo = conjunto.code if conjunto is not None else ""
-    org = conjunto.organization.name if conjunto is not None and conjunto.organization else ""
-    usuario = admin.username if admin is not None else ""
-    asunto = i18n.traducir(idioma, "suscripcion.correo.asunto", conjunto=nombre_conjunto)
+    asunto = i18n.traducir(
+        idioma, "suscripcion.correo.asunto", referencia=suscripcion.id
+    )
     cuerpo = i18n.traducir(
-        idioma,
-        "suscripcion.correo.cuerpo",
-        organizacion=org,
-        conjunto=nombre_conjunto,
-        codigo=codigo,
-        usuario=usuario,
-        referencia=suscripcion.id,
+        idioma, "suscripcion.correo.cuerpo", referencia=suscripcion.id
     )
     return f"mailto:{cfg.email_ventas}?{urlencode({'subject': asunto, 'body': cuerpo})}"
 

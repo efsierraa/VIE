@@ -19,6 +19,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     let programado = null;
     let detenido = false;
     let revisar = null;
+    let navegando = false;
+    let recargando = false;
 
     const mostrarAviso = texto => {
       if (!aviso) return;
@@ -52,15 +54,29 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       }
       intentos += 1;
       try {
-        const respuesta = await fetch(url, {headers: {"Accept": "application/json"}});
+        const respuesta = await fetch(url, {
+          headers: {"Accept": "application/json"},
+          cache: "no-store"
+        });
         if (!respuesta.ok) throw new Error("estado no disponible");
         const datos = await respuesta.json();
         fallos = 0;
         mostrarAviso(textoOk);
         if (datos && datos.estado && datos.estado !== "pendiente") {
+          if (recargando) return;
+          recargando = true;
           detenido = true;
           cancelarProgramado();
-          location.reload();
+          setTimeout(() => {
+            if (navegando) return;
+            if (document.hidden) {
+              document.addEventListener("visibilitychange", () => {
+                if (!document.hidden && !navegando) location.reload();
+              }, {once: true});
+              return;
+            }
+            location.reload();
+          }, 800);
           return;
         }
       } catch (error) {
@@ -72,6 +88,14 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       }
       programar(INTERVALO_MS);
     };
+
+    document.querySelectorAll("form[action^='/suscribirse/']").forEach(form => {
+      form.addEventListener("submit", () => {
+        navegando = true;
+        detenido = true;
+        cancelarProgramado();
+      });
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {

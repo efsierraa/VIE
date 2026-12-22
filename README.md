@@ -702,7 +702,6 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_VENTAS_EMAIL` | Correo visible para pago manual y fallback de Mercado Pago | `admin@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de Mercado Pago Suscripciones (`TEST-` o `APP_USR-`); solo en `.env` o Render | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta de Webhooks; valida `x-signature` | vacío |
-| `VIE_MERCADOPAGO_PUBLIC_KEY` | Public Key de la aplicación; el redirect de Suscripciones no la usa | vacío |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
 | `VIE_RATE_LIMIT` | `1` activa límites de tasa (global y por ruta); `0` para pruebas | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Ráfaga máxima por IP; `0` desactiva solo el límite global | `600` |

@@ -93,7 +93,7 @@ L’administration de l’immeuble ouvre **`/suscripcion`** depuis le menu ou le
 
 États visibles : **paiement en attente** (le compte n’est pas encore actif), **actif**, **en période de grâce**, **expiré**, **annulé** et **annulé jusqu’à la fin de la période**. Si un paiement échoue, l’immeuble conserve 5 jours de grâce. Passé ce délai, l’exploitation est bloquée et seule l’administration peut entrer dans `/suscripcion` pour payer ; les données sont conservées et réactivées dès la confirmation du paiement. L’annulation arrête le prochain renouvellement et maintient l’accès jusqu’à la fin de la période déjà payée, sans remboursement automatique.
 
-Si Mercado Pago est indisponible ou échoue, le courriel des ventes (`admin@vie-app.co` par défaut) est affiché et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma`. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Si Mercado Pago est indisponible ou échoue, le courriel des ventes (`admin@vie-app.co` par défaut) est affiché et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma`. La page publique de suivi sans session affiche seulement l’état, la validité et la référence manuelle ; l’organisation, l’immeuble, le compte et le prix apparaissent après connexion en tant qu’administration. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Assistance et profil
 

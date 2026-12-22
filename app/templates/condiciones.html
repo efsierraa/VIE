@@ -13,7 +13,7 @@
   <p>{{ t('condiciones.codigo_texto')|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.precio_titulo') }}</h2>
-  <p>{{ t('condiciones.precio_texto', precio=(formatear_cop(config.precio_cop)|e), limite=(formatear_entero(config.limite_usuarios)|e))|html_catalogo }}</p>
+  <p>{{ t('condiciones.precio_texto', precio=formatear_cop(config.precio_cop), limite=formatear_entero(config.limite_usuarios))|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.renovacion_titulo') }}</h2>
   <p>{{ t('condiciones.renovacion_texto')|html_catalogo }}</p>
@@ -22,7 +22,7 @@
   <p>{{ t('condiciones.cancelacion_texto')|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.mora_titulo') }}</h2>
-  <p>{{ t('condiciones.mora_texto', gracia=(config.dias_gracia|e))|html_catalogo }}</p>
+  <p>{{ t('condiciones.mora_texto', gracia=config.dias_gracia)|html_catalogo }}</p>
 
   <h2>{{ t('condiciones.datos_titulo') }}</h2>
   <p>{{ t('condiciones.datos_texto')|html_catalogo }}</p>

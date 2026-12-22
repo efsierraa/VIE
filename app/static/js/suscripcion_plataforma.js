@@ -2,9 +2,12 @@
 // Reutiliza `pedir` de plataforma.js para el manejo común de errores y sesión.
 
 (() => {
+  const traducir = clave =>
+    typeof window.tSeguro === "function" ? window.tSeguro(clave) : clave;
+
   const pedirSeguro = async (url, metodo, datos) => {
     if (typeof window.pedir !== "function") {
-      alert(window.tSeguro("js.comun.error"));
+      alert(traducir("js.comun.error"));
       return null;
     }
     return window.pedir(url, metodo, datos);
@@ -19,8 +22,10 @@
   };
 
   const enteroValido = campo => {
-    if (!campo || campo.value.trim() === "") return null;
-    const valor = Number(campo.value);
+    if (!campo) return null;
+    const texto = campo.value.trim();
+    if (!/^\d+$/.test(texto)) return null;
+    const valor = Number(texto);
     if (!Number.isInteger(valor)) return null;
     const minimo = campo.min === "" ? -Infinity : Number(campo.min);
     const maximo = campo.max === "" ? Infinity : Number(campo.max);
@@ -36,22 +41,22 @@
       try {
         const precio = enteroValido(formSuscripciones.elements.precio_cop);
         if (precio === null) {
-          alert(window.tSeguro("suscripcion.error.precio_invalido"));
+          avisar(traducir("suscripcion.error.precio_invalido"));
           return;
         }
         const limite = enteroValido(formSuscripciones.elements.limite_usuarios);
         if (limite === null) {
-          alert(window.tSeguro("suscripcion.error.limite_invalido"));
+          avisar(traducir("suscripcion.error.limite_invalido"));
           return;
         }
         const diasGracia = enteroValido(formSuscripciones.elements.dias_gracia);
         if (diasGracia === null) {
-          alert(window.tSeguro("suscripcion.error.gracia_invalida"));
+          avisar(traducir("suscripcion.error.gracia_invalida"));
           return;
         }
         const email = formSuscripciones.elements.email_ventas.value.trim();
         if (!email) {
-          alert(window.tSeguro("suscripcion.error.email_invalido"));
+          avisar(traducir("suscripcion.error.email_invalido"));
           return;
         }
         const respuesta = await pedirSeguro(
@@ -64,7 +69,7 @@
             email_ventas: email
           }
         );
-        if (respuesta) avisar(window.tSeguro("js.suscripcion.config_guardada"));
+        if (respuesta) avisar(traducir("js.suscripcion.config_guardada"));
       } finally {
         if (boton) boton.disabled = false;
       }
@@ -99,7 +104,7 @@
     boton.disabled = true;
     try {
       if (accion === "solicitud-descartar") {
-        if (!confirm(window.tSeguro("js.suscripcion.confirmar_descartar"))) return;
+        if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
         const respuesta = await pedirSeguro(
           `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
         );
@@ -107,12 +112,12 @@
         return;
       }
       if (accion !== "solicitud-activar") return;
-      const referencia = prompt(window.tSeguro("js.suscripcion.referencia_prompt"));
+      const referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
       if (referencia === null) return;
-      if (!confirm(window.tSeguro("js.suscripcion.confirmar_activar"))) return;
+      if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
       const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
       const respuesta = await pedirSeguro(
-        url, "POST", {referencia: referencia.trim() || null}
+        url, "POST", {referencia: referencia.trim().slice(0, 500) || null}
       );
       if (respuesta) recargarSuscripciones();
     } finally {

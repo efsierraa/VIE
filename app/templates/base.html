@@ -19,13 +19,13 @@
   <a class="brand" href="/">VIE</a>
   <nav>
     {% if user %}
-    {% if user.role == "superadmin" %}
+    {% if user and user.role == "superadmin" %}
     <span class="chip role-superadmin" title="{{ t('base.superadministracion') }}">{{ t('nav.plataforma') }}</span>
     {% elif user.conjunto %}
     <span class="chip conjunto" title="{{ t('base.conjunto') }}">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
     {% endif %}
     <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="{{ t('base.ir_inicio') }}">{{ user.nombre_completo }} · {{ rol_label(user.role) }}</a>
-    {% if user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
+    {% if user and user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
     {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup', '/suscribirse', '/condiciones') and not ruta_actual.startswith('/suscripcion/estado') %}

@@ -94,7 +94,7 @@ A administração do condomínio entra em **`/suscripcion`** pelo menu ou pelo l
 
 Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **ativa**, **em carência**, **vencida**, **cancelada** e **cancelada até o fim do período**. Se uma cobrança falhar, o condomínio mantém 5 dias de carência. Ao terminar, a operação é bloqueada e só a administração pode entrar em `/suscripcion` para pagar; os dados são preservados e reativados ao confirmar o pagamento. Cancelar interrompe a próxima renovação e mantém o acesso até o fim do período já pago, sem reembolsos automáticos.
 
-Se o Mercado Pago não estiver disponível ou falhar, o e-mail de vendas (`admin@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+Se o Mercado Pago não estiver disponível ou falhar, o e-mail de vendas (`admin@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`. A página pública de acompanhamento sem sessão mostra apenas o estado, a vigência e a referência manual; organização, condomínio, conta e preço aparecem ao entrar como administração. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Suporte e perfil
 

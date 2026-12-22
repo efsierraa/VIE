@@ -36,7 +36,7 @@ guía técnica y operativa de esa suscripción.
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
 | `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago. |
 | `/suscripcion` | Gestión del admin: estado, pagos, cancelar, reintentar y solicitar pago manual. |
-| `/suscripcion/estado/<token>` | Seguimiento público del checkout; el token no es una credencial de acceso. |
+| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado, vigencia y referencia manual. El token no es una credencial de acceso. |
 | `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
 | `/api/suscripcion/estado/<token>` | Estado mínimo sin datos personales para el sondeo de la página pública. |
@@ -66,7 +66,6 @@ guía técnica y operativa de esa suscripción.
 |---|---|---|
 | `VIE_MERCADOPAGO_ACCESS_TOKEN` | Access Token de la aplicación. Pruebas: `TEST-...`; producción: `APP_USR-...`. | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET` | Firma secreta que genera Mercado Pago al guardar Webhooks. | vacío |
-| `VIE_MERCADOPAGO_PUBLIC_KEY` | Public Key de la aplicación; el checkout por redirect no la usa. | vacío |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial de la fila de configuración. | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto. | `10000` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales. | `5` |

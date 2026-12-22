@@ -94,7 +94,7 @@ Community administration opens **`/suscripcion`** from the menu or the **Subscri
 
 Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is preserved and reactivated when payment is confirmed. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
 
-If Mercado Pago is unavailable or fails, the sales email (`admin@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+If Mercado Pago is unavailable or fails, the sales email (`admin@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Support and profile
 
