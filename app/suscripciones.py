@@ -587,8 +587,8 @@ def registrar_pago_aprobado(
         return False
     monto_cop = _monto_int(monto)
     precio_esperado = int(suscripcion.precio_cop)
-    moneda_recibida = str(moneda or "").upper()
-    moneda_esperada = (suscripcion.moneda or "COP").upper()
+    moneda_recibida = str(moneda or "").strip().upper()
+    moneda_esperada = (suscripcion.moneda or "COP").strip().upper()
     monto_invalido = monto_cop is None or monto_cop != precio_esperado
     moneda_invalida = (
         not moneda_recibida or moneda_recibida != moneda_esperada

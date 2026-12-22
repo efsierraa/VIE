@@ -4636,6 +4636,7 @@ async def crear_admin(
         )
     except Exception:
         db.rollback()
+        log.exception("plataforma_admin_creacion_error conjunto=%s", conjunto_id)
         raise
     db.refresh(user)
     resultado = await invitaciones.enviar_invitacion(
