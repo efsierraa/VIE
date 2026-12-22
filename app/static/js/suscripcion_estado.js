@@ -126,13 +126,15 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         setTimeout(() => {
           if (!navegando) return;
           navegando = false;
+          if (recargando) return;
           if (recargarPendiente) {
-            recargarPendiente = false;
-            location.reload();
+            if (!document.hidden) {
+              recargarPendiente = false;
+              location.reload();
+            }
             return;
           }
           detenido = false;
-          recargando = false;
           if (programado === null) programar(0);
         }, 5000);
       });

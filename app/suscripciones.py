@@ -604,6 +604,7 @@ def registrar_pago_aprobado(
                 suscripcion.id,
                 referencia,
             )
+            db.commit()
             return False
         suscripcion.ultimo_error = marca
         solicitar_pago_manual(
@@ -675,6 +676,16 @@ def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str)
     suscripcion.cancelada_en = suscripcion.cancelada_en or ahora
     if suscripcion.periodo_fin is not None and suscripcion.periodo_fin > ahora:
         suscripcion.periodo_fin = ahora
+    if suscripcion.preapproval_id:
+        try:
+            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
+            suscripcion.preapproval_id = None
+        except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
+            log.warning(
+                "suscripcion_revertir_cancelar_fallo suscripcion=%s tipo=%s",
+                suscripcion.id,
+                type(exc).__name__,
+            )
     db.commit()
     log.warning(
         "suscripcion_pago_revertido suscripcion=%s motivo=%s",
@@ -967,27 +978,28 @@ def iniciar_pago_mercadopago(
     url = mercadopago.url_inicio_checkout(respuesta)
     if not preapproval_id or not url:
         raise mercadopago.MercadoPagoError("Mercado Pago no devolvió la URL de pago")
-    error_anterior = None
+    suscripcion.preapproval_id = preapproval_id
+    suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
+    suscripcion.ultimo_error = None
+    suscripcion.cancelar_al_final = False
+    suscripcion.cancelada_en = None
+    if suscripcion.periodo_fin is None:
+        suscripcion.estado = ESTADO_PENDIENTE
+    db.commit()
     if anterior and anterior != preapproval_id:
-        # Se cancela después de crear el nuevo para no dejar un cobro muerto si falla.
         try:
             mercadopago.cancelar_preapproval(anterior)
         except mercadopago.MercadoPagoError as exc:
-            error_anterior = f"preapproval_anterior_activo:{anterior}"[:200]
+            suscripcion.ultimo_error = (
+                f"preapproval_anterior_activo:{anterior}"[:200]
+            )
+            db.commit()
             log.warning(
                 "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
                 suscripcion.id,
                 type(exc).__name__,
                 exc.status,
             )
-    suscripcion.preapproval_id = preapproval_id
-    suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-    suscripcion.ultimo_error = error_anterior
-    suscripcion.cancelar_al_final = False
-    suscripcion.cancelada_en = None
-    if suscripcion.periodo_fin is None:
-        suscripcion.estado = ESTADO_PENDIENTE
-    db.commit()
     log.info(
         "suscripcion_checkout_creado suscripcion=%s preapproval=%s",
         suscripcion.id,
@@ -1179,10 +1191,10 @@ def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
     """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
+    db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()
     limite_cfg = (
         int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
     )
-    db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()
     actuales = contar_usuarios_conjunto(db, conjunto_id)
     if actuales + max(1, int(adicionales)) > limite_cfg:
         raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)

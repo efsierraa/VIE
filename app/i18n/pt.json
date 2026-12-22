@@ -200,6 +200,7 @@
   "suscripcion.error.clave_larga": "A senha não pode ultrapassar 72 bytes.",
   "suscripcion.error.datos_duplicados": "Não foi possível criar a conta porque o código ou nome já está em uso.",
   "suscripcion.error.limite_usuarios": "O condomínio atingiu o limite de {limite} contas.",
+  "suscripcion.error.accion_invalida": "A ação de pagamento selecionada não é válida.",
   "suscripcion.error.referencia_requerida": "Informe uma referência de pagamento ou uma solicitação manual para registrar o pagamento.",
   "suscripcion.error.manual_fallo": "Não foi possível registrar a solicitação manual. Tente novamente ou escreva para o e-mail de vendas.",
   "suscripcion.error.pago_automatico_activo": "Você já tem um pagamento automático ativo.",

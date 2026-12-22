@@ -9,10 +9,10 @@
   <section class="card suscripcion-plan" aria-labelledby="plan-titulo">
     <p class="landing-eyebrow">{{ t('suscribirse.plan_eyebrow') }}</p>
     <h2 id="plan-titulo">{{ t('suscribirse.plan_titulo') }}</h2>
-    <p class="suscripcion-precio"><strong>{{ formatear_cop(config.precio_cop) }}</strong><span>{{ t('suscribirse.plan_mes') }}</span></p>
+    <p class="suscripcion-precio"><strong>{{ formatear_cop(config.precio_cop, idioma) }}</strong><span>{{ t('suscribirse.plan_mes') }}</span></p>
     <p class="hint">{{ t('suscribirse.plan_por_conjunto') }}</p>
     <ul class="suscripcion-lista">
-      <li>{{ t('suscribirse.plan_punto_1', limite=formatear_entero(config.limite_usuarios)) }}</li>
+      <li>{{ t('suscribirse.plan_punto_1', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
       <li>{{ t('suscribirse.plan_punto_2') }}</li>
       <li>{{ t('suscribirse.plan_punto_3') }}</li>
       <li>{{ t('suscribirse.plan_punto_4') }}</li>

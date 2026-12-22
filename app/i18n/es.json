@@ -200,6 +200,7 @@
   "suscripcion.error.clave_larga": "La clave no puede superar 72 bytes.",
   "suscripcion.error.datos_duplicados": "No se pudo crear la cuenta porque el código o nombre ya está en uso.",
   "suscripcion.error.limite_usuarios": "El conjunto alcanzó el límite de {limite} cuentas.",
+  "suscripcion.error.accion_invalida": "La acción de pago seleccionada no es válida.",
   "suscripcion.error.referencia_requerida": "Indica una referencia de pago o una solicitud manual para registrar el pago.",
   "suscripcion.error.manual_fallo": "No se pudo registrar la solicitud manual. Intenta de nuevo o escribe al correo de ventas.",
   "suscripcion.error.pago_automatico_activo": "Ya tienes un pago automático activo.",

@@ -1354,6 +1354,15 @@ def suscribirse_post(
         "username": username.strip(),
         "email": email,
     }
+    accion_normalizada = (accion or "").strip().lower()
+    if accion_normalizada not in ("mercadopago", "manual"):
+        return _render_suscribirse(
+            request,
+            db,
+            formulario,
+            i18n.t("suscripcion.error.accion_invalida"),
+            status_code=400,
+        )
     try:
         suscripcion = suscripciones.crear_suscripcion_pendiente(
             db,
@@ -1380,7 +1389,7 @@ def suscribirse_post(
         db.rollback()
         log.exception("suscripcion_post_error")
         raise
-    if (accion or "").strip().lower() == "manual":
+    if accion_normalizada == "manual":
         try:
             suscripciones.solicitar_pago_manual(db, suscripcion)
         except Exception:
@@ -1512,7 +1521,7 @@ def _render_estado_suscripcion(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
             "email_ventas": resumen["email_ventas"],
-            "referencia_manual": f"VIE-{suscripcion.checkout_token[:12].upper()}",
+            "referencia_manual": f"VIE-{suscripcion.id}",
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
             "mostrar_manual": resumen["estado"]
@@ -1671,11 +1680,7 @@ def suscripcion_page(
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "enlace_manual": enlace_manual,
             "email_ventas": resumen["email_ventas"],
-            "referencia_manual": (
-                f"VIE-{suscripcion.checkout_token[:12].upper()}"
-                if suscripcion is not None
-                else ""
-            ),
+            "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
         },
     )
 

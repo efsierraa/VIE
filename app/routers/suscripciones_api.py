@@ -105,6 +105,8 @@ async def webhook_mercado_pago(request: Request):
         raise _http_error(400, "suscripcion.error.webhook_invalido")
     data_id = data_id_query or data_id_body
 
+    verificar_limite(request, "webhook-mercadopago", 600, 600)
+    registrar_intento(request, "webhook-mercadopago")
     # Se firma y se sincroniza exactamente el mismo data.id.
     firma_ok = mercadopago.validar_firma_webhook(
         request.headers.get("x-signature"),
@@ -118,9 +120,6 @@ async def webhook_mercado_pago(request: Request):
     if not tipo or not data_id:
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise _http_error(400, "suscripcion.error.webhook_invalido")
-    clave_webhook = f"webhook-mercadopago:{data_id}"
-    verificar_limite(request, clave_webhook, 600, 600)
-    registrar_intento(request, clave_webhook)
 
     resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:

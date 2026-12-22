@@ -3782,7 +3782,6 @@ button.foto-paquete-ampliar:hover { background: none; }
   margin: 0;
   overflow: hidden;
   aspect-ratio: 3 / 2;
-  container-type: size;
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 18px;
   background: #071b0d;
@@ -4114,6 +4113,9 @@ button.foto-paquete-ampliar:hover { background: none; }
     from { transform: translateY(-5px); }
     to { transform: translateY(5px); }
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-laser { opacity: 0.35; box-shadow: none; }
 }
 @media (max-width: 900px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); }
