@@ -79,7 +79,12 @@
     const panel = document.getElementById("suscripciones-config");
     if (!panel) return;
     const locale = typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : undefined;
-    const entero = valor => Number(valor).toLocaleString(locale, { maximumFractionDigits: 0 });
+    const entero = valor => {
+      const numero = Number(valor);
+      return Number.isFinite(numero)
+        ? numero.toLocaleString(locale, { maximumFractionDigits: 0 })
+        : null;
+    };
     const cambiarTexto = (clave, texto) => {
       const chip = panel.querySelector(`[data-resumen="${clave}"]`);
       if (chip) chip.textContent = texto;
@@ -90,9 +95,12 @@
       chip.classList.toggle("estado-activo", activo);
       chip.classList.toggle("pendiente", !activo);
     };
-    cambiarTexto("precio", `${entero(config.precio_cop)} COP`);
-    cambiarTexto("limite", traducir("plataforma.suscripciones_chip_limite", { limite: entero(config.limite_usuarios) }));
-    cambiarTexto("max", traducir("plataforma.suscripciones_chip_max_conjuntos", { maximo: entero(config.max_conjuntos_organizacion) }));
+    const precio = entero(config.precio_cop);
+    if (precio !== null) cambiarTexto("precio", `${precio} COP`);
+    const limite = entero(config.limite_usuarios);
+    if (limite !== null) cambiarTexto("limite", traducir("plataforma.suscripciones_chip_limite", { limite }));
+    const maximo = entero(config.max_conjuntos_organizacion);
+    if (maximo !== null) cambiarTexto("max", traducir("plataforma.suscripciones_chip_max_conjuntos", { maximo }));
     cambiarTexto("pagos", traducir(config.pagos_habilitados ? "plataforma.suscripciones_chip_pagos_on" : "plataforma.suscripciones_chip_pagos_off"));
     cambiarEstado("pagos", Boolean(config.pagos_habilitados));
     cambiarTexto("prueba", traducir(config.prueba_habilitada ? "plataforma.suscripciones_chip_prueba_on" : "plataforma.suscripciones_chip_prueba_off"));

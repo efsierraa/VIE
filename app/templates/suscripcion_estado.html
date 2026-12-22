@@ -7,7 +7,7 @@
 {% set pagos_habilitados = pagos_habilitados|default(true, true) %}
 {% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
 {% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
-{% set correo_soporte = (resumen.email_soporte if resumen is defined and resumen.email_soporte else email_soporte|default('soporte@vie-app.co', true)) %}
+{% set correo_soporte = (resumen.email_soporte if resumen is defined and resumen.email_soporte else email_soporte|default(EMAIL_SOPORTE_DEFECTO, true)) %}
 {% if no_encontrada %}
 <section class="card narrow center">
   {% if borrada|default(false) %}

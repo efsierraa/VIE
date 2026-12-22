@@ -17,7 +17,7 @@
 {% set prueba_por_vencer = resumen.prueba_por_vencer|default(false) %}
 {% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
 {% set prueba_dias = resumen.prueba_dias|default(config.prueba_dias|default(30)) %}
-{% set correo_soporte = resumen.email_soporte|default(config.email_soporte|default('soporte@vie-app.co', true), true) %}
+{% set correo_soporte = resumen.email_soporte|default(config.email_soporte|default(EMAIL_SOPORTE_DEFECTO, true), true) %}
 
 {% if resumen.exenta %}
 <section class="card" id="suscripcion-exenta">
