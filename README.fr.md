@@ -401,7 +401,9 @@ page utilisateur est dans la wiki : [Assistant d’assistance](docs/wiki/asisten
 
 Depuis #282, l’administration de chaque copropriété peut enregistrer sa propre clé API
 dans `/admin/asistente`, accessible depuis la carte **Assistant de soutien** de `/admin`
-et le menu d’administration. Avec une clé propre lisible, les questions de la copropriété
+et le menu d’administration. Le champ de la clé comporte un œil dans le champ, à droite,
+pour afficher ou masquer la saisie sur mobile et ordinateur. Avec une clé propre lisible,
+les questions de la copropriété
 utilisent cette clé, son budget mensuel en jetons et USD, les prix par modèle avec repli
 sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son centre
 de coûts affiche uniquement l’utilisation de cette copropriété (résumé, série,

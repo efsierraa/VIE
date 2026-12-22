@@ -453,7 +453,9 @@ endpoints y el ejemplo de `curl` están en
 
 Desde #282 la administración de cada conjunto puede guardar su propia clave API en
 `/admin/asistente`, con entrada desde la tarjeta **Asistente de soporte** de `/admin` y el
-menú de administración. Con clave propia legible, las preguntas del conjunto usan esa
+menú de administración. El campo de la clave tiene un ojo dentro del campo, a la derecha,
+para mostrar u ocultar lo que se escribe en móvil y escritorio. Con clave propia legible,
+las preguntas del conjunto usan esa
 clave, su presupuesto mensual en tokens y USD, precios por modelo con herencia de los
 globales, allowance dinámica, delays/umbral y presupuesto duro; su centro de costos muestra
 solo el uso de ese conjunto (resumen, serie, usuarios, eventos, exportación JSON/CSV y token
