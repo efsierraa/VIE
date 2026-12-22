@@ -62,7 +62,7 @@
   <p>{{ t('suscripcion.estado_pagina.cancelada_texto') }}</p>
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
+  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada', 'cancelada_al_final') %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode }}" data-suscripcion-form>
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>

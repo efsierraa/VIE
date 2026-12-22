@@ -945,7 +945,9 @@ def iniciar_pago_mercadopago(
                 return url_existente
     if suscripcion.preapproval_id and suscripcion.estado == ESTADO_ACTIVA:
         vigente = estado_efectivo(suscripcion)
-        if vigente in ESTADOS_CON_ACCESO_PAGADO or vigente in ESTADOS_CON_COBRO_AUTOMATICO:
+        if vigente in ESTADOS_CON_COBRO_AUTOMATICO or (
+            vigente in ESTADOS_CON_ACCESO_PAGADO and not suscripcion.cancelar_al_final
+        ):
             # No crear un segundo cobro automático sobre uno vigente o en gracia.
             raise SuscripcionInvalida("suscripcion.error.pago_automatico_activo")
     respuesta = mercadopago.crear_preapproval(
@@ -1063,6 +1065,8 @@ def activar_manual(
     ref = (referencia or "").strip()[:500] or None
     if ref is None and solicitud_id is None:
         raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
+    if ref is None and solicitud_id is not None:
+        ref = f"solicitud:{int(solicitud_id)}"
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
         digest = hashlib.sha256(
@@ -1161,8 +1165,9 @@ def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
     """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
-    config = config_lectura(db)
-    limite_cfg = limite if limite is not None else int(config.limite_usuarios)
+    limite_cfg = (
+        int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
+    )
     db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()
     actuales = contar_usuarios_conjunto(db, conjunto_id)
     if actuales + max(1, int(adicionales)) > limite_cfg:

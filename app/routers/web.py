@@ -1205,7 +1205,7 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
 # --- Suscripciones públicas -------------------------------------------------
 
 AVISOS_SUSCRIPCION = {
-    "cancelada": "suscripcion.aviso.cancelada",
+    "cancelada": "suscripcion.aviso.renovacion_cancelada",
     "exenta": "suscripcion.aviso.exenta",
     "pago_activo": "suscripcion.aviso.pago_activo",
 }
@@ -1517,7 +1517,7 @@ def _render_estado_suscripcion(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
             "email_ventas": resumen["email_ventas"],
-            "referencia_manual": f"VIE-{suscripcion.id}",
+            "referencia_manual": f"VIE-{suscripcion.checkout_token[:12].upper()}",
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
             "mostrar_manual": resumen["estado"]
@@ -1574,7 +1574,7 @@ def suscribirse_reintentar(
         raise HTTPException(404, "suscripcion.error.token_invalido")
     estado = suscripciones.estado_efectivo(suscripcion)
     destino_estado = _url_estado_suscripcion(suscripcion)
-    if estado in suscripciones.ESTADOS_CON_ACCESO_PAGADO:
+    if estado == "activa":
         return RedirectResponse(destino_estado, status_code=303)
     try:
         return _iniciar_pago_suscripcion(db, suscripcion, request)
@@ -1673,7 +1673,11 @@ def suscripcion_page(
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "enlace_manual": enlace_manual,
             "email_ventas": resumen["email_ventas"],
-            "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
+            "referencia_manual": (
+                f"VIE-{suscripcion.checkout_token[:12].upper()}"
+                if suscripcion is not None
+                else ""
+            ),
         },
     )
 

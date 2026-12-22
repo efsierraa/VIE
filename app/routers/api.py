@@ -1743,6 +1743,7 @@ def editar_cuenta(
 
 @router.post("/users/csv")
 async def import_users_csv(
+    request: Request,
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
@@ -1765,7 +1766,11 @@ async def import_users_csv(
     if encabezado not in validos:
         raise HTTPException(
             400,
-            i18n.t("error.api.csv_encabezado_invalido", fila=",".join(esperado)),
+            i18n.tr(
+                request,
+                "error.api.csv_encabezado_invalido",
+                fila=",".join(esperado),
+            ),
         )
     con_celular = len(encabezado) >= 8
     con_email = len(encabezado) == 9
@@ -1777,10 +1782,14 @@ async def import_users_csv(
     if disponibles <= 0:
         raise HTTPException(
             400,
-            i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas),
+            i18n.tr(
+                request,
+                "suscripcion.error.limite_usuarios",
+                limite=limite_cuentas,
+            ),
         )
 
-    creados, errores = 0, []
+    creados, errores, omitidas = 0, [], 0
     for num, fila in enumerate(filas[1:], start=2):
         if not any(c.strip() for c in fila):
             continue
@@ -1799,7 +1808,16 @@ async def import_users_csv(
                 raise
             errores.append(
                 f"línea {num}: "
-                + i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas)
+                + i18n.tr(
+                    request,
+                    "suscripcion.error.limite_usuarios",
+                    limite=limite_cuentas,
+                )
+            )
+            omitidas = sum(
+                1
+                for fila_restante in filas[num:]
+                if any(c.strip() for c in fila_restante)
             )
             break
         try:
@@ -1833,7 +1851,10 @@ async def import_users_csv(
                 )
             errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username, admin)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
-    return {"ok": True, "creados": creados, "errores": errores}
+    resultado = {"ok": True, "creados": creados, "errores": errores}
+    if omitidas:
+        resultado["omitidas"] = omitidas
+    return resultado
 
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
@@ -4613,6 +4634,9 @@ async def crear_admin(
         raise HTTPException(
             400, i18n.t("error.api.username_duplicado", username=username)
         )
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(user)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)

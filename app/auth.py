@@ -205,6 +205,11 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
 
 
 def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> bool:
+    """Indica si el conjunto del usuario debe quedar bloqueado por impago.
+
+    Requiere un `User` cargado por `current_user_or_none` (con conjunto y
+    suscripción precargados) o un acceso equivalente ya resuelto en sesión.
+    """
     if permitir_vencida or user.role == ROLE_SUPERADMIN:
         return False
     conjunto = getattr(user, "conjunto", None)

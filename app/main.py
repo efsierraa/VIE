@@ -2653,7 +2653,7 @@ def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
     El superadmin queda exento en `_suscripcion_bloqueada`; este `else` cubre
     a los demás roles operativos del conjunto.
     """
-    if exc.user.role == ROLE_ADMIN:
+    if exc.user.role in (ROLE_ADMIN, ROLE_SUPERADMIN):
         return RedirectResponse("/suscripcion", status_code=303)
     return web.templates.TemplateResponse(
         request,

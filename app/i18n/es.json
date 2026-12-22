@@ -143,7 +143,7 @@
   "suscripcion.col_referencia": "Referencia",
   "suscripcion.proveedor.mercadopago": "Mercado Pago",
   "suscripcion.proveedor.manual": "Manual",
-  "suscripcion.aviso.cancelada": "La renovación automática quedó cancelada.",
+  "suscripcion.aviso.renovacion_cancelada": "La renovación automática quedó cancelada.",
   "suscripcion.aviso.exenta": "Este conjunto no requiere pago.",
   "suscripcion.aviso.pago_activo": "El pago automático ya está activo.",
   "suscripcion.estado_pagina.titulo_pagina": "Estado de la suscripción — VIE",

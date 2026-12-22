@@ -143,7 +143,7 @@
   "suscripcion.col_referencia": "Reference",
   "suscripcion.proveedor.mercadopago": "Mercado Pago",
   "suscripcion.proveedor.manual": "Manual",
-  "suscripcion.aviso.cancelada": "Automatic renewal has been canceled.",
+  "suscripcion.aviso.renovacion_cancelada": "Automatic renewal has been canceled.",
   "suscripcion.aviso.exenta": "This community does not require payment.",
   "suscripcion.aviso.pago_activo": "Automatic payment is already active.",
   "suscripcion.estado_pagina.titulo_pagina": "Subscription status — VIE",

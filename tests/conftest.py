@@ -61,7 +61,7 @@ for _variable in (
     "VIE_SUSCRIPCION_DIAS_GRACIA",
     "VIE_VENTAS_EMAIL",
 ):
-    os.environ.pop(_variable, None)
+    os.environ[_variable] = ""
 # La suite usa la wiki versionada y permite remotos locales solo en pruebas.
 os.environ["VIE_WIKI_DIR"] = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "wiki"

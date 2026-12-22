@@ -86,12 +86,16 @@
         );
         if (diasGracia === null) return;
         const campoEmail = formSuscripciones.elements.email_ventas;
-        if (!campoEmail || !campoEmail.value.trim()) {
+        const email = campoEmail ? campoEmail.value.trim() : "";
+        if (
+          !campoEmail ||
+          !email ||
+          !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+        ) {
           if (campoEmail && typeof campoEmail.focus === "function") campoEmail.focus();
           avisar(traducir("suscripcion.error.email_invalido"));
           return;
         }
-        const email = campoEmail.value.trim();
         const respuesta = await pedirSeguro(
           "/api/plataforma/suscripciones/config",
           "PATCH",
