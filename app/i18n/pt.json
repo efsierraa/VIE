@@ -2539,6 +2539,7 @@
   "disputas.foto_retencion": "Salva ao receber. É apagada automaticamente 30 dias após a entrega.",
   "disputas.sin_foto_paquete": "Sem foto do pacote.",
   "disputas.ver_foto": "Ver foto",
+  "disputas.ampliar_foto_alt": "Ampliar foto do pacote {referencia}",
   "disputas.entregado_el": "Entregue em {fecha}",
   "disputas.abrir_caso": "Abrir caso",
   "disputas.abrir_caso_aria": "Abrir caso do pacote {referencia}",

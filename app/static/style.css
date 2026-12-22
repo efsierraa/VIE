@@ -1487,7 +1487,8 @@ a.github:hover { background: #000; }
   .dialogo-camara .row { flex-direction: column; align-items: stretch; }
   .dialogo-camara .row button,
   .dialogo-camara #config-camara-permitir { width: 100%; }
-  button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton),
+  /* Las miniaturas con tamaño fijo de 72 px ya superan el objetivo de 44 px. */
+  button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton):not(.foto-paquete-ampliar),
   .button { min-height: 44px; }
   td button.small,
   td a.small {
@@ -3477,7 +3478,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
 .cotejo-resultado svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; margin-top: 1px; }
 .evidencia-acciones { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; margin-top: 0.5rem; align-items: center; }
 .evidencia-acciones .small { min-height: 44px; }
-.foto-paquete { display: flex; gap: 0.7rem; align-items: center; }
+.foto-paquete { display: flex; gap: 0.7rem; align-items: center; min-width: 0; }
 .foto-paquete-miniatura {
   flex: none;
   width: 4.5rem;
@@ -3488,6 +3489,27 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   display: grid;
   place-items: center;
   color: var(--gris-texto);
+}
+.foto-paquete-ampliar {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  line-height: 0;
+}
+/* Vence al hover global de button; la foto y su borde cubren todo el botón. */
+button.foto-paquete-ampliar:hover { background: none; }
+.foto-paquete-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
 }
 .foto-paquete-miniatura svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .foto-paquete-texto { min-width: 0; }

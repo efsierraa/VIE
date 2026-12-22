@@ -77,7 +77,9 @@ confirmation action.
 Evidence visible on the card summarizes the delivery method (QR, code, or search) and
 whether it clears the guard, the claimant's document and its latest check if any, the
 package photo, and the document photo when available. Images are not loaded in the list;
-they open in the viewer from the detail.
+opening the detail shows the real package photo thumbnail, and both the thumbnail and the
+**View photo** link open the viewer. If the photo is missing, expired, or fails to load,
+the card shows the package icon with the empty or deleted state instead of a broken image.
 
 ## Case detail
 
@@ -90,8 +92,10 @@ demand and shows, in this order:
    number, phone, description, delivery date, and who delivered it.
 3. **Delivery evidence:** delivery method and whether it clears the guard; claimant's
    document with its method, latest check, check result, and actions to view the document
-   photo or check it again when the signature allows it; package photo with the 30-day
-   post-delivery retention notice.
+   photo or check it again when the signature allows it; package photo with its visible
+   thumbnail, the 30-day post-delivery retention notice, and the **View photo** link. The
+   thumbnail and the link open the image viewer; the thumbnail is a keyboard-focusable
+   button.
 4. **Change history:** the package's edit records, newest first. Every edit and dispute
    confirmation is recorded in edit control.
 
@@ -148,4 +152,6 @@ targets.
 
 Focused dispute center tests are in `tests/test_disputas_admin_281.py` (routes, API, role
 and building permissions, filters, states, rendering, JS syntax). Headless Chrome captures
-and measurements are in [`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md).
+and measurements are in [`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md);
+those for the photo thumbnail on mobile, desktop, and forced load failure are in
+[`docs/qa/disputas-preview-287/`](../qa/disputas-preview-287/README.md).

@@ -2539,6 +2539,7 @@
   "disputas.foto_retencion": "Saved when received. It is deleted automatically 30 days after delivery.",
   "disputas.sin_foto_paquete": "No package photo.",
   "disputas.ver_foto": "View photo",
+  "disputas.ampliar_foto_alt": "Enlarge photo of package {referencia}",
   "disputas.entregado_el": "Delivered {fecha}",
   "disputas.abrir_caso": "Open case",
   "disputas.abrir_caso_aria": "Open case for package {referencia}",

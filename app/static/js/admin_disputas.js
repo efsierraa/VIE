@@ -392,35 +392,77 @@
     return bloque;
   }
 
-  function bloqueFoto(caso) {
-    const bloque = crear("div", "evidencia-bloque");
-    const fila = crear("div", "foto-paquete");
+  function miniaturaVaciaPaquete() {
     const miniatura = crear("span", "foto-paquete-miniatura");
     miniatura.setAttribute("aria-hidden", "true");
     miniatura.appendChild(icono("paquete"));
+    return miniatura;
+  }
+
+  function textoFotoVacia(caso) {
+    return texto(caso.foto_expirada ? "paquetes.imagen_borrada" : "disputas.sin_foto_paquete");
+  }
+
+  function mostrarFotoVacia(caso, fila, cuerpoFoto, piezas) {
+    const boton = piezas && piezas.boton ? piezas.boton : null;
+    const acciones = piezas && piezas.acciones ? piezas.acciones : null;
+    const retencion = piezas && piezas.retencion ? piezas.retencion : null;
+    const teniaFoco = Boolean(boton && document.activeElement === boton);
+    if (boton) boton.remove();
+    if (acciones) acciones.remove();
+    const hint = retencion || crear("p", "hint");
+    hint.textContent = textoFotoVacia(caso);
+    if (!retencion) cuerpoFoto.appendChild(hint);
+    fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
+    if (teniaFoco) {
+      cuerpoFoto.tabIndex = -1;
+      cuerpoFoto.focus({preventScroll: true});
+    }
+  }
+
+  function bloqueFoto(caso) {
+    const bloque = crear("div", "evidencia-bloque");
+    const fila = crear("div", "foto-paquete");
     const cuerpoFoto = crear("div", "foto-paquete-texto");
     cuerpoFoto.appendChild(crear("strong", "", texto("disputas.foto_paquete")));
-    if (caso.foto_disponible) {
-      cuerpoFoto.appendChild(crear("p", "hint", texto("disputas.foto_retencion")));
+    const urlFoto = caso.foto_disponible ? urlConUuid(URLS.foto, caso.uuid) : "";
+    if (urlFoto) {
+      const referencia = referenciaDe(caso);
+      const alt = texto("paquetes.foto_paquete_alt", {referencia});
+      const boton = crear("button", "foto-paquete-ampliar");
+      boton.type = "button";
+      boton.dataset.ampliarImagen = "";
+      boton.dataset.imagenAlt = alt;
+      boton.setAttribute(
+        "aria-label",
+        texto("disputas.ampliar_foto_alt", {referencia})
+      );
+      const imagen = crear("img", "foto-paquete-img");
+      imagen.alt = alt;
+      boton.appendChild(imagen);
+      const retencion = crear("p", "hint", texto("disputas.foto_retencion"));
       const acciones = crear("div", "evidencia-acciones");
       const enlace = crear("a", "small", texto("disputas.ver_foto"));
-      enlace.href = urlConUuid(URLS.foto, caso.uuid);
+      enlace.href = urlFoto;
       enlace.dataset.ampliarImagen = "";
-      enlace.dataset.imagenAlt = texto("paquetes.foto_paquete_alt", {
-        referencia: referenciaDe(caso),
-      });
+      enlace.dataset.imagenAlt = alt;
       acciones.appendChild(enlace);
-      cuerpoFoto.appendChild(acciones);
-    } else {
-      cuerpoFoto.appendChild(
-        crear(
-          "p",
-          "hint",
-          texto(caso.foto_expirada ? "paquetes.imagen_borrada" : "disputas.sin_foto_paquete")
-        )
+      imagen.addEventListener(
+        "error",
+        () => {
+          // Si el detalle ya se reemplazó, no toques DOM desconectado.
+          if (!fila.isConnected) return;
+          mostrarFotoVacia(caso, fila, cuerpoFoto, {boton, acciones, retencion});
+        },
+        {once: true}
       );
+      imagen.src = urlFoto;
+      anadir(fila, boton, cuerpoFoto);
+      anadir(cuerpoFoto, retencion, acciones);
+    } else {
+      anadir(fila, cuerpoFoto);
+      mostrarFotoVacia(caso, fila, cuerpoFoto);
     }
-    anadir(fila, miniatura, cuerpoFoto);
     bloque.appendChild(fila);
     return bloque;
   }

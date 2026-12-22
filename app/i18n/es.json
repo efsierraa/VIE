@@ -2539,6 +2539,7 @@
   "disputas.foto_retencion": "Guardada al recibir. Se borra sola 30 días después de la entrega.",
   "disputas.sin_foto_paquete": "Sin foto del paquete.",
   "disputas.ver_foto": "Ver foto",
+  "disputas.ampliar_foto_alt": "Ampliar foto del paquete {referencia}",
   "disputas.entregado_el": "Entregado el {fecha}",
   "disputas.abrir_caso": "Abrir caso",
   "disputas.abrir_caso_aria": "Abrir caso del paquete {referencia}",

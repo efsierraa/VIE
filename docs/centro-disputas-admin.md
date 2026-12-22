@@ -80,7 +80,10 @@ de resolución y sin acción de confirmación.
 La evidencia visible en la tarjeta resume el método de entrega (QR, código o búsqueda) y
 si exonera al celador, el documento de quien reclamó y su último cotejo si existe, la foto
 del paquete y la foto del documento cuando están disponibles. Las imágenes no se cargan en
-el listado; se abren en el visor desde el detalle.
+el listado; al abrir el detalle se muestra la miniatura real de la foto del paquete y tanto
+la miniatura como el enlace **Ver foto** abren el visor. Si la foto falta, expiró o falla la
+carga, la tarjeta muestra el icono de paquete con el estado vacío o de borrada en lugar de
+una imagen rota.
 
 ## Detalle del caso
 
@@ -94,7 +97,9 @@ se carga bajo demanda y muestra, en este orden:
 3. **Evidencia de entrega:** método de entrega y si exonera al celador; documento de quien
    reclamó con su método, última verificación, resultado del cotejo y acciones para ver la
    foto del documento o cotejarlo de nuevo cuando la firma lo permite; foto del paquete con
-   el aviso de retención de 30 días después de la entrega.
+   su miniatura visible, el aviso de retención de 30 días después de la entrega y el enlace
+   **Ver foto**. La miniatura y el enlace abren el visor de imágenes; la miniatura es un
+   botón enfocable con teclado.
 4. **Historial de cambios:** los registros de edición del paquete, del más reciente al más
    antiguo. Toda edición y confirmación de disputa queda en el control de ediciones.
 
@@ -151,4 +156,6 @@ sin scroll horizontal y los controles mantienen objetivos táctiles de al menos 
 Las pruebas focalizadas del centro de disputas están en
 `tests/test_disputas_admin_281.py` (rutas, API, permisos por rol y conjunto, filtros,
 estados, render, sintaxis JS). Las capturas y mediciones de Chrome headless están en
-[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md).
+[`docs/qa/disputas-admin-281/`](../qa/disputas-admin-281/README.md); las de la miniatura
+de la foto en móvil, escritorio y fallo forzado de carga están en
+[`docs/qa/disputas-preview-287/`](../qa/disputas-preview-287/README.md).
