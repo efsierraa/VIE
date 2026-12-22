@@ -108,7 +108,13 @@ que:
 
 - los checks requeridos y Code Scanning estén en verde;
 - no queden hallazgos abiertos de OpenCodeReview;
-- en un stack, el merge respete el orden de abajo hacia arriba.
+- en un stack, el merge respete el orden de abajo hacia arriba;
+- el merge entre por la cola de merge del ruleset `pr-requerido` (`merge_queue`), que
+  ejecuta `tests` y `pip-audit` con `merge_group` sobre el resultado integrado justo antes
+  de entrar a `main`. Un resultado de `pull_request`, aunque esté en verde, puede quedar
+  obsoleto si cambia el feed de vulnerabilidades o la base; no se usa como prueba final.
+  Si la cola no está disponible, re-ejecuta los checks requeridos sobre el SHA exacto que
+  se va a mergear y espera a que terminen antes de mergear.
 
 Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot sigue la
 misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
@@ -121,6 +127,10 @@ Cada PR mergeada se revisa contra
 hallazgos abiertos, se corrigen en una PR nueva o se descartan con la justificación
 técnica registrada en la alerta. Los comentarios `codeql[...]` en el código no
 silencian el análisis.
+
+No se añade `--ignore-vuln` a `pip-audit` sin un issue que registre la justificación
+técnica y la condición de retiro. La excepción vigente es `CVE-2026-137940` (Pillow
+13.0.0, sin versión corregida publicada) y su retiro se sigue en el issue #293.
 
 ## Secretos de base de datos y operaciones destructivas
 

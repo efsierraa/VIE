@@ -55,6 +55,24 @@ manejo de secretos y las operaciones destructivas son responsabilidad humana; lo
 archivos `.env` e `ignored/` no se versionan ni se comparten. La regla completa
 está en [AGENTS.md](AGENTS.md).
 
+## Dependencias y CI
+
+`pip-audit --desc -r requirements.txt` corre en cada push, cada PR y cada entrada de la
+cola de merge (`merge_group`) y es un check requerido junto con `tests`. La cola de merge
+del ruleset `pr-requerido` ejecuta ambos checks sobre el resultado integrado justo antes de
+entrar a `main`; un resultado anterior de la PR no se reutiliza. Así se evita que un aviso
+de seguridad publicado entre el check de la PR y el merge deje `main` en rojo, como pasó
+en el run 50938539998 (issue #292).
+
+Mientras Pillow 13.0.0 no tenga una versión corregida publicada para `CVE-2026-137940`
+(`GHSA-rr9w-vmjp-9cg9`; rango afectado `<= 13.0.0`), el CI pasa
+`--ignore-vuln CVE-2026-137940`. La justificación: VIE usa Pillow para generar códigos QR
+(`qrcode[pil]`), validar y recodificar fotos de paquetes y soporte; solo acepta JPEG, PNG y
+WebP en las rutas de fotos y no llama a `ImageMath`. El fallo requiere una imagen de modo
+`I` creada a partir de un TIFF manipulado y una operación `DIV_I` o `MOD_I` con divisor
+`-1`. El issue #293 registra la condición de retiro: actualizar Pillow, quitar la
+excepción y verificar que `pip-audit` pasa sin ella.
+
 ## Análisis estático
 
 Code Scanning (CodeQL) revisa `main`. Un hallazgo se corrige o se descarta con una

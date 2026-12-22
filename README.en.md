@@ -538,7 +538,9 @@ Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_se
 .venv\Scripts\python -m pytest
 ```
 
-Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
+Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. Merges enter the merge queue (`merge_group`): the queue re-runs both checks on the integrated result right before advancing `main`, so a green `pip-audit` on the PR that went stale because the vulnerability feed changed is not enough. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
+
+While Pillow 13.0.0 has no published patched release for `CVE-2026-137940`, `pip-audit` ignores that ID with a justified exception in `ci.yml`, documented in [`SECURITY.md`](SECURITY.md); issue #293 tracks its removal.
 
 The workflow enabling that auto-merge, [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml), uses `pull_request_target` because it needs the base repo's write token and does not execute PR code. Since December 2, 2026, GitHub blocks that event by default on public repositories; the repo allows it only for that file with an Actions policy (`Permitir pull_request_target en dependabot-auto-merge`) that does not live in Git. If it is missing, each run ends in `startup_failure`, with 0 jobs and no logs. To recreate it, and to see why `pull_request` and `workflow_run` were discarded, see [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
 
