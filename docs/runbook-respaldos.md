@@ -68,6 +68,18 @@ Tras una rotación, verifica login y un registro con PII antes de retirar
 `VIE_PII_KEY_PREVIA`; el procedimiento está en [`docs/pii.md`](pii.md) y el script es
 `scripts/rotar_clave_pii.py`.
 
+## Baja de una prueba gratuita frente a respaldos
+
+La purga diaria de pruebas vencidas borra datos y adjuntos locales de la base
+activa, pero no reescribe los respaldos existentes. Los backups de volumen o PITR
+de Railway y los `.sql.gz` externos pueden conservar copias de una prueba ya
+borrada hasta que expiren o se eliminen por el procedimiento de respaldos. Los
+issues y assets ya publicados en GitHub tampoco se borran automáticamente. No
+prometas a un usuario que esos restos desaparecieron: el alcance legal de
+respaldos y adjuntos publicados sigue pendiente de decisión del mantenedor. No
+restaures una copia con datos de una prueba purgada sin aprobación previa del
+mantenedor.
+
 ## Qué cubre
 
 - Caída lógica (borrado accidental, migración mala): respaldo lógico + backups de volumen

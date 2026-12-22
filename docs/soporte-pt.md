@@ -145,7 +145,10 @@ suíte `tests/test_soporte.py` faz isso com `ThreadingHTTPServer`.
 
 ## Retenção
 
-Os relatórios e seus anexos são conservados para acompanhamento. Hoje não há limpeza
-automática: se o relatório foi publicado, a issue e os assets continuam no GitHub mesmo
-que a cópia local seja apagada. O responsável deve definir um prazo e apagar ambos os
-lados.
+Os relatórios e seus anexos são conservados para acompanhamento. Para contas pagas
+não há limpeza automática hoje: se o relatório foi publicado, a issue e os assets
+continuam no GitHub mesmo que a cópia local seja apagada. A exceção é a baixa de um
+teste gratuito vencido: `purgar_pruebas_vencidas` apaga os relatórios e anexos locais
+do condomínio (incluindo os arquivos em `VIE_FEEDBACK_DIR`) junto com seus dados; as
+issues e assets já publicados no GitHub não são apagados automaticamente. O
+responsável deve definir um prazo e apagar ambos os lados.

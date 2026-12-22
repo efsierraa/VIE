@@ -23,7 +23,7 @@ Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, co
 | **Colis** | Réception avec photo, avis au résident, livraison sécurisée par QR, litiges, autoconfirmation et importation CSV des colis reçus pendant une panne. | [Colis](paquetes-fr) |
 | **Piscine** | Entrées et sorties d’adultes, d’enfants et d’invités, avec accompagnateur obligatoire. | [Piscine](piscina-fr) |
 | **Comptes et invitations** | Création de comptes, invitations de 72 heures, mots de passe, 2FA et permissions par rôle. | [Comptes](cuentas-fr) |
-| **Abonnements** | Achat, activation, renouvellement, grâce et paiement manuel du service hébergé ; le code reste MIT et auto-hébergeable. | [Administration](administracion-fr) |
+| **Abonnements** | Achat, essai gratuit de 30 jours, activation, renouvellement, grâce et paiement manuel du service hébergé ; le code reste MIT et auto-hébergeable. | [Administration](administracion-fr) |
 | **Assistance** | Signalements avec captures ou vidéo publiés comme issues GitHub. | [Assistance](soporte-fr) |
 | **Assistant de soutien** | Questions d’utilisation répondues seulement avec la wiki, avec voix, photos facultatives, références, limite journalière, clé du fournisseur configurable dans la plateforme et brouillon pour Assistance. | [Assistant de soutien](asistente-de-soporte-fr) |
 | **Pièces d’identité** | Types par pays : la Colombie par code ou photo; le Mexique, les États-Unis, le Canada et le Brésil avec numéro manuel et photo justificative (dont `PID` au Canada). | [Pièces d’identité](documentos-de-identidad-fr) |

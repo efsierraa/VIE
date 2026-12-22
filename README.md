@@ -60,22 +60,43 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 ## Suscripciones y landing
 
 El código de VIE es libre (MIT) y se puede copiar, forkear, adaptar y autoalojar gratis.
-La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual por conjunto:
-precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de gracia y
-pago con Mercado Pago Suscripciones en COP. El **plan Organización** permite a una
-organización con más de un conjunto comprar varios conjuntos desde `/suscribirse` o
-agregar conjuntos adicionales desde `/suscripcion`, hasta 10 por defecto (configurable
-en `/plataforma`). Si Mercado Pago falla o no está
-configurado, la compra se gestiona por correo a `soporte@vie-app.co`
-y superadministración la activa desde `/plataforma`. La superadministración también puede
-deshabilitar los pagos en línea desde `/plataforma → Suscripciones`; el pago manual sigue
-disponible. Los conjuntos vencidos conservan sus
-datos por 6 meses; los existentes sin suscripción registrada quedan exentos.
+La instancia oficial en `vie-app.co` se sostiene con una suscripción mensual **pagada** por
+conjunto: precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunto, 5 días de
+gracia tras vencer el periodo pagado y pago con Mercado Pago Suscripciones en COP. El
+**plan Organización** permite a una organización con más de un conjunto comprar varios
+conjuntos desde `/suscribirse` o agregar conjuntos adicionales desde `/suscripcion`, hasta
+10 por defecto (configurable en `/plataforma`). Si Mercado Pago falla o no está configurado,
+la compra se gestiona por correo a `soporte@vie-app.co` y superadministración la activa
+desde `/plataforma`. La superadministración también puede deshabilitar los pagos en línea
+desde `/plataforma → Suscripciones`; el pago manual sigue disponible. Los conjuntos pagados
+vencidos conservan sus datos por 6 meses; los existentes sin suscripción registrada quedan
+exentos.
+
+La **prueba gratuita de 30 días** está apagada por defecto (`VIE_PRUEBA_HABILITADA=0`) y se
+activa en `/plataforma → Suscripciones`. Con la prueba activa, el primer conjunto de un alta
+pública nueva cuyo correo canónico no haya usado una prueba se activa junto con su
+administración al crear la cuenta; los conjuntos adicionales del plan Organización quedan
+pendientes de pago e inactivos. Durante la prueba el conjunto admite hasta 25 cuentas
+totales y no permite exportar sus datos. Al llegar el día 30 el acceso se corta exactamente
+en `fin_en`, sin gracia, y el barrido diario borra los datos operativos, cuentas, solicitudes
+y reportes de soporte con adjuntos locales del alta si no hay pago aprobado ni activación
+manual antes de la purga; solo queda un registro de elegibilidad con hashes HMAC. Los
+conjuntos pagados, en gracia, exentos o legados no se tocan, y la retención de 6 meses de
+suscripciones pagadas vencidas o canceladas sigue siendo un camino separado. Durante la
+prueba se puede pagar con Mercado Pago o pedir pago manual; si se aprueba o activa antes de
+la purga, el mes pagado empieza al terminar la prueba cuando aún quedan días
+(`max(hoy, fin_en)`). Un pago rechazado no abre gracia durante la prueba y una solicitud
+manual pendiente no detiene la baja. Los avisos son solo en la app (`/suscripcion`,
+`/admin` y estado público): no hay correos automáticos de prueba ni verificación de correo
+en esta entrega. Un mismo correo canónico no puede iniciar dos pruebas, pero puede hacer un
+alta pagada. Los respaldos externos y los adjuntos ya publicados en issues de GitHub no se
+borran automáticamente; el alcance de esa excepción sigue pendiente de decisión del
+mantenedor.
 
 - `/` es la landing pública; `/login` sigue siendo el acceso actual y `/suscribirse` es la
   venta. `/suscripcion` es la gestión del administrador y `/condiciones` publica las
-  condiciones del servicio. El flujo técnico, las variables de Mercado Pago y la prueba con
-  túnel están en [docs/suscripciones.md](docs/suscripciones.md).
+  condiciones del servicio. El flujo técnico, las variables de Mercado Pago y de la prueba y
+  la prueba con túnel están en [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentación para usuarios
 
@@ -707,11 +728,16 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clave anterior solo durante una rotación de `VIE_PII_KEY`; se retira al terminar | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
-| `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar datos operativos de un conjunto con suscripción vencida o cancelada | `6` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar datos operativos de un conjunto con suscripción pagada vencida o cancelada (no aplica a la baja de prueba) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial del plan mensual por conjunto (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto | `10000` |
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización del plan Organización (2 a 1000) | `10` |
-| `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo | `5` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia tras vencer el periodo pagado | `5` |
+| `VIE_PRUEBA_HABILITADA` | `1` activa la prueba gratuita de 30 días para el primer conjunto de un alta pública nueva; también se edita en `/plataforma → Suscripciones` | `0` |
+| `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días | `30` |
+| `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales de un conjunto en prueba | `25` |
+| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app | `5` |
+| `VIE_PRUEBA_HMAC_KEY` | Clave HMAC dedicada para los hashes de elegibilidad de la prueba; si falta, el backend deriva o usa la clave de servidor (comportamiento final pendiente de confirmar con backend) | vacío |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Firma secreta de Webhooks para pruebas; valida `x-signature` | vacío |
