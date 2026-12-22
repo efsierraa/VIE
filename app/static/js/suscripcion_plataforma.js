@@ -145,9 +145,12 @@
     const panelSuscripciones =
       document.getElementById("suscripciones-config") || document;
     const botones = Array.from(
-      panelSuscripciones.querySelectorAll(
-        `button[data-solicitud-id="${String(solicitudId)}"]`
-      )
+      new Set([
+        boton,
+        ...panelSuscripciones.querySelectorAll(
+          `button[data-solicitud-id="${String(solicitudId)}"]`
+        )
+      ])
     );
     if (botones.some(elemento => elemento.disabled)) return;
     let referencia = null;
@@ -156,6 +159,10 @@
     } else {
       referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
       if (typeof referencia !== "string") return;
+      if (referencia.length > 500) {
+        avisar(traducir("js.suscripcion.referencia_larga"));
+        return;
+      }
       if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
     }
     botones.forEach(elemento => { elemento.disabled = true; });

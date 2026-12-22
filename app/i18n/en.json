@@ -263,6 +263,7 @@
   "plataforma.suscripciones_solicitudes_truncadas": "Showing the 100 most recent pending requests.",
   "js.suscripcion.config_guardada": "Subscription settings saved.",
   "js.suscripcion.referencia_prompt": "Payment reference (transfer, deposit, or note). You can leave it empty:",
+  "js.suscripcion.referencia_larga": "The reference cannot exceed 500 characters.",
   "js.suscripcion.confirmar_activar": "Record the payment and activate or extend this community for one month?",
   "js.suscripcion.confirmar_descartar": "Discard this manual payment request?",
   "acerca.parrafo_suscripcion": "The official instance at <code>vie-app.co</code> is sustained by a monthly subscription per community; the code and self-hosting remain free under the MIT license. <a href=\"/suscribirse\">See the plan</a>.",

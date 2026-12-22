@@ -15,8 +15,8 @@
 <section
   class="card suscripcion-estado{% if resumen.acceso %} suscripcion-estado-ok{% endif %}"
   data-suscripcion-estado
-  data-estado="{{ estado_actual }}"
-  data-estado-url="/api/suscripcion/estado/{{ token|urlencode }}"
+  data-estado="{{ estado_actual|e }}"
+  data-estado-url="/api/suscripcion/estado/{{ token|urlencode|e }}"
   data-estados-terminales="{{ estados_terminales|join(',')|e }}"
   data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando')|e }}"
   data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"

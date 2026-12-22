@@ -250,9 +250,16 @@ def acceso_permitido(conjunto, ahora: datetime | None = None) -> bool:
     return estado_efectivo(suscripcion, ahora) in ESTADOS_CON_ACCESO
 
 
-def _pagos_recientes(suscripcion: Suscripcion | None) -> list[dict]:
+def _pagos_recientes(db: Session, suscripcion: Suscripcion | None) -> list[dict]:
     if suscripcion is None:
         return []
+    pagos = (
+        db.query(PagoSuscripcion)
+        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+        .order_by(PagoSuscripcion.id.desc())
+        .limit(50)
+        .all()
+    )
     return [
         {
             "id": pago.id,
@@ -264,7 +271,7 @@ def _pagos_recientes(suscripcion: Suscripcion | None) -> list[dict]:
             "detalle": pago.detalle,
             "registrado_por": pago.registrado_por,
         }
-        for pago in sorted(suscripcion.pagos, key=lambda fila: fila.id, reverse=True)
+        for pago in pagos
     ]
 
 
@@ -325,7 +332,7 @@ def resumen_suscripcion(
         "pago_automatico": pago_automatico,
         "puede_pagar": bool(suscripcion is not None and not pago_automatico),
         "puede_cancelar": bool(cobro_vigente),
-        "pagos": _pagos_recientes(suscripcion),
+        "pagos": _pagos_recientes(db, suscripcion),
         "solicitud_manual": pendiente,
         "usuarios": int(usuarios),
         "limite_usuarios": cfg.limite_usuarios,
@@ -659,6 +666,20 @@ def registrar_pago_aprobado(
     return True
 
 
+def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
+    """Registra una devolución o contracargo sin abrir periodo de gracia."""
+    if suscripcion.ultimo_error == motivo:
+        return False
+    suscripcion.ultimo_error = motivo
+    db.commit()
+    log.warning(
+        "suscripcion_pago_revertido suscripcion=%s motivo=%s",
+        suscripcion.id,
+        motivo,
+    )
+    return True
+
+
 def registrar_pago_rechazado(db: Session, suscripcion: Suscripcion, motivo: str) -> bool:
     """Un cobro rechazado no extiende el periodo; abre la gracia si ya había periodo."""
     ahora = utcnow()
@@ -700,7 +721,9 @@ def aplicar_cobro_autorizado(db: Session, suscripcion: Suscripcion, cobro: dict)
             moneda=moneda,
             detalle=str(pago.get("status_detail") or "Mercado Pago")[:160],
         )
-    if estado in ("rejected", "cancelled", "refunded", "charged_back"):
+    if estado in ("refunded", "charged_back"):
+        return registrar_pago_revertido(db, suscripcion, f"pago_{estado}")
+    if estado in ("rejected", "cancelled"):
         return registrar_pago_rechazado(db, suscripcion, ERROR_PAGO_RECHAZADO)
     return False
 
@@ -718,7 +741,9 @@ def aplicar_pago(db: Session, suscripcion: Suscripcion, pago: dict) -> bool:
             moneda=pago.get("currency_id"),
             detalle=str(pago.get("status_detail") or "Mercado Pago")[:160],
         )
-    if estado in ("rejected", "cancelled", "refunded", "charged_back"):
+    if estado in ("refunded", "charged_back"):
+        return registrar_pago_revertido(db, suscripcion, f"pago_{estado}")
+    if estado in ("rejected", "cancelled"):
         return registrar_pago_rechazado(db, suscripcion, ERROR_PAGO_RECHAZADO)
     return False
 
@@ -1112,7 +1137,7 @@ def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
 def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
-    """Valida el cupo bloqueando el conjunto, no la configuración global."""
+    """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
     config = config_lectura(db)
     limite_cfg = limite if limite is not None else int(config.limite_usuarios)
     db.query(Conjunto).filter(Conjunto.id == conjunto_id).with_for_update().first()

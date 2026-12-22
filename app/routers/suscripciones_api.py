@@ -198,6 +198,7 @@ def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
         db.query(Suscripcion)
         .filter(Suscripcion.id == suscripcion_id)
         .with_for_update()
+        .populate_existing()
         .first()
     )
     if suscripcion is None:
@@ -206,12 +207,11 @@ def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
 
 
 def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
-    if pago is None:
-        pago = max(suscripcion.pagos, key=lambda fila: fila.id) if suscripcion.pagos else None
+    periodo_fin = pago.periodo_fin if pago is not None else suscripcion.periodo_fin
     return {
         "ok": True,
         "estado": suscripciones.estado_efectivo(suscripcion),
-        "periodo_fin": pago.periodo_fin.isoformat() if pago and pago.periodo_fin else None,
+        "periodo_fin": periodo_fin.isoformat() if periodo_fin else None,
     }
 
 
@@ -299,7 +299,10 @@ def activar_suscripcion_manual(
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
-        .filter(SolicitudPagoManual.suscripcion_id == suscripcion.id)
+        .filter(
+            SolicitudPagoManual.suscripcion_id == suscripcion.id,
+            SolicitudPagoManual.estado == "pendiente",
+        )
         .order_by(SolicitudPagoManual.id.desc())
         .with_for_update()
         .populate_existing()

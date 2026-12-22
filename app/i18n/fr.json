@@ -263,6 +263,7 @@
   "plataforma.suscripciones_solicitudes_truncadas": "Affichage des 100 demandes en attente les plus récentes.",
   "js.suscripcion.config_guardada": "Configuration des abonnements enregistrée.",
   "js.suscripcion.referencia_prompt": "Référence du paiement (virement, dépôt ou note). Vous pouvez la laisser vide :",
+  "js.suscripcion.referencia_larga": "La référence ne peut pas dépasser 500 caractères.",
   "js.suscripcion.confirmar_activar": "Enregistrer le paiement et activer ou prolonger cet immeuble d’un mois ?",
   "js.suscripcion.confirmar_descartar": "Écarter cette demande de paiement manuel ?",
   "acerca.parrafo_suscripcion": "L’instance officielle sur <code>vie-app.co</code> est soutenue par un abonnement mensuel par immeuble ; le code et l’auto-hébergement restent gratuits sous licence MIT. <a href=\"/suscribirse\">Découvrir le forfait</a>.",

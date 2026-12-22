@@ -263,6 +263,7 @@
   "plataforma.suscripciones_solicitudes_truncadas": "Se muestran las 100 solicitudes pendientes más recientes.",
   "js.suscripcion.config_guardada": "Configuración de suscripciones guardada.",
   "js.suscripcion.referencia_prompt": "Referencia del pago (transferencia, consignación o nota). Puedes dejarla vacía:",
+  "js.suscripcion.referencia_larga": "La referencia no puede superar 500 caracteres.",
   "js.suscripcion.confirmar_activar": "¿Registrar el pago y activar o extender este conjunto por un mes?",
   "js.suscripcion.confirmar_descartar": "¿Descartar esta solicitud de pago manual?",
   "acerca.parrafo_suscripcion": "La instancia oficial en <code>vie-app.co</code> se sostiene con una suscripción mensual por conjunto; el código y el autoalojamiento siguen siendo gratuitos bajo licencia MIT. <a href=\"/suscribirse\">Conoce el plan</a>.",

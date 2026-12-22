@@ -263,6 +263,7 @@
   "plataforma.suscripciones_solicitudes_truncadas": "Mostrando as 100 solicitações pendentes mais recentes.",
   "js.suscripcion.config_guardada": "Configuração de assinaturas salva.",
   "js.suscripcion.referencia_prompt": "Referência do pagamento (transferência, depósito ou observação). Você pode deixar vazia:",
+  "js.suscripcion.referencia_larga": "A referência não pode ultrapassar 500 caracteres.",
   "js.suscripcion.confirmar_activar": "Registrar o pagamento e ativar ou estender este condomínio por um mês?",
   "js.suscripcion.confirmar_descartar": "Descartar esta solicitação de pagamento manual?",
   "acerca.parrafo_suscripcion": "A instância oficial em <code>vie-app.co</code> é sustentada por uma assinatura mensal por condomínio; o código e a auto-hospedagem continuam gratuitos sob licença MIT. <a href=\"/suscribirse\">Conheça o plano</a>.",

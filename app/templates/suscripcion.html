@@ -103,7 +103,7 @@
           <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
           <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
           {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}
-          <td>{{ (pago.detalle or pago.referencia or '')|truncate(160, true, '…')|e }}</td>
+          <td>{{ (pago.detalle or pago.referencia or '')|truncate(160, true, '…') }}</td>
         </tr>
         {% endfor %}
       </tbody>

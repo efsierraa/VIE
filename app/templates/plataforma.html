@@ -543,6 +543,7 @@
   </form>
 </dialog>
 
+{# La visibilidad del panel es cosmética: las mutaciones exigen ROLE_SUPERADMIN en require_api. #}
 {% if user and user.role == "superadmin" %}
 <details class="card" id="suscripciones-config">
   <summary>

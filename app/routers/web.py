@@ -1215,6 +1215,7 @@ ERRORES_SUSCRIPCION = {
     "pago_activo": "suscripcion.error.pago_automatico_activo",
     "pago_no_disponible": "suscripcion.error.pago_no_disponible",
     "sin_pago_automatico": "suscripcion.error.sin_pago_automatico",
+    "manual_fallo": "suscripcion.error.manual_fallo",
 }
 
 
@@ -1223,17 +1224,16 @@ def _mensaje_de_tabla(tabla: dict[str, str], codigo: str | None) -> str | None:
     return i18n.t(clave) if clave else None
 
 
-def _url_estado_suscripcion(suscripcion: Suscripcion, *, manual: bool = False) -> str:
+def _url_estado_suscripcion(
+    suscripcion: Suscripcion, *, manual: bool = False, error: str | None = None
+) -> str:
     ruta = f"/suscripcion/estado/{suscripcion.checkout_token}"
-    return f"{ruta}?manual=1" if manual else ruta
-
-
-def _host_web(valor: str) -> str:
-    if not valor:
-        return ""
-    if "://" not in valor:
-        valor = "//" + valor
-    return (urlsplit(valor).hostname or "").lower()
+    parametros: dict[str, str] = {}
+    if manual:
+        parametros["manual"] = "1"
+    if error:
+        parametros["error"] = error
+    return f"{ruta}?{urlencode(parametros)}" if parametros else ruta
 
 
 def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
@@ -1364,7 +1364,7 @@ def suscribirse_post(
             db.rollback()
             log.exception("suscripcion_solicitud_manual_error id=%s", suscripcion.id)
             return RedirectResponse(
-                f"{_url_estado_suscripcion(suscripcion)}?error=manual_fallo",
+                _url_estado_suscripcion(suscripcion, error="manual_fallo"),
                 status_code=303,
             )
         return RedirectResponse(
@@ -1374,6 +1374,7 @@ def suscribirse_post(
     try:
         return _iniciar_pago_suscripcion(db, suscripcion, request)
     except suscripciones.SuscripcionInvalida as exc:
+        db.rollback()
         log.warning(
             "suscripcion_post_pago_rechazado id=%s clave=%s",
             suscripcion.id,
@@ -1550,6 +1551,7 @@ def suscribirse_reintentar(
     try:
         return _iniciar_pago_suscripcion(db, suscripcion, request)
     except suscripciones.SuscripcionInvalida as exc:
+        db.rollback()
         log.info(
             "suscripcion_reintento_rechazado id=%s clave=%s parametros=%s",
             suscripcion.id,
@@ -1581,8 +1583,9 @@ def suscribirse_manual(
             db.rollback()
             log.exception("suscripcion_manual_error id=%s", suscripcion.id)
             return RedirectResponse(
-                _url_estado_suscripcion(suscripcion, manual=True)
-                + "&error=manual_fallo",
+                _url_estado_suscripcion(
+                    suscripcion, manual=True, error="manual_fallo"
+                ),
                 status_code=303,
             )
     return RedirectResponse(
@@ -1673,6 +1676,7 @@ def suscripcion_pagar(
             administracion=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
+        db.rollback()
         log.info("suscripcion_pago_rechazado id=%s clave=%s", suscripcion.id, exc.clave)
         return RedirectResponse("/suscripcion?error=pago_no_disponible", status_code=303)
 
@@ -1729,7 +1733,12 @@ def suscripcion_manual(
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
-    suscripciones.solicitar_pago_manual(db, suscripcion)
+    try:
+        suscripciones.solicitar_pago_manual(db, suscripcion)
+    except Exception:
+        db.rollback()
+        log.exception("suscripcion_manual_admin_error id=%s", suscripcion.id)
+        return RedirectResponse("/suscripcion?error=manual_fallo", status_code=303)
     return RedirectResponse("/suscripcion?manual=1", status_code=303)
 
 
