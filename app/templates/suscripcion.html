@@ -73,24 +73,10 @@
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios), limite=formatear_entero(resumen.limite_usuarios)) }}</p>
 </section>
 
-<section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">
-  <h2 id="suscripcion-manual-titulo">{{ t('suscripcion.manual_titulo') }}</h2>
-  <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
-  <dl class="suscripcion-datos">
-    <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual }}</code></dd></div>
-    <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop) }}</dd></div>
-    <div><dt>{{ t('suscripcion.manual_email') }}</dt><dd><a href="{{ enlace_manual|e }}">{{ resumen.email_ventas }}</a></dd></div>
-  </dl>
-  {% if resumen.solicitud_manual %}
-  <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>
-  {% elif mostrar_manual %}
-  <form method="post" action="/suscripcion/manual">
-    <button type="submit" class="secundario">{{ t('suscripcion.manual_boton') }}</button>
-  </form>
-  {% elif resumen.estado in ('activa', 'cancelada_al_final') %}
-  <p class="hint">{{ t('suscripcion.manual_contacto_activo') }}</p>
-  {% endif %}
-</section>
+{% set manual_action = "/suscripcion/manual" %}
+{% set manual_mostrar_form = mostrar_manual %}
+{% set manual_mostrar_contacto = resumen.estado in ('activa', 'cancelada_al_final') %}
+{% include "_suscripcion_manual.html" %}
 
 <section class="card" id="suscripcion-historial">
   <h2>{{ t('suscripcion.historial_titulo') }}</h2>
@@ -113,7 +99,8 @@
           <td>{{ formatear_cop(pago.monto_cop) }}</td>
           <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
           <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
-          <td>{{ pago.detalle or pago.referencia }}</td>
+          {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}
+          <td>{{ (pago.detalle or pago.referencia)|e }}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -1228,12 +1228,20 @@ def _url_estado_suscripcion(suscripcion: Suscripcion, *, manual: bool = False) -
     return f"{ruta}?manual=1" if manual else ruta
 
 
-def _exigir_origen(request: Request) -> None:
+def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
     origen = request.headers.get("origin") or request.headers.get("referer")
+    sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+    if sec_fetch_site == "cross-site":
+        raise HTTPException(403, "suscripcion.error.origen_invalido")
     if not origen:
+        if requerido and sec_fetch_site not in ("same-origin", "same-site"):
+            raise HTTPException(403, "suscripcion.error.origen_invalido")
         return
-    host = request.headers.get("host") or request.url.netloc
-    if urlsplit(origen).netloc != host:
+    permitidos = {request.headers.get("host") or "", request.url.netloc}
+    forwarded = request.headers.get("x-forwarded-host")
+    if forwarded:
+        permitidos.add(forwarded.split(",")[0].strip())
+    if urlsplit(origen).netloc not in permitidos:
         raise HTTPException(403, "suscripcion.error.origen_invalido")
 
 
@@ -1329,7 +1337,15 @@ def suscribirse_post(
         log.exception("suscripcion_post_error")
         raise
     if (accion or "").strip().lower() == "manual":
-        suscripciones.solicitar_pago_manual(db, suscripcion)
+        try:
+            suscripciones.solicitar_pago_manual(db, suscripcion)
+        except Exception:
+            db.rollback()
+            log.exception("suscripcion_solicitud_manual_error id=%s", suscripcion.id)
+            return RedirectResponse(
+                _url_estado_suscripcion(suscripcion),
+                status_code=303,
+            )
         return RedirectResponse(
             _url_estado_suscripcion(suscripcion, manual=True),
             status_code=303,
@@ -1405,9 +1421,13 @@ def _render_estado_suscripcion(
             "tabs": [],
             "suscripcion": suscripcion,
             "resumen": resumen,
-            "conjunto": conjunto,
-            "organizacion": conjunto.organization if conjunto is not None else None,
-            "admin": admin,
+            "conjunto": conjunto if mostrar_detalle else None,
+            "organizacion": (
+                conjunto.organization
+                if mostrar_detalle and conjunto is not None
+                else None
+            ),
+            "admin": admin if mostrar_detalle else None,
             "login_url": login_url,
             "enlace_manual": suscripciones.enlace_correo_manual(
                 db, suscripcion, idioma=i18n.idioma_contexto()
@@ -1565,7 +1585,7 @@ def suscripcion_pagar(
 ):
     verificar_limite(request, "suscripcion-pagar", 20, 600)
     registrar_intento(request, "suscripcion-pagar")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
@@ -1595,7 +1615,7 @@ def suscripcion_cancelar(
 ):
     verificar_limite(request, "suscripcion-cancelar", 20, 600)
     registrar_intento(request, "suscripcion-cancelar")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None or not suscripcion.preapproval_id:
         return RedirectResponse("/suscripcion?error=sin_pago_automatico", status_code=303)
@@ -1604,14 +1624,17 @@ def suscripcion_cancelar(
     try:
         suscripciones.cancelar_en_mercado_pago(db, suscripcion)
     except mercadopago.MercadoPagoNoConfigurado:
+        db.rollback()
         log.warning("suscripcion_cancelar_sin_configurar id=%s", suscripcion.id)
         return RedirectResponse("/suscripcion?error=mp_no_disponible", status_code=303)
     except mercadopago.MercadoPagoError as exc:
+        db.rollback()
         log.warning(
             "suscripcion_cancelar_fallo id=%s status=%s", suscripcion.id, exc.status
         )
         return RedirectResponse("/suscripcion?error=cancelar_fallo", status_code=303)
     except suscripciones.SuscripcionInvalida:
+        db.rollback()
         return RedirectResponse("/suscripcion?error=sin_pago_automatico", status_code=303)
     except Exception:
         db.rollback()
@@ -1628,7 +1651,7 @@ def suscripcion_manual(
 ):
     verificar_limite(request, "suscripcion-manual-admin", 20, 600)
     registrar_intento(request, "suscripcion-manual-admin")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)

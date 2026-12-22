@@ -34,6 +34,8 @@ from sqlalchemy.orm import Session, joinedload
 from app import i18n, mercadopago
 from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
+    ESTADOS_SUSCRIPCION,
+    PROVEEDORES_PAGO,
     Conjunto,
     Organization,
     PagoSuscripcion,
@@ -74,6 +76,8 @@ _sync_ultimo: dict[int, float] = {}
 ERROR_PAGO_SIN_CONFIGURAR = "mercadopago_sin_configurar"
 ERROR_PAGO_FALLO = "mercadopago_error"
 ERROR_PAGO_RECHAZADO = "pago_rechazado"
+ESTADO_PENDIENTE, ESTADO_ACTIVA, ESTADO_CANCELADA = ESTADOS_SUSCRIPCION
+PROVEEDOR_MERCADOPAGO, PROVEEDOR_MANUAL = PROVEEDORES_PAGO
 
 
 class SuscripcionInvalida(ValueError):
@@ -211,19 +215,19 @@ def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = No
     if suscripcion is None:
         return "exenta"
     momento = ahora or utcnow()
-    if suscripcion.estado == "pendiente":
+    if suscripcion.estado == ESTADO_PENDIENTE:
         return "pendiente"
     if suscripcion.periodo_fin is not None and momento < suscripcion.periodo_fin:
-        if suscripcion.estado == "cancelada" or suscripcion.cancelar_al_final:
+        if suscripcion.estado == ESTADO_CANCELADA or suscripcion.cancelar_al_final:
             return "cancelada_al_final"
         return "activa"
     if (
-        suscripcion.estado == "activa"
+        suscripcion.estado == ESTADO_ACTIVA
         and suscripcion.gracia_hasta is not None
         and momento < suscripcion.gracia_hasta
     ):
         return "gracia"
-    if suscripcion.estado == "cancelada":
+    if suscripcion.estado == ESTADO_CANCELADA:
         return "cancelada"
     return "vencida"
 
@@ -268,7 +272,7 @@ def preapproval_vigente(suscripcion: Suscripcion | None) -> bool:
     return bool(
         suscripcion is not None
         and suscripcion.preapproval_id
-        and suscripcion.estado == "activa"
+        and suscripcion.estado == ESTADO_ACTIVA
         and not suscripcion.cancelar_al_final
     )
 
@@ -296,7 +300,7 @@ def resumen_suscripcion(
         "estado": estado,
         "acceso": estado in ESTADOS_CON_ACCESO,
         "exenta": suscripcion is None,
-        "pendiente_pago": estado == "pendiente",
+        "pendiente_pago": estado == ESTADO_PENDIENTE,
         "precio_cop": suscripcion.precio_cop if suscripcion is not None else cfg.precio_cop,
         "moneda": suscripcion.moneda if suscripcion is not None else "COP",
         "periodo_inicio": suscripcion.periodo_inicio if suscripcion is not None else None,
@@ -441,8 +445,8 @@ def crear_suscripcion_pendiente(
     suscripcion = Suscripcion(
         conjunto_id=nuevo_conjunto.id,
         admin_id=admin.id,
-        estado="pendiente",
-        proveedor="mercadopago",
+        estado=ESTADO_PENDIENTE,
+        proveedor=PROVEEDOR_MERCADOPAGO,
         precio_cop=cfg.precio_cop,
         moneda="COP",
         payer_email=correo,
@@ -502,6 +506,8 @@ def _base_pago(suscripcion: Suscripcion, ahora: datetime) -> datetime:
 
 def sumar_mes(fecha: datetime) -> datetime:
     """Suma un mes calendario conservando la hora y ajustando el día al último válido."""
+    if not isinstance(fecha, datetime):
+        raise TypeError("sumar_mes requiere un datetime")
     anio = fecha.year + (1 if fecha.month == 12 else 0)
     mes = 1 if fecha.month == 12 else fecha.month + 1
     dia = min(fecha.day, calendar.monthrange(anio, mes)[1])
@@ -546,19 +552,20 @@ def registrar_pago_aprobado(
     if existente is not None:
         return False
     monto_cop = _monto_int(monto)
+    precio_esperado = int(suscripcion.precio_cop)
     moneda_recibida = str(moneda or "").upper()
     moneda_esperada = (suscripcion.moneda or "COP").upper()
-    if monto_cop is None or monto_cop != int(suscripcion.precio_cop) or (
-        moneda_recibida and moneda_recibida != moneda_esperada
-    ):
-        motivo = "pago_monto_distinto" if monto_cop != int(suscripcion.precio_cop) else "pago_moneda_distinta"
+    monto_invalido = monto_cop is None or monto_cop != precio_esperado
+    moneda_invalida = bool(moneda_recibida and moneda_recibida != moneda_esperada)
+    if monto_invalido or moneda_invalida:
+        motivo = "pago_monto_distinto" if monto_invalido else "pago_moneda_distinta"
         suscripcion.ultimo_error = f"{motivo}:{str(referencia)[:80]}"
         solicitar_pago_manual(
             db,
             suscripcion,
             nota=(
                 f"Pago Mercado Pago {referencia}: recibido {monto} {moneda or ''}; "
-                f"esperado {suscripcion.precio_cop} {moneda_esperada}."
+                f"esperado {precio_esperado} {moneda_esperada}."
             ),
             commit=False,
         )
@@ -579,7 +586,7 @@ def registrar_pago_aprobado(
     nuevo_fin = sumar_mes(base)
     pago = PagoSuscripcion(
         suscripcion_id=suscripcion.id,
-        proveedor="mercadopago",
+        proveedor=PROVEEDOR_MERCADOPAGO,
         referencia=referencia[:120],
         monto_cop=monto_cop,
         moneda=suscripcion.moneda or "COP",
@@ -591,8 +598,8 @@ def registrar_pago_aprobado(
     db.add(pago)
     suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
     suscripcion.periodo_fin = nuevo_fin
-    suscripcion.estado = "activa"
-    suscripcion.proveedor = "mercadopago"
+    suscripcion.estado = ESTADO_ACTIVA
+    suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
     suscripcion.gracia_hasta = None
     suscripcion.ultimo_error = None
     _activar_cuenta_si_pendiente(db, suscripcion, primera)
@@ -600,6 +607,7 @@ def registrar_pago_aprobado(
         db.flush()
     except IntegrityError:
         db.rollback()
+        db.refresh(suscripcion)
         log.info("suscripcion_pago_duplicado referencia=%s", referencia)
         return False
     db.commit()
@@ -687,8 +695,8 @@ def sincronizar_preapproval(db: Session, suscripcion: Suscripcion, preapproval: 
     cambio = False
     ahora = utcnow()
     if estado_mp == "cancelled":
-        if suscripcion.estado != "cancelada":
-            suscripcion.estado = "cancelada"
+        if suscripcion.estado != ESTADO_CANCELADA:
+            suscripcion.estado = ESTADO_CANCELADA
             cambio = True
         if suscripcion.cancelada_en is None:
             suscripcion.cancelada_en = ahora
@@ -770,7 +778,8 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     """Consulta Mercado Pago y aplica cobros aprobados aún no procesados.
 
     Se usa en la página pública de estado para no depender solo del webhook.
-    Cualquier fallo de red se ignora: el webhook sigue siendo la vía principal.
+    El cooldown es best-effort por proceso. Cualquier fallo de red se registra:
+    el webhook sigue siendo la vía principal.
     """
     if not suscripcion.preapproval_id or not mercadopago.configurado():
         return False
@@ -783,6 +792,10 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
         if len(_sync_ultimo) > 2000:
             for clave, momento in list(_sync_ultimo.items()):
                 if ahora - momento > SYNC_COOLDOWN_SEGUNDOS * 10:
+                    _sync_ultimo.pop(clave, None)
+            exceso = len(_sync_ultimo) - 2000
+            if exceso > 0:
+                for clave, _ in sorted(_sync_ultimo.items(), key=lambda par: par[1])[:exceso]:
                     _sync_ultimo.pop(clave, None)
     try:
         cobros = mercadopago.buscar_autorizado_por_preapproval(suscripcion.preapproval_id)
@@ -809,6 +822,8 @@ def iniciar_pago_mercadopago(
     """Crea el preapproval y devuelve la URL de checkout; no persiste si falla."""
     if not mercadopago.configurado():
         raise mercadopago.MercadoPagoNoConfigurado("Mercado Pago no está configurado")
+    db.query(Suscripcion).filter(Suscripcion.id == suscripcion.id).with_for_update().first()
+    db.refresh(suscripcion)
     admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
     conjunto = db.get(Conjunto, suscripcion.conjunto_id)
     if conjunto is None:
@@ -823,13 +838,22 @@ def iniciar_pago_mercadopago(
     back_url = (
         f"{base_url.rstrip('/')}/suscripcion/estado/{suscripcion.checkout_token}"
     )
-    anterior = None
-    if suscripcion.preapproval_id and suscripcion.estado == "activa":
+    anterior = suscripcion.preapproval_id
+    if suscripcion.preapproval_id and suscripcion.estado == ESTADO_PENDIENTE:
+        existente = mercadopago.consultar_preapproval(suscripcion.preapproval_id)
+        if str(existente.get("status") or "").lower() in (
+            "pending",
+            "authorized",
+            "active",
+        ):
+            url_existente = mercadopago.url_inicio_checkout(existente)
+            if url_existente:
+                return url_existente
+    if suscripcion.preapproval_id and suscripcion.estado == ESTADO_ACTIVA:
         vigente = estado_efectivo(suscripcion)
         if vigente in ESTADOS_CON_ACCESO_PAGADO or vigente in ESTADOS_CON_COBRO_AUTOMATICO:
             # No crear un segundo cobro automático sobre uno vigente o en gracia.
             raise SuscripcionInvalida("suscripcion.error.pago_automatico_activo")
-        anterior = suscripcion.preapproval_id
     respuesta = mercadopago.crear_preapproval(
         reason=f"VIE · {conjunto.name}",
         external_reference=f"vie-suscripcion-{suscripcion.id}",
@@ -853,12 +877,12 @@ def iniciar_pago_mercadopago(
                 exc.status,
             )
     suscripcion.preapproval_id = preapproval_id
-    suscripcion.proveedor = "mercadopago"
+    suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
     suscripcion.ultimo_error = None
     suscripcion.cancelar_al_final = False
     suscripcion.cancelada_en = None
     if suscripcion.periodo_fin is None:
-        suscripcion.estado = "pendiente"
+        suscripcion.estado = ESTADO_PENDIENTE
     db.commit()
     log.info(
         "suscripcion_checkout_creado suscripcion=%s preapproval=%s",
@@ -874,7 +898,7 @@ def cancelar_en_mercado_pago(
     """Cancela la renovación automática; el acceso sigue hasta `periodo_fin`."""
     if not suscripcion.preapproval_id:
         raise SuscripcionInvalida("suscripcion.error.sin_pago_automatico")
-    if suscripcion.cancelar_al_final or suscripcion.estado == "cancelada":
+    if suscripcion.cancelar_al_final or suscripcion.estado == ESTADO_CANCELADA:
         return suscripcion
     try:
         mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
@@ -884,7 +908,7 @@ def cancelar_en_mercado_pago(
         log.info(
             "suscripcion_cancelar_ya_cancelada suscripcion=%s", suscripcion.id
         )
-    suscripcion.estado = "cancelada"
+    suscripcion.estado = ESTADO_CANCELADA
     suscripcion.cancelar_al_final = True
     suscripcion.cancelada_en = utcnow()
     db.commit()
@@ -924,7 +948,7 @@ def solicitar_pago_manual(
 def registrar_fallo_pago(db: Session, suscripcion: Suscripcion, *, motivo: str) -> None:
     """Deja la suscripción pendiente de gestión manual tras un fallo de Mercado Pago."""
     suscripcion.ultimo_error = motivo
-    suscripcion.proveedor = "manual"
+    suscripcion.proveedor = PROVEEDOR_MANUAL
     solicitar_pago_manual(db, suscripcion, commit=False)
     db.commit()
 
@@ -963,7 +987,7 @@ def activar_manual(
     nuevo_fin = sumar_mes(base)
     pago = PagoSuscripcion(
         suscripcion_id=suscripcion.id,
-        proveedor="manual",
+        proveedor=PROVEEDOR_MANUAL,
         referencia=referencia_pago,
         monto_cop=monto_cop,
         moneda=suscripcion.moneda or "COP",
@@ -976,8 +1000,8 @@ def activar_manual(
     db.add(pago)
     suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
     suscripcion.periodo_fin = nuevo_fin
-    suscripcion.estado = "activa"
-    suscripcion.proveedor = "manual"
+    suscripcion.estado = ESTADO_ACTIVA
+    suscripcion.proveedor = PROVEEDOR_MANUAL
     suscripcion.gracia_hasta = None
     suscripcion.cancelar_al_final = False
     suscripcion.cancelada_en = None
@@ -1024,17 +1048,23 @@ def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
     )
 
 
-def verificar_cupo_usuarios(db: Session, conjunto_id: int, adicionales: int = 1) -> None:
-    limite = limite_usuarios_conjunto(db)
+def verificar_cupo_usuarios(
+    db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
+) -> None:
+    """Valida el cupo global de la plataforma con bloqueo de la configuración."""
+    limite_cfg = limite if limite is not None else limite_usuarios_conjunto(db)
+    db.query(SuscripcionConfig).filter(
+        SuscripcionConfig.id == ID_CONFIG
+    ).with_for_update().first()
     actuales = contar_usuarios_conjunto(db, conjunto_id)
-    if actuales + max(1, int(adicionales)) > limite:
-        raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite)
+    if actuales + max(1, int(adicionales)) > limite_cfg:
+        raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)
 
 
 def enlace_correo_manual(
     db: Session, suscripcion: Suscripcion, *, idioma: str | None = None
 ) -> str:
-    """mailto con asunto y cuerpo del Conjunto, listo para abrir desde la UI."""
+    """mailto con la referencia de la suscripción, listo para abrir desde la UI."""
     cfg = config_lectura(db)
     asunto = i18n.traducir(
         idioma, "suscripcion.correo.asunto", referencia=suscripcion.id

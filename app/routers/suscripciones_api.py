@@ -37,7 +37,7 @@ def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
     return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
 
 
-def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> None:
+def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> tuple[int, str] | None:
     try:
         if tipo == "subscription_preapproval":
             suscripciones.sincronizar_preapproval_por_id(db, data_id)
@@ -47,10 +47,10 @@ def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> None:
             suscripciones.sincronizar_pago_por_id(db, data_id)
         else:
             log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
-    except mercadopago.MercadoPagoNoConfigurado as exc:
+    except mercadopago.MercadoPagoNoConfigurado:
         db.rollback()
         log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
-        raise HTTPException(503, "suscripcion.error.webhook_no_configurado") from exc
+        return 503, "suscripcion.error.webhook_no_configurado"
     except mercadopago.MercadoPagoError as exc:
         db.rollback()
         log.warning(
@@ -59,11 +59,12 @@ def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> None:
             exc.status,
             exc,
         )
-        raise HTTPException(502, "suscripcion.error.mercadopago") from exc
+        return 502, "suscripcion.error.mercadopago"
     except Exception:
         db.rollback()
         log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
         raise
+    return None
 
 
 @router.post("/webhooks/mercadopago")
@@ -112,7 +113,10 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise HTTPException(400, "suscripcion.error.webhook_invalido")
 
-    await run_in_threadpool(_sincronizar_webhook, db, tipo, data_id)
+    resultado = await run_in_threadpool(_sincronizar_webhook, db, tipo, data_id)
+    if resultado is not None:
+        codigo, clave = resultado
+        raise HTTPException(codigo, clave)
     return {"ok": True}
 
 
@@ -210,18 +214,22 @@ def activar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    solicitud = (
-        db.query(SolicitudPagoManual)
+    suscripcion_id = (
+        db.query(SolicitudPagoManual.suscripcion_id)
         .filter(SolicitudPagoManual.id == solicitud_id)
-        .first()
+        .scalar()
     )
-    if solicitud is None:
+    if suscripcion_id is None:
         raise HTTPException(404, "suscripcion.error.solicitud_no_encontrada")
-    suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
+    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
-        .filter(SolicitudPagoManual.id == solicitud_id)
+        .filter(
+            SolicitudPagoManual.id == solicitud_id,
+            SolicitudPagoManual.suscripcion_id == suscripcion.id,
+        )
         .with_for_update()
+        .populate_existing()
         .first()
     )
     if solicitud is None:

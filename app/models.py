@@ -929,7 +929,9 @@ class SuscripcionConfig(Base):
     dias_gracia = Column(Integer, default=5, nullable=False)
     email_ventas = Column(String(320), default="admin@vie-app.co", nullable=False)
     actualizado_por = Column(pii.PiiText)
-    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    actualizado_at = Column(
+        DateTime, default=utcnow, onupdate=utcnow, server_default=func.now(), nullable=False
+    )
 
 
 class Suscripcion(Base):
@@ -943,6 +945,16 @@ class Suscripcion(Base):
     """
 
     __tablename__ = "suscripciones"
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('pendiente', 'activa', 'cancelada')",
+            name="ck_suscripcion_estado",
+        ),
+        CheckConstraint(
+            "proveedor IN ('mercadopago', 'manual')",
+            name="ck_suscripcion_proveedor",
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(
@@ -966,8 +978,10 @@ class Suscripcion(Base):
     cancelar_al_final = Column(Boolean, default=False, nullable=False)
     cancelada_en = Column(DateTime)
     ultimo_error = Column(pii.PiiText)
-    created_at = Column(DateTime, default=utcnow, nullable=False)
-    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime, default=utcnow, onupdate=utcnow, server_default=func.now(), nullable=False
+    )
 
     conjunto = relationship("Conjunto", back_populates="suscripcion")
     admin = relationship("User", foreign_keys=[admin_id])
@@ -993,6 +1007,12 @@ class PagoSuscripcion(Base):
     """
 
     __tablename__ = "pagos_suscripcion"
+    __table_args__ = (
+        CheckConstraint(
+            "proveedor IN ('mercadopago', 'manual')",
+            name="ck_pago_suscripcion_proveedor",
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     suscripcion_id = Column(
@@ -1005,12 +1025,12 @@ class PagoSuscripcion(Base):
     referencia = Column(String(120), unique=True, nullable=False, index=True)
     monto_cop = Column(Integer, nullable=False)
     moneda = Column(String(3), default="COP", nullable=False)
-    pagado_en = Column(DateTime, default=utcnow, nullable=False)
+    pagado_en = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
     periodo_inicio = Column(DateTime)
     periodo_fin = Column(DateTime)
     registrado_por = Column(pii.PiiText)
     detalle = Column(pii.PiiText)
-    created_at = Column(DateTime, default=utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
 
     suscripcion = relationship("Suscripcion", back_populates="pagos")
 
@@ -1029,7 +1049,7 @@ class SolicitudPagoManual(Base):
     )
     estado = Column(String(20), default="pendiente", nullable=False)
     nota = Column(pii.PiiText)
-    creada_en = Column(DateTime, default=utcnow, nullable=False)
+    creada_en = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
     atendida_en = Column(DateTime)
     atendida_por = Column(pii.PiiText)
 

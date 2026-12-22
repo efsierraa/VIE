@@ -12,6 +12,7 @@
   <h2>{{ t('condiciones.codigo_titulo') }}</h2>
   <p>{{ t('condiciones.codigo_texto')|html_catalogo }}</p>
 
+  {# Los importes y días son números formateados; el correo editable se escapa con |e. #}
   <h2>{{ t('condiciones.precio_titulo') }}</h2>
   <p>{{ t('condiciones.precio_texto', precio=formatear_cop(config.precio_cop), limite=formatear_entero(config.limite_usuarios))|html_catalogo }}</p>
 

@@ -1786,12 +1786,18 @@ async def import_users_csv(
         nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
         celular = fila[7].strip() if con_celular and len(fila) > 7 else None
         email = fila[8].strip() if con_email and len(fila) > 8 else None
-        if creados >= disponibles:
+        try:
+            suscripciones.verificar_cupo_usuarios(
+                db, conjunto_id, limite=limite_cuentas
+            )
+        except suscripciones.SuscripcionInvalida as exc:
+            if exc.clave != "suscripcion.error.limite_usuarios":
+                raise
             errores.append(
                 f"línea {num}: "
                 + i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas)
             )
-            break
+            continue
         try:
             _crear_usuario(
                 db,

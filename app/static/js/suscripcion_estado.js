@@ -61,8 +61,11 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         if (!respuesta.ok) throw new Error("estado no disponible");
         const datos = await respuesta.json();
         fallos = 0;
-        mostrarAviso(textoOk);
-        if (datos && datos.estado && datos.estado !== "pendiente") {
+        const cambio = Boolean(
+          datos && datos.estado && datos.estado !== "pendiente"
+        );
+        if (!cambio) mostrarAviso(textoOk);
+        if (cambio) {
           if (recargando) return;
           recargando = true;
           detenido = true;

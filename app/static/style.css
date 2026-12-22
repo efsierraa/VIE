@@ -3968,8 +3968,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   font-size: clamp(1.6rem, 3.2vw, 2.4rem);
 }
 .landing-final p { margin: 0 auto 0.7rem; max-width: 40rem; color: #455a64; }
-.landing-precio {
-  color: var(--verde-oscuro) !important;
+.landing-final p.landing-precio {
+  color: var(--verde-oscuro);
   font-size: 1.12rem;
   font-weight: 800;
 }
@@ -4099,8 +4099,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   .landing-flotante-uno { animation: landing-float 6s ease-in-out infinite alternate; }
   .landing-flotante-dos { animation: landing-float 7s ease-in-out -2s infinite alternate; }
   @keyframes landing-scan {
-    from { top: 5%; opacity: 0.35; }
-    to { top: 90%; opacity: 0.95; }
+    from { transform: translateY(0); opacity: 0.35; }
+    to { transform: translateY(78vh); opacity: 0.95; }
   }
   @keyframes landing-float {
     from { transform: translateY(-5px); }

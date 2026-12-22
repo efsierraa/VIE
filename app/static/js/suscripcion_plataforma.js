@@ -29,7 +29,9 @@
     if (!Number.isInteger(valor)) return null;
     const minimo = campo.min === "" ? -Infinity : Number(campo.min);
     const maximo = campo.max === "" ? Infinity : Number(campo.max);
-    return valor >= minimo && valor <= maximo ? valor : null;
+    const lo = Number.isFinite(minimo) ? minimo : -Infinity;
+    const hi = Number.isFinite(maximo) ? maximo : Infinity;
+    return valor >= lo && valor <= hi ? valor : null;
   };
 
   const formSuscripciones = document.getElementById("suscripciones-config-form");
@@ -70,6 +72,8 @@
           }
         );
         if (respuesta) avisar(traducir("js.suscripcion.config_guardada"));
+      } catch (error) {
+        avisar(traducir("js.comun.error"));
       } finally {
         if (boton) boton.disabled = false;
       }
@@ -120,6 +124,8 @@
         url, "POST", {referencia: referencia.trim().slice(0, 500) || null}
       );
       if (respuesta) recargarSuscripciones();
+    } catch (error) {
+      avisar(traducir("js.comun.error"));
     } finally {
       boton.disabled = false;
     }

@@ -494,7 +494,11 @@ def test_gracia_mantiene_acceso_y_cancelacion_conserva_periodo(client, monkeypat
         monkeypatch.setattr(mercadopago, "cancelar_preapproval", lambda _id: {"status": "cancelled"})
         admin = TestClient(app)
         login(admin, datos["admin_user"], conjunto=datos["codigo"])
-        r = admin.post("/suscripcion/cancelar", follow_redirects=False)
+        r = admin.post(
+            "/suscripcion/cancelar",
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
         assert r.status_code == 303
         assert "aviso=cancelada" in r.headers["location"]
         with SessionLocal() as db:
@@ -800,7 +804,11 @@ def test_gracia_con_preapproval_no_ofrece_segundo_checkout(monkeypatch):
         )
         admin = TestClient(app)
         login(admin, datos["admin_user"], conjunto=datos["codigo"])
-        r = admin.post("/suscripcion/pagar", follow_redirects=False)
+        r = admin.post(
+            "/suscripcion/pagar",
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
         assert r.status_code == 303
         assert "pago_activo" in r.headers["location"]
     finally:
@@ -977,6 +985,25 @@ def test_webhook_acepta_data_id_en_cuerpo_y_rechaza_json_invalido(client, monkey
         headers={"content-type": "application/json"},
     )
     assert r.status_code == 400
+
+
+def test_webhook_traduce_error_de_mercado_pago(client, monkeypatch):
+    secreto = "secreto-webhook-test"
+    monkeypatch.setenv("VIE_MERCADOPAGO_WEBHOOK_SECRET", secreto)
+    monkeypatch.setattr(
+        suscripciones,
+        "sincronizar_pago_por_id",
+        lambda db, data_id: (_ for _ in ()).throw(
+            mercadopago.MercadoPagoError("fallo", status=500)
+        ),
+    )
+    firma = _firma_webhook(secreto, "555", "req-1")
+    r = client.post(
+        "/webhooks/mercadopago?data.id=555",
+        json={"type": "payment", "data": {"id": "555"}},
+        headers={"x-request-id": "req-1", "x-signature": firma},
+    )
+    assert r.status_code == 502
 
 
 def test_webhook_rechaza_data_id_distinto_entre_query_y_cuerpo(client, monkeypatch):

@@ -8,10 +8,12 @@ devuelven en respuestas HTTP.
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import hmac
 import logging
 import os
+import threading
 import time
 from typing import Any
 
@@ -23,6 +25,7 @@ API_BASE_DEFECTO = "https://api.mercadopago.com"
 TIMEOUT_SEGUNDOS = 15.0
 TOLERANCIA_FIRMA_SEGUNDOS = 15 * 60
 _cliente_http: httpx.Client | None = None
+_cliente_lock = threading.Lock()
 
 
 class MercadoPagoNoConfigurado(RuntimeError):
@@ -55,9 +58,21 @@ def _base() -> str:
 
 def _cliente() -> httpx.Client:
     global _cliente_http
-    if _cliente_http is None:
-        _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
-    return _cliente_http
+    with _cliente_lock:
+        if _cliente_http is None:
+            _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
+        return _cliente_http
+
+
+def cerrar_cliente() -> None:
+    global _cliente_http
+    with _cliente_lock:
+        if _cliente_http is not None:
+            _cliente_http.close()
+            _cliente_http = None
+
+
+atexit.register(cerrar_cliente)
 
 
 def _detalle_error(respuesta: httpx.Response) -> str:
@@ -243,7 +258,7 @@ def validar_firma_webhook(
     if abs(momento - ts_int) > TOLERANCIA_FIRMA_SEGUNDOS:
         return False
     # Mercado Pago pide minúsculas cuando data.id es alfanumérico en mayúsculas.
-    manifiesto = f"id:{data_limpio.lower()};request-id:{request_id};ts:{ts};"
+    manifiesto = f"id:{data_limpio.lower()};request-id:{request_id};ts:{ts_int};"
     esperada = hmac.new(
         str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()
