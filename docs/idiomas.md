@@ -182,7 +182,8 @@ trabajo técnico, no guías de usuario:
   `docs/asistente-soporte-en.md` se mantiene como guía técnica en inglés);
 - `docs/experimentos-*.md`, `docs/restauracion-barras.md`, `docs/escaneo-barras.md`,
   `docs/zoom-camara.md`;
-- `docs/integraciones.md` y `docs/whatsapp-twilio.md` (detalle técnico y de proveedores);
+- `docs/integraciones.md`, `docs/suscripciones.md` y `docs/whatsapp-twilio.md`
+  (detalle técnico y de proveedores);
 - `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`, `docs/respaldos-evidencia.md`,
   `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
 

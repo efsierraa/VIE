@@ -54,6 +54,21 @@ Cada administrador de conjunto decide en `/admin` si su conjunto usa correo y Wh
 
 La guía operativa de URL pública, SMTP, Twilio, plantillas, costos y diagnóstico está solo en el repositorio: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) y [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
 
+## Suscripciones y landing
+
+La portada pública está en `/` y enlaza al login actual (`/login`) y a la venta (`/suscribirse`). Explica que el código de VIE es libre (MIT), que se puede copiar, forkear, adaptar y autoalojar gratis, y que la suscripción del servicio alojado financia el mantenimiento y el desarrollo continuo. `/suscripcion` es la gestión del administrador del conjunto y `/condiciones` publica las condiciones del servicio.
+
+Cada **conjunto** tiene su propia suscripción mensual y su propia cuenta de administración. El **plan Organización** permite a una organización con más de un conjunto comprar conjuntos adicionales desde `/suscripcion` hasta el tope configurable (10 por defecto). El precio inicial es de 50.000 COP/mes por conjunto y cada conjunto admite hasta 10.000 cuentas. Los conjuntos vencidos conservan sus datos por 6 meses y luego se purgan automáticamente si no se renuevan; los existentes sin suscripción registrada y los creados directamente por plataforma quedan exentos.
+
+En **`/plataforma → Suscripciones`** la superadministración:
+
+- configura el precio mensual en COP, el límite de cuentas, el máximo de conjuntos por organización, los días de gracia y el correo de soporte;
+- revisa las solicitudes de pago manual creadas cuando Mercado Pago falla o el comprador elige transferencia;
+- activa un mes de servicio para una solicitud o una suscripción, lo que registra el pago manual y activa el conjunto y su admin si estaban pendientes;
+- descarta solicitudes manuales sin tocar el acceso y consulta el estado y la vigencia de las suscripciones.
+
+El pago automático usa Mercado Pago Suscripciones en COP y un webhook firmado en `/webhooks/mercadopago`. Si Mercado Pago no está configurado o falla, la compra muestra el correo `soporte@vie-app.co` y queda registrada para activación manual. Las credenciales de Mercado Pago se cargan en `.env` local o en las variables de Railway; nunca se guardan en la base ni se muestran en el panel. El procedimiento técnico y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Cuentas del personal
 
 La empresa y la administración del conjunto crean cuentas de `guarda`, `piscina` y `admin` por invitación o CSV. Ver [Cuentas](cuentas). Para la configuración de 2FA y recuperación, ver [Administración](administracion).

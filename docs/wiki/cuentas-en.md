@@ -20,7 +20,7 @@ From `/admin/cuentas` (community administration) or `/plataforma` (first adminis
 1. The account is created **inactive** with first and last names, username, role, and at least one contact: email or WhatsApp-enabled mobile phone.
 2. The app tries to send the invitation by **email** and, if it is missing, turned off, or fails, by **WhatsApp**. It never sends both if the first one succeeded.
 3. If no channel is configured or it fails, the account is not rolled back: the invitation link is shown once with **Copy link**, **Open WhatsApp**, and **Open email**.
-4. The invitee opens `/invitacion/<token>`, sets their password (8 to 72 bytes), becomes active, and signs in at `/login` with the community code.
+4. The invitee opens `/invitacion/<token>`, sets their password (8 to 72 characters; accents and emojis count as several), becomes active, and signs in at `/login` with the community code.
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 ## Password and 2FA
 
-- The password must be between 8 and 72 bytes. It is changed in **My profile** (`/cuenta` → **Change my password**).
+- The password must be between 8 and 72 characters; accents and emojis count as several. It is changed in **My profile** (`/cuenta` → **Change my password**).
 - Once the account is active, administration can assign a password from **Accounts**.
 - **Mandatory TOTP 2FA** for administration and platform: without a 6-digit code, you cannot enter `/admin` or `/plataforma`. Guards and residents can enable it or skip it.
 - Each account that enables 2FA receives 8 single-use backup codes. Administration can reset another account's 2FA in its community with a reason; the platform superadministrator is recovered from the console (`seed_platform.py --reset-2fa`). See [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).

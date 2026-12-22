@@ -42,7 +42,7 @@ A mudança é salva com o mesmo botão **Salvar configuração** e fica no contr
 Em `/admin/cuentas` você cria e administra as contas do seu condomínio: `admin`, `guarda`, `residente` e `piscina`.
 
 - **Nova conta:** é criada inativa com pelo menos um contato (e-mail ou celular móvel com WhatsApp). O aplicativo tenta enviar o convite por e-mail e, se não conseguir, por WhatsApp; sempre mostra o link manual com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**.
-- **Convite:** dura 72 horas, serve uma única vez e é invalidado ao reenviá-lo ou gerar um novo. Enquanto está pendente não se pode atribuir senha nem ativar manualmente. O convidado define sua senha (8 a 72 bytes) em `/invitacion/<token>` e depois entra com o código do condomínio.
+- **Convite:** dura 72 horas, serve uma única vez e é invalidado ao reenviá-lo ou gerar um novo. Enquanto está pendente não se pode atribuir senha nem ativar manualmente. O convidado define sua senha (8 a 72 caracteres; acentos e emojis contam como vários) em `/invitacion/<token>` e depois entra com o código do condomínio.
 - **Reenviar convite / Novo convite:** gera um link novo e invalida o anterior. Desativar a conta revoga o link pendente.
 - **Importar usuários a partir de CSV:** cria contas ativas com a coluna `clave`; revise o formato no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 - **Ativar, desativar, atribuir senha e reiniciar 2FA:** é feito na mesma lista de contas. O reinício do 2FA exige um motivo e fica registrado.
@@ -80,6 +80,22 @@ O painel **Disputas abertas** de `/admin` mostra o total de disputas abertas, qu
 Em `/admin/disputas` a administração do condomínio filtra por estado (abertas, portaria pendente, aguardando morador e resolvidas de 7, 30 ou 90 dias), texto (referência, destinatário, morador, guia ou descrição), torre, apartamento, data de entrega e ordem. Cada cartão mostra a referência, o destino, o destinatário, o estado das duas partes, a antiguidade desde a entrega (rotulada **Entregue…**), o método de entrega com a isenção e a evidência disponível. **Abrir caso** mostra o detalhe com os dados da entrega, o documento de quem reclamou e sua conferência, a miniatura da foto do pacote (ampliável no visualizador e substituída pelo estado vazio ou apagado se a foto falhar), o histórico de alterações e a ação **Confirmar lado portaria**.
 
 A disputa continua em duas partes: a administração só confirma o lado da portaria e o morador confirma pelo app; se a portaria já confirmou não há botão para resolver pelo morador. Cada confirmação fica no controle de edições. Só entra o papel `admin` do condomínio e casos de outro condomínio respondem `404`. Guia completo em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md) e capturas em [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), e da miniatura da foto em [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+## Assinatura do serviço hospedado
+
+O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hospedado de graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal **por condomínio**: preço inicial de 50.000 COP/mês, até 10.000 contas e 5 dias de carência. O **plano Organização** permite comprar condomínios adicionais para a mesma organização em `/suscripcion` até o limite configurável (10 por padrão). A assinatura paga o serviço hospedado, a manutenção e o desenvolvimento contínuo; não compra o código.
+
+A administração do condomínio entra em **`/suscripcion`** pelo menu ou pelo link **Assinatura** do cabeçalho. Ali vê:
+
+- o estado do plano, o preço e a data de vigência;
+- quantas contas o condomínio usa frente ao limite;
+- o histórico de pagamentos aprovados, com provedor e referência;
+- os botões para pagar ou tentar novamente com Mercado Pago, solicitar pagamento manual e cancelar a renovação automática;
+- o formulário do **plano Organização** para comprar um ou mais condomínios adicionais enquanto o limite não for atingido.
+
+Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **ativa**, **em carência**, **vencida**, **cancelada** e **cancelada até o fim do período**. Se uma cobrança falhar, o condomínio mantém 5 dias de carência. Ao terminar, a operação é bloqueada e só a administração pode entrar em `/suscripcion` para pagar; os dados são preservados por 6 meses, são purgados automaticamente se a assinatura continuar vencida ao fim desse prazo e são reativados ao confirmar o pagamento antes disso. Cancelar interrompe a próxima renovação e mantém o acesso até o fim do período já pago, sem reembolsos automáticos.
+
+Se o Mercado Pago não estiver disponível ou falhar, o e-mail de suporte (`soporte@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma` e pode desativar os pagamentos online em `/plataforma → Suscripciones`; o pagamento manual continua disponível. A página pública de acompanhamento sem sessão mostra apenas o estado, a vigência e a referência manual; organização, condomínio, conta e preço aparecem ao entrar como administração. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Suporte e perfil
 

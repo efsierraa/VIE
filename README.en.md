@@ -17,6 +17,7 @@ The full rationale, goals, and impact are in [pitch.md](pitch.md).
 ## Index
 
 - [What VIE is](#what-vie-is)
+- [Subscriptions and landing page](#subscriptions-and-landing-page)
 - [User documentation](#user-documentation)
 - [Languages](#languages)
 - [How it works](#how-it-works)
@@ -49,6 +50,26 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | **Support assistant** | Answer usage questions only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft |
 
 On mobile, pages are organized with a bottom navigation bar.
+
+## Subscriptions and landing page
+
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription per community:
+initial price **50,000 COP/month**, up to 10,000 accounts per community, 5 grace days, and
+payment through Mercado Pago Suscripciones in COP. The **Organization plan** lets an
+organization with more than one community buy several communities from `/suscribirse` or
+add additional communities from `/suscripcion`, up to 10 by default (configurable in
+`/plataforma`). If Mercado Pago fails or is not
+configured, the purchase is handled by email at `soporte@vie-app.co`, and
+superadministration activates it from `/plataforma`. Superadministration can also
+disable online payments from `/plataforma → Suscripciones`; manual payment remains
+available. Expired
+communities keep their data for 6 months; existing communities without a registered
+subscription remain exempt.
+
+- `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
+  is the sales page. `/suscripcion` is where administrators manage the subscription, and
+  `/condiciones` publishes the terms of service. The technical flow, Mercado Pago
+  variables, and tunnel test are in [docs/suscripciones.md](docs/suscripciones.md).
 
 ## User documentation
 
@@ -262,7 +283,7 @@ Sign in with code `plataforma` and that username. If the superadministrator lose
 
 From `/plataforma`, the superadministrator creates the organization, the community, and its first administrator with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the link once to copy it or open it in WhatsApp or email.
 
-Community administration creates the remaining accounts from **Accounts** with the same invitation flow: resident, guard, pool, or admin. The invitee opens the link, sets their password (8 to 72 bytes), becomes active, and signs in through normal login with the community code. The link is valid for **72 hours** and single use; **Resend invitation** or **New invitation** generates a new one and invalidates the previous one. Deactivating the account revokes the pending link. While the account is pending, "Password" cannot be used and it cannot be activated.
+Community administration creates the remaining accounts from **Accounts** with the same invitation flow: resident, guard, pool, or admin. The invitee opens the link, sets their password (8 to 72 characters; accents and emojis count as several), becomes active, and signs in through normal login with the community code. The link is valid for **72 hours** and single use; **Resend invitation** or **New invitation** generates a new one and invalidates the previous one. Deactivating the account revokes the pending link. While the account is pending, "Password" cannot be used and it cannot be activated.
 
 The administration CSV still creates active accounts with its `clave` column.
 
@@ -310,6 +331,16 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Previous key only during a `VIE_PII_KEY` rotation; remove it when done | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Months before purging operational data of a community with an expired or canceled subscription | `6` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Initial monthly plan price per community (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Initial account limit per community | `10000` |
+| `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Initial Organization plan community limit per organization (2 to 1000) | `10` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Grace days after the period ends | `5` |
+| `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Test Webhooks secret signature; validates `x-signature` | empty |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Mercado Pago Suscripciones Access Token for production | empty |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Production Webhooks secret signature; validates `x-signature` | empty |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
 | `VIE_RATE_LIMIT` | `1` enables rate limits (global and per route); `0` for tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Maximum burst per IP; `0` disables only the global limit | `600` |
@@ -410,7 +441,7 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
    - `VIE_CLIENT_IP_HEADER=x-real-ip` and `VIE_PROXY_CONFIABLE=1`: Railway terminates TLS at its edge and forwards `X-Real-IP` with the client IP (see [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
    - `VIE_GITHUB_REPO=efsierraa/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
    - `VIE_FEEDBACK_DIR=data/feedback`. Without a volume the disk is ephemeral: to keep attachments across redeploys, mount a volume in **Settings → Volumes** and point `VIE_FEEDBACK_DIR` inside it.
-   - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
+   - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
    - Do not set `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA`, or `PORT`: Railway injects them. The app uses `RAILWAY_GIT_COMMIT_SHA` in `/health` and in reports.
 4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.
 5. Click **Deploy**. The first build installs `requirements.txt` (~2 min). HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.

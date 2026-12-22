@@ -42,7 +42,7 @@ The change is saved with the same **Save configuration** button and is recorded 
 In `/admin/cuentas` you create and manage your community's accounts: `admin`, `guarda`, `residente`, and `piscina`.
 
 - **New account:** created inactive with at least one contact (email or WhatsApp-enabled mobile phone). The app tries to send the invitation by email and, if it cannot, by WhatsApp; it always shows the manual link with **Copy link**, **Open WhatsApp**, and **Open email**.
-- **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 bytes) at `/invitacion/<token>` and then signs in with the community code.
+- **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 characters; accents and emojis count as several) at `/invitacion/<token>` and then signs in with the community code.
 - **Resend invitation / New invitation:** generates a new link and invalidates the previous one. Deactivating the account revokes the pending link.
 - **Import users from CSV:** creates active accounts with the `clave` column; check the format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
 - **Activate, deactivate, assign password, and reset 2FA:** done from the same account list. Resetting 2FA requires a reason and is recorded.
@@ -80,6 +80,22 @@ The **Open disputes** panel on `/admin` shows the total open disputes, how many 
 On `/admin/disputas`, building administration filters by status (open, gate pending, waiting on resident, and resolved within 7, 30, or 90 days), text (reference, recipient, resident, tracking number, or description), tower, apartment, delivery date, and sort order. Each card shows the reference, destination, recipient, both parties' status, age since delivery (labeled **Delivered…**), delivery method with whether it clears the guard, and available evidence. **Open case** shows the detail with delivery data, the claimant's document and its check, the package photo thumbnail (expandable in the viewer and replaced by the empty or deleted state if the photo fails), change history, and the **Confirm gate side** action.
 
 The dispute remains two-party: administration only confirms the gate side and the resident confirms from their app; once the gate confirmed there is no button to resolve on the resident's behalf. Every confirmation is recorded in edit control. Only the building's `admin` role enters, and cases from another building respond `404`. Full guide in [`docs/centro-disputas-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-en.md) and captures in [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), and for the photo thumbnail in [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+## Hosted service subscription
+
+VIE's code is free (MIT) and can be copied, forked, adapted, and self-hosted for free. The official instance at `vie-app.co` is funded by a monthly subscription **per community**: initial price 50,000 COP/month, up to 10,000 accounts, and 5 grace days. The **Organization plan** lets an organization buy additional communities from `/suscripcion` up to the configurable limit (10 by default). The subscription pays for the hosted service, maintenance, and continuous development; it does not buy the code.
+
+Community administration opens **`/suscripcion`** from the menu or the **Subscription** link in the header. There it sees:
+
+- the plan status, price, and active-until date;
+- how many accounts the community uses against the limit;
+- the history of approved payments, with provider and reference;
+- buttons to pay or retry with Mercado Pago, request manual payment, and cancel automatic renewal;
+- the **Organization plan** form to buy one or more additional communities while the limit is not reached.
+
+Visible states: **payment pending** (the account is not active yet), **active**, **in grace period**, **expired**, **canceled**, and **canceled until the end of the period**. If a charge fails, the community keeps 5 grace days. After that, operation is blocked and only administration can enter `/suscripcion` to pay; data is kept for 6 months, is purged automatically if still expired at the end of that period, and is reactivated when payment is confirmed before then. Canceling stops the next renewal and keeps access until the end of the period already paid, with no automatic refunds.
+
+If Mercado Pago is unavailable or fails, the support email (`soporte@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma` and can disable online payments in `/plataforma → Suscripciones`; manual payment remains available. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Support and profile
 

@@ -20,7 +20,7 @@ Desde `/admin/cuentas` (administración del conjunto) o `/plataforma` (primer ad
 1. Se crea la cuenta **inactiva** con nombres, apellidos, usuario, rol y al menos un contacto: correo o celular móvil con WhatsApp.
 2. La app intenta enviar la invitación por **correo** y, si falta, está apagado o falla, por **WhatsApp**. Nunca envía ambos si el primero tuvo éxito.
 3. Si no hay canal configurado o falla, la cuenta no se revierte: se muestra el enlace de invitación una sola vez con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**.
-4. El invitado abre `/invitacion/<token>`, define su clave (8 a 72 bytes), queda activo y entra por `/login` con el código del conjunto.
+4. El invitado abre `/invitacion/<token>`, define su clave (8 a 72 caracteres; los acentos y emojis cuentan como varios), queda activo y entra por `/login` con el código del conjunto.
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 ## Contraseña y 2FA
 
-- La clave debe tener entre 8 y 72 bytes. Se cambia en **Mi perfil** (`/cuenta` → **Cambiar mi clave**).
+- La clave debe tener entre 8 y 72 caracteres; los acentos y emojis cuentan como varios. Se cambia en **Mi perfil** (`/cuenta` → **Cambiar mi clave**).
 - Cuando la cuenta ya está activa, administración puede asignar una clave desde **Cuentas**.
 - **2FA TOTP obligatorio** para administración y plataforma: sin código de 6 dígitos no se entra a `/admin` ni a `/plataforma`. Guarda y residente pueden activarlo u omitirlo.
 - Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).

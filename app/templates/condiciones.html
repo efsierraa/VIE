@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ t('condiciones.titulo_pagina') }}{% endblock %}
+{% block content %}
+<section class="card condiciones">
+  <p class="landing-eyebrow">{{ t('condiciones.eyebrow') }}</p>
+  <h1>{{ t('condiciones.titulo') }}</h1>
+  <p class="hint">{{ t('condiciones.intro') }}</p>
+
+  <h2>{{ t('condiciones.servicio_titulo') }}</h2>
+  <p>{{ t('condiciones.servicio_texto')|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.codigo_titulo') }}</h2>
+  <p>{{ t('condiciones.codigo_texto')|html_catalogo }}</p>
+
+  {# Los importes y días son números formateados; el correo editable se escapa con |e. #}
+  <h2>{{ t('condiciones.precio_titulo') }}</h2>
+  <p>{{ t('condiciones.precio_texto', precio=formatear_cop(config.precio_cop, idioma), limite=formatear_entero(config.limite_usuarios, idioma))|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.renovacion_titulo') }}</h2>
+  <p>{{ t('condiciones.renovacion_texto')|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.cancelacion_titulo') }}</h2>
+  <p>{{ t('condiciones.cancelacion_texto')|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.mora_titulo') }}</h2>
+  <p>{{ t('condiciones.mora_texto', gracia=formatear_entero(config.dias_gracia, idioma))|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.datos_titulo') }}</h2>
+  <p>{{ t('condiciones.datos_texto')|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.manual_titulo') }}</h2>
+  <p>{{ t('condiciones.manual_texto', email=(config.email_soporte|e))|html_catalogo }}</p>
+
+  <h2>{{ t('condiciones.contacto_titulo') }}</h2>
+  <p>{{ t('condiciones.contacto_texto', email=(config.email_soporte|e))|html_catalogo }}</p>
+
+  <p class="hint"><a href="/suscribirse">{{ t('condiciones.volver') }}</a> · <a href="/acerca">{{ t('condiciones.acerca') }}</a></p>
+</section>
+{% endblock %}

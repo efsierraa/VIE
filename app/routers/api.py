@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios, suscripciones
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -1515,6 +1515,10 @@ async def create_user(
     pais = _pais_de_conjunto_id(db, conjunto_id)
     celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
     try:
+        suscripciones.verificar_cupo_usuarios(db, conjunto_id)
+    except suscripciones.SuscripcionInvalida as exc:
+        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
+    try:
         user = _crear_usuario(
             db,
             nombres=data.nombres,
@@ -1563,7 +1567,11 @@ async def create_user(
 @router.patch("/perfil")
 def actualizar_perfil(
     data: PerfilIn,
-    user: User = Depends(require_api("residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN)),
+    user: User = Depends(
+        require_api(
+            "residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN, permitir_vencida=True
+        )
+    ),
     db: Session = Depends(get_db),
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
@@ -1735,6 +1743,7 @@ def editar_cuenta(
 
 @router.post("/users/csv")
 async def import_users_csv(
+    request: Request,
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
@@ -1757,14 +1766,30 @@ async def import_users_csv(
     if encabezado not in validos:
         raise HTTPException(
             400,
-            i18n.t("error.api.csv_encabezado_invalido", fila=",".join(esperado)),
+            i18n.tr(
+                request,
+                "error.api.csv_encabezado_invalido",
+                fila=",".join(esperado),
+            ),
         )
     con_celular = len(encabezado) >= 8
     con_email = len(encabezado) == 9
     conjunto_id = exigir_conjunto(admin)
     pais = _pais_de_conjunto_id(db, conjunto_id)
+    limite_cuentas = suscripciones.limite_usuarios_conjunto(db)
+    actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
+    disponibles = max(0, limite_cuentas - actuales)
+    if disponibles <= 0:
+        raise HTTPException(
+            400,
+            i18n.tr(
+                request,
+                "suscripcion.error.limite_usuarios",
+                limite=limite_cuentas,
+            ),
+        )
 
-    creados, errores = 0, []
+    creados, errores, omitidas = 0, [], 0
     for num, fila in enumerate(filas[1:], start=2):
         if not any(c.strip() for c in fila):
             continue
@@ -1774,6 +1799,22 @@ async def import_users_csv(
         nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
         celular = fila[7].strip() if con_celular and len(fila) > 7 else None
         email = fila[8].strip() if con_email and len(fila) > 8 else None
+        # Se revalida con lock por fila para que importaciones concurrentes no
+        # superen el cupo calculado antes de entrar al bucle.
+        try:
+            suscripciones.verificar_cupo_usuarios(db, conjunto_id)
+        except suscripciones.SuscripcionInvalida as exc:
+            errores.append(
+                f"línea {num}: " + i18n.tr(request, exc.clave, **exc.parametros)
+            )
+            # `num` es la línea 1-based de la fila actual; `filas[num:]`
+            # empieza en la fila siguiente y cuenta las que quedan sin procesar.
+            omitidas = sum(
+                1
+                for fila_restante in filas[num:]
+                if any(c.strip() for c in fila_restante)
+            )
+            break
         try:
             _crear_usuario(
                 db,
@@ -1805,7 +1846,10 @@ async def import_users_csv(
                 )
             errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username, admin)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
-    return {"ok": True, "creados": creados, "errores": errores}
+    resultado = {"ok": True, "creados": creados, "errores": errores}
+    if omitidas:
+        resultado["omitidas"] = omitidas
+    return resultado
 
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
@@ -1930,7 +1974,10 @@ def assign_password(
     if len(data.nueva) < 8:
         raise HTTPException(400, "La clave debe tener al menos 8 caracteres")
     if len(data.nueva.encode()) > 72:
-        raise HTTPException(400, "La clave no puede superar 72 bytes")
+        raise HTTPException(
+            400,
+            "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
+        )
     user = usuario_conjunto(db, user_id, admin)
     inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
     if inv is not None and inv.used_at is None:
@@ -2127,7 +2174,7 @@ def actualizar_configuracion_conjunto(
 def change_my_password(
     request: Request,
     data: PasswordChange,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "pw-me", 10, 600)
@@ -2150,7 +2197,10 @@ def change_my_password(
     if len(data.nueva) < 8:
         raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")
     if len(data.nueva.encode()) > 72:
-        raise HTTPException(400, "La clave no puede superar 72 bytes")
+        raise HTTPException(
+            400,
+            "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
+        )
     user.password_hash = hash_password(data.nueva)
     db.commit()
     log.info("clave_cambiada usuario=%s", user.username)
@@ -2168,7 +2218,10 @@ class TwoFADisable(BaseModel):
 
 
 @router.get("/me/2fa/status")
-def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db)):
+def estado_2fa(
+    user: User = Depends(require_api(permitir_vencida=True)),
+    db: Session = Depends(get_db),
+):
     import json
 
     try:
@@ -2181,7 +2234,7 @@ def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db
 @router.post("/me/2fa/setup/start")
 def iniciar_setup_2fa(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app import totp as _totp
@@ -2201,7 +2254,7 @@ def iniciar_setup_2fa(
 @router.post("/me/2fa/setup/verify")
 def confirmar_setup_2fa(
     data: TwoFAVerify,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -2222,7 +2275,7 @@ def confirmar_setup_2fa(
 @router.post("/me/2fa/disable")
 def desactivar_2fa(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app.auth import enforce_admin_2fa
@@ -2242,7 +2295,7 @@ def desactivar_2fa(
 @router.post("/me/2fa/backup/regenerar")
 def regenerar_respaldo(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -4548,6 +4601,10 @@ async def crear_admin(
         raise HTTPException(
             400, i18n.t("error.api.username_duplicado", username=username)
         )
+    try:
+        suscripciones.verificar_cupo_usuarios(db, conjunto.id)
+    except suscripciones.SuscripcionInvalida as exc:
+        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
     user = User(
         username=username,
         # Nadie conoce esta clave: el invitado define la suya con el enlace.
@@ -4578,6 +4635,10 @@ async def crear_admin(
         raise HTTPException(
             400, i18n.t("error.api.username_duplicado", username=username)
         )
+    except Exception:
+        db.rollback()
+        log.exception("plataforma_admin_creacion_error conjunto=%s", conjunto_id)
+        raise
     db.refresh(user)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t('suscripcion.vencida.titulo_pagina') }}{% endblock %}
+{% block content %}
+{# Solo administración gestiona la renovación; otros roles quedan bloqueados hasta regularizar. #}
+<section class="card narrow center">
+  <h1>{{ t('suscripcion.vencida.titulo') }}</h1>
+  <p>{{ t('suscripcion.vencida.texto')|html_catalogo }}</p>
+  <p class="hint">{{ t('suscripcion.vencida.ayuda') }}</p>
+  <p>
+    {% if user and user.role == 'admin' %}
+    <a class="button" href="/suscripcion">{{ t('suscripcion.vencida.ir_suscripcion') }}</a>
+    {% endif %}
+    <a class="button secundario" href="/logout">{{ t('suscripcion.vencida.salir') }}</a>
+  </p>
+</section>
+{% endblock %}

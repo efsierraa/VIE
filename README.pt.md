@@ -22,6 +22,7 @@ A ideia completa, os objetivos e o impacto estão em [pitch.md](pitch.md).
 ## Índice
 
 - [O que é VIE](#o-que-é-vie)
+- [Assinaturas e landing](#assinaturas-e-landing)
 - [Documentação para usuários](#documentação-para-usuários)
 - [Idiomas](#idiomas)
 - [Como funciona](#como-funciona)
@@ -55,6 +56,27 @@ acrescenta suporte e administração multi-condomínio. Cada tela resolve uma ta
 | **Assistente de suporte** | Responder dúvidas de uso apenas com a wiki, com voz, fotos opcionais, referências, limite diário e rascunho para o Suporte |
 
 No celular, as páginas são organizadas com uma barra de navegação inferior.
+
+## Assinaturas e landing
+
+O código do VIE é livre (MIT) e pode ser copiado, forkado, adaptado e auto-hospedado de
+graça. A instância oficial em `vie-app.co` é sustentada por uma assinatura mensal por
+condomínio: preço inicial de **50.000 COP/mês**, até 10.000 contas por condomínio, 5 dias
+de carência e pagamento com Mercado Pago Assinaturas em COP. O **plano Organização**
+permite que uma organização com mais de um condomínio compre vários condomínios em
+`/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por padrão
+(configurável em `/plataforma`). Se o Mercado Pago
+falhar ou não estiver configurado, a compra é tratada por e-mail em `soporte@vie-app.co`,
+e a superadministração a ativa em `/plataforma`. A superadministração também pode
+desativar os pagamentos online em `/plataforma → Suscripciones`; o pagamento manual
+continua disponível. Condomínios
+vencidos preservam os dados por 6 meses; condomínios existentes sem assinatura registrada
+ficam isentos.
+
+- `/` é a landing pública; `/login` continua sendo o acesso atual e `/suscribirse` é a
+  venda. `/suscripcion` é a gestão do administrador e `/condiciones` publica os termos do
+  serviço. O fluxo técnico, as variáveis do Mercado Pago e o teste com túnel estão em
+  [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentação para usuários
 
@@ -627,7 +649,7 @@ link uma única vez para copiá-lo ou abri-lo no WhatsApp ou no e-mail.
 
 A administração do condomínio cria o resto das contas em **Contas** com o mesmo
 fluxo de convite: morador, vigilante, piscina ou admin. O convidado abre o link, define
-sua senha (8 a 72 bytes), fica ativo e entra pelo login normal com o código do
+sua senha (8 a 72 caracteres; acentos e emojis contam como vários), fica ativo e entra pelo login normal com o código do
 condomínio. O link vale **72 horas** e é de uso único; **Reenviar convite** ou **Novo
 convite** gera um novo e invalida o anterior. Desativar a conta revoga o link
 pendente. Enquanto a conta estiver pendente não se pode usar «Senha» nem ativá-la.
@@ -685,6 +707,16 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Chave anterior apenas durante uma rotação de `VIE_PII_KEY`; remova ao terminar | vazio |
 | `VIE_COOKIE_SECURE` | `1` para cookies só por HTTPS (produção) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas e pacotes terminais | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar dados operacionais de um condomínio com assinatura vencida ou cancelada | `6` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Preço inicial do plano mensal por condomínio (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite inicial de contas por condomínio | `10000` |
+| `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite inicial de condomínios por organização para o plano Organização (2 a 1000) | `10` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Dias de carência após o fim do período | `5` |
+| `VIE_SOPORTE_EMAIL` | E-mail visível de suporte no fallback manual e nos termos | `soporte@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Assinaturas para testes; usado fora de produção | vazio |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Assinatura secreta de Webhooks para testes; valida `x-signature` | vazio |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Assinaturas para produção | vazio |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Assinatura secreta de Webhooks para produção; valida `x-signature` | vazio |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP de admin e superadmin; `0` só testes | `1` |
 | `VIE_RATE_LIMIT` | `1` ativa limites de taxa (global e por rota); `0` para testes | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Rajada máxima por IP; `0` desativa só o limite global | `600` |
@@ -843,7 +875,7 @@ Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os s
    - `VIE_FEEDBACK_DIR=data/feedback`. Sem volume o disco é efêmero: para conservar anexos
      entre reimplantações, monte um volume em **Settings → Volumes** e aponte
      `VIE_FEEDBACK_DIR` para dentro dele.
-   - Opcionais: `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` e as
+   - Opcionais: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` e as
      variáveis legadas `VIE_SMTP_*`, `VIE_WHATSAPP_*` se você vem de configuração por
      ambiente.
    - Não defina `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` nem `PORT`: a Railway as

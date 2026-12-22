@@ -23,6 +23,7 @@ L’idée complète, les objectifs et l’impact sont dans [pitch.md](pitch.md).
 ## Index
 
 - [Ce qu’est VIE](#ce-quest-vie)
+- [Abonnements et page d’accueil](#abonnements-et-page-daccueil)
 - [Documentation utilisateur](#documentation-utilisateur)
 - [Langues](#langues)
 - [Fonctionnement](#fonctionnement)
@@ -56,6 +57,26 @@ une tâche de guérite :
 | **Assistant de soutien** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
 
 Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
+
+## Abonnements et page d’accueil
+
+Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé
+gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel
+par immeuble : prix initial de **50 000 COP/mois**, jusqu’à 10 000 comptes par immeuble,
+5 jours de grâce et paiement avec Mercado Pago Abonnements en COP. Le **forfait
+Organisation** permet à une organisation de plus d’un immeuble d’acheter plusieurs
+immeubles depuis `/suscribirse` ou d’en ajouter depuis `/suscripcion`, jusqu’à 10 par
+défaut (configurable dans `/plataforma`). Si Mercado Pago échoue ou n’est pas configuré, l’achat est traité par
+courriel à `soporte@vie-app.co`, et la superadministration l’active depuis `/plataforma`.
+La superadministration peut aussi désactiver les paiements en ligne depuis
+`/plataforma → Suscripciones` ; le paiement manuel reste disponible.
+Les immeubles expirés conservent leurs données pendant 6 mois ; les
+immeubles existants sans abonnement enregistré restent exemptés.
+
+- `/` est la page d’accueil publique ; `/login` reste la connexion actuelle et
+  `/suscribirse` est la vente. `/suscripcion` est la gestion de l’administrateur et
+  `/condiciones` publie les conditions du service. Le flux technique, les variables
+  Mercado Pago et le test avec tunnel sont dans [docs/suscripciones.md](docs/suscripciones.md).
 
 ## Documentation utilisateur
 
@@ -589,7 +610,7 @@ WhatsApp ou le courriel.
 
 L’administration de l’immeuble crée les autres comptes depuis **Comptes** avec le même
 flux d’invitation : résident, garde, piscine ou admin. La personne invitée ouvre le lien,
-définit son mot de passe (8 à 72 octets), devient active et se connecte par la connexion
+définit son mot de passe (8 à 72 caractères ; les accents et les emojis comptent pour plusieurs), devient active et se connecte par la connexion
 normale avec le code de l’immeuble. Le lien est valable **72 heures** et à usage unique;
 **Renvoyer l’invitation** ou **Nouvelle invitation** en génère un nouveau et invalide le
 précédent. Désactiver le compte révoque le lien en attente. Tant que le compte est en
@@ -648,6 +669,16 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
+| `VIE_RETENCION_VENCIDA_MESES` | Mois avant purge des données opérationnelles d’un immeuble dont l’abonnement a expiré ou été annulé | `6` |
+| `VIE_SUSCRIPCION_PRECIO_COP` | Prix initial du forfait mensuel par immeuble (COP) | `50000` |
+| `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
+| `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Limite initiale d’immeubles par organisation pour le forfait Organisation (2 à 1000) | `10` |
+| `VIE_SUSCRIPCION_DIAS_GRACIA` | Jours de grâce après la fin de la période | `5` |
+| `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Signature secrète Webhooks pour les tests ; valide `x-signature` | vide |
+| `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token Mercado Pago Abonnements pour la production | vide |
+| `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` | Signature secrète Webhooks pour la production ; valide `x-signature` | vide |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
 | `VIE_RATE_LIMIT` | `1` active les limites de débit (globale et par route); `0` pour les tests | `1` |
 | `VIE_RATE_LIMIT_GLOBAL` | Rafale maximale par IP; `0` désactive seulement la limite globale | `600` |
@@ -813,7 +844,7 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
    - `VIE_FEEDBACK_DIR=data/feedback`. Sans volume, le disque est éphémère : pour conserver
      les pièces jointes entre redéploiements, montez un volume dans **Settings → Volumes**
      et pointez `VIE_FEEDBACK_DIR` à l’intérieur.
-   - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN`, `VIE_MERCADOPAGO_WEBHOOK_SECRET` et les
+   - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` et les
      variables héritées `VIE_SMTP_*`, `VIE_WHATSAPP_*` si vous venez d’une configuration par
      environnement.
    - Ne définissez pas `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA` ni `PORT` :

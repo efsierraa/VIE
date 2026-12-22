@@ -543,6 +543,138 @@
   </form>
 </dialog>
 
+{# La visibilidad del panel es cosmética: las mutaciones exigen ROLE_SUPERADMIN en require_api. #}
+{% if user and user.role == "superadmin" %}
+<details class="card" id="suscripciones-config">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.suscripciones_titulo') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip">{{ formatear_cop(suscripcion_config.precio_cop, idioma) }}</span>
+        <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios, idioma)) }}</span>
+        <span class="chip">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
+        <span class="chip {{ 'estado-activo' if suscripcion_config.pagos_habilitados else 'pendiente' }}">{{ t('plataforma.suscripciones_chip_pagos_on' if suscripcion_config.pagos_habilitados else 'plataforma.suscripciones_chip_pagos_off') }}</span>
+        <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
+      </span>
+    </span>
+  </summary>
+  <p class="hint">{{ t('plataforma.suscripciones_ayuda')|html_catalogo }}</p>
+  <p id="suscripciones-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+
+  <form class="form" id="suscripciones-config-form">
+    <h3>{{ t('plataforma.suscripciones_config_titulo') }}</h3>
+    <div class="row">
+      <label>{{ t('plataforma.suscripciones_precio') }}
+        <input name="precio_cop" type="number" min="1000" max="100000000" step="1" inputmode="numeric" value="{{ suscripcion_config.precio_cop }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_limite') }}
+        <input name="limite_usuarios" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="{{ suscripcion_config.limite_usuarios }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_gracia') }}
+        <input name="dias_gracia" type="number" min="0" max="90" step="1" inputmode="numeric" value="{{ suscripcion_config.dias_gracia }}" required>
+      </label>
+      <label>{{ t('plataforma.suscripciones_max_conjuntos') }}
+        <input name="max_conjuntos_organizacion" type="number" min="2" max="1000" step="1" inputmode="numeric" value="{{ suscripcion_config.max_conjuntos_organizacion }}" required>
+      </label>
+    </div>
+    <label>{{ t('plataforma.suscripciones_email') }}
+      <input name="email_soporte" type="email" maxlength="320" value="{{ suscripcion_config.email_soporte|e }}" required>
+    </label>
+    <label class="check">
+      <input name="pagos_habilitados" type="checkbox"{% if suscripcion_config.pagos_habilitados %} checked{% endif %}>
+      {{ t('plataforma.suscripciones_pagos_habilitados') }}
+    </label>
+    <p class="hint">{{ t('plataforma.suscripciones_pagos_ayuda') }}</p>
+    <p class="hint">{{ t('plataforma.suscripciones_config_ayuda') }}</p>
+    <button type="submit">{{ t('comun.guardar') }}</button>
+  </form>
+
+  <h3>{{ t('plataforma.suscripciones_solicitudes_titulo') }}</h3>
+  {% if solicitudes_manuales %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('plataforma.suscripciones_col_organizacion') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_admin') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_monto') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_fecha') }}</th>
+          <th>{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in solicitudes_manuales %}
+        <tr>
+          <td>{{ item.org.name if item.org else '—' }}</td>
+          <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
+          <td>{{ item.admin.username if item.admin else '—' }}</td>
+          <td>{% if item.suscripcion %}{{ formatear_cop(item.suscripcion.precio_cop, idioma) }}{% else %}—{% endif %}</td>
+          <td>{{ item.solicitud.creada_en|dt }}</td>
+          <td>
+            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            <button type="button" class="small danger" data-suscripcion-accion="solicitud-descartar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_descartar') }}</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.suscripciones_sin_solicitudes') }}</p>
+  {% endif %}
+  {% if solicitudes_truncadas %}
+  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas') }}</p>
+  {% endif %}
+
+  <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
+  {% if suscripciones_plataforma %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('plataforma.suscripciones_col_organizacion') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_admin') }}</th>
+          <th>{{ t('comun.estado') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_precio') }}</th>
+          <th>{{ t('plataforma.suscripciones_col_vigencia') }}</th>
+          <th>{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in suscripciones_plataforma %}
+        <tr>
+          <td>{{ item.org.name if item.org else '—' }}</td>
+          <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
+          <td>{{ item.admin.username if item.admin else '—' }}</td>
+          <td>
+            {% set estado_clase = item.estado if item.estado in estados_validos else 'pendiente' %}
+            {% set estado_texto = item.estado if item.estado in estados_validos else 'desconocido' %}
+            <span class="chip chip-suscripcion-{{ estado_clase }}">{{ t('suscripcion.estado.' ~ estado_texto) }}</span>
+            {% if item.solicitud %}<span class="chip pendiente">{{ t('plataforma.suscripciones_solicitud_pendiente') }}</span>{% endif %}
+          </td>
+          <td>{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
+          <td>{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
+          <td>
+            {% if item.solicitud %}
+            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.suscripciones_sin_registros') }}</p>
+  {% endif %}
+  {% if suscripciones_truncadas %}
+  <p class="hint">{{ t('plataforma.suscripciones_lista_truncada') }}</p>
+  {% endif %}
+</details>
+{% endif %}
+
 {% for item in organizaciones %}
 {% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}
 <details class="card org" data-org="{{ item.o.id }}" data-buscar="{{ item.buscar }}" data-pendientes="{{ item.n_pendientes }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
@@ -653,5 +785,6 @@
 {% block scripts %}
 <script src="{{ estatico('/static/js/invitacion_ui.js') }}" defer></script>
 <script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
+<script src="{{ estatico('/static/js/suscripcion_plataforma.js') }}" defer></script>
 <script src="{{ estatico('/static/js/asistente_uso.js') }}" defer></script>
 {% endblock %}

@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
+{% block content %}
+<h1>{{ t('suscripcion.titulo') }}</h1>
+<p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
+{% if not config.pagos_habilitados %}
+<p class="alert alerta" role="status">{{ t('suscripcion.pagos_deshabilitados_aviso') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>
+{% endif %}
+
+{% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
+{% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+
+{% if resumen.exenta %}
+<section class="card" id="suscripcion-exenta">
+  <h2>{{ t('suscripcion.exenta_titulo') }}</h2>
+  <p>{{ t('suscripcion.exenta_texto')|html_catalogo }}</p>
+  <div class="suscripcion-oss">
+    <p><strong>{{ t('suscripcion.oss_titulo') }}</strong> {{ t('suscripcion.oss_texto')|html_catalogo }}</p>
+  </div>
+</section>
+{% else %}
+{% set s = resumen.suscripcion %}
+{% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
+{% set estado_clase = estado_actual %}
+{% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
+<section class="card suscripcion-panel" aria-labelledby="suscripcion-estado-titulo">
+  <div class="suscripcion-panel-cabecera">
+    <div>
+      <p class="landing-eyebrow">{{ t('suscripcion.plan_titulo') }}</p>
+      <h2 id="suscripcion-estado-titulo">{{ formatear_cop(resumen.precio_cop, idioma) }} <span>/ {{ t('suscripcion.mes') }}</span></h2>
+    </div>
+    <span class="chip chip-suscripcion-{{ estado_clase }}">{{ estado_texto }}</span>
+  </div>
+
+  <dl class="suscripcion-datos">
+    <div><dt>{{ t('suscripcion.estado_actual') }}</dt><dd>{{ estado_texto }}</dd></div>
+    {% if resumen.periodo_fin %}<div><dt>{{ t('suscripcion.vigente_hasta') }}</dt><dd>{{ resumen.periodo_fin|dt }}</dd></div>{% endif %}
+    {% if resumen.gracia_hasta and resumen.estado == 'gracia' %}<div><dt>{{ t('suscripcion.gracia_hasta') }}</dt><dd>{{ resumen.gracia_hasta|dt }}</dd></div>{% endif %}
+    {% if resumen.cancelar_al_final and resumen.acceso %}<div><dt>{{ t('suscripcion.renovacion') }}</dt><dd>{{ t('suscripcion.renovacion_cancelada') }}</dd></div>{% endif %}
+  </dl>
+
+  {% if resumen.estado == 'pendiente' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_pendiente') }}</p>
+  {% elif resumen.estado == 'gracia' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_gracia') }}</p>
+  {% elif resumen.estado == 'vencida' %}
+  <p class="alert error" role="status">{{ t('suscripcion.aviso_vencida') }}</p>
+  {% elif resumen.estado == 'cancelada' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada') }}</p>
+  {% elif resumen.estado == 'cancelada_al_final' %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada_al_final', fecha=(resumen.periodo_fin|dt)) }}</p>
+  {% endif %}
+
+  <div class="suscripcion-acciones">
+    {% if resumen.puede_pagar %}
+    <form method="post" action="/suscripcion/pagar">
+      {% if resumen.estado == 'activa' %}
+      <button type="submit">{{ t('suscripcion.activar_pago_automatico') }}</button>
+      {% elif resumen.estado in ('vencida', 'gracia', 'cancelada') %}
+      <button type="submit">{{ t('suscripcion.reintentar_pago') }}</button>
+      {% else %}
+      <button type="submit">{{ t('suscripcion.pagar') }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if resumen.puede_cancelar %}
+    <form method="post" action="/suscripcion/cancelar">
+      <button type="submit" class="secundario">{{ t('suscripcion.cancelar') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if resumen.puede_cancelar %}
+  <p class="hint">{{ t('suscripcion.cancelar_ayuda') }}</p>
+  {% endif %}
+</section>
+
+<section class="card" id="suscripcion-cuentas">
+  <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
+  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios, idioma), limite=formatear_entero(resumen.limite_usuarios, idioma)) }}</p>
+</section>
+
+  {% set org = resumen_organizacion|default({}) %}
+  {% set org_disponibles = org.disponibles|default(0, true)|int %}
+  {% if org %}
+<section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
+  <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
+  <h2 id="organizacion-plan-titulo">{{ t('suscripcion.organizacion.titulo') }}</h2>
+  <p class="hint">{{ t('suscripcion.organizacion.texto', precio=formatear_cop(config.precio_cop, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  <p><strong>{{ t('suscripcion.organizacion.conteo', actuales=formatear_entero(org.conjuntos, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</strong></p>
+  {% if org.puede_agregar and org_disponibles > 0 %}
+  <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>
+    <label>{{ t('suscripcion.organizacion.cantidad') }}
+      <select name="cantidad" data-cantidad-conjuntos>
+        {% for numero in range(1, org_disponibles + 1) %}
+        <option value="{{ numero }}"{% if (formulario_org.cantidad|default(1))|int == numero %} selected{% endif %}>{{ numero }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="hint">{{ t('suscripcion.organizacion.cantidad_ayuda', maximo=formatear_entero(org.disponibles, idioma)) }}</p>
+    <div id="organizacion-conjuntos" data-conjuntos-extra data-conjuntos-modo="total">
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" value="{{ formulario_org.conjunto|default('')|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ formulario_org.codigo|default('')|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+      {% for extra in formulario_org.extras|default([]) %}
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" value="{{ extra.conjunto|e }}" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ extra.codigo|e }}" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <template id="organizacion-conjunto-plantilla">
+      <div class="row plan-extra-fila">
+        <label>{{ t('suscribirse.conjunto') }}
+          <input name="conjunto" required minlength="2" maxlength="120" placeholder="{{ t('suscribirse.conjunto_placeholder') }}">
+        </label>
+        <label>{{ t('suscribirse.codigo') }}
+          <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('suscribirse.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('suscribirse.codigo_placeholder') }}">
+        </label>
+      </div>
+    </template>
+    <label>{{ t('suscribirse.pais') }}
+      <select name="pais" required>
+        {% for opcion in paises_opciones() %}
+        <option value="{{ opcion.codigo }}"{% if (formulario_org.pais|default('CO'))|upper == opcion.codigo %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="hint">{{ t('suscripcion.organizacion.admin_nota') }}</p>
+    <div class="suscripcion-acciones">
+      <button type="submit" name="accion" value="mercadopago"{% if not config.pagos_habilitados %} disabled{% endif %}>{{ t('suscripcion.organizacion.pagar_mp') }}</button>
+      <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  {% endif %}
+  {% if org.lista|length > 1 %}
+  <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>
+  <ul class="suscripcion-organizacion-lista">
+    {% for item in org.lista %}
+    <li>
+      <strong>{{ item.nombre }}</strong> <code>{{ item.codigo }}</code>
+      <span class="chip chip-suscripcion-{{ item.estado if item.estado in estados_validos else 'pendiente' }}">{{ t('suscripcion.estado.' ~ (item.estado if item.estado in estados_validos else 'desconocido')) }}</span>
+      {% if not item.actual and item.token %}
+      {% if config.pagos_habilitados and item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia') %}
+      <form method="post" action="/suscribirse/reintentar/{{ item.token|urlencode }}" class="suscripcion-pago-inline">
+        <button type="submit" class="small">{{ t('suscripcion.organizacion.pagar_conjunto_mp') }}</button>
+      </form>
+      {% endif %}
+      <a href="/suscripcion/estado/{{ item.token|urlencode }}">{{ t('suscripcion.organizacion.ver_estado') }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+{% set manual_action = "/suscripcion/manual" %}
+{% set manual_mostrar_form = mostrar_manual %}
+{% set manual_mostrar_contacto = resumen.estado in ('activa', 'cancelada_al_final') %}
+{% include "_suscripcion_manual.html" %}
+
+<section class="card" id="suscripcion-historial">
+  <h2>{{ t('suscripcion.historial_titulo') }}</h2>
+  {% if resumen.pagos %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('suscripcion.col_fecha') }}</th>
+          <th>{{ t('suscripcion.col_monto') }}</th>
+          <th>{{ t('suscripcion.col_proveedor') }}</th>
+          <th>{{ t('suscripcion.col_periodo') }}</th>
+          <th>{{ t('suscripcion.col_referencia') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set proveedores_validos = ('mercadopago', 'manual') %}
+        {% for pago in resumen.pagos %}
+        <tr>
+          <td>{{ pago.pagado_en|dt }}</td>
+          <td>{{ formatear_cop(pago.monto_cop, idioma) }}</td>
+          {% set proveedor_actual = pago.proveedor if pago.proveedor in proveedores_validos else 'manual' %}
+          <td>{{ t('suscripcion.proveedor.' ~ proveedor_actual) }}</td>
+          <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
+          {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}
+          <td>{{ (pago.detalle or pago.referencia or '')|truncate(160, true, '…') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('suscripcion.historial_vacio') }}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t('suscripcion.oss_titulo') }}</h2>
+  <p>{{ t('suscripcion.oss_texto')|html_catalogo }}</p>
+  <p class="hint"><a href="/condiciones">{{ t('suscripcion.condiciones') }}</a></p>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ estatico('/static/js/suscripcion_plan.js') }}" defer></script>
+{% endblock %}

@@ -20,7 +20,7 @@ Depuis `/admin/cuentas` (administration de l’immeuble) ou `/plataforma` (premi
 1. Le compte est créé **inactif** avec prénoms et nom de famille, nom d’utilisateur, rôle et au moins un contact : courriel ou cellulaire compatible WhatsApp.
 2. L’application essaie d’envoyer l’invitation par **courriel** et, s’il manque, est désactivé ou échoue, par **WhatsApp**. Elle n’envoie jamais les deux si le premier a réussi.
 3. Si aucun canal n’est configuré ou s’il échoue, le compte n’est pas annulé : le lien d’invitation s’affiche une fois avec **Copier le lien**, **Ouvrir WhatsApp** et **Ouvrir le courriel**.
-4. La personne invitée ouvre `/invitacion/<token>`, définit son mot de passe (8 à 72 octets), devient active et se connecte à `/login` avec le code de l’immeuble.
+4. La personne invitée ouvre `/invitacion/<token>`, définit son mot de passe (8 à 72 caractères ; les accents et les emojis comptent pour plusieurs), devient active et se connecte à `/login` avec le code de l’immeuble.
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 ## Mot de passe et 2FA
 
-- Le mot de passe doit contenir entre 8 et 72 octets. Il se change dans **Mon profil** (`/cuenta` → **Changer mon mot de passe**).
+- Le mot de passe doit contenir entre 8 et 72 caractères ; les accents et les emojis comptent pour plusieurs. Il se change dans **Mon profil** (`/cuenta` → **Changer mon mot de passe**).
 - Une fois le compte actif, l’administration peut attribuer un mot de passe depuis **Comptes**.
 - **2FA TOTP obligatoire** pour l’administration et la plateforme : sans code à 6 chiffres, impossible d’entrer dans `/admin` ou `/plataforma`. Les gardes et les résidents peuvent l’activer ou le sauter.
 - Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).

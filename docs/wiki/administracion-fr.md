@@ -42,7 +42,7 @@ Le changement est enregistré avec le même bouton **Enregistrer la configuratio
 Dans `/admin/cuentas` vous créez et gérez les comptes de votre immeuble : `admin`, `guarda`, `residente` et `piscina`.
 
 - **Nouveau compte :** créé inactif avec au moins un contact (courriel ou cellulaire compatible WhatsApp). L’application essaie d’envoyer l’invitation par courriel et, si elle ne peut pas, par WhatsApp; elle affiche toujours le lien manuel avec **Copier le lien**, **Ouvrir WhatsApp** et **Ouvrir le courriel**.
-- **Invitation :** dure 72 heures, ne fonctionne qu’une seule fois et est invalidée lorsqu’on la renvoie ou qu’on en génère une nouvelle. Tant qu’elle est en attente, vous ne pouvez pas attribuer de mot de passe ni activer manuellement. La personne invitée définit son mot de passe (8 à 72 octets) à `/invitacion/<token>` puis se connecte avec le code de l’immeuble.
+- **Invitation :** dure 72 heures, ne fonctionne qu’une seule fois et est invalidée lorsqu’on la renvoie ou qu’on en génère une nouvelle. Tant qu’elle est en attente, vous ne pouvez pas attribuer de mot de passe ni activer manuellement. La personne invitée définit son mot de passe (8 à 72 caractères ; les accents et les emojis comptent pour plusieurs) à `/invitacion/<token>` puis se connecte avec le code de l’immeuble.
 - **Renvoyer l’invitation / Nouvelle invitation :** génère un nouveau lien et invalide le précédent. Désactiver le compte révoque le lien en attente.
 - **Importer des utilisateurs depuis un CSV :** crée des comptes actifs avec la colonne `clave`; vérifiez le format dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
 - **Activer, désactiver, attribuer un mot de passe et réinitialiser la 2FA :** depuis la même liste de comptes. La réinitialisation de la 2FA exige un motif et est consignée.
@@ -79,6 +79,22 @@ Le panneau **Litiges ouverts** de `/admin` montre le total des litiges ouverts, 
 Dans `/admin/disputas`, l’administration de l’immeuble filtre par statut (ouverts, guérite en attente, en attente du résident et résolus sur 7, 30 ou 90 jours), texte (référence, destinataire, résident, numéro de suivi ou description), tour, appartement, date de livraison et tri. Chaque carte montre la référence, la destination, le destinataire, le statut des deux parties, l’ancienneté depuis la livraison (libellée **Livré…**), la méthode de livraison avec son effet de dégagement et la preuve disponible. **Ouvrir le cas** montre le détail avec les données de livraison, la pièce du réclamant et sa vérification, la miniature de la photo du colis (agrandissable dans la visionneuse et remplacée par l’état vide ou supprimé si la photo échoue), l’historique des modifications et l’action **Confirmer le côté guérite**.
 
 Le litige reste à deux parties : l’administration ne confirme que le côté guérite et le résident confirme depuis son application ; une fois la guérite confirmée, aucun bouton ne permet de résoudre à la place du résident. Chaque confirmation est consignée dans le contrôle des modifications. Seul le rôle `admin` de l’immeuble entre, et les cas d’un autre immeuble répondent `404`. Guide complet dans [`docs/centro-disputas-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-fr.md) et captures dans [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), et pour la miniature de la photo dans [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+## Abonnement au service hébergé
+
+Le code de VIE est libre (MIT) et peut être copié, forké, adapté et auto-hébergé gratuitement. L’instance officielle sur `vie-app.co` est financée par un abonnement mensuel **par immeuble** : prix initial de 50 000 COP/mois, jusqu’à 10 000 comptes et 5 jours de grâce. Le **forfait Organisation** permet d’acheter des immeubles supplémentaires pour la même organisation depuis `/suscripcion` jusqu’à la limite configurable (10 par défaut). L’abonnement paie le service hébergé, la maintenance et le développement continu ; il n’achète pas le code.
+
+L’administration de l’immeuble ouvre **`/suscripcion`** depuis le menu ou le lien **Abonnement** de l’en-tête. Elle y voit :
+
+- l’état du forfait, le prix et la date de fin de validité ;
+- le nombre de comptes utilisés par l’immeuble par rapport à la limite ;
+- l’historique des paiements approuvés, avec fournisseur et référence ;
+- les boutons pour payer ou réessayer avec Mercado Pago, demander un paiement manuel et annuler le renouvellement automatique ;
+- le formulaire du **forfait Organisation** pour acheter un ou plusieurs immeubles supplémentaires tant que la limite n’est pas atteinte.
+
+États visibles : **paiement en attente** (le compte n’est pas encore actif), **actif**, **en période de grâce**, **expiré**, **annulé** et **annulé jusqu’à la fin de la période**. Si un paiement échoue, l’immeuble conserve 5 jours de grâce. Passé ce délai, l’exploitation est bloquée et seule l’administration peut entrer dans `/suscripcion` pour payer ; les données sont conservées pendant 6 mois, sont purgées automatiquement si l’abonnement reste expiré au terme de ce délai et sont réactivées dès la confirmation du paiement avant cette date. L’annulation arrête le prochain renouvellement et maintient l’accès jusqu’à la fin de la période déjà payée, sans remboursement automatique.
+
+Si Mercado Pago est indisponible ou échoue, le courriel d’assistance (`soporte@vie-app.co` par défaut) est affiché et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma` et peut désactiver les paiements en ligne dans `/plataforma → Suscripciones` ; le paiement manuel reste disponible. La page publique de suivi sans session affiche seulement l’état, la validité et la référence manuelle ; l’organisation, l’immeuble, le compte et le prix apparaissent après connexion en tant qu’administration. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Assistance et profil
 

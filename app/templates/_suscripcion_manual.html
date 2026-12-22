@@ -1,0 +1,26 @@
+{# Contrato: resumen.precio_cop, idioma y enlace_manual/email_soporte; los flags
+   manual_mostrar_form, manual_mostrar_contacto y manual_action los define quien incluye el parcial.
+   El POST está protegido en servidor por validación de Origin/Referer same-origin. #}
+{% set resumen = resumen|default({}) %}
+{% set manual_mostrar_form = manual_mostrar_form|default(false) %}
+{% set manual_mostrar_contacto = manual_mostrar_contacto|default(false) %}
+<section class="card suscripcion-manual" aria-labelledby="suscripcion-manual-titulo">
+  <h2 id="suscripcion-manual-titulo">{{ t('suscripcion.manual_titulo') }}</h2>
+  <p>{{ t('suscripcion.manual_texto')|html_catalogo }}</p>
+  <dl class="suscripcion-datos">
+    <div><dt>{{ t('suscripcion.manual_referencia') }}</dt><dd><code>{{ referencia_manual|default('') }}</code></dd></div>
+    <div><dt>{{ t('suscripcion.manual_monto') }}</dt><dd>{{ formatear_cop(resumen.precio_cop|default(0), idioma) }}</dd></div>
+    <div><dt>{{ t('suscripcion.manual_email') }}</dt>
+      <dd>{% if enlace_manual %}<a href="{{ enlace_manual|e }}">{{ email_soporte|default('')|e }}</a>{% else %}{{ email_soporte|default('')|e }}{% endif %}</dd>
+    </div>
+  </dl>
+  {% if resumen.solicitud_manual %}
+  <p class="alert ok" role="status">{{ t('suscripcion.manual_solicitada') }}</p>
+  {% elif manual_mostrar_form and manual_action %}
+  <form method="post" action="{{ manual_action|e }}" data-suscripcion-form>
+    <button type="submit" class="secundario">{{ t('suscripcion.manual_boton') }}</button>
+  </form>
+  {% elif manual_mostrar_contacto %}
+  <p class="hint">{{ t('suscripcion.manual_contacto_activo') }}</p>
+  {% endif %}
+</section>

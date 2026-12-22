@@ -54,6 +54,21 @@ L’administrateur de chaque immeuble décide dans `/admin` si son immeuble util
 
 Le guide d’exploitation de l’URL publique, SMTP, Twilio, modèles, coûts et diagnostics vit seulement dans le dépôt : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) et [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
 
+## Abonnements et page d’accueil
+
+La page d’accueil publique est `/` et mène à la connexion actuelle (`/login`) et à la vente (`/suscribirse`). Elle explique que le code de VIE est libre (MIT), que chacun peut le copier, le forker, l’adapter et l’auto-héberger gratuitement, et que l’abonnement du service hébergé finance la maintenance et le développement continu. `/suscripcion` est la gestion de l’administrateur de l’immeuble et `/condiciones` publie les conditions du service.
+
+Chaque **immeuble** a son propre abonnement mensuel et son propre compte d’administration. Le **forfait Organisation** permet à une organisation de plus d’un immeuble d’acheter des immeubles supplémentaires depuis `/suscripcion` jusqu’à la limite configurable (10 par défaut). Le prix initial est de 50 000 COP/mois par immeuble et chaque immeuble admet jusqu’à 10 000 comptes. Les immeubles expirés conservent leurs données pendant 6 mois, puis sont purgés automatiquement s’ils ne sont pas renouvelés ; les immeubles existants sans abonnement enregistré et ceux créés directement par la plateforme restent exemptés.
+
+Dans **`/plataforma → Abonnements`**, la superadministration :
+
+- configure le prix mensuel en COP, la limite de comptes, le nombre maximal d’immeubles par organisation, les jours de grâce et le courriel d’assistance ;
+- examine les demandes de paiement manuel créées lorsque Mercado Pago échoue ou que l’acheteur choisit un virement ;
+- active un mois de service pour une demande ou un abonnement, ce qui enregistre le paiement manuel et active l’immeuble et son admin s’ils étaient en attente ;
+- écarte les demandes manuelles sans toucher à l’accès et consulte l’état et la date de fin de validité des abonnements.
+
+Le paiement automatique utilise Mercado Pago Abonnements en COP et un webhook signé sur `/webhooks/mercadopago`. Si Mercado Pago n’est pas configuré ou échoue, l’achat affiche `soporte@vie-app.co` et est enregistré pour activation manuelle. Les identifiants Mercado Pago sont chargés depuis le `.env` local ou les variables Railway ; ils ne sont jamais enregistrés dans la base ni affichés dans le panneau. La procédure technique et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Comptes du personnel
 
 L’entreprise et l’administration de l’immeuble créent les comptes `guarda`, `piscina` et `admin` par invitation ou CSV. Voir [Comptes](cuentas-fr). Pour la configuration et la récupération de la 2FA, voir [Administration](administracion-fr).

@@ -80,7 +80,7 @@ El rol de piscina registra entradas y salidas de adultos residentes, niños —s
 |---|---|
 | **Objetivo** | Digitalizar y fortalecer el control de ingresos y egresos en conjuntos residenciales, con tecnología accesible para porterías de cualquier presupuesto. |
 | **Propósito** | Un proyecto **social y open source** con dos motores: mejorar el portafolio profesional de quien lo desarrolla y, sobre todo, **hacerle la vida más fácil a los guardas** — los primeros en servir y los últimos en ser escuchados. Esta app nació por mi tío, que es guarda. Es una app hecha con el corazón. |
-| **Impacto** | - **Seguridad**: trazabilidad de quién entra, quién autorizó, cuánto duró la visita y con qué evidencia se entregó cada paquete.<br>- **Dignidad laboral**: menos carga manual para el guarda, menos error humano.<br>- **Comunidad**: residentes con control real sobre quién accede a su hogar y sobre sus paquetes.<br>- **Software libre**: licencia MIT; cualquier conjunto puede usarlo, adaptarlo y mejorarlo. Sin licencias, sin suscripciones, sin letra pequeña — y con una comunidad que corrige bugs y añade mejoras. |
+| **Impacto** | - **Seguridad**: trazabilidad de quién entra, quién autorizó, cuánto duró la visita y con qué evidencia se entregó cada paquete.<br>- **Dignidad laboral**: menos carga manual para el guarda, menos error humano.<br>- **Comunidad**: residentes con control real sobre quién accede a su hogar y sobre sus paquetes.<br>- **Software libre**: licencia MIT; cualquier conjunto puede copiarlo, forkearlo, adaptarlo, mejorarlo y autoalojarlo gratis, sin licencias propietarias. La suscripción del servicio alojado en `vie-app.co` financia el alojamiento, el mantenimiento y el desarrollo continuo; no compra el código ni encierra los datos. |
 
 ## 5. Lo que hace hoy
 
@@ -92,6 +92,7 @@ El rol de piscina registra entradas y salidas de adultos residentes, niños —s
 - **Administración**: métricas del día, cuentas por formulario o CSV, historial filtrable de ingresos, paquetes y piscina, exportación a Excel, control de ediciones, reemisión de pases y envío por WhatsApp.
 - **Soporte**: cualquier cuenta autenticada envía reportes de error, sugerencia u otro con hasta 4 imágenes o videos. El reporte incluye conjunto, rol, pantalla y versión, y se publica como issue público de GitHub; el formulario exige consentimiento.
 - **Organizaciones y conjuntos**: varias organizaciones y conjuntos en una instalación, con datos aislados por conjunto y login con código de conjunto más usuario.
+- **Landing y suscripciones**: la portada pública presenta VIE, enlaza al login y a la venta, y explica que el código es open source. La suscripción mensual por conjunto se paga con Mercado Pago en COP (con renovación automática y webhook firmado) o se gestiona manualmente; al confirmarse el pago se crean las credenciales del conjunto y de su administración, con límite configurable de cuentas y periodo de gracia. El plan Organización permite comprar conjuntos adicionales para una misma organización hasta el tope configurable. Si la suscripción vence, los datos se conservan 6 meses. El servicio alojado se sostiene con esa suscripción; el autoalojamiento sigue siendo gratuito.
 - **Seguridad**: claves con bcrypt, sesiones firmadas, segundo factor TOTP obligatorio para administración y plataforma, limitador de intentos, cabeceras de seguridad, fotos sin EXIF, respaldos verificados y retención automática.
 - **Cámara**: escaneo de QR y códigos de barras en el navegador, zoom hasta 10× en los visores de portería, selector de cámara y restauración experimental con IA desactivada por defecto.
 - **PWA**: se usa desde el navegador y se puede instalar en el celular; sin bundler ni framework.
@@ -131,7 +132,7 @@ Lo que ya está en la app —visitas, paquetes, piscina, historial, multi-conjun
 
 ## 10. Llamado a la acción
 
-VIE es **gratuita, libre y comunitaria**. Estamos buscando el **conjunto piloto** donde nacer, crecer y demostrar que la seguridad residencial no necesita presupuestos gigantes: necesita buena tecnología, hecha por gente que conoce el problema de cerca.
+VIE es **gratuita, libre y comunitaria**: el código es MIT y se puede autoalojar sin pagar. El servicio alojado en `vie-app.co` se sostiene con una suscripción mensual por conjunto. Estamos buscando el **conjunto piloto** donde nacer, crecer y demostrar que la seguridad residencial no necesita presupuestos gigantes: necesita buena tecnología, hecha por gente que conoce el problema de cerca.
 
 **¿Tienes un conjunto, una empresa de seguridad o una administración dispuesta a probarlo? Hablemos.**
 
