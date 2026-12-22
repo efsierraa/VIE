@@ -58,7 +58,7 @@ A administração revisa os relatos do condomínio em `/admin/soporte` e tenta n
 
 ## Assistente de suporte
 
-O botão flutuante do aplicativo inclui **Assistente**, um diálogo para perguntas de uso que responde com a wiki do VIE como única fonte e cita as páginas usadas. Se a wiki não cobrir a pergunta, se o assistente estiver desativado ou sem cota, ou se falhar o modelo ou a wiki, o link **Continuar em Suporte** abre este formulário com um rascunho da pergunta, a última resposta ou aviso, as referências, as fotos anexadas se couberem e o idioma. Nada é publicado automaticamente: revise o texto, anexe o que faltar e marque o consentimento antes de enviar; o rascunho é limpo após um envio bem-sucedido. O assistente apenas orienta: não relata erros nem consulta dados de moradores, visitas ou encomendas. Detalhes em [Assistente de suporte](asistente-de-soporte-pt).
+O botão flutuante do aplicativo inclui **Assistente de suporte**, um diálogo para perguntas de uso que responde com a wiki do VIE como única fonte e cita as páginas usadas. Se a wiki não cobrir a pergunta, se o assistente estiver desativado ou sem cota, ou se falhar o modelo ou a wiki, o link **Continuar em Suporte** abre este formulário com um rascunho da pergunta, a última resposta ou aviso, as referências, as fotos anexadas se couberem e o idioma. Nada é publicado automaticamente: revise o texto, anexe o que faltar e marque o consentimento antes de enviar; o rascunho é limpo após um envio bem-sucedido. O assistente apenas orienta: não relata erros nem consulta dados de moradores, visitas ou encomendas. Detalhes em [Assistente de suporte](asistente-de-soporte-pt).
 
 ## Configuração de publicação
 

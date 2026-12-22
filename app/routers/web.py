@@ -2033,7 +2033,7 @@ def admin_asistente_page(
     user: User = Depends(require_page("admin")),
     db: Session = Depends(get_db),
 ):
-    """Centro de costos y configuración propia del asistente (#282)."""
+    """Página Uso y costos del asistente y configuración propia por conjunto (#282)."""
     cid = exigir_conjunto(user)
     estado = _estado_admin_asistente_seguro(cid, contexto="centro_costos")
     hoy = utcnow().date()

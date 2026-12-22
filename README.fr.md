@@ -53,7 +53,7 @@ une tâche de guérite :
 | **Admin · Historique** | Filtrer les entrées, colis et piscine par type, date, statut, texte ou destination; exporter vers Excel; assigner des colis même après livraison; contrôler les modifications (qui a changé quoi et quand); et réémettre le QR des visites `pendiente` ou `dentro` et des colis `en_porteria`, avec envoi WhatsApp et téléchargement depuis une seule carte |
 | **Piscine** | Enregistrer les entrées et sorties des adultes, enfants et invités |
 | **Assistance** | Envoyer des signalements avec pièces jointes qui deviennent des issues GitHub |
-| **Assistant d’assistance** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
+| **Assistant de soutien** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
 
 Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
 
@@ -368,9 +368,9 @@ dans `/admin/soporte` et un nouvel essai est possible. Un échec du release ou d
 n’empêche pas l’issue : elle est créée quand même avec une note dans le corps. Guide
 complet, permissions du jeton et diagnostics dans [docs/soporte-fr.md](docs/soporte-fr.md).
 
-### Assistant d’assistance
+### Assistant de soutien
 
-Le bouton flottant inclut **Assistant**, un dialogue qui répond aux questions
+Le bouton flottant inclut **Assistant de soutien**, un dialogue qui répond aux questions
 d’utilisation avec la wiki de VIE comme seule source et enlace les pages qui appuient
 chaque réponse. Si la wiki ne couvre pas la question, il renvoie vers `/soporte`. Il répond
 dans la langue active de l’interface et préfère les pages `*-fr.md` lorsque l’interface
@@ -389,7 +389,7 @@ Rien n’est publié automatiquement : le formulaire exige le consentement et le
 est effacé après un envoi réussi.
 
 Il utilise OpenCode Go (`deepseek-v4.1-flash` par défaut). La superadministration de la
-plateforme configure la clé API depuis `/plataforma → Assistant d’assistance`; elle est
+plateforme configure la clé API depuis `/plataforma → Configuration de l’assistant`; elle est
 enregistrée chiffrée avec `VIE_CREDENTIALS_KEY` et n’est jamais affichée. Si aucune clé
 n’est enregistrée, l’application utilise `VIE_AGENTE_API_KEY` en solution de rechange;
 sans aucune des deux, elle répond indisponible et le panneau l’affiche. La même carte
@@ -397,16 +397,18 @@ active ou désactive l’assistant et fixe une limite journalière **globale** d
 (date UTC; `0` ou vide = sans limite). Le compteur est persistant, et lorsqu’il est épuisé
 l’application répond 429 sans appeler le modèle. Architecture, variables, source wiki et
 évaluation des réponses dans [docs/asistente-soporte.md](docs/asistente-soporte.md). La
-page utilisateur est dans la wiki : [Assistant d’assistance](docs/wiki/asistente-de-soporte-fr.md).
+page utilisateur est dans la wiki : [Assistant de soutien](docs/wiki/asistente-de-soporte-fr.md).
 
 Depuis #282, l’administration de chaque copropriété peut enregistrer sa propre clé API
-dans `/admin/asistente`, accessible depuis la carte **Assistant de soutien** de `/admin`
-et le menu d’administration. Le champ de la clé comporte un œil dans le champ, à droite,
+dans `/admin/asistente`, la page **Utilisation et coûts de l’assistant**, accessible
+depuis la carte **Utilisation et coûts de l’assistant** de `/admin` et l’entrée **Coûts de
+l’assistant** du menu d’administration. Le champ de la clé comporte un œil dans le champ, à droite,
 pour afficher ou masquer la saisie sur mobile et ordinateur. Avec une clé propre lisible,
 les questions de la copropriété
 utilisent cette clé, son budget mensuel en jetons et USD, les prix par modèle avec repli
-sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son centre
-de coûts affiche uniquement l’utilisation de cette copropriété (résumé, série,
+sur les globaux, l’allocation dynamique, les délais/seuil et le budget strict; son panneau
+Utilisation et coûts de l’assistant affiche uniquement l’utilisation de cette copropriété
+(résumé, série,
 utilisateurs, événements, exportation JSON/CSV et jeton révocable). Sans clé propre, elle
 hérite de la plateforme. L’interrupteur global du superadministrateur reste maître et une
 clé illisible bloque la copropriété sans repli sur la clé de la plateforme. Les agrégats

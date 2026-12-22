@@ -970,7 +970,7 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     login(client, "guarda1")
     pagina = client.get("/guarda")
     html = pagina.text
-    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente</button>' in html
+    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente de soporte</button>' in html
     assert 'id="dialogo-asistente"' in html
     assert 'id="asistente-cerrar-x"' in html
     assert 'id="asistente-cerrar"' in html
@@ -1066,7 +1066,7 @@ def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
     html = client.get("/residente").text
     assert 'class="fab"' in html
     assert 'id="menu-panel"' in html
-    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente</button>' in html
+    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente de soporte</button>' in html
     assert 'id="dialogo-asistente"' in html
     assert 'id="asistente-form"' in html
     assert 'href="/acerca"' in html
@@ -1560,7 +1560,7 @@ def test_panel_asistente_y_limite_en_portugues(cliente_superadmin):
     try:
         panel = cliente_superadmin.get("/plataforma").text
         assert '<html lang="pt-BR" dir="ltr">' in panel
-        assert "Assistente de suporte" in panel
+        assert "Configuração do assistente" in panel
         assert "Sem limite" in panel
         assert "1.000.000" in panel
         r = cliente_superadmin.patch(
@@ -1643,7 +1643,7 @@ def test_interfaz_acerca_y_panel_en_ingles(
     try:
         login(client, "guarda1")
         html = client.get("/guarda").text
-        assert 'aria-controls="dialogo-asistente">Assistant</button>' in html
+        assert 'aria-controls="dialogo-asistente">Support assistant</button>' in html
         assert "Support assistant" in html
         assert "Answers usage questions using only the VIE wiki." in html
         assert ">Question</label>" in html
@@ -1659,10 +1659,10 @@ def test_interfaz_acerca_y_panel_en_ingles(
         assert "Platform superadministration can enable or disable it" in acerca
 
         panel = cliente_superadmin.get("/plataforma").text
-        assert "Support assistant" in panel
+        assert "Assistant settings" in panel
         assert "No limit" in panel
         assert "Daily request limit" in panel
-        assert "Save assistant" in panel
+        assert "Save settings" in panel
         assert "No API key" in panel
         assert "OpenCode Go API key" in panel
         assert "Paste the OpenCode Go key" in panel
@@ -2203,7 +2203,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["leido"]["idioma"] == "en"
     assert datos["leido"]["pregunta"] == entrada["pregunta"]
     assert len(datos["leido"]["fotos"]) == 1
-    assert datos["borrador"]["titulo"].startswith("Assistant: How do I deliver a package?")
+    assert datos["borrador"]["titulo"].startswith("Support assistant: How do I deliver a package?")
     descripcion = datos["borrador"]["descripcion"]
     assert "Question: How do I deliver a package?" in descripcion
     assert "Assistant answer or notice: I don't have that information in the VIE wiki." in descripcion
@@ -2258,7 +2258,7 @@ console.log(JSON.stringify({payload, borrador}));
     assert r.returncode == 0, r.stderr or r.stdout
     datos = json.loads(r.stdout)
     assert datos["payload"]["idioma"] == "fr"
-    assert datos["borrador"]["titulo"].startswith("Assistant : Comment livrer un colis?")
+    assert datos["borrador"]["titulo"].startswith("Assistant de soutien : Comment livrer un colis?")
     assert "Langue : Français (Canada)" in datos["borrador"]["descripcion"]
 
 
@@ -2304,7 +2304,7 @@ console.log(JSON.stringify({payload, borrador}));
     assert r.returncode == 0, r.stderr or r.stdout
     datos = json.loads(r.stdout)
     assert datos["payload"]["idioma"] == "pt"
-    assert datos["borrador"]["titulo"].startswith("Assistente: Como entregar um pacote?")
+    assert datos["borrador"]["titulo"].startswith("Assistente de suporte: Como entregar um pacote?")
     assert "Idioma: Português (Brasil)" in datos["borrador"]["descripcion"]
 
 

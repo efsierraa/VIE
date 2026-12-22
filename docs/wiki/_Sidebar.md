@@ -10,5 +10,5 @@
   - [Piscina](piscina) · [Piscine](piscina-fr)
   - [Cuentas](cuentas) · [Comptes](cuentas-fr)
   - [Soporte](soporte) · [Assistance](soporte-fr)
-  - [Asistente de soporte](asistente-de-soporte) · [Support assistant](asistente-de-soporte-en) · [Assistant d’assistance](asistente-de-soporte-fr)
+  - [Asistente de soporte](asistente-de-soporte) · [Support assistant](asistente-de-soporte-en) · [Assistant de soutien](asistente-de-soporte-fr)
   - [Documentos de identidad](documentos-de-identidad) · [Pièces d’identité](documentos-de-identidad-fr)

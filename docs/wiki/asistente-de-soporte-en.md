@@ -2,11 +2,11 @@
 
 # Support assistant
 
-The app's floating button includes **Assistant**, available to any signed-in account on screens that show the floating menu (it does not appear on login, invitation, `/soporte`, or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
+The app's floating button includes **Support assistant**, available to any signed-in account on screens that show the floating menu (it does not appear on login, invitation, `/soporte`, or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
 
 ## How to use it
 
-1. Tap the floating button and choose **Assistant**.
+1. Tap the floating button and choose **Support assistant**.
 2. Write your question in the footer field. The microphone, photo, and send icons share the same composer. With a keyboard, `Enter` sends and `Shift+Enter` inserts a line break.
 3. While the assistant answers, **Thinking…** appears with animated dots. The answer is formatted with paragraphs, bold, lists, code, and wiki links; any HTML in the response is shown as text.
 4. The answer includes links to the VIE wiki pages that support it. If the wiki does not cover the question, the assistant says so and offers the link to `/soporte`.
@@ -42,15 +42,15 @@ The assistant selects the English wiki pages (`*-en.md`) when the active interfa
 
 ## Building-owned key (administration)
 
-Each building's administration can open `/admin/asistente` from the administration menu or from the **Support assistant** card on `/admin`. Until it saves its own key, the building inherits the platform key, budget, and limits, and the page shows the inherited state.
+Each building's administration can open `/admin/asistente` from the administration menu or from the **Assistant usage and costs** card on `/admin`. Until it saves its own key, the building inherits the platform key, budget, and limits, and the page shows the inherited state.
 
-When an **OpenCode Go API key** is saved or replaced, it is stored encrypted with `VIE_CREDENTIALS_KEY`, is never shown or filled in automatically, and the building's questions start using that key and its own monthly budget (tokens and USD), per-model prices with fallback to the global ones, dynamic allowance, delays/threshold, and hard budget. The API key field has an eye button inside the field on the right that shows or hides what is typed on mobile and desktop; it never preloads the saved key. The center shows only that building's usage: spend, remaining, projection, daily series, usage by user, recent events, and JSON/CSV export with a revocable token scoped to the building.
+When an **OpenCode Go API key** is saved or replaced, it is stored encrypted with `VIE_CREDENTIALS_KEY`, is never shown or filled in automatically, and the building's questions start using that key and its own monthly budget (tokens and USD), per-model prices with fallback to the global ones, dynamic allowance, delays/threshold, and hard budget. The API key field has an eye button inside the field on the right that shows or hides what is typed on mobile and desktop; it never preloads the saved key. The Assistant usage and costs panel shows only that building's usage: spend, remaining, projection, daily series, usage by user, recent events, and JSON/CSV export with a revocable token scoped to the building.
 
 The platform-wide switch remains the master control: if the superadministration disables the assistant, the own key cannot re-enable it. If the own key cannot be decrypted, the building's assistant becomes unavailable and the platform key is not used instead; replace or remove the key. Removing the key returns the building to platform inheritance and revokes its export token. The per-person daily limit and individual adjustments remain a global superadmin policy and are not edited on this page. The technical guide is in [`docs/asistente-soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte-en.md).
 
 ## Platform settings
 
-Platform superadministration controls the assistant from `/plataforma → Support assistant`:
+Platform superadministration controls the assistant from `/plataforma → Assistant settings`:
 
 - **Assistant enabled:** switch to enable or disable it across the whole platform.
 - **OpenCode Go API key:** password field to save or replace the provider key. It is stored encrypted with `VIE_CREDENTIALS_KEY`, never shown, and takes priority over `VIE_AGENTE_API_KEY`. If a key is already saved, leaving the field empty keeps it; **Remove saved key** deletes it after confirmation. If `VIE_CREDENTIALS_KEY` is missing or the saved key cannot be decrypted, the panel warns and asks to save it again or remove it; the environment fallback keeps working.
