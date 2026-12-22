@@ -6,6 +6,7 @@
     "servidor": "uvicorn local con SQLite aislada ignored/qa-282 (eliminada al terminar); VIE_ENFORCE_ADMIN_2FA=0, VIE_COOKIE_SECURE=0, VIE_RATE_LIMIT=0",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
+    "pagina": "GET /admin/asistente y GET /admin (administrador de conjunto)",
     "anchos": [
       390,
       1280
@@ -13,8 +14,8 @@
   },
   "medidas": [
     {
-      "captura": "activo-escritorio-1280",
-      "viewport": "1280x1000",
+      "captura": "activo-escritorio-1280.png",
+      "viewport": {"width": 1280, "height": 1000},
       "scroll_width": 1280,
       "client_width": 1280,
       "scroll_height": 3450,
@@ -22,8 +23,8 @@
       "overflow": false
     },
     {
-      "captura": "configuracion-escritorio-1280",
-      "viewport": "1280x1000",
+      "captura": "configuracion-escritorio-1280.png",
+      "viewport": {"width": 1280, "height": 1000},
       "scroll_width": 1280,
       "client_width": 1280,
       "scroll_height": 3450,
@@ -31,8 +32,8 @@
       "overflow": false
     },
     {
-      "captura": "activo-movil-390",
-      "viewport": "390x1200",
+      "captura": "activo-movil-390.png",
+      "viewport": {"width": 390, "height": 1200},
       "scroll_width": 390,
       "client_width": 390,
       "scroll_height": 11897,
@@ -40,8 +41,8 @@
       "overflow": false
     },
     {
-      "captura": "configuracion-movil-390",
-      "viewport": "390x1200",
+      "captura": "configuracion-movil-390.png",
+      "viewport": {"width": 390, "height": 1200},
       "scroll_width": 390,
       "client_width": 390,
       "scroll_height": 11897,
@@ -49,8 +50,8 @@
       "overflow": false
     },
     {
-      "captura": "heredada-escritorio-1280",
-      "viewport": "1280x1000",
+      "captura": "heredada-escritorio-1280.png",
+      "viewport": {"width": 1280, "height": 1000},
       "scroll_width": 1280,
       "client_width": 1280,
       "scroll_height": 1000,
@@ -58,8 +59,8 @@
       "overflow": false
     },
     {
-      "captura": "heredada-movil-390",
-      "viewport": "390x1200",
+      "captura": "heredada-movil-390.png",
+      "viewport": {"width": 390, "height": 1200},
       "scroll_width": 390,
       "client_width": 390,
       "scroll_height": 1333,
@@ -67,8 +68,8 @@
       "overflow": false
     },
     {
-      "captura": "admin-tarjeta-movil-390",
-      "viewport": "390x1000",
+      "captura": "admin-tarjeta-movil-390.png",
+      "viewport": {"width": 390, "height": 1000},
       "scroll_width": 390,
       "client_width": 390,
       "scroll_height": 2634,
