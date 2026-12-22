@@ -47,6 +47,7 @@ flowchart LR
   D8[Dataset .9 · 1186 perfiles · 22-33-30] --> V20
   D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
   D10[Dataset .11 · 1551 perfiles · 14-22-14/46] --> DATOS
+  D11[Dataset .12 · 1821 perfiles · 21-39-53/11/49] --> DATOS
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -412,6 +413,19 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   `2026-12-18 14-22-46.mp4` (33,18 s, guía `48856449945`). Tras filtro de calidad
   y guarda de vecinos: 45 y 169 perfiles (214 nuevos), total **1 551 perfiles
   reales** de doce videos (`1 190 train / 189 val / 172 test`).
+- **Métricas**: validador de dataset OK; no se entrenó modelo en este intento.
+- **Decisión**: `keep`; nuevas guías disponibles para futuras evaluaciones y
+  entrenamientos.
+
+### E19. Dataset `2026-12-21.12`: videos `21-39-53`, `21-45-11` y `21-45-49`
+
+- **Commit**: el commit que añade el dataset `.12`, este documento y las pruebas.
+- **Datos**: tres videos OBS 1920×1080@60 con una etiqueta cada uno:
+  `2026-12-21 21-39-53.mp4` (18,72 s, guía `48861231231`),
+  `2026-12-21 21-45-11.mp4` (17,93 s, guía `48869477736`) y
+  `2026-12-21 21-45-49.mp4` (25,58 s, guía `JTC000270453477`). Tras filtro de calidad
+  y guarda de vecinos: 97, 90 y 83 perfiles (270 nuevos), total **1 821 perfiles
+  reales** de quince videos (`1 412 train / 219 val / 190 test`).
 - **Métricas**: validador de dataset OK; no se entrenó modelo en este intento.
 - **Decisión**: `keep`; nuevas guías disponibles para futuras evaluaciones y
   entrenamientos.
