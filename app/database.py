@@ -5,21 +5,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from app.utils import en_produccion
+
 SQLITE_POR_DEFECTO = "sqlite:///./vie.db"
-
-
-def en_produccion(env) -> bool:
-    """Indica si la app corre en producción.
-
-    Railway inyecta `RAILWAY_ENVIRONMENT_NAME` en todos los entornos; solo el
-    entorno llamado `production` es producción. `VIE_ENV=production` permite
-    marcar producción en otros proveedores o en un entorno de Railway con otro
-    nombre.
-    """
-    railway = (env.get("RAILWAY_ENVIRONMENT_NAME") or "").strip().lower()
-    return railway == "production" or (
-        env.get("VIE_ENV") or ""
-    ).strip().lower() == "production"
 
 
 def resolver_database_url(env) -> str:

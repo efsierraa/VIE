@@ -52,9 +52,9 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import asistente_conjunto, asistente_presupuesto, i18n, integraciones
-from app.database import SessionLocal, en_produccion
+from app.database import SessionLocal
 from app.models import AsistenteConfig, AsistenteUsoDiario, AsistenteUsoEvento
-from app.utils import utcnow
+from app.utils import en_produccion, utcnow
 
 log = logging.getLogger("vie")
 
