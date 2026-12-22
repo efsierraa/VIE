@@ -63,6 +63,7 @@ from app.utils import utcnow
 log = logging.getLogger("vie")
 
 _LOTE_IDS = 500
+MARCA_PREAPPROVAL_ANTERIOR = "preapproval_anterior_activo:"
 
 _CLAVES_RESUMEN = (
     "pruebas",
@@ -282,7 +283,7 @@ def _preapproval_ids_de(suscripcion: Suscripcion) -> list[str]:
     ids: list[str] = []
     if suscripcion.preapproval_id:
         ids.append(str(suscripcion.preapproval_id))
-    marca = "preapproval_anterior_activo:"
+    marca = MARCA_PREAPPROVAL_ANTERIOR
     ultimo = suscripcion.ultimo_error or ""
     if ultimo.startswith(marca):
         anterior = ultimo[len(marca):].strip()
@@ -730,6 +731,8 @@ def _purgar_una_prueba(
             prueba.id,
             type(exc).__name__,
         )
+    if email_hash is None:
+        log.warning("prueba_purga_elegibilidad_sin_hash prueba_id=%s", prueba.id)
 
     conteo, archivos = _purgar_datos_de_conjuntos(
         db, ids_finales, user_ids, suscripcion_ids
@@ -850,6 +853,7 @@ def purgar_pruebas_vencidas(
                 prueba_id,
                 type(exc).__name__,
                 str(exc)[:300],
+                exc_info=True,
             )
             if not db.is_active:
                 try:

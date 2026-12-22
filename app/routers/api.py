@@ -5894,15 +5894,17 @@ def _exigir_acceso_exportacion_conjunto(
     request: Request, conjunto: Conjunto | None
 ) -> None:
     """Bloquea la exportación de asistentes sin acceso operativo vigente."""
-    if conjunto is not None and suscripciones.acceso_permitido(conjunto):
-        return
-    estado = suscripciones.estado_efectivo(
-        getattr(conjunto, "suscripcion", None) if conjunto is not None else None
-    )
+    if conjunto is None:
+        raise HTTPException(
+            404, i18n.tr(request, "error.api.conjunto_no_encontrado")
+        )
+    estado = suscripciones.estado_efectivo(getattr(conjunto, "suscripcion", None))
     if estado in ("prueba", "prueba_vencida"):
         raise HTTPException(
             403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
         )
+    if suscripciones.acceso_permitido(conjunto):
+        return
     raise HTTPException(402, i18n.tr(request, "suscripcion.error.vencida"))
 
 
@@ -5933,10 +5935,6 @@ def exportar_asistente_conjunto(
             request, db
         )
         _validar_conjunto_cliente(request, conjunto_id)
-        if _conjunto_en_prueba(db, conjunto_id):
-            raise HTTPException(
-                403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
-            )
         if acceso == "sesion":
             exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
             if exigido is not True:

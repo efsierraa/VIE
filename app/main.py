@@ -837,7 +837,10 @@ def _agregar_prueba_gratuita_config() -> None:
             raise RuntimeError(
                 "No se pudieron agregar las columnas de la prueba gratuita"
             ) from error
-        _vie_log.warning("prueba_gratuita_columnas_ya_existentes error=%s", error)
+        _vie_log.warning(
+            "prueba_gratuita_columnas_ya_existentes error=%s",
+            _sin_credenciales(str(error))[:200],
+        )
 
 
 def _agregar_presupuesto_asistente() -> None:
@@ -2225,8 +2228,9 @@ def _purgar_pruebas_vencidas_seguro(db) -> None:
         pruebas_gratuitas.purgar_pruebas_vencidas(db)
     except Exception as exc:
         _vie_log.warning(
-            "barrido_pruebas_vencidas_error tipo=%s",
+            "barrido_pruebas_vencidas_error tipo=%s detalle=%s",
             type(exc).__name__,
+            _sin_credenciales(str(exc))[:200],
         )
         try:
             db.rollback()
@@ -2238,8 +2242,24 @@ def _purgar_pruebas_vencidas_seguro(db) -> None:
 
 
 def _ejecutar_retencion_suscripciones() -> None:
+    # Cada limpieza vive en su propia sesión y try/except: un fallo de la
+    # retención de 6 meses no debe impedir la baja de pruebas gratuitas.
     with SessionLocal() as db:
-        retencion_suscripciones.purgar_conjuntos_vencidos(db)
+        try:
+            retencion_suscripciones.purgar_conjuntos_vencidos(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_retencion_suscripciones_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            try:
+                db.rollback()
+            except Exception as rollback_exc:
+                _vie_log.warning(
+                    "barrido_retencion_suscripciones_rollback_error tipo=%s",
+                    type(rollback_exc).__name__,
+                )
     with SessionLocal() as db:
         _purgar_pruebas_vencidas_seguro(db)
 

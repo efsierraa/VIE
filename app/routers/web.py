@@ -1515,7 +1515,7 @@ def suscribirse_post(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.accion_invalida"),
+            i18n.tr(request, "suscripcion.error.accion_invalida"),
             status_code=400,
             modo_pago=modo_pago,
         )
@@ -1524,7 +1524,7 @@ def suscribirse_post(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.plan_invalido"),
+            i18n.tr(request, "suscripcion.error.plan_invalido"),
             status_code=400,
             modo_pago=modo_pago,
         )
@@ -1533,7 +1533,7 @@ def suscribirse_post(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.pagos_deshabilitados"),
+            i18n.tr(request, "suscripcion.error.pagos_deshabilitados"),
             status_code=400,
             modo_pago=modo_pago,
         )
@@ -1544,7 +1544,7 @@ def suscribirse_post(
                 request,
                 db,
                 formulario,
-                i18n.t("suscripcion.error.cantidad_invalida", maximo=maximo),
+                i18n.tr(request, "suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
                 modo_pago=modo_pago,
             )
@@ -1557,7 +1557,7 @@ def suscribirse_post(
                 request,
                 db,
                 formulario,
-                i18n.t("suscripcion.error.conjuntos_incompletos"),
+                i18n.tr(request, "suscripcion.error.conjuntos_incompletos"),
                 status_code=400,
                 modo_pago=modo_pago,
             )
@@ -1566,7 +1566,15 @@ def suscribirse_post(
         ]
     else:
         pares = [(conjunto, codigo)]
-    intenta_prueba = bool(config.prueba_habilitada and not modo_pago)
+    # Con la prueba habilitada, cualquier alta sin modo pago crea la prueba
+    # (también mercadopago/manual, que luego abren el checkout o la solicitud),
+    # así que todos esos caminos comparten el límite estricto de la prueba.
+    # El alta pagada pura entra por /suscribirse?pago=1 con modo_pago=True.
+    intenta_prueba = bool(
+        config.prueba_habilitada
+        and not modo_pago
+        and accion_normalizada in ("prueba", "mercadopago", "manual")
+    )
     if intenta_prueba:
         try:
             verificar_limite(request, "suscribirse-prueba", 5, 3600)
@@ -1605,7 +1613,7 @@ def suscribirse_post(
             request,
             db,
             formulario,
-            i18n.t(exc.clave, **exc.parametros),
+            i18n.tr(request, exc.clave, **exc.parametros),
             status_code=400,
             modo_pago=modo_pago,
             prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",

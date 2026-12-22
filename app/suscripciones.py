@@ -147,26 +147,28 @@ def _booleano_entorno(nombre: str, defecto: bool = False) -> bool:
 
 
 def _prueba_entorno_valores() -> dict:
+    dias = _entero_entorno(
+        "VIE_PRUEBA_DIAS",
+        PRUEBA_DIAS_DEFECTO,
+        MIN_PRUEBA_DIAS,
+        MAX_PRUEBA_DIAS,
+    )
+    aviso = _entero_entorno(
+        "VIE_PRUEBA_DIAS_AVISO",
+        PRUEBA_DIAS_AVISO_DEFECTO,
+        MIN_PRUEBA_DIAS_AVISO,
+        MAX_PRUEBA_DIAS_AVISO,
+    )
     return {
         "prueba_habilitada": _booleano_entorno("VIE_PRUEBA_HABILITADA", False),
-        "prueba_dias": _entero_entorno(
-            "VIE_PRUEBA_DIAS",
-            PRUEBA_DIAS_DEFECTO,
-            MIN_PRUEBA_DIAS,
-            MAX_PRUEBA_DIAS,
-        ),
+        "prueba_dias": dias,
         "prueba_limite_usuarios": _entero_entorno(
             "VIE_PRUEBA_LIMITE_USUARIOS",
             PRUEBA_LIMITE_DEFECTO,
             1,
             MAX_LIMITE_USUARIOS,
         ),
-        "prueba_dias_aviso": _entero_entorno(
-            "VIE_PRUEBA_DIAS_AVISO",
-            PRUEBA_DIAS_AVISO_DEFECTO,
-            MIN_PRUEBA_DIAS_AVISO,
-            MAX_PRUEBA_DIAS_AVISO,
-        ),
+        "prueba_dias_aviso": min(aviso, dias),
     }
 
 
@@ -1160,7 +1162,9 @@ def registrar_pago_revertido(db: Session, suscripcion: Suscripcion, motivo: str)
         except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
             # El preapproval sigue vivo en Mercado Pago: se conserva una marca
             # para reintentar su cancelación desde el siguiente sync/estado.
-            suscripcion.ultimo_error = f"preapproval_anterior_activo:{preapproval_id}"[:200]
+            suscripcion.ultimo_error = (
+                f"{pruebas_gratuitas.MARCA_PREAPPROVAL_ANTERIOR}{preapproval_id}"
+            )[:200]
             try:
                 db.commit()
             except Exception:
@@ -1513,7 +1517,7 @@ def _preapproval_corresponde(preapproval: dict, suscripcion: Suscripcion) -> boo
 
 
 def _cancelar_preapproval_huerfano(db: Session, suscripcion: Suscripcion) -> None:
-    marca = "preapproval_anterior_activo:"
+    marca = pruebas_gratuitas.MARCA_PREAPPROVAL_ANTERIOR
     error = (suscripcion.ultimo_error or "").strip()
     if not error.startswith(marca):
         return
@@ -1611,8 +1615,8 @@ def iniciar_pago_mercadopago(
             mercadopago.cancelar_preapproval(anterior)
         except mercadopago.MercadoPagoError as exc:
             suscripcion.ultimo_error = (
-                f"preapproval_anterior_activo:{anterior}"[:200]
-            )
+                f"{pruebas_gratuitas.MARCA_PREAPPROVAL_ANTERIOR}{anterior}"
+            )[:200]
             db.commit()
             log.warning(
                 "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
