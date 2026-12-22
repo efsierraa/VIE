@@ -11,10 +11,13 @@ SQLITE_POR_DEFECTO = "sqlite:///./vie.db"
 def en_produccion(env) -> bool:
     """Indica si la app corre en producción.
 
-    Railway inyecta `RAILWAY_ENVIRONMENT_NAME` en todos los despliegues;
-    `VIE_ENV=production` permite marcar producción en otros entornos.
+    Railway inyecta `RAILWAY_ENVIRONMENT_NAME` en todos los entornos; solo el
+    entorno llamado `production` es producción. `VIE_ENV=production` permite
+    marcar producción en otros proveedores o en un entorno de Railway con otro
+    nombre.
     """
-    return "RAILWAY_ENVIRONMENT_NAME" in env or (
+    railway = (env.get("RAILWAY_ENVIRONMENT_NAME") or "").strip().lower()
+    return railway == "production" or (
         env.get("VIE_ENV") or ""
     ).strip().lower() == "production"
 

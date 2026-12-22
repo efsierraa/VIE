@@ -303,7 +303,7 @@ Open `http://127.0.0.1:8000`.
 | Variable | Description | Default |
 |---|---|---|
 | `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Railway or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
-| `VIE_ENV` | `production` marks the environment as production even without `RAILWAY_ENVIRONMENT_NAME` | empty |
+| `VIE_ENV` | `production` marks production on another provider or when the Railway environment is not named `production` | empty |
 | `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
 | `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials and the assistant API key saved from the panel | empty |
 | `VIE_PII_KEY` | Dedicated key for encrypting PII at rest ([policy](docs/pii-en.md)); if missing it is derived from `VIE_SECRET` with a warning | empty |

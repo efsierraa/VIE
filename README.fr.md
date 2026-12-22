@@ -641,7 +641,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | Variable | Description | Défaut |
 |---|---|---|
 | `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoire en production (Railway ou `VIE_ENV=production`) | `sqlite:///./vie.db` seulement en local |
-| `VIE_ENV` | `production` marque l’environnement comme production même sans `RAILWAY_ENVIRONMENT_NAME` | vide |
+| `VIE_ENV` | `production` marque la production sur un autre fournisseur ou si l’environnement Railway ne s’appelle pas `production` | vide |
 | `VIE_SECRET` | Secret de signature des QR et des sessions | `dev-secret-change-me` (à changer!) |
 | `VIE_CREDENTIALS_KEY` | Clé de chiffrement des identifiants SMTP/Twilio et de la clé API de l’assistant enregistrés dans le panneau | vide |
 | `VIE_PII_KEY` | Clé dédiée pour chiffrer la PII au repos ([politique](docs/pii-fr.md)) ; si elle manque, elle est dérivée de `VIE_SECRET` avec avertissement | vide |

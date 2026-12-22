@@ -42,6 +42,15 @@ def test_produccion_sin_url_falla(senal):
         resolver_database_url(senal)
 
 
+def test_entorno_railway_distinto_de_production_no_es_produccion():
+    for senal in (
+        {"RAILWAY_ENVIRONMENT_NAME": "staging"},
+        {"RAILWAY_ENVIRONMENT_NAME": "preview"},
+        {"RAILWAY_ENVIRONMENT_NAME": ""},
+    ):
+        assert resolver_database_url(senal) == "sqlite:///./vie.db"
+
+
 @pytest.mark.parametrize(
     "senal", [{"RAILWAY_ENVIRONMENT_NAME": "production"}, {"VIE_ENV": "production"}]
 )
