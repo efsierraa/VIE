@@ -2349,6 +2349,7 @@
   "disputas.foto_retencion": "Enregistrée à la réception. Elle est supprimée automatiquement 30 jours après la livraison.",
   "disputas.sin_foto_paquete": "Aucune photo du colis.",
   "disputas.ver_foto": "Voir la photo",
+  "disputas.ampliar_foto_alt": "Agrandir la photo du colis {referencia}",
   "disputas.entregado_el": "Livré le {fecha}",
   "disputas.abrir_caso": "Ouvrir le cas",
   "disputas.abrir_caso_aria": "Ouvrir le cas du colis {referencia}",

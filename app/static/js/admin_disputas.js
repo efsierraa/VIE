@@ -392,35 +392,58 @@
     return bloque;
   }
 
-  function bloqueFoto(caso) {
-    const bloque = crear("div", "evidencia-bloque");
-    const fila = crear("div", "foto-paquete");
+  function miniaturaVaciaPaquete() {
     const miniatura = crear("span", "foto-paquete-miniatura");
     miniatura.setAttribute("aria-hidden", "true");
     miniatura.appendChild(icono("paquete"));
+    return miniatura;
+  }
+
+  function textoFotoVacia(caso) {
+    return texto(caso.foto_expirada ? "paquetes.imagen_borrada" : "disputas.sin_foto_paquete");
+  }
+
+  function bloqueFoto(caso) {
+    const bloque = crear("div", "evidencia-bloque");
+    const fila = crear("div", "foto-paquete");
     const cuerpoFoto = crear("div", "foto-paquete-texto");
     cuerpoFoto.appendChild(crear("strong", "", texto("disputas.foto_paquete")));
-    if (caso.foto_disponible) {
-      cuerpoFoto.appendChild(crear("p", "hint", texto("disputas.foto_retencion")));
+    const urlFoto = caso.foto_disponible ? urlConUuid(URLS.foto, caso.uuid) : "";
+    if (urlFoto) {
+      const alt = texto("paquetes.foto_paquete_alt", {referencia: referenciaDe(caso)});
+      const boton = crear("button", "foto-paquete-miniatura foto-paquete-ampliar");
+      boton.type = "button";
+      boton.dataset.ampliarImagen = "";
+      boton.dataset.imagenAlt = alt;
+      boton.setAttribute(
+        "aria-label",
+        texto("disputas.ampliar_foto_alt", {referencia: referenciaDe(caso)})
+      );
+      const imagen = crear("img", "foto-paquete-img");
+      imagen.src = urlFoto;
+      imagen.alt = alt;
+      boton.appendChild(imagen);
+      const retencion = crear("p", "hint", texto("disputas.foto_retencion"));
       const acciones = crear("div", "evidencia-acciones");
       const enlace = crear("a", "small", texto("disputas.ver_foto"));
-      enlace.href = urlConUuid(URLS.foto, caso.uuid);
+      enlace.href = urlFoto;
       enlace.dataset.ampliarImagen = "";
-      enlace.dataset.imagenAlt = texto("paquetes.foto_paquete_alt", {
-        referencia: referenciaDe(caso),
-      });
+      enlace.dataset.imagenAlt = alt;
       acciones.appendChild(enlace);
-      cuerpoFoto.appendChild(acciones);
+      imagen.addEventListener("error", () => {
+        if (!imagen.isConnected) return;
+        boton.remove();
+        retencion.remove();
+        acciones.remove();
+        fila.insertBefore(miniaturaVaciaPaquete(), cuerpoFoto);
+        cuerpoFoto.appendChild(crear("p", "hint", textoFotoVacia(caso)));
+      });
+      anadir(fila, boton, cuerpoFoto);
+      anadir(cuerpoFoto, retencion, acciones);
     } else {
-      cuerpoFoto.appendChild(
-        crear(
-          "p",
-          "hint",
-          texto(caso.foto_expirada ? "paquetes.imagen_borrada" : "disputas.sin_foto_paquete")
-        )
-      );
+      anadir(fila, miniaturaVaciaPaquete(), cuerpoFoto);
+      cuerpoFoto.appendChild(crear("p", "hint", textoFotoVacia(caso)));
     }
-    anadir(fila, miniatura, cuerpoFoto);
     bloque.appendChild(fila);
     return bloque;
   }

@@ -552,6 +552,25 @@ def test_detalle_api_entrega_evidencia_y_logs(client, esc):
     assert datos_qr["exonera"] is True
 
 
+def test_foto_paquete_admin_sirve_imagen_y_aisla_por_conjunto(client, esc):
+    pkg = _crear_disputa(client, esc, descripcion="foto admin")
+    login(client, esc["admin_a"], conjunto=esc["code_a"])
+    r = client.get(f"/api/packages/{pkg['uuid']}/foto")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/")
+    assert r.headers.get("cache-control") == "private, no-store"
+    assert r.content.startswith(b"\xff\xd8")
+
+    # otra administración no obtiene la foto del conjunto ajeno
+    login(client, esc["admin_b"], conjunto=esc["code_b"])
+    assert client.get(f"/api/packages/{pkg['uuid']}/foto").status_code == 404
+
+    # sin foto en el registro el endpoint mantiene la respuesta 404 existente
+    _fijar_paquete(pkg["uuid"], photo=None, photo_mime=None)
+    login(client, esc["admin_a"], conjunto=esc["code_a"])
+    assert client.get(f"/api/packages/{pkg['uuid']}/foto").status_code == 404
+
+
 def test_confirmar_porteria_audita_y_resuelve_en_dos_partes(client, esc):
     pkg = _crear_disputa(client, esc, descripcion="dos partes")
     login(client, esc["admin_a"], conjunto=esc["code_a"])
