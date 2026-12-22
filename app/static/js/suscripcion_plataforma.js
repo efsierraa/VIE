@@ -196,9 +196,11 @@
             prueba_dias_aviso: pruebaDiasAviso
           }
         );
-        if (respuesta && respuesta.ok === true) {
+        if (respuesta && respuesta.ok === true && respuesta.config) {
           actualizarResumen(respuesta.config);
           avisar(traducir("js.suscripcion.config_guardada"));
+        } else if (respuesta && respuesta.ok === true) {
+          avisarError(traducir("js.comun.error"));
         }
       } catch (error) {
         console.error("suscripciones_config_error", error);

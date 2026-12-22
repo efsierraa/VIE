@@ -388,7 +388,7 @@ def _purgar_datos_de_conjuntos(
                 )
                 .all()
             )
-    todos_paquetes = paquetes_propios + paquetes_ajenos
+    todos_paquetes = list(dict.fromkeys(paquetes_propios + paquetes_ajenos))
     for lote in _lotes(todos_paquetes):
         conteo["notificaciones"] += (
             db.query(NotificationLog)
@@ -777,6 +777,7 @@ def _purgar_una_prueba(
         Conjunto.id,
         ids_finales,
     )
+    db.expire_all()
     if (
         db.query(Conjunto.id)
         .filter(Conjunto.organization_id == organization_id)
