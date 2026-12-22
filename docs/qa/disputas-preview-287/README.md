@@ -43,7 +43,9 @@ No se usaron datos reales ni secretos de `.env`.
 | Fallback por fallo de carga | Sin `<img>`, sin botón ni enlace visibles; aparece el icono de paquete, el texto «Sin foto del paquete.» y se conserva `scrollWidth == clientWidth` en 1280 y 390 px. |
 | Errores de página | `Runtime.exceptionThrown` y errores de consola vacíos durante todo el recorrido. |
 
-`medidas.json` incluye `metadata`, `medidas` por ancho, `fallback` por ancho y
+`medidas.json` (esquema `qa-disputas-287-v1`) incluye `metadata` con el entorno y los
+casos lógicos (`DBKTH7`, `QA287F`), `medidas` por ancho con `foco` como
+`{caso, elemento}`, `fallback` con las mismas claves (`visor: null`) y
 `errores_runtime`.
 
 ## Límites

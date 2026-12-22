@@ -1,26 +1,28 @@
 {
   "metadata": {
-    "fecha": "2026-12-22T00:22:31.094Z",
+    "esquema": "qa-disputas-287-v1",
+    "fecha": "2026-12-22T00:28:12.109Z",
     "rama": "efsierraa/disputas-preview-287",
-    "commit": "58905415ce",
+    "commit": "840ffaf222",
     "pagina": "GET /admin/disputas (detalle del caso)",
-    "servidor": "uvicorn local con SQLite aislada ignored/qa-287/vie.db",
+    "servidor": "uvicorn local",
+    "base_datos": "SQLite aislada ignored/qa-287/vie.db (no versionada)",
+    "conjunto": "qa287",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
     "anchos": [
       1280,
       390
     ],
-    "caso_con_foto": "bb2d5cff-0635-4736-a545-819cf6058e98",
-    "caso_fallo_forzado": "58e0caaf-1c2c-42e9-8f62-377fef2f85c6"
+    "caso_con_foto": "DBKTH7",
+    "caso_fallo_forzado": "QA287F"
   },
   "medidas": [
     {
-      "etiqueta": "detalle-1280",
+      "etiqueta": "detalle-1280.png",
       "viewport": {
         "w": 1280,
-        "h": 1000,
-        "movil": false
+        "h": 1000
       },
       "scroll": {
         "clientWidth": 1265,
@@ -68,7 +70,10 @@
       "hint": [
         "Guardada al recibir. Se borra sola 30 días después de la entrega."
       ],
-      "foco": "drawer-titulo",
+      "foco": {
+        "caso": "DBKTH7",
+        "elemento": "H2#drawer-titulo"
+      },
       "drawerEstado": true,
       "visor": {
         "abierto": true,
@@ -80,11 +85,10 @@
       }
     },
     {
-      "etiqueta": "detalle-390",
+      "etiqueta": "detalle-390.png",
       "viewport": {
         "w": 390,
-        "h": 1200,
-        "movil": true
+        "h": 1200
       },
       "scroll": {
         "clientWidth": 390,
@@ -132,7 +136,10 @@
       "hint": [
         "Guardada al recibir. Se borra sola 30 días después de la entrega."
       ],
-      "foco": "drawer-titulo",
+      "foco": {
+        "caso": "DBKTH7",
+        "elemento": "H2#drawer-titulo"
+      },
       "drawerEstado": true,
       "visor": {
         "abierto": true,
@@ -149,8 +156,7 @@
       "etiqueta": "fallback-1280",
       "viewport": {
         "w": 1280,
-        "h": 1000,
-        "movil": false
+        "h": 1000
       },
       "scroll": {
         "clientWidth": 1265,
@@ -171,15 +177,18 @@
       "hint": [
         "Sin foto del paquete."
       ],
-      "foco": "drawer-titulo",
-      "drawerEstado": true
+      "foco": {
+        "caso": "QA287F",
+        "elemento": "H2#drawer-titulo"
+      },
+      "drawerEstado": true,
+      "visor": null
     },
     {
       "etiqueta": "fallback-390",
       "viewport": {
         "w": 390,
-        "h": 1200,
-        "movil": true
+        "h": 1200
       },
       "scroll": {
         "clientWidth": 390,
@@ -200,8 +209,12 @@
       "hint": [
         "Sin foto del paquete."
       ],
-      "foco": "drawer-titulo",
-      "drawerEstado": true
+      "foco": {
+        "caso": "QA287F",
+        "elemento": "H2#drawer-titulo"
+      },
+      "drawerEstado": true,
+      "visor": null
     }
   ],
   "errores_runtime": []
