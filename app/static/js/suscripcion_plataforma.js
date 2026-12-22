@@ -80,6 +80,7 @@
     if (!panel) return;
     const locale = typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : undefined;
     const entero = valor => {
+      if (valor === null || valor === undefined || valor === "") return null;
       const numero = Number(valor);
       return Number.isFinite(numero)
         ? numero.toLocaleString(locale, { maximumFractionDigits: 0 })

@@ -1253,13 +1253,13 @@ def _modo_pago_valor(valor: str | None) -> bool:
     return (valor or "").strip().lower() in ("1", "true", "si", "sí", "yes", "on")
 
 
-def _minutos_espera(exc: HTTPException) -> int:
-    """Minutos a mostrar en el 429 HTML a partir de Retry-After (segundos)."""
+def _minutos_espera(exc: HTTPException, ventana_seg: int) -> int:
+    """Minutos a mostrar en el 429 HTML a partir de Retry-After o la ventana."""
     crudo = (getattr(exc, "headers", None) or {}).get("Retry-After", "")
     try:
         segundos = max(1, int(crudo))
     except (TypeError, ValueError):
-        segundos = 60
+        segundos = max(1, int(ventana_seg))
     return max(1, (segundos + 59) // 60)
 
 
@@ -1480,7 +1480,7 @@ def suscribirse_post(
             error = i18n.tr(
                 request,
                 "suscripcion.error.demasiados_intentos",
-                minutos=_minutos_espera(exc),
+                minutos=_minutos_espera(exc, 600),
             )
             return _render_suscribirse(
                 request,
@@ -1590,7 +1590,7 @@ def suscribirse_post(
                 i18n.tr(
                     request,
                     "suscripcion.error.demasiados_intentos",
-                    minutos=_minutos_espera(exc),
+                    minutos=_minutos_espera(exc, 3600),
                 ),
                 status_code=429,
                 modo_pago=modo_pago,

@@ -5509,6 +5509,8 @@ def exportar_asistente(
     eventos; sin filtro se conserva como auditoría de superadministración.
     """
     acceso = _autorizar_exportacion_asistente(request, db)
+    verificar_limite(request, "asistente-exportar", 60, 60)
+    registrar_intento(request, "asistente-exportar")
     if conjunto_id is not None and str(conjunto_id).strip():
         try:
             cid = asistente_presupuesto.normalizar_conjunto_id(conjunto_id)
@@ -5518,8 +5520,6 @@ def exportar_asistente(
             raise HTTPException(
                 403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
             )
-    verificar_limite(request, "asistente-exportar", 60, 60)
-    registrar_intento(request, "asistente-exportar")
     try:
         resultado = asistente_presupuesto.exportar(
             db,
@@ -5898,8 +5898,7 @@ def _exigir_acceso_exportacion_conjunto(
         raise HTTPException(
             404, i18n.tr(request, "error.api.conjunto_no_encontrado")
         )
-    estado = suscripciones.estado_efectivo(getattr(conjunto, "suscripcion", None))
-    if estado in ("prueba", "prueba_vencida"):
+    if suscripciones.en_prueba(getattr(conjunto, "suscripcion", None)):
         raise HTTPException(
             403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
         )

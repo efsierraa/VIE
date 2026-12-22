@@ -7,16 +7,11 @@
 {% set pagos_habilitados = pagos_habilitados|default(true, true) %}
 {% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
 {% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
-{% set correo_soporte = (resumen.email_soporte if resumen is defined and resumen.email_soporte else email_soporte|default(EMAIL_SOPORTE_DEFECTO, true)) %}
+{% set correo_soporte = (resumen.email_soporte if resumen.email_soporte else (email_soporte if email_soporte is defined and email_soporte else EMAIL_SOPORTE_DEFECTO)) %}
 {% if no_encontrada %}
 <section class="card narrow center">
-  {% if borrada|default(false) %}
-  <h1>{{ t('suscripcion.estado_pagina.borrada_titulo') }}</h1>
-  <p class="hint">{{ t('suscripcion.estado_pagina.borrada_texto', email_soporte=correo_soporte) }}</p>
-  {% else %}
   <h1>{{ t('suscripcion.estado_pagina.no_encontrada_titulo') }}</h1>
   <p class="hint">{{ t('suscripcion.estado_pagina.no_encontrada_texto', email_soporte=correo_soporte) }}</p>
-  {% endif %}
   <p><a class="button" href="/suscribirse">{{ t('suscripcion.estado_pagina.volver') }}</a></p>
 </section>
 {% else %}

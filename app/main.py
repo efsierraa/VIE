@@ -819,11 +819,14 @@ def _agregar_prueba_gratuita_config() -> None:
         else "ADD COLUMN "
     )
     nombres_permitidos = {nombre for nombre, _definicion in _COLUMNAS_PRUEBA_GRATUITA}
+    faltantes = [
+        (nombre, definicion)
+        for nombre, definicion in faltantes
+        if nombre in nombres_permitidos
+    ]
     try:
         with engine.begin() as conn:
             for nombre, definicion in faltantes:
-                if nombre not in nombres_permitidos:
-                    raise ValueError("columna de prueba no permitida")
                 conn.exec_driver_sql(
                     f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
                 )
