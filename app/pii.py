@@ -116,6 +116,11 @@ def _clave_hmac_actual() -> bytes:
     return _clave_hmac_de(_secreto_actual())
 
 
+def clave_hmac_actual() -> bytes:
+    """Clave HMAC de PII vigente (para dominios que firman con la misma base)."""
+    return _clave_hmac_actual()
+
+
 def _secretos_hmac() -> list[str]:
     actual = _secreto_actual()
     secretos = [actual]

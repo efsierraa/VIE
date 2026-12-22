@@ -286,6 +286,7 @@
   "suscripcion.error.cancelar_fallo": "Não foi possível cancelar no Mercado Pago. Tente novamente.",
   "suscripcion.error.pagos_deshabilitados": "Os pagamentos online estão temporariamente desativados. Solicite pagamento manual para continuar.",
   "suscripcion.error.pagos_habilitados_invalido": "O estado dos pagamentos não é válido.",
+  "suscripcion.error.prueba_habilitada_invalido": "O estado do teste gratuito não é válido.",
   "suscripcion.error.prueba_ya_usada": "Este e-mail já usou o teste gratuito. Você pode assinar pagando.",
   "suscripcion.error.prueba_dias_invalido": "Os dias de teste devem ser um número inteiro entre 1 e 90.",
   "suscripcion.error.prueba_limite_invalido": "O limite de contas do teste deve ser um número inteiro entre 1 e 1000000.",

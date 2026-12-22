@@ -66,6 +66,11 @@ for _variable in (
     "VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION",
     "VIE_SUSCRIPCION_DIAS_GRACIA",
     "VIE_SOPORTE_EMAIL",
+    "VIE_PRUEBA_HABILITADA",
+    "VIE_PRUEBA_DIAS",
+    "VIE_PRUEBA_LIMITE_USUARIOS",
+    "VIE_PRUEBA_DIAS_AVISO",
+    "VIE_PRUEBA_HMAC_KEY",
 ):
     os.environ[_variable] = ""
 # La suite usa la wiki versionada y permite remotos locales solo en pruebas.

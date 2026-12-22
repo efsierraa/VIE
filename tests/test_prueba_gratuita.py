@@ -39,6 +39,7 @@ from app.models import (
     PackageDocumentCheck,
     PagoSuscripcion,
     PoolAccess,
+    PruebaConjuntoExtra,
     PruebaElegibilidad,
     PruebaSuscripcion,
     SolicitudPagoManual,
@@ -372,6 +373,9 @@ def _limpiar_org(org_id: int | None) -> None:
             db.query(Feedback).filter(Feedback.id.in_(feedback_ids)).delete(
                 synchronize_session=False
             )
+        db.query(PruebaConjuntoExtra).filter(
+            PruebaConjuntoExtra.conjunto_id.in_(conj_ids)
+        ).delete(synchronize_session=False)
         if sub_ids:
             db.query(SolicitudPagoManual).filter(
                 SolicitudPagoManual.suscripcion_id.in_(sub_ids)
@@ -614,7 +618,7 @@ def test_canonicalizacion_y_hash_de_elegibilidad():
     )
     assert (
         pruebas_gratuitas.canonicalizar_email_elegibilidad("a.b@googlemail.com")
-        == "ab@googlemail.com"
+        == "ab@gmail.com"
     )
     assert (
         pruebas_gratuitas.canonicalizar_email_elegibilidad("User.Name+tag@Example.com")
@@ -760,12 +764,15 @@ def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(client, config
             )
             org_ids.append(org_otro.id)
 
-        # ?pago=1 crea una suscripción pendiente normal aunque el correo ya tenga prueba.
+        # El formulario de pago conserva el modo pago y crea una suscripción
+        # pendiente normal aunque el correo ya tenga prueba.
+        pagina_pago = client.get("/suscribirse?pago=1")
+        assert 'name="pago" value="1"' in pagina_pago.text
         pago_sufijo = uuid4().hex[:8]
         datos_pago = _datos_alta(pago_sufijo, email=email_original)
         r = client.post(
-            "/suscribirse?pago=1",
-            data={**datos_pago, "accion": "manual"},
+            "/suscribirse",
+            data={**datos_pago, "accion": "manual", "pago": "1"},
             headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
@@ -904,15 +911,18 @@ def test_exportaciones_bloqueadas_en_prueba_y_habilitadas_tras_convertir(client,
         admin = TestClient(app)
         login(admin, datos["admin_user"], conjunto=datos["codigo"])
         esperado = i18n.t("suscripcion.error.exportacion_prueba")
-        r = admin.get("/admin/exportar?ingresos=1")
-        assert r.status_code == 403
-        assert r.headers["content-type"].startswith("text/html")
+        r = admin.get("/admin/exportar?ingresos=1", follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"] == "/admin/historial?error=exportacion_prueba"
+        r = admin.get("/admin/historial?error=exportacion_prueba")
+        assert r.status_code == 200
         assert esperado in r.text
+        assert 'action="/admin/exportar"' not in r.text
 
         r = admin.get("/api/admin/asistente/exportar")
         assert r.status_code == 403
-        assert r.headers["content-type"].startswith("text/html")
-        assert esperado in r.text
+        assert r.headers["content-type"].startswith("application/json")
+        assert r.json()["detail"] == esperado
 
         with SessionLocal() as db:
             suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
@@ -1444,6 +1454,11 @@ def test_purga_completa_conserva_elegibilidad_y_no_toca_otras_cuentas(
             )
             db.add(extra_susc)
             db.flush()
+            db.add(
+                PruebaConjuntoExtra(
+                    prueba_id=datos["prueba_id"], conjunto_id=extra.id
+                )
+            )
             db.add(
                 SolicitudPagoManual(
                     suscripcion_id=extra_susc.id, estado="pendiente", nota="extra"
@@ -2068,3 +2083,172 @@ def test_limite_ip_de_prueba_responde_429_html(client, config_guardada, monkeypa
         assert datos_limite["organizacion"] in r.text
     finally:
         limitador.reiniciar()
+
+
+def test_purga_cancela_preapprovals_de_extras_y_pospone_si_no_cancelan(
+    monkeypatch, config_guardada
+):
+    ahora = datetime(2026, 12, 22, 12, 0, 0)
+    datos = _crear_trial(
+        inicio=ahora - timedelta(days=31), fin=ahora - timedelta(days=1)
+    )
+    try:
+        with SessionLocal() as db:
+            principal = db.get(Suscripcion, datos["suscripcion_id"])
+            principal.preapproval_id = "pre-main-extra"
+            extra = Conjunto(
+                organization_id=datos["org_id"],
+                name=f"Extra {uuid4().hex[:6]}",
+                code=f"x{uuid4().hex[:6]}",
+                pais="CO",
+                active=False,
+            )
+            db.add(extra)
+            db.flush()
+            admin_extra = User(
+                username=f"admin_extra_{uuid4().hex[:6]}",
+                password_hash="hash",
+                nombres="Extra",
+                apellidos="Admin",
+                role="admin",
+                conjunto_id=extra.id,
+                active=False,
+            )
+            db.add(admin_extra)
+            db.flush()
+            extra_susc = Suscripcion(
+                conjunto_id=extra.id,
+                admin_id=admin_extra.id,
+                estado="pendiente",
+                proveedor="mercadopago",
+                precio_cop=50000,
+                moneda="COP",
+                checkout_token=f"token-extra-{uuid4().hex}" + "z" * 10,
+                preapproval_id="pre-extra-extra",
+            )
+            db.add(extra_susc)
+            db.flush()
+            db.add(
+                PruebaConjuntoExtra(
+                    prueba_id=datos["prueba_id"], conjunto_id=extra.id
+                )
+            )
+            db.commit()
+            extra_id = extra.id
+
+        llamadas: list[str] = []
+
+        def _pendiente(_id):
+            llamadas.append(_id)
+            return {"status": "pending"}
+
+        monkeypatch.setattr(mercadopago, "cancelar_preapproval", _pendiente)
+        with SessionLocal() as db:
+            resumen = pruebas_gratuitas.purgar_pruebas_vencidas(db, ahora=ahora)
+            assert resumen["pruebas_pospuestas"] == 1
+            assert resumen["pruebas"] == 0
+            assert db.get(PruebaSuscripcion, datos["prueba_id"]) is not None
+        assert set(llamadas) == {"pre-main-extra", "pre-extra-extra"}
+
+        llamadas.clear()
+        monkeypatch.setattr(
+            mercadopago,
+            "cancelar_preapproval",
+            lambda _id: llamadas.append(_id) or {"status": "cancelled"},
+        )
+        with SessionLocal() as db:
+            resumen = pruebas_gratuitas.purgar_pruebas_vencidas(db, ahora=ahora)
+            assert resumen["pruebas"] == 1
+            assert db.get(Conjunto, extra_id) is None
+            assert db.get(Organization, datos["org_id"]) is None
+        assert set(llamadas) == {"pre-main-extra", "pre-extra-extra"}
+    finally:
+        _limpiar_org(datos["org_id"])
+
+
+def test_purga_no_toca_conjunto_pendiente_posterior_de_la_organizacion(
+    config_guardada,
+):
+    ahora = datetime(2026, 12, 22, 12, 0, 0)
+    datos = _crear_trial(
+        inicio=ahora - timedelta(days=31), fin=ahora - timedelta(days=1)
+    )
+    try:
+        with SessionLocal() as db:
+            posterior = Conjunto(
+                organization_id=datos["org_id"],
+                name=f"Posterior {uuid4().hex[:6]}",
+                code=f"p{uuid4().hex[:6]}",
+                pais="CO",
+                active=False,
+            )
+            db.add(posterior)
+            db.flush()
+            admin_post = User(
+                username=f"admin_post_{uuid4().hex[:6]}",
+                password_hash="hash",
+                nombres="Posterior",
+                apellidos="Admin",
+                role="admin",
+                conjunto_id=posterior.id,
+                active=False,
+            )
+            db.add(admin_post)
+            db.flush()
+            db.add(
+                Suscripcion(
+                    conjunto_id=posterior.id,
+                    admin_id=admin_post.id,
+                    estado="pendiente",
+                    proveedor="manual",
+                    precio_cop=50000,
+                    moneda="COP",
+                    checkout_token=f"token-post-{uuid4().hex}" + "w" * 10,
+                )
+            )
+            db.commit()
+            posterior_id = posterior.id
+        with SessionLocal() as db:
+            resumen = pruebas_gratuitas.purgar_pruebas_vencidas(db, ahora=ahora)
+            assert resumen["pruebas"] == 1
+            assert db.get(Conjunto, datos["conjunto_id"]) is None
+            assert db.get(Conjunto, posterior_id) is not None
+            assert db.get(Organization, datos["org_id"]) is not None
+    finally:
+        _limpiar_org(datos["org_id"])
+
+
+def test_exportacion_asistente_bloqueada_en_prueba_vencida(config_guardada):
+    datos = _crear_trial(
+        inicio=utcnow() - timedelta(days=31),
+        fin=utcnow() - timedelta(hours=1),
+    )
+    try:
+        admin = TestClient(app)
+        login(admin, datos["admin_user"], conjunto=datos["codigo"])
+        esperado = i18n.t("suscripcion.error.exportacion_prueba")
+        r = admin.get("/api/admin/asistente/exportar")
+        assert r.status_code == 403
+        assert r.headers["content-type"].startswith("application/json")
+        assert r.json()["detail"] == esperado
+        r = admin.get("/admin/exportar?ingresos=1", follow_redirects=False)
+        assert r.status_code == 303
+        assert r.headers["location"] == "/suscripcion"
+    finally:
+        _limpiar_org(datos["org_id"])
+
+
+def test_tarjeta_prueba_usa_duracion_del_snapshot(config_guardada):
+    ahora = utcnow()
+    datos = _crear_trial(
+        inicio=ahora - timedelta(days=5), fin=ahora + timedelta(days=5)
+    )
+    try:
+        admin = TestClient(app)
+        login(admin, datos["admin_user"], conjunto=datos["codigo"])
+        r = admin.get("/suscripcion")
+        assert r.status_code == 200
+        assert i18n.t("suscripcion.prueba_titulo", dias=10) in r.text
+        assert i18n.t("suscripcion.prueba_titulo", dias=30) not in r.text
+    finally:
+        _limpiar_org(datos["org_id"])

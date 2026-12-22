@@ -2,7 +2,6 @@ import asyncio
 import base64
 import binascii
 import csv
-import html
 import io
 import logging
 import os
@@ -5510,13 +5509,15 @@ def exportar_asistente(
     eventos; sin filtro se conserva como auditoría de superadministración.
     """
     acceso = _autorizar_exportacion_asistente(request, db)
-    if conjunto_id:
+    if conjunto_id is not None and str(conjunto_id).strip():
         try:
-            cid = int(str(conjunto_id).strip())
-        except ValueError:
-            cid = 0
-        if cid > 0 and _conjunto_en_prueba(db, cid):
-            return _respuesta_exportacion_prueba(request)
+            cid = asistente_presupuesto.normalizar_conjunto_id(conjunto_id)
+        except asistente_presupuesto.DatoAsistenteInvalido as exc:
+            return _error_plataforma_asistente(request, exc)
+        if cid is not None and _conjunto_en_prueba(db, cid):
+            raise HTTPException(
+                403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
+            )
     verificar_limite(request, "asistente-exportar", 60, 60)
     registrar_intento(request, "asistente-exportar")
     try:
@@ -5568,27 +5569,9 @@ def _conjunto_en_prueba(db: Session, conjunto_id: int) -> bool:
     )
     if conjunto is None:
         return False
-    return (
-        suscripciones.estado_efectivo(getattr(conjunto, "suscripcion", None))
-        == "prueba"
-    )
-
-
-def _respuesta_exportacion_prueba(request: Request) -> HTMLResponse:
-    mensaje = html.escape(
-        i18n.tr(request, "suscripcion.error.exportacion_prueba")
-    )
-    idioma = i18n.idioma_de_request(request)
-    lang = i18n.LANG_HTML.get(idioma, idioma)
-    return HTMLResponse(
-        content=(
-            f"<!doctype html><html lang='{lang}'><meta charset='utf-8'>"
-            f"<title>VIE — {mensaje}</title>"
-            "<link rel='stylesheet' href='/static/style.css'>"
-            f"<body><main class='card center'><h1>{mensaje}</h1></main></body></html>"
-        ),
-        status_code=403,
-    )
+    return suscripciones.estado_efectivo(
+        getattr(conjunto, "suscripcion", None)
+    ) in ("prueba", "prueba_vencida")
 
 
 # --- Asistencia por conjunto (administrador del conjunto, #282) --------------
@@ -5892,13 +5875,37 @@ def _autorizar_exportacion_asistente_conjunto(
             raise HTTPException(
                 401, i18n.tr(request, "asistente.export_token_invalido")
             )
+        conjunto = (
+            db.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+            .filter(Conjunto.id == int(reg.conjunto_id))
+            .first()
+        )
+        _exigir_acceso_exportacion_conjunto(request, conjunto)
         return "token", int(reg.conjunto_id), reg, None
     usuario = current_user_or_none(request, db)
     if usuario is None:
         raise HTTPException(401, i18n.tr(request, "error.api.no_autenticado"))
     if usuario.role != ROLE_ADMIN:
         raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
+    _exigir_acceso_exportacion_conjunto(request, usuario.conjunto)
     return "sesion", exigir_conjunto(usuario), None, usuario
+
+
+def _exigir_acceso_exportacion_conjunto(
+    request: Request, conjunto: Conjunto | None
+) -> None:
+    """Bloquea la exportación de asistentes sin acceso operativo vigente."""
+    if conjunto is not None and suscripciones.acceso_permitido(conjunto):
+        return
+    estado = suscripciones.estado_efectivo(
+        getattr(conjunto, "suscripcion", None) if conjunto is not None else None
+    )
+    if estado in ("prueba", "prueba_vencida"):
+        raise HTTPException(
+            403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
+        )
+    raise HTTPException(402, i18n.tr(request, "suscripcion.error.vencida"))
 
 
 @router.get("/admin/asistente/exportar")
@@ -5929,7 +5936,9 @@ def exportar_asistente_conjunto(
         )
         _validar_conjunto_cliente(request, conjunto_id)
         if _conjunto_en_prueba(db, conjunto_id):
-            return _respuesta_exportacion_prueba(request)
+            raise HTTPException(
+                403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
+            )
         if acceso == "sesion":
             exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
             if exigido is not True:

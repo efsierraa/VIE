@@ -1052,6 +1052,43 @@ class PruebaSuscripcion(Base):
     )
 
     suscripcion = relationship("Suscripcion", back_populates="prueba")
+    extras = relationship(
+        "PruebaConjuntoExtra",
+        back_populates="prueba",
+        cascade="all, delete-orphan",
+        order_by="PruebaConjuntoExtra.id",
+    )
+
+
+class PruebaConjuntoExtra(Base):
+    """Conjuntos adicionales creados en el mismo alta que una prueba (#308).
+
+    El vínculo explícito evita borrar por heurística un Conjunto pendiente
+    añadido después a la misma Organización.
+    """
+
+    __tablename__ = "prueba_conjuntos_extra"
+
+    id = Column(Integer, primary_key=True)
+    prueba_id = Column(
+        Integer,
+        ForeignKey("suscripciones_prueba.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    conjunto_id = Column(
+        Integer,
+        ForeignKey("conjuntos.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    creado_en = Column(
+        DateTime, default=utcnow, server_default=func.now(), nullable=False
+    )
+
+    prueba = relationship("PruebaSuscripcion", back_populates="extras")
+    conjunto = relationship("Conjunto")
 
 
 class PruebaElegibilidad(Base):
@@ -1061,9 +1098,10 @@ class PruebaElegibilidad(Base):
     HMAC-SHA-256 con `VIE_PRUEBA_HMAC_KEY` si está definida o con la clave HMAC
     de PII (`VIE_PII_KEY`/`VIE_SECRET`) como respaldo. Rotar la clave invalida
     la detección de elegibilidad de pruebas ya usadas; no se re-hashea
-    automáticamente porque el correo original no se conserva aquí. El índice único de `email_hash` bloquea en la base el
-    segundo alta con el mismo correo canónico; `username_hash` y
-    `organizacion_hash` son señales, sin unicidad global.
+    automáticamente porque el correo original no se conserva aquí. El índice
+    único de `email_hash` bloquea en la base el segundo alta con el mismo
+    correo canónico; `username_hash` y `organizacion_hash` son señales, sin
+    unicidad global.
     """
 
     __tablename__ = "prueba_elegibilidad"

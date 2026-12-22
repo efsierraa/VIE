@@ -1,7 +1,6 @@
 import base64
 import dataclasses
 import hashlib
-import html
 from collections.abc import Mapping
 import io
 import logging
@@ -1218,7 +1217,6 @@ AVISOS_SUSCRIPCION = {
     "exenta": "suscripcion.aviso.exenta",
     "manual_solicitada": "suscripcion.aviso.manual_solicitada",
     "pago_activo": "suscripcion.aviso.pago_activo",
-    "prueba_iniciada": "suscripcion.aviso.prueba_iniciada",
 }
 ERRORES_SUSCRIPCION = {
     "cancelar_fallo": "suscripcion.error.cancelar_fallo",
@@ -1264,24 +1262,6 @@ def _minutos_espera(exc: HTTPException) -> int:
     return max(1, (segundos + 59) // 60)
 
 
-def _respuesta_error_html(request: Request, mensaje: str, *, status_code: int = 403) -> HTMLResponse:
-    """Página HTML mínima para errores de flujos HTML cuando el handler global es JSON."""
-    idioma = i18n.idioma_de_request(request)
-    lang = i18n.LANG_HTML.get(idioma, idioma)
-    titulo = html.escape(mensaje)
-    volver = html.escape(i18n.tr(request, "comun.volver"))
-    return HTMLResponse(
-        content=(
-            f"<!doctype html><html lang='{lang}'><meta charset='utf-8'>"
-            f"<title>VIE — {titulo}</title>"
-            "<link rel='stylesheet' href='/static/style.css'>"
-            f"<body><main class='card center'><h1>{titulo}</h1>"
-            f"<p><a href='/admin/historial'>{volver}</a></p></main></body></html>"
-        ),
-        status_code=status_code,
-    )
-
-
 def _suscripcion_en_prueba(
     db: Session, conjunto_id: int | None, *, ahora: datetime | None = None
 ) -> bool:
@@ -1296,7 +1276,10 @@ def _suscripcion_en_prueba(
     if conjunto is None:
         return False
     suscripcion = getattr(conjunto, "suscripcion", None)
-    return suscripciones.estado_efectivo(suscripcion, ahora) == "prueba"
+    return suscripciones.estado_efectivo(suscripcion, ahora) in (
+        "prueba",
+        "prueba_vencida",
+    )
 
 
 def _preparar_token_publico(
@@ -4088,10 +4071,8 @@ def exportar_visitas(
     db: Session = Depends(get_db),
 ):
     if _suscripcion_en_prueba(db, user.conjunto_id):
-        return _respuesta_error_html(
-            request,
-            i18n.tr(request, "suscripcion.error.exportacion_prueba"),
-            status_code=403,
+        return RedirectResponse(
+            "/admin/historial?error=exportacion_prueba", status_code=303
         )
     quiere_ingresos = ingresos == "1"
     quiere_paquetes = paquetes == "1"

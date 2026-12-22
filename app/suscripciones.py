@@ -42,6 +42,7 @@ from app.models import (
     Conjunto,
     Organization,
     PagoSuscripcion,
+    PruebaConjuntoExtra,
     PruebaSuscripcion,
     SolicitudPagoManual,
     Suscripcion,
@@ -297,7 +298,7 @@ def actualizar_config(
     if pagos_habilitados is not None and not isinstance(pagos_habilitados, bool):
         raise SuscripcionInvalida("suscripcion.error.pagos_habilitados_invalido")
     if prueba_habilitada is not None and not isinstance(prueba_habilitada, bool):
-        raise SuscripcionInvalida("suscripcion.error.pagos_habilitados_invalido")
+        raise SuscripcionInvalida("suscripcion.error.prueba_habilitada_invalido")
     reg = obtener_config(db, crear=True)
     dias_prueba = (
         _entero_rango(
@@ -489,6 +490,11 @@ def resumen_suscripcion(
     prueba_activa = estado == "prueba"
     prueba_vencida = estado == "prueba_vencida"
     prueba_fin = prueba.fin_en if prueba_sin_cerrar else None
+    prueba_dias = (
+        max(1, int((prueba.fin_en - prueba.inicio_en).total_seconds() // 86400))
+        if prueba_sin_cerrar
+        else None
+    )
     dias_restantes = (
         _dias_restantes(prueba.fin_en, momento) if prueba_sin_cerrar else None
     )
@@ -508,6 +514,7 @@ def resumen_suscripcion(
         "pendiente_pago": estado == ESTADO_PENDIENTE,
         "prueba_activa": prueba_activa,
         "prueba_fin": prueba_fin,
+        "prueba_dias": prueba_dias,
         "dias_restantes": dias_restantes,
         "prueba_por_vencer": prueba_por_vencer,
         "prueba_vencida": prueba_vencida,
@@ -851,6 +858,7 @@ def crear_suscripciones_pendientes(
     db.add(org)
     db.flush()
     creadas: list[Suscripcion] = []
+    prueba_principal: PruebaSuscripcion | None = None
     for indice, (nombre, codigo_normalizado) in enumerate(validados):
         es_prueba = usar_prueba and indice == 0
         nuevo_conjunto = Conjunto(
@@ -885,10 +893,18 @@ def crear_suscripciones_pendientes(
             checkout_token=secrets.token_urlsafe(32),
         )
         if es_prueba:
-            suscripcion.prueba = PruebaSuscripcion(
+            prueba_principal = PruebaSuscripcion(
                 inicio_en=ahora_prueba,
                 fin_en=ahora_prueba + timedelta(days=int(cfg.prueba_dias)),
                 limite_usuarios=int(cfg.prueba_limite_usuarios),
+            )
+            suscripcion.prueba = prueba_principal
+        elif usar_prueba and prueba_principal is not None:
+            db.add(
+                PruebaConjuntoExtra(
+                    prueba=prueba_principal,
+                    conjunto_id=nuevo_conjunto.id,
+                )
             )
         db.add(suscripcion)
         creadas.append(suscripcion)
@@ -1095,25 +1111,17 @@ def registrar_pago_aprobado(
     try:
         with db.begin_nested():
             db.add(pago)
+            suscripcion.periodo_inicio = base if convirtiendo else (suscripcion.periodo_inicio or ahora)
+            suscripcion.periodo_fin = nuevo_fin
+            suscripcion.estado = ESTADO_ACTIVA
+            suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
+            suscripcion.gracia_hasta = None
+            suscripcion.ultimo_error = None
             if convirtiendo:
-                suscripcion.periodo_inicio = base
-                suscripcion.periodo_fin = nuevo_fin
-                suscripcion.estado = ESTADO_ACTIVA
-                suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-                suscripcion.gracia_hasta = None
                 suscripcion.cancelar_al_final = False
                 suscripcion.cancelada_en = None
-                suscripcion.ultimo_error = None
                 prueba.convertida_en = ahora
-                _activar_cuenta_si_pendiente(db, suscripcion, True)
-            else:
-                suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
-                suscripcion.periodo_fin = nuevo_fin
-                suscripcion.estado = ESTADO_ACTIVA
-                suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-                suscripcion.gracia_hasta = None
-                suscripcion.ultimo_error = None
-                _activar_cuenta_si_pendiente(db, suscripcion, primera)
+            _activar_cuenta_si_pendiente(db, suscripcion, True if convirtiendo else primera)
             db.flush()
     except IntegrityError:
         # El savepoint de `begin_nested` ya revirtió el INSERT duplicado.
@@ -1757,27 +1765,17 @@ def activar_manual(
         detalle=detalle_pago,
     )
     db.add(pago)
+    suscripcion.periodo_inicio = base if convirtiendo else (suscripcion.periodo_inicio or ahora)
+    suscripcion.periodo_fin = nuevo_fin
+    suscripcion.estado = ESTADO_ACTIVA
+    suscripcion.proveedor = PROVEEDOR_MANUAL
+    suscripcion.gracia_hasta = None
+    suscripcion.cancelar_al_final = False
+    suscripcion.cancelada_en = None
+    suscripcion.ultimo_error = None
     if convirtiendo:
-        suscripcion.periodo_inicio = base
-        suscripcion.periodo_fin = nuevo_fin
-        suscripcion.estado = ESTADO_ACTIVA
-        suscripcion.proveedor = PROVEEDOR_MANUAL
-        suscripcion.gracia_hasta = None
-        suscripcion.cancelar_al_final = False
-        suscripcion.cancelada_en = None
-        suscripcion.ultimo_error = None
         prueba.convertida_en = ahora
-        _activar_cuenta_si_pendiente(db, suscripcion, True)
-    else:
-        suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
-        suscripcion.periodo_fin = nuevo_fin
-        suscripcion.estado = ESTADO_ACTIVA
-        suscripcion.proveedor = PROVEEDOR_MANUAL
-        suscripcion.gracia_hasta = None
-        suscripcion.cancelar_al_final = False
-        suscripcion.cancelada_en = None
-        suscripcion.ultimo_error = None
-        _activar_cuenta_si_pendiente(db, suscripcion, primera)
+    _activar_cuenta_si_pendiente(db, suscripcion, True if convirtiendo else primera)
     solicitudes_pendientes = db.query(SolicitudPagoManual).filter(
         SolicitudPagoManual.suscripcion_id == suscripcion.id,
         SolicitudPagoManual.estado == "pendiente",

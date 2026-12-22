@@ -287,6 +287,7 @@
   "suscripcion.error.pago_no_disponible": "Could not start payment. Try again or request manual payment.",
   "suscripcion.error.pagos_deshabilitados": "Online payments are temporarily disabled. Request a manual payment to continue.",
   "suscripcion.error.pagos_habilitados_invalido": "The payments setting is not valid.",
+  "suscripcion.error.prueba_habilitada_invalido": "The free trial status is invalid.",
   "suscripcion.error.prueba_ya_usada": "This email already used the free trial. You can subscribe with payment.",
   "suscripcion.error.prueba_dias_invalido": "Trial days must be a whole number between 1 and 90.",
   "suscripcion.error.prueba_limite_invalido": "The trial account limit must be a whole number between 1 and 1000000.",

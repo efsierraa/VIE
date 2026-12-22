@@ -50,6 +50,7 @@ from app.models import (
     PackageDocumentCheck,
     PagoSuscripcion,
     PoolAccess,
+    PruebaConjuntoExtra,
     PruebaElegibilidad,
     PruebaSuscripcion,
     SolicitudPagoManual,
@@ -111,8 +112,9 @@ def canonicalizar_email_elegibilidad(email: str | None) -> str:
     """Correo canónico para detectar reuso de la prueba gratuita.
 
     Parte de ``normalizar_email`` (minúsculas y validación), corta la etiqueta
-    ``+alias`` de la parte local y, en Gmail/Googlemail, quita los puntos. Si
-    la parte local queda vacía se rechaza como correo inválido.
+    ``+alias`` de la parte local y, en Gmail/Googlemail, quita los puntos y
+    unifica ``googlemail.com`` con ``gmail.com``. Si la parte local queda vacía
+    se rechaza como correo inválido.
     """
     correo = normalizar_email(email)
     if not correo:
@@ -121,6 +123,7 @@ def canonicalizar_email_elegibilidad(email: str | None) -> str:
     local = local.split("+", 1)[0]
     if dominio in ("gmail.com", "googlemail.com"):
         local = local.replace(".", "")
+        dominio = "gmail.com"
     if not local:
         raise ContactoInvalido("error.email_invalido")
     return f"{local}@{dominio}"
@@ -129,11 +132,11 @@ def canonicalizar_email_elegibilidad(email: str | None) -> str:
 def _hmac_elegibilidad(campo: str, valor: str | None) -> str | None:
     """HMAC-SHA-256 con la clave dedicada ``VIE_PRUEBA_HMAC_KEY`` si existe.
 
-    Sin la variable dedicada usa ``pii.hmac_campo`` (la clave HMAC de PII
-    derivada de ``VIE_PII_KEY`` o ``VIE_SECRET``). En ambos casos normaliza
-    con la misma función y separa el campo en el mensaje. Cambiar la clave
-    cambia todos los hashes: la detección de reuso no puede re-hashear los
-    correos viejos porque no se guardan en claro.
+    Si no existe la variable dedicada se usa la misma fórmula con la clave
+    HMAC de PII (``pii.clave_hmac_actual()``, derivada de ``VIE_PII_KEY`` o
+    ``VIE_SECRET``): solo cambia la clave, no el mensaje normalizado. Cambiar
+    la clave cambia todos los hashes: la detección de reuso no puede
+    re-hashear los correos viejos porque no se guardan en claro.
     """
     if valor is None:
         return None
@@ -141,9 +144,11 @@ def _hmac_elegibilidad(campo: str, valor: str | None) -> str | None:
     if normalizado is None:
         return None
     dedicada = (os.environ.get("VIE_PRUEBA_HMAC_KEY") or "").strip()
-    if not dedicada:
-        return pii.hmac_campo(campo, valor)
-    clave = hashlib.sha256(f"vie-prueba-hmac-v1:{dedicada}".encode("utf-8")).digest()
+    clave = (
+        hashlib.sha256(f"vie-prueba-hmac-v1:{dedicada}".encode("utf-8")).digest()
+        if dedicada
+        else pii.clave_hmac_actual()
+    )
     mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
     return hmac.new(clave, mensaje, hashlib.sha256).hexdigest()
 
@@ -175,8 +180,9 @@ def reservar_elegibilidad(
     """Inserta la elegibilidad de una prueba antes de crear cualquier tenant.
 
     El índice único de ``email_hash`` es la garantía atómica: un alta
-    concurrente o un correo canónico ya usado levanta ``IntegrityError``, se
-    revierte la transacción completa y se traduce a
+    concurrente o un correo canónico ya usado levanta ``IntegrityError`` en
+    el savepoint de la inserción, que se revierte sin descartar el trabajo
+    previo de la transacción, y se traduce a
     ``SuscripcionInvalida('suscripcion.error.prueba_ya_usada')``.
     """
     from app.suscripciones import SuscripcionInvalida
@@ -189,11 +195,11 @@ def reservar_elegibilidad(
         pais=pais,
         creada_en=ahora or utcnow(),
     )
-    db.add(fila)
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(fila)
+            db.flush()
     except IntegrityError as exc:
-        db.rollback()
         raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada") from exc
     return fila
 
@@ -225,19 +231,20 @@ def _pruebas_candidatas(
 
 
 def _extras_a_purgar(
-    db: Session, organization_id: int, conjunto_principal_id: int
+    db: Session, prueba_id: int, organization_id: int, conjunto_principal_id: int
 ) -> list[int]:
-    """Conjuntos adicionales pendientes del alta que no tienen pagos ni prueba.
+    """Conjuntos adicionales del mismo alta que siguen pendientes e inactivos.
 
-    Solo se incluyen los Conjuntos inactivos y pendientes de la misma
-    Organización, creados como extras del plan Organización en la prueba. Si la
-    Organización comparte un Conjunto pagado o vigente, ese Conjunto nunca
-    cumple estas condiciones y se conserva.
+    Solo considera el vínculo explícito ``prueba_conjuntos_extra`` creado en
+    el alta; un Conjunto pendiente añadido después a la misma Organización no
+    se toca. Si el extra se pagó o activó mientras tanto, se conserva.
     """
     extras: list[int] = []
     filas = (
         db.query(Conjunto)
+        .join(PruebaConjuntoExtra, PruebaConjuntoExtra.conjunto_id == Conjunto.id)
         .filter(
+            PruebaConjuntoExtra.prueba_id == prueba_id,
             Conjunto.organization_id == organization_id,
             Conjunto.id != conjunto_principal_id,
         )
@@ -268,6 +275,63 @@ def _extras_a_purgar(
             continue
         extras.append(conjunto.id)
     return extras
+
+
+def _preapproval_ids_de(suscripcion: Suscripcion) -> list[str]:
+    """Preapproval vigente y preapproval anterior registrado en el error."""
+    ids: list[str] = []
+    if suscripcion.preapproval_id:
+        ids.append(str(suscripcion.preapproval_id))
+    marca = "preapproval_anterior_activo:"
+    ultimo = suscripcion.ultimo_error or ""
+    if ultimo.startswith(marca):
+        anterior = ultimo[len(marca):].strip()
+        if anterior and anterior not in ids:
+            ids.append(anterior)
+    return ids
+
+
+def _cancelar_preapprovals(
+    suscripciones: list[Suscripcion],
+) -> bool:
+    """Cancela todos los preapprovals pendientes; False si hay que posponer."""
+    exito = True
+    for suscripcion in suscripciones:
+        for preapproval_id in _preapproval_ids_de(suscripcion):
+            try:
+                respuesta = mercadopago.cancelar_preapproval(preapproval_id)
+            except mercadopago.MercadoPagoError as exc:
+                if exc.status == 404:
+                    continue
+                log.warning(
+                    "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s status=%s",
+                    suscripcion.id,
+                    type(exc).__name__,
+                    exc.status,
+                )
+                exito = False
+                continue
+            except Exception as exc:
+                log.warning(
+                    "prueba_purga_preapproval_fallo suscripcion_id=%s tipo=%s",
+                    suscripcion.id,
+                    type(exc).__name__,
+                )
+                exito = False
+                continue
+            estado = (
+                str(respuesta.get("status", "")).lower()
+                if isinstance(respuesta, dict)
+                else ""
+            )
+            if estado != "cancelled":
+                log.warning(
+                    "prueba_purga_preapproval_sin_cancelar suscripcion_id=%s estado=%s",
+                    suscripcion.id,
+                    estado or "desconocido",
+                )
+                exito = False
+    return exito
 
 
 def _hash_elegibilidad_de_suscripcion(
@@ -548,24 +612,13 @@ def _purgar_una_prueba(
 ) -> dict | None:
     """Purga un alta de prueba dentro del savepoint del llamador.
 
-    Devuelve ``None`` si la prueba dejó de ser candidata, ``{"pospuesta": True}``
-    si hay que reintentar la cancelación del preapproval en el siguiente
-    barrido, o el resumen más las claves de archivos a borrar tras el commit.
+    Bloquea primero la ``Suscripcion`` y después ``PruebaSuscripcion``, el
+    mismo orden que la conversión por pago o activación manual, para evitar
+    interbloqueos. Cancela los preapprovals de todas las suscripciones a
+    borrar antes de eliminar cualquier fila. Devuelve ``None`` si la prueba
+    dejó de ser candidata, ``{"pospuesta": True}`` si hay que reintentar la
+    cancelación de un preapproval o el resumen con los archivos a borrar.
     """
-    prueba = (
-        db.query(PruebaSuscripcion)
-        .filter(PruebaSuscripcion.id == prueba_id)
-        .populate_existing()
-        .with_for_update()
-        .one_or_none()
-    )
-    if (
-        prueba is None
-        or prueba.convertida_en is not None
-        or prueba.purgada_en is not None
-        or prueba.fin_en > momento
-    ):
-        return None
     suscripcion = (
         db.query(Suscripcion)
         .filter(Suscripcion.id == suscripcion_id)
@@ -586,6 +639,21 @@ def _purgar_una_prueba(
         is not None
     ):
         return None
+    prueba = (
+        db.query(PruebaSuscripcion)
+        .filter(PruebaSuscripcion.id == prueba_id)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if (
+        prueba is None
+        or prueba.suscripcion_id != suscripcion.id
+        or prueba.convertida_en is not None
+        or prueba.purgada_en is not None
+        or prueba.fin_en > momento
+    ):
+        return None
     conjunto = (
         db.query(Conjunto)
         .filter(Conjunto.id == suscripcion.conjunto_id)
@@ -596,36 +664,18 @@ def _purgar_una_prueba(
     if conjunto is None:
         return None
 
-    if suscripcion.preapproval_id:
-        try:
-            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
-        except mercadopago.MercadoPagoError as exc:
-            if exc.status != 404:
-                log.warning(
-                    "prueba_purga_preapproval_fallo prueba_id=%s suscripcion_id=%s tipo=%s status=%s",
-                    prueba.id,
-                    suscripcion.id,
-                    type(exc).__name__,
-                    exc.status,
-                )
-                return {"pospuesta": True}
-        except Exception as exc:
-            log.warning(
-                "prueba_purga_preapproval_fallo prueba_id=%s suscripcion_id=%s tipo=%s",
-                prueba.id,
-                suscripcion.id,
-                type(exc).__name__,
-            )
-            return {"pospuesta": True}
-
     organization_id = int(conjunto.organization_id)
     target_ids = [int(conjunto.id)]
-    target_ids.extend(_extras_a_purgar(db, organization_id, conjunto.id))
+    target_ids.extend(
+        _extras_a_purgar(db, prueba.id, organization_id, conjunto.id)
+    )
 
-    # Bloquea las suscripciones objetivo y re-verifica pagos concurrentes.
+    # Bloquea las suscripciones objetivo (incluida la principal ya bloqueada)
+    # y re-verifica pagos concurrentes antes de tocar Mercado Pago o la base.
     suscripciones = (
         db.query(Suscripcion)
         .filter(Suscripcion.conjunto_id.in_(target_ids))
+        .order_by(Suscripcion.id)
         .populate_existing()
         .with_for_update()
         .all()
@@ -661,6 +711,9 @@ def _purgar_una_prueba(
         ids_finales.append(int(cid))
         suscripciones_finales.append(susc)
 
+    if not _cancelar_preapprovals(suscripciones_finales):
+        return {"pospuesta": True}
+
     suscripcion_ids = [int(s.id) for s in suscripciones_finales]
     user_ids = [
         fila[0]
@@ -677,7 +730,6 @@ def _purgar_una_prueba(
             type(exc).__name__,
         )
 
-    archivos: list[str] = []
     conteo, archivos = _purgar_datos_de_conjuntos(
         db, ids_finales, user_ids, suscripcion_ids
     )
@@ -692,6 +744,12 @@ def _purgar_una_prueba(
             )
         )
 
+    db.query(PruebaConjuntoExtra).filter(
+        or_(
+            PruebaConjuntoExtra.prueba_id == prueba.id,
+            PruebaConjuntoExtra.conjunto_id.in_(ids_finales),
+        )
+    ).delete(synchronize_session=False)
     conteo["pruebas"] += (
         db.query(PruebaSuscripcion)
         .filter(PruebaSuscripcion.suscripcion_id.in_(suscripcion_ids))
@@ -764,10 +822,13 @@ def purgar_pruebas_vencidas(
     Candidatas: ``PruebaSuscripcion`` con ``fin_en <= ahora``, sin conversión,
     sin purga y con suscripción ``pendiente`` sin pagos. Cada alta se procesa
     en su savepoint, bloqueando filas y re-verificando con el mismo ``ahora``;
-    un fallo en una no bloquea a las demás. Si la suscripción tiene un
-    ``preapproval_id``, se cancela en Mercado Pago antes de borrar; si la
-    cancelación falla o no se puede confirmar, la baja se pospone al siguiente
-    barrido. Los archivos de adjuntos se borran después del commit de la base.
+    un fallo en una no bloquea a las demás. Se cancelan todos los preapprovals
+    (incluidos los de Conjuntos adicionales del mismo alta); si alguno falla
+    o no queda ``cancelled``, la baja se pospone al siguiente barrido. Los
+    archivos de adjuntos se borran después del commit de la base.
+
+    Requiere una sesión dedicada al barrido: confirma con ``db.commit()`` cada
+    prueba purgada y no debe llamarse dentro de una transacción de negocio.
     La retención de 6 meses de suscripciones pagadas es independiente.
     """
     momento = ahora or utcnow()
@@ -782,14 +843,22 @@ def purgar_pruebas_vencidas(
                     db, prueba_id, suscripcion_id, momento
                 )
         except Exception as exc:  # un alta fallida no bloquea a las demás
-            if not db.is_active:
-                db.rollback()
             log.warning(
                 "prueba_purga_error conjunto_id=%s prueba_id=%s tipo=%s",
                 conjunto_id,
                 prueba_id,
                 type(exc).__name__,
             )
+            if not db.is_active:
+                try:
+                    db.rollback()
+                except Exception as rollback_exc:
+                    log.warning(
+                        "prueba_purga_rollback_error conjunto_id=%s prueba_id=%s tipo=%s",
+                        conjunto_id,
+                        prueba_id,
+                        type(rollback_exc).__name__,
+                    )
             resumen["errores"] += 1
             continue
 

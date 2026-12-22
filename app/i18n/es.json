@@ -287,6 +287,7 @@
   "suscripcion.error.pago_no_disponible": "No se pudo iniciar el pago. Intenta de nuevo o solicita pago manual.",
   "suscripcion.error.pagos_deshabilitados": "Los pagos en línea están deshabilitados temporalmente. Solicita pago manual para continuar.",
   "suscripcion.error.pagos_habilitados_invalido": "El estado de los pagos no es válido.",
+  "suscripcion.error.prueba_habilitada_invalido": "El estado de la prueba gratuita no es válido.",
   "suscripcion.error.prueba_ya_usada": "Este correo ya usó la prueba gratuita. Puedes suscribirte pagando.",
   "suscripcion.error.prueba_dias_invalido": "Los días de prueba deben ser un entero entre 1 y 90.",
   "suscripcion.error.prueba_limite_invalido": "El cupo de la prueba debe ser un entero entre 1 y 1000000.",

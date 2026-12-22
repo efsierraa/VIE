@@ -792,9 +792,13 @@ _COLUMNAS_PRUEBA_GRATUITA = (
 def _agregar_prueba_gratuita_config() -> None:
     """Agrega las columnas de prueba gratuita a `suscripcion_config` (#308).
 
-    `create_all` crea las tablas nuevas (`suscripciones_prueba` y
-    `prueba_elegibilidad`); esta migración completa la configuración existente
-    con los defaults apagados/30/25/5. Idempotente en SQLite y PostgreSQL.
+    `create_all` crea las tablas nuevas (`suscripciones_prueba`,
+    `prueba_conjuntos_extra` y `prueba_elegibilidad`); esta migración completa
+    la configuración existente con los defaults apagados/30/25/5. Es
+    idempotente en ambos motores; en SQLite no existe ``ADD COLUMN IF NOT
+    EXISTS``, así que si dos procesos arrancan a la vez el segundo puede
+    recibir un error de columna duplicada, que se valida contra el esquema
+    actual y se registra como aviso.
     """
     if "suscripcion_config" not in set(inspect(engine).get_table_names()):
         return
@@ -814,9 +818,12 @@ def _agregar_prueba_gratuita_config() -> None:
         if engine.dialect.name == "postgresql"
         else "ADD COLUMN "
     )
+    nombres_permitidos = {nombre for nombre, _definicion in _COLUMNAS_PRUEBA_GRATUITA}
     try:
         with engine.begin() as conn:
             for nombre, definicion in faltantes:
+                if nombre not in nombres_permitidos:
+                    raise ValueError("columna de prueba no permitida")
                 conn.exec_driver_sql(
                     f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
                 )
@@ -2223,8 +2230,11 @@ def _purgar_pruebas_vencidas_seguro(db) -> None:
         )
         try:
             db.rollback()
-        except Exception:
-            pass
+        except Exception as rollback_exc:
+            _vie_log.warning(
+                "barrido_pruebas_vencidas_rollback_error tipo=%s",
+                type(rollback_exc).__name__,
+            )
 
 
 def _ejecutar_retencion_suscripciones() -> None:

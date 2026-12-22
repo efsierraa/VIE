@@ -257,9 +257,12 @@ def activar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
+    referencia = db.get(SolicitudPagoManual, solicitud_id)
+    if referencia is None:
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
+    suscripcion = _suscripcion_para_activar(db, referencia.suscripcion_id)
     solicitud = _bloquear_solicitud(db, solicitud_id)
     _validar_solicitud_pendiente(solicitud)
-    suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
     try:
         pago = suscripciones.activar_manual(
@@ -295,6 +298,7 @@ def activar_suscripcion_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
+    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
         .filter(
@@ -308,10 +312,7 @@ def activar_suscripcion_manual(
         .first()
     )
     if solicitud is None:
-        if db.get(Suscripcion, suscripcion_id) is None:
-            raise _http_error(404, "suscripcion.error.no_encontrada")
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
-    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
     try:

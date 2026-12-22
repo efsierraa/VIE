@@ -77,6 +77,7 @@
     </div>
     {% endif %}
     <form method="post" action="/suscribirse" class="form suscripcion-form" id="form-suscripcion" data-plan-form>
+      <input type="hidden" name="pago" value="{{ '1' if pago_forzado else '' }}">
       <fieldset class="suscripcion-fieldset">
         <legend>{{ t('suscribirse.grupo_conjunto') }}</legend>
         <label>{{ t('suscribirse.organizacion') }}

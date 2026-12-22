@@ -76,13 +76,16 @@ stateDiagram-v2
   administración nacen activos; los Conjuntos adicionales del plan Organización
   quedan pendientes de pago e inactivos.
 - Un correo canónico solo puede iniciar una prueba. La canonicalización pasa a
-  minúsculas, elimina la etiqueta `+` y, en Gmail/Googlemail, ignora los puntos.
-  Si ese correo ya tiene una prueba registrada, el alta no inicia otra prueba y
-  sigue disponible como alta pagada.
+  minúsculas, elimina la etiqueta `+` y, en Gmail/Googlemail, ignora los puntos
+  y convierte `googlemail.com` en `gmail.com`. Si ese correo ya tiene una prueba
+  registrada, el alta no inicia otra prueba y sigue disponible como alta pagada.
 - `suscripciones_prueba` guarda una fila por Conjunto en prueba con `fin_en`
   (fin exacto del acceso gratuito) y `verificada_en` nullable, reservada para
   una verificación de correo futura. La `Suscripcion` del Conjunto sigue en
   `pendiente` hasta que haya un pago aprobado o una activación manual.
+- `prueba_conjuntos_extra` enlaza cada Conjunto adicional creado en el mismo
+  alta con su prueba principal. La purga usa este vínculo explícito y no borra
+  Conjuntos pendientes añadidos después a la misma Organización.
 - `prueba_elegibilidad` conserva un registro mínimo por prueba iniciada con
   hashes HMAC del correo canónico y señales de usuario u organización, sin
   correo, usuario ni organización en claro. El registro se conserva después de
@@ -367,8 +370,8 @@ solicitud manual pendiente no impide la purga de una prueba vencida.
 - Para confirmar si un correo ya usó una prueba, verifica solo la existencia
   (sí/no) de la fila de `prueba_elegibilidad` para su correo canónico. No pegues
   hashes HMAC, claves ni el correo completo en respuestas, capturas o tickets.
-- La canonicalización es: minúsculas, sin etiqueta `+`, y sin puntos en
-  Gmail/Googlemail.
+- La canonicalización es: minúsculas, sin etiqueta `+`, sin puntos en
+  Gmail/Googlemail y `googlemail.com` se normaliza a `gmail.com`.
 
 ### Activar, desactivar y reversión
 
@@ -379,8 +382,8 @@ solicitud manual pendiente no impide la purga de una prueba vencida.
   ciclo hasta `fin_en`. No borra tablas ni datos.
 - Reversión segura: poner `prueba_habilitada=0` (o `VIE_PRUEBA_HABILITADA=0` y
   redesplegar si la configuración aún no existe). El esquema es aditivo
-  (`suscripciones_prueba`, `prueba_elegibilidad`); no se eliminan tablas ni
-  columnas al revertir.
+  (`suscripciones_prueba`, `prueba_conjuntos_extra`, `prueba_elegibilidad`); no
+  se eliminan tablas ni columnas al revertir.
 
 ## Plan de pruebas/QA
 
@@ -394,11 +397,10 @@ archivos nuevos del PR) y la QA visual:
 | Elegibilidad | Canonicalización de mayúsculas, `+etiqueta` y puntos de Gmail; un segundo alta con el mismo correo canónico no inicia prueba; el alta pagada sigue disponible. |
 | Cupo y exportación | El Conjunto en prueba admite hasta 25 cuentas totales y rechaza exportaciones de datos. |
 | Conversión | Pago aprobado o activación manual antes de la purga convierte y el mes pagado empieza en `max(hoy, fin_en)`; pago rechazado no abre gracia; solicitud pendiente no frena la purga. |
-| Vencimiento y purga | Corte exacto en `fin_en`; barrido `purgar_pruebas_vencidas` idempotente, cancela preapproval pendiente y pospone si falla; borra datos, cuentas, Organización/Conjuntos, solicitudes, Feedback y adjuntos en `VIE_FEEDBACK_DIR`; conserva solo hashes de elegibilidad. |
+| Vencimiento y purga | Corte exacto en `fin_en`; barrido `purgar_pruebas_vencidas` idempotente, cancela todos los preapprovals pendientes del alta (incluidos los extras) y pospone si alguno falla; borra datos, cuentas, Organización/Conjuntos, solicitudes, Feedback y adjuntos en `VIE_FEEDBACK_DIR`; conserva solo hashes de elegibilidad. |
 | No regresión | No toca Conjuntos pagados, en gracia, exentos o legados; la retención de 6 meses y la gracia de suscripciones pagadas siguen igual. |
 | Persistencia | Migración aditiva en SQLite y PostgreSQL; reinicio y ejecución repetida del barrido no duplican ni borran de más. |
 | Interfaces | i18n en español, inglés, portugués y francés; avisos en `/suscripcion`, `/admin` y estado público; advertencias en `/condiciones`; sin correos automáticos. |
 
-La QA visual y sus capturas se registran en
-[`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md) (capturas a
-cargo del worker posterior).
+La QA visual, las 36 capturas de escritorio y móvil y sus medidas se registran
+en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md).
