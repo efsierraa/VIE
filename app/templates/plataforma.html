@@ -550,8 +550,8 @@
     <span class="integracion-linea">
       <span>{{ t('plataforma.suscripciones_titulo') }}</span>
       <span class="integracion-resumen">
-        <span class="chip">{{ formatear_cop(suscripcion_config.precio_cop) }}</span>
-        <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios)) }}</span>
+        <span class="chip">{{ formatear_cop(suscripcion_config.precio_cop, idioma) }}</span>
+        <span class="chip">{{ t('plataforma.suscripciones_chip_limite', limite=formatear_entero(suscripcion_config.limite_usuarios, idioma)) }}</span>
         <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
       </span>
     </span>
@@ -599,7 +599,7 @@
           <td>{{ item.org.name if item.org else '—' }}</td>
           <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
           <td>{{ item.admin.username if item.admin else '—' }}</td>
-          <td>{{ formatear_cop(item.suscripcion.precio_cop) }}</td>
+          <td>{{ formatear_cop(item.suscripcion.precio_cop, idioma) }}</td>
           <td>{{ item.solicitud.creada_en|dt }}</td>
           <td>
             <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
@@ -639,13 +639,12 @@
           <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
           <td>{{ item.admin.username if item.admin else '—' }}</td>
           <td>
-            {% set estados_validos = estados_suscripcion %}
             {% set estado_clase = item.estado if item.estado in estados_validos else 'pendiente' %}
             {% set estado_texto = item.estado if item.estado in estados_validos else 'desconocido' %}
             <span class="chip chip-suscripcion-{{ estado_clase }}">{{ t('suscripcion.estado.' ~ estado_texto) }}</span>
             {% if item.solicitud %}<span class="chip pendiente">{{ t('plataforma.suscripciones_solicitud_pendiente') }}</span>{% endif %}
           </td>
-          <td>{{ formatear_cop(item.s.precio_cop) }}</td>
+          <td>{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
           <td>{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
           <td>
             {% if item.solicitud %}

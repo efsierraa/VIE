@@ -1814,6 +1814,8 @@ async def import_users_csv(
                     limite=limite_cuentas,
                 )
             )
+            # `num` es la línea 1-based de la fila actual; `filas[num:]`
+            # empieza en la fila siguiente y cuenta las que quedan sin procesar.
             omitidas = sum(
                 1
                 for fila_restante in filas[num:]

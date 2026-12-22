@@ -3686,6 +3686,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   align-items: center;
   padding: clamp(1.6rem, 5vw, 4rem);
   overflow: hidden;
+  contain: paint;
   border-radius: 26px;
   background: linear-gradient(135deg, #0d2c16 0%, #1b5e20 52%, #2e7d32 100%);
   color: #fff;

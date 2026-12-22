@@ -892,6 +892,36 @@ def test_firma_webhook_rechaza_manifiesto_parcial_y_milisegundos():
     assert not mercadopago.validar_firma_webhook(
         firma_ms, "req-1", "777", "secreto", ahora=ahora
     )
+    firma_unicode = f"ts={ahora},v1=" + "ñ" * 64
+    assert not mercadopago.validar_firma_webhook(
+        firma_unicode, "req-1", "777", "secreto", ahora=ahora
+    )
+
+
+def test_pago_con_preapproval_distinto_no_extiende_suscripcion(monkeypatch):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo, preapproval_id="pre-ok")
+    try:
+        pago = {
+            "id": 991,
+            "status": "approved",
+            "transaction_amount": 50000,
+            "currency_id": "COP",
+            "preapproval_id": "pre-otro",
+            "external_reference": f"vie-suscripcion-{datos['suscripcion_id']}",
+        }
+        monkeypatch.setattr(mercadopago, "consultar_pago", lambda _id: pago)
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            fin_anterior = suscripcion.periodo_fin
+            assert suscripciones.sincronizar_pago_por_id(db, "991") is None
+            db.refresh(suscripcion)
+            assert suscripcion.periodo_fin == fin_anterior
+            assert db.query(PagoSuscripcion).filter(
+                PagoSuscripcion.suscripcion_id == suscripcion.id
+            ).count() == 0
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
 
 
 def test_estado_publico_valida_token(client):

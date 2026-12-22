@@ -24,7 +24,7 @@
   <div class="suscripcion-panel-cabecera">
     <div>
       <p class="landing-eyebrow">{{ t('suscripcion.plan_titulo') }}</p>
-      <h2 id="suscripcion-estado-titulo">{{ formatear_cop(resumen.precio_cop) }} <span>/ {{ t('suscripcion.mes') }}</span></h2>
+      <h2 id="suscripcion-estado-titulo">{{ formatear_cop(resumen.precio_cop, idioma) }} <span>/ {{ t('suscripcion.mes') }}</span></h2>
     </div>
     <span class="chip chip-suscripcion-{{ estado_clase }}">{{ estado_texto }}</span>
   </div>
@@ -73,7 +73,7 @@
 
 <section class="card" id="suscripcion-cuentas">
   <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
-  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios), limite=formatear_entero(resumen.limite_usuarios)) }}</p>
+  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios, idioma), limite=formatear_entero(resumen.limite_usuarios, idioma)) }}</p>
 </section>
 
 {% set manual_action = "/suscripcion/manual" %}
@@ -99,7 +99,7 @@
         {% for pago in resumen.pagos %}
         <tr>
           <td>{{ pago.pagado_en|dt }}</td>
-          <td>{{ formatear_cop(pago.monto_cop) }}</td>
+          <td>{{ formatear_cop(pago.monto_cop, idioma) }}</td>
           <td>{{ t('suscripcion.proveedor.' ~ pago.proveedor) }}</td>
           <td>{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
           {# detalle puede venir de Mercado Pago o de una nota manual; se escapa siempre. #}

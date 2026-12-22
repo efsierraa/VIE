@@ -205,6 +205,24 @@ def _suscripcion_para_activar(db: Session, suscripcion_id: int) -> Suscripcion:
     return suscripcion
 
 
+def _bloquear_solicitud(db: Session, solicitud_id: int) -> SolicitudPagoManual:
+    solicitud = (
+        db.query(SolicitudPagoManual)
+        .filter(SolicitudPagoManual.id == solicitud_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if solicitud is None:
+        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
+    return solicitud
+
+
+def _validar_solicitud_pendiente(solicitud: SolicitudPagoManual) -> None:
+    if solicitud.estado != "pendiente":
+        raise _http_error(400, "suscripcion.error.solicitud_atendida")
+
+
 def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
     periodo_fin = pago.periodo_fin if pago is not None else suscripcion.periodo_fin
     return {
@@ -221,28 +239,9 @@ def activar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    suscripcion_id = (
-        db.query(SolicitudPagoManual.suscripcion_id)
-        .filter(SolicitudPagoManual.id == solicitud_id)
-        .scalar()
-    )
-    if suscripcion_id is None:
-        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
-    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
-    solicitud = (
-        db.query(SolicitudPagoManual)
-        .filter(
-            SolicitudPagoManual.id == solicitud_id,
-            SolicitudPagoManual.suscripcion_id == suscripcion.id,
-        )
-        .with_for_update()
-        .populate_existing()
-        .first()
-    )
-    if solicitud is None:
-        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
-    if solicitud.estado != "pendiente":
-        raise _http_error(400, "suscripcion.error.solicitud_atendida")
+    solicitud = _bloquear_solicitud(db, solicitud_id)
+    _validar_solicitud_pendiente(solicitud)
+    suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,
@@ -262,28 +261,8 @@ def descartar_solicitud_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    suscripcion_id = (
-        db.query(SolicitudPagoManual.suscripcion_id)
-        .filter(SolicitudPagoManual.id == solicitud_id)
-        .scalar()
-    )
-    if suscripcion_id is None:
-        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
-    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
-    solicitud = (
-        db.query(SolicitudPagoManual)
-        .filter(
-            SolicitudPagoManual.id == solicitud_id,
-            SolicitudPagoManual.suscripcion_id == suscripcion.id,
-        )
-        .with_for_update()
-        .populate_existing()
-        .first()
-    )
-    if solicitud is None:
-        raise _http_error(404, "suscripcion.error.solicitud_no_encontrada")
-    if solicitud.estado != "pendiente":
-        raise _http_error(400, "suscripcion.error.solicitud_atendida")
+    solicitud = _bloquear_solicitud(db, solicitud_id)
+    _validar_solicitud_pendiente(solicitud)
     suscripciones.descartar_solicitud_manual(db, solicitud, actor=admin.username)
     return {"ok": True}
 
@@ -295,11 +274,10 @@ def activar_suscripcion_manual(
     admin=Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     solicitud = (
         db.query(SolicitudPagoManual)
         .filter(
-            SolicitudPagoManual.suscripcion_id == suscripcion.id,
+            SolicitudPagoManual.suscripcion_id == suscripcion_id,
             SolicitudPagoManual.estado == "pendiente",
         )
         .order_by(SolicitudPagoManual.id.desc())
@@ -308,9 +286,10 @@ def activar_suscripcion_manual(
         .first()
     )
     if solicitud is None:
+        if db.get(Suscripcion, suscripcion_id) is None:
+            raise _http_error(404, "suscripcion.error.no_encontrada")
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
-    if solicitud.estado != "pendiente":
-        raise _http_error(400, "suscripcion.error.solicitud_atendida")
+    suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,

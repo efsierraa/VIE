@@ -264,6 +264,9 @@ def validar_firma_webhook(
     v1 = firma.get("v1", "")
     if not ts or not v1 or not ts.isdigit() or len(ts) > 20:
         return False
+    firma_hex = v1.strip().lower()
+    if len(firma_hex) != 64 or any(c not in "0123456789abcdef" for c in firma_hex):
+        return False
     try:
         ts_int = int(ts)
     except ValueError:
@@ -275,4 +278,4 @@ def validar_firma_webhook(
     esperada = hmac.new(
         str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()
-    return hmac.compare_digest(esperada, v1.lower())
+    return hmac.compare_digest(esperada, firma_hex)

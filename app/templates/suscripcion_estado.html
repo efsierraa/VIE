@@ -33,7 +33,7 @@
     <div><dt>{{ t('suscripcion.estado_pagina.conjunto') }}</dt><dd>{{ conjunto.name if conjunto else '—' }}</dd></div>
     <div><dt>{{ t('suscripcion.estado_pagina.codigo') }}</dt><dd><code>{{ conjunto.code if conjunto else '—' }}</code></dd></div>
     <div><dt>{{ t('suscripcion.estado_pagina.admin') }}</dt><dd>{{ admin.username if admin else '—' }}</dd></div>
-    <div><dt>{{ t('suscripcion.estado_pagina.precio') }}</dt><dd>{{ formatear_cop(resumen.precio_cop) }} / {{ t('suscripcion.mes') }}</dd></div>
+    <div><dt>{{ t('suscripcion.estado_pagina.precio') }}</dt><dd>{{ formatear_cop(resumen.precio_cop, idioma) }} / {{ t('suscripcion.mes') }}</dd></div>
     {% endif %}
     {% if resumen.periodo_fin %}
     <div><dt>{{ t('suscripcion.estado_pagina.vigente_hasta') }}</dt><dd>{{ resumen.periodo_fin|dt }}</dd></div>
@@ -64,7 +64,7 @@
 
   {% if resumen.estado in ('pendiente', 'vencida', 'cancelada', 'cancelada_al_final') %}
   <div class="suscripcion-acciones">
-    <form method="post" action="/suscribirse/reintentar/{{ token|urlencode }}" data-suscripcion-form>
+    <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>
     </form>
   </div>
@@ -72,7 +72,7 @@
 </section>
 
 {% if mostrar_manual %}
-{% set manual_action = "/suscribirse/manual/" ~ (token|urlencode) %}
+{% set manual_action = "/suscribirse/manual/" ~ (token|urlencode|e) %}
 {% set manual_mostrar_form = true %}
 {% set manual_mostrar_contacto = false %}
 {% include "_suscripcion_manual.html" %}

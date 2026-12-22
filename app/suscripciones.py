@@ -351,7 +351,7 @@ def _texto_obligatorio(valor: str | None, *, minimo: int, maximo: int, clave: st
 
 def _validar_password(password: str) -> str:
     valor = password or ""
-    if len(valor.encode("utf-8")) < MIN_PASSWORD_BYTES:
+    if not valor.strip() or len(valor.encode("utf-8")) < MIN_PASSWORD_BYTES:
         raise SuscripcionInvalida("error.usuario.clave_corta")
     if len(valor.encode("utf-8")) > MAX_PASSWORD_BYTES:
         raise SuscripcionInvalida("suscripcion.error.clave_larga")
@@ -831,11 +831,16 @@ def sincronizar_preapproval_por_id(db: Session, preapproval_id: str) -> Suscripc
     return suscripcion
 
 
+def _preapproval_id_de_pago(pago: dict) -> str:
+    metadata = pago.get("metadata") if isinstance(pago.get("metadata"), dict) else {}
+    return str(pago.get("preapproval_id") or metadata.get("preapproval_id") or "").strip()
+
+
 def sincronizar_cobro_autorizado_por_id(
     db: Session, autorizado_id: str
 ) -> Suscripcion | None:
     cobro = mercadopago.consultar_autorizado(str(autorizado_id))
-    preapproval_id = str(cobro.get("preapproval_id") or "")
+    preapproval_id = str(cobro.get("preapproval_id") or "").strip()
     suscripcion = None
     if preapproval_id:
         suscripcion = (
@@ -847,30 +852,69 @@ def sincronizar_cobro_autorizado_por_id(
         suscripcion = _suscripcion_por_referencia(db, cobro.get("external_reference"))
     if suscripcion is None:
         return None
+    if preapproval_id != (suscripcion.preapproval_id or ""):
+        log.warning(
+            "cobro_autorizado_preapproval_distinto suscripcion=%s preapproval=%s",
+            suscripcion.id,
+            preapproval_id,
+        )
+        return None
     aplicar_cobro_autorizado(db, suscripcion, cobro)
     return suscripcion
 
 
 def sincronizar_pago_por_id(db: Session, pago_id: str) -> Suscripcion | None:
     pago = mercadopago.consultar_pago(str(pago_id))
-    suscripcion = _suscripcion_por_referencia(db, pago.get("external_reference"))
+    preapproval_pago = _preapproval_id_de_pago(pago)
+    suscripcion = None
+    if preapproval_pago:
+        suscripcion = (
+            db.query(Suscripcion)
+            .filter(Suscripcion.preapproval_id == preapproval_pago)
+            .first()
+        )
     if suscripcion is None:
+        suscripcion = _suscripcion_por_referencia(db, pago.get("external_reference"))
+    if suscripcion is None:
+        return None
+    if suscripcion.preapproval_id:
+        if preapproval_pago:
+            if preapproval_pago != suscripcion.preapproval_id:
+                log.warning(
+                    "pago_preapproval_distinto suscripcion=%s preapproval=%s",
+                    suscripcion.id,
+                    preapproval_pago,
+                )
+                return None
+            aplicar_pago(db, suscripcion, pago)
+            return suscripcion
         try:
             cobro = mercadopago.buscar_autorizado_por_pago(str(pago_id))
-        except mercadopago.MercadoPagoError:
+        except mercadopago.MercadoPagoError as exc:
+            log.warning(
+                "pago_buscar_autorizado_fallo pago=%s tipo=%s",
+                pago_id,
+                type(exc).__name__,
+            )
             cobro = None
-        if cobro:
-            preapproval_id = str(cobro.get("preapproval_id") or "")
-            if preapproval_id:
-                suscripcion = (
-                    db.query(Suscripcion)
-                    .filter(Suscripcion.preapproval_id == preapproval_id)
-                    .first()
-                )
-            if suscripcion is not None:
-                aplicar_cobro_autorizado(db, suscripcion, cobro)
-                return suscripcion
-    if suscripcion is None:
+        preapproval_cobro = (
+            str(cobro.get("preapproval_id") or "").strip() if cobro else ""
+        )
+        if not preapproval_cobro or preapproval_cobro != suscripcion.preapproval_id:
+            log.warning(
+                "pago_no_vinculado_suscripcion suscripcion=%s pago=%s",
+                suscripcion.id,
+                pago_id,
+            )
+            return None
+        aplicar_cobro_autorizado(db, suscripcion, cobro)
+        return suscripcion
+    if preapproval_pago:
+        log.warning(
+            "pago_preapproval_sin_suscripcion suscripcion=%s preapproval=%s",
+            suscripcion.id,
+            preapproval_pago,
+        )
         return None
     aplicar_pago(db, suscripcion, pago)
     return suscripcion
@@ -1191,12 +1235,15 @@ def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
     """Valida el cupo por conjunto bloqueando su fila, no la configuración global."""
+    cantidad = int(adicionales)
+    if cantidad < 0:
+        raise ValueError("adicionales no puede ser negativo")
     db.query(Conjunto.id).filter(Conjunto.id == conjunto_id).with_for_update().first()
     limite_cfg = (
         int(limite) if limite is not None else int(config_lectura(db).limite_usuarios)
     )
     actuales = contar_usuarios_conjunto(db, conjunto_id)
-    if actuales + max(1, int(adicionales)) > limite_cfg:
+    if actuales + cantidad > limite_cfg:
         raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)
 
 
