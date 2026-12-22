@@ -4153,11 +4153,31 @@ button.foto-paquete-ampliar:hover { background: none; }
 .suscripcion-panel-cabecera h2 { margin: 0; color: var(--verde-oscuro); }
 .suscripcion-panel-cabecera h2 span { color: var(--gris-texto); font-size: 0.9rem; font-weight: 600; }
 .suscripcion-manual { border-color: #f0d793; background: linear-gradient(160deg, #fffdf5, #fff); }
+.suscripcion-prueba {
+  border-left: 4px solid var(--verde);
+  background: linear-gradient(160deg, #f1faf2, #fff);
+}
+.suscripcion-prueba h2 { margin-top: 0; color: var(--verde-oscuro); }
+.suscripcion-prueba-por-vencer {
+  border-left-color: var(--error);
+  background: linear-gradient(160deg, var(--error-suave), #fff);
+}
+.suscripcion-prueba-por-vencer h2 { color: var(--error); }
 .suscripcion .hint { line-height: 1.5; }
+.banda-prueba { margin: 0 0 1rem; }
+.banda-prueba a { font-weight: 700; }
+.landing-prueba-gratis .suscripcion-lista {
+  max-width: 34rem;
+  margin: 1rem auto;
+  text-align: left;
+}
+.landing-prueba-gratis .suscripcion-lista li { color: var(--gris-oscuro); }
 .chip.chip-suscripcion-exenta { background: var(--info-suave); color: var(--info-texto); }
 .chip.chip-suscripcion-pendiente { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.chip-suscripcion-activa { background: var(--ok-suave); color: var(--ok); }
 .chip.chip-suscripcion-gracia { background: var(--alerta-suave); color: var(--alerta-texto); }
+.chip.chip-suscripcion-prueba { background: var(--info-suave); color: var(--info-texto); }
+.chip.chip-suscripcion-prueba_vencida { background: var(--error-suave); color: var(--error); }
 .chip.chip-suscripcion-vencida { background: var(--error-suave); color: var(--error); }
 .chip.chip-suscripcion-cancelada,
 .chip.chip-suscripcion-cancelada_al_final,

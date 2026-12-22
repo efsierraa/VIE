@@ -6,6 +6,12 @@
 {% block content %}
 {% set perfil = perfil_de_usuario(user if user is defined else None) %}
 <h1>{{ t('historial.titulo') }}</h1>
+{% set error_historial = error if error is defined and error else '' %}
+{% if error_historial %}
+<p class="alert error" role="alert">{{ t('suscripcion.error.exportacion_prueba') if error_historial in ('exportacion_prueba', 'suscripcion.error.exportacion_prueba') else error_historial }}</p>
+{% elif request is defined and request.query_params is defined and request.query_params.get('error') == 'exportacion_prueba' %}
+<p class="alert error" role="alert">{{ t('suscripcion.error.exportacion_prueba') }}</p>
+{% endif %}
 
 <section class="card">
   <div class="tipo-links">
