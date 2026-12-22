@@ -5,7 +5,15 @@
 const MAX_INTENTOS = 75;
 const INTERVALO_MS = 4000;
 const PRIMER_INTENTO_MS = 1000;
+const DEMORA_RECARGA_MS = 800;
 const FALLOS_PERMITIDOS = 3;
+const ESTADOS_TERMINALES = new Set([
+  "activa",
+  "gracia",
+  "vencida",
+  "cancelada",
+  "cancelada_al_final"
+]);
 
 const raizEstado = document.querySelector("[data-suscripcion-estado]");
 if (raizEstado && raizEstado.dataset.estado === "pendiente") {
@@ -23,7 +31,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     let recargando = false;
 
     const mostrarAviso = texto => {
-      if (!aviso) return;
+      if (!aviso || !texto) return;
       aviso.textContent = texto;
       aviso.hidden = false;
     };
@@ -62,7 +70,8 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         const datos = await respuesta.json();
         fallos = 0;
         const cambio = Boolean(
-          datos && datos.estado && datos.estado !== "pendiente"
+          datos && typeof datos.estado === "string" &&
+          ESTADOS_TERMINALES.has(datos.estado)
         );
         if (!cambio) mostrarAviso(textoOk);
         if (cambio) {
@@ -79,7 +88,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
               return;
             }
             location.reload();
-          }, 800);
+          }, DEMORA_RECARGA_MS);
           return;
         }
       } catch (error) {
@@ -92,7 +101,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programar(INTERVALO_MS);
     };
 
-    document.querySelectorAll("form[action^='/suscribirse/']").forEach(form => {
+    document.querySelectorAll("form").forEach(form => {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;

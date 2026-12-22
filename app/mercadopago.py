@@ -8,7 +8,6 @@ devuelven en respuestas HTTP.
 
 from __future__ import annotations
 
-import atexit
 import hashlib
 import hmac
 import logging
@@ -23,9 +22,8 @@ log = logging.getLogger("vie")
 
 API_BASE_DEFECTO = "https://api.mercadopago.com"
 TIMEOUT_SEGUNDOS = 15.0
-TOLERANCIA_FIRMA_SEGUNDOS = 15 * 60
-_cliente_http: httpx.Client | None = None
-_cliente_lock = threading.Lock()
+TOLERANCIA_FIRMA_SEGUNDOS = 5 * 60
+_cliente_local = threading.local()
 
 
 class MercadoPagoNoConfigurado(RuntimeError):
@@ -57,22 +55,11 @@ def _base() -> str:
 
 
 def _cliente() -> httpx.Client:
-    global _cliente_http
-    with _cliente_lock:
-        if _cliente_http is None:
-            _cliente_http = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
-        return _cliente_http
-
-
-def cerrar_cliente() -> None:
-    global _cliente_http
-    with _cliente_lock:
-        if _cliente_http is not None:
-            _cliente_http.close()
-            _cliente_http = None
-
-
-atexit.register(cerrar_cliente)
+    cliente = getattr(_cliente_local, "cliente", None)
+    if cliente is None:
+        cliente = httpx.Client(timeout=TIMEOUT_SEGUNDOS)
+        _cliente_local.cliente = cliente
+    return cliente
 
 
 def _detalle_error(respuesta: httpx.Response) -> str:

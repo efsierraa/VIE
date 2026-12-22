@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from app import i18n, mercadopago, suscripciones
 from app.auth import require_api
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     ROLE_SUPERADMIN,
@@ -37,38 +37,39 @@ def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
     return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
 
 
-def _sincronizar_webhook(db: Session, tipo: str, data_id: str) -> tuple[int, str] | None:
-    try:
-        if tipo == "subscription_preapproval":
-            suscripciones.sincronizar_preapproval_por_id(db, data_id)
-        elif tipo == "subscription_authorized_payment":
-            suscripciones.sincronizar_cobro_autorizado_por_id(db, data_id)
-        elif tipo == "payment":
-            suscripciones.sincronizar_pago_por_id(db, data_id)
-        else:
-            log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
-    except mercadopago.MercadoPagoNoConfigurado:
-        db.rollback()
-        log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
-        return 503, "suscripcion.error.webhook_no_configurado"
-    except mercadopago.MercadoPagoError as exc:
-        db.rollback()
-        log.warning(
-            "mercadopago_webhook_error tipo=%s status=%s detalle=%s",
-            tipo,
-            exc.status,
-            exc,
-        )
-        return 502, "suscripcion.error.mercadopago"
-    except Exception:
-        db.rollback()
-        log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
-        raise
+def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
+    with SessionLocal() as db:
+        try:
+            if tipo == "subscription_preapproval":
+                suscripciones.sincronizar_preapproval_por_id(db, data_id)
+            elif tipo == "subscription_authorized_payment":
+                suscripciones.sincronizar_cobro_autorizado_por_id(db, data_id)
+            elif tipo == "payment":
+                suscripciones.sincronizar_pago_por_id(db, data_id)
+            else:
+                log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
+        except mercadopago.MercadoPagoNoConfigurado:
+            db.rollback()
+            log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
+            return 503, "suscripcion.error.webhook_no_configurado"
+        except mercadopago.MercadoPagoError as exc:
+            db.rollback()
+            log.warning(
+                "mercadopago_webhook_error tipo=%s status=%s detalle=%s",
+                tipo,
+                exc.status,
+                exc,
+            )
+            return 502, "suscripcion.error.mercadopago"
+        except Exception:
+            db.rollback()
+            log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
+            return 500, "suscripcion.error.webhook_interno"
     return None
 
 
 @router.post("/webhooks/mercadopago")
-async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
+async def webhook_mercado_pago(request: Request):
     """Recibe notificaciones de Mercado Pago y consulta el recurso real.
 
     La firma se valida con el secreto de la aplicación; nunca se confía en el
@@ -113,7 +114,7 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise HTTPException(400, "suscripcion.error.webhook_invalido")
 
-    resultado = await run_in_threadpool(_sincronizar_webhook, db, tipo, data_id)
+    resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:
         codigo, clave = resultado
         raise HTTPException(codigo, clave)

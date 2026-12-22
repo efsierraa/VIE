@@ -177,6 +177,7 @@
   "suscripcion.error.webhook_no_configurado": "Le webhook de Mercado Pago n’est pas configuré.",
   "suscripcion.error.firma_invalida": "La signature du webhook n’est pas valide.",
   "suscripcion.error.webhook_invalido": "La notification de Mercado Pago n’est pas valide.",
+  "suscripcion.error.webhook_interno": "La notification de Mercado Pago n’a pas pu être traitée.",
   "suscripcion.error.origen_invalido": "La demande ne provient pas de cette application.",
   "suscripcion.error.mercadopago": "Impossible de se connecter à Mercado Pago. Réessayez ou demandez un paiement manuel.",
   "suscripcion.error.no_encontrada": "Abonnement introuvable.",

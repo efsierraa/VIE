@@ -220,7 +220,12 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
     datos = _datos_alta(sufijo)
     super_user, super_pass = _crear_superadmin(sufijo)
     try:
-        r = client.post("/suscribirse", data={**datos, "accion": "manual"}, follow_redirects=False)
+        r = client.post(
+            "/suscribirse",
+            data={**datos, "accion": "manual"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
         assert r.status_code == 303
         assert r.headers["location"].startswith("/suscripcion/estado/")
         token = r.headers["location"].split("/")[-1].split("?")[0]
@@ -318,6 +323,7 @@ def test_mercadopago_crea_checkout_y_webhook_idempotente_activa(client, monkeypa
         r = client.post(
             "/suscribirse",
             data={**datos, "accion": "mercadopago"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 303
@@ -445,6 +451,7 @@ def test_vencimiento_bloquea_operacion_y_admin_puede_gestionar(client):
         assert r.status_code == 303
         assert r.headers["location"] == "/suscripcion"
         assert admin.get("/suscripcion").status_code == 200
+        assert admin.get("/cuenta").status_code == 200
         assert admin.post(
             "/api/users",
             json={
@@ -675,6 +682,7 @@ def test_fallo_de_mercado_pago_genera_solicitud_manual(client, monkeypatch):
         r = client.post(
             "/suscribirse",
             data={**datos, "accion": "mercadopago"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 303
@@ -1024,6 +1032,12 @@ def test_suscribirse_rechaza_origen_externo(client):
         "/suscribirse",
         data={**datos, "accion": "manual"},
         headers={"Origin": "https://example.invalid"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    r = client.post(
+        "/suscribirse",
+        data={**datos, "accion": "manual"},
         follow_redirects=False,
     )
     assert r.status_code == 403

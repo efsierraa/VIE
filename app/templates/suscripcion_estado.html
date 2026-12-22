@@ -59,7 +59,7 @@
 
   {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') %}
   <div class="suscripcion-acciones">
-    <form method="post" action="/suscribirse/reintentar/{{ suscripcion.checkout_token }}">
+    <form method="post" action="/suscribirse/reintentar/{{ suscripcion.checkout_token|e }}">
       <button type="submit">{{ t('suscripcion.reintentar_mp') }}</button>
     </form>
   </div>

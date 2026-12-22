@@ -1567,7 +1567,11 @@ async def create_user(
 @router.patch("/perfil")
 def actualizar_perfil(
     data: PerfilIn,
-    user: User = Depends(require_api("residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN)),
+    user: User = Depends(
+        require_api(
+            "residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN, permitir_vencida=True
+        )
+    ),
     db: Session = Depends(get_db),
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
@@ -2151,7 +2155,7 @@ def actualizar_configuracion_conjunto(
 def change_my_password(
     request: Request,
     data: PasswordChange,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "pw-me", 10, 600)
@@ -2192,7 +2196,10 @@ class TwoFADisable(BaseModel):
 
 
 @router.get("/me/2fa/status")
-def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db)):
+def estado_2fa(
+    user: User = Depends(require_api(permitir_vencida=True)),
+    db: Session = Depends(get_db),
+):
     import json
 
     try:
@@ -2205,7 +2212,7 @@ def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db
 @router.post("/me/2fa/setup/start")
 def iniciar_setup_2fa(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app import totp as _totp
@@ -2225,7 +2232,7 @@ def iniciar_setup_2fa(
 @router.post("/me/2fa/setup/verify")
 def confirmar_setup_2fa(
     data: TwoFAVerify,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     import json
@@ -2246,7 +2253,7 @@ def confirmar_setup_2fa(
 @router.post("/me/2fa/disable")
 def desactivar_2fa(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app.auth import enforce_admin_2fa
@@ -2266,7 +2273,7 @@ def desactivar_2fa(
 @router.post("/me/2fa/backup/regenerar")
 def regenerar_respaldo(
     data: TwoFADisable,
-    user: User = Depends(require_api()),
+    user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     import json

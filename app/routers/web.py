@@ -1228,6 +1228,14 @@ def _url_estado_suscripcion(suscripcion: Suscripcion, *, manual: bool = False) -
     return f"{ruta}?manual=1" if manual else ruta
 
 
+def _host_web(valor: str) -> str:
+    if not valor:
+        return ""
+    if "://" not in valor:
+        valor = "//" + valor
+    return (urlsplit(valor).hostname or "").lower()
+
+
 def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
     origen = request.headers.get("origin") or request.headers.get("referer")
     sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
@@ -1237,11 +1245,11 @@ def _exigir_origen(request: Request, *, requerido: bool = False) -> None:
         if requerido and sec_fetch_site not in ("same-origin", "same-site"):
             raise HTTPException(403, "suscripcion.error.origen_invalido")
         return
-    permitidos = {request.headers.get("host") or "", request.url.netloc}
-    forwarded = request.headers.get("x-forwarded-host")
-    if forwarded:
-        permitidos.add(forwarded.split(",")[0].strip())
-    if urlsplit(origen).netloc not in permitidos:
+    permitidos = {
+        _host_web(request.headers.get("host") or ""),
+        (request.url.hostname or "").lower(),
+    }
+    if _host_web(origen) not in permitidos:
         raise HTTPException(403, "suscripcion.error.origen_invalido")
 
 
@@ -1299,7 +1307,7 @@ def suscribirse_post(
 ):
     verificar_limite(request, "suscribirse", 20, 600)
     registrar_intento(request, "suscribirse")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1478,7 +1486,7 @@ def suscribirse_reintentar(
 ):
     verificar_limite(request, "suscripcion-reintentar", 20, 600)
     registrar_intento(request, "suscripcion-reintentar")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     if not suscripciones.token_publico_valido(token):
         raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
@@ -1508,7 +1516,7 @@ def suscribirse_manual(
 ):
     verificar_limite(request, "suscripcion-manual", 20, 600)
     registrar_intento(request, "suscripcion-manual")
-    _exigir_origen(request)
+    _exigir_origen(request, requerido=True)
     if not suscripciones.token_publico_valido(token):
         raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
@@ -3053,7 +3061,9 @@ def descargar_plantilla_paquetes_csv(
 @router.get("/cuenta", response_class=HTMLResponse)
 def cuenta_page(
     request: Request,
-    user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
+    user: User = Depends(
+        require_page("admin", "guarda", "residente", ROLE_SUPERADMIN, permitir_vencida=True)
+    ),
     db: Session = Depends(get_db),
 ):
     """Mi cuenta: celular propio y cambio de clave, para todos los roles.

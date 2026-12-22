@@ -595,18 +595,18 @@ def registrar_pago_aprobado(
         periodo_fin=nuevo_fin,
         detalle=detalle,
     )
-    db.add(pago)
-    suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
-    suscripcion.periodo_fin = nuevo_fin
-    suscripcion.estado = ESTADO_ACTIVA
-    suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
-    suscripcion.gracia_hasta = None
-    suscripcion.ultimo_error = None
-    _activar_cuenta_si_pendiente(db, suscripcion, primera)
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(pago)
+            suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
+            suscripcion.periodo_fin = nuevo_fin
+            suscripcion.estado = ESTADO_ACTIVA
+            suscripcion.proveedor = PROVEEDOR_MERCADOPAGO
+            suscripcion.gracia_hasta = None
+            suscripcion.ultimo_error = None
+            _activar_cuenta_si_pendiente(db, suscripcion, primera)
+            db.flush()
     except IntegrityError:
-        db.rollback()
         db.refresh(suscripcion)
         log.info("suscripcion_pago_duplicado referencia=%s", referencia)
         return False
