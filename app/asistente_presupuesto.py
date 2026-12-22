@@ -973,19 +973,31 @@ def contar_eventos_usuario(
     return int(consulta.scalar() or 0)
 
 
+def _usernames_ambiguos(db: Session, usernames: set[str]) -> set[str]:
+    """Usernames que identifican más de una cuenta; no admiten fallback legado.
+
+    No se agrupa por `User.username` (cifrado no determinista): se filtra por
+    `username_hash` con el comparador PII y se cuentan los nombres descifrados.
+    """
+    if not usernames:
+        return set()
+    conteos: dict[str, int] = {}
+    filas = (
+        db.query(User.username, User.username_hash)
+        .filter(User.username.in_(usernames))
+        .all()
+    )
+    for nombre, _hash in filas:
+        clave = (nombre or "").strip().lower()
+        conteos[clave] = conteos.get(clave, 0) + 1
+    return {nombre for nombre, conteo in conteos.items() if conteo > 1}
+
+
 def _username_es_unico(db: Session, username: str) -> bool:
     """True si ninguna otra cuenta comparte el username (evita cruzar conjuntos)."""
     if not username:
         return True
-    return (
-        len(
-            db.query(User.id)
-            .filter(User.username == username)
-            .limit(2)
-            .all()
-        )
-        <= 1
-    )
+    return not _usernames_ambiguos(db, {username})
 
 
 def obtener_politica(
@@ -1483,9 +1495,12 @@ def _usuarios_para_eventos(
         objetivo_conjunto = (
             int(conjunto_id) if conjunto_id is not None else None
         )
-        por_conjunto_username: dict[tuple[int, str], User] = {}
+        por_conjunto_username: dict[tuple[int, str], list[User]] = {}
         usernames_pendientes = set(pendientes)
         if objetivo_conjunto is not None:
+            # `users` tiene índice único (conjunto_id, username_hash): dentro de
+            # un mismo conjunto no hay homónimos; la ambigüedad solo existe al
+            # resolver sin conjunto y se devuelve None.
             conjuntos_objetivo = {objetivo_conjunto}
         else:
             conjuntos_objetivo = {
@@ -1504,8 +1519,8 @@ def _usuarios_para_eventos(
                 .all()
             ):
                 por_conjunto_username.setdefault(
-                    (cuenta.conjunto_id, cuenta.username), cuenta
-                )
+                    (cuenta.conjunto_id, cuenta.username), []
+                ).append(cuenta)
         por_username: dict[str, list[User]] = {}
         sin_conjunto = {
             username
@@ -1530,7 +1545,10 @@ def _usuarios_para_eventos(
             ):
                 objetivo = int(evento.conjunto_id)
             if objetivo is not None:
-                cuenta = por_conjunto_username.get((objetivo, username))
+                candidatas = por_conjunto_username.get(
+                    (objetivo, username), []
+                )
+                cuenta = candidatas[0] if len(candidatas) == 1 else None
             else:
                 candidatas = por_username.get(username, [])
                 cuenta = candidatas[0] if len(candidatas) == 1 else None
@@ -1556,18 +1574,8 @@ def _politicas_para_usuarios(
             por_user_id[fila.user_id] = fila
     legacy: dict[str, AsistenteUsuarioPolitica] = {}
     usernames = {username for username in usuarios if username}
-    ambiguos: set[str] = set()
+    ambiguos = _usernames_ambiguos(db, usernames)
     if usernames:
-        ambiguos = {
-            fila[0]
-            for fila in (
-                db.query(User.username)
-                .filter(User.username.in_(usernames))
-                .group_by(User.username)
-                .having(func.count(User.id) > 1)
-                .all()
-            )
-        }
         # Las filas legadas sin user_id solo son seguras cuando el username
         # identifica una única cuenta; con homónimos no se aplican a ninguna.
         legados_utiles = usernames - ambiguos
@@ -1915,12 +1923,15 @@ def _cte_usuarios_sql(conjunto_id: int | None) -> str:
         filtro_ultimo = "AND e.conjunto_id = :conjunto_id"
         filtro_user2 = "AND u2.conjunto_id = :conjunto_id"
         filtro_base = "AND f.conjunto_id = :conjunto_id"
-    return (
+    sql = (
         _CTE_USUARIOS.replace("__FILTRO_AGG__", filtro_agg)
         .replace("__FILTRO_ULTIMO__", filtro_ultimo)
         .replace("__FILTRO_USER2__", filtro_user2)
         .replace("__FILTRO_BASE__", filtro_base)
     )
+    if "__FILTRO_" in sql:
+        raise RuntimeError("Plantilla CTE de usuarios con marcador sin sustituir")
+    return sql
 
 
 def listar_usuarios(

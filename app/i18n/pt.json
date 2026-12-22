@@ -2418,6 +2418,7 @@
   "js.admin_asistente.error_red": "Não foi possível contatar o servidor. Verifique sua conexão e tente novamente.",
   "js.admin_asistente.clave_requerida": "Cole a chave de API antes de salvar.",
   "js.admin_asistente.clave_error_guardar": "Não foi possível salvar a chave de API. Tente novamente.",
+  "js.admin_asistente.clave_no_disponible": "O campo da chave está desabilitado; não é possível salvar.",
   "js.admin_asistente.clave_error_eliminar": "Não foi possível remover a chave de API. Tente novamente.",
   "js.admin_asistente.clave_guardada": "Chave salva. Seu conjunto já usa sua chave e sua configuração de custos.",
   "js.admin_asistente.clave_eliminada": "Chave removida. Seu conjunto volta a usar a chave da plataforma.",

@@ -120,7 +120,7 @@
           <div class="kpi"><strong>{{ formatear_entero(kpis.usuarios_activos, idioma) }}</strong><span>{{ t('admin.asistente.stat_usuarios_activos') }}</span></div>
           <div class="kpi"><strong>{{ formatear_entero(kpis.dias_con_consumo, idioma) }}</strong><span>{{ t('admin.asistente.stat_dias_consumo') }}</span></div>
         </div>
-        <form class="form inline filtros-periodo" method="get" action="/admin/asistente#resumen" aria-label="{{ t('admin.asistente.periodo_aria') }}">
+        <form id="filtro-periodo-form" class="form inline filtros-periodo" method="get" action="/admin/asistente#resumen" aria-label="{{ t('admin.asistente.periodo_aria') }}">
           <label>{{ t('admin.asistente.periodo_desde') }}
             <input type="date" name="desde" value="{{ periodo.desde }}" max="{{ periodo.hasta }}">
           </label>

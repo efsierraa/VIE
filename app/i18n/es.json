@@ -2418,6 +2418,7 @@
   "js.admin_asistente.error_red": "No se pudo contactar al servidor. Revisa tu conexión e inténtalo de nuevo.",
   "js.admin_asistente.clave_requerida": "Pega la clave API antes de guardar.",
   "js.admin_asistente.clave_error_guardar": "No se pudo guardar la clave API. Inténtalo de nuevo.",
+  "js.admin_asistente.clave_no_disponible": "El campo de clave está deshabilitado; no se puede guardar.",
   "js.admin_asistente.clave_error_eliminar": "No se pudo eliminar la clave API. Inténtalo de nuevo.",
   "js.admin_asistente.clave_guardada": "Clave guardada. Tu conjunto ya usa su clave y su configuración de costos.",
   "js.admin_asistente.clave_eliminada": "Clave eliminada. Tu conjunto vuelve a usar la clave de plataforma.",

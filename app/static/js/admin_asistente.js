@@ -95,13 +95,16 @@ async function guardarClave(evento) {
   const boton = form.querySelector('button[type="submit"]');
   const nodoError = form.querySelector("[data-error-clave]");
   ocultarError(nodoError);
+  if (input && input.disabled) {
+    mostrarError(nodoError, t("js.admin_asistente.clave_no_disponible"));
+    return;
+  }
   const valor = valorCampo(input);
   if (!valor) {
     mostrarError(nodoError, t("js.admin_asistente.clave_requerida"));
     if (input) input.focus();
     return;
   }
-  if (input && input.disabled) return;
   form.dataset.enviando = "1";
   bloquearBoton(boton);
   try {
@@ -318,9 +321,12 @@ function recogerPrecios() {
     const entrada = valorCampo(fila.querySelector('[data-campo="entrada"]'));
     const salida = valorCampo(fila.querySelector('[data-campo="salida"]'));
     const origen = fila.dataset.origen;
+    const modeloOriginal = String(fila.dataset.modelo || "");
     const entradaNum = numero(entrada);
     const salidaNum = numero(salida);
     if (origen === "propio") {
+      // El PATCH reemplaza la lista completa de overrides propios: todas las
+      // filas propias se envían y una renombrada elimina el modelo anterior.
       if (!modelo) throw new Error(t("js.admin_asistente.config_error_modelo"));
       precios.push({
         modelo,
@@ -328,6 +334,9 @@ function recogerPrecios() {
         salida_usd_millon: salida || "0",
       });
       continue;
+    }
+    if (modelo !== modeloOriginal) {
+      throw new Error(t("js.admin_asistente.config_error_modelo"));
     }
     const originalEntrada = Number(fila.dataset.originalEntrada || 0);
     const originalSalida = Number(fila.dataset.originalSalida || 0);
@@ -435,9 +444,12 @@ function nombreArchivoDeRespuesta(disposicion, formato) {
     const base = coincidencia[1]
       .split(/[\\/]/)
       .pop()
-      .replace(/[\x00-\x1f\x7f]/g, "")
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
       .trim();
-    if (base && base !== "." && base !== "..") return base;
+    const extension = formato === "csv" ? ".csv" : ".json";
+    if (base && base !== "." && base !== "..") {
+      return base.endsWith(extension) ? base : `${base}${extension}`;
+    }
   }
   return `asistente-uso.${formato === "csv" ? "csv" : "json"}`;
 }
@@ -462,8 +474,13 @@ function iniciarExportacion() {
       const texto = String(valor || "").trim();
       if (texto) parametros.set(clave, texto);
     }
-    const desde = document.querySelector('.filtros-periodo input[name="desde"]');
-    const hasta = document.querySelector('.filtros-periodo input[name="hasta"]');
+    const filtrosPeriodo = document.getElementById("filtro-periodo-form");
+    const desde = filtrosPeriodo
+      ? filtrosPeriodo.querySelector('input[name="desde"]')
+      : null;
+    const hasta = filtrosPeriodo
+      ? filtrosPeriodo.querySelector('input[name="hasta"]')
+      : null;
     if (desde && desde.value) parametros.set("desde", desde.value);
     if (hasta && hasta.value) parametros.set("hasta", hasta.value);
     const formato = parametros.get("formato") || "csv";

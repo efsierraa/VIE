@@ -1204,6 +1204,24 @@ def test_exportar_conjunto_verifica_limite_antes_de_validar_bearer(client, monke
     assert r.status_code == 429
 
 
+def test_exportar_conjunto_bd_error_en_autorizacion_responde_503(client, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app import asistente_conjunto as conjunto_mod
+
+    def falla(*args, **kwargs):
+        raise SQLAlchemyError("bd caida")
+
+    monkeypatch.setattr(conjunto_mod, "validar_token_exportacion_conjunto", falla)
+    anonimo = TestClient(app)
+    r = anonimo.get(
+        "/api/admin/asistente/exportar",
+        headers={"Authorization": "Bearer token-invalido"},
+    )
+    assert r.status_code == 503, r.text
+    assert r.json()["motivo"] == "almacenamiento_no_disponible"
+
+
 def test_token_exportacion_conjunto_revocable_y_aislado(client):
     admin_b = TestClient(app)
     cid_b, codigo_b, usuario_b = _preparar_dos_conjuntos(client, admin_b)
@@ -1492,6 +1510,22 @@ def test_admin_no_lee_ni_modifica_otro_conjunto(client):
     assert estado_b["conjunto"] == "Conjunto B Dashboard"
     assert estado_b["presupuesto"]["mensual_tokens"] == 20_000
     assert CLAVE_PROPIA not in json.dumps(estado_b)
+
+
+def test_admin_pages_toleran_fallo_de_estado_del_asistente(client, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app import asistente_conjunto as conjunto_mod
+
+    def falla(cid):
+        raise SQLAlchemyError("bd caida")
+
+    monkeypatch.setattr(conjunto_mod, "estado_admin_seguro", falla)
+    login(client, "admin1")
+    r = client.get("/admin/asistente")
+    assert r.status_code == 200, r.text
+    r = client.get("/admin")
+    assert r.status_code == 200, r.text
 
 
 def test_admin_page_estructura_csp_y_catalogo(client):

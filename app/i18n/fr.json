@@ -2418,6 +2418,7 @@
   "js.admin_asistente.error_red": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
   "js.admin_asistente.clave_requerida": "Collez la clé API avant d'enregistrer.",
   "js.admin_asistente.clave_error_guardar": "Impossible d'enregistrer la clé API. Réessayez.",
+  "js.admin_asistente.clave_no_disponible": "Le champ de clé est désactivé ; il ne peut pas être enregistré.",
   "js.admin_asistente.clave_error_eliminar": "Impossible de supprimer la clé API. Réessayez.",
   "js.admin_asistente.clave_guardada": "Clé enregistrée. Votre copropriété utilise maintenant sa propre clé et sa configuration de coûts.",
   "js.admin_asistente.clave_eliminada": "Clé supprimée. Votre copropriété utilise de nouveau la clé de la plateforme.",

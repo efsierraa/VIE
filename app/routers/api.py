@@ -5801,17 +5801,17 @@ def exportar_asistente_conjunto(
     """
     verificar_limite(request, "asistente-exportar-conjunto", 60, 60)
     registrar_intento(request, "asistente-exportar-conjunto")
-    acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
-        request, db
-    )
-    _validar_conjunto_cliente(request, conjunto_id)
-    if acceso == "sesion":
-        exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
-        if exigido is not True:
-            return exigido
-    conjunto = db.get(Conjunto, conjunto_id)
-    nombre_conjunto = conjunto.name if conjunto is not None else None
     try:
+        acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
+            request, db
+        )
+        _validar_conjunto_cliente(request, conjunto_id)
+        if acceso == "sesion":
+            exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
+            if exigido is not True:
+                return exigido
+        conjunto = db.get(Conjunto, conjunto_id)
+        nombre_conjunto = conjunto.name if conjunto is not None else None
         resultado = asistente_presupuesto.exportar(
             db,
             desde=desde,
@@ -5842,7 +5842,17 @@ def exportar_asistente_conjunto(
             "asistente.config_almacenamiento_no_disponible",
         )
     if acceso == "token":
-        asistente_conjunto.marcar_uso_token_exportacion_conjunto(db, reg)
+        try:
+            asistente_conjunto.marcar_uso_token_exportacion_conjunto(db, reg)
+        except SQLAlchemyError as exc:
+            log.warning(
+                "asistente_exportar_conjunto_uso_token_error tipo=%s",
+                type(exc).__name__,
+            )
+            try:
+                db.rollback()
+            except SQLAlchemyError:
+                pass
     if resultado["formato"] == "csv":
         return Response(
             content=resultado["contenido"],

@@ -1843,6 +1843,19 @@ def piscina_page(
 # --- Admin · Inicio (dashboard) ----------------------------------------------
 
 
+def _estado_admin_asistente_seguro(cid: int, *, contexto: str) -> dict:
+    """Estado del asistente tolerante a fallos: nunca rompe la página."""
+    try:
+        return asistente_conjunto.estado_admin_seguro(cid)
+    except SQLAlchemyError as exc:
+        log.warning(
+            "admin_asistente_estado_error contexto=%s tipo=%s",
+            contexto,
+            type(exc).__name__,
+        )
+        return asistente_conjunto.estado_admin_no_disponible(cid)
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(
     request: Request,
@@ -1890,7 +1903,7 @@ def admin_page(
     )
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
-    asistente_estado = asistente_conjunto.estado_admin_seguro(cid)
+    asistente_estado = _estado_admin_asistente_seguro(cid, contexto="admin")
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
     zona_pais = zona_pais_de(conjunto).key
@@ -2019,7 +2032,7 @@ def admin_asistente_page(
 ):
     """Centro de costos y configuración propia del asistente (#282)."""
     cid = exigir_conjunto(user)
-    estado = asistente_conjunto.estado_admin_seguro(cid)
+    estado = _estado_admin_asistente_seguro(cid, contexto="centro_costos")
     hoy = utcnow().date()
     desde_defecto = hoy.replace(day=1).isoformat()
     hasta_defecto = hoy.isoformat()

@@ -2418,6 +2418,7 @@
   "js.admin_asistente.error_red": "Could not reach the server. Check your connection and try again.",
   "js.admin_asistente.clave_requerida": "Paste the API key before saving.",
   "js.admin_asistente.clave_error_guardar": "Could not save the API key. Try again.",
+  "js.admin_asistente.clave_no_disponible": "The key field is disabled; it cannot be saved.",
   "js.admin_asistente.clave_error_eliminar": "Could not remove the API key. Try again.",
   "js.admin_asistente.clave_guardada": "Key saved. Your building now uses its own key and cost settings.",
   "js.admin_asistente.clave_eliminada": "Key removed. Your building uses the platform key again.",

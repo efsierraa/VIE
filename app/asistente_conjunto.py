@@ -387,17 +387,8 @@ def estado_admin(db: Session, conjunto_id: int) -> dict:
     return estado
 
 
-def estado_admin_seguro(conjunto_id: int) -> dict:
-    """Lee el estado con una sesión propia para no revertir la del llamador."""
-    try:
-        with SessionLocal() as db_propia:
-            return estado_admin(db_propia, conjunto_id)
-    except Exception as exc:
-        log.warning(
-            "asistente_conjunto_estado_error conjunto=%s tipo=%s",
-            conjunto_id,
-            type(exc).__name__,
-        )
+def estado_admin_no_disponible(conjunto_id: int) -> dict:
+    """Bloque estable para vistas cuando la lectura del centro falla."""
     return {
         "conjunto_id": conjunto_id,
         "conjunto": "",
@@ -421,6 +412,24 @@ def estado_admin_seguro(conjunto_id: int) -> dict:
         },
         "presupuesto": None,
     }
+
+
+def estado_admin_seguro(conjunto_id: int) -> dict:
+    """Lee el estado con sesión propia; nunca propaga SQLAlchemyError.
+
+    Ante cualquier fallo devuelve el bloque de estado no disponible para que
+    las vistas puedan seguir renderizando sin 500.
+    """
+    try:
+        with SessionLocal() as db_propia:
+            return estado_admin(db_propia, conjunto_id)
+    except Exception as exc:
+        log.warning(
+            "asistente_conjunto_estado_error conjunto=%s tipo=%s",
+            conjunto_id,
+            type(exc).__name__,
+        )
+    return estado_admin_no_disponible(conjunto_id)
 
 
 def guardar_clave_propia(
@@ -978,6 +987,12 @@ def revocar_token_exportacion_conjunto(
 def validar_token_exportacion_conjunto(
     db: Session, token: str
 ) -> AsistenteConfigConjunto | None:
+    """Valida un bearer de exportación del conjunto.
+
+    Los tokens de conjunto nacen en #282 y usan solo HMAC-SHA256
+    (`presupuesto.hash_token_exportacion`); a diferencia del token global no
+    existe formato legado SHA-256 que migrar.
+    """
     if not isinstance(token, str) or not token or len(token) > 500:
         return None
     esperado = presupuesto.hash_token_exportacion(token).lower()

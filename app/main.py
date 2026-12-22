@@ -885,28 +885,32 @@ def _agregar_asistente_conjunto() -> None:
                     error,
                 )
     if "asistente_auditoria" in tablas:
-        try:
-            with engine.begin() as conn:
-                conn.exec_driver_sql(
-                    "CREATE INDEX IF NOT EXISTS "
-                    "ix_asistente_auditoria_conjunto_id "
-                    "ON asistente_auditoria (conjunto_id)"
+        columnas_auditoria = {
+            c["name"] for c in inspect(engine).get_columns("asistente_auditoria")
+        }
+        if "conjunto_id" in columnas_auditoria:
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "CREATE INDEX IF NOT EXISTS "
+                        "ix_asistente_auditoria_conjunto_id "
+                        "ON asistente_auditoria (conjunto_id)"
+                    )
+            except SQLAlchemyError as error:
+                if _error_de_conexion(error):
+                    raise
+                existe = any(
+                    indice.get("name") == "ix_asistente_auditoria_conjunto_id"
+                    for indice in inspect(engine).get_indexes("asistente_auditoria")
                 )
-        except SQLAlchemyError as error:
-            if _error_de_conexion(error):
-                raise
-            existe = any(
-                indice.get("name") == "ix_asistente_auditoria_conjunto_id"
-                for indice in inspect(engine).get_indexes("asistente_auditoria")
-            )
-            if not existe:
-                _vie_log.exception(
-                    "asistente_auditoria_indice_conjunto_no_creado original=%s",
-                    error,
-                )
-                raise RuntimeError(
-                    "No se pudo crear el índice de conjunto en asistente_auditoria"
-                ) from error
+                if not existe:
+                    _vie_log.exception(
+                        "asistente_auditoria_indice_conjunto_no_creado original=%s",
+                        error,
+                    )
+                    raise RuntimeError(
+                        "No se pudo crear el índice de conjunto en asistente_auditoria"
+                    ) from error
 
 
 def _sembrar_conjunto_legado() -> int | None:
