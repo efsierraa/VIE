@@ -28,9 +28,11 @@
     {% if user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
-    {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup', '/condiciones') and not ruta_actual.startswith(('/suscripcion/estado', '/suscribirse')) %}
+    {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup') %}
     <a class="link" href="/login">{{ t('base.ingresar') }}</a>
+    {% if not ruta_actual.startswith('/suscribirse') %}
     <a class="link base-suscribirse" href="/suscribirse">{{ t('base.suscribirse') }}</a>
+    {% endif %}
     {% endif %}
     <form class="selector-idioma" method="post" action="/idioma">
       <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">

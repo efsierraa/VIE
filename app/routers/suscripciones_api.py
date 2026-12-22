@@ -69,6 +69,7 @@ def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
             db.rollback()
             log.exception("mercadopago_webhook_error_inesperado tipo=%s", tipo)
             return 500, "suscripcion.error.webhook_interno"
+        db.commit()
     return None
 
 

@@ -205,11 +205,10 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
 
 
 def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> bool:
-    return (
-        not permitir_vencida
-        and user.role != ROLE_SUPERADMIN
-        and not acceso_permitido(user.conjunto)
-    )
+    if permitir_vencida or user.role == ROLE_SUPERADMIN:
+        return False
+    conjunto = getattr(user, "conjunto", None)
+    return conjunto is None or not acceso_permitido(conjunto)
 
 
 def require_api(*roles, permitir_vencida: bool = False):

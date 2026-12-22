@@ -260,8 +260,7 @@ def validar_firma_webhook(
     momento = int(time.time()) if ahora is None else int(ahora)
     if abs(momento - ts_int) > TOLERANCIA_FIRMA_SEGUNDOS:
         return False
-    # Mercado Pago pide minúsculas cuando data.id es alfanumérico en mayúsculas.
-    manifiesto = f"id:{data_limpio.lower()};request-id:{request_id};ts:{ts_int};"
+    manifiesto = f"id:{data_limpio};request-id:{request_id};ts:{ts_int};"
     esperada = hmac.new(
         str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()

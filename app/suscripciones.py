@@ -811,6 +811,8 @@ def sincronizar_cobros_pendientes(db: Session, suscripcion: Suscripcion) -> bool
     try:
         cobros = mercadopago.buscar_autorizado_por_preapproval(suscripcion.preapproval_id)
     except (mercadopago.MercadoPagoError, mercadopago.MercadoPagoNoConfigurado) as exc:
+        with _sync_lock:
+            _sync_ultimo.pop(suscripcion.id, None)
         log.warning(
             "suscripcion_sync_cobros_fallo suscripcion=%s tipo=%s",
             suscripcion.id,
@@ -1030,7 +1032,18 @@ def activar_manual(
         solicitud.estado = "atendida"
         solicitud.atendida_en = ahora
         solicitud.atendida_por = actor
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existente = (
+            db.query(PagoSuscripcion)
+            .filter(PagoSuscripcion.referencia == referencia_pago)
+            .first()
+        )
+        if existente is not None:
+            return existente
+        raise
     db.refresh(pago)
     log.info(
         "suscripcion_manual_activada suscripcion=%s monto=%s por=%s periodo_fin=%s",
@@ -1062,11 +1075,16 @@ def contar_usuarios_conjunto(db: Session, conjunto_id: int) -> int:
 def verificar_cupo_usuarios(
     db: Session, conjunto_id: int, adicionales: int = 1, *, limite: int | None = None
 ) -> None:
-    """Valida el cupo global de la plataforma con bloqueo de la configuración."""
-    limite_cfg = limite if limite is not None else limite_usuarios_conjunto(db)
-    db.query(SuscripcionConfig).filter(
-        SuscripcionConfig.id == ID_CONFIG
-    ).with_for_update().first()
+    """Valida el límite de cuentas del conjunto con bloqueo de la configuración."""
+    config = (
+        db.query(SuscripcionConfig)
+        .filter(SuscripcionConfig.id == ID_CONFIG)
+        .with_for_update()
+        .first()
+    )
+    limite_cfg = limite if limite is not None else (
+        int(config.limite_usuarios) if config is not None else limite_usuarios_conjunto(db)
+    )
     actuales = contar_usuarios_conjunto(db, conjunto_id)
     if actuales + max(1, int(adicionales)) > limite_cfg:
         raise SuscripcionInvalida("suscripcion.error.limite_usuarios", limite=limite_cfg)

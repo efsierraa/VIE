@@ -41,8 +41,10 @@
     if (!/^\d+$/.test(texto)) return null;
     const valor = Number(texto);
     if (!Number.isInteger(valor)) return null;
-    const minimo = campo.min === "" ? -Infinity : Number(campo.min);
-    const maximo = campo.max === "" ? Infinity : Number(campo.max);
+    const minimo =
+      campo.hasAttribute("min") && campo.min !== "" ? Number(campo.min) : -Infinity;
+    const maximo =
+      campo.hasAttribute("max") && campo.max !== "" ? Number(campo.max) : Infinity;
     const lo = Number.isFinite(minimo) ? minimo : -Infinity;
     const hi = Number.isFinite(maximo) ? maximo : Infinity;
     return valor >= lo && valor <= hi ? valor : null;
@@ -133,25 +135,32 @@
     if (!boton || boton.disabled) return;
     const accion = boton.dataset.suscripcionAccion;
     const solicitudId = Number(boton.dataset.solicitudId);
-    if (!Number.isInteger(solicitudId) || solicitudId <= 0) return;
+    if (!Number.isInteger(solicitudId) || solicitudId <= 0) {
+      console.warn("suscripcion_accion_id_invalido", boton.dataset.solicitudId);
+      return;
+    }
     if (accion !== "solicitud-descartar" && accion !== "solicitud-activar") return;
     const botones = Array.from(
       document.querySelectorAll(`button[data-solicitud-id="${solicitudId}"]`)
     );
     if (botones.some(elemento => elemento.disabled)) return;
+    let referencia = null;
+    if (accion === "solicitud-descartar") {
+      if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
+    } else {
+      referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
+      if (referencia === null) return;
+      if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
+    }
     botones.forEach(elemento => { elemento.disabled = true; });
     try {
       if (accion === "solicitud-descartar") {
-        if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
         const respuesta = await pedirSeguro(
           `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
         );
         if (respuesta) recargarSuscripciones();
         return;
       }
-      const referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
-      if (referencia === null) return;
-      if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
       const url = `/api/plataforma/suscripciones/solicitudes/${solicitudId}/activar`;
       const respuesta = await pedirSeguro(
         url, "POST", {referencia: referencia.trim().slice(0, 500) || null}

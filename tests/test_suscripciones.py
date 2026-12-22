@@ -187,7 +187,7 @@ def _entorno_con_suscripcion(
 
 def _firma_webhook(secret: str, data_id: str, request_id: str, ts: int | None = None) -> str:
     momento = int(time.time()) if ts is None else ts
-    manifiesto = f"id:{data_id.lower()};request-id:{request_id};ts:{momento};"
+    manifiesto = f"id:{data_id};request-id:{request_id};ts:{momento};"
     firma = hmac.new(
         secret.encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()

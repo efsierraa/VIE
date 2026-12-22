@@ -3831,8 +3831,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   color: var(--verde-oscuro);
   font-size: 0.9rem;
 }
-.landing-flotante-uno { top: 6%; right: -0.8rem; }
-.landing-flotante-dos { bottom: 7%; left: -0.8rem; }
+.landing-flotante-uno { top: 6%; right: 0.5rem; }
+.landing-flotante-dos { bottom: 7%; left: 0.5rem; }
 .landing-seccion-cabecera {
   max-width: 46rem;
   margin-bottom: 1.2rem;
@@ -4103,7 +4103,6 @@ button.foto-paquete-ampliar:hover { background: none; }
   @keyframes landing-scan {
     from { transform: translateY(0); opacity: 0.35; }
     to {
-      transform: translateY(78vh);
       transform: translateY(86cqh);
       opacity: 0.95;
     }
