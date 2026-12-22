@@ -2582,9 +2582,9 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
 .kpi span { font-size: 0.8rem; color: var(--gris-texto); }
 .filtros-periodo { flex-wrap: wrap; margin-top: 0.6rem; }
 .filtros-periodo label { min-width: min(9.5rem, 100%); }
-.resumen-lista { list-style: none; margin: 0.4rem 0 0; padding: 0; }
-.resumen-lista li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--gris-suave); font-size: 0.9rem; }
-.resumen-lista li:last-child { border-bottom: 0; }
+.centro-costos .resumen-lista { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.centro-costos .resumen-lista li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--gris-suave); font-size: 0.9rem; }
+.centro-costos .resumen-lista li:last-child { border-bottom: 0; }
 .acciones-clave { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.6rem 0; }
 .form-clave { margin-top: 0.5rem; }
 .seguro-nota {

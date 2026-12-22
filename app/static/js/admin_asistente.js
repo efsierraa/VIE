@@ -119,12 +119,12 @@ async function guardarClave(evento) {
       );
       return;
     }
-    if (input) input.value = "";
     recordarAvisoSiExiste(t("js.admin_asistente.clave_guardada"));
     confirmarRecargaDestino("#clave-api", "#resumen");
   } catch {
     mostrarError(nodoError, t("js.admin_asistente.error_red"));
   } finally {
+    if (input) input.value = "";
     delete form.dataset.enviando;
     liberarBoton(boton);
   }
@@ -172,6 +172,7 @@ function iniciarDialogoEliminar() {
   let disparador = null;
 
   const abrir = (boton) => {
+    if (dialogo.open) return;
     disparador = boton || null;
     ocultarError(nodoError);
     if (typeof dialogo.showModal === "function") dialogo.showModal();
@@ -179,9 +180,16 @@ function iniciarDialogoEliminar() {
     if (botonCancelar) botonCancelar.focus();
   };
   const cerrar = () => {
-    if (typeof dialogo.close === "function") dialogo.close();
-    else dialogo.removeAttribute("open");
-    if (disparador && typeof disparador.focus === "function") disparador.focus();
+    if (!dialogo.open) return;
+    if (typeof dialogo.close === "function") {
+      dialogo.close();
+      return;
+    }
+    dialogo.removeAttribute("open");
+    if (disparador && typeof disparador.focus === "function") {
+      disparador.focus();
+      disparador = null;
+    }
   };
   document.querySelectorAll('[data-accion="abrir-eliminar-clave"]').forEach((boton) => {
     boton.addEventListener("click", () => abrir(boton));
@@ -192,6 +200,7 @@ function iniciarDialogoEliminar() {
   if (botonCancelar) botonCancelar.addEventListener("click", cerrar);
   dialogo.addEventListener("close", () => {
     if (disparador && typeof disparador.focus === "function") disparador.focus();
+    disparador = null;
   });
   if (!botonConfirmar) return;
   botonConfirmar.addEventListener("click", async () => {

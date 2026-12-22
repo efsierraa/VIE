@@ -1678,6 +1678,7 @@
   "acerca.asistente_admin": "L’administration de chaque copropriété peut enregistrer sa propre clé API dans <code>/admin/asistente</code>; dès lors, les questions de sa copropriété utilisent cette clé et son budget, avec un tableau de bord et une configuration des coûts propres à cette copropriété, sans consommer le budget de la plateforme. L’interrupteur global de la superadministration reste maître.",
   "asistente.no_cobertura": "Je n’ai pas cette information dans la wiki de VIE. Vous pouvez consulter la wiki ou écrire à l’Assistance à /soporte.",
   "asistente.sin_disponibilidad": "L’assistant n’est pas disponible pour l’instant. Écrivez à l’Assistance à /soporte.",
+  "asistente.clave_propia_ilegible": "La clé API propre de votre copropriété ne peut pas être lue. Demandez à l’administration de la copropriété de la remplacer ou de la supprimer.",
   "asistente.desactivado": "L’assistant est désactivé.",
   "asistente.cupo_agotado": "Le quota journalier de l’assistant est épuisé. Revenez demain ou écrivez à l’Assistance à /soporte.",
   "asistente.pregunta_requerida": "Écrivez une question.",

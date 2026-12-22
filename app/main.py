@@ -1482,39 +1482,47 @@ def _migrar_pii() -> None:
         insp_pol = inspect(engine)
         restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
         indices = insp_pol.get_indexes("asistente_usuario_politica")
+        # Mantener alineado con `AsistenteUsuarioPolitica.__table_args__`
+        # (app/models.py), fuente de verdad de los dos índices parciales.
         # Crear primero las protecciones nuevas y retirar las antiguas en la
         # misma transacción: si la creación falla, la tabla conserva su índice
         # único anterior y no queda una ventana sin unicidad.
-        with engine.begin() as conn:
-            conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS "
-                "uq_asistente_usuario_politica_user_id "
-                "ON asistente_usuario_politica (user_id) "
-                "WHERE user_id IS NOT NULL"
-            )
-            conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS "
-                "uq_asistente_usuario_politica_legacy_username_hash "
-                "ON asistente_usuario_politica (username_hash) "
-                "WHERE user_id IS NULL"
-            )
-            for restriccion in restricciones:
-                if list(restriccion.get("column_names") or []) == ["username"]:
-                    conn.exec_driver_sql(
-                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
-                        f'"{restriccion["name"]}"'
-                    )
-            for indice in indices:
-                if not indice.get("unique"):
-                    continue
-                columnas = list(indice.get("column_names") or [])
-                nombre = indice.get("name") or ""
-                if columnas == ["username"]:
-                    if indice.get("duplicates_constraint"):
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    "uq_asistente_usuario_politica_user_id "
+                    "ON asistente_usuario_politica (user_id) "
+                    "WHERE user_id IS NOT NULL"
+                )
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    "uq_asistente_usuario_politica_legacy_username_hash "
+                    "ON asistente_usuario_politica (username_hash) "
+                    "WHERE user_id IS NULL"
+                )
+                for restriccion in restricciones:
+                    if list(restriccion.get("column_names") or []) == ["username"]:
+                        conn.exec_driver_sql(
+                            'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
+                            f'"{restriccion["name"]}"'
+                        )
+                for indice in indices:
+                    if not indice.get("unique"):
                         continue
-                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
-                elif nombre == "uq_asistente_usuario_politica_username_hash":
-                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+                    columnas = list(indice.get("column_names") or [])
+                    nombre = indice.get("name") or ""
+                    if columnas == ["username"]:
+                        if indice.get("duplicates_constraint"):
+                            continue
+                        conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+                    elif nombre == "uq_asistente_usuario_politica_username_hash":
+                        conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+        except IntegrityError as error:
+            raise RuntimeError(
+                "No se pudieron crear los índices únicos parciales de "
+                f"asistente_usuario_politica; el índice legado se conserva: {error}"
+            ) from error
     if "asistente_uso_evento" in tablas:
         with engine.begin() as conn:
             for nombre in (

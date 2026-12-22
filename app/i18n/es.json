@@ -1676,6 +1676,7 @@
   "acerca.asistente_admin": "La administración de cada conjunto puede guardar su propia clave API en <code>/admin/asistente</code>; desde ese momento las preguntas de su conjunto usan esa clave y su presupuesto, con un dashboard y configuración de costos solo de su conjunto, sin consumir el presupuesto de plataforma. El interruptor global de la superadministración sigue siendo maestro.",
   "asistente.no_cobertura": "No tengo esa información en la wiki de VIE. Puedes consultar la wiki o escribir a Soporte en /soporte.",
   "asistente.sin_disponibilidad": "El asistente no está disponible en este momento. Escribe a Soporte en /soporte.",
+  "asistente.clave_propia_ilegible": "La clave API propia de tu conjunto no se puede leer. Pide a la administración del conjunto que la reemplace o elimine.",
   "asistente.desactivado": "El asistente está desactivado.",
   "asistente.cupo_agotado": "Se agotó el cupo diario del asistente. Vuelve mañana o escribe a Soporte en /soporte.",
   "asistente.pregunta_requerida": "Escribe una pregunta.",

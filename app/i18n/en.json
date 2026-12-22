@@ -1676,6 +1676,7 @@
   "acerca.asistente_admin": "Each building's administration can save its own API key at <code>/admin/asistente</code>; from then on, its building's questions use that key and its budget, with a dashboard and cost settings for that building only, without consuming the platform budget. The superadministration's global switch remains the master control.",
   "asistente.no_cobertura": "I don't have that information in the VIE wiki. You can check the wiki or write to Support at /soporte.",
   "asistente.sin_disponibilidad": "The assistant is unavailable right now. Write to Support at /soporte.",
+  "asistente.clave_propia_ilegible": "Your building's own API key cannot be read. Ask the building administration to replace or remove it.",
   "asistente.desactivado": "The assistant is disabled.",
   "asistente.cupo_agotado": "The assistant's daily quota is exhausted. Come back tomorrow or write to Support at /soporte.",
   "asistente.pregunta_requerida": "Write a question.",

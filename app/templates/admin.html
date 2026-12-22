@@ -73,7 +73,7 @@
 
 {% set ae = asistente_estado | default({}) %}
 {% set ae_origen = ae.origen_efectivo if ae.origen_efectivo is defined else none %}
-{% set ae_no_disponible = ae_origen is none or (ae.motivo if ae.motivo is defined else '') == 'estado_no_disponible' %}
+{% set ae_no_disponible = (ae.motivo if ae.motivo is defined else '') == 'estado_no_disponible' %}
 {% set ae_plataforma_ok = ae.plataforma_habilitada if ae.plataforma_habilitada is defined and ae.plataforma_habilitada is not none else true %}
 {% set ae_nombre = ae.conjunto if ae.conjunto is defined and ae.conjunto else (user.conjunto.name if user.conjunto else '') %}
 <section class="card" id="asistente-acceso" aria-labelledby="asistente-acceso-titulo">

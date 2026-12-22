@@ -6,7 +6,7 @@
 {% set es_propia = origen == 'propia' %}
 {% set es_ilegible = estado.clave_propia_ilegible %}
 {% set estado_no_disponible = origen is none or estado.motivo == 'estado_no_disponible' %}
-{% set plataforma_ok = estado.plataforma_habilitada is not none and estado.plataforma_habilitada %}
+{% set plataforma_ok = estado.plataforma_habilitada if estado.plataforma_habilitada is defined and estado.plataforma_habilitada is not none else true %}
 {% set cifrado_ok = estado.cifrado_configurado is not none and estado.cifrado_configurado %}
 {% set nombre_conjunto = estado.conjunto or (conjunto.name if conjunto else t('comun.sin_dato')) %}
 {% if estado_no_disponible %}
@@ -96,13 +96,13 @@
         {% set tope_tokens = presupuesto.mensual_tokens|int %}
         {% set gasto_tokens = presupuesto.tokens_mes|int %}
         {% set pct_tokens = ((gasto_tokens / tope_tokens * 100) if tope_tokens > 0 else 0)|round(1) %}
-        <p class="gasto-principal"><strong class="gasto-cifra">{{ presupuesto.costo_usd_mes }} USD</strong>
+        <p class="gasto-principal"><strong class="gasto-cifra">{{ presupuesto.costo_usd_mes or t('comun.sin_dato') }} USD</strong>
           {% if tope_usd > 0 %}<span>{{ t('admin.asistente.de_presupuesto', tope=presupuesto.mensual_costo_usd) }}</span>{% else %}<span>{{ t('admin.asistente.sin_presupuesto') }}</span>{% endif %}
         </p>
         {% if tope_usd > 0 %}
         <div class="barra-progreso">
           <progress max="100" value="{{ pct_usd if pct_usd <= 100 else 100 }}" aria-label="{{ t('admin.asistente.progreso_usd_aria') }}"></progress>
-          <p class="hint">{{ t('admin.asistente.progreso_usd', pct=pct_usd, usado=presupuesto.costo_usd_mes, tope=presupuesto.mensual_costo_usd) }}</p>
+          <p class="hint">{{ t('admin.asistente.progreso_usd', pct=pct_usd, usado=(presupuesto.costo_usd_mes or t('comun.sin_dato')), tope=(presupuesto.mensual_costo_usd or t('comun.sin_dato'))) }}</p>
         </div>
         {% endif %}
         {% if tope_tokens > 0 %}
@@ -112,7 +112,7 @@
         </div>
         {% endif %}
         <p class="hint">{{ t('admin.asistente.restante', usd=(presupuesto.restante_costo_usd or t('comun.sin_dato')), tokens=(formatear_entero(presupuesto.restante_tokens, idioma) if presupuesto.restante_tokens is not none else t('comun.sin_dato'))) }}</p>
-        <p class="hint">{{ t('admin.asistente.proyeccion', usd=presupuesto.proyeccion_costo_usd, tokens=formatear_entero(presupuesto.proyeccion_tokens, idioma)) }}</p>
+        <p class="hint">{{ t('admin.asistente.proyeccion', usd=(presupuesto.proyeccion_costo_usd or t('comun.sin_dato')), tokens=formatear_entero(presupuesto.proyeccion_tokens, idioma)) }}</p>
         <p class="hint">{{ t('admin.asistente.nota_costos') }}</p>
         <div class="kpi-grid">
           <div class="kpi"><strong>{{ formatear_entero(resumen.totales.tokens_total, idioma) }}</strong><span>{{ t('admin.asistente.stat_tokens') }}</span></div>
@@ -147,7 +147,7 @@
           <title id="serie-svg-titulo">{{ t('admin.asistente.serie_titulo') }}</title>
           <desc id="serie-svg-desc">{{ t('admin.asistente.serie_descripcion', total=grafica.total, maximo=grafica.maximo) }}</desc>
           {% for barra in grafica.barras %}
-          <rect class="uso-serie-barra" x="{{ barra.x }}" y="{{ barra.y }}" width="{{ barra.ancho }}" height="{{ barra.alto }}" rx="0.8"><title>{{ barra.fecha }} · {{ barra.costo_usd }} USD</title></rect>
+          <rect class="uso-serie-barra" x="{{ barra.x }}" y="{{ barra.y }}" width="{{ barra.ancho }}" height="{{ barra.alto }}" rx="0.8"><title>{{ barra.fecha }} · {{ barra.costo_usd or t('comun.sin_dato') }} USD</title></rect>
           {% endfor %}
           {% for etiqueta in grafica.etiquetas %}
           <text class="uso-eje-fecha" x="{{ etiqueta.x }}" y="166" text-anchor="middle">{{ etiqueta.texto }}</text>
@@ -171,7 +171,7 @@
                   <td>{{ dia.fecha }}</td>
                   <td>{{ formatear_entero(dia.solicitudes, idioma) }}</td>
                   <td>{{ formatear_entero(dia.tokens_total, idioma) }}</td>
-                  <td>{{ dia.costo_usd }}</td>
+                  <td>{{ dia.costo_usd or t('comun.sin_dato') }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -207,7 +207,7 @@
                 <td data-etiqueta="{{ t('admin.asistente.col_rol') }}">{{ rol_label(fila.rol) }}</td>
                 <td data-etiqueta="{{ t('admin.asistente.col_solicitudes') }}">{{ formatear_entero(fila.solicitudes, idioma) }}</td>
                 <td data-etiqueta="{{ t('admin.asistente.col_tokens') }}">{{ formatear_entero(fila.tokens_total, idioma) }}</td>
-                <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ fila.costo_usd }} USD</td>
+                <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ fila.costo_usd or t('comun.sin_dato') }} USD</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -454,7 +454,7 @@
             <td data-etiqueta="{{ t('admin.asistente.col_usuario') }}">{{ evento.username }}</td>
             <td data-etiqueta="{{ t('admin.asistente.col_modelo') }}">{{ evento.modelo or t('comun.sin_dato') }}</td>
             <td data-etiqueta="{{ t('admin.asistente.col_tokens') }}">{{ formatear_entero(evento.tokens_total, idioma) }}</td>
-            <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ evento.costo_usd }} USD</td>
+            <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ evento.costo_usd or t('comun.sin_dato') }} USD</td>
             {% set claves_estado_evento = {'ok': 'admin.asistente.evento_estado_ok', 'rechazada': 'admin.asistente.evento_estado_rechazada', 'demorada': 'admin.asistente.evento_estado_demorada', 'error': 'admin.asistente.evento_estado_error'} %}
             {% set clave_estado = claves_estado_evento.get(evento.estado) %}
             <td data-etiqueta="{{ t('admin.asistente.col_estado') }}"><span class="chip {{ 'estado-activo' if evento.estado == 'ok' else ('estado-inactivo' if evento.estado == 'error' else 'pendiente') }}">{{ t(clave_estado) if clave_estado else evento.estado }}</span></td>

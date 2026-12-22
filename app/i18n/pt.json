@@ -1027,6 +1027,7 @@
   "asistente.no_cobertura": "Não tenho essa informação na wiki do VIE. Você pode consultar a wiki ou escrever para o Suporte em /soporte.",
   "asistente.regla_fotos": "Você pode revisar as fotos anexadas apenas para entender a consulta; não descreva dados privados nem invente informações que não estejam na wiki.",
   "asistente.sin_disponibilidad": "O assistente não está disponível neste momento. Escreva para o Suporte em /soporte.",
+  "asistente.clave_propia_ilegible": "A chave de API própria do seu conjunto não pode ser lida. Peça à administração do conjunto que a substitua ou remova.",
   "asistente.voz_activar": "Ditar pergunta",
   "asistente.voz_detener": "Parar ditado",
   "asistente.voz_detenido": "Ditado interrompido.",

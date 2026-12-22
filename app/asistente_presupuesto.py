@@ -973,22 +973,31 @@ def contar_eventos_usuario(
     return int(consulta.scalar() or 0)
 
 
+def _normalizar_username(valor: Any) -> str:
+    return str(valor or "").strip().lower()
+
+
 def _usernames_ambiguos(db: Session, usernames: set[str]) -> set[str]:
     """Usernames que identifican más de una cuenta; no admiten fallback legado.
 
     No se agrupa por `User.username` (cifrado no determinista): se filtra por
     `username_hash` con el comparador PII y se cuentan los nombres descifrados.
     """
-    if not usernames:
+    normalizados = {
+        _normalizar_username(username)
+        for username in usernames
+        if _normalizar_username(username)
+    }
+    if not normalizados:
         return set()
     conteos: dict[str, int] = {}
     filas = (
         db.query(User.username, User.username_hash)
-        .filter(User.username.in_(usernames))
+        .filter(User.username.in_(normalizados))
         .all()
     )
     for nombre, _hash in filas:
-        clave = (nombre or "").strip().lower()
+        clave = _normalizar_username(nombre)
         conteos[clave] = conteos.get(clave, 0) + 1
     return {nombre for nombre, conteo in conteos.items() if conteo > 1}
 
@@ -1003,14 +1012,15 @@ def _username_es_unico(db: Session, username: str) -> bool:
 def obtener_politica(
     db: Session, username: str, *, user_id: int | None = None
 ) -> AsistenteUsuarioPolitica | None:
-    if not username and user_id is None:
+    username_clave = _normalizar_username(username)
+    if not username_clave and user_id is None:
         return None
     legada: AsistenteUsuarioPolitica | None = None
-    if username and _username_es_unico(db, username):
+    if username_clave and _username_es_unico(db, username_clave):
         legada = (
             db.query(AsistenteUsuarioPolitica)
             .filter(
-                AsistenteUsuarioPolitica.username == username,
+                AsistenteUsuarioPolitica.username == username_clave,
                 AsistenteUsuarioPolitica.user_id.is_(None),
             )
             .first()
@@ -1030,7 +1040,7 @@ def obtener_politica(
         return legada
     filas = (
         db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username == username)
+        .filter(AsistenteUsuarioPolitica.username == username_clave)
         .limit(2)
         .all()
     )
@@ -1463,8 +1473,9 @@ def _usuarios_para_eventos(
         if cuenta is not None and (
             conjunto_id is None or cuenta.conjunto_id == conjunto_id
         ):
+            norm_cuenta = _normalizar_username(cuenta.username)
             for username in eventos:
-                if cuenta.username == username:
+                if _normalizar_username(username) == norm_cuenta:
                     resultado[username] = cuenta
                     break
     ids = {
@@ -1496,7 +1507,12 @@ def _usuarios_para_eventos(
             int(conjunto_id) if conjunto_id is not None else None
         )
         por_conjunto_username: dict[tuple[int, str], list[User]] = {}
-        usernames_pendientes = set(pendientes)
+        normalizados = {
+            username: _normalizar_username(username) for username in pendientes
+        }
+        usernames_pendientes = {
+            valor for valor in normalizados.values() if valor
+        }
         if objetivo_conjunto is not None:
             # `users` tiene índice único (conjunto_id, username_hash): dentro de
             # un mismo conjunto no hay homónimos; la ambigüedad solo existe al
@@ -1508,7 +1524,7 @@ def _usuarios_para_eventos(
                 for evento in pendientes.values()
                 if evento is not None and evento.conjunto_id is not None
             }
-        if conjuntos_objetivo:
+        if conjuntos_objetivo and usernames_pendientes:
             for cuenta in (
                 db.query(User)
                 .filter(
@@ -1518,15 +1534,17 @@ def _usuarios_para_eventos(
                 .order_by(User.id)
                 .all()
             ):
+                norm_cuenta = _normalizar_username(cuenta.username)
                 por_conjunto_username.setdefault(
-                    (cuenta.conjunto_id, cuenta.username), []
+                    (cuenta.conjunto_id, norm_cuenta), []
                 ).append(cuenta)
         por_username: dict[str, list[User]] = {}
         sin_conjunto = {
-            username
+            _normalizar_username(username)
             for username, evento in pendientes.items()
             if objetivo_conjunto is None
             and (evento is None or evento.conjunto_id is None)
+            and _normalizar_username(username)
         }
         if sin_conjunto:
             for cuenta in (
@@ -1535,8 +1553,11 @@ def _usuarios_para_eventos(
                 .order_by(User.id)
                 .all()
             ):
-                por_username.setdefault(cuenta.username, []).append(cuenta)
+                por_username.setdefault(
+                    _normalizar_username(cuenta.username), []
+                ).append(cuenta)
         for username, evento in pendientes.items():
+            norm_username = normalizados[username]
             objetivo = objetivo_conjunto
             if (
                 objetivo is None
@@ -1546,11 +1567,11 @@ def _usuarios_para_eventos(
                 objetivo = int(evento.conjunto_id)
             if objetivo is not None:
                 candidatas = por_conjunto_username.get(
-                    (objetivo, username), []
+                    (objetivo, norm_username), []
                 )
                 cuenta = candidatas[0] if len(candidatas) == 1 else None
             else:
-                candidatas = por_username.get(username, [])
+                candidatas = por_username.get(norm_username, [])
                 cuenta = candidatas[0] if len(candidatas) == 1 else None
             resultado[username] = cuenta
     for username in eventos:
@@ -1573,7 +1594,11 @@ def _politicas_para_usuarios(
         ):
             por_user_id[fila.user_id] = fila
     legacy: dict[str, AsistenteUsuarioPolitica] = {}
-    usernames = {username for username in usuarios if username}
+    usernames = {
+        username
+        for username in usuarios
+        if _normalizar_username(username)
+    }
     ambiguos = _usernames_ambiguos(db, usernames)
     if usernames:
         # Las filas legadas sin user_id solo son seguras cuando el username
@@ -1588,12 +1613,13 @@ def _politicas_para_usuarios(
                 )
                 .all()
             ):
-                legacy[fila.username] = fila
+                legacy[_normalizar_username(fila.username)] = fila
     resultado: dict[str, AsistenteUsuarioPolitica | None] = {}
     for username, cuenta in usuarios.items():
         fila = por_user_id.get(cuenta.id) if cuenta is not None else None
-        if fila is None and username not in ambiguos:
-            fila = legacy.get(username)
+        clave = _normalizar_username(username)
+        if fila is None and clave not in ambiguos:
+            fila = legacy.get(clave)
         resultado[username] = fila
     return resultado
 
@@ -2466,12 +2492,7 @@ def actualizar_politica_usuario(
         raise DatoAsistenteInvalido(
             "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
         )
-    if not username:
-        username = (usuario.username or "").strip().lower()
-    elif (usuario.username or "").strip().lower() != username:
-        raise DatoAsistenteInvalido(
-            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
-        )
+    username = _normalizar_username(usuario.username) or username
     usuario_id = int(usuario.id)
     usuario_conjunto_id = usuario.conjunto_id
     normalizado = normalizar_politica_patch(datos, ahora=momento)

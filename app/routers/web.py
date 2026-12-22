@@ -2006,9 +2006,12 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
     etiquetas = [
         {
             "x": round(margen + indice * espacio + espacio / 2, 2),
-            "texto": (serie[indice].get("fecha") or "")[5:],
+            "texto": (
+                fecha[5:] if len(fecha) >= 10 else fecha
+            ),
         }
         for indice in sorted(indices_etiqueta)
+        for fecha in [str(serie[indice].get("fecha") or "")]
     ]
     return {
         "barras": barras,

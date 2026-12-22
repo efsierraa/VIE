@@ -331,6 +331,10 @@ class ModeloNoConfigurado(RuntimeError):
     """Falta la clave API del agente (guardada en el panel o en el entorno)."""
 
 
+class ClavePropiaIlegible(RuntimeError):
+    """La clave propia del conjunto no se puede descifrar con la clave actual."""
+
+
 class CupoAgotado(RuntimeError):
     """Se alcanzó el límite diario global de solicitudes al modelo."""
 
@@ -1904,6 +1908,10 @@ def responder_pregunta(
     if not estado["habilitado"]:
         raise AsistenteDesactivado(
             i18n.traducir(idioma_actual, "asistente.desactivado")
+        )
+    if estado["motivo"] == "api_key_ilegible":
+        raise ClavePropiaIlegible(
+            i18n.traducir(idioma_actual, "asistente.clave_propia_ilegible")
         )
     if not estado["modelo_configurado"]:
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))

@@ -508,7 +508,8 @@ def test_clave_propia_ilegible_no_cae_a_plataforma(client, monkeypatch):
     login(client, "guarda1")
     r = client.post("/api/asistente/pregunta", json={"pregunta": PREGUNTA})
     assert r.status_code == 503, r.text
-    assert r.json()["motivo"] == "sin_api_key"
+    assert r.json()["motivo"] == "api_key_ilegible"
+    assert r.json()["estado"]["motivo"] == "api_key_ilegible"
     assert llamadas == []
     with SessionLocal() as db:
         assert db.query(AsistenteUsoEvento).count() == 0
@@ -1156,6 +1157,9 @@ def test_politica_usuario_homonimos_usa_user_id_y_conjunto_sin_mezclar():
             db, username, user_id=id_b
         ) is None
         assert asistente_presupuesto.obtener_politica(
+            db, username.upper(), user_id=id_b
+        ) is None
+        assert asistente_presupuesto.obtener_politica(
             db, username, user_id=id_a
         ).user_id == id_a
 
@@ -1181,6 +1185,9 @@ def test_politica_usuario_homonimos_usa_user_id_y_conjunto_sin_mezclar():
         assert legado is not None
         assert legado.user_id is None
         assert legado.allowance_diaria == 3
+        assert asistente_presupuesto.obtener_politica(
+            db, username_unico.upper(), user_id=id_unico
+        ).allowance_diaria == 3
 
     r = superadmin.patch(
         f"/api/plataforma/asistente/usuarios/{username}?user_id={id_unico}",
@@ -1602,6 +1609,8 @@ def test_admin_page_estructura_csp_y_catalogo(client):
                 "nav.asistente",
                 "asistente_conjunto.requiere_clave_propia",
                 "plataforma.uso_nota_claves_propias",
+                "acerca.asistente_admin",
+                "asistente.clave_propia_ilegible",
             }:
                 assert clave in catalogos[idioma], (idioma, clave)
                 assert catalogos[idioma][clave].strip(), (idioma, clave)

@@ -4873,14 +4873,21 @@ def _error_plataforma_asistente_texto(
 
 
 def _error_bd_plataforma_asistente(
-    request: Request, db: Session, admin: User, etiqueta: str, exc: SQLAlchemyError
+    request: Request,
+    db: Session,
+    admin: User | None,
+    etiqueta: str,
+    exc: SQLAlchemyError,
 ) -> JSONResponse:
     try:
         db.rollback()
     except SQLAlchemyError:
         pass
     log.warning(
-        "%s_bd_error usuario=%s tipo=%s", etiqueta, admin.username, type(exc).__name__
+        "%s_bd_error usuario=%s tipo=%s",
+        etiqueta,
+        getattr(admin, "username", None) or "token",
+        type(exc).__name__,
     )
     return _error_plataforma_asistente_texto(
         request,
@@ -4970,6 +4977,13 @@ def preguntar_asistente(
             503,
             "desactivado",
             i18n.tr(request, "asistente.desactivado"),
+            estado=_estado_asistente_seguro(db, user),
+        )
+    except asistente_soporte.ClavePropiaIlegible:
+        return _error_asistente(
+            503,
+            "api_key_ilegible",
+            i18n.tr(request, "asistente.clave_propia_ilegible"),
             estado=_estado_asistente_seguro(db, user),
         )
     except asistente_soporte.ModeloNoConfigurado:
@@ -5755,7 +5769,7 @@ def revocar_export_token_asistente_conjunto(
 
 def _autorizar_exportacion_asistente_conjunto(
     request: Request, db: Session
-) -> tuple[str, int, Any]:
+) -> tuple[str, int, Any, User | None]:
     """Sesión de admin del conjunto o bearer acotado a su conjunto."""
     autorizacion = request.headers.get("authorization")
     if autorizacion is not None and autorizacion.strip():
@@ -5771,13 +5785,13 @@ def _autorizar_exportacion_asistente_conjunto(
             raise HTTPException(
                 401, i18n.tr(request, "asistente.export_token_invalido")
             )
-        return "token", int(reg.conjunto_id), reg
+        return "token", int(reg.conjunto_id), reg, None
     usuario = current_user_or_none(request, db)
     if usuario is None:
         raise HTTPException(401, i18n.tr(request, "error.api.no_autenticado"))
     if usuario.role != ROLE_ADMIN:
         raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
-    return "sesion", exigir_conjunto(usuario), None
+    return "sesion", exigir_conjunto(usuario), None, usuario
 
 
 @router.get("/admin/asistente/exportar")
@@ -5801,8 +5815,9 @@ def exportar_asistente_conjunto(
     """
     verificar_limite(request, "asistente-exportar-conjunto", 60, 60)
     registrar_intento(request, "asistente-exportar-conjunto")
+    usuario_export: User | None = None
     try:
-        acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
+        acceso, conjunto_id, reg, usuario_export = _autorizar_exportacion_asistente_conjunto(
             request, db
         )
         _validar_conjunto_cliente(request, conjunto_id)
@@ -5828,18 +5843,8 @@ def exportar_asistente_conjunto(
     except asistente_presupuesto.DatoAsistenteInvalido as exc:
         return _error_plataforma_asistente(request, exc)
     except SQLAlchemyError as exc:
-        log.warning(
-            "asistente_exportar_conjunto_bd_error tipo=%s", type(exc).__name__
-        )
-        try:
-            db.rollback()
-        except SQLAlchemyError:
-            pass
-        return _error_plataforma_asistente_texto(
-            request,
-            503,
-            "almacenamiento_no_disponible",
-            "asistente.config_almacenamiento_no_disponible",
+        return _error_bd_plataforma_asistente(
+            request, db, usuario_export, "asistente_exportar_conjunto", exc
         )
     if acceso == "token":
         try:
