@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "fecha": "2026-12-22T00:01:14.430Z",
+    "fecha": "2026-12-22T00:13:07.878Z",
     "rama": "efsierraa/disputas-preview-287",
-    "commit": "db15d2222f",
+    "commit": "b04dfb2e6c",
     "pagina": "GET /admin/disputas (detalle del caso)",
     "servidor": "uvicorn local con SQLite aislada ignored/qa-287/vie.db",
     "navegador": "Chrome/159.0.8154.113",
@@ -69,7 +69,7 @@
         "Guardada al recibir. Se borra sola 30 días después de la entrega."
       ],
       "foco": "drawer-titulo",
-      "drawerAbierto": true,
+      "drawerEstado": true,
       "visor": {
         "abierto": true,
         "naturalWidth": 640,
@@ -133,7 +133,7 @@
         "Guardada al recibir. Se borra sola 30 días después de la entrega."
       ],
       "foco": "drawer-titulo",
-      "drawerAbierto": true,
+      "drawerEstado": true,
       "visor": {
         "abierto": true,
         "naturalWidth": 640,
@@ -155,16 +155,24 @@
       "scroll": {
         "clientWidth": 1265,
         "scrollWidth": 1265,
+        "bodyScrollWidth": 1265,
         "overflow": false
       },
-      "imgVisible": false,
-      "botonVisible": false,
-      "enlaceVisible": false,
+      "drawer": {
+        "x": 793,
+        "y": 0,
+        "width": 472,
+        "height": 1000
+      },
+      "imagen": null,
+      "boton": null,
+      "enlace": null,
       "placeholderVisible": true,
       "hint": [
         "Sin foto del paquete."
       ],
-      "drawerAbierto": true
+      "foco": "drawer-titulo",
+      "drawerEstado": true
     },
     {
       "etiqueta": "fallback-390",
@@ -176,16 +184,24 @@
       "scroll": {
         "clientWidth": 390,
         "scrollWidth": 390,
+        "bodyScrollWidth": 390,
         "overflow": false
       },
-      "imgVisible": false,
-      "botonVisible": false,
-      "enlaceVisible": false,
+      "drawer": {
+        "x": 0,
+        "y": 96,
+        "width": 390,
+        "height": 1104
+      },
+      "imagen": null,
+      "boton": null,
+      "enlace": null,
       "placeholderVisible": true,
       "hint": [
         "Sin foto del paquete."
       ],
-      "drawerAbierto": true
+      "foco": "drawer-titulo",
+      "drawerEstado": true
     }
   ],
   "errores_runtime": []
