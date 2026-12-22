@@ -28,6 +28,8 @@ from app import (
     integraciones,
     mercadopago,
     pii,
+    prueba_correo,
+    pruebas_gratuitas,
     suscripciones,
 )
 from app.auth import (
@@ -1595,6 +1597,63 @@ def suscribirse_post(
                 status_code=429,
                 modo_pago=modo_pago,
             )
+    if intenta_prueba:
+        try:
+            validado = suscripciones.validar_alta_publica(
+                db,
+                organizacion=organizacion,
+                conjuntos=pares,
+                pais=pais,
+                nombres=nombres,
+                apellidos=apellidos,
+                username=username,
+                email=email,
+                password=password,
+                idioma=i18n.idioma_contexto(),
+            )
+            solicitud, token = pruebas_gratuitas.preparar_solicitud_prueba(
+                db, validado=validado, idioma=validado["idioma"]
+            )
+            prueba_correo.enviar_verificacion(
+                db,
+                request,
+                destinatario=validado["email"],
+                organizacion=validado["organizacion"],
+                conjunto=validado["conjuntos"][0][0],
+                dias=int(validado["cfg"].prueba_dias),
+                horas=pruebas_gratuitas.horas_verificacion_prueba(),
+                token=token,
+                idioma=validado["idioma"],
+                email_soporte=validado["cfg"].email_soporte,
+            )
+            db.commit()
+        except suscripciones.SuscripcionInvalida as exc:
+            db.rollback()
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, exc.clave, **exc.parametros),
+                status_code=400,
+                modo_pago=modo_pago,
+                prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",
+            )
+        except prueba_correo.CorreoNoDisponible:
+            db.rollback()
+            log.warning("suscripcion_verificacion_correo_no_disponible")
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, "suscripcion.error.verificacion_correo"),
+                status_code=503,
+                modo_pago=modo_pago,
+            )
+        except Exception:
+            db.rollback()
+            log.exception("suscripcion_verificacion_error")
+            raise
+        return RedirectResponse("/suscribirse/verificar-correo", status_code=303)
     try:
         creadas = suscripciones.crear_suscripciones_pendientes(
             db,
@@ -1656,6 +1715,60 @@ def suscribirse_post(
             _url_estado_token(token_estado, error=_codigo_error_pago(exc)),
             status_code=303,
         )
+
+
+def _render_verificacion_prueba(
+    request: Request,
+    db: Session,
+    estado: str,
+    *,
+    datos: dict | None = None,
+    status_code: int = 200,
+):
+    config = suscripciones.config_lectura(db)
+    contexto = {
+        "user": current_user_or_none(request, db),
+        "tabs": [],
+        "config": config,
+        "estado": estado,
+        "datos": datos or {},
+        "dias": int((datos or {}).get("dias") or config.prueba_dias),
+        "horas": pruebas_gratuitas.horas_verificacion_prueba(),
+        "email_soporte": config.email_soporte,
+    }
+    return templates.TemplateResponse(
+        request,
+        "suscribirse_verificar.html",
+        contexto,
+        status_code=status_code,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/suscribirse/verificar-correo", response_class=HTMLResponse)
+def suscribirse_verificar_correo_page(request: Request, db: Session = Depends(get_db)):
+    return _render_verificacion_prueba(request, db, "enviado")
+
+
+@router.get("/suscribirse/verificar/{token}", response_class=HTMLResponse)
+def suscribirse_verificar_token(
+    request: Request,
+    token: str,
+    db: Session = Depends(get_db),
+):
+    verificar_limite(request, "verificar-prueba", 30, 600)
+    registrar_intento(request, "verificar-prueba")
+    resultado = pruebas_gratuitas.confirmar_solicitud_prueba(db, token)
+    estado = str(resultado.get("estado") or "invalida")
+    if estado == "confirmada":
+        log.info("prueba_correo_confirmado codigo=%s", resultado.get("codigo"))
+        return _render_verificacion_prueba(
+            request, db, "confirmada", datos=resultado, status_code=200
+        )
+    status_code = 410 if estado == "expirada" else 400
+    return _render_verificacion_prueba(
+        request, db, estado, datos=resultado, status_code=status_code
+    )
 
 
 def _iniciar_pago_suscripcion(

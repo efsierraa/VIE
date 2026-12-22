@@ -67,24 +67,27 @@ keep their data for 6 months; existing communities without a registered subscrip
 exempt.
 
 The **30-day free trial** is off by default (`VIE_PRUEBA_HABILITADA=0`) and is enabled in
-`/plataforma → Suscripciones`. With the trial on, the first community of a new public signup
-whose canonical email has not used a trial is activated together with its administration
-when the account is created; additional communities from the Organization plan remain
-pending payment and inactive. During the trial the community allows up to 25 total accounts
-and cannot export its data. On day 30 access stops exactly at `fin_en`, with no grace
-period, and the daily sweep deletes the signup's operational data, accounts, requests, and
-support reports with local attachments if there is no approved payment or manual activation
-before the purge; only an eligibility record with HMAC hashes remains. Paid, grace, exempt,
-or legacy communities are untouched, and the 6-month retention for expired or canceled paid
-subscriptions remains a separate path. During the trial the administrator can pay with
-Mercado Pago or request manual payment; if approved or activated before the purge, the paid
-month starts when the trial ends if days remain (`max(hoy, fin_en)`). A rejected payment
-does not open grace during the trial, and a pending manual request does not stop the purge.
-Notices are only in the app (`/suscripcion`, `/admin`, and public status): there are no
-automatic trial emails or email verification in this delivery. The same canonical email
-cannot start a second trial but can make a paid signup. External backups and attachments
-already published in GitHub issues are not deleted automatically; the scope of that
-exception is still pending the maintainer's decision.
+`/plataforma → Suscripciones`. With the trial on and SMTP configured, a new public signup
+with an eligible canonical email stores an encrypted request for 24 hours
+(`VIE_PRUEBA_VERIFICACION_HORAS`) and sends a confirmation link; when the link is confirmed,
+the first community and its administration are activated and additional communities from
+the Organization plan remain pending payment and inactive. Without SMTP or if sending
+fails, the signup returns an error and creates no account, organization, or community.
+During the trial the community allows up to 25 total accounts and cannot export its data.
+On day 30 access stops exactly at `fin_en`, with no grace period, and the daily sweep
+deletes the signup's operational data, accounts, requests, and support reports with local
+attachments if there is no approved payment or manual activation before the purge; only an
+eligibility record with HMAC hashes remains. Paid, grace, exempt, or legacy communities are
+untouched, and the 6-month retention for expired or canceled paid subscriptions remains a
+separate path. During the trial the administrator can pay with Mercado Pago or request
+manual payment; if approved or activated before the purge, the paid month starts when the
+trial ends if days remain (`max(hoy, fin_en)`). A rejected payment does not open grace
+during the trial, and a pending manual request does not stop the purge. Notices appear in
+the app (`/suscripcion`, `/admin`, and public status) and by SMTP email: signup confirmation,
+a reminder at the warning days (5 by default), and the last day; each milestone is sent
+once. The same canonical email cannot start a second trial but can make a paid signup.
+External backups and attachments already published in GitHub issues are not deleted
+automatically; the scope of that exception is still pending the maintainer's decision.
 
 - `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
   is the sales page. `/suscripcion` is where administrators manage the subscription, and
@@ -359,7 +362,8 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_HABILITADA` | `1` enables the 30-day free trial for the first community of a new public signup; also editable in `/plataforma → Suscripciones` | `0` |
 | `VIE_PRUEBA_DIAS` | Initial trial length in days | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Initial total account quota for a community on trial | `25` |
-| `VIE_PRUEBA_DIAS_AVISO` | Days before `fin_en` to show the expiry notice in the app | `5` |
+| `VIE_PRUEBA_DIAS_AVISO` | Days before `fin_en` to show the expiry notice in the app and send the first email reminder | `5` |
+| `VIE_PRUEBA_VERIFICACION_HORAS` | Validity in hours of the trial signup confirmation link | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Optional dedicated HMAC key for trial eligibility hashes; if missing, the PII HMAC key (`VIE_PII_KEY` or `VIE_SECRET`) is used; rotating it breaks reuse detection for existing trials | empty |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |

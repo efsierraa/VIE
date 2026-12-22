@@ -1047,6 +1047,11 @@ class PruebaSuscripcion(Base):
     verificada_en = Column(DateTime)
     convertida_en = Column(DateTime)
     purgada_en = Column(DateTime)
+    idioma = Column(
+        String(5), default="es", server_default=text("'es'"), nullable=False
+    )
+    recordatorio_5_enviado_en = Column(DateTime)
+    recordatorio_1_enviado_en = Column(DateTime)
     created_at = Column(
         DateTime, default=utcnow, server_default=func.now(), nullable=False
     )
@@ -1089,6 +1094,38 @@ class PruebaConjuntoExtra(Base):
 
     prueba = relationship("PruebaSuscripcion", back_populates="extras")
     conjunto = relationship("Conjunto")
+
+
+class SolicitudPrueba(Base):
+    """Alta pública en espera de verificar su correo (#308).
+
+    No crea Organization, Conjunto, User ni Suscripcion hasta consumir el
+    token; el correo, el token y los datos del alta se guardan cifrados y el
+    índice único de ``email_hash`` reserva el buzón canónico. La limpieza
+    diaria borra las solicitudes vencidas sin tocar la elegibilidad.
+    """
+
+    __tablename__ = "solicitudes_prueba"
+
+    id = Column(Integer, primary_key=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    token_cifrado = Column(pii.PiiText, nullable=False)
+    email_hash = Column(String(64), unique=True, nullable=False, index=True)
+    email = Column(pii.PiiText, nullable=False)
+    organizacion = Column(pii.PiiText, nullable=False)
+    conjunto = Column(pii.PiiText, nullable=False)
+    codigo = Column(String(40), unique=True, nullable=False, index=True)
+    pais = Column(String(2), nullable=False, default=PAIS_DEFECTO)
+    extras = Column(pii.PiiText, nullable=False, default="[]")
+    nombres = Column(pii.PiiText, nullable=False, default="")
+    apellidos = Column(pii.PiiText, nullable=False, default="")
+    username = Column(pii.PiiText, nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    idioma = Column(String(5), nullable=False, default="es")
+    creada_en = Column(
+        DateTime, default=utcnow, server_default=func.now(), nullable=False
+    )
+    expira_en = Column(DateTime, nullable=False, index=True)
 
 
 class PruebaElegibilidad(Base):

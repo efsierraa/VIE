@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import os
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta
 
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -54,6 +56,7 @@ from app.models import (
     PruebaElegibilidad,
     PruebaSuscripcion,
     SolicitudPagoManual,
+    SolicitudPrueba,
     Suscripcion,
     User,
     Visit,
@@ -206,6 +209,297 @@ def reservar_elegibilidad(
     except IntegrityError as exc:
         raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada") from exc
     return fila
+
+
+def horas_verificacion_prueba() -> int:
+    """Horas de vigencia del enlace de verificación (1..168, 24 por defecto)."""
+    try:
+        valor = int((os.environ.get("VIE_PRUEBA_VERIFICACION_HORAS") or "24").strip())
+    except (TypeError, ValueError):
+        return 24
+    return valor if 1 <= valor <= 168 else 24
+
+
+def hash_token_solicitud(token: str) -> str:
+    digest = pii.hmac_campo("token", f"prueba_verificacion:{token}")
+    if not digest:
+        raise ValueError("No se pudo calcular el hash del token de verificación")
+    return digest
+
+
+def _token_de_solicitud(solicitud: SolicitudPrueba) -> str:
+    try:
+        token = solicitud.token_cifrado or ""
+    except Exception:
+        token = ""
+    if isinstance(token, str) and len(token) >= 20:
+        return token
+    token = secrets.token_urlsafe(32)
+    solicitud.token_hash = hash_token_solicitud(token)
+    solicitud.token_cifrado = token
+    return token
+
+
+def preparar_solicitud_prueba(
+    db: Session,
+    *,
+    validado: dict,
+    idioma: str = "es",
+    ahora: datetime | None = None,
+) -> tuple[SolicitudPrueba, str]:
+    """Crea o reutiliza el alta pendiente de verificar sin crear el tenant."""
+    from app.suscripciones import SuscripcionInvalida
+
+    momento = ahora or utcnow()
+    cfg = validado["cfg"]
+    try:
+        canonico = canonicalizar_email_elegibilidad(validado["email"])
+    except ContactoInvalido as exc:
+        raise SuscripcionInvalida("error.email_invalido") from exc
+    email_hash = hash_email_elegibilidad(canonico)
+    db.query(SolicitudPrueba).filter(
+        SolicitudPrueba.expira_en <= momento
+    ).delete(synchronize_session=False)
+    if (
+        db.query(PruebaElegibilidad.id)
+        .filter(PruebaElegibilidad.email_hash == email_hash)
+        .first()
+        is not None
+    ):
+        raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada")
+    existente = (
+        db.query(SolicitudPrueba)
+        .filter(SolicitudPrueba.email_hash == email_hash)
+        .first()
+    )
+    if existente is not None:
+        return existente, _token_de_solicitud(existente)
+    codigo = validado["conjuntos"][0][1]
+    if (
+        db.query(SolicitudPrueba.id)
+        .filter(SolicitudPrueba.codigo == codigo)
+        .first()
+        is not None
+    ):
+        raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+    token = secrets.token_urlsafe(32)
+    solicitud = SolicitudPrueba(
+        token_hash=hash_token_solicitud(token),
+        token_cifrado=token,
+        email_hash=email_hash,
+        email=validado["email"],
+        organizacion=validado["organizacion"],
+        conjunto=validado["conjuntos"][0][0],
+        codigo=codigo,
+        pais=validado["pais"],
+        extras=json.dumps(
+            [
+                {"conjunto": nombre, "codigo": codigo}
+                for nombre, codigo in validado["conjuntos"][1:]
+            ],
+            ensure_ascii=False,
+        ),
+        nombres=validado["nombres"],
+        apellidos=validado["apellidos"],
+        username=validado["username"],
+        password_hash=validado["password_hash"],
+        idioma=validado.get("idioma") or idioma or "es",
+        creada_en=momento,
+        expira_en=momento + timedelta(hours=horas_verificacion_prueba()),
+    )
+    try:
+        with db.begin_nested():
+            db.add(solicitud)
+            db.flush()
+    except IntegrityError as exc:
+        raise SuscripcionInvalida("suscripcion.error.prueba_pendiente") from exc
+    return solicitud, token
+
+
+def limpiar_solicitudes_prueba_vencidas(
+    db: Session, ahora: datetime | None = None
+) -> int:
+    """Borra altas no verificadas vencidas; no consumen elegibilidad."""
+    momento = ahora or utcnow()
+    total = (
+        db.query(SolicitudPrueba)
+        .filter(SolicitudPrueba.expira_en <= momento)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return int(total or 0)
+
+
+def enviar_recordatorios_prueba(
+    db: Session,
+    ahora: datetime | None = None,
+    adaptadores=None,
+) -> dict[str, int]:
+    """Envía avisos por correo a pruebas activas por vencer (una vez por hito)."""
+    from app import prueba_correo, suscripciones
+
+    momento = ahora or utcnow()
+    resumen = {"recordatorio_5": 0, "recordatorio_1": 0, "errores": 0}
+    cfg = suscripciones.config_lectura(db)
+    aviso_dias = max(1, int(cfg.prueba_dias_aviso))
+    pruebas = (
+        db.query(PruebaSuscripcion)
+        .join(Suscripcion, Suscripcion.id == PruebaSuscripcion.suscripcion_id)
+        .filter(
+            PruebaSuscripcion.inicio_en <= momento,
+            PruebaSuscripcion.fin_en > momento,
+            PruebaSuscripcion.convertida_en.is_(None),
+            PruebaSuscripcion.purgada_en.is_(None),
+            Suscripcion.estado == "pendiente",
+        )
+        .all()
+    )
+    for prueba in pruebas:
+        suscripcion = db.get(Suscripcion, prueba.suscripcion_id)
+        if suscripcion is None:
+            continue
+        admin = db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None
+        correo = suscripcion.payer_email or (admin.email if admin is not None else None)
+        if not correo:
+            continue
+        restante = prueba.fin_en - momento
+        dias = max(
+            0,
+            restante.days + (1 if restante.seconds or restante.microseconds else 0),
+        )
+        final = dias <= 1 and prueba.recordatorio_1_enviado_en is None
+        aviso = (
+            not final
+            and dias <= aviso_dias
+            and prueba.recordatorio_5_enviado_en is None
+        )
+        if not final and not aviso:
+            continue
+        conjunto = suscripcion.conjunto
+        nombre = conjunto.name if conjunto is not None else ""
+        try:
+            prueba_correo.enviar_recordatorio(
+                db,
+                destinatario=correo,
+                conjunto=nombre,
+                dias=dias,
+                fecha=prueba.fin_en.date().isoformat(),
+                idioma=prueba.idioma or "es",
+                email_soporte=cfg.email_soporte,
+                final=final,
+                adaptadores=adaptadores,
+            )
+        except Exception as exc:
+            log.warning(
+                "prueba_recordatorio_error prueba_id=%s tipo=%s",
+                prueba.id,
+                type(exc).__name__,
+            )
+            resumen["errores"] += 1
+            continue
+        if final:
+            prueba.recordatorio_1_enviado_en = momento
+            resumen["recordatorio_1"] += 1
+        else:
+            prueba.recordatorio_5_enviado_en = momento
+            resumen["recordatorio_5"] += 1
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            resumen["errores"] += 1
+    return resumen
+
+
+def confirmar_solicitud_prueba(
+    db: Session,
+    token: str,
+    ahora: datetime | None = None,
+) -> dict:
+    """Consume el token y crea el tenant solo si el enlace sigue vigente."""
+    from app import suscripciones
+    from app.suscripciones import SuscripcionInvalida
+
+    momento = ahora or utcnow()
+    if not isinstance(token, str) or not token or len(token) > 200:
+        return {"estado": "invalida"}
+    try:
+        token_hash = hash_token_solicitud(token)
+    except ValueError:
+        return {"estado": "invalida"}
+    solicitud = (
+        db.query(SolicitudPrueba)
+        .filter(SolicitudPrueba.token_hash == token_hash)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if solicitud is None:
+        return {"estado": "invalida"}
+    if solicitud.expira_en <= momento:
+        db.delete(solicitud)
+        db.commit()
+        return {"estado": "expirada"}
+    cfg = suscripciones.config_lectura(db)
+    if not cfg.prueba_habilitada:
+        return {"estado": "deshabilitada", "dias": int(cfg.prueba_dias)}
+    try:
+        extras = json.loads(solicitud.extras or "[]")
+    except (TypeError, ValueError):
+        extras = []
+    extra_pares = []
+    if isinstance(extras, list):
+        for extra in extras:
+            if not isinstance(extra, dict):
+                continue
+            nombre = str(extra.get("conjunto") or "").strip()
+            codigo = str(extra.get("codigo") or "").strip()
+            if nombre and codigo:
+                extra_pares.append((nombre, codigo))
+    resultado = {
+        "estado": "confirmada",
+        "organizacion": solicitud.organizacion,
+        "conjunto": solicitud.conjunto,
+        "codigo": solicitud.codigo,
+        "username": solicitud.username,
+        "email": solicitud.email,
+        "dias": int(cfg.prueba_dias),
+    }
+    try:
+        creadas = suscripciones.crear_suscripciones_pendientes(
+            db,
+            organizacion=solicitud.organizacion,
+            conjuntos=[(solicitud.conjunto, solicitud.codigo)] + extra_pares,
+            pais=solicitud.pais,
+            nombres=solicitud.nombres,
+            apellidos=solicitud.apellidos,
+            username=solicitud.username,
+            email=solicitud.email,
+            password=None,
+            password_hash_previo=solicitud.password_hash,
+            idioma=solicitud.idioma,
+            commit=False,
+            permitir_prueba=True,
+        )
+    except SuscripcionInvalida as exc:
+        db.rollback()
+        return {"estado": "conflicto", "clave": exc.clave}
+    except Exception:
+        db.rollback()
+        raise
+    prueba = creadas[0].prueba
+    if prueba is not None:
+        prueba.inicio_en = momento
+        prueba.fin_en = momento + timedelta(days=int(cfg.prueba_dias))
+        prueba.verificada_en = momento
+        prueba.idioma = solicitud.idioma
+    db.delete(solicitud)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return resultado
 
 
 def _pruebas_candidatas(

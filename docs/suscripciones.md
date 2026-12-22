@@ -60,7 +60,9 @@ opcional (sin ella se usa la clave HMAC de PII).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> prueba: Alta pública con prueba habilitada y correo elegible
+  [*] --> solicitud: Alta pública con prueba habilitada, correo elegible y SMTP disponible
+  solicitud --> prueba: Confirma el enlace antes de expirar
+  solicitud --> [*]: Vence el enlace o falla el envío
   [*] --> pendiente: Alta pagada o correo que ya usó prueba
   pendiente --> activa: Pago aprobado o activación manual
   prueba --> activa: Pago aprobado o activación manual antes de la purga
@@ -72,17 +74,24 @@ stateDiagram-v2
 ### Alta y cupo
 
 - La prueba aplica al **primer Conjunto** de un alta pública nueva. Con el
-  interruptor activo, la Organización, el primer Conjunto y su cuenta de
-  administración nacen activos; los Conjuntos adicionales del plan Organización
-  quedan pendientes de pago e inactivos.
+  interruptor activo y el correo elegible, el alta crea primero una solicitud
+  pendiente durante `VIE_PRUEBA_VERIFICACION_HORAS` (24 por defecto) y envía por
+  SMTP un enlace de confirmación. Al confirmarlo nacen la Organización, el
+  primer Conjunto activo y su cuenta de administración; los Conjuntos
+  adicionales del plan Organización quedan pendientes de pago e inactivos.
+  Mientras no se confirme no existe Organización, Conjunto, cuenta ni consumo de
+  elegibilidad.
 - Un correo canónico solo puede iniciar una prueba. La canonicalización pasa a
   minúsculas, elimina la etiqueta `+` y, en Gmail/Googlemail, ignora los puntos
   y convierte `googlemail.com` en `gmail.com`. Si ese correo ya tiene una prueba
   registrada, el alta no inicia otra prueba y sigue disponible como alta pagada.
+  Si existe una solicitud pendiente para el mismo correo, se regenera el enlace
+  y se envía de nuevo sin crear otra solicitud ni consumir el cupo de intentos
+  por IP.
 - `suscripciones_prueba` guarda una fila por Conjunto en prueba con `fin_en`
-  (fin exacto del acceso gratuito) y `verificada_en` nullable, reservada para
-  una verificación de correo futura. La `Suscripcion` del Conjunto sigue en
-  `pendiente` hasta que haya un pago aprobado o una activación manual.
+  (fin exacto del acceso gratuito) y `verificada_en`, la hora en que se confirmó
+  el correo. La `Suscripcion` del Conjunto sigue en `pendiente` hasta que haya
+  un pago aprobado o una activación manual.
 - `prueba_conjuntos_extra` enlaza cada Conjunto adicional creado en el mismo
   alta con su prueba principal. La purga usa este vínculo explícito y no borra
   Conjuntos pendientes añadidos después a la misma Organización.
@@ -92,8 +101,28 @@ stateDiagram-v2
   la purga para impedir una segunda prueba.
 - Durante la prueba el Conjunto admite **25 cuentas totales** (activas e
   inactivas) y **no permite exportaciones de datos del Conjunto**.
-- En esta entrega no hay verificación de correo. `verificada_en` queda nullable
-  para añadirla cuando exista salida de correo operativa.
+- `solicitudes_prueba` guarda el alta pendiente con el correo y el hash del
+  token cifrados, el hash de elegibilidad, los datos de la cuenta y los
+  Conjuntos, el token cifrado y `expira_en`. Al confirmar se borra la solicitud;
+  el barrido diario elimina las vencidas.
+
+### Verificación de correo y avisos
+
+- La verificación usa el SMTP configurado en `/plataforma → Integraciones` o
+  importado una vez desde `VIE_SMTP_*`. Si SMTP no está configurado o falla el
+  envío, el alta responde con un error visible y no deja solicitud, cuenta ni
+  Organización. El alta pagada no cambia: sigue creando la cuenta pendiente de
+  pago sin verificación previa.
+- El enlace de confirmación es de un solo uso, vence a las
+  `VIE_PRUEBA_VERIFICACION_HORAS` (24 por defecto) y apunta a la URL pública
+  HTTPS configurada. Si el enlace vence, la solicitud se borra, no se crea la
+  cuenta y el alta puede repetirse; la elegibilidad no se consume hasta
+  confirmar.
+- El barrido diario envía dos recordatorios por SMTP a las pruebas activas:
+  cuando faltan `prueba_dias_aviso` días (5 por defecto) y el último día. Cada
+  hito se registra en `suscripciones_prueba` y se envía una sola vez; si SMTP
+  falla, se reintenta en el siguiente barrido. Las pruebas ya convertidas o
+  purgadas no reciben avisos.
 
 ### Estados efectivos
 
@@ -142,18 +171,20 @@ stateDiagram-v2
   se borran automáticamente. El alcance legal de esas copias y de los adjuntos
   publicados está pendiente de decisión del mantenedor; no se documenta como
   aprobado.
-- **Avisos:** en esta entrega no hay correos automáticos de aviso de prueba. La
-  única salida de correo es SMTP y Railway bloquea SMTP en Free, Trial y Hobby;
-  el plan de la instancia oficial no se verifica desde el repo. Los avisos son
-  solo en la app (`/suscripcion`, panel `/admin`, estado público y login con
-  ayuda de soporte), con una bandera y una tarjeta de días restantes.
+- **Avisos:** además de la verificación de correo y los dos recordatorios por
+  SMTP, la app muestra el aviso y la tarjeta de días restantes en
+  `/suscripcion`, el panel `/admin`, el estado público y el login con ayuda de
+  soporte. La única salida de correo es SMTP y Railway bloquea SMTP en Free,
+  Trial y Hobby; el plan de la instancia oficial no se verifica desde el repo.
 
 ## Rutas
 
 | Ruta | Uso |
 |---|---|
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
-| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible activa el primer conjunto en prueba. |
+| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible crea una solicitud pendiente y envía el enlace de verificación. |
+| `/suscribirse/verificar/<token>` | Enlace de un solo uso que confirma el correo, crea la Organización, el primer Conjunto y la administración en prueba, y muestra el código y el usuario para iniciar sesión. |
+| `/suscribirse/verificar-correo` | Aviso tras el alta con la hora de vencimiento del enlace y los pasos siguientes. |
 | `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización. |
 | `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
 | `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia y referencia manual. El token no es una credencial de acceso. |
@@ -167,11 +198,12 @@ stateDiagram-v2
 1. La persona completa `/suscribirse` con organización, conjunto, código, país,
    nombres, apellidos, usuario, correo y clave.
 2. Con la prueba gratuita activa y un correo canónico que no haya usado prueba,
-   la Organización, el primer Conjunto y su administración nacen activos en el
-   mismo alta. Se crea una fila en `suscripciones_prueba` con `fin_en`, la
-   `Suscripcion` queda `pendiente` y `prueba_elegibilidad` registra los hashes
-   HMAC. Los Conjuntos adicionales del plan Organización quedan pendientes de
-   pago e inactivos.
+   el alta guarda una `solicitud_prueba` cifrada y envía por SMTP el enlace de
+   confirmación. Al abrirlo antes de que venza, nacen la Organización, el primer
+   Conjunto y su administración activos. Se crea una fila en
+   `suscripciones_prueba` con `fin_en` y `verificada_en`, la `Suscripcion` queda
+   `pendiente` y `prueba_elegibilidad` registra los hashes HMAC. Los Conjuntos
+   adicionales del plan Organización quedan pendientes de pago e inactivos.
 3. Sin prueba (interruptor apagado o correo que ya usó una), se crean la
    organización, todos los conjuntos, el admin y la suscripción **pendientes**;
    el conjunto y el admin nacen inactivos. En `/suscribirse` el plan Organización
@@ -215,7 +247,8 @@ stateDiagram-v2
 | `VIE_PRUEBA_HABILITADA` | `1` enciende la prueba gratuita de 30 días al crear la configuración; después se edita con el interruptor de `/plataforma → Suscripciones`. | `0` |
 | `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días. | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales por Conjunto en prueba. | `25` |
-| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app. | `5` |
+| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app y enviar el primer recordatorio por correo. | `5` |
+| `VIE_PRUEBA_VERIFICACION_HORAS` | Horas de vigencia del enlace de confirmación del alta en prueba. | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Clave HMAC opcional dedicada a los hashes de elegibilidad de la prueba. Con la variable, el backend deriva de ella la clave HMAC-SHA-256 con separación de dominio; si no se define, usa la clave HMAC de PII (`VIE_PII_KEY` o la derivada de `VIE_SECRET`). Cambiar o rotar esta clave (o la de PII cuando no hay clave dedicada) impide detectar el reuso de las pruebas ya registradas, porque no se guarda el correo en claro. | vacío |
 
 La app elige el par `_TEST` o `_PROD` según `en_produccion(env)`
@@ -389,18 +422,21 @@ solicitud manual pendiente no impide la purga de una prueba vencida.
 
 Casos mínimos que deben cubrir las pruebas del cambio (en
 `tests/test_suscripciones.py`, `tests/test_retencion_suscripciones.py` o en los
-archivos nuevos del PR) y la QA visual:
+archivos nuevos del PR) y la QA visual. La verificación y los recordatorios por
+correo se cubren en `tests/test_prueba_gratuita.py` y en la prueba local con un
+SMTP de captura:
 
 | Área | Caso |
 |---|---|
-| Alta con prueba | Interruptor apagado no activa prueba; encendido activa solo el primer Conjunto y su admin; adicionales quedan pendientes e inactivos. |
+| Alta con prueba | Interruptor apagado no activa prueba; con SMTP disponible, el alta crea una solicitud sin Organización ni Conjunto y el enlace confirmado activa solo el primer Conjunto y su admin; adicionales quedan pendientes e inactivos. Sin SMTP o con fallo de envío no deja solicitud ni tenant. |
+| Verificación y recordatorios | Enlace de un solo uso, vencimiento, reenvío de solicitud pendiente, limpieza de vencidas, recordatorio a los días de aviso y el último día, y envío una sola vez por hito. |
 | Elegibilidad | Canonicalización de mayúsculas, `+etiqueta` y puntos de Gmail; un segundo alta con el mismo correo canónico no inicia prueba; el alta pagada sigue disponible. |
 | Cupo y exportación | El Conjunto en prueba admite hasta 25 cuentas totales y rechaza exportaciones de datos. |
 | Conversión | Pago aprobado o activación manual antes de la purga convierte y el mes pagado empieza en `max(hoy, fin_en)`; pago rechazado no abre gracia; solicitud pendiente no frena la purga. |
 | Vencimiento y purga | Corte exacto en `fin_en`; barrido `purgar_pruebas_vencidas` idempotente, cancela todos los preapprovals pendientes del alta (incluidos los extras) y pospone si alguno falla; borra datos, cuentas, Organización/Conjuntos, solicitudes, Feedback y adjuntos en `VIE_FEEDBACK_DIR`; conserva solo hashes de elegibilidad. |
 | No regresión | No toca Conjuntos pagados, en gracia, exentos o legados; la retención de 6 meses y la gracia de suscripciones pagadas siguen igual. |
 | Persistencia | Migración aditiva en SQLite y PostgreSQL; reinicio y ejecución repetida del barrido no duplican ni borran de más. |
-| Interfaces | i18n en español, inglés, portugués y francés; avisos en `/suscripcion`, `/admin` y estado público; advertencias en `/condiciones`; sin correos automáticos. |
+| Interfaces | i18n en español, inglés, portugués y francés; verificación de correo, recordatorios por SMTP, avisos en `/suscripcion`, `/admin` y estado público; advertencias en `/condiciones`. |
 
 La QA visual, las 36 capturas de escritorio y móvil y sus medidas se registran
 en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md).

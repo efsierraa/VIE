@@ -1,14 +1,14 @@
 # QA — Prueba gratuita de 30 días (#308)
 
-Capturas, mediciones y auditoría UX/UI de la prueba gratuita de 30 días sobre una base SQLite aislada. La revisión se hizo en la rama `efsierraa/ux-verificacion`, partiendo de `efsierraa/prueba-gratuita-308` en `08e644e8`, y los cambios de interfaz quedaron en el commit `7380698552a10ac7cd37a43185fa39a374d584a6` (2026-12-22). No se usaron datos personales reales, secretos ni producción.
+Capturas, mediciones y auditoría UX/UI de la prueba gratuita de 30 días sobre una base SQLite aislada. La revisión se hizo en la rama `efsierraa/ux-verificacion`, partiendo de `efsierraa/prueba-gratuita-308` en `08e644e8`, y los cambios de interfaz quedaron en el commit `7380698552a10ac7cd37a43185fa39a374d584a6` (2026-12-22). No se usaron datos personales reales, secretos ni producción. La verificación de correo y los recordatorios por SMTP se añadieron después sobre el mismo flujo; su prueba local con un SMTP de captura cubrió alta sin tenant, enlace de un solo uso, login, tarjeta de prueba y bloqueo de exportación.
 
 ## Objetivo
 
 Verificar en la interfaz real que la prueba gratuita se ofrece y se gestiona como describen [`docs/suscripciones.md`](../../suscripciones.md) y el issue #308:
 
-- alta pública con prueba inmediata para el primer Conjunto;
+- alta pública con verificación de correo antes de activar la prueba para el primer Conjunto;
 - cupo de 25 cuentas y exportaciones bloqueadas durante la prueba;
-- avisos solo en la app, sin promesa de correo ni verificación de correo;
+- avisos en la app, verificación de correo y recordatorios por SMTP;
 - corte en `fin_en` sin periodo de gracia;
 - conversión a pago antes de la purga y baja al día 30;
 - panel `/plataforma → Suscripciones` con interruptor y parámetros de prueba;

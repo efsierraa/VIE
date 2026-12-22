@@ -773,7 +773,7 @@ def _validar_password(password: str) -> str:
     return valor
 
 
-def crear_suscripciones_pendientes(
+def validar_alta_publica(
     db: Session,
     *,
     organizacion: str | None,
@@ -783,19 +783,11 @@ def crear_suscripciones_pendientes(
     apellidos: str,
     username: str,
     email: str,
-    password: str,
-    commit: bool = True,
-    permitir_prueba: bool = True,
-) -> list[Suscripcion]:
-    """Crea Organización (si falta), uno o varios Conjuntos, sus admins y suscripciones.
-
-    Si la prueba gratuita está habilitada y ``permitir_prueba`` es verdadero,
-    el primer Conjunto y su admin nacen activos con una ``PruebaSuscripcion``
-    y la elegibilidad se reserva antes de crear cualquier tenant. Los Conjuntos
-    adicionales del plan Organización nacen inactivos y pendientes. Sin prueba
-    (o con ``permitir_prueba=False`` para el alta pagada), la activación ocurre
-    únicamente al aprobarse el primer pago o por activación manual.
-    """
+    password: str | None = None,
+    password_hash_previo: str | None = None,
+    idioma: str = "es",
+) -> dict:
+    """Valida los datos del alta pública sin crear todavía ningún tenant."""
     from app.auth import hash_password  # import diferido: auth importa este módulo
 
     if not conjuntos:
@@ -831,7 +823,13 @@ def crear_suscripciones_pendientes(
         raise SuscripcionInvalida("error.email_invalido") from exc
     if not correo:
         raise SuscripcionInvalida("error.email_invalido")
-    clave = _validar_password(password)
+    if password_hash_previo is None:
+        if password is None:
+            raise SuscripcionInvalida("error.usuario.clave_corta")
+        clave = _validar_password(password)
+        password_hash = hash_password(clave)
+    else:
+        password_hash = password_hash_previo
     codigos_vistos: set[str] = set()
     nombres_vistos: set[str] = set()
     validados = [
@@ -846,6 +844,67 @@ def crear_suscripciones_pendientes(
         )
         for nombre, codigo in conjuntos
     ]
+    return {
+        "cfg": cfg,
+        "organizacion": nombre_org,
+        "conjuntos": validados,
+        "pais": pais_normalizado,
+        "nombres": nombre_admin,
+        "apellidos": apellido_admin,
+        "username": usuario,
+        "email": correo,
+        "password_hash": password_hash,
+        "idioma": i18n.normalizar_idioma(idioma),
+    }
+
+
+def crear_suscripciones_pendientes(
+    db: Session,
+    *,
+    organizacion: str | None,
+    conjuntos: list[tuple[str, str]],
+    pais: str,
+    nombres: str,
+    apellidos: str,
+    username: str,
+    email: str,
+    password: str | None = None,
+    password_hash_previo: str | None = None,
+    idioma: str = "es",
+    commit: bool = True,
+    permitir_prueba: bool = True,
+) -> list[Suscripcion]:
+    """Crea Organización (si falta), uno o varios Conjuntos, sus admins y suscripciones.
+
+    Si la prueba gratuita está habilitada y ``permitir_prueba`` es verdadero,
+    el primer Conjunto y su admin nacen activos con una ``PruebaSuscripcion``
+    y la elegibilidad se reserva antes de crear cualquier tenant. Los Conjuntos
+    adicionales del plan Organización nacen inactivos y pendientes. Sin prueba
+    (o con ``permitir_prueba=False`` para el alta pagada), la activación ocurre
+    únicamente al aprobarse el primer pago o por activación manual.
+    """
+    datos = validar_alta_publica(
+        db,
+        organizacion=organizacion,
+        conjuntos=conjuntos,
+        pais=pais,
+        nombres=nombres,
+        apellidos=apellidos,
+        username=username,
+        email=email,
+        password=password,
+        password_hash_previo=password_hash_previo,
+        idioma=idioma,
+    )
+    cfg = datos["cfg"]
+    nombre_org = datos["organizacion"]
+    pais_normalizado = datos["pais"]
+    nombre_admin = datos["nombres"]
+    apellido_admin = datos["apellidos"]
+    usuario = datos["username"]
+    correo = datos["email"]
+    validados = datos["conjuntos"]
+    password_hash = datos["password_hash"]
     usar_prueba = bool(permitir_prueba and cfg.prueba_habilitada)
     if usar_prueba:
         try:
@@ -858,7 +917,6 @@ def crear_suscripciones_pendientes(
             )
         except ContactoInvalido as exc:
             raise SuscripcionInvalida("error.email_invalido") from exc
-    password_hash = hash_password(clave)
     ahora_prueba = utcnow() if usar_prueba else None
     org = Organization(name=nombre_org)
     db.add(org)
@@ -903,6 +961,7 @@ def crear_suscripciones_pendientes(
                 inicio_en=ahora_prueba,
                 fin_en=ahora_prueba + timedelta(days=int(cfg.prueba_dias)),
                 limite_usuarios=int(cfg.prueba_limite_usuarios),
+                idioma=(datos["idioma"] if "idioma" in datos else "es"),
             )
             suscripcion.prueba = prueba_principal
         elif usar_prueba and prueba_principal is not None:

@@ -2265,6 +2265,30 @@ def _ejecutar_retencion_suscripciones() -> None:
                 )
     with SessionLocal() as db:
         _purgar_pruebas_vencidas_seguro(db)
+        try:
+            pruebas_gratuitas.limpiar_solicitudes_prueba_vencidas(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_solicitudes_prueba_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            try:
+                db.rollback()
+            except Exception:
+                pass
+        try:
+            pruebas_gratuitas.enviar_recordatorios_prueba(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_recordatorios_prueba_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            try:
+                db.rollback()
+            except Exception:
+                pass
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:

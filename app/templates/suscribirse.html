@@ -157,9 +157,10 @@
       <div class="suscripcion-acciones">
         {% if mostrar_prueba %}
         <button type="submit" name="accion" value="prueba">{{ t('suscribirse.prueba_boton', dias=prueba_dias) }}</button>
-        {% endif %}
-        <button type="submit" name="accion" value="mercadopago"{% if not config.pagos_habilitados %} disabled{% endif %}{% if mostrar_prueba %} class="secundario"{% endif %}>{{ t('suscribirse.pagar_mp') }}</button>
+        {% else %}
+        <button type="submit" name="accion" value="mercadopago"{% if not config.pagos_habilitados %} disabled{% endif %}>{{ t('suscribirse.pagar_mp') }}</button>
         <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscribirse.pago_manual') }}</button>
+        {% endif %}
       </div>
       <p class="hint">{{ t('suscribirse.manual_ayuda') }} <a href="{{ enlace_manual|e }}">{{ t('suscribirse.manual_enlace', email=config.email_soporte)|e }}</a></p>
       <p class="hint"><strong>{{ t('suscribirse.oss_titulo') }}</strong> {{ t('suscribirse.oss_texto')|html_catalogo }} {{ t('suscribirse.oss_autohospedaje') }}</p>

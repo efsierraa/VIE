@@ -74,25 +74,29 @@ reste disponible. Les immeubles payés expirés conservent leurs données pendan
 immeubles existants sans abonnement enregistré restent exemptés.
 
 L’**essai gratuit de 30 jours** est désactivé par défaut (`VIE_PRUEBA_HABILITADA=0`) et
-s’active dans `/plataforma → Suscripciones`. Avec l’essai actif, le premier immeuble d’une
-nouvelle inscription publique dont le courriel canonique n’a pas déjà utilisé un essai est
-activé avec son administration dès la création du compte ; les immeubles supplémentaires du
-forfait Organisation restent en attente de paiement et inactifs. Pendant l’essai, l’immeuble
-admet jusqu’à 25 comptes au total et ne permet pas d’exporter ses données. Au 30e jour,
-l’accès est coupé exactement à `fin_en`, sans période de grâce, et le balayage quotidien
-supprime les données opérationnelles, les comptes, les demandes et les signalements
-d’assistance avec leurs pièces jointes locales de l’inscription s’il n’y a pas de paiement
-approuvé ni d’activation manuelle avant la purge ; il ne reste qu’un registre d’éligibilité
-avec des hachages HMAC. Les immeubles payés, en grâce, exemptés ou hérités ne sont pas
-touchés, et la conservation de 6 mois des abonnements payés expirés ou annulés reste un
-parcours séparé. Pendant l’essai, l’administration peut payer avec Mercado Pago ou demander
-un paiement manuel ; s’il est approuvé ou activé avant la purge, le mois payé commence à la
-fin de l’essai s’il reste des jours (`max(hoy, fin_en)`). Un paiement refusé n’ouvre pas de
-période de grâce pendant l’essai et une demande manuelle en attente n’arrête pas la purge.
-Les avis sont uniquement dans l’application (`/suscripcion`, `/admin` et l’état public) : il
-n’y a ni courriels automatiques d’essai ni vérification de courriel dans cette livraison. Un
-même courriel canonique ne peut pas commencer deux essais, mais peut faire une inscription
-payante. Les sauvegardes externes et les pièces jointes déjà publiées dans des issues
+s’active dans `/plataforma → Suscripciones`. Avec l’essai actif et SMTP configuré, la
+nouvelle inscription publique dont le courriel canonique est éligible enregistre une
+demande chiffrée pendant 24 heures (`VIE_PRUEBA_VERIFICACION_HORAS`) et envoie un lien de
+confirmation ; une fois le lien confirmé, le premier immeuble et son administration sont
+activés et les immeubles supplémentaires du forfait Organisation restent en attente de
+paiement et inactifs. Sans SMTP ou si l’envoi échoue, l’inscription renvoie une erreur et
+ne crée ni compte, ni organisation, ni immeuble. Pendant l’essai, l’immeuble admet jusqu’à
+25 comptes au total et ne permet pas d’exporter ses données. Au 30e jour, l’accès est coupé
+exactement à `fin_en`, sans période de grâce, et le balayage quotidien supprime les données
+opérationnelles, les comptes, les demandes et les signalements d’assistance avec leurs
+pièces jointes locales de l’inscription s’il n’y a pas de paiement approuvé ni d’activation
+manuelle avant la purge ; il ne reste qu’un registre d’éligibilité avec des hachages HMAC.
+Les immeubles payés, en grâce, exemptés ou hérités ne sont pas touchés, et la conservation
+de 6 mois des abonnements payés expirés ou annulés reste un parcours séparé. Pendant
+l’essai, l’administration peut payer avec Mercado Pago ou demander un paiement manuel ;
+s’il est approuvé ou activé avant la purge, le mois payé commence à la fin de l’essai s’il
+reste des jours (`max(hoy, fin_en)`). Un paiement refusé n’ouvre pas de période de grâce
+pendant l’essai et une demande manuelle en attente n’arrête pas la purge. Les avis
+apparaissent dans l’application (`/suscripcion`, `/admin` et l’état public) et par courriel
+SMTP : confirmation de l’inscription, rappel aux jours d’avertissement (5 par défaut) et le
+dernier jour ; chaque jalon est envoyé une seule fois. Un même courriel canonique ne peut
+pas commencer deux essais, mais peut faire une inscription payante. Les sauvegardes
+externes et les pièces jointes déjà publiées dans des issues
 GitHub ne sont pas supprimées automatiquement ; la portée de cette exception reste en
 attente de la décision du mainteneur.
 
@@ -701,7 +705,8 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_HABILITADA` | `1` active l’essai gratuit de 30 jours pour le premier immeuble d’une nouvelle inscription publique ; également modifiable dans `/plataforma → Suscripciones` | `0` |
 | `VIE_PRUEBA_DIAS` | Durée initiale de l’essai gratuit en jours | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Quota initial de comptes au total pour un immeuble en essai | `25` |
-| `VIE_PRUEBA_DIAS_AVISO` | Jours avant `fin_en` pour afficher l’avis d’expiration dans l’application | `5` |
+| `VIE_PRUEBA_DIAS_AVISO` | Jours avant `fin_en` pour afficher l’avis d’expiration dans l’application et envoyer le premier rappel par courriel | `5` |
+| `VIE_PRUEBA_VERIFICACION_HORAS` | Heures de validité du lien de confirmation de l’inscription à l’essai | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Clé HMAC facultative dédiée aux hachages d’éligibilité de l’essai ; si elle manque, la clé HMAC de PII (`VIE_PII_KEY` ou `VIE_SECRET`) est utilisée ; la faire tourner empêche de détecter la réutilisation d’essais déjà effectués | vide |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |

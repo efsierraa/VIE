@@ -73,22 +73,25 @@ vencidos preservam os dados por 6 meses; condomínios existentes sem assinatura 
 ficam isentos.
 
 O **teste gratuito de 30 dias** vem desligado por padrão (`VIE_PRUEBA_HABILITADA=0`) e é
-ativado em `/plataforma → Suscripciones`. Com o teste ativo, o primeiro condomínio de um
-cadastro público novo cujo e-mail canônico não tenha usado um teste é ativado junto com sua
-administração ao criar a conta; os condomínios adicionais do plano Organização ficam
-pendentes de pagamento e inativos. Durante o teste o condomínio admite até 25 contas totais
-e não permite exportar seus dados. Ao chegar o dia 30 o acesso é cortado exatamente em
-`fin_en`, sem carência, e a varredura diária apaga os dados operacionais, contas,
-solicitações e relatórios de suporte com anexos locais do cadastro se não houver pagamento
-aprovado nem ativação manual antes da limpeza; fica só um registro de elegibilidade com
-hashes HMAC. Condomínios pagos, em carência, isentos ou legados não são tocados, e a
-retenção de 6 meses de assinaturas pagas vencidas ou canceladas continua sendo um caminho
-separado. Durante o teste é possível pagar com Mercado Pago ou pedir pagamento manual; se
-aprovado ou ativado antes da limpeza, o mês pago começa ao terminar o teste quando ainda
-restam dias (`max(hoy, fin_en)`). Pagamento recusado não abre carência durante o teste e
-solicitação manual pendente não impede a baixa. Os avisos ficam só no app (`/suscripcion`,
-`/admin` e estado público): não há e-mails automáticos de teste nem verificação de e-mail
-nesta entrega. O mesmo e-mail canônico não pode iniciar dois testes, mas pode fazer um
+ativado em `/plataforma → Suscripciones`. Com o teste ativo e SMTP configurado, o cadastro
+público novo com e-mail canônico elegível guarda uma solicitação cifrada por 24 horas
+(`VIE_PRUEBA_VERIFICACION_HORAS`) e envia um link de confirmação; ao confirmá-lo, o primeiro
+condomínio e sua administração são ativados e os condomínios adicionais do plano
+Organização ficam pendentes de pagamento e inativos. Sem SMTP ou se o envio falhar, o
+cadastro responde com erro e não cria conta, organização nem condomínio. Durante o teste o
+condomínio admite até 25 contas totais e não permite exportar seus dados. Ao chegar o dia
+30 o acesso é cortado exatamente em `fin_en`, sem carência, e a varredura diária apaga os
+dados operacionais, contas, solicitações e relatórios de suporte com anexos locais do
+cadastro se não houver pagamento aprovado nem ativação manual antes da limpeza; fica só um
+registro de elegibilidade com hashes HMAC. Condomínios pagos, em carência, isentos ou
+legados não são tocados, e a retenção de 6 meses de assinaturas pagas vencidas ou canceladas
+continua sendo um caminho separado. Durante o teste é possível pagar com Mercado Pago ou
+pedir pagamento manual; se aprovado ou ativado antes da limpeza, o mês pago começa ao
+terminar o teste quando ainda restam dias (`max(hoy, fin_en)`). Pagamento recusado não abre
+carência durante o teste e solicitação manual pendente não impede a baixa. Os avisos
+aparecem no app (`/suscripcion`, `/admin` e estado público) e por e-mail SMTP: confirmação
+do cadastro, recordatório aos dias de aviso (5 por padrão) e no último dia; cada marco é
+enviado uma vez. O mesmo e-mail canônico não pode iniciar dois testes, mas pode fazer um
 cadastro pago. Backups externos e anexos já publicados em issues do GitHub não são apagados
 automaticamente; o alcance dessa exceção segue pendente de decisão do mantenedor.
 
@@ -734,7 +737,8 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_HABILITADA` | `1` ativa o teste gratuito de 30 dias para o primeiro condomínio de um cadastro público novo; também é editado em `/plataforma → Suscripciones` | `0` |
 | `VIE_PRUEBA_DIAS` | Duração inicial do teste gratuito em dias | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de contas totais de um condomínio em teste | `25` |
-| `VIE_PRUEBA_DIAS_AVISO` | Dias antes de `fin_en` para mostrar o aviso de vencimento no app | `5` |
+| `VIE_PRUEBA_DIAS_AVISO` | Dias antes de `fin_en` para mostrar o aviso de vencimento no app e enviar o primeiro recordatório por e-mail | `5` |
+| `VIE_PRUEBA_VERIFICACION_HORAS` | Horas de validade do link de confirmação do cadastro no teste | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Chave HMAC opcional dedicada aos hashes de elegibilidade do teste; se faltar, usa-se a chave HMAC de PII (`VIE_PII_KEY` ou `VIE_SECRET`); girá-la impede detectar a reutilização de testes já usados | vazio |
 | `VIE_SOPORTE_EMAIL` | E-mail visível de suporte no fallback manual e nos termos | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Assinaturas para testes; usado fora de produção | vazio |

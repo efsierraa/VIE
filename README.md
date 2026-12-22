@@ -73,23 +73,26 @@ vencidos conservan sus datos por 6 meses; los existentes sin suscripción regist
 exentos.
 
 La **prueba gratuita de 30 días** está apagada por defecto (`VIE_PRUEBA_HABILITADA=0`) y se
-activa en `/plataforma → Suscripciones`. Con la prueba activa, el primer conjunto de un alta
-pública nueva cuyo correo canónico no haya usado una prueba se activa junto con su
-administración al crear la cuenta; los conjuntos adicionales del plan Organización quedan
-pendientes de pago e inactivos. Durante la prueba el conjunto admite hasta 25 cuentas
-totales y no permite exportar sus datos. Al llegar el día 30 el acceso se corta exactamente
-en `fin_en`, sin gracia, y el barrido diario borra los datos operativos, cuentas, solicitudes
-y reportes de soporte con adjuntos locales del alta si no hay pago aprobado ni activación
-manual antes de la purga; solo queda un registro de elegibilidad con hashes HMAC. Los
-conjuntos pagados, en gracia, exentos o legados no se tocan, y la retención de 6 meses de
-suscripciones pagadas vencidas o canceladas sigue siendo un camino separado. Durante la
-prueba se puede pagar con Mercado Pago o pedir pago manual; si se aprueba o activa antes de
-la purga, el mes pagado empieza al terminar la prueba cuando aún quedan días
-(`max(hoy, fin_en)`). Un pago rechazado no abre gracia durante la prueba y una solicitud
-manual pendiente no detiene la baja. Los avisos son solo en la app (`/suscripcion`,
-`/admin` y estado público): no hay correos automáticos de prueba ni verificación de correo
-en esta entrega. Un mismo correo canónico no puede iniciar dos pruebas, pero puede hacer un
-alta pagada. Los respaldos externos y los adjuntos ya publicados en issues de GitHub no se
+activa en `/plataforma → Suscripciones`. Con la prueba activa y SMTP configurado, el alta
+pública nueva con correo canónico elegible guarda una solicitud cifrada durante 24 horas
+(`VIE_PRUEBA_VERIFICACION_HORAS`) y envía un enlace de confirmación; al confirmarlo se
+activan el primer conjunto y su administración y los conjuntos adicionales del plan
+Organización quedan pendientes de pago e inactivos. Sin SMTP o si falla el envío, el alta
+responde con error y no crea cuenta, Organización ni Conjunto. Durante la prueba el
+conjunto admite hasta 25 cuentas totales y no permite exportar sus datos. Al llegar el día
+30 el acceso se corta exactamente en `fin_en`, sin gracia, y el barrido diario borra los
+datos operativos, cuentas, solicitudes y reportes de soporte con adjuntos locales del alta
+si no hay pago aprobado ni activación manual antes de la purga; solo queda un registro de
+elegibilidad con hashes HMAC. Los conjuntos pagados, en gracia, exentos o legados no se
+tocan, y la retención de 6 meses de suscripciones pagadas vencidas o canceladas sigue siendo
+un camino separado. Durante la prueba se puede pagar con Mercado Pago o pedir pago manual;
+si se aprueba o activa antes de la purga, el mes pagado empieza al terminar la prueba cuando
+aún quedan días (`max(hoy, fin_en)`). Un pago rechazado no abre gracia durante la prueba y
+una solicitud manual pendiente no detiene la baja. Los avisos salen en la app
+(`/suscripcion`, `/admin` y estado público) y por correo SMTP: confirmación del alta,
+recordatorio a los días de aviso (5 por defecto) y el último día; cada hito se envía una
+sola vez. Un mismo correo canónico no puede iniciar dos pruebas, pero puede hacer un alta
+pagada. Los respaldos externos y los adjuntos ya publicados en issues de GitHub no se
 borran automáticamente; el alcance de esa excepción sigue pendiente de decisión del
 mantenedor.
 
@@ -736,7 +739,8 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_HABILITADA` | `1` activa la prueba gratuita de 30 días para el primer conjunto de un alta pública nueva; también se edita en `/plataforma → Suscripciones` | `0` |
 | `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días | `30` |
 | `VIE_PRUEBA_LIMITE_USUARIOS` | Cupo inicial de cuentas totales de un conjunto en prueba | `25` |
-| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app | `5` |
+| `VIE_PRUEBA_DIAS_AVISO` | Días antes de `fin_en` para mostrar el aviso de vencimiento en la app y enviar el primer recordatorio por correo | `5` |
+| `VIE_PRUEBA_VERIFICACION_HORAS` | Horas de vigencia del enlace de confirmación del alta en prueba | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Clave HMAC opcional dedicada a los hashes de elegibilidad de la prueba; si falta, se usa la clave HMAC de PII (`VIE_PII_KEY` o `VIE_SECRET`); rotarla impide detectar reuso de pruebas ya usadas | vacío |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción | vacío |

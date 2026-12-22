@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from conftest import login
-from app import i18n, limitador, main as main_mod, mercadopago, pruebas_gratuitas, suscripciones
+from app import i18n, limitador, main as main_mod, mercadopago, prueba_correo, pruebas_gratuitas, suscripciones
 from app.auth import hash_password
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
@@ -43,6 +43,7 @@ from app.models import (
     PruebaElegibilidad,
     PruebaSuscripcion,
     SolicitudPagoManual,
+    SolicitudPrueba,
     Suscripcion,
     SuscripcionConfig,
     User,
@@ -50,6 +51,8 @@ from app.models import (
 )
 from app.retencion_suscripciones import purgar_conjuntos_vencidos, suscripciones_candidatas
 from app.utils import utcnow
+
+_ENVIAR_VERIFICACION_REAL = prueba_correo.enviar_verificacion
 
 
 def _datos_alta(sufijo: str, *, email: str | None = None) -> dict[str, str]:
@@ -64,6 +67,23 @@ def _datos_alta(sufijo: str, *, email: str | None = None) -> dict[str, str]:
         "email": email or f"admin_{sufijo}@example.com",
         "password": "ClaveSegura123",
     }
+
+
+@pytest.fixture(autouse=True)
+def correos_prueba(monkeypatch):
+    enviados: list[dict] = []
+
+    def _capturar(db, request, **kwargs):
+        enviados.append(kwargs)
+
+    monkeypatch.setattr(prueba_correo, "enviar_verificacion", _capturar)
+    return enviados
+
+
+def _confirmar_correo(client, envio: dict) -> object:
+    return client.get(
+        f"/suscribirse/verificar/{envio['token']}", follow_redirects=False
+    )
 
 
 def _campos_config() -> tuple[str, ...]:
@@ -265,6 +285,20 @@ def _borrar_elegibilidad(email: str):
     with SessionLocal() as db:
         db.query(PruebaElegibilidad).filter(
             PruebaElegibilidad.email_hash == digest
+        ).delete(synchronize_session=False)
+        db.commit()
+
+
+def _borrar_solicitud(email: str) -> None:
+    try:
+        hash_email = pruebas_gratuitas.hash_email_elegibilidad(
+            pruebas_gratuitas.canonicalizar_email_elegibilidad(email)
+        )
+    except ContactoInvalido:
+        return
+    with SessionLocal() as db:
+        db.query(SolicitudPrueba).filter(
+            SolicitudPrueba.email_hash == hash_email
         ).delete(synchronize_session=False)
         db.commit()
 
@@ -486,7 +520,7 @@ def test_alta_sin_prueba_conserva_flujo_actual(client, config_guardada):
 # --- 2. Alta con prueba -----------------------------------------------------
 
 
-def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada):
+def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada, correos_prueba):
     _activar_prueba(prueba_dias=30, prueba_limite_usuarios=25, prueba_dias_aviso=5)
     sufijo = uuid4().hex[:8]
     sufijo_extra = uuid4().hex[:6]
@@ -510,7 +544,40 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada)
             follow_redirects=False,
         )
         assert r.status_code == 303, r.text
+        assert r.headers["location"] == "/suscribirse/verificar-correo"
         assert not r.cookies.get("vie_session")
+        with SessionLocal() as db:
+            assert (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .first()
+                is None
+            )
+            assert (
+                db.query(Conjunto)
+                .filter(Conjunto.code == codigo_main)
+                .first()
+                is None
+            )
+            solicitud = db.query(SolicitudPrueba).one()
+            assert solicitud.email == datos["email"]
+            assert solicitud.codigo == codigo_main
+            assert solicitud.token_cifrado not in (
+                None,
+                "",
+                solicitud.token_hash,
+            )
+            assert solicitud.password_hash != datos["password"]
+            assert solicitud.expira_en > solicitud.creada_en
+        assert len(correos_prueba) == 1
+        correo = correos_prueba[-1]
+        assert correo["destinatario"] == datos["email"]
+        assert correo["dias"] == 30
+        assert correo["horas"] >= 1
+        assert correo["token"]
+        confirmacion = _confirmar_correo(client, correo)
+        assert confirmacion.status_code == 200, confirmacion.text
+        assert i18n.t("suscripcion.verificacion.confirmada_titulo") in confirmacion.text
         with SessionLocal() as db:
             org = (
                 db.query(Organization)
@@ -554,6 +621,8 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada)
             )
             assert prueba.fin_en - prueba.inicio_en == timedelta(days=30)
             assert prueba.limite_usuarios == 25
+            assert prueba.verificada_en is not None
+            assert prueba.verificada_en == prueba.inicio_en
             assert (
                 db.query(PruebaSuscripcion)
                 .filter(PruebaSuscripcion.suscripcion_id == extra_susc.id)
@@ -561,7 +630,7 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada)
                 is None
             )
             token = main_susc.checkout_token
-            assert r.headers["location"] == f"/suscripcion/estado/{token}"
+            assert db.query(SolicitudPrueba).count() == 0
             assert suscripciones.estado_efectivo(main_susc) == "prueba"
             assert suscripciones.estado_efectivo(extra_susc) == "pendiente"
             cfg = suscripciones.config_lectura(db)
@@ -654,7 +723,9 @@ def test_hmac_elegibilidad_usa_clave_dedicada_si_existe(monkeypatch):
         monkeypatch.delenv("VIE_PRUEBA_HMAC_KEY", raising=False)
 
 
-def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(client, config_guardada):
+def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(
+    client, config_guardada, correos_prueba
+):
     _activar_prueba()
     sufijo = uuid4().hex[:8]
     email_original = f"Persona.Uno{sufijo}+promo@Gmail.com"
@@ -670,6 +741,24 @@ def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(client, config
             follow_redirects=False,
         )
         assert r.status_code == 303, r.text
+        assert r.headers["location"] == "/suscribirse/verificar-correo"
+        with SessionLocal() as db:
+            assert (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .first()
+                is None
+            )
+            assert (
+                db.query(PruebaElegibilidad)
+                .filter(PruebaElegibilidad.email_hash == pruebas_gratuitas.hash_email_elegibilidad(
+                    pruebas_gratuitas.canonicalizar_email_elegibilidad(email_original)
+                ))
+                .first()
+                is None
+            )
+        confirmacion = _confirmar_correo(client, correos_prueba[-1])
+        assert confirmacion.status_code == 200, confirmacion.text
         canonico = f"personauno{sufijo}@gmail.com"
         assert pruebas_gratuitas.canonicalizar_email_elegibilidad(email_original) == canonico
         hash_esperado = pruebas_gratuitas.hash_email_elegibilidad(canonico)
@@ -756,6 +845,10 @@ def test_elegibilidad_bloquea_reuso_y_alta_pagada_sigue_permitida(client, config
             follow_redirects=False,
         )
         assert r.status_code == 303, r.text
+        assert r.headers["location"] == "/suscribirse/verificar-correo"
+        assert (
+            _confirmar_correo(client, correos_prueba[-1]).status_code == 200
+        )
         with SessionLocal() as db:
             org_otro = (
                 db.query(Organization)
@@ -2050,10 +2143,10 @@ def test_limite_ip_de_prueba_responde_429_html(client, config_guardada, monkeypa
         monkeypatch.setattr(limitador, "HABILITADO", True)
         limitador.reiniciar()
         monkeypatch.setattr(
-            suscripciones,
-            "crear_suscripciones_pendientes",
+            prueba_correo,
+            "enviar_verificacion",
             lambda *a, **k: (_ for _ in ()).throw(
-                suscripciones.SuscripcionInvalida("suscripcion.error.datos_duplicados")
+                prueba_correo.CorreoNoDisponible("fallo_qa")
             ),
         )
         for indice in range(5):
@@ -2064,8 +2157,9 @@ def test_limite_ip_de_prueba_responde_429_html(client, config_guardada, monkeypa
                 headers={"Origin": "http://testserver"},
                 follow_redirects=False,
             )
-            assert r.status_code == 400, (indice, r.text)
+            assert r.status_code == 503, (indice, r.text)
             assert r.headers["content-type"].startswith("text/html")
+            assert i18n.t("suscripcion.error.verificacion_correo") in r.text
 
         datos_limite = _datos_alta(f"{sufijo}lim")
         r = client.post(
@@ -2249,5 +2343,239 @@ def test_tarjeta_prueba_usa_duracion_del_snapshot(config_guardada):
         assert r.status_code == 200
         assert i18n.t("suscripcion.prueba_titulo", dias=10) in r.text
         assert i18n.t("suscripcion.prueba_titulo", dias=30) not in r.text
+    finally:
+        _limpiar_org(datos["org_id"])
+
+
+# --- 12. Verificación de correo de la prueba ---------------------------------
+
+
+def test_verificacion_smtp_falla_no_deja_solicitud_ni_tenant(
+    client, config_guardada, monkeypatch
+):
+    _activar_prueba()
+    sufijo = uuid4().hex[:8]
+    datos = _datos_alta(sufijo)
+    try:
+        monkeypatch.setattr(
+            prueba_correo,
+            "enviar_verificacion",
+            lambda *a, **k: (_ for _ in ()).throw(
+                prueba_correo.CorreoNoDisponible("qa_sin_smtp")
+            ),
+        )
+        r = client.post(
+            "/suscribirse",
+            data={**datos, "accion": "prueba"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 503, r.text
+        assert i18n.t("suscripcion.error.verificacion_correo") in r.text
+        with SessionLocal() as db:
+            assert db.query(SolicitudPrueba).count() == 0
+            assert (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .first()
+                is None
+            )
+            assert (
+                db.query(Conjunto)
+                .filter(Conjunto.code == datos["codigo"])
+                .first()
+                is None
+            )
+            hash_qa = pruebas_gratuitas.hash_email_elegibilidad(
+                pruebas_gratuitas.canonicalizar_email_elegibilidad(datos["email"])
+            )
+            assert (
+                db.query(PruebaElegibilidad)
+                .filter(PruebaElegibilidad.email_hash == hash_qa)
+                .first()
+                is None
+            )
+    finally:
+        _borrar_solicitud(datos["email"])
+
+
+def test_enlace_verificacion_expirado_y_un_solo_uso(
+    client, config_guardada, correos_prueba
+):
+    _activar_prueba()
+    sufijo = uuid4().hex[:8]
+    datos = _datos_alta(sufijo)
+    org_id = None
+    try:
+        r = client.post(
+            "/suscribirse",
+            data={**datos, "accion": "prueba"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        primero = correos_prueba[-1]
+        with SessionLocal() as db:
+            solicitud = db.query(SolicitudPrueba).one()
+            solicitud.expira_en = utcnow() - timedelta(seconds=1)
+            db.commit()
+        expirada = _confirmar_correo(client, primero)
+        assert expirada.status_code == 410
+        assert i18n.t("suscripcion.verificacion.expirada_titulo") in expirada.text
+        with SessionLocal() as db:
+            assert db.query(SolicitudPrueba).count() == 0
+            assert (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .first()
+                is None
+            )
+
+        r = client.post(
+            "/suscribirse",
+            data={**datos, "accion": "prueba"},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        segundo = correos_prueba[-1]
+        assert segundo["token"] != primero["token"]
+        confirmada = _confirmar_correo(client, segundo)
+        assert confirmada.status_code == 200, confirmada.text
+        with SessionLocal() as db:
+            org_id = (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .one()
+                .id
+            )
+        reusado = _confirmar_correo(client, segundo)
+        assert reusado.status_code == 400
+        assert i18n.t("suscripcion.verificacion.invalida_titulo") in reusado.text
+        with SessionLocal() as db:
+            assert (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .count()
+                == 1
+            )
+    finally:
+        _limpiar_org(org_id)
+        _borrar_solicitud(datos["email"])
+
+
+def test_solicitud_pendiente_reutiliza_enlace(
+    client, config_guardada, correos_prueba
+):
+    _activar_prueba()
+    sufijo = uuid4().hex[:8]
+    datos = _datos_alta(sufijo)
+    org_id = None
+    try:
+        for _ in range(2):
+            r = client.post(
+                "/suscribirse",
+                data={**datos, "accion": "prueba"},
+                headers={"Origin": "http://testserver"},
+                follow_redirects=False,
+            )
+            assert r.status_code == 303
+        assert len(correos_prueba) == 2
+        assert correos_prueba[0]["token"] == correos_prueba[1]["token"]
+        with SessionLocal() as db:
+            assert db.query(SolicitudPrueba).count() == 1
+        confirmada = _confirmar_correo(client, correos_prueba[-1])
+        assert confirmada.status_code == 200
+        with SessionLocal() as db:
+            org_id = (
+                db.query(Organization)
+                .filter(Organization.name == datos["organizacion"])
+                .one()
+                .id
+            )
+    finally:
+        _limpiar_org(org_id)
+        _borrar_solicitud(datos["email"])
+
+
+def test_prueba_correo_genera_enlace_con_url_publica():
+    class _FakeEmail:
+        configurado = True
+        habilitado_global = True
+
+        def __init__(self):
+            self.mensajes: list[tuple[str, str, str]] = []
+
+        async def enviar(self, destinatario, asunto, texto):
+            self.mensajes.append((destinatario, asunto, texto))
+
+    with SessionLocal() as db:
+        reg = prueba_correo.integraciones.obtener(db, crear=True)
+        anterior = reg.public_url
+        reg.public_url = "https://vie.example"
+        db.commit()
+        fake = _FakeEmail()
+        try:
+            _ENVIAR_VERIFICACION_REAL(
+                db,
+                None,
+                destinatario="persona@example.com",
+                organizacion="Org QA",
+                conjunto="Conjunto QA",
+                dias=30,
+                horas=24,
+                token="token-qa-12345678901234567890",
+                idioma="es",
+                email_soporte="soporte@example.com",
+                adaptadores={"email": fake},
+            )
+            assert len(fake.mensajes) == 1
+            destinatario, asunto, texto = fake.mensajes[0]
+            assert destinatario == "persona@example.com"
+            assert "30" in asunto
+            assert "https://vie.example/suscribirse/verificar/token-qa-12345678901234567890" in texto
+            assert "Org QA" in texto
+            assert "Conjunto QA" in texto
+        finally:
+            reg.public_url = anterior
+            db.commit()
+
+
+def test_recordatorios_prueba_por_hito(monkeypatch, config_guardada):
+    _activar_prueba(prueba_dias=30, prueba_limite_usuarios=25, prueba_dias_aviso=5)
+    ahora = utcnow()
+    datos = _crear_trial(
+        inicio=ahora - timedelta(days=26),
+        fin=ahora + timedelta(days=4),
+        email=f"aviso_{uuid4().hex[:8]}@example.com",
+    )
+    try:
+        enviados: list[dict] = []
+
+        def _fake(db, **kwargs):
+            enviados.append(kwargs)
+
+        monkeypatch.setattr(prueba_correo, "enviar_recordatorio", _fake)
+        with SessionLocal() as db:
+            resumen = pruebas_gratuitas.enviar_recordatorios_prueba(db, ahora=ahora)
+            assert resumen["recordatorio_5"] == 1
+            assert resumen["recordatorio_1"] == 0
+            assert (
+                db.get(PruebaSuscripcion, datos["prueba_id"]).recordatorio_5_enviado_en
+                == ahora
+            )
+            repetido = pruebas_gratuitas.enviar_recordatorios_prueba(
+                db, ahora=ahora + timedelta(minutes=5)
+            )
+            assert repetido["recordatorio_5"] == 0
+        assert enviados[-1]["final"] is False
+        assert enviados[-1]["conjunto"] == datos["conjunto_name"]
+        with SessionLocal() as db:
+            final = pruebas_gratuitas.enviar_recordatorios_prueba(
+                db, ahora=ahora + timedelta(days=3, hours=2)
+            )
+            assert final["recordatorio_1"] == 1
+        assert enviados[-1]["final"] is True
+        assert enviados[-1]["dias"] == 1
     finally:
         _limpiar_org(datos["org_id"])
