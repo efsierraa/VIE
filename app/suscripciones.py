@@ -18,6 +18,7 @@ from __future__ import annotations
 import calendar
 import logging
 import os
+import re
 import secrets
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
@@ -60,7 +61,10 @@ MAX_PASSWORD_BYTES = 72
 MAX_LARGO_NOMBRE = 120
 
 ESTADOS_CON_ACCESO = frozenset({"exenta", "activa", "gracia", "cancelada_al_final"})
+ESTADOS_CON_ACCESO_PAGADO = frozenset({"activa", "cancelada_al_final"})
+ESTADOS_CON_COBRO_AUTOMATICO = frozenset({"activa", "gracia"})
 ESTADOS_QUE_PERMITEN_PAGO = frozenset({"pendiente", "vencida", "gracia", "cancelada"})
+_TOKEN_PUBLICO_RE = re.compile(r"^[A-Za-z0-9_-]{20,80}$")
 ERROR_PAGO_SIN_CONFIGURAR = "mercadopago_sin_configurar"
 ERROR_PAGO_FALLO = "mercadopago_error"
 ERROR_PAGO_RECHAZADO = "pago_rechazado"
@@ -121,6 +125,26 @@ def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> S
         if reg is None:
             raise
         return reg
+
+
+def config_lectura(db: Session) -> SuscripcionConfig:
+    """Configuración efectiva sin escribir en peticiones GET."""
+    reg = obtener_config(db, crear=False)
+    if reg is not None:
+        return reg
+    return SuscripcionConfig(
+        id=ID_CONFIG,
+        precio_cop=_entero_entorno(
+            "VIE_SUSCRIPCION_PRECIO_COP", PRECIO_DEFECTO, MIN_PRECIO, MAX_PRECIO
+        ),
+        limite_usuarios=_entero_entorno(
+            "VIE_SUSCRIPCION_LIMITE_USUARIOS", LIMITE_DEFECTO, 1, MAX_LIMITE_USUARIOS
+        ),
+        dias_gracia=_entero_entorno(
+            "VIE_SUSCRIPCION_DIAS_GRACIA", DIAS_GRACIA_DEFECTO, 0, MAX_DIAS_GRACIA
+        ),
+        email_ventas=_email_entorno(),
+    )
 
 
 def _entero_rango(valor, *, minimo: int, maximo: int, clave: str) -> int:
@@ -229,6 +253,16 @@ def solicitud_manual_pendiente(db: Session, suscripcion_id: int) -> SolicitudPag
     )
 
 
+def preapproval_vigente(suscripcion: Suscripcion | None) -> bool:
+    """True si hay un cobro automático autorizado y sin cancelar."""
+    return bool(
+        suscripcion is not None
+        and suscripcion.preapproval_id
+        and suscripcion.estado == "activa"
+        and not suscripcion.cancelar_al_final
+    )
+
+
 def resumen_suscripcion(
     db: Session,
     conjunto: Conjunto,
@@ -237,7 +271,7 @@ def resumen_suscripcion(
     config: SuscripcionConfig | None = None,
 ) -> dict:
     """Datos de plantilla para gestionar o mostrar la suscripción de un Conjunto."""
-    cfg = config or obtener_config(db, crear=True)
+    cfg = config or config_lectura(db)
     suscripcion = getattr(conjunto, "suscripcion", None)
     momento = ahora or utcnow()
     estado = estado_efectivo(suscripcion, momento)
@@ -245,13 +279,8 @@ def resumen_suscripcion(
     pendiente = (
         solicitud_manual_pendiente(db, suscripcion.id) if suscripcion is not None else None
     )
-    pago_automatico = bool(
-        suscripcion is not None
-        and suscripcion.preapproval_id
-        and suscripcion.estado == "activa"
-        and not suscripcion.cancelar_al_final
-        and estado in ("activa", "cancelada_al_final")
-    )
+    cobro_vigente = preapproval_vigente(suscripcion)
+    pago_automatico = cobro_vigente and estado in ESTADOS_CON_COBRO_AUTOMATICO
     return {
         "suscripcion": suscripcion,
         "estado": estado,
@@ -268,12 +297,7 @@ def resumen_suscripcion(
         "preapproval_id": suscripcion.preapproval_id if suscripcion is not None else None,
         "pago_automatico": pago_automatico,
         "puede_pagar": bool(suscripcion is not None and not pago_automatico),
-        "puede_cancelar": bool(
-            suscripcion is not None
-            and suscripcion.preapproval_id
-            and suscripcion.estado == "activa"
-            and not suscripcion.cancelar_al_final
-        ),
+        "puede_cancelar": bool(cobro_vigente and estado in ESTADOS_CON_COBRO_AUTOMATICO),
         "pagos": _pagos_recientes(suscripcion),
         "solicitud_manual": pendiente,
         "usuarios": int(usuarios),
@@ -444,6 +468,10 @@ def _suscripcion_por_referencia(db: Session, referencia) -> Suscripcion | None:
     return db.get(Suscripcion, int(ident))
 
 
+def token_publico_valido(token: str) -> bool:
+    return bool(_TOKEN_PUBLICO_RE.fullmatch(token or ""))
+
+
 def suscripcion_por_token(db: Session, token: str) -> Suscripcion | None:
     valor = (token or "").strip()
     if not valor or len(valor) > 80:
@@ -543,6 +571,7 @@ def registrar_pago_aprobado(
     suscripcion.periodo_inicio = suscripcion.periodo_inicio or ahora
     suscripcion.periodo_fin = nuevo_fin
     suscripcion.estado = "activa"
+    suscripcion.proveedor = "mercadopago"
     suscripcion.gracia_hasta = None
     suscripcion.ultimo_error = None
     _activar_cuenta_si_pendiente(db, suscripcion, primera)
@@ -757,22 +786,13 @@ def iniciar_pago_mercadopago(
     back_url = (
         f"{base_url.rstrip('/')}/suscripcion/estado/{suscripcion.checkout_token}"
     )
+    anterior = None
     if suscripcion.preapproval_id and suscripcion.estado == "activa":
         vigente = estado_efectivo(suscripcion)
-        if vigente in ("activa", "cancelada_al_final"):
-            # No crear un segundo cobro automático sobre uno vigente.
+        if vigente in ESTADOS_CON_ACCESO_PAGADO or vigente in ESTADOS_CON_COBRO_AUTOMATICO:
+            # No crear un segundo cobro automático sobre uno vigente o en gracia.
             raise SuscripcionInvalida("suscripcion.error.pago_automatico_activo")
-        # Un cobro automático que dejó de renovar se cancela antes de reintentar
-        # para no dejar dos preapprovals compitiendo por la misma tarjeta.
-        try:
-            mercadopago.cancelar_preapproval(suscripcion.preapproval_id)
-        except mercadopago.MercadoPagoError as exc:
-            log.warning(
-                "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
-                suscripcion.id,
-                type(exc).__name__,
-                exc.status,
-            )
+        anterior = suscripcion.preapproval_id
     respuesta = mercadopago.crear_preapproval(
         reason=f"VIE · {conjunto.name}",
         external_reference=f"vie-suscripcion-{suscripcion.id}",
@@ -784,6 +804,17 @@ def iniciar_pago_mercadopago(
     url = mercadopago.url_inicio_checkout(respuesta)
     if not preapproval_id or not url:
         raise mercadopago.MercadoPagoError("Mercado Pago no devolvió la URL de pago")
+    if anterior and anterior != preapproval_id:
+        # Se cancela después de crear el nuevo para no dejar un cobro muerto si falla.
+        try:
+            mercadopago.cancelar_preapproval(anterior)
+        except mercadopago.MercadoPagoError as exc:
+            log.warning(
+                "suscripcion_cancelar_anterior_fallo suscripcion=%s tipo=%s status=%s",
+                suscripcion.id,
+                type(exc).__name__,
+                exc.status,
+            )
     suscripcion.preapproval_id = preapproval_id
     suscripcion.proveedor = "mercadopago"
     suscripcion.ultimo_error = None
@@ -939,7 +970,7 @@ def enlace_correo_manual(
     db: Session, suscripcion: Suscripcion, *, idioma: str | None = None
 ) -> str:
     """mailto con asunto y cuerpo del Conjunto, listo para abrir desde la UI."""
-    cfg = obtener_config(db, crear=True)
+    cfg = config_lectura(db)
     conjunto = suscripcion.conjunto or db.get(Conjunto, suscripcion.conjunto_id)
     admin = suscripcion.admin or (db.get(User, suscripcion.admin_id) if suscripcion.admin_id else None)
     nombre_conjunto = conjunto.name if conjunto is not None else ""

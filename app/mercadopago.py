@@ -58,15 +58,15 @@ def _base() -> str:
 
 
 def _detalle_error(respuesta: httpx.Response) -> str:
+    """Código seguro para logs; no copia mensajes que puedan traer PII."""
     try:
         datos = respuesta.json()
     except ValueError:
         datos = {}
     if isinstance(datos, dict):
-        for clave in ("message", "error", "errorKey"):
-            valor = datos.get(clave)
-            if isinstance(valor, str) and valor.strip():
-                return valor.strip()[:200]
+        valor = datos.get("errorKey")
+        if isinstance(valor, str) and valor.strip():
+            return valor.strip()[:80]
     return f"HTTP {respuesta.status_code}"
 
 
@@ -210,11 +210,14 @@ def validar_firma_webhook(
 ) -> bool:
     """Valida `x-signature` con el manifiesto oficial de Mercado Pago.
 
-    El manifiesto usa el `data.id` de la query URL en minúsculas, el
-    `x-request-id` y el `ts` de la cabecera. Si un valor falta se omite. El
-    timestamp debe estar dentro de la tolerancia para reducir reenvíos.
+    Exige `data.id`, `x-request-id` y `ts`; no acepta manifiestos parciales ni
+    reinterpreta el timestamp. El `ts` debe caer dentro de la tolerancia.
     """
     if not secret:
+        return False
+    data_limpio = (data_id or "").strip()
+    request_id = (x_request_id or "").strip()
+    if not data_limpio or not request_id:
         return False
     firma = _firmas_de(x_signature or "")
     ts = firma.get("ts", "")
@@ -225,19 +228,11 @@ def validar_firma_webhook(
         ts_int = int(ts)
     except ValueError:
         return False
-    if ts_int > 10_000_000_000:  # algunas integraciones envían milisegundos
-        ts_int //= 1000
     momento = int(time.time()) if ahora is None else int(ahora)
     if abs(momento - ts_int) > TOLERANCIA_FIRMA_SEGUNDOS:
         return False
-    manifiesto = ""
-    data_limpio = (data_id or "").strip()
-    if data_limpio:
-        # Mercado Pago pide minúsculas cuando data.id es alfanumérico en mayúsculas.
-        manifiesto += f"id:{data_limpio.lower()};"
-    if x_request_id:
-        manifiesto += f"request-id:{x_request_id};"
-    manifiesto += f"ts:{ts};"
+    # Mercado Pago pide minúsculas cuando data.id es alfanumérico en mayúsculas.
+    manifiesto = f"id:{data_limpio.lower()};request-id:{request_id};ts:{ts};"
     esperada = hmac.new(
         str(secret).encode("utf-8"), manifiesto.encode("utf-8"), hashlib.sha256
     ).hexdigest()

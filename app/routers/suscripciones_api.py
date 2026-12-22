@@ -14,10 +14,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
+from starlette.requests import ClientDisconnect
 
 from app import i18n, mercadopago, suscripciones
 from app.auth import require_api
 from app.database import get_db
+from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     ROLE_SUPERADMIN,
     Suscripcion,
@@ -48,20 +50,21 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
 
     try:
         cuerpo = await request.json()
-    except ValueError:
+    except (ValueError, UnicodeDecodeError, ClientDisconnect):
         cuerpo = {}
     if not isinstance(cuerpo, dict):
         cuerpo = {}
 
     tipo = str(cuerpo.get("type") or request.query_params.get("type") or "").strip().lower()
-    data_id_query = request.query_params.get("data.id") or request.query_params.get("data_id") or ""
-    data_obj = cuerpo.get("data") if isinstance(cuerpo.get("data"), dict) else {}
-    data_id = str(data_id_query or data_obj.get("id") or "").strip()
+    data_id = str(
+        request.query_params.get("data.id") or request.query_params.get("data_id") or ""
+    ).strip()
 
+    # El mismo data.id de la query se firma y se usa para sincronizar.
     firma_ok = mercadopago.validar_firma_webhook(
         request.headers.get("x-signature"),
         request.headers.get("x-request-id"),
-        data_id_query or None,
+        data_id or None,
         secreto,
     )
     if not firma_ok:
@@ -80,9 +83,11 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
         else:
             log.info("mercadopago_webhook_ignorado tipo=%s", tipo)
     except mercadopago.MercadoPagoNoConfigurado as exc:
+        db.rollback()
         log.warning("mercadopago_webhook_sin_configurar tipo=%s", tipo)
         raise HTTPException(503, "suscripcion.error.webhook_no_configurado") from exc
     except mercadopago.MercadoPagoError as exc:
+        db.rollback()
         log.warning(
             "mercadopago_webhook_error tipo=%s status=%s detalle=%s",
             tipo,
@@ -90,12 +95,23 @@ async def webhook_mercado_pago(request: Request, db: Session = Depends(get_db)):
             exc,
         )
         raise HTTPException(502, "suscripcion.error.mercadopago") from exc
+    except Exception:
+        db.rollback()
+        raise
     return {"ok": True}
 
 
 @api_router.get("/suscripcion/estado/{token}")
-def estado_publico_suscripcion(token: str, db: Session = Depends(get_db)):
+def estado_publico_suscripcion(
+    request: Request,
+    token: str,
+    db: Session = Depends(get_db),
+):
     """Estado mínimo para el sondeo de la página pública; sin datos personales."""
+    verificar_limite(request, "suscripcion-estado-api", 120, 600)
+    registrar_intento(request, "suscripcion-estado-api")
+    if not suscripciones.token_publico_valido(token):
+        raise HTTPException(404, "suscripcion.error.token_invalido")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         raise HTTPException(404, "suscripcion.error.token_invalido")

@@ -94,6 +94,7 @@ from app.models import (
     Organization,
     Package,
     PackageDocumentCheck,
+    PagoSuscripcion,
     PoolAccess,
     SolicitudPagoManual,
     Suscripcion,
@@ -888,7 +889,7 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
-        config = suscripciones.obtener_config(db, crear=True)
+        config = suscripciones.config_lectura(db)
         return templates.TemplateResponse(
             request,
             "landing.html",
@@ -1222,6 +1223,11 @@ def _mensaje_de_tabla(tabla: dict[str, str], codigo: str | None) -> str | None:
     return i18n.t(clave) if clave else None
 
 
+def _url_estado_suscripcion(suscripcion: Suscripcion, *, manual: bool = False) -> str:
+    ruta = f"/suscripcion/estado/{suscripcion.checkout_token}"
+    return f"{ruta}?manual=1" if manual else ruta
+
+
 def _render_suscribirse(
     request: Request,
     db: Session,
@@ -1230,7 +1236,7 @@ def _render_suscribirse(
     *,
     status_code: int = 200,
 ):
-    config = suscripciones.obtener_config(db, crear=True)
+    config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
         "suscribirse.html",
@@ -1275,6 +1281,7 @@ def suscribirse_post(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscribirse", 20, 600)
+    registrar_intento(request, "suscribirse")
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1313,15 +1320,10 @@ def suscribirse_post(
     if (accion or "").strip().lower() == "manual":
         suscripciones.solicitar_pago_manual(db, suscripcion)
         return RedirectResponse(
-            f"/suscripcion/estado/{suscripcion.checkout_token}?manual=1",
+            _url_estado_suscripcion(suscripcion, manual=True),
             status_code=303,
         )
-    return _iniciar_pago_suscripcion(
-        db,
-        suscripcion,
-        request,
-        fallo_manual=f"/suscripcion/estado/{suscripcion.checkout_token}?manual=1",
-    )
+    return _iniciar_pago_suscripcion(db, suscripcion, request)
 
 
 def _iniciar_pago_suscripcion(
@@ -1329,8 +1331,13 @@ def _iniciar_pago_suscripcion(
     suscripcion: Suscripcion,
     request: Request,
     *,
-    fallo_manual: str,
+    administracion: bool = False,
 ) -> RedirectResponse:
+    fallback = (
+        "/suscripcion?manual=1"
+        if administracion
+        else _url_estado_suscripcion(suscripcion, manual=True)
+    )
     try:
         url = suscripciones.iniciar_pago_mercadopago(
             db,
@@ -1343,7 +1350,7 @@ def _iniciar_pago_suscripcion(
         suscripciones.registrar_fallo_pago(
             db, suscripcion, motivo=suscripciones.ERROR_PAGO_SIN_CONFIGURAR
         )
-        return RedirectResponse(fallo_manual, status_code=303)
+        return RedirectResponse(fallback, status_code=303)
     except mercadopago.MercadoPagoError as exc:
         log.warning(
             "suscripcion_mercadopago_error id=%s status=%s",
@@ -1353,7 +1360,7 @@ def _iniciar_pago_suscripcion(
         suscripciones.registrar_fallo_pago(
             db, suscripcion, motivo=suscripciones.ERROR_PAGO_FALLO
         )
-        return RedirectResponse(fallo_manual, status_code=303)
+        return RedirectResponse(fallback, status_code=303)
 
 
 def _render_estado_suscripcion(
@@ -1361,14 +1368,15 @@ def _render_estado_suscripcion(
     db: Session,
     suscripcion: Suscripcion,
     *,
-    manual: bool = False,
     status_code: int = 200,
 ):
     if suscripcion.preapproval_id and mercadopago.configurado():
-        if suscripciones.estado_efectivo(suscripcion) not in ("activa", "cancelada_al_final"):
+        if (
+            suscripciones.estado_efectivo(suscripcion)
+            not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
+        ):
             suscripciones.sincronizar_cobros_pendientes(db, suscripcion)
     resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
-    config = suscripciones.obtener_config(db, crear=True)
     admin = suscripcion.admin
     conjunto = suscripcion.conjunto
     login_url = (
@@ -1391,10 +1399,9 @@ def _render_estado_suscripcion(
             "enlace_manual": suscripciones.enlace_correo_manual(
                 db, suscripcion, idioma=i18n.idioma_contexto()
             ),
-            "email_ventas": config.email_ventas,
             "referencia_manual": f"VIE-{suscripcion.id}",
-            "mostrar_manual": bool(manual)
-            or resumen["estado"] in ("pendiente", "gracia", "vencida", "cancelada"),
+            "mostrar_manual": resumen["estado"]
+            not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
         },
         status_code=status_code,
     )
@@ -1404,7 +1411,6 @@ def _render_estado_suscripcion(
 def suscripcion_estado_page(
     request: Request,
     token: str,
-    manual: str | None = None,
     db: Session = Depends(get_db),
 ):
     suscripcion = suscripciones.suscripcion_por_token(db, token)
@@ -1419,9 +1425,7 @@ def suscripcion_estado_page(
             },
             status_code=404,
         )
-    return _render_estado_suscripcion(
-        request, db, suscripcion, manual=manual == "1"
-    )
+    return _render_estado_suscripcion(request, db, suscripcion)
 
 
 @router.post("/suscribirse/reintentar/{token}")
@@ -1431,20 +1435,16 @@ def suscribirse_reintentar(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscripcion-reintentar", 20, 600)
+    registrar_intento(request, "suscripcion-reintentar")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         raise HTTPException(404, "suscripcion.error.token_invalido")
     estado = suscripciones.estado_efectivo(suscripcion)
-    destino_estado = f"/suscripcion/estado/{token}"
-    if estado in ("activa", "cancelada_al_final"):
+    destino_estado = _url_estado_suscripcion(suscripcion)
+    if estado in suscripciones.ESTADOS_CON_ACCESO_PAGADO:
         return RedirectResponse(destino_estado, status_code=303)
     try:
-        return _iniciar_pago_suscripcion(
-            db,
-            suscripcion,
-            request,
-            fallo_manual=f"{destino_estado}?manual=1",
-        )
+        return _iniciar_pago_suscripcion(db, suscripcion, request)
     except suscripciones.SuscripcionInvalida as exc:
         log.info("suscripcion_reintento_rechazado id=%s clave=%s", suscripcion.id, exc.clave)
         return RedirectResponse(destino_estado, status_code=303)
@@ -1457,14 +1457,15 @@ def suscribirse_manual(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscripcion-manual", 20, 600)
+    registrar_intento(request, "suscripcion-manual")
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         raise HTTPException(404, "suscripcion.error.token_invalido")
     estado = suscripciones.estado_efectivo(suscripcion)
-    if estado not in ("activa", "cancelada_al_final"):
+    if estado not in suscripciones.ESTADOS_CON_ACCESO_PAGADO:
         suscripciones.solicitar_pago_manual(db, suscripcion)
     return RedirectResponse(
-        f"/suscripcion/estado/{token}?manual=1", status_code=303
+        _url_estado_suscripcion(suscripcion, manual=True), status_code=303
     )
 
 
@@ -1476,7 +1477,7 @@ def condiciones_page(request: Request, db: Session = Depends(get_db)):
         {
             "user": current_user_or_none(request, db),
             "tabs": [],
-            "config": suscripciones.obtener_config(db, crear=True),
+            "config": suscripciones.config_lectura(db),
         },
     )
 
@@ -1494,12 +1495,11 @@ def suscripcion_page(
     request: Request,
     aviso: str | None = None,
     error: str | None = None,
-    manual: str | None = None,
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
-    config = suscripciones.obtener_config(db, crear=True)
+    config = suscripciones.config_lectura(db)
     suscripcion = _suscripcion_de_admin(user)
     enlace_manual = (
         suscripciones.enlace_correo_manual(db, suscripcion, idioma=i18n.idioma_contexto())
@@ -1516,9 +1516,8 @@ def suscripcion_page(
             "config": config,
             "aviso": _mensaje_de_tabla(AVISOS_SUSCRIPCION, aviso),
             "error": _mensaje_de_tabla(ERRORES_SUSCRIPCION, error),
-            "mostrar_manual": bool(manual)
-            or resumen["solicitud_manual"] is not None
-            or resumen["estado"] in ("pendiente", "gracia", "vencida", "cancelada"),
+            "mostrar_manual": resumen["estado"]
+            not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
             "enlace_manual": enlace_manual,
             "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
         },
@@ -1532,15 +1531,14 @@ def suscripcion_pagar(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscripcion-pagar", 20, 600)
+    registrar_intento(request, "suscripcion-pagar")
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
     estado = suscripciones.estado_efectivo(suscripcion)
     if (
-        suscripcion.preapproval_id
-        and suscripcion.estado == "activa"
-        and not suscripcion.cancelar_al_final
-        and estado in ("activa", "cancelada_al_final")
+        suscripciones.preapproval_vigente(suscripcion)
+        and estado in suscripciones.ESTADOS_CON_COBRO_AUTOMATICO
     ):
         return RedirectResponse("/suscripcion?error=pago_activo", status_code=303)
     try:
@@ -1548,7 +1546,7 @@ def suscripcion_pagar(
             db,
             suscripcion,
             request,
-            fallo_manual="/suscripcion?manual=1",
+            administracion=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
         log.info("suscripcion_pago_rechazado id=%s clave=%s", suscripcion.id, exc.clave)
@@ -1562,6 +1560,7 @@ def suscripcion_cancelar(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscripcion-cancelar", 20, 600)
+    registrar_intento(request, "suscripcion-cancelar")
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None or not suscripcion.preapproval_id:
         return RedirectResponse("/suscripcion?error=sin_pago_automatico", status_code=303)
@@ -1589,6 +1588,7 @@ def suscripcion_manual(
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "suscripcion-manual-admin", 20, 600)
+    registrar_intento(request, "suscripcion-manual-admin")
     suscripcion = _suscripcion_de_admin(user)
     if suscripcion is None:
         return RedirectResponse("/suscripcion?aviso=exenta", status_code=303)
@@ -1610,13 +1610,17 @@ def _id_consulta(valor: str | None) -> int | None:
 
 def _contexto_suscripciones_plataforma(db: Session) -> dict:
     """Configuración, suscripciones y solicitudes manuales para /plataforma."""
-    config = suscripciones.obtener_config(db, crear=True)
+    config = suscripciones.config_lectura(db)
+    pagos_por_suscripcion = dict(
+        db.query(PagoSuscripcion.suscripcion_id, func.count(PagoSuscripcion.id))
+        .group_by(PagoSuscripcion.suscripcion_id)
+        .all()
+    )
     filas = (
         db.query(Suscripcion)
         .options(
             joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
             joinedload(Suscripcion.admin),
-            joinedload(Suscripcion.pagos),
         )
         .order_by(Suscripcion.id.desc())
         .all()
@@ -1647,7 +1651,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
                 "admin": suscripcion.admin,
                 "estado": suscripciones.estado_efectivo(suscripcion),
                 "solicitud": pendientes_por_suscripcion.get(suscripcion.id),
-                "pagos": len(suscripcion.pagos),
+                "pagos": pagos_por_suscripcion.get(suscripcion.id, 0),
             }
         )
     solicitudes_vista = [

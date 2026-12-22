@@ -168,7 +168,7 @@ def _entorno_con_suscripcion(
             moneda="COP",
             preapproval_id=preapproval_id,
             payer_email=admin.email,
-            checkout_token=f"token-{sufijo}",
+            checkout_token=f"token-{sufijo}-" + "x" * 20,
             periodo_inicio=ahora - timedelta(days=20),
             periodo_fin=periodo_fin if periodo_fin is not None else ahora + timedelta(days=10),
             gracia_hasta=gracia_hasta,
@@ -769,3 +769,122 @@ def test_landing_venta_y_condiciones_en_cuatro_idiomas(
         assert "VIE" in condiciones.text
     finally:
         client.cookies.clear()
+
+
+def test_gracia_con_preapproval_no_ofrece_segundo_checkout(monkeypatch):
+    sufijo = uuid4().hex[:8]
+    ahora = utcnow()
+    datos = _entorno_con_suscripcion(
+        sufijo,
+        estado="activa",
+        periodo_fin=ahora - timedelta(days=1),
+        gracia_hasta=ahora + timedelta(days=1),
+        preapproval_id="pre-gracia",
+    )
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
+            assert resumen["estado"] == "gracia"
+            assert resumen["pago_automatico"] is True
+            assert resumen["puede_pagar"] is False
+            assert resumen["puede_cancelar"] is True
+
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setattr(
+            mercadopago,
+            "crear_preapproval",
+            lambda **kwargs: pytest.fail("no debe crear otro checkout en gracia"),
+        )
+        admin = TestClient(app)
+        login(admin, datos["admin_user"], conjunto=datos["codigo"])
+        r = admin.post("/suscripcion/pagar", follow_redirects=False)
+        assert r.status_code == 303
+        assert "pago_activo" in r.headers["location"]
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_pago_aprobado_restaura_proveedor_mercadopago():
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo, estado="pendiente", periodo_fin=utcnow())
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            suscripcion.periodo_fin = None
+            suscripcion.periodo_inicio = None
+            suscripcion.proveedor = "manual"
+            db.commit()
+            assert suscripciones.registrar_pago_aprobado(
+                db,
+                suscripcion,
+                referencia=f"mp:restaura-{sufijo}",
+                monto=50000,
+                moneda="COP",
+            )
+            db.refresh(suscripcion)
+            assert suscripcion.proveedor == "mercadopago"
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_fallo_al_crear_preapproval_conserva_el_anterior(monkeypatch):
+    sufijo = uuid4().hex[:8]
+    ahora = utcnow()
+    datos = _entorno_con_suscripcion(
+        sufijo,
+        estado="activa",
+        periodo_fin=ahora - timedelta(days=10),
+        gracia_hasta=ahora - timedelta(days=5),
+        preapproval_id="pre-anterior",
+    )
+    try:
+        cancelados = []
+        monkeypatch.setenv("VIE_MERCADOPAGO_ACCESS_TOKEN", "TEST-token")
+        monkeypatch.setattr(
+            mercadopago,
+            "crear_preapproval",
+            lambda **kwargs: (_ for _ in ()).throw(
+                mercadopago.MercadoPagoError("fallo", status=502)
+            ),
+        )
+        monkeypatch.setattr(
+            mercadopago, "cancelar_preapproval", lambda pid: cancelados.append(pid)
+        )
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            with pytest.raises(mercadopago.MercadoPagoError):
+                suscripciones.iniciar_pago_mercadopago(
+                    db, suscripcion, base_url="https://vie.example"
+                )
+            db.refresh(suscripcion)
+            assert suscripcion.preapproval_id == "pre-anterior"
+        assert cancelados == []
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_firma_webhook_rechaza_manifiesto_parcial_y_milisegundos():
+    ahora = 1_700_000_000
+    firma = _firma_webhook("secreto", "777", "req-1", ts=ahora)
+    assert mercadopago.validar_firma_webhook(firma, "req-1", "777", "secreto", ahora=ahora)
+    assert not mercadopago.validar_firma_webhook(firma, "req-1", "", "secreto", ahora=ahora)
+    assert not mercadopago.validar_firma_webhook(firma, "", "777", "secreto", ahora=ahora)
+    firma_ms = _firma_webhook("secreto", "777", "req-1", ts=ahora * 1000)
+    assert not mercadopago.validar_firma_webhook(
+        firma_ms, "req-1", "777", "secreto", ahora=ahora
+    )
+
+
+def test_estado_publico_valida_token(client):
+    sufijo = uuid4().hex[:8]
+    datos = _entorno_con_suscripcion(sufijo)
+    try:
+        with SessionLocal() as db:
+            token = db.get(Suscripcion, datos["suscripcion_id"]).checkout_token
+        r = client.get(f"/api/suscripcion/estado/{token}")
+        assert r.status_code == 200, r.text
+        assert r.json()["estado"] == "activa"
+        assert client.get("/api/suscripcion/estado/corto").status_code == 404
+    finally:
+        _limpiar_por_codigo(datos["codigo"])

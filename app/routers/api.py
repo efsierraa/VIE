@@ -1770,6 +1770,11 @@ async def import_users_csv(
     limite_cuentas = suscripciones.limite_usuarios_conjunto(db)
     actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
     disponibles = max(0, limite_cuentas - actuales)
+    if disponibles <= 0:
+        raise HTTPException(
+            400,
+            i18n.t("suscripcion.error.limite_usuarios", limite=limite_cuentas),
+        )
 
     creados, errores = 0, []
     for num, fila in enumerate(filas[1:], start=2):
