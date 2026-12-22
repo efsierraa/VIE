@@ -1517,7 +1517,7 @@ async def create_user(
     try:
         suscripciones.verificar_cupo_usuarios(db, conjunto_id)
     except suscripciones.SuscripcionInvalida as exc:
-        raise HTTPException(400, i18n.t(exc.clave, **exc.parametros)) from exc
+        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
     try:
         user = _crear_usuario(
             db,
@@ -4609,7 +4609,7 @@ async def crear_admin(
     try:
         suscripciones.verificar_cupo_usuarios(db, conjunto.id)
     except suscripciones.SuscripcionInvalida as exc:
-        raise HTTPException(400, i18n.t(exc.clave, **exc.parametros)) from exc
+        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
     user = User(
         username=username,
         # Nadie conoce esta clave: el invitado define la suya con el enlace.

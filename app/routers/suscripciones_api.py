@@ -42,6 +42,7 @@ def _http_error(codigo: int, clave: str) -> HTTPException:
 
 
 def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
+    """Despacha un evento; cada operación de dominio confirma su transacción idempotente."""
     with SessionLocal() as db:
         try:
             if tipo == "subscription_preapproval":
@@ -105,9 +106,7 @@ async def webhook_mercado_pago(request: Request):
         raise _http_error(400, "suscripcion.error.webhook_invalido")
     data_id = data_id_query or data_id_body
 
-    verificar_limite(request, "webhook-mercadopago", 600, 600)
-    registrar_intento(request, "webhook-mercadopago")
-    # Se firma y se sincroniza exactamente el mismo data.id.
+    # La firma se valida antes de consumir el cupo del webhook.
     firma_ok = mercadopago.validar_firma_webhook(
         request.headers.get("x-signature"),
         request.headers.get("x-request-id"),
@@ -120,7 +119,8 @@ async def webhook_mercado_pago(request: Request):
     if not tipo or not data_id:
         log.warning("mercadopago_webhook_incompleto tipo=%s", tipo)
         raise _http_error(400, "suscripcion.error.webhook_invalido")
-
+    verificar_limite(request, "webhook-mercadopago", 600, 600)
+    registrar_intento(request, "webhook-mercadopago")
     resultado = await run_in_threadpool(_sincronizar_webhook, tipo, data_id)
     if resultado is not None:
         codigo, clave = resultado
@@ -291,6 +291,8 @@ def activar_suscripcion_manual(
             raise _http_error(404, "suscripcion.error.no_encontrada")
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
+    db.refresh(solicitud)
+    _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
     pago = suscripciones.activar_manual(
         db,

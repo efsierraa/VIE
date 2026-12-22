@@ -7,7 +7,7 @@
   <p>{{ t('suscripcion.vencida.texto')|html_catalogo }}</p>
   <p class="hint">{{ t('suscripcion.vencida.ayuda') }}</p>
   <p>
-    {% if user and user.role in ('admin', 'superadmin') %}
+    {% if user and user.role == 'admin' %}
     <a class="button" href="/suscripcion">{{ t('suscripcion.vencida.ir_suscripcion') }}</a>
     {% endif %}
     <a class="button secundario" href="/logout">{{ t('suscripcion.vencida.salir') }}</a>

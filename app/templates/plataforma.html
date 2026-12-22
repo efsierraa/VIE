@@ -599,7 +599,7 @@
           <td>{{ item.org.name if item.org else '—' }}</td>
           <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
           <td>{{ item.admin.username if item.admin else '—' }}</td>
-          <td>{{ formatear_cop(item.suscripcion.precio_cop, idioma) }}</td>
+          <td>{% if item.suscripcion %}{{ formatear_cop(item.suscripcion.precio_cop, idioma) }}{% else %}—{% endif %}</td>
           <td>{{ item.solicitud.creada_en|dt }}</td>
           <td>
             <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>

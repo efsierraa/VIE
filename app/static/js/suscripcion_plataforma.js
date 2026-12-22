@@ -106,7 +106,9 @@
             email_ventas: email
           }
         );
-        if (respuesta) avisar(traducir("js.suscripcion.config_guardada"));
+        if (respuesta && respuesta.ok === true) {
+          avisar(traducir("js.suscripcion.config_guardada"));
+        }
       } catch (error) {
         console.error("suscripciones_config_error", error);
         avisar(traducir("js.comun.error"));
@@ -177,7 +179,7 @@
         const respuesta = await pedirSeguro(
           `/api/plataforma/suscripciones/solicitudes/${solicitudId}/descartar`, "POST", {}
         );
-        if (respuesta) {
+        if (respuesta && respuesta.ok === true) {
           exito = true;
           recargarSuscripciones();
         }
@@ -187,7 +189,7 @@
       const respuesta = await pedirSeguro(
         url, "POST", {referencia: referencia || null}
       );
-      if (respuesta) {
+      if (respuesta && respuesta.ok === true) {
         exito = true;
         recargarSuscripciones();
       }

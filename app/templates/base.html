@@ -35,7 +35,7 @@
     {% endif %}
     {% endif %}
     <form class="selector-idioma" method="post" action="/idioma">
-      <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">
+      <input type="hidden" name="siguiente" value="{% if request is defined and request.url %}{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}{% endif %}">
       {# Un submit por idioma con aria-current en el idioma activo: no se usa aria-pressed
          porque estos botones envían el formulario y recargan la página, ni un
          radiogroup porque exige flechas; el estado se recalcula en cada render

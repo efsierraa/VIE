@@ -587,6 +587,8 @@ def registrar_pago_aprobado(
     if existente is not None:
         return False
     monto_cop = _monto_int(monto)
+    # `precio_cop` es un snapshot del plan pactado al crear la suscripción;
+    # cambiar la configuración global solo afecta a las suscripciones nuevas.
     precio_esperado = int(suscripcion.precio_cop)
     moneda_recibida = str(moneda or "").strip().upper()
     moneda_esperada = (suscripcion.moneda or "COP").strip().upper()

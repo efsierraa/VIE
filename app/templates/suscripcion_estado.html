@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t('suscripcion.estado_pagina.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set estados_validos = estados_validos|default([], true) %}
+{% set estados_terminales = estados_terminales|default([], true) %}
+{% set resumen = resumen|default({}) %}
 {% if no_encontrada %}
 <section class="card narrow center">
   <h1>{{ t('suscripcion.estado_pagina.no_encontrada_titulo') }}</h1>

@@ -8,7 +8,7 @@ import secrets
 import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import openpyxl
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -1252,7 +1252,7 @@ def _preparar_token_publico(
 def _url_estado_suscripcion(
     suscripcion: Suscripcion, *, manual: bool = False, error: str | None = None
 ) -> str:
-    ruta = f"/suscripcion/estado/{suscripcion.checkout_token}"
+    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
     parametros: dict[str, str] = {}
     if manual:
         parametros["manual"] = "1"
@@ -1548,6 +1548,7 @@ def _render_estado_suscripcion(
             "mostrar_manual": resumen["estado"]
             not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
             "mostrar_detalle": mostrar_detalle,
+            "idioma": i18n.idioma_contexto(),
         },
         status_code=status_code,
         headers={"Cache-Control": "no-store"},
@@ -1562,6 +1563,9 @@ def _render_estado_no_encontrada(request: Request, db: Session):
             "user": current_user_or_none(request, db),
             "tabs": [],
             "no_encontrada": True,
+            "idioma": i18n.idioma_contexto(),
+            "estados_validos": suscripciones.ESTADOS_VISIBLES,
+            "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
         },
         status_code=404,
         headers={"Cache-Control": "no-store"},

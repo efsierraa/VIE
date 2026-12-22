@@ -9,10 +9,19 @@ const PRIMER_INTENTO_MS = 1000;
 const DEMORA_RECARGA_MS = 800;
 const FETCH_TIMEOUT_MS = 10000;
 
+const mismaOrigen = valor => {
+  try {
+    const destino = new URL(valor, window.location.origin);
+    return destino.origin === window.location.origin;
+  } catch (error) {
+    return false;
+  }
+};
+
 const raizEstado = document.querySelector("[data-suscripcion-estado]");
 if (raizEstado && raizEstado.dataset.estado === "pendiente") {
   const url = (raizEstado.dataset.estadoUrl || "").trim();
-  if (url) {
+  if (url && mismaOrigen(url)) {
     const estadosTerminales = new Set(
       (raizEstado.dataset.estadosTerminales || "")
         .split(",")
@@ -152,6 +161,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           location.reload();
           return;
         }
+        recargarPendiente = false;
         return;
       }
       if (ocultoDesde !== null) {
