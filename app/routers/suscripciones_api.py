@@ -159,6 +159,10 @@ class ConfigSuscripcionIn(BaseModel):
     dias_gracia: int
     email_soporte: str
     pagos_habilitados: bool | None = None
+    prueba_habilitada: bool | None = None
+    prueba_dias: int | None = None
+    prueba_limite_usuarios: int | None = None
+    prueba_dias_aviso: int | None = None
 
 
 @api_router.patch("/plataforma/suscripciones/config")
@@ -177,6 +181,10 @@ def actualizar_config_suscripcion(
             email_soporte=data.email_soporte,
             actor=admin.username,
             pagos_habilitados=data.pagos_habilitados,
+            prueba_habilitada=data.prueba_habilitada,
+            prueba_dias=data.prueba_dias,
+            prueba_limite_usuarios=data.prueba_limite_usuarios,
+            prueba_dias_aviso=data.prueba_dias_aviso,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc
@@ -189,6 +197,10 @@ def actualizar_config_suscripcion(
             "dias_gracia": reg.dias_gracia,
             "email_soporte": reg.email_soporte,
             "pagos_habilitados": reg.pagos_habilitados,
+            "prueba_habilitada": reg.prueba_habilitada,
+            "prueba_dias": reg.prueba_dias,
+            "prueba_limite_usuarios": reg.prueba_limite_usuarios,
+            "prueba_dias_aviso": reg.prueba_dias_aviso,
         },
     }
 
@@ -249,14 +261,17 @@ def activar_solicitud_manual(
     _validar_solicitud_pendiente(solicitud)
     suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
-    pago = suscripciones.activar_manual(
-        db,
-        suscripcion,
-        actor=admin.username,
-        referencia=datos.referencia,
-        monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
-        solicitud_id=solicitud.id,
-    )
+    try:
+        pago = suscripciones.activar_manual(
+            db,
+            suscripcion,
+            actor=admin.username,
+            referencia=datos.referencia,
+            monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+            solicitud_id=solicitud.id,
+        )
+    except suscripciones.SuscripcionInvalida as exc:
+        raise _error_suscripcion(exc) from exc
     db.refresh(suscripcion)
     return _resultado_activacion(suscripcion, pago)
 
@@ -299,13 +314,16 @@ def activar_suscripcion_manual(
     suscripcion = _suscripcion_para_activar(db, suscripcion_id)
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
-    pago = suscripciones.activar_manual(
-        db,
-        suscripcion,
-        actor=admin.username,
-        referencia=datos.referencia,
-        monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
-        solicitud_id=solicitud.id,
-    )
+    try:
+        pago = suscripciones.activar_manual(
+            db,
+            suscripcion,
+            actor=admin.username,
+            referencia=datos.referencia,
+            monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
+            solicitud_id=solicitud.id,
+        )
+    except suscripciones.SuscripcionInvalida as exc:
+        raise _error_suscripcion(exc) from exc
     db.refresh(suscripcion)
     return _resultado_activacion(suscripcion, pago)

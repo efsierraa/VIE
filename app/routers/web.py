@@ -1,6 +1,7 @@
 import base64
 import dataclasses
 import hashlib
+import html
 from collections.abc import Mapping
 import io
 import logging
@@ -1211,6 +1212,7 @@ AVISOS_SUSCRIPCION = {
     "exenta": "suscripcion.aviso.exenta",
     "manual_solicitada": "suscripcion.aviso.manual_solicitada",
     "pago_activo": "suscripcion.aviso.pago_activo",
+    "prueba_iniciada": "suscripcion.aviso.prueba_iniciada",
 }
 ERRORES_SUSCRIPCION = {
     "cancelar_fallo": "suscripcion.error.cancelar_fallo",
@@ -1240,6 +1242,55 @@ def _preparar_post_suscripcion(request: Request, db: Session, clave_limite: str)
     verificar_limite(request, clave_limite, 20, 600)
     registrar_intento(request, clave_limite)
     _exigir_origen(request, db, requerido=True)
+
+
+def _modo_pago_valor(valor: str | None) -> bool:
+    return (valor or "").strip().lower() in ("1", "true", "si", "sí", "yes", "on")
+
+
+def _minutos_espera(exc: HTTPException) -> int:
+    """Minutos a mostrar en el 429 HTML a partir de Retry-After (segundos)."""
+    crudo = (getattr(exc, "headers", None) or {}).get("Retry-After", "")
+    try:
+        segundos = max(1, int(crudo))
+    except (TypeError, ValueError):
+        segundos = 60
+    return max(1, (segundos + 59) // 60)
+
+
+def _respuesta_error_html(request: Request, mensaje: str, *, status_code: int = 403) -> HTMLResponse:
+    """Página HTML mínima para errores de flujos HTML cuando el handler global es JSON."""
+    idioma = i18n.idioma_de_request(request)
+    lang = i18n.LANG_HTML.get(idioma, idioma)
+    titulo = html.escape(mensaje)
+    volver = html.escape(i18n.tr(request, "comun.volver"))
+    return HTMLResponse(
+        content=(
+            f"<!doctype html><html lang='{lang}'><meta charset='utf-8'>"
+            f"<title>VIE — {titulo}</title>"
+            "<link rel='stylesheet' href='/static/style.css'>"
+            f"<body><main class='card center'><h1>{titulo}</h1>"
+            f"<p><a href='/admin/historial'>{volver}</a></p></main></body></html>"
+        ),
+        status_code=status_code,
+    )
+
+
+def _suscripcion_en_prueba(
+    db: Session, conjunto_id: int | None, *, ahora: datetime | None = None
+) -> bool:
+    if conjunto_id is None:
+        return False
+    conjunto = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+        .filter(Conjunto.id == conjunto_id)
+        .first()
+    )
+    if conjunto is None:
+        return False
+    suscripcion = getattr(conjunto, "suscripcion", None)
+    return suscripciones.estado_efectivo(suscripcion, ahora) == "prueba"
 
 
 def _preparar_token_publico(
@@ -1344,6 +1395,8 @@ def _render_suscribirse(
     error: str | None = None,
     *,
     status_code: int = 200,
+    modo_pago: bool = False,
+    prueba_ya_usada: bool = False,
 ):
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
@@ -1355,6 +1408,10 @@ def _render_suscribirse(
             "config": config,
             "formulario": formulario,
             "error": error,
+            "modo_pago": bool(modo_pago),
+            "prueba_habilitada": bool(config.prueba_habilitada and not modo_pago),
+            "prueba_ya_usada": bool(prueba_ya_usada),
+            "alta_pagada_url": "/suscribirse?pago=1",
             "enlace_manual": suscripciones.enlace_correo_contacto(
                 config.email_soporte
             ),
@@ -1364,11 +1421,12 @@ def _render_suscribirse(
 
 
 @router.get("/suscribirse", response_class=HTMLResponse)
-def suscribirse_page(request: Request, db: Session = Depends(get_db)):
+def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is not None:
         destino = "/suscripcion" if user.role == ROLE_ADMIN else HOME.get(user.role, "/acerca")
         return RedirectResponse(destino, status_code=303)
+    modo_pago = _modo_pago_valor(pago)
     return _render_suscribirse(
         request,
         db,
@@ -1380,7 +1438,9 @@ def suscribirse_page(request: Request, db: Session = Depends(get_db)):
             "plan": "conjunto",
             "cantidad": 1,
             "extras": [],
+            "pago": "1" if modo_pago else "",
         },
+        modo_pago=modo_pago,
     )
 
 
@@ -1400,15 +1460,18 @@ def suscribirse_post(
     cantidad: int = Form(1),
     conjunto_extra: list[str] = Form([]),
     codigo_extra: list[str] = Form([]),
-    accion: str = Form("mercadopago"),
+    accion: str = Form(""),
+    pago: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    _preparar_post_suscripcion(request, db, "suscribirse")
     plan_normalizado = (plan or "conjunto").strip().lower()
     extras = [
         {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}
         for i, nombre in enumerate(conjunto_extra)
     ]
+    modo_pago = _modo_pago_valor(pago) or _modo_pago_valor(
+        request.query_params.get("pago")
+    )
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1421,15 +1484,54 @@ def suscribirse_post(
         "plan": plan_normalizado,
         "cantidad": cantidad,
         "extras": extras,
+        "pago": "1" if modo_pago else "",
     }
+    try:
+        _preparar_post_suscripcion(request, db, "suscribirse")
+    except HTTPException as exc:
+        if exc.status_code == 429:
+            error = i18n.tr(
+                request,
+                "suscripcion.error.demasiados_intentos",
+                minutos=_minutos_espera(exc),
+            )
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                error,
+                status_code=429,
+                modo_pago=modo_pago,
+            )
+        if exc.status_code == 403:
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, "suscripcion.error.origen_invalido"),
+                status_code=403,
+                modo_pago=modo_pago,
+            )
+        raise
+    config = suscripciones.config_lectura(db)
     accion_normalizada = (accion or "").strip().lower()
-    if accion_normalizada not in ("mercadopago", "manual"):
+    if not accion_normalizada:
+        accion_normalizada = (
+            "prueba"
+            if config.prueba_habilitada and not modo_pago
+            else "mercadopago"
+        )
+    acciones_validas = {"mercadopago", "manual"}
+    if config.prueba_habilitada and not modo_pago:
+        acciones_validas.add("prueba")
+    if accion_normalizada not in acciones_validas:
         return _render_suscribirse(
             request,
             db,
             formulario,
             i18n.t("suscripcion.error.accion_invalida"),
             status_code=400,
+            modo_pago=modo_pago,
         )
     if plan_normalizado not in ("conjunto", "organizacion"):
         return _render_suscribirse(
@@ -1438,8 +1540,8 @@ def suscribirse_post(
             formulario,
             i18n.t("suscripcion.error.plan_invalido"),
             status_code=400,
+            modo_pago=modo_pago,
         )
-    config = suscripciones.config_lectura(db)
     if accion_normalizada == "mercadopago" and not config.pagos_habilitados:
         return _render_suscribirse(
             request,
@@ -1447,6 +1549,7 @@ def suscribirse_post(
             formulario,
             i18n.t("suscripcion.error.pagos_deshabilitados"),
             status_code=400,
+            modo_pago=modo_pago,
         )
     if plan_normalizado == "organizacion":
         maximo = int(config.max_conjuntos_organizacion)
@@ -1457,6 +1560,7 @@ def suscribirse_post(
                 formulario,
                 i18n.t("suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
+                modo_pago=modo_pago,
             )
         if (
             len(conjunto_extra) != cantidad - 1
@@ -1469,12 +1573,33 @@ def suscribirse_post(
                 formulario,
                 i18n.t("suscripcion.error.conjuntos_incompletos"),
                 status_code=400,
+                modo_pago=modo_pago,
             )
         pares = [(conjunto, codigo)] + [
             (conjunto_extra[i], codigo_extra[i]) for i in range(cantidad - 1)
         ]
     else:
         pares = [(conjunto, codigo)]
+    intenta_prueba = bool(config.prueba_habilitada and not modo_pago)
+    if intenta_prueba:
+        try:
+            verificar_limite(request, "suscribirse-prueba", 5, 3600)
+            registrar_intento(request, "suscribirse-prueba")
+        except HTTPException as exc:
+            if exc.status_code != 429:
+                raise
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(
+                    request,
+                    "suscripcion.error.demasiados_intentos",
+                    minutos=_minutos_espera(exc),
+                ),
+                status_code=429,
+                modo_pago=modo_pago,
+            )
     try:
         creadas = suscripciones.crear_suscripciones_pendientes(
             db,
@@ -1486,6 +1611,7 @@ def suscribirse_post(
             username=username,
             email=email,
             password=password,
+            permitir_prueba=not modo_pago,
         )
     except suscripciones.SuscripcionInvalida as exc:
         db.rollback()
@@ -1495,6 +1621,8 @@ def suscribirse_post(
             formulario,
             i18n.t(exc.clave, **exc.parametros),
             status_code=400,
+            modo_pago=modo_pago,
+            prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",
         )
     except Exception:
         db.rollback()
@@ -1503,6 +1631,8 @@ def suscribirse_post(
     suscripcion = creadas[0]
     token_estado = suscripcion.checkout_token
     id_estado = suscripcion.id
+    if accion_normalizada == "prueba":
+        return RedirectResponse(_url_estado_token(token_estado), status_code=303)
     if accion_normalizada == "manual":
         try:
             for creada in creadas:
@@ -1608,6 +1738,11 @@ def _render_estado_suscripcion(
             "gracia_hasta",
             "precio_cop",
             "email_soporte",
+            "prueba_activa",
+            "prueba_fin",
+            "dias_restantes",
+            "prueba_por_vencer",
+            "prueba_vencida",
         )
     }
     if not mostrar_detalle:
@@ -2070,6 +2205,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         .options(
             joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
             joinedload(Suscripcion.admin),
+            joinedload(Suscripcion.prueba),
         )
         .order_by(Suscripcion.id.desc())
         .limit(101)
@@ -3917,6 +4053,7 @@ def admin_historial_page(
 
 @router.get("/admin/exportar")
 def exportar_visitas(
+    request: Request,
     user: User = Depends(require_page("admin")),
     ingresos: str = "",
     paquetes: str = "",
@@ -3926,6 +4063,12 @@ def exportar_visitas(
     hasta: str = "",
     db: Session = Depends(get_db),
 ):
+    if _suscripcion_en_prueba(db, user.conjunto_id):
+        return _respuesta_error_html(
+            request,
+            i18n.tr(request, "suscripcion.error.exportacion_prueba"),
+            status_code=403,
+        )
     quiere_ingresos = ingresos == "1"
     quiere_paquetes = paquetes == "1"
     quiere_piscina = piscina == "1"

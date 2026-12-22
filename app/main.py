@@ -33,6 +33,7 @@ from app import (
     limitador,
     mercadopago,
     pii,
+    pruebas_gratuitas,
     recordatorios,
     retencion_suscripciones,
 )
@@ -778,6 +779,58 @@ _COLUMNAS_PRESUPUESTO_ASISTENTE = (
     ("export_token_creado_at", "TIMESTAMP"),
     ("export_token_ultimo_uso_at", "TIMESTAMP"),
 )
+
+
+_COLUMNAS_PRUEBA_GRATUITA = (
+    ("prueba_habilitada", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("prueba_dias", "INTEGER DEFAULT 30 NOT NULL"),
+    ("prueba_limite_usuarios", "INTEGER DEFAULT 25 NOT NULL"),
+    ("prueba_dias_aviso", "INTEGER DEFAULT 5 NOT NULL"),
+)
+
+
+def _agregar_prueba_gratuita_config() -> None:
+    """Agrega las columnas de prueba gratuita a `suscripcion_config` (#308).
+
+    `create_all` crea las tablas nuevas (`suscripciones_prueba` y
+    `prueba_elegibilidad`); esta migración completa la configuración existente
+    con los defaults apagados/30/25/5. Idempotente en SQLite y PostgreSQL.
+    """
+    if "suscripcion_config" not in set(inspect(engine).get_table_names()):
+        return
+    existentes = {
+        columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
+    }
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    faltantes = [
+        (nombre, definicion.format(falso=falso))
+        for nombre, definicion in _COLUMNAS_PRUEBA_GRATUITA
+        if nombre not in existentes
+    ]
+    if not faltantes:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS "
+        if engine.dialect.name == "postgresql"
+        else "ADD COLUMN "
+    )
+    try:
+        with engine.begin() as conn:
+            for nombre, definicion in faltantes:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
+                )
+    except SQLAlchemyError as error:
+        presentes = {
+            columna["name"]
+            for columna in inspect(engine).get_columns("suscripcion_config")
+        }
+        if any(nombre not in presentes for nombre, _ in faltantes):
+            _vie_log.exception("prueba_gratuita_migracion_fallo original=%s", error)
+            raise RuntimeError(
+                "No se pudieron agregar las columnas de la prueba gratuita"
+            ) from error
+        _vie_log.warning("prueba_gratuita_columnas_ya_existentes error=%s", error)
 
 
 def _agregar_presupuesto_asistente() -> None:
@@ -1815,6 +1868,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    _agregar_prueba_gratuita_config()
     columnas_suscripcion = {
         columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
     }
@@ -2146,7 +2200,7 @@ def _verificar_secreto() -> None:
 
 
 async def _bucle_retencion_suscripciones() -> None:
-    """Ejecuta la retención al arrancar y luego una vez al día."""
+    """Ejecuta la retención y la baja de pruebas al arrancar y luego una vez al día."""
     while True:
         try:
             await asyncio.to_thread(_ejecutar_retencion_suscripciones)
@@ -2158,9 +2212,26 @@ async def _bucle_retencion_suscripciones() -> None:
         await asyncio.sleep(24 * 60 * 60)
 
 
+def _purgar_pruebas_vencidas_seguro(db) -> None:
+    """Barrido de pruebas vencidas sin tumbar el arranque por un error transitorio."""
+    try:
+        pruebas_gratuitas.purgar_pruebas_vencidas(db)
+    except Exception as exc:
+        _vie_log.warning(
+            "barrido_pruebas_vencidas_error tipo=%s",
+            type(exc).__name__,
+        )
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
+
 def _ejecutar_retencion_suscripciones() -> None:
     with SessionLocal() as db:
         retencion_suscripciones.purgar_conjuntos_vencidos(db)
+    with SessionLocal() as db:
+        _purgar_pruebas_vencidas_seguro(db)
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:
@@ -2228,6 +2299,7 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
             api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
             api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
             retencion_suscripciones.purgar_conjuntos_vencidos,  # 6 meses tras vencer
+            _purgar_pruebas_vencidas_seguro,  # baja de pruebas gratuitas vencidas (#308)
         )
         for limpieza in limpiezas:
             if detener():

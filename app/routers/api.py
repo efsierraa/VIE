@@ -2,6 +2,7 @@ import asyncio
 import base64
 import binascii
 import csv
+import html
 import io
 import logging
 import os
@@ -121,6 +122,7 @@ from app.models import (
     Package,
     PackageDocumentCheck,
     PoolAccess,
+    Suscripcion,
     User,
     UsuarioInvalido,
     Visit,
@@ -1776,7 +1778,7 @@ async def import_users_csv(
     con_email = len(encabezado) == 9
     conjunto_id = exigir_conjunto(admin)
     pais = _pais_de_conjunto_id(db, conjunto_id)
-    limite_cuentas = suscripciones.limite_usuarios_conjunto(db)
+    limite_cuentas = suscripciones.limite_efectivo_conjunto(db, conjunto_id)
     actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
     disponibles = max(0, limite_cuentas - actuales)
     if disponibles <= 0:
@@ -5501,8 +5503,20 @@ def exportar_asistente(
     por_pagina: str | None = None,
     db: Session = Depends(get_db),
 ):
-    """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura."""
+    """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura.
+
+    La exportación de plataforma es auditoría transversal: si pide un
+    ``conjunto_id`` que está en prueba gratuita se bloquea para no exponer sus
+    eventos; sin filtro se conserva como auditoría de superadministración.
+    """
     acceso = _autorizar_exportacion_asistente(request, db)
+    if conjunto_id:
+        try:
+            cid = int(str(conjunto_id).strip())
+        except ValueError:
+            cid = 0
+        if cid > 0 and _conjunto_en_prueba(db, cid):
+            return _respuesta_exportacion_prueba(request)
     verificar_limite(request, "asistente-exportar", 60, 60)
     registrar_intento(request, "asistente-exportar")
     try:
@@ -5543,6 +5557,38 @@ def exportar_asistente(
             },
         )
     return resultado["payload"]
+
+
+def _conjunto_en_prueba(db: Session, conjunto_id: int) -> bool:
+    conjunto = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+        .filter(Conjunto.id == conjunto_id)
+        .first()
+    )
+    if conjunto is None:
+        return False
+    return (
+        suscripciones.estado_efectivo(getattr(conjunto, "suscripcion", None))
+        == "prueba"
+    )
+
+
+def _respuesta_exportacion_prueba(request: Request) -> HTMLResponse:
+    mensaje = html.escape(
+        i18n.tr(request, "suscripcion.error.exportacion_prueba")
+    )
+    idioma = i18n.idioma_de_request(request)
+    lang = i18n.LANG_HTML.get(idioma, idioma)
+    return HTMLResponse(
+        content=(
+            f"<!doctype html><html lang='{lang}'><meta charset='utf-8'>"
+            f"<title>VIE — {mensaje}</title>"
+            "<link rel='stylesheet' href='/static/style.css'>"
+            f"<body><main class='card center'><h1>{mensaje}</h1></main></body></html>"
+        ),
+        status_code=403,
+    )
 
 
 # --- Asistencia por conjunto (administrador del conjunto, #282) --------------
@@ -5882,6 +5928,8 @@ def exportar_asistente_conjunto(
             request, db
         )
         _validar_conjunto_cliente(request, conjunto_id)
+        if _conjunto_en_prueba(db, conjunto_id):
+            return _respuesta_exportacion_prueba(request)
         if acceso == "sesion":
             exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
             if exigido is not True:
