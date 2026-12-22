@@ -145,6 +145,7 @@
   "suscripcion.proveedor.manual": "Manual",
   "suscripcion.aviso.renovacion_cancelada": "La renovación automática quedó cancelada.",
   "suscripcion.aviso.exenta": "Este conjunto no requiere pago.",
+  "suscripcion.aviso.manual_solicitada": "Solicitud de pago manual registrada. Te contactaremos para confirmarla.",
   "suscripcion.aviso.pago_activo": "El pago automático ya está activo.",
   "suscripcion.estado_pagina.titulo_pagina": "Estado de la suscripción — VIE",
   "suscripcion.estado_pagina.no_encontrada_titulo": "No encontramos esta suscripción",

@@ -21,7 +21,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     );
     const aviso = raizEstado.querySelector("[data-suscripcion-poll]");
     const textoOk = raizEstado.dataset.pollOk || "";
-    const textoError = raizEstado.dataset.pollError || "";
+    const textoError = raizEstado.dataset.pollError || textoOk;
     let limiteEspera = Date.now() + DURACION_ESPERA_MS;
     let ocultoDesde = null;
     let recargarPendiente = false;
@@ -123,6 +123,18 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         navegando = true;
         detenido = true;
         cancelarProgramado();
+        setTimeout(() => {
+          if (!navegando) return;
+          navegando = false;
+          if (recargarPendiente) {
+            recargarPendiente = false;
+            location.reload();
+            return;
+          }
+          detenido = false;
+          recargando = false;
+          if (programado === null) programar(0);
+        }, 5000);
       });
     });
 
@@ -138,13 +150,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           location.reload();
           return;
         }
-        recargarPendiente = false;
-        detenido = false;
-        recargando = false;
-        if (programado === null) {
-          programar(0);
-          return;
-        }
+        return;
       }
       if (ocultoDesde !== null) {
         limiteEspera += Date.now() - ocultoDesde;

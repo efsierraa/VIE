@@ -63,13 +63,7 @@ from app.documentos import (
 )
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.limitador import (
-    ip_cliente,
-    ip_socket,
-    proxy_confiable,
-    registrar_intento,
-    verificar_limite,
-)
+from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
 from app.paises import (
     PAIS_DEFECTO,
     PaisInvalido,
@@ -1213,6 +1207,7 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
 AVISOS_SUSCRIPCION = {
     "cancelada": "suscripcion.aviso.renovacion_cancelada",
     "exenta": "suscripcion.aviso.exenta",
+    "manual_solicitada": "suscripcion.aviso.manual_solicitada",
     "pago_activo": "suscripcion.aviso.pago_activo",
 }
 ERRORES_SUSCRIPCION = {
@@ -1276,13 +1271,6 @@ def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, i
         tupla = _tupla_origen(publica)
         if tupla:
             permitidos.add(tupla)
-    if proxy_confiable(request):
-        proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
-        fwd = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
-        if proto in ("http", "https") and fwd:
-            tupla = _tupla_origen(f"{proto}://{fwd}")
-            if tupla:
-                permitidos.add(tupla)
     return permitidos
 
 
@@ -1654,9 +1642,12 @@ def suscripcion_page(
     request: Request,
     aviso: str | None = None,
     error: str | None = None,
+    manual: str | None = None,
     user: User = Depends(require_page(ROLE_ADMIN, permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
+    if manual:
+        aviso = "manual_solicitada"
     resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
     config = suscripciones.config_lectura(db)
     suscripcion = _suscripcion_de_admin(user)

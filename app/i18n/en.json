@@ -145,6 +145,7 @@
   "suscripcion.proveedor.manual": "Manual",
   "suscripcion.aviso.renovacion_cancelada": "Automatic renewal has been canceled.",
   "suscripcion.aviso.exenta": "This community does not require payment.",
+  "suscripcion.aviso.manual_solicitada": "Manual payment request recorded. We will contact you to confirm it.",
   "suscripcion.aviso.pago_activo": "Automatic payment is already active.",
   "suscripcion.estado_pagina.titulo_pagina": "Subscription status — VIE",
   "suscripcion.estado_pagina.no_encontrada_titulo": "We could not find this subscription",

@@ -145,6 +145,7 @@
   "suscripcion.proveedor.manual": "Manuel",
   "suscripcion.aviso.renovacion_cancelada": "Le renouvellement automatique a été annulé.",
   "suscripcion.aviso.exenta": "Cet immeuble n’a pas besoin de payer.",
+  "suscripcion.aviso.manual_solicitada": "Demande de paiement manuel enregistrée. Nous vous contacterons pour la confirmer.",
   "suscripcion.aviso.pago_activo": "Le paiement automatique est déjà actif.",
   "suscripcion.estado_pagina.titulo_pagina": "État de l’abonnement — VIE",
   "suscripcion.estado_pagina.no_encontrada_titulo": "Nous n’avons pas trouvé cet abonnement",

@@ -4049,7 +4049,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   gap: 0.6rem;
   margin-top: 0.8rem;
 }
-.suscripcion-acciones form { margin: 0; }
+.suscripcion-acciones > form { margin: 0; }
 .suscripcion-datos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4106,14 +4106,14 @@ button.foto-paquete-ampliar:hover { background: none; }
       opacity: 0.95;
     }
   }
-  @keyframes landing-float {
-    from { transform: translateY(-5px); }
-    to { transform: translateY(5px); }
-  }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 901px) {
   .landing-flotante-uno { animation: landing-float 6s ease-in-out infinite alternate; }
   .landing-flotante-dos { animation: landing-float 7s ease-in-out -2s infinite alternate; }
+  @keyframes landing-float {
+    from { transform: translateY(-5px); }
+    to { transform: translateY(5px); }
+  }
 }
 @media (max-width: 900px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); }

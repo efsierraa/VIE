@@ -252,9 +252,9 @@ def validar_firma_webhook(
     El `ts` debe ser decimal sin signo y caer dentro de la tolerancia. El
     caller debe pasar el `data.id` real del payload, no un valor de cabecera.
     """
-    secret = str(secret).strip()
-    if not secret:
+    if secret is None or not str(secret).strip():
         return False
+    secret = str(secret).strip()
     data_limpio = (data_id or "").strip()
     request_id = (x_request_id or "").strip()
     if not data_limpio or len(data_limpio) > 160 or not request_id:
