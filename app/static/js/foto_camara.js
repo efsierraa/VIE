@@ -127,7 +127,7 @@
     if (nombre === "NotAllowedError" || nombre === "PermissionDeniedError") {
       return "js.foto_camara.permiso_denegado";
     }
-    if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError" || nombre === "OverconstrainedError") {
+    if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError") {
       return "js.foto_camara.sin_camara";
     }
     if (nombre === "NotReadableError" || nombre === "TrackStartError" || nombre === "AbortError") {
@@ -266,7 +266,9 @@
   }
 
   function capturar() {
-    if (!estado.abierto || !estado.opciones) return;
+    const generacion = estado.generacion;
+    const opciones = estado.opciones;
+    if (!estado.abierto || !opciones) return;
     const video = botonDialogo(".foto-camara-video");
     if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
       mostrarError("js.foto_camara.error_captura", {detener: false});
@@ -283,15 +285,14 @@
     contexto.drawImage(video, 0, 0, lienzo.width, lienzo.height);
     const nombre = "foto-" + Date.now() + ".jpg";
     const alCodificar = (blob) => {
-      if (!estado.abierto) return;
+      if (!estado.abierto || generacion !== estado.generacion) return;
       if (!blob) {
         mostrarError("js.foto_camara.error_captura", {detener: false});
         return;
       }
       const archivo = new File([blob], nombre, {type: "image/jpeg", lastModified: Date.now()});
-      const opciones = estado.opciones;
       cerrarDialogo();
-      if (opciones && typeof opciones.alCapturar === "function") {
+      if (typeof opciones.alCapturar === "function") {
         try {
           const resultado = opciones.alCapturar(archivo);
           if (resultado && typeof resultado.catch === "function") {
@@ -302,6 +303,10 @@
         }
       }
     };
+    if (typeof lienzo.toBlob !== "function") {
+      mostrarError("js.foto_camara.error_captura", {detener: false});
+      return;
+    }
     try {
       lienzo.toBlob(alCodificar, "image/jpeg", 0.9);
     } catch (err) {
@@ -348,7 +353,7 @@
     pista.addEventListener("ended", () => {
       if (generacion !== estado.generacion || !estado.abierto) return;
       mostrarError("js.foto_camara.camara_detenida");
-    });
+    }, {once: true});
     mostrarEstado("js.foto_camara.estado_lista");
     const tomar = botonDialogo(".foto-camara-tomar");
     if (tomar) tomar.disabled = false;
