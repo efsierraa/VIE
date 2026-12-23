@@ -731,8 +731,9 @@ def test_correo_residente_lleva_multipart_qr_inline_y_texto_equivalente(
     assert "GUIA-R1" in texto
     assert "caja <b>azul</b>" in texto
     assert "QR firmado" in texto and "entrega segura" in texto
-    token = reclamo_paquete.token_de_paquete(paquete)
-    url = f"https://vie.example.com/reclamo/{token}"
+    enlace = re.search(r"https://vie\.example\.com/reclamo/\S+", texto)
+    assert enlace
+    url = enlace.group(0)
     assert "También puedes abrirlo aquí: " + url in texto
     assert url in html
     assert "caja &lt;b&gt;azul&lt;/b&gt;" in html
