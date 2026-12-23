@@ -16,6 +16,10 @@ def test_cabeceras_de_seguridad(client):
     assert "frame-ancestors 'none'" in csp
     assert "img-src 'self' data: blob:" in csp
     assert "default-src 'self'" in csp
+    form_action = csp.split("form-action ", 1)[1].split(";", 1)[0]
+    assert "'self'" in form_action
+    assert "https://*.mercadopago.com.co" in form_action
+    assert "https://*.mercadopago.com" in form_action
 
 
 def test_limitador_frena_login_fuerza_bruta(client, monkeypatch):
