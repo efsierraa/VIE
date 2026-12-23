@@ -109,7 +109,7 @@
   "suscribirse.condiciones_pre": "En continuant, vous acceptez les",
   "suscribirse.condiciones": "conditions du service",
   "suscribirse.prueba_titulo": "Essai gratuit de {dias} jours",
-  "suscribirse.prueba_texto": "Commencez sans carte ni prélèvement automatique. Nous vous enverrons un courriel pour confirmer votre compte et activer les 30 jours d’essai ; après confirmation, vous pourrez payer avant la fin de l’essai.",
+  "suscribirse.prueba_texto": "Commencez sans carte ni prélèvement automatique. Nous vous enverrons un courriel pour confirmer votre compte et activer les {dias} jours d’essai ; après confirmation, vous pourrez payer avant la fin de l’essai.",
   "suscribirse.prueba_boton": "Commencer l’essai gratuit de {dias} jours",
   "suscribirse.prueba_nota_cupo": "Jusqu’à {limite} comptes par immeuble pendant l’essai.",
   "suscribirse.prueba_nota_borrado": "Au jour {dias}, s’il n’y a ni paiement approuvé ni activation manuelle, le compte et les données sont supprimés ; il n’y a pas de période de grâce.",

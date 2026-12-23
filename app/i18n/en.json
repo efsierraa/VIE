@@ -109,7 +109,7 @@
   "suscribirse.condiciones_pre": "By continuing you accept the",
   "suscribirse.condiciones": "terms of service",
   "suscribirse.prueba_titulo": "{dias}-day free trial",
-  "suscribirse.prueba_texto": "Start without a card or automatic charge. We will email you a link to confirm your account and activate the 30-day trial; after confirming, you can pay before the trial ends.",
+  "suscribirse.prueba_texto": "Start without a card or automatic charge. We will email you a link to confirm your account and activate the {dias}-day trial; after confirming, you can pay before the trial ends.",
   "suscribirse.prueba_boton": "Start {dias}-day free trial",
   "suscribirse.prueba_nota_cupo": "Up to {limite} accounts per community during the trial.",
   "suscribirse.prueba_nota_borrado": "On day {dias}, if there is no approved payment or manual activation, the account and data are deleted; there is no grace period.",

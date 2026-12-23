@@ -109,7 +109,7 @@
   "suscribirse.condiciones_pre": "Ao continuar você aceita os",
   "suscribirse.condiciones": "termos do serviço",
   "suscribirse.prueba_titulo": "Teste gratuito de {dias} dias",
-  "suscribirse.prueba_texto": "Comece sem cartão e sem cobrança automática. Enviaremos um e-mail para confirmar sua conta e ativar os 30 dias de teste; depois de confirmar, você poderá pagar antes que o teste termine.",
+  "suscribirse.prueba_texto": "Comece sem cartão e sem cobrança automática. Enviaremos um e-mail para confirmar sua conta e ativar os {dias} dias de teste; depois de confirmar, você poderá pagar antes que o teste termine.",
   "suscribirse.prueba_boton": "Começar teste gratuito de {dias} dias",
   "suscribirse.prueba_nota_cupo": "Limite de até {limite} contas por condomínio durante o teste.",
   "suscribirse.prueba_nota_borrado": "No dia {dias}, se não houver pagamento aprovado nem ativação manual, a conta e os dados são excluídos; não há período de carência.",

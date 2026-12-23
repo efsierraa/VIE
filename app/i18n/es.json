@@ -109,7 +109,7 @@
   "suscribirse.condiciones_pre": "Al continuar aceptas las",
   "suscribirse.condiciones": "condiciones del servicio",
   "suscribirse.prueba_titulo": "Prueba gratuita de {dias} días",
-  "suscribirse.prueba_texto": "Empieza sin tarjeta y sin cobro automático. Te enviaremos un correo para confirmar tu cuenta y activar los 30 días de prueba; después podrás pagar antes de que termine.",
+  "suscribirse.prueba_texto": "Empieza sin tarjeta y sin cobro automático. Te enviaremos un correo para confirmar tu cuenta y activar los {dias} días de prueba; después podrás pagar antes de que termine.",
   "suscribirse.prueba_boton": "Empezar prueba gratuita de {dias} días",
   "suscribirse.prueba_nota_cupo": "Cupo de hasta {limite} cuentas por Conjunto durante la prueba.",
   "suscribirse.prueba_nota_borrado": "Al día {dias}, si no hay un pago aprobado ni una activación manual, se borran la cuenta y los datos; no hay periodo de gracia.",

@@ -16,7 +16,7 @@
 {% if mostrar_prueba %}
 <section class="card suscripcion-prueba" aria-labelledby="suscripcion-prueba-titulo">
   <h2 id="suscripcion-prueba-titulo">{{ t('suscribirse.prueba_titulo', dias=prueba_dias) }}</h2>
-  <p>{{ t('suscribirse.prueba_texto') }}</p>
+  <p>{{ t('suscribirse.prueba_texto', dias=prueba_dias) }}</p>
   <ul class="suscripcion-lista">
     <li>{{ t('suscribirse.prueba_nota_cupo', limite=formatear_entero(prueba_limite, idioma)) }}</li>
     <li>{{ t('suscribirse.prueba_nota_borrado', dias=prueba_dias) }}</li>
