@@ -43,6 +43,7 @@ En `/admin/cuentas` creas y administras las cuentas de tu conjunto: `admin`, `gu
 
 - **Nueva cuenta:** se crea inactiva con al menos un contacto (correo o celular móvil con WhatsApp). La app intenta enviar la invitación por correo y, si no puede, por WhatsApp; siempre muestra el enlace manual con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**.
 - **Invitación:** dura 72 horas, sirve una sola vez y se invalida al reenviarla o generar una nueva. Mientras está pendiente no se puede asignar clave ni activar manualmente. El invitado define su clave (8 a 72 caracteres; los acentos y emojis cuentan como varios) en `/invitacion/<token>` y luego entra con el código del conjunto.
+- **Idioma de avisos e invitaciones:** un aviso o una invitación se redacta en el idioma guardado en la cuenta del destinatario; si no hay preferencia, usa el idioma activo de la petición y, por defecto, español. El selector de la cabecera guarda la preferencia en la cuenta con sesión iniciada.
 - **Reenviar invitación / Nueva invitación:** genera un enlace nuevo e invalida el anterior. Desactivar la cuenta revoca el enlace pendiente.
 - **Importar usuarios desde CSV:** crea cuentas activas con la columna `clave`; revisa el formato en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 - **Activar, desactivar, asignar clave y reiniciar 2FA:** se hace desde la misma lista de cuentas. El reinicio de 2FA exige un motivo y queda registrado.

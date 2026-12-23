@@ -62,6 +62,7 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 
 ## Avis et rappels
 
+- Le texte de l’avis, le HTML, les instructions et le résumé WhatsApp sont rédigés dans la langue enregistrée sur le compte du résident; si le compte n’a pas de préférence, ils utilisent la langue active de la requête et, dans les balayages sans navigateur ou pour les tiers sans compte, l’espagnol.
 - Quand un colis devient `en_porteria`, l’application envoie un avis immédiat ; elle envoie aussi des rappels à un résident ayant un compte tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels.
 - Un **résident ayant un compte** reçoit l’avis si son compte a un courriel ou un cellulaire mobile compatible WhatsApp et que le canal est actif ; l’avis inclut les instructions et toujours son QR signé (et aussi le Code128 du code court si l’immeuble utilise le code à barres). Le QR signé du résident est envoyé uniquement aux contacts de son compte, jamais à une adresse indiquée par le garde.
 - Un **destinataire non enregistré** reçoit l’avis à l’adresse de courriel facultative indiquée à l’enregistrement si le canal de courriel est actif et, si Twilio WhatsApp est actif, sur le cellulaire du colis. Les messages de colis de tiers n’utilisent pas le contact du garde.

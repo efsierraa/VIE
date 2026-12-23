@@ -40,6 +40,7 @@ stateDiagram-v2
 - The account list shows `pendiente de invitación`, `invitación vencida`, or `invitación revocada`.
 - Deactivating the account revokes the pending link.
 - The invitation is sent only if there is a valid public HTTPS URL; otherwise the manual link remains (in local HTTP it uses the browser origin).
+- The invitation is written in the language saved on the invited account; if it has no preference, it uses the active request language of the person sending it and, by default, Spanish. The header selector updates the account preference when signed in.
 
 ## Password and 2FA
 

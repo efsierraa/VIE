@@ -40,6 +40,7 @@ stateDiagram-v2
 - La liste de comptes affiche `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
 - Désactiver le compte révoque le lien en attente.
 - L’invitation n’est envoyée que s’il existe une URL publique HTTPS valide; sinon le lien manuel reste disponible (en HTTP local, il utilise l’origine du navigateur).
+- L’invitation est rédigée dans la langue enregistrée sur le compte invité; si celui-ci n’a pas de préférence, elle utilise la langue active de la requête de la personne qui l’envoie et, par défaut, l’espagnol. Le sélecteur de l’en-tête met à jour la préférence du compte lorsque la session est ouverte.
 
 ## Mot de passe et 2FA
 

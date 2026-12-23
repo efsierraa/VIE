@@ -37,7 +37,7 @@ from app import (
     recordatorios,
     retencion_suscripciones,
 )
-from app.auth import SuscripcionVencida
+from app.auth import SuscripcionVencida, current_user_or_none
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
@@ -1644,6 +1644,35 @@ def _migrar_pii() -> None:
         )
 
 
+def _agregar_idioma_usuario() -> None:
+    """Preferencia de idioma de la cuenta para avisos e invitaciones (#315).
+
+    Idempotente en SQLite y PostgreSQL. La columna nace nullable: las cuentas
+    existentes quedan sin preferencia guardada y usan el idioma del request o
+    español.
+    """
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    columnas = {c["name"] for c in insp.get_columns("users")}
+    if "idioma" in columnas:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE users {agregar} idioma VARCHAR(5)")
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("users")}
+        if not _error_columna_existente(exc, "idioma") or "idioma" not in actuales:
+            _vie_log.exception("users_idioma_migracion_fallo original=%s", exc)
+            raise RuntimeError("No se pudo agregar la columna idioma a users") from exc
+        _vie_log.warning("users_idioma_columna_ya_existente error=%s", exc)
+
+
 def _agregar_columnas_contingencia_paquetes() -> None:
     """Columnas e índice de la importación CSV de contingencia (#244).
 
@@ -1955,6 +1984,7 @@ def _ensure_schema():
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
+    _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
@@ -2748,6 +2778,21 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
             raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
     elegido = i18n.normalizar_idioma(idioma)
+    try:
+        with SessionLocal() as db:
+            usuario = current_user_or_none(request, db)
+            if usuario is not None and usuario.idioma != elegido:
+                usuario.idioma = elegido
+                try:
+                    db.commit()
+                except SQLAlchemyError:
+                    _vie_log.exception("idioma_cuenta_guardar_falló")
+                    try:
+                        db.rollback()
+                    except Exception:
+                        _vie_log.exception("idioma_cuenta_rollback_falló")
+    except SQLAlchemyError:
+        _vie_log.exception("idioma_cuenta_leer_falló")
     ruta = siguiente.replace("\\", "")
     partes = urlparse(ruta)
     ruta_decodificada = unquote(partes.path)

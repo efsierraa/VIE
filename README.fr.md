@@ -128,8 +128,9 @@ sélecteur avec drapeaux (un drapeau hybride de la Colombie et du Mexique pour l
 pas celui de l’Espagne, celui des États-Unis pour l’anglais, celui du Brésil pour le
 portugais et celui du Canada pour le français) et les sigles **ES**, **EN**, **PT** et
 **FR** qui changent la langue sans quitter l’écran actuel et fonctionnent sans JavaScript;
-la préférence est enregistrée
-dans le cookie `vie_idioma` pendant un an et l’espagnol est la langue par défaut.
+la préférence est enregistrée dans le cookie `vie_idioma` pendant un an et, lorsque la
+session est ouverte, la langue choisie est aussi enregistrée sur le compte pour les avis de
+colis et les invitations; l’espagnol est la langue par défaut.
 L’application déclare la langue active dans `<html lang="...">` (`es`, `en-US`, `pt-BR` ou
 `fr-CA`), traduit les gabarits, les messages JavaScript, les erreurs visibles de l’API et
 les étiquettes d’exportation, et lit les textes de `app/i18n/es.json`, `app/i18n/en.json`,
@@ -484,6 +485,11 @@ points d’accès sont dans
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#per-building-own-configuration-282).
 
 ### Invitations et rappels automatiques
+
+Les avis de colis et les invitations sont rédigés dans la langue enregistrée sur le compte
+du destinataire; sans préférence enregistrée, ils utilisent la langue active de la requête
+et, par défaut, l’espagnol. Un tiers sans compte utilise la langue de la requête ou
+l’espagnol.
 
 Les inscriptions individuelles — tout rôle depuis `/admin/cuentas` et les administrateurs
 depuis `/plataforma` — créent un compte **inactif** avec au moins un contact (courriel ou

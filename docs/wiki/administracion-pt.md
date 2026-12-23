@@ -43,6 +43,7 @@ Em `/admin/cuentas` você cria e administra as contas do seu condomínio: `admin
 
 - **Nova conta:** é criada inativa com pelo menos um contato (e-mail ou celular móvel com WhatsApp). O aplicativo tenta enviar o convite por e-mail e, se não conseguir, por WhatsApp; sempre mostra o link manual com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**.
 - **Convite:** dura 72 horas, serve uma única vez e é invalidado ao reenviá-lo ou gerar um novo. Enquanto está pendente não se pode atribuir senha nem ativar manualmente. O convidado define sua senha (8 a 72 caracteres; acentos e emojis contam como vários) em `/invitacion/<token>` e depois entra com o código do condomínio.
+- **Idioma dos avisos e convites:** um aviso ou convite é redigido no idioma salvo na conta do destinatário; sem preferência, usa o idioma ativo da requisição e, por padrão, o espanhol. O seletor do cabeçalho salva a preferência na conta com sessão iniciada.
 - **Reenviar convite / Novo convite:** gera um link novo e invalida o anterior. Desativar a conta revoga o link pendente.
 - **Importar usuários a partir de CSV:** cria contas ativas com a coluna `clave`; revise o formato no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 - **Ativar, desativar, atribuir senha e reiniciar 2FA:** é feito na mesma lista de contas. O reinício do 2FA exige um motivo e fica registrado.

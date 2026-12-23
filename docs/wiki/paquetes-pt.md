@@ -62,6 +62,7 @@ Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsier
 
 ## Avisos e lembretes
 
+- O texto do aviso, o HTML, as instruções e o resumo de WhatsApp são redigidos no idioma salvo na conta do morador; se a conta não tiver preferência, usam o idioma ativo da requisição e, em varreduras sem navegador ou para terceiros sem conta, o espanhol.
 - Quando uma encomenda fica `en_porteria`, o aplicativo envia um aviso imediato; a um morador com conta também envia lembretes enquanto continuar pendente, com uma janela de três dias entre avisos reais.
 - Um **morador com conta** recebe o aviso se sua conta tiver e-mail ou celular móvel com WhatsApp e o canal estiver ativo; o aviso inclui as instruções e sempre seu QR assinado (e também o Code128 do código curto se o condomínio usa código de barras). O QR assinado do morador é enviado apenas aos contatos de sua conta, nunca a um endereço informado pelo guarda.
 - Um **destinatário não cadastrado** recebe o aviso no e-mail opcional informado no registro se o canal de e-mail estiver ativo e, se o Twilio WhatsApp estiver ativo, no celular da encomenda. As mensagens de encomenda de terceiros não usam o contato do guarda.

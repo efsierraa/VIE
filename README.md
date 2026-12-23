@@ -123,9 +123,10 @@ Unidos, portugués de Brasil y francés de Canadá. La cabecera muestra un selec
 banderas (una bandera híbrida de Colombia y México para español, no la de España, la de
 Estados Unidos para inglés, la de Brasil para portugués y la de Canadá para francés) y las
 siglas ES, EN, PT y FR que cambian el idioma sin salir de la pantalla actual y funcionan sin
-JavaScript; la preferencia se guarda en la cookie `vie_idioma` durante un año y el español
-queda como idioma por
-defecto. La app declara el idioma activo en `<html lang="...">` (`es`, `en-US`, `pt-BR` o
+JavaScript; la preferencia se guarda en la cookie `vie_idioma` durante un año y, si la
+sesión está iniciada, el idioma elegido también se guarda en la cuenta para los avisos de
+paquetes y las invitaciones; el español queda como idioma por defecto. La app declara el
+idioma activo en `<html lang="...">` (`es`, `en-US`, `pt-BR` o
 `fr-CA`), traduce plantillas, mensajes de JavaScript, errores visibles de la API y
 etiquetas de exportación, y lee los textos de `app/i18n/es.json`, `app/i18n/en.json`,
 `app/i18n/pt.json` y `app/i18n/fr.json`.
@@ -529,6 +530,10 @@ técnica y los endpoints están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md#configuración-propia-por-conjunto-282).
 
 ### Invitaciones y recordatorios automáticos
+
+Los avisos de paquetes y las invitaciones se redactan en el idioma guardado en la cuenta
+del destinatario; sin preferencia guardada usan el idioma activo de la petición y, por
+defecto, español. Un tercero sin cuenta usa el idioma de la petición o español.
 
 Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde
 `/plataforma`— crean una cuenta **inactiva** con al menos un contacto (correo o celular

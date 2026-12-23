@@ -8,7 +8,8 @@ from conftest import login
 from markupsafe import escape
 
 from app import i18n
-from app.models import VISITOR_ROLES, etiqueta_rol_visitante
+from app.database import SessionLocal
+from app.models import VISITOR_ROLES, User, etiqueta_rol_visitante
 from app.i18n import html_catalogo
 
 
@@ -303,6 +304,82 @@ def test_error_de_api_usa_el_idioma_activo(client):
     assert r.status_code == 401
     assert r.json()["detail"] == "Not authenticated"
     client.cookies.clear()
+
+
+def test_cambiar_idioma_con_sesion_guarda_preferencia_de_cuenta(client):
+    client.cookies.clear()
+    login(client, "residente1")
+    with SessionLocal() as db:
+        usuario = db.query(User).filter(User.username == "residente1").one()
+        uid = usuario.id
+        original = usuario.idioma
+        usuario.idioma = None
+        db.commit()
+    try:
+        r = client.post(
+            "/idioma",
+            data={"idioma": "en", "siguiente": "/residente"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        assert "vie_idioma=en" in r.headers["set-cookie"]
+        with SessionLocal() as db:
+            assert db.get(User, uid).idioma == "en"
+
+        r = client.post(
+            "/idioma",
+            data={"idioma": "de", "siguiente": "/residente"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        assert "vie_idioma=es" in r.headers["set-cookie"]
+        with SessionLocal() as db:
+            assert db.get(User, uid).idioma == "es"
+
+        client.cookies.clear()
+        r = client.post(
+            "/idioma",
+            data={"idioma": "fr", "siguiente": "/login"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303
+        assert "vie_idioma=fr" in r.headers["set-cookie"]
+        with SessionLocal() as db:
+            assert db.get(User, uid).idioma == "es"
+    finally:
+        with SessionLocal() as db:
+            usuario = db.get(User, uid)
+            usuario.idioma = original
+            db.commit()
+        client.cookies.clear()
+
+
+def test_migracion_idioma_de_usuario_es_idempotente(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, inspect as sa_inspect
+
+    from app import main
+
+    motor = create_engine(f"sqlite:///{tmp_path / 'migracion.db'}")
+    with motor.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(80))"
+        )
+        conn.exec_driver_sql("INSERT INTO users (username) VALUES ('viejo')")
+    monkeypatch.setattr(main, "engine", motor)
+    try:
+        main._agregar_idioma_usuario()
+        main._agregar_idioma_usuario()
+        columnas = {c["name"]: c for c in sa_inspect(motor).get_columns("users")}
+        assert "idioma" in columnas and columnas["idioma"]["nullable"]
+        with motor.connect() as conn:
+            assert (
+                conn.exec_driver_sql(
+                    "SELECT idioma FROM users WHERE username = 'viejo'"
+                ).scalar()
+                is None
+            )
+    finally:
+        motor.dispose()
 
 
 def _selector_idioma(pagina: str) -> str:

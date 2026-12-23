@@ -100,7 +100,7 @@ The usage and operation guide for guards, administration, residents, and securit
 
 ## Languages
 
-The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. The header shows a selector with flags (a hybrid flag of Colombia and Mexico for Spanish, not Spain, the United States for English, Brazil for Portuguese, and Canada for French) and the ES, EN, PT, and FR codes that switch the language without leaving the current screen and work without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">` (`es`, `en-US`, `pt-BR`, or `fr-CA`), translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json`, and `app/i18n/fr.json`.
+The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. The header shows a selector with flags (a hybrid flag of Colombia and Mexico for Spanish, not Spain, the United States for English, Brazil for Portuguese, and Canada for French) and the ES, EN, PT, and FR codes that switch the language without leaving the current screen and work without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and, when signed in, the chosen language is also stored on the account for package notices and invitations; Spanish is the default. The app declares the active language in `<html lang="...">` (`es`, `en-US`, `pt-BR`, or `fr-CA`), translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json`, and `app/i18n/fr.json`.
 
 Every interface change updates all four catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in all four languages: [README.md](README.md), [README.pt.md](README.pt.md), [README.fr.md](README.fr.md), the wiki pages (`*-en.md`, `*-pt.md`, and `*-fr.md`), and the user guides under `docs/` with their counterparts and language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
 
@@ -225,6 +225,10 @@ technical guide and endpoints are in
 [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#per-building-own-configuration-282).
 
 ### Invitations and automatic reminders
+
+Package notices and invitations are written in the language stored on the recipient's
+account; without a saved preference they use the active request language and, by default,
+Spanish. A third party without an account uses the request language or Spanish.
 
 Individual sign-ups — any role from `/admin/cuentas` and administrators from `/plataforma` — create an **inactive** account with at least one contact (email or WhatsApp-enabled mobile phone) and send an invitation to set the password. The invitation lasts **72 hours**, works only once, and is regenerated from the same account; while it is pending, a password cannot be assigned and the account cannot be activated manually. The administration CSV keeps its `clave` column and creates active accounts.
 

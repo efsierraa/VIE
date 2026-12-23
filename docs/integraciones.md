@@ -122,10 +122,10 @@ La plantilla se crea y aprueba en Twilio/Meta fuera de VIE. En VIE solo se guard
 
 | Uso | Variables posicionales |
 |---|---|
-| Invitación | `{{1}}` nombre del conjunto · `{{2}}` código del conjunto · `{{3}}` usuario · `{{4}}` enlace absoluto de invitación · `{{5}}` vencimiento (`72 horas`) |
-| Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen de paquetes con código corto, guía y descripción separados por ` | `; incluye la URL pública firmada `/reclamo/<token>` cuando existe URL pública configurada (guardada o `RAILWAY_PUBLIC_DOMAIN`) |
+| Invitación | `{{1}}` nombre del conjunto · `{{2}}` código del conjunto · `{{3}}` usuario · `{{4}}` enlace absoluto de invitación · `{{5}}` vencimiento localizado (por ejemplo, `72 horas` o `72 hours`) |
+| Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen localizado de paquetes con código corto, guía y descripción separados por ` | `; incluye la URL pública firmada `/reclamo/<token>` cuando existe URL pública configurada (guardada o `RAILWAY_PUBLIC_DOMAIN`) |
 
-Por ejemplo, una plantilla de invitación puede decir: «Hola, tu cuenta {{3}} en {{1}} (código {{2}}) está lista. Define tu clave en {{4}}; vence en {{5}}». El texto exacto lo define la plantilla aprobada; VIE solo sustituye las variables.
+Por ejemplo, una plantilla de invitación puede decir: «Hola, tu cuenta {{3}} en {{1}} (código {{2}}) está lista. Define tu clave en {{4}}; vence en {{5}}». El texto exacto lo define la plantilla aprobada; VIE solo sustituye las variables, y los valores de `{{2}}` y `{{5}}` llegan en el idioma del destinatario.
 
 - El interruptor maestro **Activar WhatsApp para toda la plataforma** nace apagado y se habilita cuando las credenciales están configuradas; en producción también deben estar los dos SID de plantilla.
 - Cada mensaje enviado se cobra en la cuenta de Twilio. Meta puede cobrar por conversación o plantilla según el país y la categoría.
@@ -146,6 +146,23 @@ Reglas:
 
 ## Qué se envía en cada caso
 
+### Idioma de los mensajes
+
+Las invitaciones y los avisos de paquetes usan los mismos catálogos que la interfaz
+(`es`, `en`, `pt` y `fr`) y se redactan en el idioma del destinatario:
+
+- Un destinatario con cuenta usa `users.idioma` si tiene una preferencia guardada. El
+  selector de la cabecera actualiza esa columna al elegir idioma con sesión iniciada. Las
+  cuentas existentes tienen `users.idioma = NULL` hasta que eligen una vez.
+- Si la cuenta no tiene preferencia, se usa el idioma de la petición que origina el aviso
+  o la invitación; si no hay petición (por ejemplo, el barrido periódico en segundo
+  plano), español.
+- Un tercero sin cuenta no tiene preferencia propia: usa el idioma de la petición que
+  originó el aviso inmediato y, en un envío sin petición, español.
+- El orden y los nombres de las variables de WhatsApp no cambian: los textos de las
+  variables `{{2}}` (resumen de paquetes) y `{{5}}` (vencimiento de la invitación) se
+  generan ya traducidos.
+
 ### Invitaciones
 
 Toda alta individual —desde `/admin/cuentas` o desde `/plataforma`— crea la cuenta **inactiva** y exige al menos un contacto: correo o celular móvil con WhatsApp. El CSV de administración sigue creando cuentas activas con su columna `clave`.
@@ -161,6 +178,7 @@ La invitación vence a las 72 horas, sirve una sola vez y la cuenta solo se acti
 ### Avisos de paquetes
 
 - Se avisa cuando un paquete queda `en_porteria`: un **residente con cuenta** recibe correo si `users.email` existe y, cuando WhatsApp está activo y hay celular de cuenta, también WhatsApp; un **tercero sin cuenta** recibe aviso si el guarda indicó el correo opcional del paquete o si tiene celular. No se avisa por entrega, confirmación o disputa.
+- El texto, el HTML, el resumen de WhatsApp y las instrucciones se redactan en el idioma del destinatario (ver [Idioma de los mensajes](#idioma-de-los-mensajes)).
 - Hay un intento inmediato al registrar el paquete y recordatorios mientras siga en portería, con una ventana de tres días entre avisos reales. Los paquetes importados de contingencia siguen sin avisos automáticos.
 - Un **residente registrado** recibe siempre el **QR firmado**; si el conjunto usa `barras`, recibe además el Code128 del código corto. No existe un campo del guarda para redirigir ese QR: solo va a los contactos de su cuenta, y el guarda ve si la cuenta tiene correo (sin la dirección) y el estado del aviso.
 - Un **tercero sin cuenta** recibe siempre el **QR firmado** y, si el conjunto usa `barras`, además el Code128 del código corto, junto con el código corto, guía, descripción, destino e instrucciones; al reclamar se exige documento de identidad, y su QR es una alternativa que no exonera.

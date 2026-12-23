@@ -40,6 +40,7 @@ stateDiagram-v2
 - La lista de cuentas muestra el estado `pendiente de invitación`, `invitación vencida` o `invitación revocada`.
 - Desactivar la cuenta revoca el enlace pendiente.
 - La invitación se envía solo si hay una URL pública HTTPS válida; si no, queda el enlace manual (en HTTP local usa el origen del navegador).
+- La invitación se redacta en el idioma guardado en la cuenta invitada; si no tiene preferencia, usa el idioma activo de la petición de quien la envía y, por defecto, español. El selector de la cabecera actualiza la preferencia de la cuenta con sesión iniciada.
 
 ## Contraseña y 2FA
 
