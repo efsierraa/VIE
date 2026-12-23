@@ -122,7 +122,8 @@ por nombre y, solo si no hay nombre, por texto.
   solo se guarda al pulsar **Guardar**; **Cancelar** descarta el cambio.
 - `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devuelve
   `{...opciones, deviceId: {exact: String(id)}}` si hay una cámara guardada y no se fuerza
-  la automática; si no, `{...opciones, facingMode: {ideal: "environment"}}`.
+  la automática; si no, conserva `opciones.facingMode` cuando ya viene definido y, si falta,
+  añade `facingMode: {ideal: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envuelve `getUserMedia` para la
   cámara directa de los tres visores. Pide `width: {ideal: 1920}` y `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` con `videoConstraints` que combinan

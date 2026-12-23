@@ -109,13 +109,13 @@ function leerCamaraGuardada() {
 }
 
 function guardarCamaraSeleccionada(deviceId) {
-  const valor = deviceId ? String(deviceId) : deviceId;
+  const valor = deviceId === null || deviceId === undefined ? "" : String(deviceId);
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.guardarCamaraSeleccionada === "function") {
     return modulo.guardarCamaraSeleccionada(valor);
   }
   try {
-    if (valor) localStorage.setItem(CLAVE_CAMARA_PORTERIA, String(valor));
+    if (valor) localStorage.setItem(CLAVE_CAMARA_PORTERIA, valor);
     else localStorage.removeItem(CLAVE_CAMARA_PORTERIA);
     return true;
   } catch (err) {
@@ -715,6 +715,7 @@ function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamar
     ? ""
     : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
   if (id) return { ...opciones, deviceId: { exact: String(id) } };
+  if (opciones && opciones.facingMode !== undefined) return { ...opciones };
   return { ...opciones, facingMode: { ideal: "environment" } };
 }
 

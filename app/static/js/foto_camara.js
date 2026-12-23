@@ -39,6 +39,7 @@
       ? ""
       : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
     if (id) return {...opciones, deviceId: {exact: String(id)}};
+    if (opciones && opciones.facingMode !== undefined) return {...opciones};
     return {...opciones, facingMode: {ideal: "environment"}};
   }
 
@@ -421,6 +422,7 @@
   }
 
   async function iniciarCamara(generacion) {
+    limpiarAviso();
     const media = navigator && navigator.mediaDevices;
     if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
       mostrarError("js.foto_camara.sin_api");

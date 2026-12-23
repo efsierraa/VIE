@@ -48,9 +48,17 @@ function probarModulo() {
     trasGuardar: datos.getItem("vie_camara_id"),
     borradoOk: api.guardarCamaraSeleccionada(""),
     trasBorrar: datos.getItem("vie_camara_id"),
+    guardarCero: api.guardarCamaraSeleccionada(0),
+    trasGuardarCero: datos.getItem("vie_camara_id"),
+    guardarNulo: api.guardarCamaraSeleccionada(null),
+    trasGuardarNulo: datos.getItem("vie_camara_id"),
+    guardarIndefinido: api.guardarCamaraSeleccionada(undefined),
+    trasGuardarIndefinido: datos.getItem("vie_camara_id"),
     restriccionConId: api.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-x"),
     restriccionAutomatica: api.restriccionesVideoCamara({ width: { ideal: 1920 } }, true, "cam-x"),
     restriccionSinId: api.restriccionesVideoCamara(),
+    restriccionFacingLlamador: api.restriccionesVideoCamara({ facingMode: { exact: "user" } }, true, "cam-x"),
+    restriccionFacingAuto: api.restriccionesVideoCamara({ facingMode: { exact: "environment" } }, false, ""),
   };
   datos.setItem("vie_camara_id", "cam-a");
   salida.restriccionDesdeAlmacen = api.restriccionesVideoCamara({}, false, null);
@@ -295,6 +303,7 @@ function probarPorteria() {
     restriccionesUndefined: sinModulo.contexto.restriccionesVideoCamara({}, false, undefined),
     restriccionesConId: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
     restriccionesAutomatica: sinModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
+    restriccionesFacingLlamador: sinModulo.contexto.restriccionesVideoCamara({ facingMode: { exact: "user" } }, true, "cam-p"),
     errorNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
     errorTexto: sinModulo.contexto.esErrorCamaraNoDisponible({ message: "OverconstrainedError: no" }),
     errorPermiso: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
@@ -303,6 +312,12 @@ function probarPorteria() {
     trasGuardar: almacenSinModulo.getItem("vie_camara_id"),
     borrar: sinModulo.contexto.guardarCamaraSeleccionada(""),
     trasBorrar: almacenSinModulo.getItem("vie_camara_id"),
+    guardarCero: sinModulo.contexto.guardarCamaraSeleccionada(0),
+    trasGuardarCero: almacenSinModulo.getItem("vie_camara_id"),
+    guardarNulo: sinModulo.contexto.guardarCamaraSeleccionada(null),
+    trasGuardarNulo: almacenSinModulo.getItem("vie_camara_id"),
+    guardarIndefinido: sinModulo.contexto.guardarCamaraSeleccionada(undefined),
+    trasGuardarIndefinido: almacenSinModulo.getItem("vie_camara_id"),
   };
   const llamadas = [];
   const conStub = crear(false, almacenar({}), {
@@ -310,6 +325,9 @@ function probarPorteria() {
   });
   const normalizado = {
     numero: conStub.contexto.guardarCamaraSeleccionada(123),
+    cero: conStub.contexto.guardarCamaraSeleccionada(0),
+    nulo: conStub.contexto.guardarCamaraSeleccionada(null),
+    indefinido: conStub.contexto.guardarCamaraSeleccionada(undefined),
     vacio: conStub.contexto.guardarCamaraSeleccionada(""),
     argumentos: llamadas,
   };
@@ -515,9 +533,17 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
     assert datos["trasGuardar"] == "cam-b"
     assert datos["borradoOk"] is True
     assert datos["trasBorrar"] is None
+    assert datos["guardarCero"] is True
+    assert datos["trasGuardarCero"] == "0"
+    assert datos["guardarNulo"] is True
+    assert datos["trasGuardarNulo"] is None
+    assert datos["guardarIndefinido"] is True
+    assert datos["trasGuardarIndefinido"] is None
     assert datos["restriccionConId"] == {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-x"}}
     assert datos["restriccionAutomatica"] == {"width": {"ideal": 1920}, "facingMode": {"ideal": "environment"}}
     assert datos["restriccionSinId"] == {"facingMode": {"ideal": "environment"}}
+    assert datos["restriccionFacingLlamador"] == {"facingMode": {"exact": "user"}}
+    assert datos["restriccionFacingAuto"] == {"facingMode": {"exact": "environment"}}
     assert datos["restriccionDesdeAlmacen"] == {"deviceId": {"exact": "cam-a"}}
     assert datos["restriccionUndefined"] == {"deviceId": {"exact": "cam-a"}}
     assert datos["errores"] == {
@@ -747,6 +773,7 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "restriccionesUndefined": {"deviceId": {"exact": "cam-p"}},
         "restriccionesConId": {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-p"}},
         "restriccionesAutomatica": {"facingMode": {"ideal": "environment"}},
+        "restriccionesFacingLlamador": {"facingMode": {"exact": "user"}},
         "errorNotFound": True,
         "errorTexto": True,
         "errorPermiso": False,
@@ -755,11 +782,20 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "trasGuardar": "cam-x",
         "borrar": True,
         "trasBorrar": None,
+        "guardarCero": True,
+        "trasGuardarCero": "0",
+        "guardarNulo": True,
+        "trasGuardarNulo": None,
+        "guardarIndefinido": True,
+        "trasGuardarIndefinido": None,
     }
     assert porteria["normalizado"] == {
         "numero": True,
+        "cero": True,
+        "nulo": True,
+        "indefinido": True,
         "vacio": True,
-        "argumentos": ["123", ""],
+        "argumentos": ["123", "0", "", "", ""],
     }
     assert porteria["normal"] == {
         "leida": "cam-p",

@@ -26,8 +26,9 @@
   }
 
   function guardarCamaraSeleccionada(deviceId) {
+    const valor = deviceId === null || deviceId === undefined ? "" : String(deviceId);
     try {
-      if (deviceId) localStorage.setItem(CLAVE_CAMARA, String(deviceId));
+      if (valor) localStorage.setItem(CLAVE_CAMARA, valor);
       else localStorage.removeItem(CLAVE_CAMARA);
       return true;
     } catch (err) {
@@ -41,6 +42,7 @@
       ? ""
       : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
+    if (opciones && opciones.facingMode !== undefined) return { ...opciones };
     return { ...opciones, facingMode: { ideal: "environment" } };
   }
 

@@ -122,7 +122,8 @@ em cache), usam um fallback mínimo local que lê `vie_camara_id`, aplica
   só é salva ao pressionar **Salvar**; **Cancelar** descarta a mudança.
 - `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devolve
   `{...opciones, deviceId: {exact: String(id)}}` se houver uma câmera salva e a automática
-  não for forçada; se não, `{...opciones, facingMode: {ideal: "environment"}}`.
+  não for forçada; se não, conserva `opciones.facingMode` quando já vem definido e, se
+  faltar, acrescenta `facingMode: {ideal: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envolve `getUserMedia` para a
   câmera direta dos três visores. Pede `width: {ideal: 1920}` e `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` com `videoConstraints` que combinam

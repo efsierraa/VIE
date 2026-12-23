@@ -464,6 +464,7 @@
       ? ""
       : (idCamara === null || idCamara === undefined ? camaraGuardada() : idCamara);
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
+    if (opciones && opciones.facingMode !== undefined) return { ...opciones };
     return { ...opciones, facingMode: { ideal: "environment" } };
   }
 
@@ -1603,9 +1604,10 @@
       aplicarControlesCamaraDocumento(video);
       if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
-        // Se conserva vie_camara_id a propósito (contrato de #328, igual que
-        // porteria.js y foto_camara.js) para que el guarda la cambie en
-        // Configuración de cámara y no se borre automáticamente.
+        // Se conserva vie_camara_id a propósito (contrato de #328 documentado
+        // en docs/configuracion-camara*): el guarda puede cambiarla en
+        // Configuración de cámara cuando está disponible en /guarda o
+        // /guarda/paquetes; no se borra automáticamente.
         marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);
