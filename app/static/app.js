@@ -336,12 +336,15 @@ function textoDialogo(texto) {
 // saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
 // el atributo de origen lo escapa Jinja con el autoescape de HTML.
 function normalizarContextoConfirmacion(texto) {
+  const recortarTexto = typeof window.recortarTexto === "function"
+    ? window.recortarTexto
+    : (valor, maximo) => valor.slice(0, maximo);
   const limpio = textoDialogo(texto);
   if (!limpio) return "";
   if (limpio.length <= 300) return "\n\n" + limpio;
-  const recorte = window.recortarTexto(limpio, 299);
+  const recorte = recortarTexto(limpio, 299);
   const espacio = recorte.lastIndexOf(" ");
-  return "\n\n" + (espacio > 80 ? window.recortarTexto(recorte, espacio) : recorte) + "…";
+  return "\n\n" + (espacio > 80 ? recortarTexto(recorte, espacio) : recorte) + "…";
 }
 
 // Normaliza un valor booleano de configuración; ausente o vacío usa el default.

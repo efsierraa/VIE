@@ -4,6 +4,9 @@
 (() => {
   const form = document.getElementById("soporte-form");
   if (!form) return;
+  const recortarTexto = typeof window.recortarTexto === "function"
+    ? window.recortarTexto
+    : (valor, maximo) => valor.slice(0, maximo);
   // Con JS, el formulario usa los mensajes de #soporte-error y no los globos
   // del navegador. Sin JS, el <noscript> de la plantilla lo explica.
   form.noValidate = true;
@@ -75,7 +78,7 @@
     }
     const bytes = new Uint8Array(binario.length);
     for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
-    return new File([bytes], window.recortarTexto(String(nombre || "foto"), 120), {
+    return new File([bytes], recortarTexto(String(nombre || "foto"), 120), {
       type: coincidencia[1].toLowerCase(),
     });
   }

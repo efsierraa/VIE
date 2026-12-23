@@ -19,6 +19,9 @@
     return;
   }
   const TIPO_GENERICO_PERFIL = "DOC";
+  const recortarTexto = typeof window.recortarTexto === "function"
+    ? window.recortarTexto
+    : (valor, maximo) => valor.slice(0, maximo);
   const CLAVES_METODO_FALLBACK = {
     manual: "doc.metodo.manual",
     pdf417: "doc.metodo.pdf417",
@@ -68,7 +71,7 @@
   }
 
   function normalizarTexto(texto, maximo) {
-    return window.recortarTexto(String(texto || "").replace(/\s+/g, " ").trim(), maximo);
+    return recortarTexto(String(texto || "").replace(/\s+/g, " ").trim(), maximo);
   }
 
   function limpiarEstadoComponente() {
