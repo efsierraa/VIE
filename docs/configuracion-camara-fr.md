@@ -2,7 +2,7 @@
 
 [Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | [Português](configuracion-camara-pt.md) | Français
 
-Les trois scanners de la guérite et le dialogue de photo sur bureau (colis, pièce et assistance) utilisent la caméra de l’appareil et partagent la préférence de caméra. La préférence de caméra et celle de restauration expérimentale par IA sont par appareil et navigateur, pas par compte; les noms des appareils ne sont pas envoyés au serveur. La restauration s’applique seulement aux visionneuses. Les scanners acceptent les codes QR et les codes à barres; le format des laissez-passer et réclamations générés se choisit dans **Mon profil** (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
+Les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue de photo sur bureau (colis, pièce et assistance) utilisent la caméra de l’appareil et partagent la préférence de caméra. La préférence de caméra et celle de restauration expérimentale par IA sont par appareil et navigateur, pas par compte; les noms des appareils ne sont pas envoyés au serveur. La restauration s’applique seulement aux visionneuses. Les scanners acceptent les codes QR et les codes à barres; le format des laissez-passer et réclamations générés se choisit dans **Mon profil** (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
 
 | Écran | Scanner | Usage |
 |---|---|---|
@@ -16,7 +16,7 @@ Les trois visionneuses partagent le même lecteur de caméra (`EscaneoBarras`), 
 
 Le dialogue **Paramètres de la caméra** (`#dialogo-config-camara`, dans `app/templates/_configuracion_camara.html`) contient :
 
-- **Caméra à utiliser pour scanner** : **Automatique (celle choisie par le navigateur)** ou l’une des caméras vidéo disponibles. Enregistrée dans `localStorage` sous la clé `vie_camara_id` et contient seulement le `deviceId` choisi. Le dialogue n’existe que dans `/guarda` et `/guarda/paquetes`; la même préférence de l’appareil et du navigateur sert à la caméra des pièces et au dialogue de photo de `/soporte` et `/admin/historial`.
+- **Caméra à utiliser pour scanner** : **Automatique (celle choisie par le navigateur)** ou l’une des caméras vidéo disponibles. Enregistrée dans `localStorage` sous la clé `vie_camara_id` et contient seulement le `deviceId` choisi. Le dialogue n’existe que dans `/guarda` et `/guarda/paquetes`; la préférence est partagée dans ce navigateur avec la caméra des pièces et le dialogue de photo de colis, pièce et assistance (`/guarda`, `/guarda/paquetes`, `/soporte` et `/admin/historial`). Sur mobile, les visionneuses et la caméra des pièces utilisent toujours `getUserMedia` avec cette préférence; seul le dialogue de photo sur mobile utilise la caméra native (`input capture`).
 - **Restauration expérimentale par IA** : case décochée par défaut. Enregistrée dans `localStorage` sous la clé `vie_restauracion_ia` (`"1"` activée, `"0"` désactivée; si la clé n’existe pas, elle est désactivée). La préférence est par appareil et s’applique aux scanners de `/guarda` et `/guarda/paquetes`. Tant qu’elle est désactivée, le lecteur ne demande pas `modelo_restauracion*.json/.bin`, n’exécute pas le réseau de neurones et ne crée pas de votes de restauration ni de consensus; le lecteur Code128, les passes d’image et `mejorarCuadroGris` restent disponibles. L’activer conserve le chemin actuel de restauration, de repli et de consensus temporaire.
 - Le bouton **Autoriser la caméra**, visible quand le navigateur ne fournit pas encore les noms ou identifiants des appareils.
 - Les boutons **Annuler** et **Enregistrer**.
@@ -56,7 +56,7 @@ Les trois visionneuses utilisent `iniciarEscanerAmbos()` de `porteria.js`, qui o
 
 - `leerCamaraGuardada()` et `guardarCamaraSeleccionada(deviceId)` : lisent et écrivent `vie_camara_id` avec gestion d’erreur (par exemple, mode privé).
 - `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`, `actualizarEstadoRestauracion()` et `sincronizarConfigRestauracion()` : lisent, enregistrent et peignent la préférence `vie_restauracion_ia` via `RestauracionBarras.restauracionIaActiva()` et `guardarRestauracionIa()`. La préférence n’est enregistrée qu’en appuyant sur **Enregistrer**; **Annuler** écarte le changement.
-- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` : renvoie `{deviceId: {exact: id}, ...opciones}` s’il y a une caméra enregistrée et que l’automatique n’est pas forcée; sinon `{facingMode: "environment", ...opciones}`.
+- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` : renvoie `{...opciones, deviceId: {exact: String(id)}}` s’il y a une caméra enregistrée et que l’automatique n’est pas forcée; sinon `{...opciones, facingMode: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)` : enveloppe `getUserMedia` pour la caméra directe des trois visionneuses. Demande `width: {ideal: 1920}` et `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)` : `Html5Qrcode` avec `videoConstraints` combinant la caméra choisie (ou `facingMode: "environment"`) et la résolution idéale `1920×1080`. Il sert de repli QR dans `#reader` et `#reader-pkg` quand `BarcodeDetector` ne prend pas en charge `qr_code`.
 - `iniciarEscanerAmbos(...)` : point d’entrée des trois visionneuses. Si le QR natif est disponible (ou si la visionneuse ne l’exige pas, comme `#reader-guia`), il ouvre la caméra directe, monte le `<video>`, applique `aplicarControlesCamaraDeVideo()` et le zoom, et lie `crearBucleLectorBarras()`. S’il n’y a pas de QR natif et que la visionneuse l’exige, il démarre `iniciarEscanerQrAltaResolucion()` et lie la même boucle sur cette vidéo. Avant de démarrer, il attend le chargement de `restauracion_barras.js` si `vie_restauracion_ia` est activée.
@@ -90,9 +90,10 @@ Le dialogue écoute `devicechange` tant qu’il est ouvert et énumère de nouve
 ## Photo depuis la caméra
 
 Les formulaires de photo du colis (`/guarda/paquetes`), de photo justificative de la pièce
-(`/guarda` et `/admin/historial`) et de photo pour l’assistance (`/soporte`) utilisent le
-module partagé `app/static/js/foto_camara.js`, chargé dans `base.html` avant les scripts de
-page. Son comportement dépend du pointeur :
+(`/guarda`, `/guarda/paquetes` dans la réclamation d’un colis tiers avec `conFoto: true`
+dans `renderTercero`, et `/admin/historial`) et de photo pour l’assistance (`/soporte`)
+utilisent le module partagé `app/static/js/foto_camara.js`, chargé dans `base.html` avant
+les scripts de page. Son comportement dépend du pointeur :
 
 - **Bureau (pointeur fin)** : le bouton arrête d’abord le scanner de caméra ouvert (guide
   ou livraison dans les colis; code de la pièce dans l’identification) et ouvre un
@@ -117,8 +118,8 @@ page. Son comportement dépend du pointeur :
   dialogue et n’appelle pas `getUserMedia`; la première opération du clic est le `click()`
   synchrone de `<input type="file" capture="environment">`, puis le scanner ouvert est
   arrêté. La caméra native et la compression actuelle ne changent pas. Le sélecteur natif
-  du système n’accepte pas `deviceId`, donc la caméra enregistrée ne s’applique pas sur
-  mobile.
+  du système n’accepte pas `deviceId`, donc la caméra enregistrée ne s’applique pas dans le
+  dialogue de photo sur mobile.
 
 Les erreurs de caméra s’affichent dans `role="alert"` avec des textes traduisibles :
 permission refusée (`NotAllowedError`), aucune caméra (`NotFoundError`,

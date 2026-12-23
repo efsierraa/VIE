@@ -183,15 +183,19 @@ visible du contraste et de la luminosité à la vue et, dans le lecteur de camé
 lecture de pièces, le même recadrage central atteint le décodeur.
 
 **Paramètres de la caméra :** dans `/guarda` et `/guarda/paquetes`, le menu flottant
-inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée par les trois
-scanners et le dialogue de photo sur bureau (colis, pièce et assistance) sur cet appareil
-et pour activer ou désactiver la **restauration expérimentale par IA**. Les deux
-préférences sont enregistrées dans le navigateur. La restauration est désactivée par
-défaut; activée, le lecteur télécharge et exécute les modèles quand la capture est encore
-floue. Désactivée, elle lit seulement avec le lecteur Code128 et le traitement d’image, et
-la page affiche l’avis. Si la caméra enregistrée disparaît, l’application utilise la
-caméra automatique, l’avertit et conserve la préférence; sur mobile, la caméra native
-(`input capture`) est utilisée, car elle n’accepte pas `deviceId`. Détails dans
+inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée sur cet appareil
+par les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue
+de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
+**restauration expérimentale par IA**. Le dialogue n’existe que dans `/guarda` et
+`/guarda/paquetes`; la préférence de caméra est partagée dans ce navigateur avec la caméra
+des pièces et le dialogue de photo. Les deux préférences sont enregistrées dans le
+navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
+exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
+le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
+enregistrée disparaît, l’application utilise la caméra automatique, l’avertit et conserve
+la préférence. Sur mobile, la caméra enregistrée s’applique aussi aux visionneuses et à la
+caméra des pièces; le dialogue de photo sur mobile utilise la caméra native (`input
+capture`), qui n’accepte pas `deviceId`. Détails dans
 [docs/configuracion-camara-fr.md](docs/configuracion-camara-fr.md).
 
 **Pièces d’identité :** les champs d’identification acceptent les types de pièces du pays

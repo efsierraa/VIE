@@ -2,8 +2,9 @@
 
 [Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | [Português](configuracion-camara-pt.md) | [Français](configuracion-camara-fr.md)
 
-Los tres visores de portería y el diálogo de foto de escritorio (paquete, documento y
-soporte) usan la cámara del dispositivo y comparten la preferencia de qué cámara usar.
+Los tres visores de portería y paquetes, la cámara de documentos y el diálogo de foto de
+escritorio (paquete, documento y soporte) usan la cámara del dispositivo y comparten la
+preferencia de qué cámara usar.
 La preferencia de cámara y la de restauración experimental con IA son del dispositivo y
 del navegador, no de la cuenta; no se envían nombres de dispositivos al servidor. La
 restauración solo se aplica a los visores. Los visores aceptan tanto códigos QR como
@@ -27,8 +28,11 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
 - **Cámara para escanear**: **Automática (la que elija el navegador)** o una de las
   cámaras de video disponibles. Se guarda en `localStorage` con la clave `vie_camara_id`
   y solo contiene el `deviceId` elegido. El diálogo solo existe en `/guarda` y
-  `/guarda/paquetes`; la misma preferencia del dispositivo y del navegador se usa en la
-  cámara de documentos y en el diálogo de foto de `/soporte` y `/admin/historial`.
+  `/guarda/paquetes`; la preferencia se comparte en este navegador con la cámara de
+  documentos y con el diálogo de foto de paquete, documento y soporte (`/guarda`,
+  `/guarda/paquetes`, `/soporte` y `/admin/historial`). En móvil los visores y la cámara
+  de documentos siguen usando `getUserMedia` con esta preferencia; solo el diálogo de foto
+  en móvil usa la cámara nativa (`input capture`).
 - **Restauración experimental con IA**: casilla desactivada por defecto. Se guarda en
   `localStorage` con la clave `vie_restauracion_ia` (`"1"` activada, `"0"`
   desactivada; si la clave no existe, está desactivada). La preferencia es del dispositivo
@@ -113,8 +117,8 @@ opera el mismo lector `EscaneoBarras`:
   `RestauracionBarras.restauracionIaActiva()` y `guardarRestauracionIa()`. La preferencia
   solo se guarda al pulsar **Guardar**; **Cancelar** descarta el cambio.
 - `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devuelve
-  `{deviceId: {exact: id}, ...opciones}` si hay una cámara guardada y no se fuerza la
-  automática; si no, `{facingMode: "environment", ...opciones}`.
+  `{...opciones, deviceId: {exact: String(id)}}` si hay una cámara guardada y no se fuerza
+  la automática; si no, `{...opciones, facingMode: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envuelve `getUserMedia` para la
   cámara directa de los tres visores. Pide `width: {ideal: 1920}` y `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` con `videoConstraints` que combinan
@@ -183,7 +187,8 @@ dispositivos. La lista de opciones se construye con `document.createElement` y
 ## Foto desde la cámara
 
 Los formularios de foto de paquete (`/guarda/paquetes`), foto de soporte del documento
-(`/guarda` y `/admin/historial`) y foto de soporte (`/soporte`) usan el módulo compartido
+(`/guarda`, `/guarda/paquetes` en el reclamo de un paquete de tercero con `conFoto: true`
+en `renderTercero`, y `/admin/historial`) y foto de soporte (`/soporte`) usan el módulo compartido
 `app/static/js/foto_camara.js`, cargado en `base.html` antes de los scripts de página. Su
 comportamiento depende del puntero:
 
@@ -208,7 +213,7 @@ comportamiento depende del puntero:
   a `getUserMedia`; la primera operación del clic es el `click()` síncrono del
   `<input type="file" capture="environment">` y después se detiene el escáner abierto. La
   cámara nativa y la compresión actual no cambian. El selector nativo del sistema no
-  admite `deviceId`, así que la cámara guardada no se aplica en móvil.
+  admite `deviceId`, así que la cámara guardada no se aplica en el diálogo de foto en móvil.
 
 Los errores de cámara se muestran en `role="alert"` con textos traducibles: permiso denegado
 (`NotAllowedError`), sin cámara (`NotFoundError`, `OverconstrainedError`), cámara ocupada

@@ -73,8 +73,9 @@ flowchart TD
 
 O verso da cédula amarela com hologramas traz um PDF417. O VIE tenta lê-lo com a câmera
 ou com um leitor USB 2D em modo teclado. A câmera de identificação usa o mesmo processo
-dos leitores de QR e códigos de barras: câmera selecionada em **Configuração de câmera**,
-vídeo em alta resolução (1920×1080 ideal), foco, exposição e balanço de brancos contínuos
+dos leitores de QR e códigos de barras: câmera selecionada em **Configuração de câmera**
+(o diálogo só existe em `/guarda` e `/guarda/paquetes`; a preferência é compartilhada neste
+navegador), vídeo em alta resolução (1920×1080 ideal), foco, exposição e balanço de brancos contínuos
 quando a trilha os expõe, e a pílula de zoom compartilhada (`1×`–`10×` nativo se a câmera
 permitir, ou zoom digital por recorte central). Para decodificar, usa `BarcodeDetector`
 com formatos `qr_code` e `pdf417` quando o navegador os suporta; se não, usa `jsQR` para
@@ -146,9 +147,11 @@ permite **Tirar foto do documento**:
 - A foto é tirada com a câmera do desktop em um diálogo com pré-visualização
   (**Capturar foto** entrega um JPEG do quadro) ou com a câmera nativa do celular
   (`capture="environment"`); também é possível escolher um arquivo JPEG/PNG/WEBP.
-  No desktop o diálogo pede a câmera salva em **Configuração de câmera**; se não estiver
-  disponível, usa a automática, avisa e conserva a preferência. No celular o seletor
-  nativo não aceita `deviceId`. É comprimida no navegador e o servidor a valida novamente com Pillow:
+  No desktop o diálogo pede a câmera salva em **Configuração de câmera** (esse diálogo só
+  existe em `/guarda` e `/guarda/paquetes`; a preferência é compartilhada neste navegador);
+  se não estiver disponível, usa a automática, avisa e conserva a preferência. No celular
+  o seletor nativo não aceita `deviceId`. É comprimida no navegador e o servidor a valida
+  novamente com Pillow:
   limite de tamanho e pixels, recodificação para JPEG e remoção de EXIF/GPS. Não se
   guarda formato HEIC nem o original.
 - **Obrigatória** quando não há código legível; **opcional** quando já foi escaneado um

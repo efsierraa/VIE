@@ -14,14 +14,19 @@ salida de las pruebas automatizadas y de las comprobaciones de sintaxis.
 | Área | Resultado | Prueba |
 |---|---|---|
 | `camara_dispositivo.js`: lectura, guardado y borrado de `vie_camara_id`; `restriccionesVideoCamara` con id, automática y sin preferencia; errores con almacenamiento bloqueado; guarda de doble carga | OK | `tests/test_camara_dispositivo_328.py::test_modulo_compartido_leer_guardar_restricciones_y_errores` |
-| Reconocimiento de `OverconstrainedError` y `NotFoundError` por `name` y por texto, y rechazo de `NotAllowedError` | OK | `tests/test_camara_dispositivo_328.py::test_modulo_compartido_leer_guardar_restricciones_y_errores` |
-| `foto_camara.js` en escritorio con `vie_camara_id`: pide `deviceId: {exact: "cam-b"}` y no muestra aviso | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| Reconocimiento de `OverconstrainedError` y `NotFoundError` por `name` y por texto, y rechazo de `NotAllowedError`, `NotReadableError` y `SecurityError` | OK | `tests/test_camara_dispositivo_328.py::test_modulo_compartido_leer_guardar_restricciones_y_errores` |
+| `foto_camara.js` en escritorio con `vie_camara_id`: pide `deviceId: {exact: "cam-b"}` y no muestra aviso; aviso `role="status"`/`aria-live="polite"` y error `role="alert"` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
 | `foto_camara.js` en escritorio con `NotFoundError` u `OverconstrainedError`: reintenta una vez con `facingMode: "environment"`, muestra `js.porteria.camara_automatica_aviso` en `role="status"`/`aria-live="polite"`, habilita Capturar y conserva `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
-| `foto_camara.js` con dos fallos de cámara no disponible: muestra `js.foto_camara.sin_camara` y no deja el aviso de respaldo visible | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| `foto_camara.js` con dos fallos de cámara no disponible: muestra `js.foto_camara.sin_camara` en `role="alert"` y no deja el aviso de respaldo visible | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
 | `foto_camara.js` con `NotAllowedError`: no reintenta, muestra `js.foto_camara.permiso_denegado`, deja Capturar deshabilitado y conserva `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| `foto_camara.js` con `NotReadableError` o `SecurityError`: no reintenta, muestra `js.foto_camara.camara_ocupada` o `js.foto_camara.sin_api`, deja Capturar deshabilitado y conserva `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| `foto_camara.js` sin `navigator.mediaDevices` o sin `getUserMedia`: no llama a la API, muestra `js.foto_camara.sin_api`, no deja aviso de respaldo y conserva `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| `foto_camara.js` con `id=""` y `NotFoundError`: pide `facingMode: "environment"` una sola vez, no reintenta y muestra `js.foto_camara.sin_camara` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
 | `foto_camara.js` sin preferencia: pide `facingMode: "environment"` sin aviso de respaldo | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
-| `identificacion.js`: sin `localStorage.removeItem(CLAVE_CAMARA)`, delega a `window.CamaraDispositivo`, mantiene `deviceId: {exact: id}` y el aviso `js.id.camara_guardada_respaldo` | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido` |
-| Orden de carga: `camara_dispositivo.js` en `base.html` antes de `zoom_camara.js`, `foto_camara.js` y `{% block scripts %}`; presente antes de `porteria.js`, `foto_camara.js`, `identificacion.js`, `guarda_paquetes.js` y `soporte.js` en sus páginas | OK | `tests/test_configuracion_camara.py::test_foto_camara_compartida_carga_antes_y_conserva_capture` |
+| `identificacion.js` en Node/VM: con `vie_camara_id` y `NotFoundError` reintenta con `facingMode: {ideal: "environment"}`, marca `respaldo: true` y conserva la clave; con `NotReadableError` no reintenta y propaga el error; sin preferencia y `NotFoundError` no reintenta | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_respaldo_js_vm_conserva_preferencia` |
+| `identificacion.js`: ningún `localStorage.removeItem` borra `vie_camara_id` (variable o literal), `camaraGuardada` y `esErrorCamaraNoDisponible` delegan en `window.CamaraDispositivo`, `abrirStreamDocumento` las usa y se conserva `js.id.camara_guardada_respaldo` | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido` |
+| Orden de carga: `camara_dispositivo.js` en `base.html` antes de `zoom_camara.js`, `foto_camara.js` y `{% block scripts %}`; presente antes de `porteria.js`, `foto_camara.js`, `identificacion.js`, `verificacion_documento.js`, `guarda_paquetes.js` y `soporte.js` en sus páginas, incluidos `/admin/historial` y `/admin/disputas` | OK | `tests/test_configuracion_camara.py::test_foto_camara_compartida_carga_antes_y_conserva_capture` |
+| El harness Node espera por condición (sondeo cada 5 ms, máximo 1 s) a que el diálogo muestre aviso, error o Capturar habilitado | OK | `tests/test_camara_dispositivo_328.py` (función `esperarResultadoFoto`) |
 | Rama móvil existente de `foto_camara.js` (`input click()` síncrono antes de detener el escáner, `capture="environment"`) | OK | `tests/test_configuracion_camara.py`, `tests/test_foto_camara_325.py` |
 | Paridad de textos en español, inglés, portugués y francés; wiki y enlaces | OK | `tests/test_idiomas.py`, `tests/test_wiki.py` |
 | Sintaxis de todos los JavaScript del proyecto | OK | `tests/test_sintaxis_js.py` |
@@ -37,7 +42,7 @@ python -m pytest tests/test_configuracion_camara.py tests/test_foto_camara_325.p
 ```
 
 Resultado: los cuatro `node --check` terminaron sin errores y `pytest` terminó con
-**106 pruebas correctas** (`106 passed, 1 warning`, el aviso de deprecación de
+**107 pruebas correctas** (`107 passed, 1 warning`, el aviso de deprecación de
 `starlette.testclient`).
 
 ## Qué fue simulado
@@ -45,20 +50,25 @@ Resultado: los cuatro `node --check` terminaron sin errores y `pytest` terminó 
 - En Node/VM se simularon `window`, `document` con `<dialog>` y `<video>`, `localStorage`,
   `navigator.mediaDevices.getUserMedia()` y los `MediaStream`/pistas. Las cámaras y los
   diálogos no son reales: los rechazos (`NotFoundError`, `OverconstrainedError`,
-  `NotAllowedError`) y los streams son stubs deterministas.
-- En `identificacion.js` la comprobación es estática porque el módulo construye y
-  enlaza formularios completos del DOM al inicializar. La prueba verifica la ausencia de
-  la eliminación de `vie_camara_id` y la delegación a `CamaraDispositivo`; no ejecuta el
-  flujo de cámara de documentos en un navegador.
+  `NotAllowedError`, `NotReadableError`, `SecurityError`), la ausencia de API y los
+  streams son stubs deterministas.
+- En `identificacion.js` la prueba VM carga el módulo real y el módulo compartido sin
+  `document`, inyecta en memoria un export de prueba de `abrirStreamDocumento`,
+  `camaraGuardada` y `esErrorCamaraNoDisponible`, y simula `getUserMedia`; no inicializa
+  formularios ni abre una cámara real. La prueba estática complementa el escaneo de
+  cualquier `localStorage.removeItem` que reciba la clave de cámara y la delegación
+  dentro de los cuerpos de las funciones, sin fijar el formato del objeto `deviceId`.
 
 ## Qué no se pudo probar y límites conocidos
 
 - No se probó una webcam física ni un teléfono o tableta reales. Tampoco se ejecutó una
   pasada visual en navegador para capturas nuevas; la evidencia visual del diálogo de
   foto sigue siendo la de [`docs/qa/foto-camara-325/README.md`](../foto-camara-325/README.md).
-- En móvil se conserva `input type="file" capture="environment"`. El selector nativo del
-  sistema no admite `deviceId`, así que la cámara guardada en **Configuración de cámara**
-  no se aplica en esa ruta; el comportamiento móvil no cambió.
+- En el diálogo de foto en móvil se conserva `input type="file" capture="environment"`.
+  El selector nativo del sistema no admite `deviceId`, así que la cámara guardada en
+  **Configuración de cámara** no se aplica en esa ruta; los visores y la cámara de
+  documentos sí usan `getUserMedia` con la preferencia también en móvil.
 - El diálogo **Configuración de cámara** existe solo en `/guarda` y `/guarda/paquetes`.
-  En `/soporte` y `/admin/historial` se lee la misma preferencia del dispositivo y del
-  navegador, pero no hay entrada visible para cambiarla en esas pantallas.
+  La preferencia se comparte en el mismo navegador con la cámara de documentos y el
+  diálogo de foto de `/guarda`, `/guarda/paquetes`, `/soporte` y `/admin/historial`,
+  donde no hay entrada visible para cambiarla.

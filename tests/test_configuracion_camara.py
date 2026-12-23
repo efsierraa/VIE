@@ -56,7 +56,10 @@ def test_foto_camara_compartida_carga_antes_y_conserva_capture(client):
     login(client, "admin1")
     historial = client.get("/admin/historial").text
     assert historial.index("/static/js/camara_dispositivo.js") < historial.index("/static/js/foto_camara.js")
+    assert historial.index("/static/js/camara_dispositivo.js") < historial.index("/static/js/verificacion_documento.js")
     assert historial.index("/static/js/foto_camara.js") < historial.index("/static/js/identificacion.js")
+    disputas = client.get("/admin/disputas").text
+    assert disputas.index("/static/js/camara_dispositivo.js") < disputas.index("/static/js/verificacion_documento.js")
 
     identificacion = open("app/static/js/identificacion.js", encoding="utf-8").read()
     assert 'capture: "environment"' in identificacion

@@ -1,10 +1,10 @@
 """Preferencia compartida de cámara (issue #328).
 
-Pruebas deterministas en Node/VM: el módulo camara_dispositivo.js y el diálogo
-de foto de escritorio de foto_camara.js con DOM y getUserMedia simulados. No
-usan red ni cámara física. La comprobación de identificacion.js es estática
-porque el módulo requiere el formulario completo del DOM para inicializar y la
-regresión concreta es que el respaldo borraba la preferencia guardada.
+Pruebas deterministas en Node/VM: el módulo camara_dispositivo.js, el diálogo
+de foto de escritorio de foto_camara.js con DOM y getUserMedia simulados, y el
+respaldo de identificacion.js con el módulo compartido. No usan red ni cámara
+física. La comprobación estática de identificacion.js cubre además que ningún
+localStorage.removeItem borre la clave de cámara.
 """
 import json
 import re
@@ -24,6 +24,7 @@ const fs = require('fs');
 const vm = require('vm');
 const codigoModulo = fs.readFileSync(process.argv[1], 'utf8');
 const codigoFoto = fs.readFileSync(process.argv[2], 'utf8');
+const codigoIdentificacion = fs.readFileSync(process.argv[3], 'utf8');
 
 function almacenar(items) {
   const datos = new Map(Object.entries(items || {}));
@@ -57,6 +58,8 @@ function probarModulo() {
     overTexto: api.esErrorCamaraNoDisponible("Html5Qrcode: OverconstrainedError: no"),
     notFoundTexto: api.esErrorCamaraNoDisponible(new Error("NotFoundError: no")),
     notAllowed: api.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
+    notReadable: api.esErrorCamaraNoDisponible({ name: "NotReadableError" }),
+    security: api.esErrorCamaraNoDisponible({ name: "SecurityError" }),
   };
 
   const bloqueado = {
@@ -176,6 +179,90 @@ function crearStream() {
   };
 }
 
+async function probarIdentificacion() {
+  const marcador = "  window.Identificacion = {";
+  if (!codigoIdentificacion.includes(marcador)) {
+    throw new Error("no se encontró el export de Identificacion");
+  }
+  const fuente = codigoIdentificacion.replace(
+    marcador,
+    "  window.__pruebaIdentificacion = { abrirStreamDocumento, camaraGuardada, esErrorCamaraNoDisponible };\n" + marcador
+  );
+  async function escenario(opciones) {
+    const datos = almacenar(opciones.guardada ? { "vie_camara_id": opciones.guardada } : {});
+    const llamadas = [];
+    const navigator = {
+      mediaDevices: {
+        getUserMedia(restricciones) {
+          llamadas.push(JSON.parse(JSON.stringify(restricciones)));
+          const respuesta = (opciones.respuestas || [])[llamadas.length - 1];
+          if (respuesta && respuesta.error) {
+            const err = new Error(respuesta.message || respuesta.error);
+            err.name = respuesta.error;
+            return Promise.reject(err);
+          }
+          return Promise.resolve(crearStream());
+        },
+      },
+    };
+    const window = { tSeguro: (clave) => clave };
+    const contexto = vm.createContext({
+      window, navigator, localStorage: datos, console, setTimeout, clearTimeout, Promise,
+    });
+    vm.runInContext(codigoModulo, contexto);
+    vm.runInContext(fuente, contexto);
+    const api = window.__pruebaIdentificacion;
+    let resultado = null;
+    let error = null;
+    try {
+      resultado = await api.abrirStreamDocumento();
+      resultado.stream.getTracks().forEach((track) => track.stop());
+    } catch (err) {
+      error = err && err.name ? String(err.name) : String(err);
+    }
+    return {
+      llamadas,
+      respaldo: resultado ? resultado.respaldo : null,
+      error,
+      camaraLeida: api.camaraGuardada(),
+      reconocidaNoDisponible: api.esErrorCamaraNoDisponible({ name: "NotReadableError" }),
+      guardada: datos.getItem("vie_camara_id"),
+    };
+  }
+  return {
+    exito: await escenario({ guardada: "cam-doc" }),
+    respaldoNotFound: await escenario({
+      guardada: "cam-doc",
+      respuestas: [{ error: "NotFoundError" }],
+    }),
+    sinLectura: await escenario({
+      guardada: "cam-doc",
+      respuestas: [{ error: "NotReadableError" }],
+    }),
+    sinPreferenciaNotFound: await escenario({
+      guardada: "",
+      respuestas: [{ error: "NotFoundError" }],
+    }),
+  };
+}
+
+async function esperarResultadoFoto(document) {
+  const limite = Date.now() + 1000;
+  while (Date.now() < limite) {
+    const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
+    if (dialogo) {
+      const aviso = dialogo.querySelector(".foto-camara-aviso");
+      const error = dialogo.querySelector(".foto-camara-error");
+      const tomar = dialogo.querySelector(".foto-camara-tomar");
+      if ((aviso && !aviso.hidden) || (error && !error.hidden) || (tomar && !tomar.disabled)) {
+        return;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("el diálogo de foto no quedó listo en 1 s");
+}
+
 async function escenarioFoto(opciones) {
   const almacen = almacenar(opciones.guardada ? { "vie_camara_id": opciones.guardada } : {});
   const document = {
@@ -193,20 +280,24 @@ async function escenarioFoto(opciones) {
     alert() {},
   };
   const llamadas = [];
-  const navigator = {
-    mediaDevices: {
-      getUserMedia(restricciones) {
-        llamadas.push(JSON.parse(JSON.stringify(restricciones)));
-        const respuesta = (opciones.respuestas || [])[llamadas.length - 1];
-        if (respuesta && respuesta.error) {
-          const err = new Error(respuesta.message || respuesta.error);
-          err.name = respuesta.error;
-          return Promise.reject(err);
-        }
-        return Promise.resolve(crearStream());
-      },
-    },
-  };
+  const navigator = opciones.sinApi === "mediaDevices"
+    ? {}
+    : opciones.sinApi === "getUserMedia"
+      ? { mediaDevices: {} }
+      : {
+        mediaDevices: {
+          getUserMedia(restricciones) {
+            llamadas.push(JSON.parse(JSON.stringify(restricciones)));
+            const respuesta = (opciones.respuestas || [])[llamadas.length - 1];
+            if (respuesta && respuesta.error) {
+              const err = new Error(respuesta.message || respuesta.error);
+              err.name = respuesta.error;
+              return Promise.reject(err);
+            }
+            return Promise.resolve(crearStream());
+          },
+        },
+      };
   const contexto = vm.createContext({
     window, document, navigator, localStorage: almacen, console,
     setTimeout, clearTimeout, File: class {}, Promise,
@@ -223,7 +314,7 @@ async function escenarioFoto(opciones) {
     detenerEscaner() {},
   });
   boton.click();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await esperarResultadoFoto(document);
   const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
   const aviso = dialogo ? dialogo.querySelector(".foto-camara-aviso") : null;
   const error = dialogo ? dialogo.querySelector(".foto-camara-error") : null;
@@ -232,8 +323,11 @@ async function escenarioFoto(opciones) {
     llamadas,
     avisoVisible: Boolean(aviso && !aviso.hidden),
     avisoTexto: aviso ? aviso.textContent : "",
+    avisoRole: aviso ? aviso.getAttribute("role") : null,
+    avisoAriaLive: aviso ? aviso.getAttribute("aria-live") : null,
     errorVisible: Boolean(error && !error.hidden),
     errorTexto: error ? error.textContent : "",
+    errorRole: error ? error.getAttribute("role") : null,
     tomarDisabled: tomar ? tomar.disabled : null,
     guardada: almacen.getItem("vie_camara_id"),
   };
@@ -241,6 +335,7 @@ async function escenarioFoto(opciones) {
 
 (async () => {
   const modulo = probarModulo();
+  const identificacion = await probarIdentificacion();
   const foto = {
     exito: await escenarioFoto({ guardada: "cam-b" }),
     respaldoNotFound: await escenarioFoto({
@@ -259,21 +354,50 @@ async function escenarioFoto(opciones) {
       guardada: "cam-b",
       respuestas: [{ error: "NotAllowedError" }],
     }),
+    sinLectura: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "NotReadableError" }],
+    }),
+    sinSeguridad: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "SecurityError" }],
+    }),
+    sinApiMediaDevices: await escenarioFoto({ guardada: "cam-b", sinApi: "mediaDevices" }),
+    sinApiGetUserMedia: await escenarioFoto({ guardada: "cam-b", sinApi: "getUserMedia" }),
+    respaldoNotFoundSinId: await escenarioFoto({
+      guardada: "",
+      respuestas: [{ error: "NotFoundError" }],
+    }),
     automatica: await escenarioFoto({ guardada: "" }),
   };
-  console.log(JSON.stringify({ modulo, foto }));
+  console.log(JSON.stringify({ modulo, foto, identificacion }));
 })();
 """
 
 
 def _ejecutar_script():
     r = subprocess.run(
-        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO)],
+        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO), str(IDENTIFICACION)],
         capture_output=True,
         text=True,
         check=True,
     )
     return json.loads(r.stdout)
+
+
+def _cuerpo_funcion(codigo, nombre):
+    inicio = re.search(rf"function\s+{re.escape(nombre)}\s*\([^)]*\)\s*\{{", codigo)
+    assert inicio, f"no se encontró la función {nombre}"
+    i = inicio.end()
+    profundidad = 1
+    while i < len(codigo) and profundidad:
+        if codigo[i] == "{":
+            profundidad += 1
+        elif codigo[i] == "}":
+            profundidad -= 1
+        i += 1
+    assert profundidad == 0, f"llaves sin cerrar en {nombre}"
+    return codigo[inicio.end():i - 1]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -294,6 +418,8 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
         "overTexto": True,
         "notFoundTexto": True,
         "notAllowed": False,
+        "notReadable": False,
+        "security": False,
     }
     assert datos["bloqueadoLeida"] == ""
     assert datos["bloqueadoGuardar"] is False
@@ -309,7 +435,10 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
     ]
     assert exito["avisoVisible"] is False
+    assert exito["avisoRole"] == "status"
+    assert exito["avisoAriaLive"] == "polite"
     assert exito["errorVisible"] is False
+    assert exito["errorRole"] == "alert"
     assert exito["tomarDisabled"] is False
     assert exito["guardada"] == "cam-b"
 
@@ -321,23 +450,73 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         ]
         assert respaldo["avisoVisible"] is True
         assert respaldo["avisoTexto"] == "js.porteria.camara_automatica_aviso"
+        assert respaldo["avisoRole"] == "status"
+        assert respaldo["avisoAriaLive"] == "polite"
         assert respaldo["errorVisible"] is False
+        assert respaldo["errorRole"] == "alert"
         assert respaldo["tomarDisabled"] is False
         assert respaldo["guardada"] == "cam-b"
 
     doble = foto["dobleOverconstrained"]
     assert len(doble["llamadas"]) == 2
     assert doble["avisoVisible"] is False
+    assert doble["avisoRole"] == "status"
+    assert doble["avisoAriaLive"] == "polite"
     assert doble["errorVisible"] is True
     assert doble["errorTexto"] == "js.foto_camara.sin_camara"
+    assert doble["errorRole"] == "alert"
 
     sin_permiso = foto["sinPermiso"]
     assert len(sin_permiso["llamadas"]) == 1
     assert sin_permiso["avisoVisible"] is False
     assert sin_permiso["errorVisible"] is True
     assert sin_permiso["errorTexto"] == "js.foto_camara.permiso_denegado"
+    assert sin_permiso["errorRole"] == "alert"
     assert sin_permiso["tomarDisabled"] is True
     assert sin_permiso["guardada"] == "cam-b"
+
+    sin_lectura = foto["sinLectura"]
+    assert sin_lectura["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
+    assert sin_lectura["avisoVisible"] is False
+    assert sin_lectura["errorVisible"] is True
+    assert sin_lectura["errorTexto"] == "js.foto_camara.camara_ocupada"
+    assert sin_lectura["errorRole"] == "alert"
+    assert sin_lectura["tomarDisabled"] is True
+    assert sin_lectura["guardada"] == "cam-b"
+
+    sin_seguridad = foto["sinSeguridad"]
+    assert sin_seguridad["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
+    assert sin_seguridad["avisoVisible"] is False
+    assert sin_seguridad["errorVisible"] is True
+    assert sin_seguridad["errorTexto"] == "js.foto_camara.sin_api"
+    assert sin_seguridad["errorRole"] == "alert"
+    assert sin_seguridad["tomarDisabled"] is True
+    assert sin_seguridad["guardada"] == "cam-b"
+
+    for nombre in ("sinApiMediaDevices", "sinApiGetUserMedia"):
+        sin_api = foto[nombre]
+        assert sin_api["llamadas"] == []
+        assert sin_api["avisoVisible"] is False
+        assert sin_api["errorVisible"] is True
+        assert sin_api["errorTexto"] == "js.foto_camara.sin_api"
+        assert sin_api["errorRole"] == "alert"
+        assert sin_api["tomarDisabled"] is True
+        assert sin_api["guardada"] == "cam-b"
+
+    sin_id = foto["respaldoNotFoundSinId"]
+    assert sin_id["llamadas"] == [
+        {"video": {"facingMode": "environment"}, "audio": False}
+    ]
+    assert sin_id["avisoVisible"] is False
+    assert sin_id["errorVisible"] is True
+    assert sin_id["errorTexto"] == "js.foto_camara.sin_camara"
+    assert sin_id["errorRole"] == "alert"
+    assert sin_id["tomarDisabled"] is True
+    assert sin_id["guardada"] is None
 
     automatica = foto["automatica"]
     assert automatica["llamadas"] == [
@@ -348,9 +527,63 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert automatica["tomarDisabled"] is False
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_identificacion_respaldo_js_vm_conserva_preferencia():
+    ident = _ejecutar_script()["identificacion"]
+    base = {"width": {"ideal": 1920}, "height": {"ideal": 1080}}
+    con_guardada = {"audio": False, "video": {**base, "deviceId": {"exact": "cam-doc"}}}
+    automatica = {"audio": False, "video": {**base, "facingMode": {"ideal": "environment"}}}
+
+    exito = ident["exito"]
+    assert exito["llamadas"] == [con_guardada]
+    assert exito["respaldo"] is False
+    assert exito["error"] is None
+    assert exito["camaraLeida"] == "cam-doc"
+    assert exito["reconocidaNoDisponible"] is False
+    assert exito["guardada"] == "cam-doc"
+
+    respaldo = ident["respaldoNotFound"]
+    assert respaldo["llamadas"] == [con_guardada, automatica]
+    assert respaldo["respaldo"] is True
+    assert respaldo["error"] is None
+    assert respaldo["camaraLeida"] == "cam-doc"
+    assert respaldo["guardada"] == "cam-doc"
+
+    sin_lectura = ident["sinLectura"]
+    assert sin_lectura["llamadas"] == [con_guardada]
+    assert sin_lectura["respaldo"] is None
+    assert sin_lectura["error"] == "NotReadableError"
+    assert sin_lectura["camaraLeida"] == "cam-doc"
+    assert sin_lectura["guardada"] == "cam-doc"
+
+    sin_preferencia = ident["sinPreferenciaNotFound"]
+    assert sin_preferencia["llamadas"] == [automatica]
+    assert sin_preferencia["error"] == "NotFoundError"
+    assert sin_preferencia["camaraLeida"] == ""
+    assert sin_preferencia["guardada"] is None
+
+
 def test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido():
     codigo = IDENTIFICACION.read_text(encoding="utf-8")
-    assert re.search(r"localStorage\.removeItem\(\s*CLAVE_CAMARA\s*\)", codigo) is None
-    assert "window.CamaraDispositivo" in codigo
+    llamadas = re.findall(
+        r"localStorage\s*(?:\.\s*removeItem|\[\s*[\"']removeItem[\"']\s*\])\s*\(([^)]*)\)",
+        codigo,
+        flags=re.S,
+    )
+    for argumento in llamadas:
+        assert not re.search(
+            r"vie_camara_id|clave_camara|claveCamara|camara", argumento, re.I
+        ), f"identificacion.js borra la clave de cámara: {argumento.strip()}"
+
+    cuerpo_lectura = _cuerpo_funcion(codigo, "camaraGuardada")
+    assert re.search(r"window\s*\.\s*CamaraDispositivo", cuerpo_lectura)
+    assert re.search(r"\.\s*leerCamaraGuardada\s*\(", cuerpo_lectura)
+
+    cuerpo_error = _cuerpo_funcion(codigo, "esErrorCamaraNoDisponible")
+    assert re.search(r"window\s*\.\s*CamaraDispositivo", cuerpo_error)
+    assert re.search(r"\.\s*esErrorCamaraNoDisponible\s*\(", cuerpo_error)
+
+    cuerpo_stream = _cuerpo_funcion(codigo, "abrirStreamDocumento")
+    assert "camaraGuardada(" in cuerpo_stream
+    assert "esErrorCamaraNoDisponible(" in cuerpo_stream
     assert "js.id.camara_guardada_respaldo" in codigo
-    assert re.search(r"deviceId:\s*\{\s*exact:\s*id\s*\}", codigo) is not None

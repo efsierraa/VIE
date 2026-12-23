@@ -2,8 +2,9 @@
 
 [Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | Português | [Français](configuracion-camara-fr.md)
 
-Os três visores de portaria e o diálogo de foto no desktop (encomenda, documento e
-suporte) usam a câmera do dispositivo e compartilham a preferência de qual câmera usar.
+Os três visores de portaria e pacotes, a câmera de documentos e o diálogo de foto no
+desktop (encomenda, documento e suporte) usam a câmera do dispositivo e compartilham a
+preferência de qual câmera usar.
 A preferência de câmera e a de restauração experimental com IA são do dispositivo e do
 navegador, não da conta; nomes de dispositivos não são enviados ao servidor. A
 restauração se aplica só aos visores. Os visores aceitam tanto códigos QR quanto códigos
@@ -27,8 +28,11 @@ O diálogo **Configuração de câmera** (`#dialogo-config-camara`, em
 - **Câmera para escanear**: **Automática (a que o navegador escolher)** ou uma das
   câmeras de vídeo disponíveis. Fica salva em `localStorage` com a chave `vie_camara_id`
   e contém só o `deviceId` escolhido. O diálogo só existe em `/guarda` e
-  `/guarda/paquetes`; a mesma preferência do dispositivo e do navegador é usada pela
-  câmera de documentos e pelo diálogo de foto em `/soporte` e `/admin/historial`.
+  `/guarda/paquetes`; a preferência é compartilhada neste navegador com a câmera de
+  documentos e com o diálogo de foto de encomenda, documento e suporte (`/guarda`,
+  `/guarda/paquetes`, `/soporte` e `/admin/historial`). No celular os visores e a câmera
+  de documentos continuam usando `getUserMedia` com esta preferência; só o diálogo de foto
+  no celular usa a câmera nativa (`input capture`).
 - **Restauração experimental com IA**: caixa desmarcada por padrão. Fica salva em
   `localStorage` com a chave `vie_restauracion_ia` (`"1"` ativada, `"0"`
   desativada; se a chave não existir, está desativada). A preferência é do dispositivo
@@ -114,8 +118,8 @@ carregado.
   `RestauracionBarras.restauracionIaActiva()` e `guardarRestauracionIa()`. A preferência
   só é salva ao pressionar **Salvar**; **Cancelar** descarta a mudança.
 - `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devolve
-  `{deviceId: {exact: id}, ...opciones}` se houver uma câmera salva e a automática não
-  for forçada; se não, `{facingMode: "environment", ...opciones}`.
+  `{...opciones, deviceId: {exact: String(id)}}` se houver uma câmera salva e a automática
+  não for forçada; se não, `{...opciones, facingMode: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envolve `getUserMedia` para a
   câmera direta dos três visores. Pede `width: {ideal: 1920}` e `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` com `videoConstraints` que combinam
@@ -152,7 +156,7 @@ lendo Code128 com o processamento de imagem normal. O texto inicial de
 
 Se a câmera salva falhar ao iniciar com `OverconstrainedError` ou `NotFoundError`, o
 visor tenta uma vez com a câmera automática (`facingMode: "environment"`), mostra o
-aviso **La cámara guardada no está disponible. Se usó la cámara automática.** e preserva
+aviso **A câmera salva não está disponível. Foi usada a câmera automática.** e preserva
 a preferência para que o guarda decida se a muda no diálogo. A câmera de documentos
 (`identificacion.js`) aplica o mesmo respaldo, conserva `vie_camara_id` e mostra
 `js.id.camara_guardada_respaldo` em estado de aviso. O diálogo de foto no desktop repete
@@ -184,7 +188,8 @@ dispositivos mudarem. A lista de opções é construída com `document.createEle
 ## Foto pela câmera
 
 Os formulários de foto da encomenda (`/guarda/paquetes`), foto de suporte do documento
-(`/guarda` e `/admin/historial`) e foto de suporte (`/soporte`) usam o módulo compartilhado
+(`/guarda`, `/guarda/paquetes` no reclamo de uma encomenda de terceiro com `conFoto: true`
+em `renderTercero`, e `/admin/historial`) e foto de suporte (`/soporte`) usam o módulo compartilhado
 `app/static/js/foto_camara.js`, carregado em `base.html` antes dos scripts da página. Seu
 comportamento depende do ponteiro:
 
@@ -210,7 +215,7 @@ comportamento depende do ponteiro:
   chama `getUserMedia`; a primeira operação do clique é o `click()` síncrono do
   `<input type="file" capture="environment">` e depois se para o escâner aberto. A câmera
   nativa e a compressão atual não mudam. O seletor nativo do sistema não aceita
-  `deviceId`, então a câmera salva não se aplica no celular.
+  `deviceId`, então a câmera salva não se aplica no diálogo de foto no celular.
 
 Os erros de câmera aparecem em `role="alert"` com textos traduzíveis: permissão negada
 (`NotAllowedError`), sem câmera (`NotFoundError`, `OverconstrainedError`), câmera ocupada
