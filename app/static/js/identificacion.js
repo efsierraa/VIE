@@ -455,7 +455,7 @@
     }
   }
 
-  function restriccionesVideoCamara(opciones, usarAutomatica, idCamara) {
+  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
       return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
