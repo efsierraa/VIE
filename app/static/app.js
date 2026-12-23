@@ -4,25 +4,12 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// Respaldo único si texto.js no se cargó antes; los scripts de página usan
-// este global y texto.js lo define cuando está disponible.
+// Respaldo mínimo solo si texto.js no pudo cargarse; el helper seguro vive en
+// texto.js y los scripts de página usan este global.
 if (typeof window.recortarTexto !== "function") {
   window.recortarTexto = function recortarTextoRespaldo(valor, maximo) {
     if (typeof valor !== "string") return "";
-    const limite = Math.max(0, Math.floor(Number(maximo) || 0));
-    if (valor.length <= limite) return valor;
-    let corte = limite;
-    if (corte > 0) {
-      const codigo = valor.charCodeAt(corte - 1);
-      const siguiente = valor.charCodeAt(corte);
-      if (
-        codigo >= 0xd800 && codigo <= 0xdbff
-        && siguiente >= 0xdc00 && siguiente <= 0xdfff
-      ) {
-        corte -= 1;
-      }
-    }
-    return valor.slice(0, corte);
+    return valor.slice(0, Math.max(0, Math.floor(Number(maximo) || 0)));
   };
 }
 

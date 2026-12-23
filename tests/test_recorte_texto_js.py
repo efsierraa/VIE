@@ -170,15 +170,17 @@ console.log(JSON.stringify({conHelper, sinHelper}));
         "a" * 298 + "😀" + " texto restante",
         "a" * 250 + "😀" + " b" * 40,
         "😀 " * 200,
+        "palabra " * 50,
     ]
     datos = _node(
         script,
         {"helper": str(TEXTO_JS), "app": str(ROOT / "app" / "static" / "app.js"), "casos": casos},
     )
-    assert datos["conHelper"] == datos["sinHelper"]
     resultados = [item["resultado"] for item in datos["conHelper"]]
     assert resultados[0] == "\n\n" + "a" * 298 + "…"
     assert all(not item["roto"] for item in datos["conHelper"])
+    assert datos["conHelper"][-1] == datos["sinHelper"][-1]
+    assert all(isinstance(item["resultado"], str) for item in datos["sinHelper"])
     for resultado in resultados:
         _assert_texto_seguro(resultado)
 

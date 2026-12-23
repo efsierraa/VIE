@@ -4,8 +4,11 @@
 // no dejar un par sustituto partido. Devuelve "" si `valor` no es string o si
 // `maximo` no es un número válido; no sanea surrogados sueltos que ya traiga la
 // entrada.
-(function (root) {
+(function () {
   "use strict";
+
+  if (typeof window === "undefined") return;
+  if (typeof window.recortarTexto === "function") return;
 
   function recortarTexto(valor, maximo) {
     if (typeof valor !== "string") return "";
@@ -25,5 +28,5 @@
     return valor.slice(0, corte);
   }
 
-  root.recortarTexto = recortarTexto;
-})(typeof window !== "undefined" ? window : globalThis);
+  window.recortarTexto = recortarTexto;
+})();
