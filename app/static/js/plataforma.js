@@ -31,19 +31,20 @@ function idObligatorio(valor) {
   return id;
 }
 
-async function pedir(url, metodo, cuerpo, alError = null) {
-  const notificarError = (error) => {
-    const detalle =
-      error && typeof error.detail === "string" && error.detail.trim()
-        ? error.detail
-        : window.t("js.plataforma.operacion_incompleta");
-    if (typeof alError === "function") {
-      alError({...error, detail: detalle});
-      return null;
-    }
-    alert(detalle);
+function notificarErrorPedir(error, alError = null) {
+  const detalle =
+    error && typeof error.detail === "string" && error.detail.trim()
+      ? error.detail
+      : window.t("js.plataforma.operacion_incompleta");
+  if (typeof alError === "function") {
+    alError({...error, detail: detalle});
     return null;
-  };
+  }
+  alert(detalle);
+  return null;
+}
+
+async function pedir(url, metodo, cuerpo, alError = null) {
   let respuesta;
   try {
     respuesta = await fetch(url, {
@@ -52,11 +53,11 @@ async function pedir(url, metodo, cuerpo, alError = null) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
-    return notificarError({
+    return notificarErrorPedir({
       status: 0,
       detail: window.t("js.plataforma.sin_conectar"),
       data: {codigo: ""}
-    });
+    }, alError);
   }
   if (respuesta.status === 401) {
     // Sesión vencida: no hay forma de continuar sin volver a entrar.
@@ -67,27 +68,27 @@ async function pedir(url, metodo, cuerpo, alError = null) {
   const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
+  const detalleCrudo = datos.detail;
+  const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
   if (respuesta.status === 403) {
-    return notificarError({
+    return notificarErrorPedir({
       status: 403,
-      detail: window.t("js.plataforma.sin_permisos"),
+      detail: detalle || window.t("js.plataforma.sin_permisos"),
       data: {...datos, codigo: codigoError}
-    });
+    }, alError);
   }
   if (!respuesta.ok) {
-    const detalleCrudo = datos.detail;
-    const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
     if (detalleCrudo && !detalle) {
       console.warn("plataforma_respuesta_error", {
         status: respuesta.status,
         codigo: codigoError
       });
     }
-    return notificarError({
+    return notificarErrorPedir({
       status: respuesta.status,
       detail: detalle || window.t("js.plataforma.operacion_incompleta"),
       data: {...datos, codigo: codigoError}
-    });
+    }, alError);
   }
   return datos;
 }

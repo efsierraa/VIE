@@ -373,6 +373,7 @@
   "plataforma.pagos_manuales_ver_en_panel": "Voir la demande",
   "plataforma.pagos_manuales_ver_en_panel_aria": "Voir la demande en attente de {conjunto} ({codigo}) dans Paiements manuels",
   "plataforma.pagos_manuales_historial_pagos_titulo": "Historique des paiements manuels récents",
+  "plataforma.pagos_manuales_historial_mostrados": "{mostrados} sur {total}",
   "plataforma.pagos_manuales_historial_pagos_vacio": "Aucun paiement manuel n’a encore été enregistré.",
   "plataforma.pagos_manuales_historial_pagos_truncado": "Affichage des 20 paiements manuels les plus récents.",
   "plataforma.pagos_manuales_col_monto_pagado": "Montant payé",

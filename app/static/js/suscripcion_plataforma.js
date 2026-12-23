@@ -314,14 +314,19 @@
       return null;
     }
     const precioCrudo = boton.dataset.precio;
-    const precio = precioCrudo === undefined || precioCrudo === "" ? null : Number(precioCrudo);
+    let precio = null;
+    if (precioCrudo !== undefined && precioCrudo !== "") {
+      const numero = Number(precioCrudo);
+      if (Number.isFinite(numero)) precio = numero;
+      else console.warn("suscripcion_precio_invalido", precioCrudo);
+    }
     return {
       id: solicitudId,
       organizacion: boton.dataset.organizacion || "—",
       conjunto: boton.dataset.conjunto || "—",
       codigo: boton.dataset.codigo || "",
       admin: boton.dataset.admin || "—",
-      precio: precio === null || !Number.isFinite(precio) ? null : precio,
+      precio,
       precioTexto: boton.dataset.precioTexto || "—",
       nota: boton.dataset.nota || ""
     };

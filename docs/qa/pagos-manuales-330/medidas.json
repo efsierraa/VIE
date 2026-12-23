@@ -19,8 +19,8 @@
     },
     "scrollWidth": 1280,
     "clientWidth": 1280,
-    "desbordePagina": false,
-    "altoDocumento": 2454,
+    "desborde_pagina": false,
+    "alto_documento": 2454,
     "tarjeta": {
       "top": 99.45,
       "bottom": 517.16,
@@ -49,7 +49,7 @@
     },
     "scrollWidth": 1280,
     "clientWidth": 1280,
-    "desbordePagina": false,
+    "desborde_pagina": false,
     "fila": {
       "disposicion": "en_linea",
       "inputs": [
@@ -105,7 +105,7 @@
       "id": "",
       "tag": "BUTTON",
       "accion": "solicitud-activar",
-      "solicitudId": "1",
+      "solicitud_id": "1",
       "texto": "Activar un mes"
     }
   },
@@ -117,7 +117,7 @@
     },
     "scrollWidth": 1280,
     "clientWidth": 1280,
-    "desbordePagina": false,
+    "desborde_pagina": false,
     "fila": {
       "disposicion": "en_linea",
       "inputs": [],
@@ -151,7 +151,7 @@
       "id": "",
       "tag": "BUTTON",
       "accion": "solicitud-descartar",
-      "solicitudId": "1",
+      "solicitud_id": "1",
       "texto": "Descartar"
     }
   },
@@ -162,8 +162,8 @@
     },
     "scrollWidth": 1100,
     "clientWidth": 1100,
-    "desbordePagina": false,
-    "altoDocumento": 3442,
+    "desborde_pagina": false,
+    "alto_documento": 3442,
     "filas": [
       {
         "fila": 1,
@@ -244,11 +244,11 @@
     },
     "scrollWidth": 1100,
     "clientWidth": 1100,
-    "desbordePagina": false,
+    "desborde_pagina": false,
     "wrap": {
       "clientWidth": 694,
       "scrollWidth": 694,
-      "desbordeWrap": false,
+      "desborde_wrap": false,
       "right": 897
     },
     "tabla": {
@@ -275,8 +275,8 @@
     },
     "scrollWidth": 390,
     "clientWidth": 390,
-    "desbordePagina": false,
-    "altoDocumento": 5818,
+    "desborde_pagina": false,
+    "alto_documento": 5818,
     "filas": [
       {
         "fila": 1,
@@ -357,8 +357,8 @@
     },
     "scrollWidth": 390,
     "clientWidth": 390,
-    "desbordePagina": false,
-    "altoDocumento": 5818,
+    "desborde_pagina": false,
+    "alto_documento": 5818,
     "tarjeta": {
       "top": 142.97,
       "bottom": 769.55,
@@ -387,7 +387,7 @@
     },
     "scrollWidth": 390,
     "clientWidth": 390,
-    "desbordePagina": false,
+    "desborde_pagina": false,
     "fila": {
       "disposicion": "apilada",
       "inputs": [
@@ -441,8 +441,8 @@
     },
     "scrollWidth": 1280,
     "clientWidth": 1280,
-    "desbordePagina": false,
-    "altoDocumento": 2425,
+    "desborde_pagina": false,
+    "alto_documento": 2425,
     "tarjeta": {
       "top": 99.08,
       "bottom": 516.78,
@@ -470,8 +470,8 @@
     },
     "scrollWidth": 1100,
     "clientWidth": 1100,
-    "desbordePagina": false,
-    "altoDocumento": 3413,
+    "desborde_pagina": false,
+    "alto_documento": 3413,
     "filas": [
       {
         "fila": 1,

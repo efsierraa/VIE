@@ -1923,15 +1923,28 @@ def _agregar_columnas_contingencia_paquetes() -> None:
 
 def _agregar_indices_pagos_manuales() -> None:
     """Índices del historial de pagos manuales (#330); idempotente."""
-    with engine.begin() as conn:
-        conn.exec_driver_sql(
+    sentencias = (
+        (
+            "ix_pagos_suscripcion_proveedor_pagado_en",
             "CREATE INDEX IF NOT EXISTS ix_pagos_suscripcion_proveedor_pagado_en "
-            "ON pagos_suscripcion (proveedor, pagado_en)"
-        )
-        conn.exec_driver_sql(
+            "ON pagos_suscripcion (proveedor, pagado_en)",
+        ),
+        (
+            "ix_solicitudes_pago_manual_estado_atendida_en",
             "CREATE INDEX IF NOT EXISTS ix_solicitudes_pago_manual_estado_atendida_en "
-            "ON solicitudes_pago_manual (estado, atendida_en)"
-        )
+            "ON solicitudes_pago_manual (estado, atendida_en)",
+        ),
+    )
+    for nombre, sentencia in sentencias:
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencia)
+        except SQLAlchemyError as exc:
+            _vie_log.warning(
+                "indice_pagos_manuales_fallo indice=%s error=%s",
+                nombre,
+                _sin_credenciales(str(exc))[:200],
+            )
 
 
 def _ensure_schema():

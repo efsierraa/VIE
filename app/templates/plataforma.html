@@ -606,7 +606,7 @@
   {% endif %}
 
   <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial">
-    <summary>{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }} <span class="chip">{{ historial_pagos_manuales_total }}</span></summary>
+    <summary>{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_pagos_manuales|length, total=historial_pagos_manuales_total) if historial_pagos_manuales_truncado else historial_pagos_manuales_total }}</span></summary>
     {% if historial_pagos_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_pagos_titulo')|e }}">
       <table class="tabla-cartas">
@@ -652,7 +652,7 @@
   </details>
 
   <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial">
-    <summary>{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }} <span class="chip">{{ historial_solicitudes_manuales_total }}</span></summary>
+    <summary>{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_solicitudes_manuales|length, total=historial_solicitudes_manuales_total) if historial_solicitudes_manuales_truncado else historial_solicitudes_manuales_total }}</span></summary>
     {% if historial_solicitudes_manuales %}
     <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo')|e }}">
       <table class="tabla-cartas">

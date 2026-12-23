@@ -55,7 +55,7 @@ Los valores crudos están en [`medidas.json`](medidas.json).
   deja el diálogo abierto y muestra el error inline de referencia de más de 500
   caracteres; el input no trunca el valor.
 - **Suscripciones a 1100 px:** el `table-wrap` mide 694 px de ancho y su
-  `scrollWidth` también es 694 px (`desbordeWrap: false`). La última columna y
+  `scrollWidth` también es 694 px (`desborde_wrap: false`). La última columna y
   el enlace «Ver solicitud» quedan dentro del contenedor; el `aria-label`
   conserva conjunto y código.
 - **Activación real:** al enviar el diálogo con la referencia `TRF-QA-330` y

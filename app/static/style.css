@@ -4255,7 +4255,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   min-width: 0;
 }
 .pagos-manuales-celda .hint { margin: 0; }
-.pagos-manuales-celda code { white-space: nowrap; }
+.pagos-manuales-celda code { overflow-wrap: anywhere; }
 .pagos-manuales-precio,
 .pagos-manuales-fecha { white-space: nowrap; }
 .pagos-manuales-acciones {
