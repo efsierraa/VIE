@@ -1651,9 +1651,10 @@ def _agregar_idioma_usuario() -> None:
     existentes quedan sin preferencia guardada y usan el idioma del request o
     español.
     """
-    if "users" not in set(inspect(engine).get_table_names()):
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
         return
-    columnas = {c["name"] for c in inspect(engine).get_columns("users")}
+    columnas = {c["name"] for c in insp.get_columns("users")}
     if "idioma" in columnas:
         return
     agregar = (
@@ -2777,15 +2778,21 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
             raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
     elegido = i18n.normalizar_idioma(idioma)
-    with SessionLocal() as db:
-        usuario = current_user_or_none(request, db)
-        if usuario is not None and usuario.idioma != elegido:
-            usuario.idioma = elegido
-            try:
-                db.commit()
-            except SQLAlchemyError:
-                db.rollback()
-                _vie_log.exception("idioma_cuenta_guardar_falló")
+    try:
+        with SessionLocal() as db:
+            usuario = current_user_or_none(request, db)
+            if usuario is not None and usuario.idioma != elegido:
+                usuario.idioma = elegido
+                try:
+                    db.commit()
+                except SQLAlchemyError:
+                    _vie_log.exception("idioma_cuenta_guardar_falló")
+                    try:
+                        db.rollback()
+                    except Exception:
+                        _vie_log.exception("idioma_cuenta_rollback_falló")
+    except SQLAlchemyError:
+        _vie_log.exception("idioma_cuenta_leer_falló")
     ruta = siguiente.replace("\\", "")
     partes = urlparse(ruta)
     ruta_decodificada = unquote(partes.path)
