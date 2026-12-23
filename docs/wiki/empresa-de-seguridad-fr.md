@@ -75,6 +75,25 @@ Couper l’interrupteur de l’essai empêche les nouveaux essais ; ceux déjà 
 
 Le paiement automatique utilise Mercado Pago Abonnements en COP et un webhook signé sur `/webhooks/mercadopago`. Si Mercado Pago n’est pas configuré ou échoue, l’achat affiche `soporte@vie-app.co` et est enregistré pour activation manuelle. Les identifiants Mercado Pago sont chargés depuis le `.env` local ou les variables Railway ; ils ne sont jamais enregistrés dans la base ni affichés dans le panneau. La procédure technique et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+### Paiements manuels pour l’assistance
+
+La superadministration se connecte à `/login` avec le code `plataforma` et la 2FA. Le chemin est `/plataforma → Paiements manuels`. La carte reste toujours visible et regroupe le **paiement manuel**, les **demandes** en attente et leur historique.
+
+**Ce que montre le panneau.** Le compteur de demandes en attente ; le tableau des demandes avec organisation, immeuble et code, administration, prix du forfait, date et note ; l’historique des paiements manuels avec montant, date, personne qui l’a enregistré, échéance et référence ou détail ; et les demandes traitées et écartées avec état, date, responsable et note.
+
+**Comment activer un mois.**
+
+1. Ouvrez **Activer un mois** sur la bonne demande et vérifiez l’organisation, l’immeuble, le code, l’administration et le prix.
+2. Saisissez une référence facultative (`referencia`, maximum 500 caractères). Si vous la laissez vide, le numéro de la demande est utilisé.
+3. Vérifiez le montant reçu en COP. Il est prérempli avec le prix de cet abonnement et peut différer du prix global, car l’abonnement conserve son prix historique. Si vous le modifiez, le panneau vous avertit et le paiement est enregistré avec le montant saisi.
+4. Confirmez avec **Activer pour un mois**. Le paiement manuel est enregistré, un mois est ajouté à partir de la fin en cours ou d’aujourd’hui (pendant un essai gratuit, à partir de `max(hoy, fin_en)`), l’immeuble et l’administration en attente sont activés, l’essai est converti et la demande sélectionnée est fermée. La liste se recharge avec la nouvelle échéance.
+
+**Comment écarter une demande.** Ouvrez **Écarter** sur la bonne ligne. **Annuler** ne change rien. Confirmer l’écartement ferme seulement la demande : cela ne modifie ni l’accès, ni la validité, ni les paiements.
+
+**Référence en double et erreurs fréquentes.** Une référence s’utilise une fois par paiement dans le même abonnement. Si elle existe déjà, l’API n’ajoute aucun mois, renvoie une erreur et laisse la demande en attente ; ne dites pas à la personne que le paiement a été appliqué. Autres réponses fréquentes : session expirée (reconnectez-vous), sans permission (le compte n’est pas de superadministration), demande déjà traitée ou inexistante (rechargez le panneau), montant invalide (doit être un entier positif en COP), référence de plus de 500 caractères et montant différent (accepté et enregistré). Un immeuble désactivé par la plateforme n’est pas réactivé par un paiement manuel. Une demande en attente n’empêche pas la purge d’un essai gratuit expiré.
+
+Le détail technique et le contrat de l’API sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Comptes du personnel
 
 L’entreprise et l’administration de l’immeuble créent les comptes `guarda`, `piscina` et `admin` par invitation ou CSV. Voir [Comptes](cuentas-fr). Pour la configuration et la récupération de la 2FA, voir [Administration](administracion-fr).

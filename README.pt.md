@@ -67,7 +67,7 @@ COP. O **plano Organização** permite que uma organização com mais de um cond
 vários condomínios em `/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por
 padrão (configurável em `/plataforma`). Se o Mercado Pago falhar ou não estiver
 configurado, a compra é tratada por e-mail em `soporte@vie-app.co`, e a superadministração
-a ativa em `/plataforma`. A superadministração também pode desativar os pagamentos online
+a ativa em `/plataforma → Pagamentos manuais`. A superadministração também pode desativar os pagamentos online
 em `/plataforma → Suscripciones`; o pagamento manual continua disponível. Condomínios pagos
 vencidos preservam os dados por 6 meses; condomínios existentes sem assinatura registrada
 ficam isentos.

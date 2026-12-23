@@ -2386,6 +2386,44 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     solicitudes_truncadas = len(solicitudes) > 100
     solicitudes = solicitudes[:100]
+    solicitudes_total = int(
+        db.query(func.count(SolicitudPagoManual.id))
+        .filter(SolicitudPagoManual.estado == "pendiente")
+        .scalar()
+        or 0
+    )
+    historial_pagos = (
+        db.query(PagoSuscripcion)
+        .options(
+            joinedload(PagoSuscripcion.suscripcion)
+            .joinedload(Suscripcion.conjunto)
+            .joinedload(Conjunto.organization),
+            joinedload(PagoSuscripcion.suscripcion).joinedload(Suscripcion.admin),
+        )
+        .filter(PagoSuscripcion.proveedor == "manual")
+        .order_by(PagoSuscripcion.pagado_en.desc(), PagoSuscripcion.id.desc())
+        .limit(21)
+        .all()
+    )
+    historial_pagos_truncado = len(historial_pagos) > 20
+    historial_pagos = historial_pagos[:20]
+    historial_solicitudes = (
+        db.query(SolicitudPagoManual)
+        .options(
+            joinedload(SolicitudPagoManual.suscripcion)
+            .joinedload(Suscripcion.conjunto)
+            .joinedload(Conjunto.organization),
+            joinedload(SolicitudPagoManual.suscripcion).joinedload(Suscripcion.admin),
+        )
+        .filter(SolicitudPagoManual.estado.in_(("atendida", "descartada")))
+        .order_by(
+            SolicitudPagoManual.atendida_en.desc(), SolicitudPagoManual.id.desc()
+        )
+        .limit(21)
+        .all()
+    )
+    historial_solicitudes_truncado = len(historial_solicitudes) > 20
+    historial_solicitudes = historial_solicitudes[:20]
     pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
     for solicitud in solicitudes:
         pendientes_por_suscripcion.setdefault(solicitud.suscripcion_id, solicitud)
@@ -2423,6 +2461,11 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         "suscripciones_truncadas": suscripciones_truncadas,
         "solicitudes": solicitudes_vista,
         "solicitudes_truncadas": solicitudes_truncadas,
+        "solicitudes_total": solicitudes_total,
+        "historial_pagos_manuales": historial_pagos,
+        "historial_pagos_manuales_truncado": historial_pagos_truncado,
+        "historial_solicitudes_manuales": historial_solicitudes,
+        "historial_solicitudes_manuales_truncado": historial_solicitudes_truncado,
     }
 
 
@@ -2569,6 +2612,17 @@ def plataforma_page(
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
             "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
+            "solicitudes_manuales_total": panel_suscripciones["solicitudes_total"],
+            "historial_pagos_manuales": panel_suscripciones["historial_pagos_manuales"],
+            "historial_pagos_manuales_truncado": panel_suscripciones[
+                "historial_pagos_manuales_truncado"
+            ],
+            "historial_solicitudes_manuales": panel_suscripciones[
+                "historial_solicitudes_manuales"
+            ],
+            "historial_solicitudes_manuales_truncado": panel_suscripciones[
+                "historial_solicitudes_manuales_truncado"
+            ],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
         },
     )

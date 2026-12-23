@@ -19,6 +19,8 @@ from conftest import login
 
 RAIZ = Path(__file__).resolve().parents[1]
 JS_USO = RAIZ / "app" / "static" / "js" / "asistente_uso.js"
+JS_SUSCRIPCION = RAIZ / "app" / "static" / "js" / "suscripcion_plataforma.js"
+CSS = RAIZ / "app" / "static" / "style.css"
 PLANTILLA = RAIZ / "app" / "templates" / "plataforma.html"
 PATRON_CLAVE_USO = re.compile(r"(plataforma\.uso_[A-Za-z0-9_]+)")
 
@@ -200,3 +202,58 @@ def test_sintaxis_js_del_dashboard():
         text=True,
     )
     assert r.returncode == 0, f"Error de sintaxis en {JS_USO}:\n{r.stderr}"
+
+
+def test_panel_pagos_manuales_accesible_y_sin_prompt_ni_confirm(cliente_superadmin):
+    panel = cliente_superadmin.get("/plataforma").text
+    assert 'id="pagos-manuales"' in panel
+    assert 'aria-labelledby="pagos-manuales-titulo"' in panel
+    assert 'id="dialogo-activar-pago-manual"' in panel
+    assert 'id="dialogo-descartar-solicitud"' in panel
+    assert panel.count('aria-modal="true"') >= 2
+    assert 'aria-describedby="dialogo-activar-pago-manual-resumen"' in panel
+    assert 'role="alert"' in panel
+    assert 'role="status"' in panel
+    assert 'scope="col"' in panel
+
+    js = JS_SUSCRIPCION.read_text(encoding="utf-8")
+    assert "prompt(" not in js
+    assert "confirm(" not in js
+    assert "alert(" not in js
+    assert "innerHTML" not in js
+    assert "showModal" in js
+    assert "textContent" in js
+    assert "dataset.precio" in js
+
+
+def test_ids_de_suscripcion_existen_en_la_plantilla(cliente_superadmin):
+    js = JS_SUSCRIPCION.read_text(encoding="utf-8")
+    panel = cliente_superadmin.get("/plataforma").text
+    ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+    assert ids
+    faltantes = sorted(ident for ident in ids if f'id="{ident}"' not in panel)
+    assert not faltantes, "IDs usados por suscripcion_plataforma.js sin nodo: " + ", ".join(faltantes)
+
+
+def test_campos_alineados_en_plan_y_dialogo_con_regla_acotada(cliente_superadmin):
+    panel = cliente_superadmin.get("/plataforma").text
+    formulario = panel.split('id="suscripciones-config-form"', 1)[1].split("</form>", 1)[0]
+    assert formulario.count('class="row campos-alineados"') == 2
+    dialogo = panel.split('id="dialogo-activar-pago-manual"', 1)[1].split("</dialog>", 1)[0]
+    assert 'class="row campos-alineados"' in dialogo
+
+    css = CSS.read_text(encoding="utf-8")
+    assert ".row.campos-alineados { align-items: flex-end; }" in css
+    assert ".row.campos-alineados label {" in css
+    assert "@media (max-width: 560px) {" in css
+    assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_sintaxis_js_de_suscripciones():
+    r = subprocess.run(
+        ["node", "--check", str(JS_SUSCRIPCION)],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, f"Error de sintaxis en {JS_SUSCRIPCION}:\n{r.stderr}"

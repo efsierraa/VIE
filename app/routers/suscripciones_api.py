@@ -250,6 +250,14 @@ def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
     }
 
 
+def _validar_referencia_no_duplicada(
+    db: Session, suscripcion: Suscripcion, referencia: str | None
+) -> None:
+    """La API rechaza una referencia ya usada; `activar_manual` sigue idempotente."""
+    if suscripciones.pago_manual_con_referencia(db, suscripcion, referencia) is not None:
+        raise _http_error(400, "suscripcion.error.referencia_duplicada")
+
+
 @api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/activar")
 def activar_solicitud_manual(
     solicitud_id: int,
@@ -261,6 +269,7 @@ def activar_solicitud_manual(
     _validar_solicitud_pendiente(solicitud)
     suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
+    _validar_referencia_no_duplicada(db, suscripcion, datos.referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
@@ -313,6 +322,7 @@ def activar_suscripcion_manual(
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
+    _validar_referencia_no_duplicada(db, suscripcion, datos.referencia)
     try:
         pago = suscripciones.activar_manual(
             db,

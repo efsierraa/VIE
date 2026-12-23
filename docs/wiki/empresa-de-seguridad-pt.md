@@ -75,6 +75,25 @@ Desligar o interruptor do teste impede testes novos; os já ativos seguem seu ci
 
 O pagamento automático usa Mercado Pago Assinaturas em COP e um webhook assinado em `/webhooks/mercadopago`. Se o Mercado Pago não estiver configurado ou falhar, a compra mostra `soporte@vie-app.co` e fica registrada para ativação manual. As credenciais do Mercado Pago são carregadas no `.env` local ou nas variáveis da Railway; nunca são salvas no banco nem mostradas no painel. O procedimento técnico e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+### Pagamentos manuais para o suporte
+
+A superadministração entra em `/login` com o código `plataforma` e 2FA. O caminho é `/plataforma → Pagamentos manuais`. O cartão fica sempre visível e reúne o **pagamento manual**, as **solicitações** pendentes e o histórico.
+
+**O que o painel mostra.** O contador de solicitações pendentes; a tabela de solicitações com organização, condomínio e código, administração, preço do plano, data e nota; o histórico de pagamentos manuais com valor, data, quem registrou, vigência e referência ou detalhe; e as solicitações atendidas e descartadas com estado, data, responsável e nota.
+
+**Como ativar um mês.**
+
+1. Abra **Ativar um mês** na solicitação correta e revise organização, condomínio, código, administração e preço.
+2. Informe uma referência opcional (`referencia`, máximo de 500 caracteres). Se ficar em branco, usa-se o número da solicitação.
+3. Revise o valor recebido em COP. Ele vem preenchido com o preço da assinatura e pode ser diferente do preço global porque a assinatura conserva o preço histórico. Se você alterar, o painel avisa e o pagamento fica registrado com o valor informado.
+4. Confirme com **Ativar por um mês**. O pagamento manual é registrado, estende-se um mês a partir do fim vigente ou de hoje (no teste gratuito, a partir de `max(hoy, fin_en)`), ativam-se o condomínio e a administração se estavam pendentes, o teste é convertido e a solicitação selecionada é fechada. A lista é recarregada com a nova vigência.
+
+**Como descartar uma solicitação.** Abra **Descartar** na linha correta. **Cancelar** não altera nada. Confirmar o descarte apenas fecha a solicitação: não modifica o acesso, a vigência nem os pagamentos.
+
+**Referência duplicada e erros frequentes.** Uma referência é usada uma vez por pagamento dentro da mesma assinatura. Se já existir, a API não estende outro mês, devolve erro e deixa a solicitação pendente; não diga à pessoa que o pagamento foi aplicado. Outras respostas frequentes: sessão expirada (entre novamente), sem permissão (a conta não é de superadministração), solicitação já atendida ou inexistente (recarregue o painel), valor inválido (deve ser inteiro positivo em COP), referência com mais de 500 caracteres e valor diferente (é aceito e fica registrado). Um condomínio desativado pela plataforma não é reativado por pagamento manual. Uma solicitação pendente não impede a limpeza de um teste gratuito vencido.
+
+Detalhes técnicos e contrato da API em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
 ## Contas da equipe
 
 A empresa e a administração do condomínio criam contas de `guarda`, `piscina` e `admin` por convite ou CSV. Ver [Contas](cuentas-pt). Para a configuração de 2FA e recuperação, ver [Administração](administracion-pt).

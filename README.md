@@ -67,7 +67,7 @@ gracia tras vencer el periodo pagado y pago con Mercado Pago Suscripciones en CO
 conjuntos desde `/suscribirse` o agregar conjuntos adicionales desde `/suscripcion`, hasta
 10 por defecto (configurable en `/plataforma`). Si Mercado Pago falla o no está configurado,
 la compra se gestiona por correo a `soporte@vie-app.co` y superadministración la activa
-desde `/plataforma`. La superadministración también puede deshabilitar los pagos en línea
+desde `/plataforma → Pagos manuales`. La superadministración también puede deshabilitar los pagos en línea
 desde `/plataforma → Suscripciones`; el pago manual sigue disponible. Los conjuntos pagados
 vencidos conservan sus datos por 6 meses; los existentes sin suscripción registrada quedan
 exentos.

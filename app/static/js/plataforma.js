@@ -31,7 +31,15 @@ function idObligatorio(valor) {
   return id;
 }
 
-async function pedir(url, metodo, cuerpo) {
+async function pedir(url, metodo, cuerpo, alError = null) {
+  const notificarError = (error) => {
+    if (typeof alError === "function") {
+      alError(error);
+      return null;
+    }
+    alert(error.detail);
+    return null;
+  };
   let respuesta;
   try {
     respuesta = await fetch(url, {
@@ -40,8 +48,11 @@ async function pedir(url, metodo, cuerpo) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
-    alert(window.t("js.plataforma.sin_conectar"));
-    return null;
+    return notificarError({
+      status: 0,
+      detail: window.t("js.plataforma.sin_conectar"),
+      data: {}
+    });
   }
   if (respuesta.status === 401) {
     // Sesión vencida: no hay forma de continuar sin volver a entrar.
@@ -52,13 +63,19 @@ async function pedir(url, metodo, cuerpo) {
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
   if (respuesta.status === 403) {
-    alert(window.t("js.plataforma.sin_permisos"));
-    return null;
+    return notificarError({
+      status: 403,
+      detail: window.t("js.plataforma.sin_permisos"),
+      data: datos
+    });
   }
   if (!respuesta.ok) {
     const detalle = typeof datos.detail === "string" ? datos.detail : "";
-    alert(detalle || window.t("js.plataforma.operacion_incompleta"));
-    return null;
+    return notificarError({
+      status: respuesta.status,
+      detail: detalle || window.t("js.plataforma.operacion_incompleta"),
+      data: datos
+    });
   }
   return datos;
 }

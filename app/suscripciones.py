@@ -1762,6 +1762,30 @@ def registrar_fallo_pago(db: Session, suscripcion: Suscripcion, *, motivo: str) 
     db.commit()
 
 
+def referencia_pago_manual(suscripcion_id: int, referencia: str | None) -> str | None:
+    """Clave interna estable para una referencia humana de pago manual."""
+    ref_completa = (referencia or "").strip()
+    if not ref_completa:
+        return None
+    normalizada = f"{suscripcion_id}:{ref_completa.upper()}"
+    digest = hashlib.sha256(normalizada.encode("utf-8")).hexdigest()[:32]
+    return f"manual:ref:{digest}"
+
+
+def pago_manual_con_referencia(
+    db: Session, suscripcion: Suscripcion, referencia: str | None
+) -> PagoSuscripcion | None:
+    """Pago manual ya registrado con esa referencia para la suscripción."""
+    clave = referencia_pago_manual(suscripcion.id, referencia)
+    if clave is None:
+        return None
+    return (
+        db.query(PagoSuscripcion)
+        .filter(PagoSuscripcion.referencia == clave)
+        .first()
+    )
+
+
 def activar_manual(
     db: Session,
     suscripcion: Suscripcion,
@@ -1784,14 +1808,8 @@ def activar_manual(
         ref_completa = ref
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
-        referencia_normalizada = f"{suscripcion.id}:{ref_completa.strip().upper()}"
-        digest = hashlib.sha256(referencia_normalizada.encode("utf-8")).hexdigest()[:32]
-        referencia_pago = f"manual:ref:{digest}"
-        existente = (
-            db.query(PagoSuscripcion)
-            .filter(PagoSuscripcion.referencia == referencia_pago)
-            .first()
-        )
+        referencia_pago = referencia_pago_manual(suscripcion.id, ref_completa)
+        existente = pago_manual_con_referencia(db, suscripcion, ref_completa)
         if existente is not None:
             return existente
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)

@@ -14,13 +14,28 @@
     return null;
   };
 
-  const pedirSeguro = async (url, metodo, datos) => {
+  const pintarAviso = (id, texto, clase) => {
+    const nodo = document.getElementById(id);
+    if (!nodo) return null;
+    nodo.classList.remove("ok", "error");
+    nodo.classList.add(clase);
+    nodo.textContent = texto;
+    nodo.hidden = false;
+    return nodo;
+  };
+
+  const pedirSeguro = async (url, metodo, datos, alError = null) => {
     const funcionPedir = obtenerPedir();
     if (!funcionPedir) {
-      alert(traducir("js.comun.error"));
+      const mensaje = traducir("js.comun.error");
+      if (typeof alError === "function") {
+        alError({status: 0, detail: mensaje, data: {}});
+        return null;
+      }
+      avisarError(mensaje);
       return null;
     }
-    return funcionPedir(url, metodo, datos);
+    return funcionPedir(url, metodo, datos, alError);
   };
 
   const avisar = texto => {
@@ -32,7 +47,7 @@
       window.avisarEnPagina("suscripciones-aviso", texto);
       return;
     }
-    alert(texto);
+    pintarAviso("suscripciones-aviso", texto, "ok");
   };
 
   const avisarError = texto => {
@@ -44,7 +59,7 @@
       window.mostrarErrorEnPagina("suscripciones-aviso", texto);
       return;
     }
-    alert(texto);
+    pintarAviso("suscripciones-aviso", texto, "error");
   };
 
   // Los límites de los inputs replican el contrato del servidor, que siempre
@@ -139,6 +154,7 @@
   };
 
   const RUTA_SUSCRIPCIONES_SOLICITUD = "/api/plataforma/suscripciones/solicitudes";
+  const MAX_REFERENCIA_MANUAL = 500;
   let enviandoConfig = false;
   const formSuscripciones = document.getElementById("suscripciones-config-form");
   if (formSuscripciones) {
@@ -258,75 +274,400 @@
   else window.addEventListener("load", abrirPanelSuscripciones);
   window.addEventListener("hashchange", abrirPanelSuscripciones);
 
-  const recargarSuscripciones = () => {
+  const formatearMontoCop = valor => {
+    const numero = Number(valor);
+    if (!Number.isFinite(numero)) return `${valor} COP`;
+    const locale =
+      typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
+    try {
+      return new Intl.NumberFormat(locale, {maximumFractionDigits: 0}).format(numero) + " COP";
+    } catch (error) {
+      return `${Math.round(numero)} COP`;
+    }
+  };
+
+  const mostrarErrorDialogo = (nodo, texto) => {
+    if (!nodo) return;
+    nodo.textContent = texto || traducir("js.comun.error");
+    nodo.hidden = false;
+  };
+
+  const ocultarErrorDialogo = nodo => {
+    if (!nodo) return;
+    nodo.hidden = true;
+    nodo.textContent = "";
+  };
+
+  const cerrarDialogo = dialogo => {
+    if (!dialogo) return;
+    if (typeof dialogo.close === "function") {
+      if (dialogo.open) dialogo.close();
+      return;
+    }
+    dialogo.removeAttribute("open");
+    dialogo.dispatchEvent(new Event("close"));
+  };
+
+  const leerDatosSolicitud = boton => {
+    const solicitudId = Number(boton.dataset.solicitudId);
+    if (!Number.isInteger(solicitudId) || solicitudId <= 0) {
+      console.warn("suscripcion_accion_id_invalido", boton.dataset.solicitudId);
+      return null;
+    }
+    const precio = Number(boton.dataset.precio);
+    return {
+      id: solicitudId,
+      organizacion: boton.dataset.organizacion || "—",
+      conjunto: boton.dataset.conjunto || "—",
+      codigo: boton.dataset.codigo || "",
+      admin: boton.dataset.admin || "—",
+      precio: Number.isFinite(precio) ? precio : 0,
+      precioTexto: boton.dataset.precioTexto || "—",
+      nota: boton.dataset.nota || ""
+    };
+  };
+
+  const avisoConNota = (texto, nota) => {
+    if (!nota) return texto;
+    return `${texto} · ${traducir("plataforma.pagos_manuales_col_nota")}: ${nota}`;
+  };
+
+  const avisarYRecargar = texto => {
+    if (typeof window.recordarAviso === "function") window.recordarAviso(texto);
     if (typeof window.recordarDestino === "function") {
-      window.recordarDestino("#suscripciones-config");
+      window.recordarDestino("#pagos-manuales");
     }
     location.reload();
   };
 
-  document.addEventListener("click", async evento => {
-    const panelSuscripciones = document.getElementById("suscripciones-config");
-    if (!panelSuscripciones) return;
+  const mostrarAvisoPendiente = () => {
+    if (typeof window.consumirAviso !== "function") return;
+    const texto = window.consumirAviso();
+    if (!texto) return;
+    if (typeof window.avisarEnPagina === "function") {
+      window.avisarEnPagina("pagos-manuales-aviso", texto);
+      return;
+    }
+    const aviso = pintarAviso("pagos-manuales-aviso", texto, "ok");
+    if (aviso && typeof window.irAlResultado === "function") {
+      window.irAlResultado(aviso);
+    }
+  };
+
+  if (document.readyState === "complete") mostrarAvisoPendiente();
+  else window.addEventListener("load", mostrarAvisoPendiente, {once: true});
+
+  const dialogoActivar = document.getElementById("dialogo-activar-pago-manual");
+  const formActivar = document.getElementById("dialogo-activar-pago-manual-form");
+  const tituloActivar = document.getElementById("dialogo-activar-pago-manual-titulo");
+  const resumenActivar = document.getElementById("dialogo-activar-pago-manual-resumen");
+  const solicitudIdActivar = document.getElementById("dialogo-activar-pago-manual-solicitud-id");
+  const referenciaActivar = document.getElementById("dialogo-activar-pago-manual-referencia");
+  const montoActivar = document.getElementById("dialogo-activar-pago-manual-monto");
+  const avisoMonto = document.getElementById("dialogo-activar-pago-manual-monto-aviso");
+  const errorActivar = document.getElementById("dialogo-activar-pago-manual-error");
+  const cancelarActivar = document.getElementById("dialogo-activar-pago-manual-cancelar");
+  const cerrarActivar = document.getElementById("dialogo-activar-pago-manual-cerrar");
+  const confirmarActivar = document.getElementById("dialogo-activar-pago-manual-confirmar");
+  const botonesActivar = [confirmarActivar, cancelarActivar, cerrarActivar].filter(Boolean);
+  let disparadorActivar = null;
+  let datosActivar = null;
+  let enviandoActivar = false;
+  let recargandoActivar = false;
+
+  const bloquearActivar = bloquear => {
+    botonesActivar.forEach(boton => { boton.disabled = bloquear; });
+  };
+
+  const ocultarAvisoMonto = () => {
+    if (!avisoMonto) return;
+    avisoMonto.hidden = true;
+    avisoMonto.textContent = "";
+  };
+
+  const actualizarAvisoMonto = () => {
+    if (!avisoMonto || !montoActivar || !datosActivar) return;
+    const valor = enteroValido(montoActivar);
+    if (valor === null || valor === datosActivar.precio) {
+      ocultarAvisoMonto();
+      return;
+    }
+    avisoMonto.textContent = traducir("plataforma.pagos_manuales_monto_distinto", {
+      monto: formatearMontoCop(valor),
+      precio: datosActivar.precioTexto
+    });
+    avisoMonto.hidden = false;
+  };
+
+  const abrirActivar = (boton, datos) => {
+    if (!dialogoActivar || !formActivar) return;
+    if (dialogoActivar.open) return;
+    disparadorActivar = boton;
+    datosActivar = datos;
+    recargandoActivar = false;
+    if (tituloActivar) {
+      tituloActivar.textContent = traducir(
+        "plataforma.pagos_manuales_activar_titulo_conjunto",
+        {conjunto: datos.conjunto}
+      );
+    }
+    if (resumenActivar) {
+      const base = traducir("plataforma.pagos_manuales_activar_resumen", {
+        organizacion: datos.organizacion,
+        conjunto: datos.conjunto,
+        codigo: datos.codigo,
+        admin: datos.admin,
+        precio: datos.precioTexto
+      });
+      resumenActivar.textContent = avisoConNota(base, datos.nota);
+    }
+    if (solicitudIdActivar) solicitudIdActivar.value = String(datos.id);
+    if (referenciaActivar) {
+      referenciaActivar.value = "";
+      referenciaActivar.removeAttribute("aria-invalid");
+    }
+    if (montoActivar) {
+      montoActivar.value = datos.precio > 0 ? String(datos.precio) : "";
+      montoActivar.removeAttribute("aria-invalid");
+    }
+    ocultarErrorDialogo(errorActivar);
+    ocultarAvisoMonto();
+    if (typeof dialogoActivar.showModal === "function") {
+      dialogoActivar.showModal();
+    } else {
+      dialogoActivar.setAttribute("open", "");
+    }
+    if (referenciaActivar) referenciaActivar.focus();
+  };
+
+  const dialogoDescartar = document.getElementById("dialogo-descartar-solicitud");
+  const contextoDescartar = document.getElementById("dialogo-descartar-solicitud-contexto");
+  const errorDescartar = document.getElementById("dialogo-descartar-solicitud-error");
+  const cancelarDescartar = document.getElementById("dialogo-descartar-solicitud-cancelar");
+  const cerrarDescartar = document.getElementById("dialogo-descartar-solicitud-cerrar");
+  const confirmarDescartar = document.getElementById("dialogo-descartar-solicitud-confirmar");
+  const botonesDescartar = [confirmarDescartar, cancelarDescartar, cerrarDescartar].filter(Boolean);
+  let disparadorDescartar = null;
+  let datosDescartar = null;
+  let enviandoDescartar = false;
+  let recargandoDescartar = false;
+
+  const bloquearDescartar = bloquear => {
+    botonesDescartar.forEach(boton => { boton.disabled = bloquear; });
+  };
+
+  const abrirDescartar = (boton, datos) => {
+    if (!dialogoDescartar) return;
+    if (dialogoDescartar.open) return;
+    disparadorDescartar = boton;
+    datosDescartar = datos;
+    recargandoDescartar = false;
+    if (contextoDescartar) {
+      const base = traducir("plataforma.pagos_manuales_descartar_contexto", {
+        organizacion: datos.organizacion,
+        conjunto: datos.conjunto,
+        codigo: datos.codigo,
+        admin: datos.admin
+      });
+      contextoDescartar.textContent = avisoConNota(base, datos.nota);
+    }
+    ocultarErrorDialogo(errorDescartar);
+    if (typeof dialogoDescartar.showModal === "function") {
+      dialogoDescartar.showModal();
+    } else {
+      dialogoDescartar.setAttribute("open", "");
+    }
+    if (cancelarDescartar) cancelarDescartar.focus();
+  };
+
+  if (dialogoActivar) {
+    dialogoActivar.addEventListener("cancel", evento => {
+      if (enviandoActivar) evento.preventDefault();
+    });
+    dialogoActivar.addEventListener("close", () => {
+      if (!recargandoActivar && disparadorActivar && typeof disparadorActivar.focus === "function") {
+        disparadorActivar.focus();
+      }
+      disparadorActivar = null;
+      datosActivar = null;
+      enviandoActivar = false;
+      bloquearActivar(false);
+    });
+  }
+  if (cancelarActivar) cancelarActivar.addEventListener("click", () => cerrarDialogo(dialogoActivar));
+  if (cerrarActivar) cerrarActivar.addEventListener("click", () => cerrarDialogo(dialogoActivar));
+  if (referenciaActivar) {
+    referenciaActivar.addEventListener("input", () => referenciaActivar.removeAttribute("aria-invalid"));
+  }
+  if (montoActivar) {
+    montoActivar.addEventListener("input", () => {
+      montoActivar.removeAttribute("aria-invalid");
+      actualizarAvisoMonto();
+    });
+  }
+
+  if (formActivar) {
+    formActivar.addEventListener("submit", async evento => {
+      evento.preventDefault();
+      if (enviandoActivar || !datosActivar) return;
+      ocultarErrorDialogo(errorActivar);
+      const referencia = referenciaActivar ? referenciaActivar.value.trim() : "";
+      if (referencia.length > MAX_REFERENCIA_MANUAL) {
+        if (referenciaActivar) {
+          referenciaActivar.setAttribute("aria-invalid", "true");
+          referenciaActivar.focus();
+        }
+        mostrarErrorDialogo(
+          errorActivar,
+          traducir("plataforma.pagos_manuales_referencia_larga", {maximo: MAX_REFERENCIA_MANUAL})
+        );
+        return;
+      }
+      if (referenciaActivar) referenciaActivar.removeAttribute("aria-invalid");
+      const monto = enteroValido(montoActivar);
+      if (monto === null) {
+        if (montoActivar) {
+          montoActivar.setAttribute("aria-invalid", "true");
+          montoActivar.focus();
+        }
+        const minimo = montoActivar && montoActivar.min ? montoActivar.min : "1";
+        const maximo = montoActivar && montoActivar.max ? montoActivar.max : "100000000";
+        mostrarErrorDialogo(
+          errorActivar,
+          traducir("plataforma.pagos_manuales_monto_invalido", {minimo, maximo})
+        );
+        return;
+      }
+      if (montoActivar) montoActivar.removeAttribute("aria-invalid");
+      const datosSolicitud = datosActivar;
+      enviandoActivar = true;
+      bloquearActivar(true);
+      try {
+        const url = `${RUTA_SUSCRIPCIONES_SOLICITUD}/${datosSolicitud.id}/activar`;
+        const respuesta = await pedirSeguro(
+          url,
+          "POST",
+          {referencia: referencia || null, monto},
+          error => {
+            const status = error && Number.isInteger(error.status) ? error.status : 0;
+            const detalle = error && typeof error.detail === "string" ? error.detail : "";
+            const yaAtendida =
+              (status === 400 && detalle === traducir("suscripcion.error.solicitud_atendida")) ||
+              (status === 404 && detalle === traducir("suscripcion.error.solicitud_no_encontrada"));
+            if (yaAtendida) {
+              recargandoActivar = true;
+              cerrarDialogo(dialogoActivar);
+              avisarYRecargar(traducir("plataforma.pagos_manuales_aviso_solicitud_cambiada"));
+              return;
+            }
+            mostrarErrorDialogo(errorActivar, detalle || traducir("js.comun.error"));
+          }
+        );
+        if (respuesta && respuesta.ok === true) {
+          const vigencia =
+            respuesta.periodo_fin && typeof formatearFechaHora === "function"
+              ? formatearFechaHora(respuesta.periodo_fin)
+              : "";
+          const aviso = traducir("plataforma.pagos_manuales_aviso_activado", {
+            conjunto: datosSolicitud.conjunto,
+            codigo: datosSolicitud.codigo,
+            vigencia: vigencia || traducir("comun.sin_dato")
+          });
+          recargandoActivar = true;
+          cerrarDialogo(dialogoActivar);
+          avisarYRecargar(aviso);
+        }
+      } catch (error) {
+        console.error("suscripcion_activar_error", error);
+        mostrarErrorDialogo(errorActivar, traducir("js.comun.error"));
+      } finally {
+        if (!recargandoActivar) {
+          enviandoActivar = false;
+          bloquearActivar(false);
+        }
+      }
+    });
+  }
+
+  if (dialogoDescartar) {
+    dialogoDescartar.addEventListener("cancel", evento => {
+      if (enviandoDescartar) evento.preventDefault();
+    });
+    dialogoDescartar.addEventListener("close", () => {
+      if (!recargandoDescartar && disparadorDescartar && typeof disparadorDescartar.focus === "function") {
+        disparadorDescartar.focus();
+      }
+      disparadorDescartar = null;
+      datosDescartar = null;
+      enviandoDescartar = false;
+      bloquearDescartar(false);
+    });
+  }
+  if (cancelarDescartar) cancelarDescartar.addEventListener("click", () => cerrarDialogo(dialogoDescartar));
+  if (cerrarDescartar) cerrarDescartar.addEventListener("click", () => cerrarDialogo(dialogoDescartar));
+
+  if (confirmarDescartar) {
+    confirmarDescartar.addEventListener("click", async () => {
+      if (enviandoDescartar || !datosDescartar) return;
+      ocultarErrorDialogo(errorDescartar);
+      const datosSolicitud = datosDescartar;
+      enviandoDescartar = true;
+      bloquearDescartar(true);
+      try {
+        const url = `${RUTA_SUSCRIPCIONES_SOLICITUD}/${datosSolicitud.id}/descartar`;
+        const respuesta = await pedirSeguro(
+          url,
+          "POST",
+          {},
+          error => {
+            const status = error && Number.isInteger(error.status) ? error.status : 0;
+            const detalle = error && typeof error.detail === "string" ? error.detail : "";
+            const yaAtendida =
+              (status === 400 && detalle === traducir("suscripcion.error.solicitud_atendida")) ||
+              (status === 404 && detalle === traducir("suscripcion.error.solicitud_no_encontrada"));
+            if (yaAtendida) {
+              recargandoDescartar = true;
+              cerrarDialogo(dialogoDescartar);
+              avisarYRecargar(traducir("plataforma.pagos_manuales_aviso_solicitud_cambiada"));
+              return;
+            }
+            mostrarErrorDialogo(errorDescartar, detalle || traducir("js.comun.error"));
+          }
+        );
+        if (respuesta && respuesta.ok === true) {
+          const aviso = traducir("plataforma.pagos_manuales_aviso_descartado", {
+            conjunto: datosSolicitud.conjunto,
+            codigo: datosSolicitud.codigo
+          });
+          recargandoDescartar = true;
+          cerrarDialogo(dialogoDescartar);
+          avisarYRecargar(aviso);
+        }
+      } catch (error) {
+        console.error("suscripcion_descartar_error", error);
+        mostrarErrorDialogo(errorDescartar, traducir("js.comun.error"));
+      } finally {
+        if (!recargandoDescartar) {
+          enviandoDescartar = false;
+          bloquearDescartar(false);
+        }
+      }
+    });
+  }
+
+  document.addEventListener("click", evento => {
     const origen = evento.target instanceof Element ? evento.target : null;
-    if (!origen || !panelSuscripciones.contains(origen)) return;
+    if (!origen) return;
+    const panel = origen.closest("#pagos-manuales, #suscripciones-config");
+    if (!panel) return;
     const boton = origen.closest("button[data-suscripcion-accion]");
     if (!boton || boton.disabled) return;
     const accion = boton.dataset.suscripcionAccion;
-    const solicitudId = Number(boton.dataset.solicitudId);
-    if (!Number.isInteger(solicitudId) || solicitudId <= 0) {
-      console.warn("suscripcion_accion_id_invalido", boton.dataset.solicitudId);
-      return;
-    }
-    if (accion !== "solicitud-descartar" && accion !== "solicitud-activar") return;
-    const botones = Array.from(
-      new Set([
-        boton,
-        ...panelSuscripciones.querySelectorAll(
-          `button[data-solicitud-id="${String(solicitudId)}"]`
-        )
-      ])
-    );
-    if (botones.some(elemento => elemento.disabled)) return;
-    let referencia = null;
-    if (accion === "solicitud-descartar") {
-      if (!confirm(traducir("js.suscripcion.confirmar_descartar"))) return;
-    } else {
-      referencia = prompt(traducir("js.suscripcion.referencia_prompt"));
-      if (typeof referencia !== "string") return;
-      referencia = referencia.trim();
-      if (referencia.length > 500) {
-        avisarError(traducir("js.suscripcion.referencia_larga"));
-        return;
-      }
-      if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
-    }
-    botones.forEach(elemento => { elemento.disabled = true; });
-    let exito = false;
-    try {
-      if (accion === "solicitud-descartar") {
-        const respuesta = await pedirSeguro(
-          `${RUTA_SUSCRIPCIONES_SOLICITUD}/${solicitudId}/descartar`, "POST", {}
-        );
-        if (respuesta && respuesta.ok === true) {
-          exito = true;
-          recargarSuscripciones();
-        }
-        return;
-      }
-      const url = `${RUTA_SUSCRIPCIONES_SOLICITUD}/${solicitudId}/activar`;
-      const respuesta = await pedirSeguro(
-        url, "POST", {referencia: referencia || null}
-      );
-      if (respuesta && respuesta.ok === true) {
-        exito = true;
-        recargarSuscripciones();
-      }
-    } catch (error) {
-      console.error("suscripcion_accion_error", accion, error);
-      avisarError(traducir("js.comun.error"));
-    } finally {
-      if (!exito) botones.forEach(elemento => { elemento.disabled = false; });
-    }
+    if (accion !== "solicitud-activar" && accion !== "solicitud-descartar") return;
+    evento.preventDefault();
+    const datos = leerDatosSolicitud(boton);
+    if (!datos) return;
+    if (accion === "solicitud-activar") abrirActivar(boton, datos);
+    else abrirDescartar(boton, datos);
   });
 })();
