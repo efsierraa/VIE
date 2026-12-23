@@ -2730,12 +2730,15 @@ def _contexto_reclamo_publico(
     token: str,
     paquete: Package | None = None,
     conjunto: Conjunto | None = None,
+    *,
+    limite: bool = False,
 ) -> dict:
     contexto = {
         "user": None,
         "tabs": [],
         "token": token,
         "paquete": paquete,
+        "limite": limite,
         "imagen_url": reclamo_paquete.url_codigo(token) if paquete is not None else None,
         "short_code": paquete.short_code if paquete is not None else None,
         "destino": (
@@ -2764,7 +2767,7 @@ def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(g
     `en_porteria`; cualquier otro estado o token inválido responde 404 genérico.
     """
     try:
-        verificar_limite(request, "reclamo-paquete", 240, 600)
+        verificar_limite(request, "reclamo-paquete", 600, 600)
         registrar_intento(request, "reclamo-paquete")
     except HTTPException as exc:
         if exc.status_code != 429:
@@ -2773,7 +2776,7 @@ def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(g
         return templates.TemplateResponse(
             request,
             "reclamo_paquete.html",
-            _contexto_reclamo_publico(token),
+            _contexto_reclamo_publico(token, limite=True),
             status_code=429,
             headers=headers,
         )
@@ -2799,8 +2802,8 @@ def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(g
 def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(get_db)):
     """PNG del código de reclamo; mismas reglas de vigencia y cabeceras."""
     try:
-        verificar_limite(request, "reclamo-paquete-codigo", 240, 600)
-        registrar_intento(request, "reclamo-paquete-codigo")
+        verificar_limite(request, "reclamo-paquete", 600, 600)
+        registrar_intento(request, "reclamo-paquete")
     except HTTPException as exc:
         if exc.status_code != 429:
             raise

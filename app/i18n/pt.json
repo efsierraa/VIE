@@ -3006,5 +3006,8 @@
   "reclamo.destino": "Destino: {destino}",
   "reclamo.descripcion": "Descrição: {descripcion}",
   "reclamo.instr_residente": "Apresente este código na portaria. Se for seu QR assinado, registra a entrega segura.",
-  "reclamo.instr_tercero": "Apresente este código e seu documento de identidade na portaria. O código identifica o pacote; a entrega exige conferir seu documento."
+  "reclamo.instr_tercero": "Apresente este código e seu documento de identidade na portaria. O código identifica o pacote; a entrega exige conferir seu documento.",
+  "reclamo.limite_titulo": "Muitas solicitações",
+  "reclamo.limite_texto": "Aguarde alguns minutos antes de abrir este link novamente.",
+  "js.paquetes.error_buscar_residente": "Não foi possível buscar moradores. Verifique sua conexão e tente novamente."
 }

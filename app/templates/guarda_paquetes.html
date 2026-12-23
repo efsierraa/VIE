@@ -108,7 +108,7 @@
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-email="{{ item.p.tercero_email or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">{{ t('comun.editar') }}</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-email="{{ (item.p.tercero_email or '')|e }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">{{ t('comun.editar') }}</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

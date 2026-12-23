@@ -88,6 +88,9 @@ def _con_prefijo_mas(valor: str) -> str:
 class AdaptadorEmail:
     """SMTP con STARTTLS opcional, en un hilo para no bloquear el event loop."""
 
+    soporta_imagenes = True
+    soporta_aviso_completo = True
+
     def __init__(
         self,
         *,
@@ -164,7 +167,21 @@ class AdaptadorEmail:
             "<p>" + html.escape(texto).replace("\n", "<br>") + "</p>"
         )
         mensaje.add_alternative(cuerpo_html, subtype="html")
-        parte_html = mensaje.get_payload()[1]
+        partes = mensaje.get_payload()
+        parte_html = (
+            next(
+                (
+                    parte
+                    for parte in partes
+                    if getattr(parte, "get_content_type", lambda: "")() == "text/html"
+                ),
+                None,
+            )
+            if isinstance(partes, list)
+            else None
+        )
+        if parte_html is None:
+            raise RuntimeError("aviso_sin_parte_html")
         lista = list(imagenes or [])
         for imagen in lista:
             datos = imagen.get("bytes") or b""
@@ -223,6 +240,9 @@ class AdaptadorWhatsApp:
     `modo` solo etiqueta el intento en modo seco; no cambia la URL ni el
     comportamiento del envío.
     """
+
+    soporta_imagenes = False
+    soporta_aviso_completo = True
 
     def __init__(
         self,
@@ -461,9 +481,13 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
     if limite == 1:
         return "…"
     corte = texto[: limite - 1]
-    inicios = [corte.rfind(marca) for marca in ("https://", "http://")]
-    inicio = max(inicios)
-    if inicio >= 0:
+    inicios = [
+        i
+        for marca in ("https://", "http://")
+        if (i := corte.rfind(marca)) >= 0
+    ]
+    if inicios:
+        inicio = max(inicios)
         fin = len(texto)
         for delimitador in (" ", "|", "\n", ")", "]", ">"):
             posicion = texto.find(delimitador, inicio)
@@ -507,7 +531,9 @@ def _resumen_con_urls(
             return _recortar_sin_partir_urls(texto, limite)
     partes = ([base] if base else []) + agregados
     resultado = " | ".join(partes)
-    return resultado[:limite]
+    if len(resultado) <= limite:
+        return resultado
+    return _recortar_sin_partir_urls(resultado, limite)
 
 
 def _resumen_plantilla(resumen: str | None, paquetes: list[Package]) -> str:
@@ -973,7 +999,9 @@ def _aviso_para_canal(
     para_tercero: bool,
     adaptador: Adaptador,
 ) -> dict:
-    incluir_imagenes = canal == CANAL_EMAIL and isinstance(adaptador, AdaptadorEmail)
+    incluir_imagenes = canal == CANAL_EMAIL and bool(
+        getattr(adaptador, "soporta_imagenes", False)
+    )
     return construir_aviso_paquetes(
         paquetes,
         conjunto=conjunto,
@@ -995,8 +1023,15 @@ async def _enviar_aviso(
     Los dobles de prueba que solo implementan `enviar_paquete(dest, asunto,
     texto, paquetes)` o `enviar(...)` siguen funcionando sin kwargs nuevos.
     """
-    if isinstance(adaptador, AdaptadorEmail):
-        await adaptador.enviar_paquete(
+    enviar = getattr(adaptador, "enviar_paquete", None)
+    if enviar is None:
+        await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
+        return
+    if not getattr(adaptador, "soporta_aviso_completo", False):
+        await enviar(destinatario, aviso["asunto"], aviso["texto"], paquetes)
+        return
+    if getattr(adaptador, "soporta_imagenes", False):
+        await enviar(
             destinatario,
             aviso["asunto"],
             aviso["texto"],
@@ -1004,8 +1039,8 @@ async def _enviar_aviso(
             html=aviso["html"],
             imagenes=aviso["imagenes"],
         )
-    elif isinstance(adaptador, AdaptadorWhatsApp):
-        await adaptador.enviar_paquete(
+    else:
+        await enviar(
             destinatario,
             aviso["asunto"],
             aviso["texto"],
@@ -1013,12 +1048,6 @@ async def _enviar_aviso(
             resumen=aviso["resumen"],
             media_urls=aviso["media_urls"],
         )
-    elif hasattr(adaptador, "enviar_paquete"):
-        await adaptador.enviar_paquete(
-            destinatario, aviso["asunto"], aviso["texto"], paquetes
-        )
-    else:
-        await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
 
 
 async def enviar_a_residente(
@@ -1092,7 +1121,9 @@ async def enviar_a_residente(
         try:
             if base_publica is None:
                 base_publica = _base_publica(db)
-            if canal == CANAL_EMAIL and isinstance(adaptador, AdaptadorEmail):
+            if canal == CANAL_EMAIL and bool(
+                getattr(adaptador, "soporta_imagenes", False)
+            ):
                 if aviso_email is None:
                     aviso_email = _aviso_para_canal(
                         canal,

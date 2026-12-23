@@ -3006,5 +3006,8 @@
   "reclamo.destino": "Destination : {destino}",
   "reclamo.descripcion": "Description : {descripcion}",
   "reclamo.instr_residente": "Montrez ce code à la guérite. S’il s’agit de votre QR signé, il consigne une remise sécurisée.",
-  "reclamo.instr_tercero": "Montrez ce code et votre pièce d’identité à la guérite. Le code identifie le colis; la remise exige de vérifier votre pièce."
+  "reclamo.instr_tercero": "Montrez ce code et votre pièce d’identité à la guérite. Le code identifie le colis; la remise exige de vérifier votre pièce.",
+  "reclamo.limite_titulo": "Trop de demandes",
+  "reclamo.limite_texto": "Attendez quelques minutes avant de rouvrir ce lien.",
+  "js.paquetes.error_buscar_residente": "Impossible de rechercher des résidents. Vérifiez votre connexion et réessayez."
 }

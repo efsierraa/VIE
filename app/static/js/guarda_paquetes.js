@@ -134,9 +134,9 @@ function textoAvisoCanal(canal, estado) {
 function lineasAvisos(aviso, {correoIndicado} = {}) {
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const lineas = [];
-  if (correoIndicado === false) {
-    lineas.push(window.t("paquetes.aviso_sin_correo"));
-  } else if (correoIndicado === true && !("email" in datos)) {
+  if (correoIndicado === false) lineas.push(window.t("paquetes.aviso_sin_correo"));
+  if (!Object.keys(datos).length) return lineas;
+  if (correoIndicado === true && !("email" in datos)) {
     lineas.push(window.t("js.paquetes.aviso_correo_sin_confirmar"));
   } else if ("email" in datos) {
     const linea = textoAvisoCanal("email", datos.email);
@@ -602,9 +602,18 @@ pkgInput.addEventListener("input", () => {
       if (turno !== turnoBusquedaResidentes) return;
       const q = pkgInput.value.trim();
       if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
-      const r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
-      if (!r.ok || turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
-      const j = await r.json();
+      let r;
+      let j;
+      try {
+        r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
+        if (!r.ok) throw new Error("respuesta");
+        j = await r.json();
+      } catch (err) {
+        if (turno !== turnoBusquedaResidentes) return;
+        console.error("buscar residentes:", err);
+        pkgResultados.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_buscar_residente")) + '</p>';
+        return;
+      }
       if (turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
       pkgResultados.innerHTML = j.residentes.length
         ? j.residentes.map(r => {
@@ -634,6 +643,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
     const email = pkgTerceroEmail ? pkgTerceroEmail.value.trim() : "";
+    if (pkgTerceroEmail) pkgTerceroEmail.value = email;
     if (email && pkgTerceroEmail && !pkgTerceroEmail.checkValidity()) {
       alert(window.t("error.email_invalido"));
       pkgTerceroEmail.focus();
@@ -1152,6 +1162,7 @@ if (editPkgCard && editPkgForm) {
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
     const editEmail = document.getElementById("edit-p-email");
     const email = editEmail ? editEmail.value.trim() : "";
+    if (editEmail) editEmail.value = email;
     if (email && editEmail && !editEmail.checkValidity()) {
       alert(window.t("error.email_invalido"));
       editEmail.focus();

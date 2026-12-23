@@ -3006,5 +3006,8 @@
   "reclamo.destino": "Destino: {destino}",
   "reclamo.descripcion": "Descripción: {descripcion}",
   "reclamo.instr_residente": "Presenta este código en portería. Si es tu QR firmado, registra la entrega segura.",
-  "reclamo.instr_tercero": "Presenta este código y tu documento de identidad en portería. El código identifica el paquete; la entrega exige cotejar tu documento."
+  "reclamo.instr_tercero": "Presenta este código y tu documento de identidad en portería. El código identifica el paquete; la entrega exige cotejar tu documento.",
+  "reclamo.limite_titulo": "Demasiadas solicitudes",
+  "reclamo.limite_texto": "Espera unos minutos antes de volver a abrir este enlace.",
+  "js.paquetes.error_buscar_residente": "No se pudo buscar residentes. Revisa tu conexión e inténtalo de nuevo."
 }

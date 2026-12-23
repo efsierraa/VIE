@@ -69,6 +69,20 @@ def _bytes_data_uri(data_uri: str) -> bytes:
         return b""
 
 
+def _imagen_desde_data_uri(
+    data_uri: str, filename: str, alt: str
+) -> dict | None:
+    datos = _bytes_data_uri(data_uri)
+    if not datos:
+        return None
+    return {
+        "bytes": datos,
+        "mime": "image/png",
+        "filename": filename,
+        "alt": alt,
+    }
+
+
 def _lineas_codigo(paquete: Package, conjunto: Conjunto) -> list[str]:
     lineas = []
     if paquete.short_code:
@@ -81,8 +95,13 @@ def _lineas_codigo(paquete: Package, conjunto: Conjunto) -> list[str]:
     return lineas
 
 
-def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
+def imagenes_paquete(
+    paquete: Package, conjunto: Conjunto, *, solo_primera: bool = False
+) -> list[dict]:
     """Imágenes PNG del reclamo, en el orden que debe mostrarlas el aviso.
+
+    Las líneas son leyenda visual dentro de la imagen; el contenido escaneable
+    del QR es solo el token firmado (lo que espera `/api/packages/scan`).
 
     - Residente registrado: QR firmado siempre; si el conjunto usa `barras`,
       se añade también Code128 con el código corto. Así el correo conserva la
@@ -91,35 +110,39 @@ def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
       un paquete histórico sin código corto usa `barras`, no hay Code128
       posible y se usa el QR firmado como alternativa válida.
 
-    Cada elemento trae `bytes`, `mime`, `filename` y `alt`.
+    Cada elemento trae `bytes`, `mime`, `filename` y `alt`. Las imágenes que no
+    se puedan decodificar se omiten para no adjuntar adjuntos vacíos.
     """
     token = token_de_paquete(paquete)
     lineas = _lineas_codigo(paquete, conjunto)
     codigo = str(paquete.short_code or "").strip()
-    salida = []
+    nombre = f"paquete-vie-{codigo or paquete.uuid[:8]}.png"
+    salida: list[dict] = []
     if not paquete.tercero:
-        nombre = f"paquete-vie-{codigo or paquete.uuid[:8]}.png"
-        salida.append(
-            {
-                "bytes": _bytes_data_uri(codigos.qr_pase_data_uri(token, lineas)),
-                "mime": "image/png",
-                "filename": nombre,
-                "alt": f"QR de reclamo del paquete {codigo}",
-            }
+        imagen = _imagen_desde_data_uri(
+            codigos.qr_pase_data_uri(token, lineas),
+            nombre,
+            f"QR de reclamo del paquete {codigo}",
         )
+        if imagen:
+            salida.append(imagen)
+        if solo_primera:
+            return salida
         if codigos.formato_efectivo(conjunto) == "barras" and codigo:
-            momento = paquete.created_at or utcnow()
-            contenido = codigos.codigo_barras_unico(codigo, momento)
-            salida.append(
-                {
-                    "bytes": _bytes_data_uri(
-                        codigos.barcode_pase_data_uri(contenido, lineas)
-                    ),
-                    "mime": "image/png",
-                    "filename": f"paquete-vie-{codigo}-barras.png",
-                    "alt": f"Código de barras de reclamo del paquete {codigo}",
-                }
-            )
+            try:
+                momento = paquete.created_at or utcnow()
+                contenido = codigos.codigo_barras_unico(codigo, momento)
+                data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
+            except ValueError:
+                log.warning("reclamo_barras_invalido uuid=%s", paquete.uuid)
+            else:
+                imagen = _imagen_desde_data_uri(
+                    data_uri,
+                    f"paquete-vie-{codigo}-barras.png",
+                    f"Código de barras de reclamo del paquete {codigo}",
+                )
+                if imagen:
+                    salida.append(imagen)
         return salida
 
     # No registrado: formato efectivo; sin código corto no hay barcode posible.
@@ -131,28 +154,19 @@ def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
             lineas,
             momento=paquete.created_at,
         )
-        salida.append(
-            {
-                "bytes": _bytes_data_uri(data_uri),
-                "mime": "image/png",
-                "filename": f"paquete-vie-{codigo or paquete.uuid[:8]}.png",
-                "alt": f"Código de reclamo del paquete {codigo}",
-            }
-        )
-    except codigos.CodigoCortoRequerido:
-        # Excepción histórica: sin código corto no hay barras que generar; el
-        # QR firmado sigue siendo un código de reclamo válido para un tercero.
-        salida.append(
-            {
-                "bytes": _bytes_data_uri(codigos.qr_pase_data_uri(token, lineas)),
-                "mime": "image/png",
-                "filename": f"paquete-vie-{codigo or paquete.uuid[:8]}.png",
-                "alt": f"QR de reclamo del paquete {codigo}",
-            }
-        )
+    except (codigos.CodigoCortoRequerido, ValueError):
+        # Excepción histórica: sin código corto (o con caracteres no ASCII en
+        # un código legado) no hay barras que generar; el QR firmado sigue
+        # siendo un código de reclamo válido para un tercero.
+        data_uri = codigos.qr_pase_data_uri(token, lineas)
+    imagen = _imagen_desde_data_uri(
+        data_uri, nombre, f"Código de reclamo del paquete {codigo}"
+    )
+    if imagen:
+        salida.append(imagen)
     return salida
 
 
 def primera_imagen_bytes(paquete: Package, conjunto: Conjunto) -> bytes:
-    imagenes = imagenes_paquete(paquete, conjunto)
+    imagenes = imagenes_paquete(paquete, conjunto, solo_primera=True)
     return imagenes[0]["bytes"] if imagenes else b""

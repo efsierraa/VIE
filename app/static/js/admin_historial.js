@@ -158,6 +158,7 @@ if (editPForm) {
     if (!celular) { alert(window.t("js.historial.celular_obligatorio")); return; }
     const editEmail = document.getElementById("edit-p-email");
     const email = editEmail ? editEmail.value.trim() : "";
+    if (editEmail) editEmail.value = email;
     if (email && editEmail && !editEmail.checkValidity()) {
       alert(window.t("error.email_invalido"));
       editEmail.focus();

@@ -3006,5 +3006,8 @@
   "reclamo.destino": "Destination: {destino}",
   "reclamo.descripcion": "Description: {descripcion}",
   "reclamo.instr_residente": "Show this code at the front desk. If it is your signed QR, it records a secure delivery.",
-  "reclamo.instr_tercero": "Show this code and your ID document at the front desk. The code identifies the package; delivery requires checking your document."
+  "reclamo.instr_tercero": "Show this code and your ID document at the front desk. The code identifies the package; delivery requires checking your document.",
+  "reclamo.limite_titulo": "Too many requests",
+  "reclamo.limite_texto": "Wait a few minutes before opening this link again.",
+  "js.paquetes.error_buscar_residente": "Could not search residents. Check your connection and try again."
 }
