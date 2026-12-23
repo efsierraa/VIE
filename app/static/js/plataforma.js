@@ -25,6 +25,8 @@ function paisEsValido(form, valor, permitirLegado = "") {
   return opcion.dataset.legado === "1" && normalizado === legado;
 }
 
+const AVISO_RESPUESTA_ERROR = "plataforma_respuesta_error";
+
 function idObligatorio(valor) {
   const id = idValido(valor);
   if (!id) alert(window.t("js.plataforma.id_invalido"));
@@ -53,7 +55,7 @@ async function pedir(url, metodo, cuerpo, alError = null) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
-    console.warn("plataforma_respuesta_error", {status: 0, codigo: ""});
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 0, codigo: ""});
     return notificarErrorPedir({
       status: 0,
       detail: window.t("js.plataforma.sin_conectar"),
@@ -79,12 +81,10 @@ async function pedir(url, metodo, cuerpo, alError = null) {
     }, alError);
   }
   if (!respuesta.ok) {
-    if (detalleCrudo && !detalle) {
-      console.warn("plataforma_respuesta_error", {
-        status: respuesta.status,
-        codigo: codigoError
-      });
-    }
+    console.warn(AVISO_RESPUESTA_ERROR, {
+      status: respuesta.status,
+      codigo: codigoError
+    });
     return notificarErrorPedir({
       status: respuesta.status,
       detail: detalle || window.t("js.plataforma.operacion_incompleta"),

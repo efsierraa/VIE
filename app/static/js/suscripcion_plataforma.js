@@ -326,12 +326,12 @@
     }
     return {
       id: solicitudId,
-      organizacion: boton.dataset.organizacion || "—",
-      conjunto: boton.dataset.conjunto || "—",
+      organizacion: boton.dataset.organizacion || traducir("comun.sin_dato"),
+      conjunto: boton.dataset.conjunto || traducir("comun.sin_dato"),
       codigo: boton.dataset.codigo || "",
-      admin: boton.dataset.admin || "—",
+      admin: boton.dataset.admin || traducir("comun.sin_dato"),
       precio,
-      precioTexto: boton.dataset.precioTexto || "—",
+      precioTexto: boton.dataset.precioTexto || traducir("comun.sin_dato"),
       nota: boton.dataset.nota || ""
     };
   };
@@ -358,7 +358,11 @@
       return;
     }
     const aviso = pintarAviso("pagos-manuales-aviso", texto, "ok");
-    if (aviso && typeof window.irAlResultado === "function") {
+    if (!aviso) {
+      console.warn("pagos_manuales_aviso_sin_nodo");
+      return;
+    }
+    if (typeof window.irAlResultado === "function") {
       window.irAlResultado(aviso);
     }
   };
@@ -367,7 +371,13 @@
   else window.addEventListener("load", mostrarAvisoPendiente, {once: true});
 
   const dialogoActivar = document.getElementById("dialogo-activar-pago-manual");
-  const maxReferenciaManual = Number(dialogoActivar && dialogoActivar.dataset.maxReferencia);
+  const maxReferenciaManualCrudo = Number(
+    dialogoActivar && dialogoActivar.dataset.maxReferencia
+  );
+  const maxReferenciaManual =
+    Number.isFinite(maxReferenciaManualCrudo) && maxReferenciaManualCrudo > 0
+      ? maxReferenciaManualCrudo
+      : 500;
   const formActivar = document.getElementById("dialogo-activar-pago-manual-form");
   const tituloActivar = document.getElementById("dialogo-activar-pago-manual-titulo");
   const resumenActivar = document.getElementById("dialogo-activar-pago-manual-resumen");
@@ -414,7 +424,11 @@
   };
 
   const abrirActivar = (boton, datos) => {
-    if (!dialogoActivar || !formActivar) return;
+    if (!dialogoActivar || !formActivar) {
+      console.warn("pagos_manuales_dialogo_activar_ausente");
+      pintarAviso("pagos-manuales-aviso", traducir("js.comun.error"), "error");
+      return;
+    }
     if (dialogoActivar.open) return;
     disparadorActivar = boton;
     datosActivar = datos;
@@ -471,7 +485,11 @@
   };
 
   const abrirDescartar = (boton, datos) => {
-    if (!dialogoDescartar) return;
+    if (!dialogoDescartar) {
+      console.warn("pagos_manuales_dialogo_descartar_ausente");
+      pintarAviso("pagos-manuales-aviso", traducir("js.comun.error"), "error");
+      return;
+    }
     if (dialogoDescartar.open) return;
     disparadorDescartar = boton;
     datosDescartar = datos;
