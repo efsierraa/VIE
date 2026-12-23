@@ -400,7 +400,7 @@ def adaptadores_actuales(
         return {
             CANAL_EMAIL: AdaptadorEmail(
                 **smtp,
-                habilitado_global=bool(reg.email_maestro_habilitado) if reg is not None else True,
+                habilitado_global=bool(reg.email_maestro_habilitado) if reg is not None else False,
             ),
             CANAL_WHATSAPP: AdaptadorWhatsApp(
                 **twilio,

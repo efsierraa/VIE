@@ -2809,9 +2809,12 @@ def _imagen_publica_reclamo(
     request: Request, token: str, db: Session, indice: int
 ) -> Response:
     """PNG del código de reclamo (0=QR, 1=Code128) con vigencia y cabeceras."""
+    clave_limite = (
+        "reclamo-paquete-codigo" if indice == 0 else "reclamo-paquete-barras"
+    )
     try:
-        verificar_limite(request, "reclamo-paquete", 600, 600)
-        registrar_intento(request, "reclamo-paquete")
+        verificar_limite(request, clave_limite, 600, 600)
+        registrar_intento(request, clave_limite)
     except HTTPException as exc:
         if exc.status_code != 429:
             raise
@@ -2825,16 +2828,14 @@ def _imagen_publica_reclamo(
     conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
     if paquete is None or conjunto is None:
         return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
-    imagenes = reclamo_paquete.imagenes_paquete(
-        paquete, conjunto, solo_primera=(indice == 0)
-    )
-    if indice >= len(imagenes) or not imagenes[indice]["bytes"]:
+    imagen = reclamo_paquete.imagen_por_indice(paquete, conjunto, indice)
+    if imagen is None or not imagen["bytes"]:
         log.warning(
             "reclamo_imagen_no_disponible uuid=%s indice=%s", paquete.uuid, indice
         )
         return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
     return Response(
-        content=imagenes[indice]["bytes"],
+        content=imagen["bytes"],
         media_type="image/png",
         headers=dict(_CABECERAS_RECLAMO_PUBLICO),
     )

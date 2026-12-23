@@ -116,12 +116,13 @@ function actualizarCorreoResidente(tieneEmail) {
 // Estados de los avisos que devuelve el servidor por canal. "programado" no
 // se anuncia como enviado: el envío ocurre en el backend.
 function textoAvisoCanal(canal, estado) {
+  const estadoSeguro = typeof estado === "string" ? estado : "";
   const claveEstado = {
     programado: "paquetes.aviso_estado_programado",
     desactivado: "paquetes.aviso_estado_desactivado",
     sin_configurar: "paquetes.aviso_estado_sin_configurar",
     sin_contacto: "paquetes.aviso_estado_sin_contacto",
-  }[estado] || "js.paquetes.aviso_estado_desconocido";
+  }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
   const clavesCanal = {
     email: "paquetes.aviso_canal_correo",
     whatsapp: "paquetes.aviso_canal_whatsapp",
@@ -628,8 +629,12 @@ pkgInput.addEventListener("input", () => {
       pkgResultados.innerHTML = j.residentes.length
         ? j.residentes.map(r => {
           const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
-          const tieneEmail = r.tiene_email === true ? "1" : r.tiene_email === false ? "0" : "";
-          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '" data-tiene-email="' + tieneEmail + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
+          const atributoEmail = r.tiene_email === true
+            ? ' data-tiene-email="1"'
+            : r.tiene_email === false
+              ? ' data-tiene-email="0"'
+              : "";
+          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '"' + atributoEmail + '>' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
         }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);

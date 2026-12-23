@@ -115,6 +115,36 @@ def requiere_barras(paquete: Package, conjunto: Conjunto) -> bool:
     )
 
 
+def _imagen_qr(
+    paquete: Package, conjunto: Conjunto, lineas: list[str], codigo: str
+) -> dict | None:
+    nombre = f"paquete-vie-{codigo or paquete.uuid[:8]}.png"
+    return _imagen_desde_data_uri(
+        codigos.qr_pase_data_uri(token_de_paquete(paquete), lineas),
+        nombre,
+        f"QR de reclamo del paquete {codigo}",
+    )
+
+
+def _imagen_barras(
+    paquete: Package, conjunto: Conjunto, lineas: list[str], codigo: str
+) -> dict | None:
+    if not requiere_barras(paquete, conjunto):
+        return None
+    try:
+        momento = paquete.created_at or utcnow()
+        contenido = codigos.codigo_barras_unico(codigo, momento)
+        data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
+    except Exception:  # noqa: BLE001 - el QR firmado sigue siendo válido
+        log.warning("reclamo_barras_invalidó uuid=%s", paquete.uuid, exc_info=True)
+        return None
+    return _imagen_desde_data_uri(
+        data_uri,
+        f"paquete-vie-{codigo}-barras.png",
+        f"Código de barras de reclamo del paquete {codigo}",
+    )
+
+
 def imagenes_paquete(
     paquete: Package, conjunto: Conjunto, *, solo_primera: bool = False
 ) -> list[dict]:
@@ -133,40 +163,35 @@ def imagenes_paquete(
     Cada elemento trae `bytes`, `mime`, `filename` y `alt`. Las imágenes que no
     se puedan decodificar se omiten para no adjuntar adjuntos vacíos.
     """
-    token = token_de_paquete(paquete)
     lineas = _lineas_codigo(paquete, conjunto)
     codigo = str(paquete.short_code or "").strip()
-    nombre = f"paquete-vie-{codigo or paquete.uuid[:8]}.png"
     salida: list[dict] = []
-    imagen = _imagen_desde_data_uri(
-        codigos.qr_pase_data_uri(token, lineas),
-        nombre,
-        f"QR de reclamo del paquete {codigo}",
-    )
+    imagen = _imagen_qr(paquete, conjunto, lineas, codigo)
     if imagen:
         salida.append(imagen)
     if solo_primera:
         return salida
-    if requiere_barras(paquete, conjunto):
-        try:
-            momento = paquete.created_at or utcnow()
-            contenido = codigos.codigo_barras_unico(codigo, momento)
-            data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
-        except Exception as exc:  # noqa: BLE001 - el QR firmado ya está en la lista
-            log.warning(
-                "reclamo_barras_invalidó uuid=%s tipo=%s", paquete.uuid, type(exc).__name__
-            )
-        else:
-            imagen = _imagen_desde_data_uri(
-                data_uri,
-                f"paquete-vie-{codigo}-barras.png",
-                f"Código de barras de reclamo del paquete {codigo}",
-            )
-            if imagen:
-                salida.append(imagen)
+    imagen = _imagen_barras(paquete, conjunto, lineas, codigo)
+    if imagen:
+        salida.append(imagen)
     return salida
 
 
+def imagen_por_indice(
+    paquete: Package, conjunto: Conjunto, indice: int
+) -> dict | None:
+    """Genera solo la imagen solicitada (0=QR, 1=Code128) para no duplicar CPU."""
+    if indice not in (0, 1):
+        return None
+    if indice == 1 and not requiere_barras(paquete, conjunto):
+        return None
+    lineas = _lineas_codigo(paquete, conjunto)
+    codigo = str(paquete.short_code or "").strip()
+    if indice == 0:
+        return _imagen_qr(paquete, conjunto, lineas, codigo)
+    return _imagen_barras(paquete, conjunto, lineas, codigo)
+
+
 def primera_imagen_bytes(paquete: Package, conjunto: Conjunto) -> bytes:
-    imagenes = imagenes_paquete(paquete, conjunto, solo_primera=True)
-    return imagenes[0]["bytes"] if imagenes else b""
+    imagen = imagen_por_indice(paquete, conjunto, 0)
+    return imagen["bytes"] if imagen else b""
