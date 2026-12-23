@@ -104,6 +104,7 @@ non-reversible hash, **Exception** documented below.
 | `packages` | `description` | P | Encrypted text | Encrypted + HMAC | Partial search in memory; equality by hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Encrypted text | Encrypted + HMAC (`nombre_tercero`) | Partial search in memory |
 | `packages` | `tercero_celular` | P | Encrypted text | Encrypted + HMAC | Partial search in memory; equality by hash |
+| `packages` | `tercero_email` | P | Encrypted text | Encrypted + HMAC (`tercero_email_hash`) | Partial search in memory; equality by hash |
 | `packages` | `cedula_tercero` | S | Encrypted text | Encrypted + HMAC | Equality by hash; hidden from residents |
 | `packages` | `recibido_por` | P | Encrypted text | Encrypted | Search in memory; no index |
 | `packages` | `tower`, `apartment` | P | Encrypted text | Encrypted | Filter/order in memory |
@@ -197,8 +198,10 @@ stand: package photos 30 days after delivery, terminal visits and packages 12 mo
 document support photos 12 months, and `edit_logs`/counts as audit evidence while the
 community operates. For a community with an expired or canceled subscription, operational
 and PII data (including `edit_logs`) is purged automatically 6 calendar months after
-effective access ends; counts and assistant usage/audit are retained. Encryption does not change
-retention or deletion; deleting a row deletes its tokens and hashes.
+effective access ends; counts and assistant usage/audit are retained. The optional email of an
+unregistered recipient (`packages.tercero_email`) is deleted with the package after 12
+months. Encryption does not change retention or deletion; deleting a row deletes its
+tokens and hashes.
 
 ## SOC 2 and Law 1581 fit
 

@@ -28,7 +28,8 @@ Antes de configurar el canal necesitas:
 - El **Account SID** (empieza por `AC`) y el **Auth Token** de esa cuenta.
 - Un **remitente**: el número del sandbox para pruebas o un remitente de WhatsApp Business
   aprobado para producción.
-- El **celular del destinatario en formato internacional**. VIE aplica el perfil del país
+- El **celular del destinatario en formato internacional**: de un residente con cuenta, o
+  el guardado en el paquete de un no registrado. VIE aplica el perfil del país
   del conjunto (`app/paises.py`, ver [`docs/paises.md`](paises.md)). Colombia (`CO`)
   antepone `+57` a los 10 dígitos que empiezan por 3 y descarta fijos; México (`MX`)
   antepone `+52` a los 10 nacionales; Estados Unidos (`US`) y Canadá (`CA`) anteponen
@@ -66,7 +67,8 @@ mensaje a ningún destinatario. Después:
 2. Cada administrador de conjunto enciende **Recordatorios por WhatsApp (Twilio)** en
    `/admin`. El interruptor del conjunto también nace apagado.
 3. Registra un paquete de prueba o crea una cuenta de prueba. El aviso o la invitación
-   debe quedar registrada en los logs y, para paquetes, en `notification_logs`.
+   debe quedar registrada en los logs y, para paquetes, en `notification_logs`. En
+   sandbox los avisos de paquete pueden llevar la imagen del código como `MediaUrl`.
 
 Si las credenciales venían de las variables antiguas `VIE_WHATSAPP_*`, la app las importa
 una sola vez al arrancar si la base aún no tiene credenciales. El panel las muestra como
@@ -125,7 +127,11 @@ VIE pasa las variables posicionales en este orden:
 | Uso | Variables |
 |---|---|
 | Invitación | `{{1}}` nombre del conjunto · `{{2}}` código del conjunto · `{{3}}` usuario · `{{4}}` enlace absoluto `/invitacion/<token>` · `{{5}}` vencimiento (`72 horas`) |
-| Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen con código corto, guía y descripción separados por ` | ` |
+| Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen con código corto, guía y descripción separados por ` | `; incluye la URL pública firmada de reclamo `/reclamo/<token>` cuando existe URL pública configurada (guardada o `RAILWAY_PUBLIC_DOMAIN`) |
+
+En **producción** VIE envía siempre `ContentSid` y `ContentVariables`, sin `Body` ni
+`MediaUrl`; la plantilla debe estar aprobada por Meta. En **sandbox** envía texto libre y,
+en avisos de paquete, puede añadir la imagen del código con `MediaUrl`.
 
 Si falta el SID de la plantilla correspondiente, VIE **no abre la conexión con Twilio**:
 el canal queda sin configurar, el intento se registra como `seco` y usa el respaldo
@@ -155,11 +161,14 @@ Referencias oficiales:
   apagado; las credenciales guardadas no se usan con el maestro apagado. Un envío que ya
   había empezado puede terminar y cobrarse.
 - Cada mensaje enviado se cobra en tu cuenta de Twilio. VIE no reutiliza ni acumula
-  mensajes: manda uno por residente y canal, con el total de paquetes pendientes; las
+  mensajes: manda uno por destinatario y canal, con el total de paquetes pendientes; las
   invitaciones se envían de forma individual.
-- En avisos de paquete, si correo y WhatsApp están encendidos y el residente tiene ambos
-  contactos, se envían **los dos**; WhatsApp es el canal principal y el correo no evita el
-  cobro de WhatsApp.
+- En avisos de paquete, si correo y WhatsApp están encendidos y hay contactos, se envían
+  **los dos**: un residente con cuenta necesita celular de cuenta, y un no registrado
+  necesita el celular guardado en el paquete (el guarda puede además indicar un correo
+  opcional). WhatsApp es el canal principal y el correo no evita el cobro de WhatsApp.
+- El formulario de guarda muestra el estado o motivo del aviso (`programado`,
+  `desactivado`, `sin_configurar`, `sin_contacto`) y no afirma «enviado» en segundo plano.
 
 ## Seguridad
 
@@ -176,8 +185,10 @@ Referencias oficiales:
 ## Verificación
 
 Cada intento de WhatsApp de un paquete deja una fila en `notification_logs` con
-`canal = 'whatsapp'`. Las columnas útiles son `estado`, `destinatario`, `error`,
-`enviado_at` y `clave_unica`.
+`canal = 'whatsapp'`, sea para un residente con cuenta o para un no registrado con
+celular. Un interruptor apagado no crea fila; encendido sin credenciales o plantilla
+queda `seco`; un error de Twilio queda `error` sanitizado y no revierte el paquete. Las
+columnas útiles son `estado`, `destinatario`, `error`, `enviado_at` y `clave_unica`.
 
 | `estado` | Qué significa |
 |---|---|
@@ -198,6 +209,6 @@ inmediato. `seco` y `error` no cuentan como aviso entregado, así que un barrido
 puede volver a intentarlo; la clave única por paquete, canal y fecha local del conjunto
 (su zona horaria efectiva: override IANA o, si falta, la del perfil del país) impide un
 segundo intento el mismo día (el intento omitido deja `recordatorio_omitido`). Solo las
-filas `enviado` cuentan para la ventana de tres días entre recordatorios. Las invitaciones
-no se reintentan automáticamente: el administrador debe pulsar **Reenviar invitación** o
-**Nueva invitación**.
+filas `enviado` cuentan para la ventana de tres días entre recordatorios. Las
+invitaciones no se reintentan automáticamente: el administrador debe pulsar **Reenviar
+invitación** o **Nueva invitación**.

@@ -105,6 +105,7 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `packages` | `description` | P | Texte chiffré | Chiffré + HMAC | Recherche partielle en mémoire ; égalité par hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Texte chiffré | Chiffré + HMAC (`nombre_tercero`) | Recherche partielle en mémoire |
 | `packages` | `tercero_celular` | P | Texte chiffré | Chiffré + HMAC | Recherche partielle en mémoire ; égalité par hash |
+| `packages` | `tercero_email` | P | Texte chiffré | Chiffré + HMAC (`tercero_email_hash`) | Recherche partielle en mémoire ; égalité par hash |
 | `packages` | `cedula_tercero` | S | Texte chiffré | Chiffré + HMAC | Égalité par hash ; masqué au résident |
 | `packages` | `recibido_por` | P | Texte chiffré | Chiffré | Recherche en mémoire ; sans index |
 | `packages` | `tower`, `apartment` | P | Texte chiffré | Chiffré | Filtre/tri en mémoire |
@@ -201,8 +202,10 @@ restent applicables : photos de colis 30 jours après remise, visites et colis t
 d’audit pendant l’exploitation de l’immeuble. Pour un immeuble dont l’abonnement est
 expiré ou annulé, les données opérationnelles et les PII (y compris les `edit_logs`)
 sont purgées automatiquement 6 mois calendaires après la fin effective de l’accès ; les
-comptages et l’usage/audit de l’assistant sont conservés. Le chiffrement ne modifie ni les délais ni la suppression ;
-supprimer une ligne supprime ses jetons et ses hash.
+comptages et l’usage/audit de l’assistant sont conservés. Le courriel facultatif d’un
+non-enregistré (`packages.tercero_email`) est supprimé avec le colis après 12 mois. Le
+chiffrement ne modifie ni les délais ni la suppression ; supprimer une ligne supprime ses
+jetons et ses hash.
 
 ## Adéquation SOC 2 et loi 1581
 

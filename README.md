@@ -289,11 +289,12 @@ siguen consultables y una visita legada activa se puede completar al editarla. U
 manual con salida registrada o cancelada queda congelada: ni portería ni administración
 pueden editar sus datos, para no alterar el historial después de que la persona salió.
 En paquetes
-de no registrados el celular también es obligatorio para enviar el QR al destinatario. En
-perfiles es opcional. Los paquetes históricos sin número siguen reclamables y se completan
-al editarlos. El celular se muestra en tablas, historiales y Excel, y queda como contacto
-para recordatorios. **Enviar por WhatsApp** está siempre disponible y usa la hoja del
-sistema: el número guardado no decide si aparece.
+de no registrados el celular también es obligatorio para enviar el QR al destinatario; el
+correo es opcional y, si se indica, el aviso sale por SMTP. En perfiles es opcional. Los
+paquetes históricos sin número siguen reclamables y se completan al editarlos. El celular
+se muestra en tablas, historiales y Excel, y queda como contacto para recordatorios.
+**Enviar por WhatsApp** está siempre disponible y usa la hoja del sistema: el número
+guardado no decide si aparece.
 
 ### Paquetes
 
@@ -347,7 +348,11 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005`. Torre sola o apto solo
    no arroja resultados.
 2. El residente ve el aviso en su app: foto, descripción, código corto y **QR o código de
-   barras para reclamarlo**, según el formato configurado.
+   barras para reclamarlo**, según el formato configurado. Si su cuenta tiene correo,
+   también recibe el aviso por SMTP, y si WhatsApp está activo y tiene celular, por
+   WhatsApp; el mensaje incluye siempre el QR firmado y, si el conjunto usa `barras`,
+   además el Code128 del código corto. Cuando hay URL pública HTTPS configurada, el aviso
+   incluye el enlace firmado `/reclamo/<token>`.
 3. En portería el residente muestra el QR o su código de barras. El guarda elige el
    destino **Código de entrega** y **ve la foto**, busca el paquete y pulsa **Marcar
    entregado**. El lector USB lee el código de barras directo; la cámara lee QR y códigos
@@ -412,12 +417,16 @@ Cuando un paquete llega por transportadora para una persona sin cuenta —lo má
 residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
 
 1. Digita el **nombre del destinatario** (nombres y apellidos separados), su **celular**
-   (obligatorio, móvil con WhatsApp), la **torre y el apartamento** —obligatorios, vienen en
-   la etiqueta— y toma la **foto**. No se pide cédula al registrar: quien trajo el paquete
-   es la transportadora.
-2. El paquete **nace con QR de reclamo y código corto**. Envía al destinatario el QR y el
-   texto por WhatsApp; la imagen lleva el código impreso. También puedes reenviarlo con
-   **Ver QR** desde la lista de pendientes.
+   (obligatorio, móvil con WhatsApp), un **correo opcional** —se guarda cifrado como PII y
+   se puede corregir durante la edición de una hora—, la **torre y el apartamento**
+   —obligatorios, vienen en la etiqueta— y toma la **foto**. No se pide cédula al registrar:
+   quien trajo el paquete es la transportadora.
+2. El paquete **nace con QR de reclamo y código corto**. Si indicaste correo, VIE envía por
+   SMTP el aviso con el código de reclamo en el formato efectivo del conjunto (QR o código
+   de barras), código corto, guía, descripción, destino e instrucciones; si el paquete se
+   reclama, se exige documento de identidad. Con WhatsApp activo y celular, también se
+   envía por WhatsApp. En cualquier caso puedes reenviarlo con **Ver QR** desde la lista de
+   pendientes; la imagen lleva el código impreso.
 3. Al reclamar, la persona presenta **su QR y su documento de identidad**. El guarda
    escanea el QR o el código del paquete, o lo busca en **Entregar paquete** por **código
    corto** (búsqueda principal), nombre del destinatario, torre y apartamento, número de
@@ -432,6 +441,12 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
 5. Si nunca se asigna, el paquete se entrega con el documento y queda en el historial.
 6. La foto se borra 30 días después de la entrega; el número de documento y la firma del
    código escaneado quedan en el registro como evidencia.
+
+El QR de un no registrado es una alternativa y no exonera. El formulario de guarda muestra
+el estado o motivo del aviso (`programado`, `desactivado`, `sin_configurar`,
+`sin_contacto`) y no afirma «enviado» en segundo plano. El guarda ve si una cuenta de
+residente tiene correo, sin la dirección, y el estado del aviso; no existe un campo para
+redirigir el QR firmado del residente a otro correo.
 
 El **celular del destinatario** es obligatorio para registrar y editar el paquete mientras
 siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin
@@ -527,12 +542,17 @@ La invitación intenta primero **correo**; si falta, está apagado o falla, inte
 manual una vez con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**; si la API no
 está configurada o falla, la cuenta no se revierte y el enlace queda disponible.
 
-Un paquete `en_porteria` avisa al residente con cuenta de inmediato y recuerda mientras
-siga pendiente, con ventana de tres días entre avisos reales. Si ambos canales están
-encendidos y hay contactos, se envían WhatsApp y correo en cada aviso; WhatsApp es el canal
-principal y un fallo no bloquea al otro. No se avisa a terceros sin cuenta ni por entrega,
-confirmación o disputa. El mensaje incluye total, código corto, guía y descripción; nunca
-la foto.
+Un paquete `en_porteria` avisa de inmediato y recuerda mientras siga pendiente, con
+ventana de tres días entre avisos reales. Un **residente con cuenta** recibe correo si su
+cuenta tiene `email` y, cuando WhatsApp está activo y la cuenta tiene celular, también
+WhatsApp; el aviso incluye **siempre el QR firmado** y, si el conjunto usa `barras`,
+además el Code128 del código corto. Un **tercero sin cuenta** recibe aviso si el guarda
+indicó un correo opcional o si tiene celular; el mensaje lleva el código de reclamo en el
+formato efectivo, código corto, guía, descripción, destino e instrucciones, y su QR es una
+alternativa que no exonera. Si ambos canales están encendidos y hay contactos, se envían
+WhatsApp y correo; WhatsApp es el canal principal y un fallo no bloquea al otro. No se
+avisa por entrega, confirmación o disputa. El mensaje nunca incluye la foto. El QR firmado
+del residente solo va a los contactos de su cuenta: el guarda no puede redirigirlo.
 
 **Configuración.** El superadministrador configura en `/plataforma → Integraciones de
 mensajes` la URL pública HTTPS, SMTP y Twilio, guarda las credenciales cifradas con
@@ -544,6 +564,10 @@ efectiva sigue esta prioridad: la URL guardada en el panel, `RAILWAY_PUBLIC_DOMA
 Railway, convertido a `https://`, si está definido y es válido, y el origen HTTPS de la
 petición actual. Si no hay ninguna URL pública HTTPS, no se envían enlaces automáticos y el
 enlace manual queda disponible; en HTTP local ese enlace manual usa el origen del navegador.
+Los avisos de paquete usan esa misma URL para el enlace firmado `/reclamo/<token>` y la
+imagen `/reclamo/<token>/codigo.png`: el token es el mismo del QR, solo vale mientras el
+paquete esté `en_porteria`, no muestra nombre, documento, correo, celular ni foto, no se
+cachea ni se indexa, y poseer el enlace equivale a poseer el QR.
 
 Cada mensaje de WhatsApp se cobra en la cuenta de Twilio y Meta puede cobrar por
 conversación o plantilla. En producción la app envía siempre plantillas aprobadas por Meta
@@ -551,9 +575,12 @@ para invitaciones y avisos de paquete; si falta la plantilla, no abre la conexi�
 Twilio y usa el respaldo. El sandbox permite texto libre solo a números unidos al sandbox.
 Twilio exige además consentimiento del destinatario.
 
-Los intentos de paquete quedan en `notification_logs` con estado `enviado`, `error` o
-`seco`, y una clave única por paquete, canal y fecha local del conjunto evita avisos
-repetidos el mismo día. El correo se guarda en minúsculas; para WhatsApp se aplica el
+Un interruptor apagado por conjunto o maestro no envía ni registra; encendido sin
+credenciales o plantilla deja el intento en `seco` sin abrir red; un error SMTP o de
+Twilio queda como `error` sanitizado y no revierte el paquete. Los intentos de paquete
+quedan en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por
+paquete, canal y fecha local del conjunto evita avisos repetidos el mismo día. El correo se
+guarda en minúsculas; para WhatsApp se aplica el
 perfil del país del conjunto: en Colombia (`CO`) los 10 dígitos que empiezan por 3
 reciben 57; en México (`MX`) los 10 nacionales reciben 52; en Estados Unidos (`US`) y
 Canadá (`CA`) los 10 nacionales reciben 1 y comparten el indicativo `+1` sin distinguirse

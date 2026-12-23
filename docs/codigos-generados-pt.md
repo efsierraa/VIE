@@ -41,6 +41,12 @@ independentemente do papel que os crie, reemita, compartilhe ou baixe:
 | Guarda registra um pacote de não registrado | Guarda | O do conjunto | `POST /api/packages/manual` |
 | Administração reemite uma visita ou um pacote pelo histórico | Admin | O do conjunto | `GET /api/visits/{uuid}/pass`, `GET /api/packages/{uuid}/pass` |
 
+**Exceção nos avisos de pacote.** O aviso por e-mail ou WhatsApp a um residente registrado
+inclui sempre o **QR assinado** de retirada, mesmo que o condomínio use `barras`; se o
+condomínio usa `barras`, acrescenta também o Code128 do código curto. O aviso a um não
+registrado usa o formato efetivo do condomínio (QR ou código de barras), e seu QR é uma
+alternativa que não isenta. Os demais códigos gerados seguem o formato efetivo.
+
 O QR para ativar a verificação em duas etapas (`/api/me/2fa/setup/start`) e os códigos
 de documentos de identidade não mudam: não dependem desse formato.
 

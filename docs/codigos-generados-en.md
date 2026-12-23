@@ -41,6 +41,13 @@ regardless of the role that creates, reissues, shares, or downloads them:
 | Guard registers an unregistered package | Guard | Building format | `POST /api/packages/manual` |
 | Administration reissues a visit or package from history | Admin | Building format | `GET /api/visits/{uuid}/pass`, `GET /api/packages/{uuid}/pass` |
 
+**Exception in package notices.** The email or WhatsApp notice to a registered resident
+always includes the **signed claim QR**, even when the community uses `barras`; if the
+community uses `barras`, it also adds the Code128 of the short code. The notice to an
+unregistered recipient uses the community's effective format (QR or barcode), and its QR
+is an alternative that does not exonerate. The rest of the generated codes follow the
+effective format.
+
 The QR for enabling two-step verification (`/api/me/2fa/setup/start`) and identity document
 codes do not change: they do not depend on this format.
 

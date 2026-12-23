@@ -47,6 +47,28 @@ Dans une livraison à un destinataire non enregistré, la preuve d’identité e
 - **Administration :** tous (appui lorsque le résident perd WhatsApp).
 - Point de terminaison : `/api/packages/{uuid}/pass` (`paquete_pass` dans `app/routers/api.py`).
 
+## Envoi du QR et URL publique
+
+L’avis d’un colis `en_porteria` part par courriel SMTP et/ou WhatsApp selon les contacts et
+les interrupteurs de l’immeuble. L’envoyer par ces canaux ne change pas la preuve : la
+livraison n’est enregistrée comme `qr` que lorsque la réclamation signée d’un résident
+enregistré est scannée.
+
+- **Résident enregistré.** L’avis inclut toujours le **QR signé** ; si l’immeuble utilise
+  `barras`, il inclut aussi le Code128 du code court. Le QR signé ne va qu’aux contacts de
+  son compte et le garde ne peut ni l’émettre ni le rediriger vers un autre courriel ; le
+  garde voit si le compte a un courriel (sans l’adresse) et l’état de l’avis.
+- **URL publique.** Si une URL publique HTTPS est configurée (enregistrée ou
+  `RAILWAY_PUBLIC_DOMAIN`), l’avis inclut le lien signé `/reclamo/<token>` et l’image
+  `/reclamo/<token>/codigo.png`. Ils utilisent le même jeton que le QR, ne fonctionnent que
+  tant que le colis est `en_porteria`, n’affichent ni nom, ni pièce, ni courriel, ni
+  cellulaire, ni photo, et sont servis sans cache et sans indexation. Posséder le lien
+  équivaut à posséder le QR.
+- **Non-enregistré.** Si le garde a indiqué le courriel facultatif, l’avis part par SMTP ;
+  avec WhatsApp actif et un cellulaire enregistré, aussi par WhatsApp. Le code utilise le
+  format effectif de l’immeuble (QR ou code à barres), et la réclamation exige une pièce
+  d’identité : ce QR est une solution de rechange et ne dégage pas.
+
 ## Où la méthode est affichée
 
 - Puce à côté du statut dans « Livrés aujourd’hui » (guérite), historique d’administration et « Mes colis » du résident : **Livraison sécurisée · QR** (vert), **Solution de rechange · code** et **Solution de rechange · recherche** (ambre).
