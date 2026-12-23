@@ -1578,7 +1578,7 @@ def suscribirse_post(
         and not modo_pago
         and accion_normalizada in ("prueba", "mercadopago", "manual")
     )
-    if config.prueba_habilitada:
+    if intenta_prueba:
         try:
             verificar_limite(request, "suscribirse-prueba", 5, 3600)
             registrar_intento(request, "suscribirse-prueba")

@@ -513,7 +513,9 @@ def resumen_suscripcion(
         and dias_restantes <= int(cfg.prueba_dias_aviso)
     )
     limite_efectivo = (
-        int(prueba.limite_usuarios) if prueba_activa else int(cfg.limite_usuarios)
+        int(prueba.limite_usuarios)
+        if prueba_sin_cerrar
+        else int(cfg.limite_usuarios)
     )
     return {
         "suscripcion": suscripcion,

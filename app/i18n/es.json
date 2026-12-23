@@ -294,7 +294,7 @@
   "suscripcion.prueba.correo_verificacion_texto": "Hola:\n\nPara activar la prueba gratuita de {dias} días de {organizacion} ({conjunto}), confirma tu correo con este enlace:\n{enlace}\n\nEl enlace vence en {horas} horas. La prueba incluye hasta {limite} cuentas por Conjunto y no permite exportaciones. Al día {dias}, si no hay un pago aprobado ni una activación manual, se borran la cuenta y los datos.\n\nSi no solicitaste esta cuenta, ignora este mensaje. Soporte: {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Verificación de la prueba gratuita — VIE",
   "suscripcion.verificacion.enviado_titulo": "Revisa tu correo",
-  "suscripcion.verificacion.enviado_texto": "Te enviamos un enlace para confirmar tu correo y activar la prueba gratuita de 30 días. La prueba empieza cuando abres el enlace.",
+  "suscripcion.verificacion.enviado_texto": "Te enviamos un enlace para confirmar tu correo y activar la prueba gratuita de {dias} días. La prueba empieza cuando abres el enlace.",
   "suscripcion.verificacion.enviado_ayuda": "Si no lo ves, revisa la carpeta de spam. El enlace vence en {horas} horas; si vence, puedes iniciar el alta de nuevo.",
   "suscripcion.verificacion.confirmada_titulo": "Correo confirmado",
   "suscripcion.verificacion.confirmada_texto": "La prueba gratuita de {organizacion} ({conjunto}) está activa por {dias} días. Incluye hasta {limite} cuentas y no permite exportaciones durante la prueba.",

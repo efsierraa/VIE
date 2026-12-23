@@ -4,8 +4,8 @@
 {% block wrap_clase %} landing-wrap{% endblock %}
 {% block content %}
 {% set prueba_habilitada = (config.prueba_habilitada|default(false)) if config is defined else false %}
-{% set prueba_dias = (config.prueba_dias|default(30)) if config is defined else 30 %}
-{% set prueba_limite = (config.prueba_limite_usuarios|default(25)) if config is defined else 25 %}
+{% set prueba_dias = (config.prueba_dias|default(30, true)) if config is defined else 30 %}
+{% set prueba_limite = (config.prueba_limite_usuarios|default(25, true)) if config is defined else 25 %}
 {% set correo_soporte = (config.email_soporte|default('')) if config is defined else '' %}
 <article class="landing">
   <section class="landing-hero" aria-labelledby="landing-titulo">

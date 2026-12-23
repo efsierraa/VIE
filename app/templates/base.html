@@ -53,7 +53,7 @@
   </nav>
 </header>
 <main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
-{% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and user.role == 'admin' and ruta_actual not in ('/suscripcion', '/suscribirse', '/plataforma') and not ruta_actual.startswith('/suscripcion/') %}
+{% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and user.role == 'admin' and not ruta_actual.startswith(('/suscripcion', '/suscribirse', '/plataforma')) %}
 <p class="alert {{ 'error' if (prueba_aviso.vencida|default(false) or prueba_aviso.por_vencer|default(false)) else 'alerta' }} banda-prueba" role="status">
   {% if prueba_aviso.vencida|default(false) %}
   {{ t('suscripcion.prueba_vencida_titulo') }}

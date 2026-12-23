@@ -1277,7 +1277,7 @@ def test_expiracion_exacta_en_fin_en_y_gestion_de_pago(client, config_guardada):
             assert resumen_fin["acceso"] is False
             assert resumen_fin["dias_restantes"] == 0
             assert resumen_fin["prueba_por_vencer"] is False
-            assert resumen_fin["limite_efectivo"] == 1000
+            assert resumen_fin["limite_efectivo"] == 25
             assert resumen_fin["puede_pagar"] is True
             assert prueba.fin_en == fin
 

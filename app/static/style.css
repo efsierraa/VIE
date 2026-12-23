@@ -4166,6 +4166,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .suscripcion .hint { line-height: 1.5; }
 .banda-prueba { margin: 0 0 1rem; }
 .banda-prueba a { font-weight: 700; }
+.banda-prueba a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .landing-prueba-gratis .suscripcion-lista {
   max-width: 34rem;
   margin: 1rem auto;

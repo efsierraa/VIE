@@ -293,7 +293,7 @@
   "suscripcion.prueba.correo_verificacion_texto": "Olá:\n\nPara ativar o teste gratuito de {dias} dias de {organizacion} ({conjunto}), confirme seu e-mail com este link:\n{enlace}\n\nO link expira em {horas} horas. O teste inclui até {limite} contas por condomínio e não permite exportações. No dia {dias}, se não houver pagamento aprovado nem ativação manual, a conta e os dados são excluídos.\n\nSe você não solicitou esta conta, ignore esta mensagem. Suporte: {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Verificação do teste gratuito — VIE",
   "suscripcion.verificacion.enviado_titulo": "Verifique seu e-mail",
-  "suscripcion.verificacion.enviado_texto": "Enviamos um link para confirmar seu e-mail e ativar o teste gratuito de 30 dias. O teste começa quando você abre o link.",
+  "suscripcion.verificacion.enviado_texto": "Enviamos um link para confirmar seu e-mail e ativar o teste gratuito de {dias} dias. O teste começa quando você abre o link.",
   "suscripcion.verificacion.enviado_ayuda": "Se não encontrar, verifique a pasta de spam. O link expira em {horas} horas; se expirar, você pode iniciar o cadastro novamente.",
   "suscripcion.verificacion.confirmada_titulo": "E-mail confirmado",
   "suscripcion.verificacion.confirmada_texto": "O teste gratuito de {organizacion} ({conjunto}) está ativo por {dias} dias. Inclui até {limite} contas e não permite exportações durante o teste.",

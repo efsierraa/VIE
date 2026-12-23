@@ -294,7 +294,7 @@
   "suscripcion.prueba.correo_verificacion_texto": "Hello:\n\nTo activate the {dias}-day free trial for {organizacion} ({conjunto}), confirm your email with this link:\n{enlace}\n\nThe link expires in {horas} hours. The trial includes up to {limite} accounts per community and does not allow exports. On day {dias}, if there is no approved payment or manual activation, the account and data are deleted.\n\nIf you did not request this account, ignore this message. Support: {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Free trial verification — VIE",
   "suscripcion.verificacion.enviado_titulo": "Check your email",
-  "suscripcion.verificacion.enviado_texto": "We sent you a link to confirm your email and activate the 30-day free trial. The trial starts when you open the link.",
+  "suscripcion.verificacion.enviado_texto": "We sent you a link to confirm your email and activate the {dias}-day free trial. The trial starts when you open the link.",
   "suscripcion.verificacion.enviado_ayuda": "If you don't see it, check your spam folder. The link expires in {horas} hours; if it expires, you can start the signup again.",
   "suscripcion.verificacion.confirmada_titulo": "Email confirmed",
   "suscripcion.verificacion.confirmada_texto": "The free trial for {organizacion} ({conjunto}) is active for {dias} days. It includes up to {limite} accounts and does not allow exports during the trial.",
