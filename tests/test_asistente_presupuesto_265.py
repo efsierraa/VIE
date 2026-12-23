@@ -1347,7 +1347,7 @@ def test_exportar_filtros_paginacion_csv_y_escape_de_formulas(superadmin):
         ahora=datetime(2026, 4, 1, 8, 0, 0),
     )
     _evento(
-        username="guarda1",
+        username="José",
         rol="guarda",
         conjunto_id=conjunto_id,
         tokens_total=200,
@@ -1358,7 +1358,7 @@ def test_exportar_filtros_paginacion_csv_y_escape_de_formulas(superadmin):
     _evento(
         username="residente1",
         rol="residente",
-        conjunto="Conjunto Test",
+        conjunto="Edificio Santafé",
         conjunto_id=conjunto_id,
         tokens_total=300,
         costo_usd=Decimal("0.003000"),
@@ -1408,7 +1408,7 @@ def test_exportar_filtros_paginacion_csv_y_escape_de_formulas(superadmin):
             desde="2026-04-01",
             hasta="2026-04-30",
             formato="json",
-            username="guarda1",
+            username="José",
             por_pagina=1,
             pagina=1,
         )["payload"]
@@ -1444,8 +1444,12 @@ def test_exportar_filtros_paginacion_csv_y_escape_de_formulas(superadmin):
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"]
-    assert r.text.splitlines()[0].startswith("fecha_utc,hora_utc,username")
-    assert "'=cmd" in r.text
+    assert r.content.startswith(b"\xef\xbb\xbf")
+    contenido = r.content.decode("utf-8-sig")
+    assert contenido.splitlines()[0].startswith("fecha_utc,hora_utc,username")
+    assert "'=cmd" in contenido
+    assert "José" in contenido
+    assert "Edificio Santafé" in contenido
 
     # Validación de parámetros.
     invalidos = (

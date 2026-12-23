@@ -876,7 +876,13 @@ def test_resumen_usuarios_eventos_dashboard_solo_del_conjunto(client, monkeypatc
     admin_b = TestClient(app)
     cid_b, codigo_b, usuario_b = _preparar_dos_conjuntos(client, admin_b)
     periodo = _periodo_actual()
-    _evento(username="guarda1", rol="guarda", tokens_total=150, costo_usd=Decimal("0.002000"))
+    _evento(
+        username="guarda1",
+        rol="guarda",
+        conjunto="Edificio Santafé",
+        tokens_total=150,
+        costo_usd=Decimal("0.002000"),
+    )
     _evento(username="residente1", rol="residente", tokens_total=50, costo_usd=Decimal("0.001000"))
     _evento(username="guarda1", estado="demorada", tokens_total=0, costo_usd=0, motivo="demora")
     _evento(username="guarda1", rol="guarda", clave_origen="plataforma", tokens_total=999, costo_usd=Decimal("9.000000"))
@@ -980,12 +986,15 @@ def test_resumen_usuarios_eventos_dashboard_solo_del_conjunto(client, monkeypatc
     assert r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"]
     assert "Conjunto-Test" in r.headers["content-disposition"]
-    lineas = r.text.splitlines()
+    assert r.content.startswith(b"\xef\xbb\xbf")
+    texto_csv = r.content.decode("utf-8-sig")
+    lineas = texto_csv.splitlines()
     assert lineas[0].startswith("fecha_utc,hora_utc,username")
     assert "clave_origen" in lineas[0]
     assert "propia" in "\n".join(lineas[1:])
-    assert usuario_b not in r.text
-    assert CLAVE_PROPIA not in r.text
+    assert "Edificio Santafé" in texto_csv
+    assert usuario_b not in texto_csv
+    assert CLAVE_PROPIA not in texto_csv
 
     # Filtros por otro conjunto en query se rechazan.
     for ruta in (
