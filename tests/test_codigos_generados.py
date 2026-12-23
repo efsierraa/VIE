@@ -9,15 +9,17 @@ cambiar el formato.
 import base64
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
 import time
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageFont
 from sqlalchemy import create_engine, inspect, text
 
 from conftest import conjunto_test_id, login
@@ -163,6 +165,92 @@ def _borrar_paquete(uuid):
     db.query(Package).filter(Package.uuid == uuid).delete()
     db.commit()
     db.close()
+
+
+def test_leyenda_usa_fuente_empaquetada_si_falla_la_del_sistema(monkeypatch):
+    from app import codigos as codigos_mod
+
+    ruta_empaquetada = Path(codigos_mod._FUENTE_LEYENDA_EMPAQUETADA).resolve()
+    repo = Path(__file__).resolve().parents[1]
+    assert ruta_empaquetada.is_relative_to(repo)
+    assert ruta_empaquetada.is_file()
+
+    llamadas = []
+    truetype_real = ImageFont.truetype
+
+    def solo_rutas_existentes(ruta, tamano, *args, **kwargs):
+        llamadas.append(str(ruta))
+        if not os.path.isabs(str(ruta)) or not os.path.isfile(str(ruta)):
+            raise OSError("fuente del sistema no disponible")
+        return truetype_real(ruta, tamano, *args, **kwargs)
+
+    monkeypatch.setattr(ImageFont, "truetype", solo_rutas_existentes)
+    codigos_mod._fuente_leyenda.cache_clear()
+    try:
+        fuente = codigos_mod._fuente_leyenda()
+        assert Path(fuente.path).resolve() == ruta_empaquetada
+        assert llamadas == [str(ruta_empaquetada)]
+
+        glifo_faltante = bytes(fuente.getmask("\uffff"))
+        for caracter in "áéíóúüñçãõâêôàèìòù":
+            assert bytes(fuente.getmask(caracter)) != glifo_faltante, caracter
+
+        for data_uri in (
+            codigos_mod.qr_pase_data_uri("token-leyenda", ["Código: ABC123"]),
+            codigos_mod.barcode_pase_data_uri("ABC123-ABC", ["Código: ABC123"]),
+        ):
+            assert data_uri.startswith("data:image/png;base64,")
+        assert llamadas == [str(ruta_empaquetada)]
+    finally:
+        codigos_mod._fuente_leyenda.cache_clear()
+
+
+def test_leyenda_traduce_la_etiqueta_en_visitas_y_paquetes(client, monkeypatch):
+    from app.routers import api as api_module
+
+    lineas_generadas = []
+    original = api_module.codigo_pase_data_uri
+
+    def capturar(usuario, token, short_code, lineas, momento=None):
+        lineas_generadas.append(list(lineas))
+        return original(usuario, token, short_code, lineas, momento)
+
+    monkeypatch.setattr(api_module, "codigo_pase_data_uri", capturar)
+
+    visita_uuid = paquete_uuid = tercero_uuid = None
+    try:
+        login(client, "residente1")
+        client.cookies.set("vie_idioma", "en")
+        visita = _crear_visita(client, "Visita English")
+        visita_uuid = visita["visit"]["uuid"]
+        codigo_visita = visita["visit"]["short_code"]
+        assert lineas_generadas[-1][0] == f"Code: {codigo_visita}"
+
+        r = client.get(f"/api/visits/{visita_uuid}/pass")
+        assert r.status_code == 200, r.text
+        assert lineas_generadas[-1][0] == f"Code: {codigo_visita}"
+
+        login(client, "guarda1")
+        client.cookies.set("vie_idioma", "en")
+        paquete = _crear_paquete(client, "paquete English")
+        paquete_uuid = paquete["uuid"]
+        tercero = _crear_paquete_tercero(client, "Tercero English")
+        tercero_uuid = tercero["uuid"]
+        assert lineas_generadas[-1][0] == f"Code: {tercero['short_code']}"
+
+        login(client, "residente1")
+        client.cookies.set("vie_idioma", "en")
+        r = client.get(f"/api/packages/{paquete_uuid}/pass")
+        assert r.status_code == 200, r.text
+        assert lineas_generadas[-1][0] == f"Code: {paquete['short_code']}"
+    finally:
+        client.cookies.delete("vie_idioma")
+        if visita_uuid:
+            _borrar_visita(visita_uuid)
+        if paquete_uuid:
+            _borrar_paquete(paquete_uuid)
+        if tercero_uuid:
+            _borrar_paquete(tercero_uuid)
 
 
 def test_formato_solo_para_admin_y_por_defecto_barras(client):

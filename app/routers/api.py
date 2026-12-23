@@ -838,7 +838,7 @@ def create_visit(
     db.refresh(visit)
 
     token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}"]
+    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment)
     if destino:
         lineas.append(destino)
@@ -904,7 +904,7 @@ def visit_pass(
     if asignado:
         db.commit()
     token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}"]
+    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)
@@ -3496,7 +3496,7 @@ def registrar_paquete_tercero(
         pii.hmac_campo("username", guard.username),
     )
     token = sign_package(pkg.uuid)
-    lineas = [f"Código: {pkg.short_code}"]
+    lineas = [f"{i18n.t('comun.codigo')}: {pkg.short_code}"]
     destino = texto_destino(guard, tower, apartment)
     if destino:
         lineas.append(destino)
@@ -4051,7 +4051,7 @@ def paquete_pass(
     token = sign_package(pkg.uuid)
     lineas = []
     if pkg.short_code:
-        lineas.append(f"Código: {pkg.short_code}")
+        lineas.append(f"{i18n.t('comun.codigo')}: {pkg.short_code}")
     destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)

@@ -77,8 +77,13 @@ flowchart TD
   emitido se sigue validando aunque el conjunto haya cambiado a barras, y viceversa.
 - **Imagen**: el PNG mide `404`–`448` px de ancho aproximadamente según la longitud del
   código de barras y lleva las mismas líneas de leyenda que el QR (código y destino con
-  las etiquetas configuradas del conjunto). En la interfaz se muestra a ancho completo de
-  la tarjeta (`formato-barras`) y los botones dicen «Ver código» o «Descargar código».
+  las etiquetas configuradas del conjunto). La leyenda se dibuja con la fuente
+  `DejaVuSans-Bold.ttf` empaquetada en `app/static/fonts/` (cobertura latina completa,
+  licencia en `LICENSE-DejaVu.txt`), para que las letras acentuadas no salgan como cuadros
+  cuando el servidor no tiene fuentes del sistema; la etiqueta de la primera línea sale
+  del catálogo (`comun.codigo`), así que dice «Código» en español y portugués y «Code» en
+  inglés y francés. En la interfaz se muestra a ancho completo de la tarjeta
+  (`formato-barras`) y los botones dicen «Ver código» o «Descargar código».
 - **Sin código corto**: si el formato es `barras` y un registro no tiene código corto, el
   generador no cae a QR: levanta un error. Los paquetes históricos reciben su código
   corto en la limpieza de arranque (`asignar_codigos_faltantes`).
@@ -133,8 +138,11 @@ sin ocultar el resto de paquetes.
 
 ## Dónde vive el código
 
-- `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
+ - `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
   separación y validación del timestamp.
+- `app/static/fonts/DejaVuSans-Bold.ttf` y `LICENSE-DejaVu.txt`: fuente empaquetada con la
+  leyenda; `app/codigos.py` la carga antes de las fuentes del sistema y
+  `scripts/make_icons.py` la usa al regenerar los iconos.
 - `app/models.py` y `app/main.py`: columna `conjuntos.formato_codigo`, migración con valor
   por defecto `barras` y herencia desde la elección de administración.
 - `app/routers/api.py`: `PATCH /api/perfil` (solo `admin` cambia `formato_codigo` del
@@ -161,7 +169,9 @@ que el valor por defecto es `barras`, que el formato del conjunto se aplica a re
 guarda, paquetes e historial y que al cambiarlo se genera el formato contrario, que la
 migración conserva la elección de administración con una regla determinista, que ambos
 formatos se escanean aunque cambie la configuración y que un pase de visita y un reclamo
-de paquete se decodifican con el lector Code128 propio. También prueba que el timestamp
-hace único cada código, que un timestamp viejo o futuro se rechaza y que los códigos
-cortos sin timestamp siguen funcionando. La QA visual de este cambio está en
-[`docs/qa/qr-barras-248/README.md`](qa/qr-barras-248/README.md).
+ de paquete se decodifican con el lector Code128 propio. También prueba que el timestamp
+ hace único cada código, que un timestamp viejo o futuro se rechaza y que los códigos
+ cortos sin timestamp siguen funcionando, que la leyenda carga la fuente empaquetada
+ cuando fallan las fuentes del sistema y que la etiqueta se traduce en inglés. La QA
+ visual del formato está en [`docs/qa/qr-barras-248/README.md`](qa/qr-barras-248/README.md)
+ y la de la leyenda en [`docs/qa/qr-leyenda-acentos/README.md`](qa/qr-leyenda-acentos/README.md).

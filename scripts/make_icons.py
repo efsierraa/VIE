@@ -5,13 +5,23 @@ from PIL import Image, ImageDraw, ImageFont
 
 GREEN = (46, 125, 50)
 HERE = os.path.join(os.path.dirname(__file__), "..", "app", "static", "icons")
+FUENTE_EMPAQUETADA = os.path.normpath(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "app",
+        "static",
+        "fonts",
+        "DejaVuSans-Bold.ttf",
+    )
+)
 
 
 def make(size: int):
     img = Image.new("RGB", (size, size), GREEN)
     draw = ImageDraw.Draw(img)
     font = None
-    for candidate in ("arial.ttf", "segoeui.ttf", "DejaVuSans-Bold.ttf"):
+    for candidate in (FUENTE_EMPAQUETADA, "arial.ttf", "segoeui.ttf", "DejaVuSans-Bold.ttf"):
         try:
             font = ImageFont.truetype(candidate, int(size * 0.42))
             break

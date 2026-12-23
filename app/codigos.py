@@ -9,6 +9,7 @@ timestamp y se valida que corresponda a la vida del registro.
 import base64
 import io
 import logging
+import os
 import re
 from datetime import timezone
 from functools import lru_cache
@@ -135,8 +136,21 @@ def qr_data_uri(text: str) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
+_FUENTE_LEYENDA_EMPAQUETADA = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "static",
+    "fonts",
+    "DejaVuSans-Bold.ttf",
+)
+
+
 @lru_cache(maxsize=4)
 def _fuente_leyenda():
+    """Fuente de la leyenda: DejaVu Sans Bold empaquetada, luego el sistema."""
+    try:
+        return ImageFont.truetype(_FUENTE_LEYENDA_EMPAQUETADA, 19)
+    except OSError:
+        pass
     for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
         try:
             return ImageFont.truetype(nombre, 19)

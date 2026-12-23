@@ -77,8 +77,13 @@ flowchart TD
   versa.
 - **Image**: the barcode PNG is approximately `404`–`448` px wide depending on code
   length and carries the same caption lines as QR (code and destination using the
-  building's configured labels). In the interface it is shown at full card width
-  (`formato-barras`) and the buttons say "Ver código" or "Descargar código".
+  building's configured labels). The caption is drawn with the
+  `DejaVuSans-Bold.ttf` font bundled in `app/static/fonts/` (full Latin coverage,
+  license in `LICENSE-DejaVu.txt`), so accented letters do not render as boxes when the
+  server lacks system fonts; the first line label comes from the catalog
+  (`comun.codigo`), so it reads "Code" in English and French and "Código" in Spanish and
+  Portuguese. In the interface it is shown at full card width (`formato-barras`) and
+  the buttons say "Ver código" or "Descargar código".
 - **Missing short code**: if the format is `barras` and a record has no short code, the
   generator does not fall back to QR: it raises an error. Historical packages receive a
   short code during startup cleanup (`asignar_codigos_faltantes`).
@@ -133,8 +138,11 @@ notice without hiding the rest of the packages.
 
 ## Where the code lives
 
-- `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,
+ - `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,
   timestamp separation and validation.
+- `app/static/fonts/DejaVuSans-Bold.ttf` and `LICENSE-DejaVu.txt`: bundled caption font;
+  `app/codigos.py` loads it before system fonts and `scripts/make_icons.py` uses it when
+  regenerating the icons.
 - `app/models.py` and `app/main.py`: `conjuntos.formato_codigo` column, migration with
   default `barras`, and inheritance from the administration choice.
 - `app/routers/api.py`: `PATCH /api/perfil` (only `admin` changes the building's
@@ -159,7 +167,9 @@ controls, that the default is `barras`, that the building format applies to resi
 guard, packages, and history and switches to the opposite format when changed, that the
 migration preserves the administration choice with a deterministic rule, that both
 formats scan even after the configuration changes, and that a visit pass and package claim
-decode with the custom Code128 reader. It also tests that the timestamp makes each code
-unique, that an old or future timestamp is rejected, and that short codes without a
-timestamp still work. Visual QA for this change is in
-[`docs/qa/qr-barras-248/README.md`](qa/qr-barras-248/README.md).
+ decode with the custom Code128 reader. It also tests that the timestamp makes each code
+ unique, that an old or future timestamp is rejected, and that short codes without a
+ timestamp still work, that the caption loads the bundled font when system fonts fail,
+ and that the label is translated into English. Visual QA for the format is in
+ [`docs/qa/qr-barras-248/README.md`](qa/qr-barras-248/README.md) and for the caption in
+ [`docs/qa/qr-leyenda-acentos/README.md`](qa/qr-leyenda-acentos/README.md).
