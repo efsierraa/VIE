@@ -109,6 +109,81 @@ console.log(JSON.stringify({salidas, sueltoIntacto}));
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_contexto_confirmacion_recorta_sin_partir_emoji():
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+""" + SIN_SURROGADOS + r"""
+function cargar(conHelper) {
+  const document = {
+    readyState: "complete",
+    body: {dataset: {}},
+    activeElement: null,
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+    createElement: () => ({
+      style: {},
+      dataset: {},
+      setAttribute() {},
+      addEventListener() {},
+      appendChild() {},
+      append() {},
+    }),
+    dispatchEvent() {},
+  };
+  const window = {
+    tSeguro: (clave) => clave,
+    addEventListener() {},
+    matchMedia: () => ({matches: false}),
+  };
+  const almacen = {getItem: () => null, setItem() {}, removeItem() {}};
+  const ctx = vm.createContext({
+    window,
+    document,
+    navigator: {},
+    location: {reload() {}, pathname: "/", search: "", hash: ""},
+    history: {replaceState() {}, pushState() {}},
+    localStorage: almacen,
+    sessionStorage: almacen,
+    setTimeout: () => 0,
+    clearTimeout() {},
+    requestAnimationFrame() {},
+    CustomEvent: class {},
+    console,
+  });
+  if (conHelper) vm.runInContext(fs.readFileSync(input.helper, 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(input.app, 'utf8'), ctx);
+  const normalizar = vm.runInContext("normalizarContextoConfirmacion", ctx);
+  return input.casos.map((texto) => {
+    const resultado = normalizar(texto);
+    return {resultado, roto: textoRoto(resultado)};
+  });
+}
+const conHelper = cargar(true);
+const sinHelper = cargar(false);
+console.log(JSON.stringify({conHelper, sinHelper}));
+"""
+    casos = [
+        "a" * 298 + "😀" + " texto restante",
+        "a" * 250 + "😀" + " b" * 40,
+        "😀 " * 200,
+    ]
+    datos = _node(
+        script,
+        {"helper": str(TEXTO_JS), "app": str(ROOT / "app" / "static" / "app.js"), "casos": casos},
+    )
+    assert datos["conHelper"] == datos["sinHelper"]
+    resultados = [item["resultado"] for item in datos["conHelper"]]
+    assert resultados[0] == "\n\n" + "a" * 298 + "…"
+    assert all(not item["roto"] for item in datos["conHelper"])
+    for resultado in resultados:
+        _assert_texto_seguro(resultado)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_handoff_recorta_campos_y_lineas_sin_partir_emoji():
     script = r"""
 const fs = require('fs');

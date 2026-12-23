@@ -4,6 +4,28 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// Respaldo único si texto.js no se cargó antes; los scripts de página usan
+// este global y texto.js lo define cuando está disponible.
+if (typeof window.recortarTexto !== "function") {
+  window.recortarTexto = function recortarTextoRespaldo(valor, maximo) {
+    if (typeof valor !== "string") return "";
+    const limite = Math.max(0, Math.floor(Number(maximo) || 0));
+    if (valor.length <= limite) return valor;
+    let corte = limite;
+    if (corte > 0) {
+      const codigo = valor.charCodeAt(corte - 1);
+      const siguiente = valor.charCodeAt(corte);
+      if (
+        codigo >= 0xd800 && codigo <= 0xdbff
+        && siguiente >= 0xdc00 && siguiente <= 0xdfff
+      ) {
+        corte -= 1;
+      }
+    }
+    return valor.slice(0, corte);
+  };
+}
+
 // Escapa texto antes de insertarlo en innerHTML. Lo usan todas las páginas
 // (base.html carga app.js antes que los scripts de cada página).
 const MAPA_ESC = Object.freeze({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"});
@@ -336,15 +358,12 @@ function textoDialogo(texto) {
 // saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
 // el atributo de origen lo escapa Jinja con el autoescape de HTML.
 function normalizarContextoConfirmacion(texto) {
-  const recortarTexto = typeof window.recortarTexto === "function"
-    ? window.recortarTexto
-    : (valor, maximo) => valor.slice(0, maximo);
   const limpio = textoDialogo(texto);
   if (!limpio) return "";
   if (limpio.length <= 300) return "\n\n" + limpio;
-  const recorte = recortarTexto(limpio, 299);
+  const recorte = window.recortarTexto(limpio, 299);
   const espacio = recorte.lastIndexOf(" ");
-  return "\n\n" + (espacio > 80 ? recortarTexto(recorte, espacio) : recorte) + "…";
+  return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
 }
 
 // Normaliza un valor booleano de configuración; ausente o vacío usa el default.

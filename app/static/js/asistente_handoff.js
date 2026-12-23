@@ -11,13 +11,10 @@
   // Límites de textarea[name=description] en soporte.html.
   const MAX_DESCRIPCION = 6000;
   const MIN_DESCRIPCION = 20;
-  const recortarTexto = typeof root.recortarTexto === "function"
-    ? root.recortarTexto
-    : (valor, maximo) => valor.slice(0, maximo);
 
   function recortar(valor, maximo) {
     return typeof valor === "string"
-      ? recortarTexto(valor.trim(), maximo)
+      ? root.recortarTexto(valor.trim(), maximo)
       : "";
   }
 
@@ -200,7 +197,7 @@
       lineas.push(t("js.soporte.handoff_fotos_omitidas"));
     }
     lineas.push(t("js.soporte.handoff_idioma", {idioma: nombreIdioma(idioma, t)}));
-    const titulo = recortarTexto(t("js.soporte.handoff_titulo", {
+    const titulo = root.recortarTexto(t("js.soporte.handoff_titulo", {
       pregunta: pregunta || t("js.soporte.handoff_sin_pregunta")
     }).trim(), 160);
     const lineasFinales = [];
@@ -210,7 +207,7 @@
       const restante = MAX_DESCRIPCION - total - separador;
       if (restante <= 0) break;
       const parte = linea.length > restante
-        ? recortarTexto(linea, restante).trimEnd()
+        ? root.recortarTexto(linea, restante).trimEnd()
         : linea;
       if (!parte) continue;
       lineasFinales.push(parte);
@@ -222,10 +219,10 @@
       const restante = MAX_DESCRIPCION - descripcion.length - 1;
       if (restante > 0) {
         if (descripcion) {
-          const parteAyuda = recortarTexto(ayuda, restante);
+          const parteAyuda = root.recortarTexto(ayuda, restante);
           if (parteAyuda) descripcion = `${descripcion}\n${parteAyuda}`;
         } else {
-          descripcion = recortarTexto(ayuda, MAX_DESCRIPCION);
+          descripcion = root.recortarTexto(ayuda, MAX_DESCRIPCION);
         }
       }
     }

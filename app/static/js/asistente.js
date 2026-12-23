@@ -6,9 +6,6 @@ const dialogoAsistente = document.getElementById("dialogo-asistente");
 const URL_ESTADO_ASISTENTE = "/api/asistente/estado";
 const URL_PREGUNTA_ASISTENTE = "/api/asistente/pregunta";
 const CABECERAS_JSON = {"Content-Type": "application/json"};
-const recortarTexto = typeof window.recortarTexto === "function"
-  ? window.recortarTexto
-  : (valor, maximo) => valor.slice(0, maximo);
 function textoSinCobertura() {
   return window.tSeguro("js.asistente.no_cobertura");
 }
@@ -488,7 +485,7 @@ function configurarAsistente(dialogo) {
           const base = textoBaseVoz;
           const unido = [base, dictado].filter(Boolean).join(" ");
           campo.value = campo.maxLength > 0
-            ? recortarTexto(unido, campo.maxLength)
+            ? window.recortarTexto(unido, campo.maxLength)
             : unido;
           mostrarEstadoVoz(window.tSeguro("asistente.voz_listo"));
         };

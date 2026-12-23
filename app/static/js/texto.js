@@ -1,7 +1,9 @@
 // Recortes de texto compartidos por los scripts de la interfaz.
 // Corta por unidades UTF-16 como String.prototype.slice, pero si el límite cae
-// entre el surrogado alto y el bajo de un emoji, retrocede una unidad para no
-// dejar un par sustituto partido.
+// entre el surrogado alto y el bajo de un par válido, retrocede una unidad para
+// no dejar un par sustituto partido. Devuelve "" si `valor` no es string o si
+// `maximo` no es un número válido; no sanea surrogados sueltos que ya traiga la
+// entrada.
 (function (root) {
   "use strict";
 

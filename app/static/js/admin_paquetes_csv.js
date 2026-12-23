@@ -20,9 +20,6 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   const maxMbCsv = formCsv.dataset.maxMb || "";
   const configValida = maxBytesCsv > 0;
   const PREFIJO_API_CSV = "/api/admin/paquetes/csv/";
-  const recortarTexto = typeof window.recortarTexto === "function"
-    ? window.recortarTexto
-    : (valor, maximo) => valor.slice(0, maximo);
   if (!configValida) console.warn("paquetes_csv_max_bytes_ausente");
   const irAlResultadoCsv = typeof irAlResultado === "function"
     ? irAlResultado
@@ -98,7 +95,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!errorCsv) return;
     const textoError = String(mensaje || "").replace(/\s+/g, " ").trim();
     errorCsv.textContent = textoError.length > 300
-      ? recortarTexto(textoError, 300) + "…"
+      ? window.recortarTexto(textoError, 300) + "…"
       : textoError;
     errorCsv.hidden = false;
   }
