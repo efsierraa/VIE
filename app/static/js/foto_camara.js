@@ -460,6 +460,7 @@
       estado.disparador = null;
       estado.opciones = null;
       estado.generacion += 1;
+      detenerPistas();
       devolverFoco(disparador);
       return;
     }
