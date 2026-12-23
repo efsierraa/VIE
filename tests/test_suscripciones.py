@@ -1109,6 +1109,8 @@ def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(cli
         assert "Solicitudes de pago manual" not in bloque_suscripciones
         assert 'href="#pagos-manuales"' in bloque_suscripciones
         assert "Ver solicitud" in bloque_suscripciones
+        assert "1 solicitud manual" in bloque_suscripciones
+        assert "1 solicitudes manuales" not in bloque_suscripciones
     finally:
         _borrar_superadmin(super_user)
         _limpiar_por_codigo(datos["codigo"])

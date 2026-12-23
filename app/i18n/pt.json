@@ -408,6 +408,7 @@
   "plataforma.suscripciones_chip_pagos_on": "Pagamentos ativados",
   "plataforma.suscripciones_chip_pagos_off": "Pagamentos desativados",
   "plataforma.suscripciones_chip_max_conjuntos": "Até {maximo} condomínios",
+  "plataforma.suscripciones_chip_solicitud_singular": "{n} solicitação manual",
   "plataforma.suscripciones_chip_solicitudes": "{n} solicitações manuais",
   "plataforma.suscripciones_ayuda": "Configure o preço, o limite de contas, o máximo de condomínios por organização, a carência do plano mensal e o teste gratuito. O plano Organização permite adicionar condomínios até esse máximo. As solicitações manuais são criadas quando a plataforma falha ou o comprador escolhe transferência; ao ativá-las, registra-se o pagamento e estende-se o condomínio por um mês. Condomínios sem assinatura registrada são legados ou da plataforma e ficam isentos.",
   "plataforma.suscripciones_config_titulo": "Configuração do plano",

@@ -408,6 +408,7 @@
   "plataforma.suscripciones_chip_max_conjuntos": "Up to {maximo} communities",
   "plataforma.suscripciones_chip_pagos_on": "Payments enabled",
   "plataforma.suscripciones_chip_pagos_off": "Payments disabled",
+  "plataforma.suscripciones_chip_solicitud_singular": "{n} manual request",
   "plataforma.suscripciones_chip_solicitudes": "{n} manual requests",
   "plataforma.suscripciones_ayuda": "Configure the monthly plan's price, account limit, organization community limit, grace period, and free trial. The Organization plan lets you add communities up to that limit. Manual requests are created when the gateway fails or the buyer chooses a transfer; activating them records payment and extends the community for one month. Communities with no subscription on record are legacy or platform-created and remain exempt.",
   "plataforma.suscripciones_config_titulo": "Plan settings",

@@ -408,6 +408,7 @@
   "plataforma.suscripciones_chip_pagos_on": "Paiements activés",
   "plataforma.suscripciones_chip_pagos_off": "Paiements désactivés",
   "plataforma.suscripciones_chip_max_conjuntos": "Jusqu’à {maximo} immeubles",
+  "plataforma.suscripciones_chip_solicitud_singular": "{n} demande manuelle",
   "plataforma.suscripciones_chip_solicitudes": "{n} demandes manuelles",
   "plataforma.suscripciones_ayuda": "Configurez le prix, la limite de comptes, le nombre maximal d’immeubles par organisation, la grâce du forfait mensuel et l’essai gratuit. Le forfait Organisation permet d’ajouter des immeubles jusqu’à ce maximum. Les demandes manuelles sont créées lorsque la passerelle échoue ou que l’acheteur choisit un virement ; en les activant, le paiement est enregistré et l’immeuble est prolongé d’un mois. Les immeubles sans abonnement enregistré sont hérités ou créés par la plateforme et restent exemptés.",
   "plataforma.suscripciones_config_titulo": "Configuration du forfait",

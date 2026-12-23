@@ -408,6 +408,7 @@
   "plataforma.suscripciones_chip_max_conjuntos": "Hasta {maximo} conjuntos",
   "plataforma.suscripciones_chip_pagos_on": "Pagos habilitados",
   "plataforma.suscripciones_chip_pagos_off": "Pagos deshabilitados",
+  "plataforma.suscripciones_chip_solicitud_singular": "{n} solicitud manual",
   "plataforma.suscripciones_chip_solicitudes": "{n} solicitudes manuales",
   "plataforma.suscripciones_ayuda": "Configura el precio, el límite de cuentas, el máximo de conjuntos por organización, la gracia del plan mensual y la prueba gratuita. El plan Organización permite agregar conjuntos hasta ese máximo. Las solicitudes manuales se crean cuando la pasarela falla o el comprador elige transferencia; al activarlas se registra el pago y se extiende el conjunto por un mes. Los conjuntos sin suscripción registrada son legados o de plataforma y quedan exentos.",
   "plataforma.suscripciones_config_titulo": "Configuración del plan",

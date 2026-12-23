@@ -442,7 +442,7 @@
     "scrollWidth": 1280,
     "clientWidth": 1280,
     "desbordePagina": false,
-    "altoDocumento": 2451,
+    "altoDocumento": 2425,
     "tarjeta": {
       "top": 99.08,
       "bottom": 516.78,
@@ -471,7 +471,7 @@
     "scrollWidth": 1100,
     "clientWidth": 1100,
     "desbordePagina": false,
-    "altoDocumento": 3439,
+    "altoDocumento": 3413,
     "filas": [
       {
         "fila": 1,
@@ -479,32 +479,32 @@
         "inputs": [
           {
             "name": "precio_cop",
-            "top": 145.16,
-            "bottom": 182.75,
+            "top": 145.58,
+            "bottom": 183.17,
             "left": 203,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "limite_usuarios",
-            "top": 145.16,
-            "bottom": 182.75,
+            "top": 145.58,
+            "bottom": 183.17,
             "left": 378.89,
             "width": 166.31,
             "height": 37.59
           },
           {
             "name": "dias_gracia",
-            "top": 145.16,
-            "bottom": 182.75,
+            "top": 145.58,
+            "bottom": 183.17,
             "left": 554.8,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "max_conjuntos_organizacion",
-            "top": 145.16,
-            "bottom": 182.75,
+            "top": 145.58,
+            "bottom": 183.17,
             "left": 730.69,
             "width": 166.31,
             "height": 37.59
@@ -518,24 +518,24 @@
         "inputs": [
           {
             "name": "prueba_dias",
-            "top": 558.72,
-            "bottom": 596.31,
+            "top": 559.14,
+            "bottom": 596.73,
             "left": 203,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_limite_usuarios",
-            "top": 558.72,
-            "bottom": 596.31,
+            "top": 559.14,
+            "bottom": 596.73,
             "left": 437.53,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_dias_aviso",
-            "top": 558.72,
-            "bottom": 596.31,
+            "top": 559.14,
+            "bottom": 596.73,
             "left": 672.06,
             "width": 224.94,
             "height": 37.59
@@ -547,7 +547,7 @@
   },
   "despues_activacion_es_1280": {
     "aviso_visible": true,
-    "aviso_texto": "Se activó un mes para Conjunto Norte QA (qa330). Nueva vigencia: 23/1, 15:32.",
+    "aviso_texto": "Se activó un mes para Conjunto Norte QA (qa330). Nueva vigencia: 23/1, 15:36.",
     "historial_abierto": true,
     "muestra_pago_nuevo": true,
     "muestra_pago_historico": true,

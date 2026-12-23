@@ -747,7 +747,7 @@
         <span class="chip" data-resumen="max">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
         <span class="chip {{ 'estado-activo' if suscripcion_config.pagos_habilitados else 'pendiente' }}" data-resumen="pagos">{{ t('plataforma.suscripciones_chip_pagos_on' if suscripcion_config.pagos_habilitados else 'plataforma.suscripciones_chip_pagos_off') }}</span>
         <span class="chip {{ 'estado-activo' if suscripcion_config.prueba_habilitada|default(false) else 'pendiente' }}" data-resumen="prueba">{{ t('plataforma.suscripciones_chip_prueba_on' if suscripcion_config.prueba_habilitada|default(false) else 'plataforma.suscripciones_chip_prueba_off') }}</span>
-        <span class="chip {{ 'pendiente' if total_pendientes else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=total_pendientes) }}</span>
+        <span class="chip {{ 'pendiente' if total_pendientes else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitud_singular' if total_pendientes == 1 else 'plataforma.suscripciones_chip_solicitudes', n=total_pendientes) }}</span>
       </span>
     </span>
   </summary>
