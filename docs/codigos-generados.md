@@ -138,7 +138,7 @@ sin ocultar el resto de paquetes.
 
 ## Dónde vive el código
 
- - `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
+- `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
   separación y validación del timestamp.
 - `app/static/fonts/DejaVuSans-Bold.ttf` y `LICENSE-DejaVu.txt`: fuente empaquetada con la
   leyenda; `app/codigos.py` la carga antes de las fuentes del sistema y

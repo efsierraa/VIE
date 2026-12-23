@@ -138,7 +138,7 @@ notice without hiding the rest of the packages.
 
 ## Where the code lives
 
- - `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,
+- `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,
   timestamp separation and validation.
 - `app/static/fonts/DejaVuSans-Bold.ttf` and `LICENSE-DejaVu.txt`: bundled caption font;
   `app/codigos.py` loads it before system fonts and `scripts/make_icons.py` uses it when
