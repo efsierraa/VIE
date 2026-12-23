@@ -12,7 +12,13 @@
     let corte = limite;
     if (corte > 0) {
       const codigo = valor.charCodeAt(corte - 1);
-      if (codigo >= 0xd800 && codigo <= 0xdbff) corte -= 1;
+      const siguiente = valor.charCodeAt(corte);
+      if (
+        codigo >= 0xd800 && codigo <= 0xdbff
+        && siguiente >= 0xdc00 && siguiente <= 0xdfff
+      ) {
+        corte -= 1;
+      }
     }
     return valor.slice(0, corte);
   }

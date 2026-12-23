@@ -13,7 +13,9 @@
   const MIN_DESCRIPCION = 20;
 
   function recortar(valor, maximo) {
-    return typeof valor === "string" ? root.recortarTexto(valor.trim(), maximo) : "";
+    return typeof valor === "string"
+      ? root.recortarTexto(valor.trim(), maximo)
+      : "";
   }
 
   function normalizarIdioma(valor) {

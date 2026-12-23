@@ -82,7 +82,8 @@ const salidas = input.casos.map(([texto, maximo]) => {
   const resultado = recortar(texto, maximo);
   return {resultado, roto: textoRoto(resultado)};
 });
-console.log(JSON.stringify({salidas}));
+const sueltoIntacto = recortar("abc\uD83Dd", 4) === "abc\uD83D";
+console.log(JSON.stringify({salidas, sueltoIntacto}));
 """
     datos = _node(script, {"helper": str(TEXTO_JS), "casos": casos})
     salidas = [item["resultado"] for item in datos["salidas"]]
@@ -102,6 +103,7 @@ console.log(JSON.stringify({salidas}));
     ]
     assert salidas == esperados
     assert not any(item["roto"] for item in datos["salidas"])
+    assert datos["sueltoIntacto"] is True
     for texto in salidas:
         _assert_texto_seguro(texto)
 
