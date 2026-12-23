@@ -7,9 +7,10 @@ if ("serviceWorker" in navigator) {
 // Respaldo mínimo solo si texto.js no pudo cargarse; el helper seguro vive en
 // texto.js y los scripts de página usan este global.
 if (typeof window.recortarTexto !== "function") {
+  // Respaldo mínimo: slice normaliza el límite; el recorte seguro vive en texto.js.
   window.recortarTexto = function recortarTextoRespaldo(valor, maximo) {
     if (typeof valor !== "string") return "";
-    return valor.slice(0, Math.max(0, Math.floor(Number(maximo) || 0)));
+    return valor.slice(0, Math.max(0, maximo));
   };
 }
 
