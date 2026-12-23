@@ -5489,6 +5489,20 @@ def _autorizar_exportacion_asistente(
     return "sesion"
 
 
+def _respuesta_csv_exportacion_asistente(resultado: dict) -> Response:
+    """CSV con BOM UTF-8 para que Excel reconozca la codificación."""
+    return Response(
+        content=("\ufeff" + resultado["contenido"]).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{resultado["nombre_archivo"]}"'
+            ),
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/plataforma/asistente/exportar")
 def exportar_asistente(
     request: Request,
@@ -5549,14 +5563,7 @@ def exportar_asistente(
     if acceso == "token":
         asistente_presupuesto.marcar_uso_token_exportacion(db)
     if resultado["formato"] == "csv":
-        return Response(
-            content=resultado["contenido"],
-            media_type="text/csv; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="{resultado["nombre_archivo"]}"',
-                "Cache-Control": "no-store",
-            },
-        )
+        return _respuesta_csv_exportacion_asistente(resultado)
     return resultado["payload"]
 
 
@@ -5976,16 +5983,7 @@ def exportar_asistente_conjunto(
             except SQLAlchemyError:
                 pass
     if resultado["formato"] == "csv":
-        return Response(
-            content=resultado["contenido"],
-            media_type="text/csv; charset=utf-8",
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{resultado["nombre_archivo"]}"'
-                ),
-                "Cache-Control": "no-store",
-            },
-        )
+        return _respuesta_csv_exportacion_asistente(resultado)
     return resultado["payload"]
 
 
