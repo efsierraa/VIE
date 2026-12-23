@@ -30,6 +30,7 @@ from app import (
     pii,
     prueba_correo,
     pruebas_gratuitas,
+    reclamo_paquete,
     suscripciones,
 )
 from app.auth import (
@@ -2714,6 +2715,142 @@ def invitacion_aceptar(
     return RedirectResponse(
         f"/login?{urlencode({'conjunto': codigo, 'usuario': usuario_login})}", status_code=303
     )
+
+
+# --- Reclamo público de paquetes ---------------------------------------------
+
+_CABECERAS_RECLAMO_PUBLICO = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+
+def _contexto_reclamo_publico(
+    token: str,
+    paquete: Package | None = None,
+    conjunto: Conjunto | None = None,
+    *,
+    limite: bool = False,
+) -> dict:
+    contexto = {
+        "user": None,
+        "tabs": [],
+        "conjunto": conjunto,
+        "paquete": paquete,
+        "limite": limite,
+        "imagen_url": reclamo_paquete.url_codigo(token) if paquete is not None else None,
+        "imagen_barras_url": (
+            reclamo_paquete.url_barras(token)
+            if paquete is not None
+            and conjunto is not None
+            and reclamo_paquete.requiere_barras(paquete, conjunto)
+            else None
+        ),
+        "short_code": paquete.short_code if paquete is not None else None,
+        "destino": (
+            texto_destino(
+                conjunto, paquete.tower, paquete.apartment, mostrar_torre=True
+            )
+            if paquete is not None and conjunto is not None
+            else ""
+        ),
+        "descripcion": paquete.description if paquete is not None else None,
+        "es_tercero": bool(paquete.tercero) if paquete is not None else False,
+    }
+    return contexto
+
+
+@router.get("/reclamo/{token}", response_class=HTMLResponse)
+def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(get_db)):
+    """Código e instrucciones de reclamo sin PII ni enlaces a la app.
+
+    El token firmado es un portador: solo sirve mientras el paquete sigue
+    `en_porteria`; cualquier otro estado o token inválido responde 404 genérico.
+    """
+    try:
+        verificar_limite(request, "reclamo-paquete", 600, 600)
+        registrar_intento(request, "reclamo-paquete")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        headers = {**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})}
+        return templates.TemplateResponse(
+            request,
+            "reclamo_paquete.html",
+            _contexto_reclamo_publico(token, limite=True),
+            status_code=429,
+            headers=headers,
+        )
+    paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
+    conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
+    if paquete is None or conjunto is None:
+        return templates.TemplateResponse(
+            request,
+            "reclamo_paquete.html",
+            _contexto_reclamo_publico(token),
+            status_code=404,
+            headers=dict(_CABECERAS_RECLAMO_PUBLICO),
+        )
+    return templates.TemplateResponse(
+        request,
+        "reclamo_paquete.html",
+        _contexto_reclamo_publico(token, paquete, conjunto),
+        headers=dict(_CABECERAS_RECLAMO_PUBLICO),
+    )
+
+
+_PNG_LIMITE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
+def _imagen_publica_reclamo(
+    request: Request, token: str, db: Session, indice: int
+) -> Response:
+    """PNG del código de reclamo (0=QR, 1=Code128) con vigencia y cabeceras."""
+    clave_limite = (
+        "reclamo-paquete-codigo" if indice == 0 else "reclamo-paquete-barras"
+    )
+    try:
+        verificar_limite(request, clave_limite, 600, 600)
+        registrar_intento(request, clave_limite)
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        return Response(
+            content=_PNG_LIMITE,
+            media_type="image/png",
+            status_code=429,
+            headers={**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})},
+        )
+    paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
+    conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
+    if paquete is None or conjunto is None:
+        return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
+    imagen = reclamo_paquete.imagen_por_indice(paquete, conjunto, indice)
+    if imagen is None or not imagen["bytes"]:
+        log.warning(
+            "reclamo_imagen_no_disponible uuid=%s indice=%s", paquete.uuid, indice
+        )
+        return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
+    return Response(
+        content=imagen["bytes"],
+        media_type="image/png",
+        headers=dict(_CABECERAS_RECLAMO_PUBLICO),
+    )
+
+
+@router.get("/reclamo/{token}/codigo.png")
+def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(get_db)):
+    """PNG del QR firmado; mismas reglas de vigencia y cabeceras."""
+    return _imagen_publica_reclamo(request, token, db, 0)
+
+
+@router.get("/reclamo/{token}/barras.png")
+def reclamo_publico_barras(request: Request, token: str, db: Session = Depends(get_db)):
+    """PNG del Code128 cuando el conjunto usa barras; si no aplica, 404."""
+    return _imagen_publica_reclamo(request, token, db, 1)
 
 
 # --- Residente ---------------------------------------------------------------

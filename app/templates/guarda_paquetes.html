@@ -96,6 +96,7 @@
     <button type="submit">{{ t('comun.buscar') }}</button>
     {% if q %}<a class="small" href="/guarda/paquetes">{{ t('comun.limpiar') }}</a>{% endif %}
   </form>
+  {# El correo del tercero alimenta el modal de edición (guarda/admin del conjunto); el correo de cuenta de un residente nunca se incluye en el DOM. #}
   <div class="table-wrap">
   {% if pendientes %}
   <table>
@@ -107,7 +108,8 @@
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">{{ t('comun.editar') }}</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
+      {# data-email solo se renderiza para guarda/admin del conjunto y si el paquete está en `editables`; el correo precarga el formulario de edición autorizado. #}
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ (item.p.tercero_nombres or '')|e }}" data-apellidos="{{ (item.p.tercero_apellidos or '')|e }}" data-cel="{{ (item.p.tercero_celular or '')|e }}" data-email="{{ (item.p.tercero_email or '')|e }}" data-torre="{{ (item.p.tower or '')|e }}" data-apto="{{ (item.p.apartment or '')|e }}" data-guia="{{ (item.p.numero_guia or '')|e }}" data-desc="{{ (item.p.description or '')|e }}">{{ t('comun.editar') }}</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ (item.destinatario or '')|e }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -148,11 +150,13 @@
       {% set torre_lower = cfg.etiqueta_torre|lower %}
       {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
       <label>{{ t('paquetes.residente') }}
-        <input id="pkg-residente" placeholder="{{ t('paquetes.residente_placeholder_destino', destino=ejemplo_destino) }}" autocomplete="off">
+        <input id="pkg-residente" placeholder="{{ t('paquetes.residente_placeholder_destino', destino=ejemplo_destino) }}" autocomplete="off" aria-describedby="pkg-residente-ayuda pkg-residente-correo-ayuda">
       </label>
-      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.residente_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.residente_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %}</p>
+      <p class="hint" id="pkg-residente-ayuda">{% if cfg.usa_torre %}{{ t('paquetes.residente_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.residente_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %}</p>
       <div id="pkg-resultados" class="pkg-resultados"></div>
       <input type="hidden" id="pkg-resident-id">
+      <p class="hint" id="pkg-residente-correo-ayuda">{{ t('paquetes.residente_correo_ayuda') }}</p>
+      <p class="hint" id="pkg-residente-correo-estado" role="status" aria-live="polite" hidden></p>
     </div>
     <div id="pkg-bloque-tercero" class="hidden">
       <div class="row">
@@ -167,6 +171,10 @@
         <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ perfil.placeholder_celular }}" required disabled>
       </label>
       <p class="hint">{{ t('paquetes.celular_destinatario_ayuda', ayuda=perfil.ayuda_whatsapp) }}</p>
+      <label>{{ t('paquetes.correo_destinatario') }}
+        <input id="pkg-tercero-email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="pkg-tercero-email-ayuda" disabled>
+      </label>
+      <p class="hint" id="pkg-tercero-email-ayuda">{{ t('paquetes.correo_destinatario_ayuda') }}</p>
       <div class="row">
         {% if cfg.usa_torre %}
         <label>{{ cfg.etiqueta_torre }} <input id="pkg-tercero-torre" maxlength="10" placeholder="{{ t('paquetes.torre_placeholder') }}" disabled></label>
@@ -280,6 +288,10 @@
       <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}">
     </label>
     <p class="hint">{{ t('paquetes.editar_celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</p>
+    <label>{{ t('paquetes.correo_destinatario') }}
+      <input id="edit-p-email" type="email" inputmode="email" maxlength="120" autocomplete="off" aria-describedby="edit-p-email-ayuda">
+    </label>
+    <p class="hint" id="edit-p-email-ayuda">{{ t('paquetes.editar_correo_ayuda') }}</p>
     <p class="hint">{{ t('paquetes.editar_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>

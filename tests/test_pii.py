@@ -441,7 +441,7 @@ def test_migracion_pii_legada_idempotente_y_base_vacia(tmp_path, monkeypatch):
         "visitor_role_otro TEXT, tower TEXT, apartment TEXT)",
         "CREATE TABLE packages (id INTEGER PRIMARY KEY, description TEXT, tower TEXT, apartment TEXT, "
         "nombre_tercero TEXT, tercero_nombres TEXT, tercero_apellidos TEXT, tercero_celular TEXT, "
-        "cedula_tercero TEXT, recibido_por TEXT, photo BLOB)",
+        "tercero_email TEXT, cedula_tercero TEXT, recibido_por TEXT, photo BLOB)",
         "CREATE TABLE pool_access (id INTEGER PRIMARY KEY, menor_nombre TEXT, invitado_nombre TEXT, "
         "tower TEXT, apartment TEXT)",
         "CREATE TABLE notification_logs (id INTEGER PRIMARY KEY, destinatario TEXT, error TEXT)",

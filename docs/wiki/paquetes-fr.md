@@ -13,7 +13,7 @@ flowchart TD
   B --> D[Destinataire NON enregistré : nom, cellulaire, tour et appt, photo]
   C --> E[Colis en_porteria avec code de réclamation et code court]
   D --> E
-  E --> F[Le résident avec compte reçoit un avis]
+  E --> F[Avis par courriel ou WhatsApp si un contact et un canal actif existent]
   F --> G[Le garde livre : QR, code ou recherche avec pièce d’identité]
   G --> H[Colis livré]
   H --> I{Le résident confirme ou conteste}
@@ -37,7 +37,7 @@ flowchart TD
 Dans `/guarda/paquetes`, la carte **Scanner un code** permet de lire le **Numéro de suivi du colis** avec le lecteur USB ou la caméra, ou de saisir le numéro de suivi. Le numéro de suivi est facultatif; si le code dépasse 40 caractères, la carte avertit et n’enregistre pas de numéro tronqué. Après la lecture du numéro de suivi, **Enregistrer le colis** et **Livrer le colis** apparaissent; **Continuer** est masqué tant que ces actions sont visibles.
 
 1. **Enregistrer le colis :** ajoutez la photo (compressée dans le navigateur), assignez le résident et soumettez le formulaire. La recherche de résident se fait par nom ou par **tour et appartement ensemble** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); la tour seule ou l’appartement seul ne retourne aucun résultat. Vous pouvez aussi enregistrer le colis sans numéro de suivi.
-2. **Destinataire non enregistré :** cochez « Le destinataire n’est PAS enregistré » et complétez prénoms et nom de famille, cellulaire obligatoire (compatible WhatsApp), tour et appartement obligatoires, et photo. Aucune pièce d’identité n’est demandée à l’enregistrement, car le livreur apporte le colis. Le colis est créé avec un code de réclamation (QR ou code à barres selon le format de l’immeuble) et un code court.
+2. **Destinataire non enregistré :** cochez « Le destinataire n’est PAS enregistré » et complétez prénoms et nom de famille, cellulaire obligatoire (compatible WhatsApp), courriel facultatif (conservé chiffré et modifiable pendant l’heure de modification), tour et appartement obligatoires, et photo. Aucune pièce d’identité n’est demandée à l’enregistrement, car le livreur apporte le colis. Si vous saisissez le courriel, le destinataire reçoit par SMTP l’avis avec le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court, avec ses données et les instructions ; le QR d’un non-enregistré reste une solution de rechange et la livraison exige une pièce d’identité. Le colis est créé avec un QR de réclamation, le Code128 quand l’immeuble utilise `barras`, et un code court.
 3. **Cellulaire :** obligatoire pour enregistrer et modifier un colis tant qu’il reste à la guérite; il doit être un cellulaire compatible WhatsApp. Les colis historiques sans numéro de cellulaire restent réclamables et peuvent être complétés lors de la modification.
 
 ## Réception pendant une panne (CSV)
@@ -55,23 +55,28 @@ Règles d’importation :
 - Téléverser le même fichier de nouveau ne duplique pas les colis : la ligne est reconnue par `marca_unica` ou par un hachage de son contenu, et un numéro de suivi d’un colis encore à la guérite est aussi reconnu comme doublon; un numéro de suivi d’un colis livré, annulé ou historique peut être réutilisé.
 - Le CSV importe seulement des réceptions (`estado` vide ou `en_porteria`). Les lignes avec `entregado`, `devuelto` ou `cancelado` sont rejetées : la livraison ou l’annulation se termine à la guérite par le flux normal.
 - La date et l’heure de réception ne peuvent pas être dans le futur; une marge de 5 minutes est permise pour les différences d’horloge.
-- Les colis importés **n’envoient pas d’avis ni de rappels automatiques** au résident.
+- Les colis importés **n’envoient pas d’avis ni de rappels automatiques**.
 - Le fichier permet jusqu’à 1 Mo et 1000 lignes; un fichier plus grand ou vide est rejeté en entier. L’importation est consignée dans le journal des modifications avec l’utilisateur, les compteurs et la référence du fichier.
 
 Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
 
 ## Avis et rappels
 
-- Quand un colis devient `en_porteria` pour un **résident ayant un compte**, l’application envoie un avis immédiat et des rappels tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels.
-- Si l’immeuble a le courriel et WhatsApp actifs et que le résident a les deux contacts, les deux canaux sont essayés; WhatsApp est principal et un échec ne bloque pas l’autre.
-- L’avis inclut le nombre total de colis, les codes courts, les numéros de suivi et les descriptions; jamais la photo.
-- Les tiers sans compte ne sont pas avisés, et personne ne l’est lors de la livraison, la confirmation ou un litige.
+- Quand un colis devient `en_porteria`, l’application envoie un avis immédiat ; elle envoie aussi des rappels à un résident ayant un compte tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels.
+- Un **résident ayant un compte** reçoit l’avis si son compte a un courriel ou un cellulaire mobile compatible WhatsApp et que le canal est actif ; l’avis inclut les instructions et toujours son QR signé (et aussi le Code128 du code court si l’immeuble utilise le code à barres). Le QR signé du résident est envoyé uniquement aux contacts de son compte, jamais à une adresse indiquée par le garde.
+- Un **destinataire non enregistré** reçoit l’avis à l’adresse de courriel facultative indiquée à l’enregistrement si le canal de courriel est actif et, si Twilio WhatsApp est actif, sur le cellulaire du colis. Les messages de colis de tiers n’utilisent pas le contact du garde.
+- Si le courriel et WhatsApp sont actifs et que les deux contacts existent, les deux canaux sont essayés ; WhatsApp est principal et un échec ne bloque pas l’autre. Sans Twilio WhatsApp actif, il n’y a pas d’envoi automatique par WhatsApp ; le bouton manuel WhatsApp reste disponible comme solution de rechange.
+- Avec Twilio actif, la même logique de destinataire et de contenu s’applique. En production, le modèle approuvé porte l’URL publique signée de réclamation dans la variable de résumé lorsqu’une URL publique est configurée ; en sandbox, il peut inclure l’image.
+- L’avis inclut le nombre total de colis, les codes courts, les numéros de suivi et les descriptions; jamais la photo. Le garde voit l’état ou le motif de l’avis : **programmé**, **désactivé**, **non configuré** ou **sans contact**.
+- Si le canal est désactivé pour l’immeuble ou par l’interrupteur maître, rien n’est envoyé ni consigné. S’il est actif mais que les identifiants ou le modèle manquent, il reste en mode **sec** (`seco`) dans `notification_logs` sans ouvrir de réseau. Une erreur SMTP ou Twilio est isolée et n’annule pas le colis.
+- Aucun avis n’est envoyé lors de la livraison, la confirmation ou un litige.
 - Les tentatives sont consignées dans `notification_logs` avec statut `enviado`, `error` ou `seco` et une clé unique par colis, canal et date locale de l’immeuble (sa zone horaire effective) pour éviter des avis répétés le même jour.
 
 ## Livraison
 
 À la guérite, le résident montre son QR ou son code à barres, ou le garde recherche le colis.
 
+- **URL publique de réclamation :** `/reclamo/<token>` (et son image) montre le code et les instructions sans se connecter. Elle équivaut au QR : elle ne sert que tant que le colis est à la guérite, n’affiche ni nom, ni pièce d’identité, ni courriel, ni cellulaire, ni photo, et n’est ni indexée ni mise en cache.
 - Dans **Code de livraison**, le lecteur USB lit les codes à barres et la caméra lit les codes QR et les codes à barres. **Voir la photo** montre la photo du colis avant la livraison.
 - **Rechercher un colis :** par code court (recherche principale), nom du destinataire, tour et appartement, numéro de suivi, cellulaire ou description. Chaque résultat montre le code, le nom, la destination et d’autres détails.
 - **Marquer comme livré :** enregistre la livraison et la méthode. Si le colis n’apparaît pas, a déjà été livré ou si le code est invalide, le scanner se ferme et l’erreur reste visible; seul un 5xx laisse la caméra ouverte pour réessayer.

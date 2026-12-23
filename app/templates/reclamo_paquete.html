@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ t('reclamo.titulo') }}{% endblock %}
+{% block meta_description %}{{ t('reclamo.descripcion_meta') }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  {% if limite %}
+  <h1>{{ t('reclamo.limite_titulo') }}</h1>
+  <p class="hint">{{ t('reclamo.limite_texto') }}</p>
+  {% elif not paquete %}
+  <h1>{{ t('reclamo.invalido_titulo') }}</h1>
+  <p class="hint">{{ t('reclamo.invalido_texto') }}</p>
+  {% else %}
+  <h1>{{ t('reclamo.titulo') }}</h1>
+  <div class="qr-box">
+    <img src="{{ imagen_url }}" alt="{{ t('reclamo.codigo_alt', codigo=short_code) }}">
+  </div>
+  {% if imagen_barras_url %}
+  <p class="hint">{{ t('reclamo.barras_ayuda') }}</p>
+  <div class="qr-box">
+    <img src="{{ imagen_barras_url }}" alt="{{ t('reclamo.barras_alt', codigo=short_code) }}" class="formato-barras">
+  </div>
+  {% endif %}
+  <p><strong>{{ t('reclamo.codigo_corto', codigo=short_code) }}</strong></p>
+  {% if destino %}<p>{{ t('reclamo.destino', destino=destino) }}</p>{% endif %}
+  {% if descripcion %}<p>{{ t('reclamo.descripcion', descripcion=descripcion) }}</p>{% endif %}
+  <p>{% if es_tercero %}{{ t('reclamo.instr_tercero') }}{% else %}{{ t('reclamo.instr_residente') }}{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

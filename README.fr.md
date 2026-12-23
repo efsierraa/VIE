@@ -258,8 +258,9 @@ visite héritée active peut être complétée lors de la modification. Une visi
 avec sortie enregistrée ou annulée est figée : ni la guérite ni l’administration ne
 peuvent modifier ses données, pour éviter d’altérer l’historique après le départ de la
 personne. Dans les colis de non-enregistré, le numéro est aussi obligatoire pour envoyer le
-QR au destinataire. Dans les profils, il est facultatif. Les colis historiques sans numéro
-restent réclamables et sont complétés lors de la modification.
+QR au destinataire; le courriel est facultatif et, s’il est indiqué, l’avis part par SMTP.
+Dans les profils, il est facultatif. Les colis historiques sans numéro restent réclamables
+et sont complétés lors de la modification.
 
 ### Colis
 
@@ -294,7 +295,11 @@ et ne livre le texte que lorsqu’il se répète dans deux images différentes.
    ensemble** : `T4 1005`, `4 1005`, `4-1005` ou `T4.1005`. La tour seule ou l’appartement
    seul ne retourne aucun résultat.
 2. Le résident voit l’avis dans son application : photo, description, code court et **QR
-   ou code à barres pour le réclamer**, selon le format configuré.
+   ou code à barres pour le réclamer**, selon le format configuré. Si son compte a un
+   courriel, il reçoit aussi l’avis par SMTP, et si WhatsApp est actif et qu’il a un
+   cellulaire, par WhatsApp; le message inclut toujours le QR signé et, si l’immeuble
+   utilise `barras`, aussi le Code128 du code court. Lorsqu’une URL publique HTTPS est
+   configurée, l’avis inclut le lien signé `/reclamo/<token>`.
 3. À la guérite, le résident montre le QR ou le code à barres. Le garde choisit la
    destination **Code de livraison** et **voit la photo**, trouve le colis et appuie sur
    **Marquer comme livré**. Le lecteur USB lit directement le code à barres; la caméra lit
@@ -355,12 +360,18 @@ Quand un colis arrive par livreur pour une personne sans compte — le plus souv
 nouveau résident —, le garde coche **« Le destinataire n’est PAS enregistré »** :
 
 1. Saisissez le **nom du destinataire** (prénoms et nom de famille séparément), son
-   **cellulaire** (obligatoire, compatible WhatsApp), la **tour et l’appartement** —
-   obligatoires, ils figurent sur l’étiquette — et prenez la **photo**. Aucune pièce
-   d’identité n’est demandée à l’enregistrement : le livreur a apporté le colis.
-2. Le colis est **créé avec un QR de réclamation et un code court**. Envoyez le QR et le
-   texte au destinataire par WhatsApp; l’image porte le code imprimé. Vous pouvez aussi le
-   renvoyer avec **Voir le QR** depuis la liste des colis en attente.
+   **cellulaire** (obligatoire, compatible WhatsApp), un **courriel facultatif** — enregistré
+   chiffré comme PII et modifiable pendant la fenêtre de modification d’une heure —, la
+   **tour et l’appartement** — obligatoires, ils figurent sur l’étiquette — et prenez la
+   **photo**. Aucune pièce d’identité n’est demandée à l’enregistrement : le livreur a
+   apporté le colis.
+2. Le colis est **créé avec un QR de réclamation et un code court**. Si vous avez indiqué
+   un courriel, VIE envoie l’avis par SMTP avec le QR signé et, si l’immeuble utilise
+   `barras`, aussi le Code128 du code court, le code court, le numéro de suivi, la
+   description, la destination et les instructions; réclamer le colis exige une pièce
+   d’identité. Si WhatsApp est actif et qu’il y a un cellulaire, l’avis part aussi par
+   WhatsApp. Dans tous les cas, vous pouvez le renvoyer avec **Voir le QR** depuis la liste
+   des colis en attente; l’image porte le code imprimé.
 3. À la réclamation, la personne présente **son QR et sa pièce d’identité**. Le garde
    scanne le QR ou le code du colis, ou le trouve dans **Livrer le colis** par **code
    court** (recherche principale), nom du destinataire, tour et appartement, numéro de
@@ -377,6 +388,12 @@ nouveau résident —, le garde coche **« Le destinataire n’est PAS enregistr
    l’historique.
 6. La photo est supprimée 30 jours après la livraison; le numéro de la pièce et la
    signature du code scanné restent dans le registre comme preuve.
+
+Le QR d’un non-enregistré est une solution de rechange et ne dégage pas. Le formulaire du
+garde montre l’état ou le motif de l’avis (`programado`, `desactivado`, `sin_configurar`,
+`sin_contacto`) et n’affirme pas « envoyé » en arrière-plan. Le garde voit si un compte de
+résident a un courriel, sans l’adresse, et l’état de l’avis; il n’existe aucun champ pour
+rediriger le QR signé du résident vers un autre courriel.
 
 Le **cellulaire du destinataire** est obligatoire pour enregistrer et modifier le colis
 tant qu’il reste à la guérite; il doit être un mobile compatible WhatsApp (l’API rejette
@@ -482,13 +499,19 @@ est toujours affiché une fois avec **Copier le lien**, **Ouvrir WhatsApp** et *
 courriel**; si l’API n’est pas configurée ou échoue, le compte n’est pas annulé et le lien
 reste disponible.
 
-Un colis `en_porteria` avise immédiatement un résident ayant un compte et lui rappelle
-tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels. Si les deux
-canaux sont actifs et que les contacts existent, WhatsApp et courriel sont envoyés à chaque
-avis; WhatsApp est le canal principal et un échec ne bloque pas l’autre. Les tiers sans
-compte ne sont pas avisés, et personne ne l’est à la livraison, la confirmation ou un
-litige. Le message inclut le total, le code court, le numéro de suivi et la description;
-jamais la photo.
+Un colis `en_porteria` avise immédiatement et rappelle tant qu’il reste en attente, avec
+une fenêtre de trois jours entre avis réels. Un **résident ayant un compte** reçoit un
+courriel si le compte a `email` et, lorsque WhatsApp est actif et que le compte a un
+cellulaire, aussi WhatsApp; l’avis inclut **toujours le QR signé** et, si l’immeuble
+utilise `barras`, aussi le Code128 du code court. Un **tiers sans compte** reçoit un avis
+si le garde a indiqué le courriel facultatif ou s’il a un cellulaire; le message porte
+toujours le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court,
+avec le code court, le numéro de suivi, la description, la destination et les
+instructions; son QR est une solution de rechange qui ne dégage pas. Si les deux canaux sont actifs et que les contacts existent, WhatsApp et
+courriel sont envoyés; WhatsApp est le canal principal et un échec ne bloque pas l’autre.
+Aucun avis n’est envoyé à la livraison, la confirmation ou un litige. Le message n’inclut
+jamais la photo. Le QR signé du résident ne va qu’aux contacts de son compte : le garde ne
+peut pas le rediriger.
 
 **Configuration.** Le superadministrateur configure l’URL publique HTTPS, SMTP et Twilio
 dans `/plataforma → Intégrations de messagerie`, enregistre les identifiants chiffrés avec
@@ -498,7 +521,12 @@ courriel commence actif et WhatsApp inactif. Pour les liens d’invitation, l’
 suit cette priorité : l’URL enregistrée dans le panneau, `RAILWAY_PUBLIC_DOMAIN` de
 Railway, converti en `https://`, s’il est défini et valide, puis l’origine HTTPS de la
 requête courante. S’il n’y a pas d’URL HTTPS publique, aucun lien automatique n’est envoyé
-et le lien manuel reste disponible.
+et le lien manuel reste disponible. Les avis de colis utilisent cette même URL pour le
+lien signé `/reclamo/<token>`, l’image du QR `/reclamo/<token>/codigo.png` et, si
+l’immeuble utilise `barras`, celle du Code128 `/reclamo/<token>/barras.png` : le jeton
+est le même que celui du QR, ne fonctionne que tant que le colis est `en_porteria`,
+n’affiche ni nom, ni pièce, ni courriel, ni cellulaire, ni photo, n’est ni mis en cache
+ni indexé, et posséder le lien équivaut à posséder le QR.
 
 Chaque message WhatsApp est facturé au compte Twilio et Meta peut facturer par
 conversation ou modèle. En production, l’application envoie toujours des modèles approuvés
@@ -507,9 +535,12 @@ de connexion à Twilio et utilise la solution de rechange. Le sandbox permet le 
 uniquement vers les numéros joints au sandbox. Twilio exige aussi le consentement du
 destinataire.
 
-Les tentatives de colis sont consignées dans `notification_logs` avec le statut `enviado`,
-`error` ou `seco`, et une clé unique par colis, canal et date locale de l’immeuble empêche
-les avis répétés le même jour. Le courriel est enregistré en minuscules; pour WhatsApp, le
+Un interrupteur désactivé dans l’immeuble ou au maître n’envoie rien et n’enregistre rien;
+actif sans identifiants ni modèle, il laisse la tentative en `seco` sans ouvrir de réseau;
+une erreur SMTP ou Twilio reste en `error` assaini et n’annule pas le colis. Les tentatives
+de colis sont consignées dans `notification_logs` avec le statut `enviado`, `error` ou
+`seco`, et une clé unique par colis, canal et date locale de l’immeuble empêche les avis
+répétés le même jour. Le courriel est enregistré en minuscules; pour WhatsApp, le
 profil du pays de l’immeuble s’applique : avec la Colombie (`CO`), les numéros de 10
 chiffres commençant par 3 reçoivent le préfixe `57`; le Mexique (`MX`) attribue `52` aux
 numéros nationaux de 10 chiffres; les États-Unis (`US`) et le Canada (`CA`) attribuent `1`

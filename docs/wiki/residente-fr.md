@@ -19,6 +19,8 @@ Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, 
 ## Colis
 
 - Quand un colis arrive pour votre compte, l’application vous avise et l’affiche dans **Colis à la guérite** avec une photo, une description, le code court et le code QR ou le code à barres pour le réclamer.
+- **Avis :** si votre compte a un courriel ou un cellulaire mobile compatible WhatsApp et que le canal est actif, vous recevez l’avis par courriel et, si Twilio WhatsApp est actif et que votre compte a un cellulaire, aussi par WhatsApp. L’avis inclut les instructions et toujours votre QR signé ; si l’immeuble utilise le code à barres, aussi le Code128 du code court. Votre QR signé est envoyé uniquement aux contacts de votre compte, jamais à une adresse indiquée par le garde.
+- **URL publique de réclamation :** `/reclamo/<token>` (et son image) montre le code et les instructions sans se connecter. Elle équivaut à votre QR : elle ne sert que tant que le colis est à la guérite, n’affiche ni nom, ni pièce d’identité, ni courriel, ni cellulaire, ni photo, et n’est ni indexée ni mise en cache.
 - Si un colis à la guérite n’a pas de code court au chargement de la liste, la carte montre un avis traduit à la place de l’image du code; le reste des colis reste disponible.
 - À la guérite, montrez votre code QR (livraison sécurisée) ou votre code. Lors de la livraison, le garde enregistre la livraison.
 - Après la livraison, dans **Mes colis** vous pouvez **confirmer la réception** ou marquer **Je ne l’ai pas reçu**. Si vous marquez que vous ne l’avez pas reçu, le colis passe à `disputa` pour que l’administration et le personnel de guérite l’examinent.
@@ -29,7 +31,7 @@ Le processus complet est dans [Colis](paquetes-fr).
 
 ## Profil et codes
 
-Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents).
+Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents). Le cellulaire (mobile compatible WhatsApp) et le courriel sont facultatifs ; si vous les enregistrez, vous recevez les avis de colis sur les canaux actifs de votre compte.
 
 L’administration décide du format des codes dans l’immeuble : il s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, y compris ceux que vous créez, partagez ou téléchargez, et il est le même pour les résidents, les gardes et l’administration. Dans `/cuenta` vous voyez le format actuel sans contrôle pour le changer. Les scanners de la guérite acceptent à la fois le code à barres et le QR.
 

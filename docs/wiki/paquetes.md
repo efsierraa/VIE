@@ -13,7 +13,7 @@ flowchart TD
   B --> D[Destinatario NO registrado: nombre, celular, torre y apto, foto]
   C --> E[Paquete en_porteria con código de reclamo y código corto]
   D --> E
-  E --> F[Residente con cuenta recibe aviso]
+  E --> F[Aviso por correo o WhatsApp si hay contacto y canal]
   F --> G[Guarda entrega: QR, código o búsqueda con documento]
   G --> H[Paquete entregado]
   H --> I{Residente confirma o disputa}
@@ -37,7 +37,7 @@ flowchart TD
 En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía del paquete** con el lector USB o la cámara, o digitar el número de guía. La guía es opcional; si el código supera 40 caracteres, la tarjeta avisa y no escribe la guía recortada. Tras leer la guía aparecen **Registrar paquete** y **Entregar paquete**; **Continuar** se oculta mientras esas acciones están visibles.
 
 1. **Registrar paquete:** añade la foto (comprimida en el navegador), asigna al residente y envía el formulario. La búsqueda de residente es por nombre o por **torre y apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sola o apartamento solo no arroja resultados. Sin guía puedes registrar el paquete igualmente.
-2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. El paquete nace con código de reclamo (QR o código de barras según el formato del conjunto) y código corto.
+2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), correo electrónico opcional (se guarda cifrado y se puede corregir durante la hora de edición), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. Si indicas el correo, el destinatario recibe por SMTP el aviso con el QR firmado y, si el conjunto usa `barras`, además el Code128 del código corto, junto con sus datos y las instrucciones; el QR de un no registrado sigue siendo una alternativa y la entrega exige documento. El paquete nace con QR de reclamo, Code128 cuando el conjunto usa `barras`, y código corto.
 3. **Celular:** es obligatorio para registrar y editar un paquete mientras siga en portería; debe ser un móvil con WhatsApp. Los paquetes históricos sin celular siguen reclamables y se pueden completar al editarlos.
 
 ## Recepción durante una caída (CSV)
@@ -55,23 +55,28 @@ Reglas de la importación:
 - Volver a subir el mismo archivo no duplica paquetes: la fila se reconoce por `marca_unica` o por un hash de su contenido, y una guía de un paquete que sigue en portería también se reconoce como duplicada; una guía de un paquete entregado, cancelado o histórico puede reutilizarse.
 - El CSV solo importa recepciones (`estado` vacío o `en_porteria`). Las filas con `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal.
 - La fecha y hora de recepción no puede ser futura; se toleran 5 minutos de margen para relojes desfasados.
-- Los paquetes importados **no envían avisos ni recordatorios** automáticos al residente.
+- Los paquetes importados **no envían avisos ni recordatorios** automáticos.
 - El archivo admite hasta 1 MB y 1000 filas; uno mayor o vacío se rechaza completo. La importación queda en el control de ediciones con usuario, conteos y referencia del archivo.
 
 Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
 
 ## Avisos y recordatorios
 
-- Cuando un paquete queda `en_porteria` para un **residente con cuenta**, la app envía un aviso inmediato y recordatorios mientras siga pendiente, con una ventana de tres días entre avisos reales.
-- Si el conjunto tiene correo y WhatsApp encendidos y el residente tiene ambos contactos, se intentan los dos canales; WhatsApp es el principal y un fallo no bloquea al otro.
-- El aviso incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto.
-- No se avisa a terceros sin cuenta ni por entrega, confirmación o disputa.
+- Cuando un paquete queda `en_porteria`, la app envía un aviso inmediato; a un residente con cuenta también le envía recordatorios mientras siga pendiente, con una ventana de tres días entre avisos reales.
+- Un **residente con cuenta** recibe el aviso si su cuenta tiene correo o celular móvil con WhatsApp y el canal está activo; el aviso incluye las instrucciones y siempre su QR firmado (y además el Code128 del código corto si el conjunto usa código de barras). El QR firmado del residente se envía solo a los contactos de su cuenta, nunca a una dirección indicada por el guarda.
+- Un **destinatario no registrado** recibe el aviso en el correo opcional indicado al registrar si el canal de correo está activo y, si Twilio WhatsApp está activo, en el celular del paquete. Los mensajes de paquete de terceros no usan el contacto del guarda.
+- Si correo y WhatsApp están encendidos y hay ambos contactos, se intentan los dos canales; WhatsApp es el principal y un fallo no bloquea al otro. Sin Twilio WhatsApp activo no hay envío automático por WhatsApp; el botón manual de WhatsApp sigue disponible como respaldo.
+- Con Twilio activo se aplica la misma lógica de destinatario y contenido. En producción, la plantilla aprobada lleva la URL pública firmada de reclamo en la variable de resumen cuando hay URL pública configurada; en sandbox puede incluir la imagen.
+- El aviso incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto. El guarda ve el estado o motivo del aviso: **programado**, **desactivado**, **sin configurar** o **sin contacto**.
+- Si el canal está apagado por conjunto o maestro, no se envía ni se registra. Si está encendido pero faltan credenciales o plantilla, queda en modo **seco** en `notification_logs` sin abrir red. Un error de SMTP o Twilio queda aislado y no revierte el paquete.
+- No se envía aviso por entrega, confirmación o disputa.
 - Los intentos quedan en `notification_logs` con estado `enviado`, `error` o `seco` y una clave única por paquete, canal y fecha local del conjunto (su zona horaria efectiva) para evitar avisos repetidos el mismo día.
 
 ## Entrega
 
 En portería el residente muestra su QR o código de barras, o el guarda busca el paquete.
 
+- **URL pública de reclamo:** `/reclamo/<token>` (y su imagen) muestra el código y las instrucciones sin iniciar sesión. Es equivalente al QR: solo sirve mientras el paquete esté en portería, no muestra nombre, documento, correo, celular ni foto, y no se indexa ni se cachea.
 - En **Código de entrega**, el lector USB lee códigos de barras y la cámara lee QR y códigos de barras. **Ver foto** muestra la foto del paquete antes de entregar.
 - **Buscar paquete:** por código corto (búsqueda principal), nombre del destinatario, torre y apartamento, número de guía, celular o descripción. Cada resultado muestra código, nombre, destino y demás datos.
 - **Marcar entregado:** registra la entrega y el método. Si el paquete no aparece, ya fue entregado o el código no es válido, el visor se cierra y el error queda a la vista; solo un 5xx mantiene la cámara abierta para reintentar.

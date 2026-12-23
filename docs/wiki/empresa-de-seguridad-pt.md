@@ -48,7 +48,8 @@ O primeiro superadministrador é criado por console com `seed_platform.py`. Se p
 Cada administrador de condomínio decide em `/admin` se seu condomínio usa e-mail e WhatsApp. A plataforma configura as credenciais e os mestres:
 
 - Os **convites** tentam primeiro o e-mail e, se faltar ou falhar, o WhatsApp. Nunca enviam ambos se o primeiro tiver sucesso. Se não houver URL pública HTTPS válida, os links automáticos não são enviados e fica o link manual.
-- Os **avisos de encomendas** são enviados apenas a moradores com conta quando a encomenda fica `en_porteria`, com uma janela de três dias entre avisos reais. O WhatsApp é o canal principal; se ambos os canais estiverem ligados, tenta-se os dois.
+- Os **avisos de encomendas** são enviados quando a encomenda fica `en_porteria`, com lembretes para moradores e uma janela de três dias entre avisos reais: aos moradores com conta pelos contatos de sua conta (e-mail e, se o Twilio WhatsApp estiver ativo e houver celular, WhatsApp) e aos destinatários não cadastrados pelo e-mail opcional informado no registro e, se o WhatsApp estiver ativo, pelo celular da encomenda. O aviso inclui o código de reclamação e as instruções; o morador recebe sempre seu QR assinado (e o Code128 do código curto se o condomínio usa código de barras). O WhatsApp é o canal principal; se ambos os canais estiverem ligados e houver contato, tenta-se os dois.
+- Se o canal estiver desligado por condomínio ou mestre, o aviso não é enviado nem registrado; ligado sem credenciais ou modelo fica em modo **seco** em `notification_logs` sem abrir rede. Um erro de SMTP ou Twilio fica isolado e não reverte a encomenda.
 - Em produção o WhatsApp exige modelos aprovados pela Meta e um remetente aprovado. O sandbox gratuito só entrega a números ligados ao sandbox.
 - Os interruptores por condomínio nascem assim: e-mail ligado (se houver SMTP e mestre) e WhatsApp desligado.
 

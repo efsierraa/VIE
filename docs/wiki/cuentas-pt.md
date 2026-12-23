@@ -67,7 +67,7 @@ A administração do condomínio vê o país em modo somente leitura em `/admin/
 
 Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
 
-- **Meu celular e e-mail:** opcionais no perfil. O celular é o WhatsApp para avisos de encomendas; os avisos são enviados apenas a moradores com conta.
+- **Meu celular e e-mail:** opcionais no perfil. O celular é o WhatsApp para avisos de encomendas e o e-mail é o outro contato para recebê-los; os avisos ao morador saem pelos contatos de sua conta se o canal estiver ativo, e o QR assinado do morador é enviado apenas a esses contatos. Os destinatários não cadastrados podem receber o aviso no e-mail ou celular informados ao registrar a encomenda, sem usar o contato do guarda.
 - **Formato dos códigos do condomínio:** apenas a administração escolhe entre **código de barras** (padrão) e **QR**. A escolha aplica-se a todos os passes e reclamações do condomínio, independentemente do papel; as demais contas veem o formato atual sem controle. As mudanças da administração ficam no controle de edições.
 - **Verificação em duas etapas** e **Alterar minha senha**. Os botões de ação de cada seção, como **Reconfigurar segundo fator** e **Regenerar códigos de backup**, ficam separados entre si e quebram linha sem se tocarem no celular e no desktop.
 

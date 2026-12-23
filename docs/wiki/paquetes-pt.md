@@ -13,7 +13,7 @@ flowchart TD
   B --> D[Destinatário NÃO cadastrado: nome, celular, torre e apto, foto]
   C --> E[Encomenda en_porteria com código de reclamação e código curto]
   D --> E
-  E --> F[Morador com conta recebe aviso]
+  E --> F[Aviso por e-mail ou WhatsApp se houver contato e canal ativo]
   F --> G[Guarda entrega: QR, código ou busca com documento]
   G --> H[Encomenda entregue]
   H --> I{Morador confirma ou disputa}
@@ -37,7 +37,7 @@ flowchart TD
 Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da encomenda** com o leitor USB ou a câmera, ou digitar o número da guia. A guia é opcional; se o código ultrapassar 40 caracteres, o cartão avisa e não grava a guia truncada. Depois de ler a guia aparecem **Registrar encomenda** e **Entregar encomenda**; **Continuar** fica oculto enquanto essas ações estão visíveis.
 
 1. **Registrar encomenda:** adiciona a foto (comprimida no navegador), atribui ao morador e envia o formulário. A busca de morador é por nome ou por **torre e apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sozinha ou apartamento sozinho não retornam resultados. Sem guia você também pode registrar a encomenda.
-2. **Destinatário não cadastrado:** marque «O destinatário NÃO está cadastrado» e complete nomes e sobrenomes, celular obrigatório (móvel com WhatsApp), torre e apartamento obrigatórios, e foto. Não se pede documento no registro porque quem traz a encomenda é a transportadora. A encomenda nasce com código de reclamação (QR ou código de barras conforme o formato do condomínio) e código curto.
+2. **Destinatário não cadastrado:** marque «O destinatário NÃO está cadastrado» e complete nomes e sobrenomes, celular obrigatório (móvel com WhatsApp), e-mail opcional (guardado cifrado e pode ser corrigido durante a hora de edição), torre e apartamento obrigatórios, e foto. Não se pede documento no registro porque quem traz a encomenda é a transportadora. Se você informar o e-mail, o destinatário recebe por SMTP o aviso com o QR assinado e, se o condomínio usa `barras`, também o Code128 do código curto, junto com seus dados e as instruções; o QR de um não cadastrado continua sendo uma alternativa e a entrega exige documento. A encomenda nasce com QR de retirada, Code128 quando o condomínio usa `barras`, e código curto.
 3. **Celular:** é obrigatório para registrar e editar uma encomenda enquanto ela ficar na portaria; deve ser um móvel com WhatsApp. As encomendas históricas sem celular continuam reclamáveis e podem ser completadas ao editá-las.
 
 ## Recebimento durante uma queda (CSV)
@@ -55,23 +55,28 @@ Regras da importação:
 - Enviar de novo o mesmo arquivo não duplica encomendas: a linha é reconhecida por `marca_unica` ou por um hash de seu conteúdo, e uma guia de uma encomenda que continua na portaria também é reconhecida como duplicada; uma guia de uma encomenda entregue, cancelada ou histórica pode ser reutilizada.
 - O CSV só importa recebimentos (`estado` vazio ou `en_porteria`). As linhas com `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal.
 - A data e hora de recebimento não pode ser futura; toleram-se 5 minutos de margem para relógios desajustados.
-- As encomendas importadas **não enviam avisos nem lembretes** automáticos ao morador.
+- As encomendas importadas **não enviam avisos nem lembretes** automáticos.
 - O arquivo admite até 1 MB e 1000 linhas; um arquivo maior ou vazio é rejeitado por completo. A importação fica no controle de edições com usuário, contagens e referência do arquivo.
 
 Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
 
 ## Avisos e lembretes
 
-- Quando uma encomenda fica `en_porteria` para um **morador com conta**, o aplicativo envia um aviso imediato e lembretes enquanto continuar pendente, com uma janela de três dias entre avisos reais.
-- Se o condomínio tem e-mail e WhatsApp ligados e o morador tem ambos os contatos, tentam-se os dois canais; o WhatsApp é o principal e uma falha não bloqueia o outro.
-- O aviso inclui total de encomendas, códigos curtos, guias e descrições; nunca a foto.
-- Não se avisa a terceiros sem conta nem por entrega, confirmação ou disputa.
+- Quando uma encomenda fica `en_porteria`, o aplicativo envia um aviso imediato; a um morador com conta também envia lembretes enquanto continuar pendente, com uma janela de três dias entre avisos reais.
+- Um **morador com conta** recebe o aviso se sua conta tiver e-mail ou celular móvel com WhatsApp e o canal estiver ativo; o aviso inclui as instruções e sempre seu QR assinado (e também o Code128 do código curto se o condomínio usa código de barras). O QR assinado do morador é enviado apenas aos contatos de sua conta, nunca a um endereço informado pelo guarda.
+- Um **destinatário não cadastrado** recebe o aviso no e-mail opcional informado no registro se o canal de e-mail estiver ativo e, se o Twilio WhatsApp estiver ativo, no celular da encomenda. As mensagens de encomenda de terceiros não usam o contato do guarda.
+- Se e-mail e WhatsApp estiverem ligados e houver ambos os contatos, tentam-se os dois canais; o WhatsApp é o principal e uma falha não bloqueia o outro. Sem o Twilio WhatsApp ativo não há envio automático por WhatsApp; o botão manual de WhatsApp continua disponível como alternativa.
+- Com o Twilio ativo aplica-se a mesma lógica de destinatário e conteúdo. Em produção, o modelo aprovado leva a URL pública assinada de reclamação na variável de resumo quando há URL pública configurada; no sandbox pode incluir a imagem.
+- O aviso inclui total de encomendas, códigos curtos, guias e descrições; nunca a foto. O guarda vê o estado ou motivo do aviso: **programado**, **desativado**, **não configurado** ou **sem contato**.
+- Se o canal estiver desligado por condomínio ou mestre, nada é enviado nem registrado. Se estiver ligado sem credenciais ou modelo, fica em modo **seco** em `notification_logs` sem abrir rede. Um erro de SMTP ou Twilio fica isolado e não reverte a encomenda.
+- Não se envia aviso por entrega, confirmação ou disputa.
 - As tentativas ficam em `notification_logs` com estado `enviado`, `error` ou `seco` e uma chave única por encomenda, canal e data local do condomínio (seu fuso horário efetivo) para evitar avisos repetidos no mesmo dia.
 
 ## Entrega
 
 Na portaria o morador mostra seu QR ou código de barras, ou o guarda busca a encomenda.
 
+- **URL pública de reclamação:** `/reclamo/<token>` (e sua imagem) mostra o código e as instruções sem iniciar sessão. É equivalente ao QR: só serve enquanto a encomenda estiver na portaria, não mostra nome, documento, e-mail, celular nem foto, e não é indexada nem armazenada em cache.
 - Em **Código de entrega**, o leitor USB lê códigos de barras e a câmera lê QR e códigos de barras. **Ver foto** mostra a foto da encomenda antes de entregar.
 - **Buscar encomenda:** por código curto (busca principal), nome do destinatário, torre e apartamento, número de guia, celular ou descrição. Cada resultado mostra código, nome, destino e demais dados.
 - **Marcar como entregue:** registra a entrega e o método. Se a encomenda não aparecer, já foi entregue ou o código não for válido, o visor fecha e o erro fica visível; apenas um 5xx mantém a câmera aberta para tentar de novo.

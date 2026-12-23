@@ -205,6 +205,13 @@ def test_normalizar_email_rechaza_formas_invalidas():
         "a@1.2",
         "a@-x.com",
         "a@x-.com",
+        "victim,attacker@example.com",
+        "victim@example.com,attacker",
+        "a@b_c.com",
+        "a@b!.com",
+        "a@bñ.com",
+        '<a@b.com>',
+        "a@b.com\x00",
     ):
         with pytest.raises(ContactoInvalido):
             normalizar_email(correo)
@@ -659,7 +666,7 @@ def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
+        lambda *args, **kwargs: {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
     )
     monkeypatch.setattr(recordatorios, "utcnow", Reloj(datetime(2026, 3, 1, 15, 0)))
 
@@ -679,7 +686,7 @@ def test_fallo_de_red_no_rompe_el_registro(
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {
+        lambda *args, **kwargs: {
             recordatorios.CANAL_EMAIL: AdaptadorFalso(falla=True),
             recordatorios.CANAL_WHATSAPP: AdaptadorFalso(falla=True),
         },
@@ -1097,7 +1104,7 @@ def test_adaptador_email_usa_starttls_y_login(monkeypatch):
         def login(self, usuario, password):
             eventos.append(("login", usuario, password))
 
-        def send_message(self, mensaje):
+        def send_message(self, mensaje, to_addrs=None):
             eventos.append(("enviar", mensaje["To"], mensaje["Subject"], mensaje.get_content().strip()))
 
     monkeypatch.setattr(recordatorios.smtplib, "SMTP", SMTPFalso)

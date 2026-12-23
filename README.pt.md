@@ -287,11 +287,12 @@ continuam consultáveis e uma visita legada ativa pode ser completada ao editá-
 manual com saída registrada ou cancelada fica congelada: nem a portaria nem a administração
 podem editar seus dados, para não alterar o histórico depois que a pessoa saiu.
 Em pacotes
-de não cadastrados o celular também é obrigatório para enviar o QR ao destinatário. Em
-perfis é opcional. Os pacotes históricos sem número continuam retiráveis e são completados
-ao editá-los. O celular aparece em tabelas, históricos e Excel, e fica como contato
-para lembretes. **Enviar por WhatsApp** está sempre disponível e usa o menu de
-compartilhamento do sistema: o número salvo não decide se aparece.
+de não cadastrados o celular também é obrigatório para enviar o QR ao destinatário; o
+e-mail é opcional e, quando indicado, o aviso sai por SMTP. Em perfis é opcional. Os
+pacotes históricos sem número continuam retiráveis e são completados ao editá-los. O
+celular aparece em tabelas, históricos e Excel, e fica como contato para lembretes.
+**Enviar por WhatsApp** está sempre disponível e usa o menu de compartilhamento do
+sistema: o número salvo não decide se aparece.
 
 ### Pacotes
 
@@ -345,7 +346,11 @@ está em [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` ou `T4.1005`. Torre sozinha ou apto
    sozinho não retorna resultados.
 2. O morador vê o aviso no app: foto, descrição, código curto e **QR ou código de
-   barras para retirá-lo**, conforme o formato configurado.
+   barras para retirá-lo**, conforme o formato configurado. Se sua conta tiver e-mail,
+   também recebe o aviso por SMTP, e se o WhatsApp estiver ativo e tiver celular, por
+   WhatsApp; a mensagem inclui sempre o QR assinado e, se o condomínio usa `barras`,
+   também o Code128 do código curto. Quando houver URL pública HTTPS configurada, o aviso
+   inclui o link assinado `/reclamo/<token>`.
 3. Na portaria o morador mostra o QR ou seu código de barras. O vigilante escolhe o
    destino **Código de entrega** e **vê a foto**, busca o pacote e pressiona **Marcar
    entregue**. O leitor USB lê o código de barras direto; a câmera lê QR e códigos
@@ -410,12 +415,16 @@ Quando um pacote chega por transportadora para uma pessoa sem conta —o mais pr
 morador novo—, o vigilante marca **"O destinatário NÃO está cadastrado"**:
 
 1. Digita o **nome do destinatário** (nomes e sobrenomes separados), seu **celular**
-   (obrigatório, celular com WhatsApp), a **torre e o apartamento** —obrigatórios, vêm na
-   etiqueta— e tira a **foto**. Não se pede cédula ao cadastrar: quem trouxe o pacote
-   é a transportadora.
-2. O pacote **nasce com QR de retirada e código curto**. Envia ao destinatário o QR e o
-   texto por WhatsApp; a imagem leva o código impresso. Também pode reenviá-lo com
-   **Ver QR** na lista de pendentes.
+   (obrigatório, celular com WhatsApp), um **e-mail opcional** —salvo cifrado como PII e
+   corrigível durante a edição de uma hora—, a **torre e o apartamento** —obrigatórios,
+   vêm na etiqueta— e tira a **foto**. Não se pede cédula ao cadastrar: quem trouxe o
+   pacote é a transportadora.
+2. O pacote **nasce com QR de retirada e código curto**. Se indicou e-mail, o VIE envia
+   por SMTP o aviso com o QR assinado e, se o condomínio usa `barras`, também o Code128
+   do código curto; inclui código curto, rastreio, descrição, destino e instruções; se o
+   pacote for retirado, exige-se documento de identidade. Com WhatsApp ativo e celular, também é
+   enviado por WhatsApp. Em qualquer caso pode reenviá-lo com **Ver QR** na lista de
+   pendentes; a imagem leva o código impresso.
 3. Na retirada, a pessoa apresenta **seu QR e seu documento de identidade**. O vigilante
    escaneia o QR ou o código do pacote, ou o busca em **Entregar pacote** por **código
    curto** (busca principal), nome do destinatário, torre e apartamento, número de
@@ -430,6 +439,12 @@ morador novo—, o vigilante marca **"O destinatário NÃO está cadastrado"**:
 5. Se nunca for atribuído, o pacote é entregue com o documento e fica no histórico.
 6. A foto é apagada 30 dias depois da entrega; o número do documento e a assinatura do
    código escaneado ficam no registro como evidência.
+
+O QR de um não cadastrado é uma alternativa e não isenta. O formulário do vigilante
+mostra o estado ou motivo do aviso (`programado`, `desactivado`, `sin_configurar`,
+`sin_contacto`) e não afirma “enviado” em segundo plano. O vigilante vê se uma conta de
+morador tem e-mail, sem o endereço, e o estado do aviso; não existe campo para redirecionar
+o QR assinado do morador para outro e-mail.
 
 O **celular do destinatário** é obrigatório para cadastrar e editar o pacote enquanto
 continuar na portaria; deve ser um celular com WhatsApp (a API rejeita fixos, números sem
@@ -525,12 +540,17 @@ O convite tenta primeiro **e-mail**; se faltar, estiver desligado ou falhar, ten
 manual uma vez com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**; se a API não
 estiver configurada ou falhar, a conta não é revertida e o link fica disponível.
 
-Um pacote `en_porteria` avisa ao morador com conta imediatamente e lembra enquanto
-continuar pendente, com janela de três dias entre avisos reais. Se os dois canais estiverem
-ligados e houver contatos, enviam-se WhatsApp e e-mail em cada aviso; o WhatsApp é o canal
-principal e uma falha não bloqueia o outro. Não se avisa a terceiros sem conta nem por entrega,
-confirmação ou disputa. A mensagem inclui total, código curto, rastreio e descrição; nunca
-a foto.
+Um pacote `en_porteria` avisa imediatamente e lembra enquanto continuar pendente, com
+janela de três dias entre avisos reais. Um **morador com conta** recebe e-mail se a conta
+tiver `email` e, quando o WhatsApp estiver ativo e a conta tiver celular, também WhatsApp;
+o aviso inclui **sempre o QR assinado** e, se o condomínio usa `barras`, também o Code128
+do código curto. Um **terceiro sem conta** recebe aviso se o vigilante indicou o e-mail
+opcional ou se tiver celular; a mensagem leva sempre o QR assinado e, se o condomínio usa
+`barras`, também o Code128 do código curto, junto com código curto, rastreio, descrição,
+destino e instruções; seu QR é uma alternativa que não isenta. Se os dois canais estiverem ligados e houver contatos, enviam-se WhatsApp e
+e-mail; o WhatsApp é o canal principal e uma falha não bloqueia o outro. Não se avisa por
+entrega, confirmação ou disputa. A mensagem nunca inclui a foto. O QR assinado do morador
+só vai para os contatos de sua conta: o vigilante não pode redirecioná-lo.
 
 **Configuração.** O superadministrador configura em `/plataforma → Integrações de
 mensagens` a URL pública HTTPS, SMTP e Twilio, salva as credenciais cifradas com
@@ -542,6 +562,11 @@ efetiva segue esta prioridade: a URL salva no painel, `RAILWAY_PUBLIC_DOMAIN` do
 Railway, convertido em `https://`, se estiver definido e for válido, e a origem HTTPS da
 requisição atual. Se não houver nenhuma URL pública HTTPS, não se enviam links automáticos
 e o link manual fica disponível; em HTTP local esse link manual usa a origem do navegador.
+Os avisos de pacote usam essa mesma URL para o link assinado `/reclamo/<token>`, a imagem
+do QR `/reclamo/<token>/codigo.png` e, se o condomínio usa `barras`, a do Code128
+`/reclamo/<token>/barras.png`: o token é o mesmo do QR, só vale enquanto o pacote estiver
+`en_porteria`, não mostra nome, documento, e-mail, celular nem foto, não é armazenado em
+cache nem indexado, e possuir o link equivale a possuir o QR.
 
 Cada mensagem de WhatsApp é cobrada na conta da Twilio e a Meta pode cobrar por
 conversa ou modelo. Em produção o app envia sempre modelos aprovados pela Meta
@@ -549,11 +574,14 @@ para convites e avisos de pacote; se faltar o modelo, não abre a conexão com a
 Twilio e usa o backup. O sandbox permite texto livre apenas a números vinculados ao sandbox.
 A Twilio exige ainda consentimento do destinatário.
 
-As tentativas de pacote ficam em `notification_logs` com status `enviado`, `error` ou
-`seco`, e uma chave única por pacote, canal e data local do condomínio evita avisos
-repetidos no mesmo dia. O e-mail é salvo em minúsculas; para WhatsApp aplica-se o
-perfil do país do condomínio: na Colômbia (`CO`) os 10 dígitos que começam com 3
-recebem 57; no México (`MX`) os 10 nacionais recebem 52; nos Estados Unidos (`US`) e no
+Um interruptor desligado no condomínio ou no mestre não envia nem registra; ligado sem
+credenciais ou modelo deixa a tentativa em `seco` sem abrir rede; um erro SMTP ou Twilio
+fica como `error` sanitizado e não reverte o pacote. As tentativas de pacote ficam em
+`notification_logs` com status `enviado`, `error` ou `seco`, e uma chave única por pacote,
+canal e data local do condomínio evita avisos repetidos no mesmo dia. O e-mail é salvo em
+minúsculas; para WhatsApp aplica-se o perfil do país do condomínio: na Colômbia (`CO`) os
+10 dígitos que começam com 3 recebem 57; no México (`MX`) os 10 nacionais recebem 52; nos
+Estados Unidos (`US`) e no
 Canadá (`CA`) os 10 nacionais recebem 1 e compartilham o indicativo `+1` sem se
 distinguirem pelos dígitos; no Brasil (`BR`) os 11 nacionais recebem 55. Os fixos ou
 números sem DDD são omitidos quando o perfil não os aceita como WhatsApp.

@@ -123,6 +123,16 @@ el contenido; no lo cifra: el uuid es legible por cualquiera que vea el código.
   sigue limitando el uso, pero la integridad de la firma deja de ser confiable.
 - Que la persona que presenta el QR sea el residente o el visitante esperado.
 
+**Avisos y URL pública.** El correo, WhatsApp y la URL pública de reclamo son portadores
+equivalentes al QR: poseer el enlace `/reclamo/<token>` equivale a poseer el QR. El QR
+firmado de un residente solo va a los contactos de su cuenta (`users.email` y
+`users.celular`); no existe un campo del guarda para redirigirlo. El enlace público usa el
+mismo token firmado, solo sirve mientras el paquete esté `en_porteria` (deja de servir al
+entregarse o cancelarse), no muestra nombre, documento, correo, celular ni foto, y se
+sirve sin caché y sin indexar. El correo opcional de un no registrado se guarda cifrado
+como PII. Estas exposiciones no cambian la regla de exoneración: la entrega solo queda como
+`qr` cuando se escanea el reclamo firmado de un residente registrado.
+
 No se agregaron tablas ni campos ni se cambió el formato del token. Los QR impresos
 antes de este cambio tienen la misma estructura (`uuid.timestamp.firma`) y siguen
 funcionando mientras el registro esté vigente. La visita vale hasta `expires_at`

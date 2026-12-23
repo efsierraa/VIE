@@ -104,6 +104,7 @@ existente não reversível, **Exceção** documentada abaixo.
 | `packages` | `description` | P | Texto cifrado | Cifrado + HMAC | Busca parcial em memória; igualdade por hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Texto cifrado | Cifrado + HMAC (`nombre_tercero`) | Busca parcial em memória |
 | `packages` | `tercero_celular` | P | Texto cifrado | Cifrado + HMAC | Busca parcial em memória; igualdade por hash |
+| `packages` | `tercero_email` | P | Texto cifrado | Cifrado + HMAC (`tercero_email_hash`) | Sem busca atual; HMAC disponível para igualdade |
 | `packages` | `cedula_tercero` | S | Texto cifrado | Cifrado + HMAC | Igualdade por hash; oculto ao morador |
 | `packages` | `recibido_por` | P | Texto cifrado | Cifrado | Busca em memória; sem índice |
 | `packages` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/ordem em memória |
@@ -199,7 +200,9 @@ de suporte de documento 12 meses, e `edit_logs`/contagens como evidência de aud
 enquanto o condomínio opera. Para um condomínio com assinatura vencida ou cancelada, os
 dados operacionais e a PII (incluindo `edit_logs`) são purgados automaticamente 6 meses
 calendário após o fim efetivo do acesso; contagens e uso/auditoria do assistente são
-conservados. A cifra não altera prazos nem exclusão; ao apagar uma linha apagam-se seus tokens e hashes.
+conservados. O e-mail opcional de um não registrado (`packages.tercero_email`) é apagado
+com o pacote aos 12 meses. A cifra não altera prazos nem exclusão; ao apagar uma linha
+apagam-se seus tokens e hashes.
 
 ## Encaixe com SOC 2 e Lei 1581
 

@@ -11,7 +11,7 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     page = client.get("/guarda/paquetes")
     bloque = page.text.split('id="pkg-bloque-tercero"')[1].split('<label>Descripci')[0]
     entradas = re.findall(r"<input[^>]*>", bloque)
-    assert len(entradas) == 5
+    assert len(entradas) == 6
     assert all("disabled" in entrada for entrada in entradas)
 
     celular = next(e for e in entradas if 'id="pkg-tercero-celular"' in e)
@@ -19,6 +19,23 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     assert 'autocomplete="tel"' in celular
     assert "Obligatorio para enviar el código" in bloque
     assert "móvil con WhatsApp" in bloque
+
+    correo = next(e for e in entradas if 'id="pkg-tercero-email"' in e)
+    assert 'type="email"' in correo
+    assert 'inputmode="email"' in correo
+    assert 'autocomplete="off"' in correo
+    assert 'maxlength="120"' in correo
+    assert "required" not in correo
+    assert "disabled" in correo
+    assert 'id="pkg-tercero-email-ayuda"' in bloque
+    assert "Correo del destinatario (opcional)" in bloque
+    assert "canal de correo está activo" in bloque
+
+    residente = page.text.split('id="pkg-bloque-residente"')[1].split('id="pkg-bloque-tercero"')[0]
+    assert 'type="email"' not in residente  # el guarda no indica correo del residente
+    assert 'id="pkg-residente-correo-ayuda"' in residente
+    assert 'id="pkg-residente-correo-estado"' in residente
+    assert "cuenta del residente" in residente
 
     # el navegador exige el campo; el JS avisa antes del POST y el backend
     # valida el formato (no se duplica aquí).
@@ -28,9 +45,14 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     assert 'window.t("js.paquetes.celular_obligatorio")' in js
     assert 'window.t("js.paquetes.campos_obligatorios_etiqueta"' in js
     assert 'window.t("js.paquetes.digita_nombres_destinatario")' in js
+    assert "const email = validarEmailOpcional(pkgTerceroEmail);" in js
+    assert "email," in js
+    assert '"paquetes.aviso_canal_correo"' in js
+    assert '"paquetes.aviso_sin_correo"' in js
     assert "El celular del destinatario es obligatorio" in catalogo
     assert "{campos} son obligatorios: vienen en la etiqueta del paquete" in catalogo
     assert "Digita nombres y apellidos" in catalogo
+    assert "Sin correo indicado: no se enviará aviso por correo." in catalogo
 
 
 def test_edicion_de_paquete_tambien_exige_celular(client):
@@ -40,6 +62,12 @@ def test_edicion_de_paquete_tambien_exige_celular(client):
     assert campo and "required" in campo.group(0)
     assert 'autocomplete="tel"' in campo.group(0)
     assert "Obligatorio para enviar el código" in page
+    campo_email = re.search(r'<input[^>]*id="edit-p-email"[^>]*>', page)
+    assert campo_email and 'type="email"' in campo_email.group(0)
+    assert "required" not in campo_email.group(0)
+    assert 'autocomplete="off"' in campo_email.group(0)
+    assert 'maxlength="120"' in campo_email.group(0)
+    assert 'id="edit-p-email-ayuda"' in page
 
     login(client, "admin1")
     page = client.get("/admin/historial").text
@@ -47,6 +75,12 @@ def test_edicion_de_paquete_tambien_exige_celular(client):
     assert campo and "required" in campo.group(0)
     assert 'autocomplete="tel"' in campo.group(0)
     assert "Obligatorio para enviar el código" in page
+    campo_email = re.search(r'<input[^>]*id="edit-p-email"[^>]*>', page)
+    assert campo_email and 'type="email"' in campo_email.group(0)
+    assert "required" not in campo_email.group(0)
+    assert 'autocomplete="off"' in campo_email.group(0)
+    assert 'maxlength="120"' in campo_email.group(0)
+    assert 'id="edit-p-email-ayuda"' in page
 
     assert 'window.t("js.paquetes.celular_obligatorio")' in open(
         "app/static/js/guarda_paquetes.js", encoding="utf-8"

@@ -47,6 +47,31 @@ In a delivery to an unregistered recipient, identity evidence is the received do
 - **Administration**: all (support when the resident loses WhatsApp).
 - Endpoint: `/api/packages/{uuid}/pass` (`paquete_pass` in `app/routers/api.py`).
 
+## Sending the QR and public URL
+
+The notice for an `en_porteria` package goes out by SMTP email and/or WhatsApp according to
+the contacts and the community switches. Sending it over those channels does not change
+the evidence: delivery is only recorded as `qr` when the signed claim of a registered
+resident is scanned.
+
+- **Registered resident.** The notice always includes the **signed QR**; if the community
+  uses `barras`, it also includes the Code128 of the short code. The signed QR only goes
+  to the contacts of their account, and the guard cannot issue it or redirect it to
+  another email; the guard sees whether the account has an email (without the address)
+  and the notice status.
+- **Public URL.** When a public HTTPS URL is configured (saved or
+  `RAILWAY_PUBLIC_DOMAIN`), the notice includes the signed link `/reclamo/<token>`, the QR
+  image `/reclamo/<token>/codigo.png` and, if the community uses `barras`, the Code128
+  image `/reclamo/<token>/barras.png`. They use the same token as the QR, only work while
+  the package is `en_porteria`, show no name, document, email, phone, or photo, and are
+  served without caching and without indexing. Possession of the link is equivalent to
+  possession of the QR.
+- **Unregistered recipient.** If the guard provided the optional email, the notice goes
+  out by SMTP; with WhatsApp on and a stored mobile number, also by WhatsApp. The notice
+  always includes the signed QR and, if the community uses `barras`, also the Code128 of
+  the short code; claiming it requires an identity document: that QR is an alternative
+  and does not exonerate.
+
 ## Where the method is shown
 
 - Chip next to the status in "Entregados hoy" (gate), admin history, and the resident's "Mis paquetes": **Entrega segura · QR** (green), **Alternativa · código**, and **Alternativa · búsqueda** (amber).

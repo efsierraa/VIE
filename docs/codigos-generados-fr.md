@@ -27,6 +27,8 @@ Le format choisi par l’administration s’applique aux codes générés n’im
 | Le garde enregistre un colis de non-enregistré | Garde | Format de l’immeuble | `POST /api/packages/manual` |
 | L’administration réémet une visite ou un colis depuis l’historique | Admin | Format de l’immeuble | `GET /api/visits/{uuid}/pass`, `GET /api/packages/{uuid}/pass` |
 
+**Exception dans les avis de colis.** Tout avis par courriel ou WhatsApp (à un résident enregistré ou à un non-enregistré) inclut toujours le **QR signé** de réclamation, même lorsque l’immeuble utilise `barras` ; si l’immeuble utilise `barras`, il ajoute aussi le Code128 du code court. Le QR d’un non-enregistré est une solution de rechange qui ne dégage pas. Les autres codes générés suivent le format effectif.
+
 Le QR pour activer la vérification en deux étapes (`/api/me/2fa/setup/start`) et les codes de pièces d’identité ne changent pas : ils ne dépendent pas de ce format.
 
 ## Contenu et unicité

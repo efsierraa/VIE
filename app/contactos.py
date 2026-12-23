@@ -34,9 +34,11 @@ def normalizar_email(valor: str | None) -> str | None:
     """Correo opcional; vacío → None. Inválido → ContactoInvalido. Se guarda en minúsculas.
 
     Validación mínima, sin expresión regular: un `@` exacto, local y dominio
-    no vacíos, sin espacios, dominio con al menos un punto, etiquetas sin
-    guion en los extremos y TLD no numérico. No valida todos los caracteres
-    del local ni todos los casos de RFC 5322. El costo es lineal.
+    no vacíos; sin espacios ni controles; el local no lleva separadores de
+    lista/cabecera (`,;<>()[]:"\\`), no empieza/termina con punto ni tiene
+    `..`; el dominio solo usa letras, dígitos, guion y punto, con al menos un
+    punto, etiquetas sin guion en los extremos y TLD no numérico. No valida
+    todos los casos de RFC 5322. El costo es lineal.
     """
     correo = (valor or "").strip().lower()
     if not correo:
@@ -50,7 +52,14 @@ def normalizar_email(valor: str | None) -> str | None:
         or not local
         or not dominio
         or "@" in local  # rpartition deja los @ anteriores en la parte local
-        or any(ch.isspace() for ch in correo)
+        or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in correo)
+        or any(ch in ',;<>()[]:"\\' for ch in local)
+        or local.startswith(".")
+        or local.endswith(".")
+        or ".." in local
+        or any(
+            not (ch.isascii() and (ch.isalnum() or ch in "-.")) for ch in dominio
+        )
         or len(etiquetas) < 2
         or any(not etiqueta for etiqueta in etiquetas)
         or any(etiqueta.startswith("-") or etiqueta.endswith("-") for etiqueta in etiquetas)

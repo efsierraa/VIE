@@ -106,6 +106,7 @@ reversible existente, **Excepción** documentada abajo.
 | `packages` | `description` | P | Texto cifrado | Cifrado + HMAC | Búsqueda parcial en memoria; igualdad por hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Texto cifrado | Cifrado + HMAC (`nombre_tercero`) | Búsqueda parcial en memoria |
 | `packages` | `tercero_celular` | P | Texto cifrado | Cifrado + HMAC | Búsqueda parcial en memoria; igualdad por hash |
+| `packages` | `tercero_email` | P | Texto cifrado | Cifrado + HMAC (`tercero_email_hash`) | Sin búsqueda actual; HMAC disponible para igualdad |
 | `packages` | `cedula_tercero` | S | Texto cifrado | Cifrado + HMAC | Igualdad por hash; oculto al residente |
 | `packages` | `recibido_por` | P | Texto cifrado | Cifrado | Búsqueda en memoria; sin índice |
 | `packages` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/orden en memoria |
@@ -204,6 +205,8 @@ de auditoría mientras el Conjunto opera. En un Conjunto con suscripción vencid
 cancelada, sus datos operativos y PII (incluidos los `edit_logs`) se purgan
 automáticamente a los 6 meses calendario del fin efectivo del acceso; los conteos y el
 uso/auditoría del asistente se conservan.
+El correo opcional de un no registrado (`packages.tercero_email`) se borra con el paquete a
+los 12 meses.
 El cifrado no cambia los plazos ni el borrado; al borrar una fila se borran sus tokens
 y hashes.
 

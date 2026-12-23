@@ -48,7 +48,8 @@ The first superadministrator is created from the console with `seed_platform.py`
 Each community administrator decides in `/admin` whether their community uses email and WhatsApp. The platform configures credentials and master switches:
 
 - **Invitations** try email first and, if it is missing or fails, WhatsApp. Both are never sent if the first one succeeded. Without a valid public HTTPS URL, automatic links are not sent and the manual link remains.
-- **Package notices** are sent only to residents with accounts when the package is `en_porteria`, with a three-day window between actual notices. WhatsApp is the primary channel; if both channels are on, both are tried.
+- **Package notices** are sent when the package is `en_porteria`, with reminders for residents and a three-day window between actual notices: to residents with accounts through their account contacts (email and, if Twilio WhatsApp is active and a mobile phone exists, WhatsApp) and to unregistered recipients through the optional email provided at registration and, if WhatsApp is active, the package's mobile phone. The notice includes the claim code and instructions; residents always receive their signed QR (and the Code128 of the short code if the community uses a barcode). WhatsApp is the primary channel; if both channels are on and a contact exists, both are tried.
+- If the channel is off for the community or master switch, the notice is neither sent nor logged; enabled without credentials or template it stays in **dry** mode in `notification_logs` without opening the network. An SMTP or Twilio error is isolated and does not revert the package.
 - In production, WhatsApp requires Meta-approved templates and an approved sender. The free sandbox only delivers to numbers joined to the sandbox.
 - Community switches start as follows: email on (if SMTP and the master switch are available) and WhatsApp off.
 

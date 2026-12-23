@@ -90,6 +90,8 @@ function llenarPaquete(btn) {
   document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
   document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
   document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
+  const editEmail = document.getElementById("edit-p-email");
+  if (editEmail) editEmail.value = btn.dataset.email || "";
   const card = document.getElementById("edit-paquete-card");
   card.classList.remove("hidden");
   card.scrollIntoView({behavior: "smooth"});
@@ -154,6 +156,8 @@ if (editPForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.historial.celular_obligatorio")); return; }
+    const email = validarEmailOpcional(document.getElementById("edit-p-email"));
+    if (email === null) return;
     const datos = conTorreConfigurada({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
@@ -161,6 +165,7 @@ if (editPForm) {
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
       celular,
+      email,
     }, "edit-p-torre");
     let r;
     try {

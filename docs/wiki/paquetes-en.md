@@ -13,7 +13,7 @@ flowchart TD
   B --> D[Recipient NOT registered: name, phone, tower and apt, photo]
   C --> E[Package en_porteria with claim code and short code]
   D --> E
-  E --> F[Resident with account receives notice]
+  E --> F[Notice by email or WhatsApp if there is a contact and an active channel]
   F --> G[Guard delivers: QR, code, or search with document]
   G --> H[Package delivered]
   H --> I{Resident confirms or disputes}
@@ -37,7 +37,7 @@ flowchart TD
 In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracking number** with the USB reader or camera, or type the tracking number. The tracking number is optional; if the code exceeds 40 characters, the card warns and does not write a truncated number. After reading the tracking number, **Register package** and **Deliver package** appear; **Continue** hides while those actions are visible.
 
 1. **Register package:** add the photo (compressed in the browser), assign the resident, and submit the form. Resident search is by name or by **tower and apartment together** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); tower alone or apartment alone returns no results. You can register the package without a tracking number as well.
-2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. The package is created with a claim code (QR or barcode according to the building format) and short code.
+2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), optional email (stored encrypted and can be corrected during the one-hour edit window), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. If you enter the email, the recipient receives the notice by SMTP with the signed QR and, if the community uses `barras`, also the Code128 of the short code, along with their details and instructions; an unregistered recipient's QR remains an alternative and delivery requires a document. The package is created with a claim QR, Code128 when the community uses `barras`, and a short code.
 3. **Mobile phone:** required to register and edit a package while it remains at the gate; it must be a WhatsApp-enabled mobile phone. Historical packages without a phone number remain claimable and can be completed when edited.
 
 ## Reception during an outage (CSV)
@@ -55,23 +55,28 @@ Import rules:
 - Uploading the same file again does not duplicate packages: the row is recognized by `marca_unica` or by a hash of its content, and a tracking number of a package still at the gate is also recognized as a duplicate; a tracking number from a delivered, cancelled, or historical package may be reused.
 - The CSV only imports receptions (`estado` empty or `en_porteria`). Rows with `entregado`, `devuelto`, or `cancelado` are rejected: delivery or cancellation is completed at the gate through the normal flow.
 - The reception date and time cannot be in the future; a 5-minute margin is allowed for clock differences.
-- Imported packages **do not send automatic notices or reminders** to the resident.
+- Imported packages **do not send automatic notices or reminders**.
 - The file allows up to 1 MB and 1000 rows; a larger or empty file is rejected as a whole. The import is recorded in the edit log with user, counts, and file reference.
 
 Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
 
 ## Notices and reminders
 
-- When a package becomes `en_porteria` for a **resident with an account**, the app sends an immediate notice and reminders while it remains pending, with a three-day window between actual notices.
-- If the community has email and WhatsApp on and the resident has both contacts, both channels are tried; WhatsApp is primary and a failure does not block the other.
-- The notice includes the total number of packages, short codes, tracking numbers, and descriptions; never the photo.
-- Third parties without accounts are not notified, nor is anyone notified on delivery, confirmation, or dispute.
+- When a package becomes `en_porteria`, the app sends an immediate notice; for a resident with an account it also sends reminders while it remains pending, with a three-day window between actual notices.
+- A **resident with an account** receives the notice if their account has email or a WhatsApp-enabled mobile phone and the channel is active; the notice includes instructions and always their signed QR (and also the Code128 of the short code if the community uses a barcode). The resident's signed QR is sent only to their account contacts, never to an address provided by the guard.
+- An **unregistered recipient** receives the notice at the optional email provided at registration if the email channel is active and, if Twilio WhatsApp is active, at the package's mobile phone. Third-party package messages do not use the guard's contact.
+- If email and WhatsApp are on and both contacts exist, both channels are tried; WhatsApp is primary and a failure does not block the other. Without Twilio WhatsApp active there is no automatic WhatsApp sending; the manual WhatsApp button remains available as a fallback.
+- With Twilio active the same recipient and content logic applies. In production, the approved template carries the signed public claim URL in the summary variable when a public URL is configured; in sandbox it may include the image.
+- The notice includes the total number of packages, short codes, tracking numbers, and descriptions; never the photo. The guard sees the notice status or reason: **scheduled**, **disabled**, **not configured**, or **no contact**.
+- If the channel is off for the community or master switch, nothing is sent or logged. If it is on but credentials or template are missing, it reaches **dry** mode in `notification_logs` without opening the network. An SMTP or Twilio error is isolated and does not revert the package.
+- No notice is sent on delivery, confirmation, or dispute.
 - Attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco` and a unique key per package, channel, and local date of the building (its effective time zone) to avoid repeated notices on the same day.
 
 ## Delivery
 
 At the gate, the resident shows their QR or barcode, or the guard searches for the package.
 
+- **Public claim URL:** `/reclamo/<token>` (and its image) shows the code and instructions without signing in. It is equivalent to the QR: it only works while the package is at the gate, does not show name, document, email, mobile phone, or photo, and is not indexed or cached.
 - In **Delivery code**, the USB reader reads barcodes and the camera reads QR codes and barcodes. **View photo** shows the package photo before delivery.
 - **Search package:** by short code (primary search), recipient name, tower and apartment, tracking number, mobile phone, or description. Each result shows code, name, destination, and other details.
 - **Mark delivered:** records the delivery and method. If the package does not appear, was already delivered, or the code is invalid, the scanner closes and the error stays visible; only a 5xx keeps the camera open to retry.

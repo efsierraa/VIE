@@ -8,6 +8,8 @@ const pkgPreviewBoton = document.getElementById("pkg-preview-boton");
 const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
+const pkgTerceroEmail = document.getElementById("pkg-tercero-email");
+const pkgResidenteCorreoEstado = document.getElementById("pkg-residente-correo-estado");
 const pkgGuia = document.getElementById("pkg-guia");
 const pkgCode = document.getElementById("pkg-code");
 const formGuia = document.getElementById("guia-form");
@@ -81,6 +83,7 @@ function textoReclamoDocumento() {
       : window.tSeguro(CLAVE_RECLAMO_DOCUMENTO));
 }
 let debounceId = null;
+let turnoBusquedaResidentes = 0;  // invalida respuestas viejas de /api/residentes
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
 
@@ -94,6 +97,77 @@ function aplicarBloqueTercero() {
 }
 pkgEsTercero.addEventListener("change", aplicarBloqueTercero);
 aplicarBloqueTercero();
+
+// La cuenta del residente solo se anuncia como "con correo" o "sin correo";
+// la dirección nunca viaja al DOM. `/api/residentes` entrega `tiene_email`.
+function actualizarCorreoResidente(tieneEmail) {
+  if (!pkgResidenteCorreoEstado) return;
+  if (tieneEmail === null) {
+    pkgResidenteCorreoEstado.hidden = true;
+    pkgResidenteCorreoEstado.textContent = "";
+    return;
+  }
+  pkgResidenteCorreoEstado.hidden = false;
+  pkgResidenteCorreoEstado.textContent = window.t(tieneEmail
+    ? "paquetes.residente_con_correo"
+    : "paquetes.residente_sin_correo");
+}
+
+// Estados de los avisos que devuelve el servidor por canal. "programado" no
+// se anuncia como enviado: el envío ocurre en el backend.
+function traducirAviso(clave, parametros) {
+  if (typeof window.t === "function") return window.t(clave, parametros);
+  if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+  return clave;
+}
+
+function textoAvisoCanal(canal, estado) {
+  const estadoSeguro = typeof estado === "string" ? estado : "";
+  const claveEstado = {
+    programado: "paquetes.aviso_estado_programado",
+    desactivado: "paquetes.aviso_estado_desactivado",
+    sin_configurar: "paquetes.aviso_estado_sin_configurar",
+    sin_contacto: "paquetes.aviso_estado_sin_contacto",
+  }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
+  const clavesCanal = {
+    email: "paquetes.aviso_canal_correo",
+    whatsapp: "paquetes.aviso_canal_whatsapp",
+  };
+  const claveCanal = clavesCanal[canal];
+  if (!claveCanal) return "";
+  return traducirAviso(claveCanal, {estado: traducirAviso(claveEstado)});
+}
+
+// `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
+// presentes. `correoIndicado` solo describe el campo opcional del tercero.
+function lineasAvisos(aviso, {correoIndicado} = {}) {
+  const datos = aviso && typeof aviso === "object" ? aviso : {};
+  const lineas = [];
+  if (correoIndicado === false) lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
+  if (!Object.keys(datos).length) return lineas;
+  const tieneEmail = "email" in datos;
+  if (correoIndicado === true && !tieneEmail) {
+    lineas.push(traducirAviso("js.paquetes.aviso_correo_sin_confirmar"));
+  } else if (tieneEmail) {
+    const linea = textoAvisoCanal("email", datos.email);
+    if (linea) lineas.push(linea);
+  }
+  if ("whatsapp" in datos) {
+    const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
+    if (linea) lineas.push(linea);
+  }
+  for (const canal of Object.keys(datos)) {
+    if (canal !== "email" && canal !== "whatsapp") {
+      console.warn("aviso de paquete con canal desconocido:", canal);
+    }
+  }
+  return lineas;
+}
+
+function parrafoAvisos(lineas) {
+  if (!lineas.length) return "";
+  return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
+}
 
 function comprimirFoto(file) {
   return new Promise((resolve, reject) => {
@@ -534,19 +608,40 @@ function limpiarGuia() {
 }
 
 pkgInput.addEventListener("input", () => {
-  pkgResidentId.value = "";
-  clearTimeout(debounceId);
-  debounceId = setTimeout(async () => {
-    const q = pkgInput.value.trim();
-    if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
-    const r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
-    if (!r.ok) return;
-    const j = await r.json();
-    pkgResultados.innerHTML = j.residentes.length
-      ? j.residentes.map(r => {
-        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
-        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
-      }).join("")
+    pkgResidentId.value = "";
+    turnoBusquedaResidentes += 1;
+    const turno = turnoBusquedaResidentes;
+    actualizarCorreoResidente(null);
+    clearTimeout(debounceId);
+    debounceId = setTimeout(async () => {
+      if (turno !== turnoBusquedaResidentes) return;
+      const q = pkgInput.value.trim();
+      if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
+      let r;
+      let j;
+      try {
+        r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
+        if (!r.ok) throw new Error("respuesta");
+        j = await r.json();
+      } catch (err) {
+        if (turno !== turnoBusquedaResidentes) return;
+        console.error("buscar residentes:", err);
+        pkgResultados.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_buscar_residente")) + '</p>';
+        return;
+      }
+      // `/api/residentes` solo envía `tiene_email` a guarda/admin; si falta,
+      // el botón deja el dato vacío para no afirmar «sin correo».
+      if (turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
+      pkgResultados.innerHTML = j.residentes.length
+        ? j.residentes.map(r => {
+          const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
+          const atributoEmail = r.tiene_email === true
+            ? ' data-tiene-email="1"'
+            : r.tiene_email === false
+              ? ' data-tiene-email="0"'
+              : "";
+          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '"' + atributoEmail + '>' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
+        }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
 });
@@ -554,9 +649,13 @@ pkgInput.addEventListener("input", () => {
 pkgResultados.addEventListener("click", e => {
   const btn = e.target.closest("[data-id]");
   if (!btn) return;
+  turnoBusquedaResidentes += 1;
+  clearTimeout(debounceId);
   pkgResidentId.value = btn.dataset.id;
   pkgInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
   pkgResultados.innerHTML = "";
+  const datoEmail = btn.dataset.tieneEmail;
+  actualizarCorreoResidente(datoEmail === "1" ? true : datoEmail === "0" ? false : null);
 });
 
 document.getElementById("pkg-form").addEventListener("submit", async e => {
@@ -567,6 +666,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const nombres = document.getElementById("pkg-tercero-nombres").value.trim();
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
+    const email = validarEmailOpcional(pkgTerceroEmail);
+    if (email === null) return;
     const torre = valorCampo("pkg-tercero-torre").trim().toUpperCase();
     const apto = valorCampo("pkg-tercero-apto").trim();
     if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
@@ -584,6 +685,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       apellidos,
       apartment: apto,
       celular,
+      email,
       description: document.getElementById("pkg-desc").value,
       numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
@@ -597,7 +699,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
         || (typeof window.t === "function"
           ? window.t("js.paquetes.registrado_tercero_cotejo")
           : window.tSeguro("js.paquetes.registrado_tercero_cotejo"));
-      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(textoCotejo) + ' ' + esc(window.t("js.paquetes.registrado_admin_alerta")) + '</p>';
+      const avisos = parrafoAvisos(lineasAvisos(j.aviso, {correoIndicado: Boolean(email)}));
+      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(textoCotejo) + ' ' + esc(window.t("js.paquetes.registrado_admin_alerta")) + '</p>' + avisos;
       const texto = window.t("js.historial.paquete_texto_titulo") +
         window.t("js.historial.paquete_texto_destinatario") + j.package.nombre_tercero + "\n" +
         (destino ? destino + "\n" : "") +
@@ -611,6 +714,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       alternarVistaPrevia(false);
       pkgResidentId.value = "";
       pkgInput.value = "";
+      turnoBusquedaResidentes += 1;
+      actualizarCorreoResidente(null);
       pkgEsTercero.checked = false;
       pkgEsTercero.dispatchEvent(new Event("change"));
       limpiarGuia();
@@ -633,12 +738,15 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   })});
   const j = await r.json();
   if (r.ok && j.ok) {
-    okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_codigo", {codigo: j.package.short_code})) + '</p>';
+    const avisos = parrafoAvisos(lineasAvisos(j.aviso));
+    okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_codigo", {codigo: j.package.short_code})) + '</p>' + avisos;
     e.target.reset();
     pkgFotoB64 = null;
     alternarVistaPrevia(false);
     pkgResidentId.value = "";
     pkgInput.value = "";
+    turnoBusquedaResidentes += 1;
+    actualizarCorreoResidente(null);
     limpiarGuia();
     guiarA(okBox, true);
   } else {
@@ -1058,6 +1166,8 @@ if (editPkgCard && editPkgForm) {
     document.getElementById("edit-p-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
+    const editEmail = document.getElementById("edit-p-email");
+    if (editEmail) editEmail.value = btn.dataset.email || "";
     document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
     asignarCampo("edit-p-torre", btn.dataset.torre || "");
     document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
@@ -1069,6 +1179,8 @@ if (editPkgCard && editPkgForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
+    const email = validarEmailOpcional(document.getElementById("edit-p-email"));
+    if (email === null) return;
     const cfg = configuracionConjunto();
     const torre = valorCampo("edit-p-torre").trim().toUpperCase();
     const apto = document.getElementById("edit-p-apto").value.trim();
@@ -1083,6 +1195,7 @@ if (editPkgCard && editPkgForm) {
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
       celular,
+      email,
       apartment: document.getElementById("edit-p-apto").value,
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
