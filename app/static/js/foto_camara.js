@@ -467,6 +467,7 @@
       estado.generacion += 1;
       detenerPistas();
       devolverFoco(disparador);
+      if (typeof window.alert === "function") window.alert(texto("js.foto_camara.error_abrir"));
       return;
     }
     const cancelar = botonDialogo(".foto-camara-cancelar");
@@ -477,7 +478,10 @@
         cancelar.focus();
       }
     }
-    iniciarCamara(generacion);
+    void iniciarCamara(generacion).catch((err) => {
+      console.error("iniciar cámara para foto:", err);
+      if (estado.abierto && generacion === estado.generacion) mostrarError("js.foto_camara.error_abrir");
+    });
   }
 
   async function abrirEnEscritorio(opciones, disparador) {
