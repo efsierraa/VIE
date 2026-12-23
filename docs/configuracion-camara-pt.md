@@ -167,6 +167,39 @@ O diálogo escuta `devicechange` enquanto está aberto e refaz a enumeração se
 dispositivos mudarem. A lista de opções é construída com `document.createElement` e
 `textContent`; nenhum HTML é inserido com nomes de dispositivos.
 
+## Foto pela câmera
+
+Os formulários de foto da encomenda (`/guarda/paquetes`), foto de suporte do documento
+(`/guarda` e `/admin/historial`) e foto de suporte (`/soporte`) usam o módulo compartilhado
+`app/static/js/foto_camara.js`, carregado em `base.html` antes dos scripts da página. Seu
+comportamento depende do ponteiro:
+
+- **Desktop (ponteiro fino)**: o botão para primeiro o escâner de câmera aberto (guia ou
+  entrega em encomendas; código do documento na identificação) e abre um `<dialog>` nativo
+  com `showModal()`, pré-visualização em `<video>` e som desativado. O diálogo tem título da
+  superfície, ajuda visível, estado (`role="status"`), erro (`role="alert"`) e as ações
+  **Capturar foto**, **Escolher arquivo** e **Cancelar**, além do ✕. O foco começa em
+  **Cancelar** enquanto a permissão é solicitada; com a câmera pronta passa para
+  **Capturar foto** se a pessoa não moveu o foco. **Capturar foto** desenha o quadro em um
+  `<canvas>` e entrega a cada fluxo um `File` JPEG (`.jpg`, sem EXIF) gerado com
+  `toBlob("image/jpeg", 0.9)`; não redimensiona nem comprime: isso continua em
+  `comprimirFoto` nas encomendas, `comprimirFotoDocumento` no documento e
+  `archivoPreparado` no suporte. Fechar com ✕, **Cancelar**, `Escape` ou clique no fundo para
+  todas as trilhas, limpa `video.srcObject` e devolve o foco ao disparador se ainda estiver
+  visível.
+- **Celular (`pointer: coarse`, `pointer: none` ou sem `matchMedia`)**: não abre diálogo nem
+  chama `getUserMedia`; a primeira operação do clique é o `click()` síncrono do
+  `<input type="file" capture="environment">` e depois se para o escâner aberto. A câmera
+  nativa e a compressão atual não mudam.
+
+Os erros de câmera aparecem em `role="alert"` com textos traduzíveis: permissão negada
+(`NotAllowedError`), sem câmera (`NotFoundError`, `OverconstrainedError`), câmera ocupada
+(`NotReadableError`, `AbortError`), ou sem API/contexto seguro (`SecurityError` ou ausência de
+`mediaDevices`). Uma permissão negada não tenta de novo automaticamente e **Escolher
+arquivo** continua disponível em um clique. Uma captura que falha ou é cancelada não apaga uma
+foto anterior do formulário. A evidência de QA está em
+[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md).
+
 ## Acessibilidade e CSP
 
 - O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby`,
@@ -192,6 +225,8 @@ dispositivos mudarem. A lista de opções é construída com `document.createEle
   helpers nos três visores.
 - `app/static/js/escaneo_barras.js`: leitor Code128 próprio, recorte do zoom e validação
   de texto livre.
+- `app/static/js/foto_camara.js`: diálogo de foto com pré-visualização no desktop e clique
+  síncrono no input `capture` no celular; usado por encomendas, documento e suporte.
 - `app/static/app.js`: abertura/fechamento acessível do menu flutuante.
 - `app/static/style.css`: estilos do menu, do diálogo e do retângulo de guia.
 

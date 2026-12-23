@@ -198,11 +198,8 @@ function alternarVistaPrevia(visible) {
   if (pkgPreviewBoton) pkgPreviewBoton.hidden = !visible;
 }
 
-async function cargarFoto(input, setter) {
-  const file = input.files[0];
+async function cargarFoto(file, setter) {
   if (!file) return;
-  setter(null);
-  alternarVistaPrevia(false);
   try {
     const b64 = await comprimirFoto(file);
     setter(b64);
@@ -213,16 +210,35 @@ async function cargarFoto(input, setter) {
 
 const pkgFotoInput = document.getElementById("pkg-foto");
 const pkgFotoCamara = document.getElementById("pkg-foto-camara");
+const btnFotoPaquete = document.getElementById("btn-foto-paquete");
+const btnGaleriaPaquete = document.getElementById("btn-galeria-paquete");
 function alCambiarFotoPaquete(e) {
   const input = e.target;
-  cargarFoto(input, b64 => { pkgFotoB64 = b64; })
+  cargarFoto(input.files && input.files[0], b64 => { pkgFotoB64 = b64; })
     .finally(() => { input.value = ""; });
 }
 if (pkgFotoInput) pkgFotoInput.addEventListener("change", alCambiarFotoPaquete);
-if (pkgFotoCamara) {
-  pkgFotoCamara.addEventListener("change", alCambiarFotoPaquete);
-  document.getElementById("btn-foto-paquete").addEventListener("click", () => pkgFotoCamara.click());
-  document.getElementById("btn-galeria-paquete").addEventListener("click", () => pkgFotoInput.click());
+if (pkgFotoCamara) pkgFotoCamara.addEventListener("change", alCambiarFotoPaquete);
+if (btnGaleriaPaquete && pkgFotoInput) {
+  btnGaleriaPaquete.addEventListener("click", () => pkgFotoInput.click());
+}
+if (btnFotoPaquete && pkgFotoCamara) {
+  if (window.FotoCamara) {
+    window.FotoCamara.activar({
+      boton: btnFotoPaquete,
+      inputCamara: pkgFotoCamara,
+      inputArchivo: pkgFotoInput || pkgFotoCamara,
+      alCapturar: file => cargarFoto(file, b64 => { pkgFotoB64 = b64; }),
+      titulo: () => window.tSeguro("js.foto_camara.titulo_paquete"),
+      ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
+      detenerEscaner: async () => {
+        detenerCamaraGuia();
+        await detenerCamaraPkg();
+      },
+    });
+  } else {
+    btnFotoPaquete.addEventListener("click", () => pkgFotoCamara.click());
+  }
 }
 
 // Visor de guía: usa el mismo motor de cámara, lector y semáforo que

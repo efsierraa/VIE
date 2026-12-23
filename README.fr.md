@@ -224,11 +224,14 @@ justificative et cachent le scan. Pour les cartes d’identité colombiennes, l�
   lue dans un navigateur Web : Web NFC ne gère que l’NDEF et l’accès ISO-DEP n’est pas
   disponible; l’interface le dit lorsque Passeport est choisi.
 - **Photo justificative :** si la pièce n’a pas de code lisible, la photo est obligatoire;
-  avec un code scanné, elle est facultative. Le serveur valide et réencode le JPEG sans
-  EXIF/GPS, la conserve chiffrée dans la table séparée `document_evidence_photos` pendant
-  12 mois et la montre seulement au garde et à l’administration; le résident ne la voit
-  pas. L’entrée manuelle d’un visiteur non enregistré et la réclamation d’un colis de
-  non-enregistré exigent un code ou une photo, pas seulement le numéro saisi.
+  avec un code scanné, elle est facultative. Sur bureau, elle est prise dans un dialogue
+  avec aperçu de la caméra (`Capturer la photo` remet un JPEG de l’image); sur mobile,
+  elle utilise la caméra native ou vous choisissez un fichier. Le serveur valide et
+  réencode le JPEG sans EXIF/GPS, la conserve chiffrée dans la table séparée
+  `document_evidence_photos` pendant 12 mois et la montre seulement au garde et à
+  l’administration; le résident ne la voit pas. L’entrée manuelle d’un visiteur non
+  enregistré et la réclamation d’un colis de non-enregistré exigent un code ou une photo,
+  pas seulement le numéro saisi.
 
 **Format des codes générés :** dans **Mon profil** (`/cuenta`), seule l’administration de
 l’immeuble choisit si les laissez-passer de visite et les codes de réclamation de colis
@@ -290,7 +293,9 @@ et ne livre le texte que lorsqu’il se répète dans deux images différentes.
    un lien **Changer**; sans numéro de suivi, elle rappelle qu’on peut enregistrer sans
    numéro ou le capturer ci-dessus avec **Capturer le numéro de suivi**. Si le code dépasse
    40 caractères, la carte avertit et n’enregistre pas de numéro tronqué. Pour enregistrer,
-   ajoutez la **photo** (compressée dans le navigateur), assignez le résident et soumettez
+   ajoutez la **photo** (sur bureau, **Prendre une photo** ouvre la caméra dans un dialogue
+   avec aperçu; sur mobile, elle utilise la caméra native; vous pouvez aussi choisir un
+   fichier; elle est compressée dans le navigateur), assignez le résident et soumettez
    le formulaire; le numéro de suivi reste dans le registre. Pour trouver le résident,
    cherchez par prénom ou nom de famille; pour la destination, **tour et appartement
    ensemble** : `T4 1005`, `4 1005`, `4-1005` ou `T4.1005`. La tour seule ou l’appartement

@@ -226,7 +226,9 @@ código**:
   de um navegador web: Web NFC só lida com NDEF e o acesso ISO-DEP não está disponível; a
   interface diz isso ao escolher Passaporte.
 - **Foto de suporte**: se o documento não tem código legível, a foto é obrigatória;
-  com código escaneado é opcional. O servidor valida e recodifica o JPEG sem
+  com código escaneado é opcional. No desktop é tirada em um diálogo com
+  pré-visualização da câmera (`Capturar foto` entrega um JPEG do quadro); no celular usa
+  a câmera nativa ou escolhe-se um arquivo. O servidor valida e recodifica o JPEG sem
   EXIF/GPS, guarda-o cifrado na tabela separada `document_evidence_photos` por 12
   meses e o mostra apenas ao vigilante e à administração; o morador não a vê. A entrada
   manual de um convidado não cadastrado e a retirada de um pacote de não cadastrado
@@ -340,7 +342,9 @@ está em [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    link **Alterar**; sem rastreio, lembra que você pode cadastrá-lo sem número ou capturá-lo
    acima com **Capturar rastreio**.
    Se o código passar de 40 caracteres, o cartão avisa e não escreve o rastreio cortado.
-   Para cadastrar, adicione a **foto** (comprimida no navegador), atribua ao morador e
+   Para cadastrar, adicione a **foto** (no desktop, **Tirar foto** abre a câmera em um
+   diálogo com pré-visualização; no celular usa a câmera nativa; também é possível
+   escolher um arquivo; é comprimida no navegador), atribua ao morador e
    envie o formulário; o rastreio fica no registro. Sem rastreio, o vigilante vai direto para
    **Cadastrar pacote**.
    Para encontrar o morador busque por nome ou sobrenome; se for por destino, **torre e

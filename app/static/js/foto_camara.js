@@ -1,0 +1,485 @@
+// Tomar foto desde el formulario: en escritorio abre un diálogo modal con
+// vista previa de cámara (getUserMedia) y entrega un File JPEG del cuadro
+// capturado al procesamiento de cada pantalla; en móvil conserva el input con
+// capture y dispara su click() de forma síncrona dentro del mismo gesto.
+(function () {
+  "use strict";
+
+  if (typeof window === "undefined") return;
+
+  function texto(clave) {
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave);
+    if (typeof window.t === "function") return window.t(clave);
+    return clave;
+  }
+
+  // Coarse, none o sin matchMedia usan la cámara nativa del input; solo un
+  // puntero fino abre el diálogo con getUserMedia.
+  function usarCamaraNativa() {
+    if (typeof window.matchMedia !== "function") return true;
+    try {
+      const coarse = window.matchMedia("(pointer: coarse)").matches;
+      const fine = window.matchMedia("(pointer: fine)").matches;
+      return coarse || !fine;
+    } catch (err) {
+      return true;
+    }
+  }
+
+  const estado = {
+    dialogo: null,
+    abierto: false,
+    disparador: null,
+    opciones: null,
+    stream: null,
+    generacion: 0,
+    aperturaEnCurso: false,
+  };
+
+  function crearNodo(etiqueta, atributos, contenido) {
+    const nodo = document.createElement(etiqueta);
+    if (atributos) {
+      for (const nombre of Object.keys(atributos)) {
+        const valor = atributos[nombre];
+        if (valor === null || valor === undefined || valor === false) continue;
+        if (nombre === "class") nodo.className = valor;
+        else if (nombre === "hidden") nodo.hidden = Boolean(valor);
+        else if (nombre === "disabled") nodo.disabled = Boolean(valor);
+        else nodo.setAttribute(nombre, String(valor));
+      }
+    }
+    if (contenido !== null && contenido !== undefined) nodo.textContent = contenido;
+    return nodo;
+  }
+
+  function detenerStream(stream) {
+    if (!stream || typeof stream.getTracks !== "function") return;
+    let pistas = [];
+    try {
+      pistas = stream.getTracks();
+    } catch (err) {
+      console.error("leer pistas de cámara para foto:", err);
+      return;
+    }
+    for (const pista of pistas) {
+      try {
+        pista.stop();
+      } catch (err) {
+        console.error("detener pista de cámara para foto:", err);
+      }
+    }
+  }
+
+  function detenerPistas() {
+    const stream = estado.stream;
+    estado.stream = null;
+    detenerStream(stream);
+    const video = estado.dialogo
+      ? estado.dialogo.querySelector(".foto-camara-video")
+      : null;
+    if (video) {
+      try {
+        video.pause();
+      } catch (err) {
+        // La vista previa pudo no haber empezado a reproducir.
+      }
+      video.srcObject = null;
+    }
+  }
+
+  function botonDialogo(selector) {
+    return estado.dialogo ? estado.dialogo.querySelector(selector) : null;
+  }
+
+  function ocultarEstado() {
+    const salida = botonDialogo(".foto-camara-estado");
+    if (!salida) return;
+    salida.hidden = true;
+    salida.textContent = "";
+  }
+
+  function mostrarEstado(clave) {
+    const salida = botonDialogo(".foto-camara-estado");
+    if (!salida) return;
+    salida.textContent = texto(clave);
+    salida.hidden = false;
+  }
+
+  function mostrarError(clave, {detener = true} = {}) {
+    if (detener) detenerPistas();
+    ocultarEstado();
+    const caja = botonDialogo(".foto-camara-error");
+    if (caja) {
+      caja.textContent = texto(clave);
+      caja.hidden = false;
+    }
+  }
+
+  function limpiarError() {
+    const caja = botonDialogo(".foto-camara-error");
+    if (!caja) return;
+    caja.hidden = true;
+    caja.textContent = "";
+  }
+
+  function mensajeErrorCamara(err) {
+    const nombre = err && err.name ? String(err.name) : "";
+    if (nombre === "NotAllowedError" || nombre === "PermissionDeniedError") {
+      return "js.foto_camara.permiso_denegado";
+    }
+    if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError" || nombre === "OverconstrainedError") {
+      return "js.foto_camara.sin_camara";
+    }
+    if (nombre === "NotReadableError" || nombre === "TrackStartError" || nombre === "AbortError") {
+      return "js.foto_camara.camara_ocupada";
+    }
+    if (nombre === "SecurityError") return "js.foto_camara.sin_api";
+    return "js.foto_camara.error_abrir";
+  }
+
+  function crearDialogo() {
+    const dialogo = crearNodo("dialog", {
+      class: "dialogo-camara dialogo-foto-camara",
+      "aria-labelledby": "foto-camara-titulo",
+      "aria-describedby": "foto-camara-ayuda",
+    });
+    const cabecera = crearNodo("div", {class: "dialogo-camara-cabecera"});
+    const titulo = crearNodo("h2", {id: "foto-camara-titulo"}, texto("js.foto_camara.titulo_generico"));
+    const cerrar = crearNodo("button", {
+      type: "button",
+      class: "cerrar-tarjeta foto-camara-cerrar",
+      "aria-label": texto("js.foto_camara.cerrar"),
+    }, "✕");
+    cabecera.append(titulo, cerrar);
+
+    const ayuda = crearNodo("p", {id: "foto-camara-ayuda", class: "hint"}, texto("js.foto_camara.ayuda"));
+
+    const marco = crearNodo("div", {class: "foto-camara-marco"});
+    const video = crearNodo("video", {
+      class: "foto-camara-video",
+      playsinline: "",
+      autoplay: "",
+      muted: "",
+      "aria-label": texto("js.foto_camara.video_etiqueta"),
+    });
+    video.muted = true;
+    video.playsInline = true;
+    const salida = crearNodo("p", {
+      class: "foto-camara-estado hint",
+      role: "status",
+      "aria-live": "polite",
+      hidden: true,
+    });
+    marco.append(video, salida);
+
+    const error = crearNodo("p", {
+      class: "foto-camara-error alert error",
+      role: "alert",
+      hidden: true,
+    });
+
+    const acciones = crearNodo("div", {class: "row foto-camara-acciones"});
+    const tomar = crearNodo("button", {
+      type: "button",
+      class: "foto-camara-tomar",
+      disabled: true,
+    }, texto("js.foto_camara.capturar"));
+    const archivo = crearNodo("button", {
+      type: "button",
+      class: "secundario foto-camara-archivo",
+    }, texto("js.foto_camara.elegir_archivo"));
+    const cancelar = crearNodo("button", {
+      type: "button",
+      class: "secundario foto-camara-cancelar",
+    }, texto("js.foto_camara.cancelar"));
+    acciones.append(tomar, archivo, cancelar);
+
+    dialogo.append(cabecera, ayuda, marco, error, acciones);
+
+    cerrar.addEventListener("click", () => cerrarDialogo());
+    cancelar.addEventListener("click", () => cerrarDialogo());
+    dialogo.addEventListener("cancel", (evento) => {
+      evento.preventDefault();
+      cerrarDialogo();
+    });
+    dialogo.addEventListener("close", () => {
+      if (estado.abierto) cerrarDialogo();
+    });
+    tomar.addEventListener("click", capturar);
+    archivo.addEventListener("click", elegirArchivo);
+    dialogo.addEventListener("click", (evento) => {
+      if (evento.target !== dialogo) return;
+      const rect = dialogo.getBoundingClientRect();
+      const fuera = evento.clientX < rect.left || evento.clientX > rect.right
+        || evento.clientY < rect.top || evento.clientY > rect.bottom;
+      if (fuera) cerrarDialogo();
+    });
+
+    document.body.append(dialogo);
+    estado.dialogo = dialogo;
+    return dialogo;
+  }
+
+  function obtenerDialogo() {
+    if (!estado.dialogo || !estado.dialogo.isConnected) {
+      estado.dialogo = null;
+      return crearDialogo();
+    }
+    return estado.dialogo;
+  }
+
+  function devolverFoco(disparador) {
+    if (!disparador || typeof disparador.focus !== "function") return;
+    if (disparador.isConnected === false) return;
+    if (typeof disparador.getClientRects === "function" && disparador.getClientRects().length === 0) {
+      return;
+    }
+    try {
+      disparador.focus({preventScroll: true});
+    } catch (err) {
+      disparador.focus();
+    }
+  }
+
+  function cerrarDialogo({devolverAlDisparador = true} = {}) {
+    const disparador = estado.disparador;
+    estado.generacion += 1;
+    estado.abierto = false;
+    estado.disparador = null;
+    estado.opciones = null;
+    detenerPistas();
+    const dialogo = estado.dialogo;
+    if (dialogo) {
+      if (typeof dialogo.close === "function" && dialogo.open) {
+        dialogo.close();
+      } else if (typeof dialogo.removeAttribute === "function") {
+        dialogo.removeAttribute("open");
+      }
+    }
+    if (devolverAlDisparador) devolverFoco(disparador);
+  }
+
+  function elegirArchivo() {
+    if (!estado.abierto || !estado.opciones) return;
+    const entrada = estado.opciones.inputArchivo || estado.opciones.inputCamara;
+    if (entrada && typeof entrada.click === "function") entrada.click();
+  }
+
+  function capturar() {
+    if (!estado.abierto || !estado.opciones) return;
+    const video = botonDialogo(".foto-camara-video");
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      mostrarError("js.foto_camara.error_captura", {detener: false});
+      return;
+    }
+    const lienzo = document.createElement("canvas");
+    lienzo.width = video.videoWidth;
+    lienzo.height = video.videoHeight;
+    const contexto = lienzo.getContext("2d");
+    if (!contexto) {
+      mostrarError("js.foto_camara.error_captura", {detener: false});
+      return;
+    }
+    contexto.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+    const nombre = "foto-" + Date.now() + ".jpg";
+    const alCodificar = (blob) => {
+      if (!estado.abierto) return;
+      if (!blob) {
+        mostrarError("js.foto_camara.error_captura", {detener: false});
+        return;
+      }
+      const archivo = new File([blob], nombre, {type: "image/jpeg", lastModified: Date.now()});
+      const opciones = estado.opciones;
+      cerrarDialogo();
+      if (opciones && typeof opciones.alCapturar === "function") {
+        try {
+          const resultado = opciones.alCapturar(archivo);
+          if (resultado && typeof resultado.catch === "function") {
+            resultado.catch((err) => console.error("procesar foto capturada:", err));
+          }
+        } catch (err) {
+          console.error("procesar foto capturada:", err);
+        }
+      }
+    };
+    try {
+      lienzo.toBlob(alCodificar, "image/jpeg", 0.9);
+    } catch (err) {
+      mostrarError("js.foto_camara.error_captura", {detener: false});
+    }
+  }
+
+  async function iniciarCamara(generacion) {
+    const media = navigator && navigator.mediaDevices;
+    if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
+      mostrarError("js.foto_camara.sin_api");
+      return;
+    }
+    let stream;
+    try {
+      stream = await media.getUserMedia({video: true, audio: false});
+    } catch (err) {
+      if (generacion !== estado.generacion || !estado.abierto) return;
+      mostrarError(mensajeErrorCamara(err));
+      return;
+    }
+    if (generacion !== estado.generacion || !estado.abierto) {
+      detenerStream(stream);
+      return;
+    }
+    estado.stream = stream;
+    const video = botonDialogo(".foto-camara-video");
+    if (!video) {
+      mostrarError("js.foto_camara.error_abrir");
+      return;
+    }
+    video.srcObject = stream;
+    try {
+      await video.play();
+    } catch (err) {
+      console.debug("vista previa de cámara:", err);
+    }
+    if (generacion !== estado.generacion || !estado.abierto || estado.stream !== stream) return;
+    const pista = typeof stream.getVideoTracks === "function" ? stream.getVideoTracks()[0] : null;
+    if (!pista || pista.readyState === "ended") {
+      mostrarError("js.foto_camara.sin_camara");
+      return;
+    }
+    pista.addEventListener("ended", () => {
+      if (generacion !== estado.generacion || !estado.abierto) return;
+      mostrarError("js.foto_camara.camara_detenida");
+    });
+    mostrarEstado("js.foto_camara.estado_lista");
+    const tomar = botonDialogo(".foto-camara-tomar");
+    if (tomar) tomar.disabled = false;
+    const cancelar = botonDialogo(".foto-camara-cancelar");
+    if (tomar && cancelar && document.activeElement === cancelar) {
+      try {
+        tomar.focus({preventScroll: true});
+      } catch (err) {
+        tomar.focus();
+      }
+    }
+  }
+
+  function textoDe(opcion, respaldo) {
+    const valor = typeof opcion === "function" ? opcion() : opcion;
+    const limpio = valor === null || valor === undefined ? "" : String(valor).trim();
+    return limpio || respaldo;
+  }
+
+  function abrirDialogo(opciones, disparador) {
+    const dialogo = obtenerDialogo();
+    if (!dialogo) return;
+    const generacion = ++estado.generacion;
+    estado.abierto = true;
+    estado.disparador = disparador;
+    estado.opciones = opciones;
+    const titulo = dialogo.querySelector("#foto-camara-titulo");
+    if (titulo) {
+      titulo.textContent = textoDe(opciones.titulo, texto("js.foto_camara.titulo_generico"));
+    }
+    const ayuda = dialogo.querySelector("#foto-camara-ayuda");
+    if (ayuda) {
+      ayuda.textContent = textoDe(opciones.ayuda, texto("js.foto_camara.ayuda"));
+    }
+    limpiarError();
+    const video = botonDialogo(".foto-camara-video");
+    if (video) video.srcObject = null;
+    const tomar = botonDialogo(".foto-camara-tomar");
+    if (tomar) tomar.disabled = true;
+    mostrarEstado("js.foto_camara.estado_permiso");
+    if (typeof dialogo.showModal === "function") dialogo.showModal();
+    else dialogo.setAttribute("open", "");
+    const cancelar = botonDialogo(".foto-camara-cancelar");
+    if (cancelar && typeof cancelar.focus === "function") {
+      try {
+        cancelar.focus({preventScroll: true});
+      } catch (err) {
+        cancelar.focus();
+      }
+    }
+    iniciarCamara(generacion);
+  }
+
+  async function abrirEnEscritorio(opciones, disparador) {
+    if (estado.abierto || estado.aperturaEnCurso) return;
+    estado.aperturaEnCurso = true;
+    try {
+      if (typeof opciones.detenerEscaner === "function") {
+        try {
+          await opciones.detenerEscaner();
+        } catch (err) {
+          console.error("cerrar escáner antes de la foto:", err);
+        }
+      }
+      abrirDialogo(opciones, disparador);
+    } finally {
+      estado.aperturaEnCurso = false;
+    }
+  }
+
+  function activar(opciones) {
+    const boton = opciones && opciones.boton;
+    const inputCamara = opciones && opciones.inputCamara;
+    if (!boton || !inputCamara) return null;
+    const inputArchivo = opciones.inputArchivo || inputCamara;
+    const alCapturar = opciones.alCapturar;
+    const detenerEscaner = opciones.detenerEscaner;
+    const titulo = opciones.titulo;
+    const ayuda = opciones.ayuda;
+
+    boton.addEventListener("click", () => {
+      if (usarCamaraNativa()) {
+        // En móvil la cámara nativa se abre primero y de forma síncrona; el
+        // cierre del escáner ocurre después, dentro del mismo gesto.
+        inputCamara.click();
+        if (typeof detenerEscaner === "function") {
+          try {
+            const resultado = detenerEscaner();
+            if (resultado && typeof resultado.catch === "function") {
+              resultado.catch((err) => console.error("cerrar escáner tras foto:", err));
+            }
+          } catch (err) {
+            console.error("cerrar escáner tras foto:", err);
+          }
+        }
+        return;
+      }
+      void abrirEnEscritorio(
+        {inputCamara, inputArchivo, alCapturar, detenerEscaner, titulo, ayuda},
+        boton,
+      );
+    });
+
+    const alElegirArchivo = () => {
+      if (estado.abierto && estado.disparador === boton) cerrarDialogo();
+    };
+    inputArchivo.addEventListener("change", alElegirArchivo);
+    if (inputCamara !== inputArchivo) inputCamara.addEventListener("change", alElegirArchivo);
+
+    return {
+      cerrar() {
+        if (estado.abierto && estado.disparador === boton) cerrarDialogo();
+      },
+    };
+  }
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("pagehide", () => {
+      if (estado.abierto) {
+        cerrarDialogo({devolverAlDisparador: false});
+      } else {
+        detenerPistas();
+      }
+    });
+  }
+
+  window.FotoCamara = {
+    usarCamaraNativa,
+    activar,
+    cerrar() {
+      if (estado.abierto) cerrarDialogo();
+    },
+  };
+})();

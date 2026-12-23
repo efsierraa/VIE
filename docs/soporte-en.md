@@ -13,6 +13,8 @@ The issue is created in the configured repository with the context needed to rep
 3. If there is a token, `app/github_issues.py` reuses or creates the `feedback-media` release, uploads attachments as assets, and creates the issue.
 4. If the report was saved, the response arrives with `200`: `estado` is `enviado`, `pendiente`, or `error`, and `issue_url` stays empty until the issue exists. An invalid submission responds `4xx` and saves nothing.
 
+In the attachments field, **Take photo** opens the camera with preview on desktop (**Capture photo** delivers a JPEG of the frame) or uses the native camera on mobile; **Choose file** is also available. The current compression does not change: an image over 5 MB is resized before sending.
+
 A failure creating the issue leaves the report in `error`. A release or asset failure does **not** leave it in `error`: the issue is created anyway and the body includes a note with attachments that could not be published.
 
 ## Enable publication

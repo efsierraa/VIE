@@ -7,7 +7,7 @@ Any authenticated account can send a report from `/soporte` to report an error, 
 ## Sending a report
 
 1. Open `/soporte` and choose the type: **error**, **suggestion**, or **other**.
-2. Write a title and description; attach up to 4 images or videos if needed.
+2. Write a title and description; attach up to 4 images or videos if needed. **Take photo** opens the camera with preview on desktop and uses the native camera on mobile; you can also choose a file.
 3. Check the consent box. Without it, the app rejects the submission.
 4. Submit the form.
 

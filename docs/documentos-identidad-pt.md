@@ -143,8 +143,10 @@ Quando o documento não tem um código legível (passaporte, cédula danificada 
 sem código) ou quando o operador quer um respaldo adicional, o campo **Identificação**
 permite **Tirar foto do documento**:
 
-- A foto é escolhida com a câmera do celular (`capture="environment"`) ou um arquivo
-  JPEG/PNG/WEBP, é comprimida no navegador e o servidor a valida novamente com Pillow:
+- A foto é tirada com a câmera do desktop em um diálogo com pré-visualização
+  (**Capturar foto** entrega um JPEG do quadro) ou com a câmera nativa do celular
+  (`capture="environment"`); também é possível escolher um arquivo JPEG/PNG/WEBP.
+  É comprimida no navegador e o servidor a valida novamente com Pillow:
   limite de tamanho e pixels, recodificação para JPEG e remoção de EXIF/GPS. Não se
   guarda formato HEIC nem o original.
 - **Obrigatória** quando não há código legível; **opcional** quando já foi escaneado um

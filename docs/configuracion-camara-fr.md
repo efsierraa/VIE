@@ -85,6 +85,39 @@ Avant que la permission soit accordée, `enumerateDevices()` peut renvoyer des a
 
 Le dialogue écoute `devicechange` tant qu’il est ouvert et énumère de nouveau si les appareils changent. La liste d’options est construite avec `document.createElement` et `textContent`; le HTML n’est pas inséré avec les noms d’appareils.
 
+## Photo depuis la caméra
+
+Les formulaires de photo du colis (`/guarda/paquetes`), de photo justificative de la pièce
+(`/guarda` et `/admin/historial`) et de photo pour l’assistance (`/soporte`) utilisent le
+module partagé `app/static/js/foto_camara.js`, chargé dans `base.html` avant les scripts de
+page. Son comportement dépend du pointeur :
+
+- **Bureau (pointeur fin)** : le bouton arrête d’abord le scanner de caméra ouvert (guide
+  ou livraison dans les colis; code de la pièce dans l’identification) et ouvre un
+  `<dialog>` natif avec `showModal()`, un aperçu `<video>` et le son désactivé. Le dialogue a
+  un titre propre à la surface, une aide visible, un état (`role="status"`), une erreur
+  (`role="alert"`) et les actions **Capturer la photo**, **Choisir un fichier** et
+  **Annuler**, plus ✕. Le focus commence sur **Annuler** pendant la demande de permission;
+  quand la caméra est prête, il passe à **Capturer la photo** si la personne n’a pas déplacé
+  le focus. **Capturer la photo** dessine l’image dans un `<canvas>` et remet à chaque flux
+  un `File` JPEG (`.jpg`, sans EXIF) généré avec `toBlob("image/jpeg", 0.9)`; elle ne
+  redimensionne ni ne compresse : `comprimirFoto` dans les colis, `comprimirFotoDocumento`
+  dans la pièce et `archivoPreparado` dans l’assistance le font toujours. Fermer avec ✕,
+  **Annuler**, `Escape` ou un clic sur le fond arrête toutes les pistes, vide
+  `video.srcObject` et renvoie le focus au déclencheur s’il est encore visible.
+- **Mobile (`pointer: coarse`, `pointer: none` ou sans `matchMedia`)** : n’ouvre pas de
+  dialogue et n’appelle pas `getUserMedia`; la première opération du clic est le `click()`
+  synchrone de `<input type="file" capture="environment">`, puis le scanner ouvert est
+  arrêté. La caméra native et la compression actuelle ne changent pas.
+
+Les erreurs de caméra s’affichent dans `role="alert"` avec des textes traduisibles :
+permission refusée (`NotAllowedError`), aucune caméra (`NotFoundError`,
+`OverconstrainedError`), caméra occupée (`NotReadableError`, `AbortError`), ou pas d’API /
+contexte non sécurisé (`SecurityError` ou absence de `mediaDevices`). Une permission refusée
+ne réessaie pas automatiquement et **Choisir un fichier** reste disponible en un clic. Une
+capture ratée ou annulée n’efface pas une photo précédente du formulaire. Les preuves de QA
+sont dans [`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md).
+
 ## Accessibilité et CSP
 
 - Le dialogue est un `<dialog>` natif ouvert avec `showModal()`, avec `aria-labelledby`, `aria-describedby` et le focus renvoyé au bouton hamburger à la fermeture.
@@ -101,6 +134,7 @@ Le dialogue écoute `devicechange` tant qu’il est ouvert et énumère de nouve
 - `app/static/js/porteria.js` : dialogue, énumération, persistance, indicateur partagé et helpers de démarrage de caméra.
 - `app/static/js/guarda_ingresos.js` et `app/static/js/guarda_paquetes.js` : usage des helpers dans les trois scanners.
 - `app/static/js/escaneo_barras.js` : lecteur Code128 personnalisé, recadrage de zoom et validation de texte libre.
+- `app/static/js/foto_camara.js` : dialogue de photo avec aperçu sur bureau et clic synchrone sur l’input `capture` sur mobile; utilisé par les colis, la pièce et l’assistance.
 - `app/static/app.js` : ouverture/fermeture accessible du menu flottant.
 - `app/static/style.css` : styles du menu, du dialogue et de la boîte d’aide.
 

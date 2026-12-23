@@ -228,11 +228,13 @@ código**:
   un navegador web: Web NFC solo maneja NDEF y el acceso ISO-DEP no está disponible; la
   interfaz lo dice al elegir Pasaporte.
 - **Foto de soporte**: si el documento no tiene código legible, la foto es obligatoria;
-  con código escaneado es opcional. El servidor valida y re-codifica el JPEG sin
-  EXIF/GPS, la guarda cifrada en la tabla aparte `document_evidence_photos` durante 12
-  meses y la muestra solo a guarda y administración; el residente no la ve. La entrada
-  manual de un invitado no registrado y el reclamo de un paquete de no registrado
-  exigen código o foto, no solo el número digitado.
+  con código escaneado es opcional. En escritorio se toma en un diálogo con vista previa
+  de cámara (`Capturar foto` entrega un JPEG del cuadro); en móvil se usa la cámara
+  nativa o se elige un archivo. El servidor valida y re-codifica el JPEG sin EXIF/GPS, la
+  guarda cifrada en la tabla aparte `document_evidence_photos` durante 12 meses y la
+  muestra solo a guarda y administración; el residente no la ve. La entrada manual de un
+  invitado no registrado y el reclamo de un paquete de no registrado exigen código o
+  foto, no solo el número digitado.
 
 La opción **Digitar número** sigue disponible como alternativa, pero sin código exige
 la foto de soporte y no se puede cerrar un registro manual solo con el número en
@@ -342,7 +344,9 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    enlace **Cambiar**; sin guía, recuerda que puedes registrarlo sin número o capturarla
    arriba con **Capturar guía**.
    Si el código supera los 40 caracteres, la tarjeta avisa y no escribe la guía recortada.
-   Para registrar, añade la **foto** (comprimida en el navegador), asigna al residente y
+   Para registrar, añade la **foto** (en escritorio, **Tomar foto** abre la cámara en un
+   diálogo con vista previa; en móvil usa la cámara nativa; también puedes elegir un
+   archivo; se comprime en el navegador), asigna al residente y
    envía el formulario; la guía queda en el registro. Sin guía, el guarda va directo a
    **Registrar paquete**.
    Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y

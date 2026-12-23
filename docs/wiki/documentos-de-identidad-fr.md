@@ -75,7 +75,7 @@ flowchart TD
 
 ## Photo justificative
 
-- Choisie avec la caméra du téléphone ou un fichier JPEG, PNG ou WebP; elle est compressée dans le navigateur, le serveur la valide avec Pillow, la réencode en JPEG et retire les EXIF/GPS.
+- Choisie avec la caméra de bureau dans un dialogue avec aperçu (`Capturer la photo` remet un JPEG de l’image), avec la caméra native du téléphone en mobile (`capture="environment"`) ou avec un fichier JPEG, PNG ou WebP; elle est compressée dans le navigateur, le serveur la valide avec Pillow, la réencode en JPEG et retire les EXIF/GPS.
 - Elle est **obligatoire** quand la pièce n’a pas de code lisible; elle est facultative quand un PDF417, un QR ou une MRZ a déjà été scanné.
 - Elle est conservée chiffrée dans la table séparée `document_evidence_photos` pendant 12 mois et n’est visible que pour le garde et l’administration; le résident ne peut pas la voir.
 

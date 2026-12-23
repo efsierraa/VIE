@@ -19,6 +19,7 @@
   const campoConsentimiento = form.querySelector("input[name=consentimiento]");
   const entradaArchivos = document.getElementById("soporte-archivos");
   const entradaFoto = document.getElementById("soporte-foto");
+  const botonFoto = document.getElementById("soporte-tomar-foto");
   const lista = document.getElementById("soporte-adjuntos");
   const cajaError = document.getElementById("soporte-error");
   const cajaEnviado = document.getElementById("soporte-enviado");
@@ -212,6 +213,16 @@
 
   if (entradaArchivos) entradaArchivos.addEventListener("change", alElegirArchivos);
   if (entradaFoto) entradaFoto.addEventListener("change", alElegirArchivos);
+  if (botonFoto && entradaFoto && window.FotoCamara) {
+    window.FotoCamara.activar({
+      boton: botonFoto,
+      inputCamara: entradaFoto,
+      inputArchivo: entradaFoto,
+      alCapturar: (archivo) => agregarArchivos([archivo]),
+      titulo: () => window.tSeguro("js.foto_camara.titulo_soporte"),
+      ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
+    });
+  }
 
   // Una imagen de más de 5 MB se reduce en el navegador; si algo falla se
   // envía la original para no perder la evidencia.
