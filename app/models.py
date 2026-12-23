@@ -359,6 +359,9 @@ class Package(Base):
     # tercero en portería; nullable para los paquetes históricos sin número.
     tercero_celular = Column(pii.PiiTerceroCelular)
     tercero_celular_hash = Column(String(64), index=True)
+    # correo opcional para enviar el código de reclamo al destinatario sin cuenta
+    tercero_email = Column(pii.PiiTerceroEmail)
+    tercero_email_hash = Column(String(64), index=True)
     cedula_tercero = Column(pii.PiiCedulaTercero)  # cédula de quien reclamó, al entregar
     cedula_tercero_hash = Column(String(64), index=True)
     # Tipo, método y firma del documento de quien reclamó (misma semántica que Visit).

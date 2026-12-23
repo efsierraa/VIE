@@ -1281,6 +1281,7 @@ _PII_TABLAS = {
             "tercero_nombres",
             "tercero_apellidos",
             "tercero_celular",
+            "tercero_email",
             "cedula_tercero",
             "recibido_por",
         ),
@@ -1289,6 +1290,7 @@ _PII_TABLAS = {
             ("description_hash", "description", "description"),
             ("nombre_tercero_hash", "nombre_tercero", "nombre"),
             ("tercero_celular_hash", "tercero_celular", "celular"),
+            ("tercero_email_hash", "tercero_email", "email"),
             ("cedula_tercero_hash", "cedula_tercero", "documento"),
         ),
     },
@@ -2012,6 +2014,9 @@ def _ensure_schema():
     if "tercero_celular" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN tercero_celular VARCHAR(20)")
+    if "tercero_email" not in pkg_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN tercero_email VARCHAR(120)")
     if "metodo_entrega" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN metodo_entrega VARCHAR(20)")
