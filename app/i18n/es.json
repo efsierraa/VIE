@@ -1848,6 +1848,7 @@
   "js.foto_camara.ayuda": "Encuadra lo que quieres fotografiar y pulsa Capturar foto. También puedes elegir un archivo.",
   "js.foto_camara.estado_permiso": "Solicitando permiso…",
   "js.foto_camara.estado_lista": "Cámara lista",
+  "js.foto_camara.camara_automatica_aviso": "La cámara guardada no está disponible. Se usó la cámara automática.",
   "js.foto_camara.capturar": "Capturar foto",
   "js.foto_camara.elegir_archivo": "Elegir archivo",
   "js.foto_camara.cancelar": "Cancelar",

@@ -409,8 +409,8 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
     assert datos["borradoOk"] is True
     assert datos["trasBorrar"] is None
     assert datos["restriccionConId"] == {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-x"}}
-    assert datos["restriccionAutomatica"] == {"width": {"ideal": 1920}, "facingMode": "environment"}
-    assert datos["restriccionSinId"] == {"facingMode": "environment"}
+    assert datos["restriccionAutomatica"] == {"width": {"ideal": 1920}, "facingMode": {"ideal": "environment"}}
+    assert datos["restriccionSinId"] == {"facingMode": {"ideal": "environment"}}
     assert datos["restriccionDesdeAlmacen"] == {"deviceId": {"exact": "cam-a"}}
     assert datos["errores"] == {
         "overName": True,
@@ -446,10 +446,10 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         respaldo = foto[nombre]
         assert respaldo["llamadas"] == [
             {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False},
-            {"video": {"facingMode": "environment"}, "audio": False},
+            {"video": {"facingMode": {"ideal": "environment"}}, "audio": False},
         ]
         assert respaldo["avisoVisible"] is True
-        assert respaldo["avisoTexto"] == "js.porteria.camara_automatica_aviso"
+        assert respaldo["avisoTexto"] == "js.foto_camara.camara_automatica_aviso"
         assert respaldo["avisoRole"] == "status"
         assert respaldo["avisoAriaLive"] == "polite"
         assert respaldo["errorVisible"] is False
@@ -509,7 +509,7 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
 
     sin_id = foto["respaldoNotFoundSinId"]
     assert sin_id["llamadas"] == [
-        {"video": {"facingMode": "environment"}, "audio": False}
+        {"video": {"facingMode": {"ideal": "environment"}}, "audio": False}
     ]
     assert sin_id["avisoVisible"] is False
     assert sin_id["errorVisible"] is True
@@ -520,7 +520,7 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
 
     automatica = foto["automatica"]
     assert automatica["llamadas"] == [
-        {"video": {"facingMode": "environment"}, "audio": False}
+        {"video": {"facingMode": {"ideal": "environment"}}, "audio": False}
     ]
     assert automatica["avisoVisible"] is False
     assert automatica["errorVisible"] is False

@@ -1215,6 +1215,7 @@
   "js.foto_camara.ayuda": "Enquadre o que deseja fotografar e pressione Capturar foto. Você também pode escolher um arquivo.",
   "js.foto_camara.estado_permiso": "Solicitando permissão…",
   "js.foto_camara.estado_lista": "Câmera pronta",
+  "js.foto_camara.camara_automatica_aviso": "A câmera salva não está disponível. Foi usada a câmera automática.",
   "js.foto_camara.capturar": "Capturar foto",
   "js.foto_camara.elegir_archivo": "Escolher arquivo",
   "js.foto_camara.cancelar": "Cancelar",

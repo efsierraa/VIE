@@ -50,15 +50,15 @@ The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens th
 
 ## Camera startup and fallback
 
-`app/static/js/camara_dispositivo.js`, loaded in `base.html`, exposes `window.CamaraDispositivo` with reading and writing of `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`, and `esErrorCamaraNoDisponible(err)`. It is used by `porteria.js`, `identificacion.js`, and `foto_camara.js`; each consumer keeps a local fallback if the module is not loaded.
+`app/static/js/camara_dispositivo.js`, loaded in `base.html`, exposes `window.CamaraDispositivo` with reading and writing of `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`, and `esErrorCamaraNoDisponible(err)`. It is used by `porteria.js`, `identificacion.js`, and `foto_camara.js`; the logic lives only in `camara_dispositivo.js` and consumers delegate to `window.CamaraDispositivo` without local copies.
 
-`app/static/js/porteria.js` exposes the shared functions, delegated to `CamaraDispositivo` when available:
+`app/static/js/porteria.js` exposes the shared functions, which delegate directly to `CamaraDispositivo`:
 
 - `leerCamaraGuardada()` and `guardarCamaraSeleccionada(deviceId)`: read and write `vie_camara_id` with error handling (for example, private mode).
 - `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`, `actualizarEstadoRestauracion()`, and `sincronizarConfigRestauracion()`: read, save, and paint the `vie_restauracion_ia` preference through `RestauracionBarras.restauracionIaActiva()` and `guardarRestauracionIa()`. The preference is only saved when **Save** is pressed; **Cancel** discards the change.
-- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: returns `{...opciones, deviceId: {exact: String(id)}}` if there is a saved camera and automatic is not forced; otherwise `{...opciones, facingMode: "environment"}`.
+- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: returns `{...opciones, deviceId: {exact: String(id)}}` if there is a saved camera and automatic is not forced; otherwise `{...opciones, facingMode: {ideal: "environment"}}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: wraps `getUserMedia` for the direct camera of the three viewers. It requests `width: {ideal: 1920}` and `height: {ideal: 1080}`.
-- `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` with `videoConstraints` combining the chosen camera (or `facingMode: "environment"`) with the ideal `1920×1080` resolution. It is used as the QR fallback in `#reader` and `#reader-pkg` when `BarcodeDetector` does not support `qr_code`.
+- `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` with `videoConstraints` combining the chosen camera (or `facingMode: {ideal: "environment"}`) with the ideal `1920×1080` resolution. It is used as the QR fallback in `#reader` and `#reader-pkg` when `BarcodeDetector` does not support `qr_code`.
 - `iniciarEscanerAmbos(...)`: entry point for the three viewers. If native QR is available (or the viewer does not require it, as with `#reader-guia`), it opens the direct camera, mounts the `<video>`, applies `aplicarControlesCamaraDeVideo()` and zoom, and binds `crearBucleLectorBarras()`. If there is no native QR and the viewer requires it, it starts `iniciarEscanerQrAltaResolucion()` and binds the same loop over that video. Before starting, it waits for `restauracion_barras.js` to load if `vie_restauracion_ia` is enabled.
 - `crearBucleLectorBarras(video, opciones)`: `150 ms` timer that creates the reader over an existing `<video>`, delivers `alResultado` on each pass, calls `alValor` and `alError`, updates the viewer indicator, and exposes `iniciar`, `pausar`, `reanudar`, and `detener`.
 - `crearDetectorCodigo(formatos)`: creates `BarcodeDetector` with supported formats or returns `null`; viewers pass the barcode formats and `qr_code`.
@@ -67,7 +67,7 @@ The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens th
 
 The `restauracion_barras.js` module is also not downloaded on entry to `/guarda` or `/guarda/paquetes`. Its versioned URL travels in `data-modulo-restauracion` of `#estado-restauracion`; `porteria.js` loads it when **Camera settings** opens or when starting a camera with the preference enabled. Without the module, `escaneo_barras.js` keeps reading Code128 with normal image processing. The initial text of `#estado-restauracion` is rendered in the template so it is visible without waiting for JavaScript.
 
-If the saved camera fails to start with `OverconstrainedError` or `NotFoundError`, the scanner retries once with the automatic camera (`facingMode: "environment"`), shows the notice **The saved camera is not available. The automatic camera was used.** and keeps the preference so the guard can decide whether to change it in the dialog. The document camera (`identificacion.js`) applies the same fallback, keeps `vie_camara_id`, and shows `js.id.camara_guardada_respaldo` as a warning state. The desktop photo dialog follows the same rule with a `role="status"` notice and does not delete the preference either.
+If the saved camera fails to start with `OverconstrainedError` or `NotFoundError`, the scanner retries once with the automatic camera (`facingMode: {ideal: "environment"}`), shows the notice **The saved camera is not available. The automatic camera was used.** and keeps the preference so the guard can decide whether to change it in the dialog. The document camera (`identificacion.js`) applies the same fallback, keeps `vie_camara_id`, and shows `js.id.camara_guardada_respaldo` as a warning state. The desktop photo dialog follows the same rule with a `role="status"` notice and does not delete the preference either.
 
 ## Permissions and states
 
@@ -100,7 +100,7 @@ depends on the pointer:
   `showModal()`, `<video>` preview, and muted sound. It requests the saved camera with
   `deviceId: {exact: id}`; with no preference, or if the device fails with
   `NotFoundError`/`OverconstrainedError`, it retries once with the automatic camera
-  (`facingMode: "environment"`), shows a notice (`role="status"`, `aria-live="polite"`)
+  (`facingMode: {ideal: "environment"}`), shows a notice (`role="status"`, `aria-live="polite"`)
   with the fallback text, and keeps `vie_camara_id`. A `NotAllowedError`,
   `NotReadableError`, or `SecurityError` does not retry and shows its error. The dialog has
   a surface-specific

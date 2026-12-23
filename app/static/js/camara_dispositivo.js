@@ -34,7 +34,7 @@
   function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
     const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
-    return { ...opciones, facingMode: "environment" };
+    return { ...opciones, facingMode: { ideal: "environment" } };
   }
 
   function esErrorCamaraNoDisponible(err) {

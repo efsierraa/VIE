@@ -104,10 +104,11 @@ opera el mismo lector `EscaneoBarras`:
 `window.CamaraDispositivo` con la lectura y escritura de `vie_camara_id`,
 `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` y
 `esErrorCamaraNoDisponible(err)`. Lo usan `porteria.js`, `identificacion.js` y
-`foto_camara.js`; cada consumidor conserva un fallback local si el módulo no está cargado.
+`foto_camara.js`. La lógica vive solo en `camara_dispositivo.js` y los consumidores
+delegan en `window.CamaraDispositivo`; no mantienen copias locales.
 
-`app/static/js/porteria.js` expone las funciones compartidas, delegadas a
-`CamaraDispositivo` cuando está disponible:
+`app/static/js/porteria.js` expone las funciones compartidas, que delegan directamente
+en `CamaraDispositivo`:
 
 - `leerCamaraGuardada()` y `guardarCamaraSeleccionada(deviceId)`: leen y escriben
   `vie_camara_id` con manejo de errores (por ejemplo, modo privado).
@@ -118,11 +119,11 @@ opera el mismo lector `EscaneoBarras`:
   solo se guarda al pulsar **Guardar**; **Cancelar** descarta el cambio.
 - `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devuelve
   `{...opciones, deviceId: {exact: String(id)}}` si hay una cámara guardada y no se fuerza
-  la automática; si no, `{...opciones, facingMode: "environment"}`.
+  la automática; si no, `{...opciones, facingMode: {ideal: "environment"}}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envuelve `getUserMedia` para la
   cámara directa de los tres visores. Pide `width: {ideal: 1920}` y `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` con `videoConstraints` que combinan
-  la cámara elegida (o `facingMode: "environment"`) con la resolución ideal
+  la cámara elegida (o `facingMode: {ideal: "environment"}`) con la resolución ideal
   `1920×1080`. Se usa como respaldo de QR en `#reader` y `#reader-pkg` cuando
   `BarcodeDetector` no soporta `qr_code`.
 - `iniciarEscanerAmbos(...)`: punto de entrada de los tres visores. Si hay QR nativo
@@ -154,7 +155,7 @@ leyendo Code128 con el procesamiento de imagen normal. El texto inicial de
 `#estado-restauracion` se renderiza en la plantilla para que se vea sin esperar a JavaScript.
 
 Si la cámara guardada falla al iniciar con `OverconstrainedError` o `NotFoundError`, el
-visor reintenta una vez con la cámara automática (`facingMode: "environment"`), muestra el
+visor reintenta una vez con la cámara automática (`facingMode: {ideal: "environment"}`), muestra el
 aviso **La cámara guardada no está disponible. Se usó la cámara automática.** y conserva
 la preferencia para que el guarda decida si la cambia en el diálogo. La cámara de
 documentos (`identificacion.js`) aplica el mismo respaldo, conserva `vie_camara_id` y
@@ -197,7 +198,7 @@ comportamiento depende del puntero:
   nativo con `showModal()`, vista previa de `<video>` y sonido desactivado. Pide la cámara
   guardada con `deviceId: {exact: id}`; si no hay preferencia o el dispositivo falla con
   `NotFoundError`/`OverconstrainedError`, reintenta una vez con la automática
-  (`facingMode: "environment"`), muestra un aviso (`role="status"`, `aria-live="polite"`)
+  (`facingMode: {ideal: "environment"}`), muestra un aviso (`role="status"`, `aria-live="polite"`)
   con el texto de respaldo y conserva `vie_camara_id`. Un `NotAllowedError`,
   `NotReadableError` o `SecurityError` no reintenta y muestra su error. El diálogo tiene
   título de la superficie, ayuda visible, estado (`role="status"`), error (`role="alert"`) y

@@ -14,7 +14,6 @@
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
   }
-  const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
   const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
@@ -443,15 +442,7 @@
   }
 
   function camaraGuardada() {
-    const modulo = window.CamaraDispositivo;
-    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
-      return modulo.leerCamaraGuardada();
-    }
-    try {
-      return localStorage.getItem(CLAVE_CAMARA) || "";
-    } catch (err) {
-      return "";
-    }
+    return window.CamaraDispositivo.leerCamaraGuardada();
   }
 
   function normalizarPalabras(valor) {
@@ -793,14 +784,7 @@
   }
 
   function esErrorCamaraNoDisponible(err) {
-    const modulo = window.CamaraDispositivo;
-    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
-      return modulo.esErrorCamaraNoDisponible(err);
-    }
-    const nombre = err && err.name ? String(err.name) : "";
-    const texto = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
-      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+    return window.CamaraDispositivo.esErrorCamaraNoDisponible(err);
   }
 
   function zoomDigitalDocumento(caja) {

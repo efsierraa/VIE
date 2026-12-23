@@ -1850,6 +1850,7 @@
   "js.foto_camara.ayuda": "Cadrez ce que vous voulez photographier et appuyez sur Capturer la photo. Vous pouvez aussi choisir un fichier.",
   "js.foto_camara.estado_permiso": "Demande d’autorisation…",
   "js.foto_camara.estado_lista": "Caméra prête",
+  "js.foto_camara.camara_automatica_aviso": "La caméra enregistrée n’est pas disponible. La caméra automatique a été utilisée.",
   "js.foto_camara.capturar": "Capturer la photo",
   "js.foto_camara.elegir_archivo": "Choisir un fichier",
   "js.foto_camara.cancelar": "Annuler",

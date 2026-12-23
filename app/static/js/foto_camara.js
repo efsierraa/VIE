@@ -15,45 +15,6 @@
     return clave;
   }
 
-  // Preferencia compartida vie_camara_id con fallback local si el módulo
-  // camara_dispositivo.js no está cargado.
-  function leerCamaraGuardada() {
-    const modulo = window.CamaraDispositivo;
-    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
-      return modulo.leerCamaraGuardada();
-    }
-    try {
-      return localStorage.getItem("vie_camara_id") || "";
-    } catch (err) {
-      return "";
-    }
-  }
-
-  function restriccionesVideoCamara(opciones, usarAutomatica, idCamara) {
-    const modulo = window.CamaraDispositivo;
-    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
-      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
-    }
-    const id = usarAutomatica
-      ? ""
-      : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
-    if (id) return {...opciones, deviceId: {exact: String(id)}};
-    return {...opciones, facingMode: "environment"};
-  }
-
-  function esErrorCamaraNoDisponible(err) {
-    const modulo = window.CamaraDispositivo;
-    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
-      return modulo.esErrorCamaraNoDisponible(err);
-    }
-    const nombre = err && err.name ? String(err.name) : "";
-    const mensaje = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError"
-      || nombre === "NotFoundError"
-      || mensaje.includes("OverconstrainedError")
-      || mensaje.includes("NotFoundError");
-  }
-
   // Coarse, none o sin matchMedia usan la cámara nativa del input; solo un
   // puntero fino abre el diálogo con getUserMedia.
   function usarCamaraNativa() {
@@ -425,23 +386,24 @@
       mostrarError("js.foto_camara.sin_api");
       return;
     }
-    const id = leerCamaraGuardada();
+    const moduloCamara = window.CamaraDispositivo;
+    const id = moduloCamara.leerCamaraGuardada();
     let stream = null;
     let respaldo = false;
     try {
       stream = await media.getUserMedia({
-        video: restriccionesVideoCamara({}, false, id),
+        video: moduloCamara.restriccionesVideoCamara({}, false, id),
         audio: false,
       });
     } catch (err) {
       if (generacion !== estado.generacion || !estado.abierto) return;
-      if (!id || !esErrorCamaraNoDisponible(err)) {
+      if (!id || !moduloCamara.esErrorCamaraNoDisponible(err)) {
         mostrarError(mensajeErrorCamara(err));
         return;
       }
       try {
         stream = await media.getUserMedia({
-          video: restriccionesVideoCamara({}, true, id),
+          video: moduloCamara.restriccionesVideoCamara({}, true, id),
           audio: false,
         });
         respaldo = true;
@@ -492,7 +454,7 @@
       mostrarError("js.foto_camara.camara_detenida");
     }, {once: true});
     mostrarEstado("js.foto_camara.estado_lista");
-    if (respaldo) mostrarAviso("js.porteria.camara_automatica_aviso");
+    if (respaldo) mostrarAviso("js.foto_camara.camara_automatica_aviso");
     const tomar = botonDialogo(".foto-camara-tomar");
     if (tomar) tomar.disabled = false;
     const cancelar = botonDialogo(".foto-camara-cancelar");

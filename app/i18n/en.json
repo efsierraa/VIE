@@ -1848,6 +1848,7 @@
   "js.foto_camara.ayuda": "Frame what you want to photograph and press Capture photo. You can also choose a file.",
   "js.foto_camara.estado_permiso": "Requesting permission…",
   "js.foto_camara.estado_lista": "Camera ready",
+  "js.foto_camara.camara_automatica_aviso": "The saved camera is not available. The automatic camera was used.",
   "js.foto_camara.capturar": "Capture photo",
   "js.foto_camara.elegir_archivo": "Choose file",
   "js.foto_camara.cancelar": "Cancel",
