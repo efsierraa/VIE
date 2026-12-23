@@ -228,15 +228,7 @@ if (btnFotoPaquete && pkgFotoCamara && pkgFotoInput) {
       boton: btnFotoPaquete,
       inputCamara: pkgFotoCamara,
       inputArchivo: pkgFotoInput,
-      alCapturar: file => {
-        pkgFotoInput.value = "";
-        pkgFotoCamara.value = "";
-        return cargarFoto(file, b64 => { pkgFotoB64 = b64; })
-          .finally(() => {
-            pkgFotoInput.value = "";
-            pkgFotoCamara.value = "";
-          });
-      },
+      alCapturar: file => cargarFoto(file, b64 => { pkgFotoB64 = b64; }),
       titulo: () => window.tSeguro("js.foto_camara.titulo_paquete"),
       ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
       detenerEscaner: async () => {

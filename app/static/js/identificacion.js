@@ -2014,8 +2014,15 @@
         inputCamara: fotoArchivo,
         inputArchivo: fotoArchivo,
         alCapturar: (archivo) => procesarArchivoFoto(inst, archivo),
-        titulo: () => window.tSeguro("js.foto_camara.titulo_documento")
-          || String(botonFoto.textContent || "").trim(),
+        titulo: () => {
+          const clave = "js.foto_camara.titulo_documento";
+          const traducido = window.tSeguro(clave);
+          if (traducido && traducido !== clave) {
+            const texto = String(traducido).trim();
+            if (texto) return texto;
+          }
+          return String(botonFoto.textContent || "").trim();
+        },
         ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
         detenerEscaner: () => {
           if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -2371,7 +2378,10 @@
     inst.destruido = true;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
-    if (inst.fotoCamara) inst.fotoCamara.cerrar();
+    if (inst.fotoCamara) {
+      if (typeof inst.fotoCamara.cerrar === "function") inst.fotoCamara.cerrar();
+      if (typeof inst.fotoCamara.destruir === "function") inst.fotoCamara.destruir();
+    }
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     instancias.delete(inst.contenedor);
     if (ultimoEnfocado === inst) ultimoEnfocado = null;

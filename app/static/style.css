@@ -728,7 +728,8 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
   object-fit: contain;
   background: #000;
 }
-.foto-camara-estado {
+.foto-camara-estado,
+.foto-camara-estado.hint {
   position: absolute;
   left: 0.5rem;
   bottom: 0.5rem;

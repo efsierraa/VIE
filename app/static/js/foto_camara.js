@@ -34,6 +34,7 @@
     stream: null,
     generacion: 0,
     aperturaEnCurso: false,
+    cancelarVista: null,
   };
 
   function crearNodo(etiqueta, atributos, contenido) {
@@ -71,6 +72,11 @@
   }
 
   function detenerPistas() {
+    if (typeof estado.cancelarVista === "function") {
+      const cancelar = estado.cancelarVista;
+      estado.cancelarVista = null;
+      cancelar();
+    }
     const stream = estado.stream;
     estado.stream = null;
     detenerStream(stream);
@@ -314,6 +320,34 @@
     }
   }
 
+  function esperarVideoListo(video) {
+    if (video.readyState >= 2) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let terminado = false;
+      let temporizador = null;
+      const terminar = (listo) => {
+        if (terminado) return;
+        terminado = true;
+        if (temporizador !== null) {
+          clearTimeout(temporizador);
+          temporizador = null;
+        }
+        video.removeEventListener("loadeddata", alCargar);
+        video.removeEventListener("error", alFallar);
+        if (estado.cancelarVista === cancelar) estado.cancelarVista = null;
+        resolve(listo);
+      };
+      const alCargar = () => terminar(true);
+      const alFallar = () => terminar(false);
+      const cancelar = () => terminar(false);
+      estado.cancelarVista = cancelar;
+      video.addEventListener("loadeddata", alCargar);
+      video.addEventListener("error", alFallar);
+      temporizador = setTimeout(() => terminar(false), 8000);
+      if (video.readyState >= 2) terminar(true);
+    });
+  }
+
   async function iniciarCamara(generacion) {
     const media = navigator && navigator.mediaDevices;
     if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
@@ -342,9 +376,23 @@
     try {
       await video.play();
     } catch (err) {
-      console.debug("vista previa de cámara:", err);
+      if (generacion !== estado.generacion || !estado.abierto || estado.stream !== stream) {
+        detenerStream(stream);
+        return;
+      }
+      mostrarError("js.foto_camara.error_abrir");
+      return;
     }
+    if (generacion !== estado.generacion || !estado.abierto || estado.stream !== stream) {
+      detenerStream(stream);
+      return;
+    }
+    const vistaLista = await esperarVideoListo(video);
     if (generacion !== estado.generacion || !estado.abierto || estado.stream !== stream) return;
+    if (!vistaLista) {
+      mostrarError("js.foto_camara.error_abrir");
+      return;
+    }
     const pista = typeof stream.getVideoTracks === "function" ? stream.getVideoTracks()[0] : null;
     if (!pista || pista.readyState === "ended") {
       mostrarError("js.foto_camara.sin_camara");
@@ -374,6 +422,7 @@
   }
 
   function abrirDialogo(opciones, disparador) {
+    if (estado.abierto) return;
     const dialogo = obtenerDialogo();
     if (!dialogo) return;
     const generacion = ++estado.generacion;
@@ -434,10 +483,12 @@
     const titulo = opciones.titulo;
     const ayuda = opciones.ayuda;
 
-    boton.addEventListener("click", () => {
+    const alHacerClic = () => {
       if (usarCamaraNativa()) {
         // En móvil la cámara nativa se abre primero y de forma síncrona; el
-        // cierre del escáner ocurre después, dentro del mismo gesto.
+        // cierre del escáner ocurre después, dentro del mismo gesto. Quien
+        // implementa `detenerEscaner` no debe tocar el input ni remontar el DOM
+        // del disparador: solo detener cámaras.
         inputCamara.click();
         if (typeof detenerEscaner === "function") {
           try {
@@ -455,7 +506,8 @@
         {inputCamara, inputArchivo, alCapturar, detenerEscaner, titulo, ayuda},
         boton,
       );
-    });
+    };
+    boton.addEventListener("click", alHacerClic);
 
     const alElegirArchivo = () => {
       if (estado.abierto && estado.disparador === boton) cerrarDialogo();
@@ -466,6 +518,13 @@
     return {
       cerrar() {
         if (estado.abierto && estado.disparador === boton) cerrarDialogo();
+      },
+      destruir() {
+        boton.removeEventListener("click", alHacerClic);
+        inputArchivo.removeEventListener("change", alElegirArchivo);
+        if (inputCamara !== inputArchivo) {
+          inputCamara.removeEventListener("change", alElegirArchivo);
+        }
       },
     };
   }
