@@ -24,6 +24,36 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
             assert page.index("/static/js/porteria.js") < page.index("/static/js/guarda_paquetes.js")
 
 
+def test_foto_camara_compartida_carga_antes_y_conserva_capture(client):
+    base = open("app/templates/base.html", encoding="utf-8").read()
+    assert base.index("/static/js/zoom_camara.js") < base.index("/static/js/foto_camara.js")
+    assert base.index("/static/js/foto_camara.js") < base.index("{% block scripts %}")
+
+    login(client, "guarda1")
+    guarda = client.get("/guarda").text
+    paquetes = client.get("/guarda/paquetes").text
+    soporte = client.get("/soporte").text
+    assert guarda.index("/static/js/foto_camara.js") < guarda.index("/static/js/identificacion.js")
+    assert paquetes.index("/static/js/foto_camara.js") < paquetes.index("/static/js/identificacion.js")
+    assert paquetes.index("/static/js/foto_camara.js") < paquetes.index("/static/js/guarda_paquetes.js")
+    assert soporte.index("/static/js/foto_camara.js") < soporte.index("/static/js/soporte.js")
+
+    input_paquete = paquetes.split('id="pkg-foto-camara"')[1].split(">")[0]
+    assert 'capture="environment"' in input_paquete
+    input_soporte = soporte.split('id="soporte-foto"')[1].split(">")[0]
+    assert 'capture="environment"' in input_soporte
+    assert 'id="soporte-tomar-foto"' in soporte
+    assert '<label class="button secundario" for="soporte-foto">' not in soporte
+
+    login(client, "admin1")
+    historial = client.get("/admin/historial").text
+    assert historial.index("/static/js/foto_camara.js") < historial.index("/static/js/identificacion.js")
+
+    identificacion = open("app/static/js/identificacion.js", encoding="utf-8").read()
+    assert 'capture: "environment"' in identificacion
+    assert "window.FotoCamara.activar" in identificacion
+
+
 def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
     for texto in (

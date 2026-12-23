@@ -7,7 +7,7 @@ Qualquer conta autenticada pode enviar um relato em `/soporte` para relatar um e
 ## Enviar um relato
 
 1. Abra `/soporte` e escolha o tipo: **erro**, **sugestão** ou **outro**.
-2. Escreva um título e uma descrição; anexe até 4 imagens ou vídeos se necessário.
+2. Escreva um título e uma descrição; anexe até 4 imagens ou vídeos se necessário. **Tirar foto** abre a câmera com pré-visualização no desktop e usa a câmera nativa no celular; também é possível escolher um arquivo.
 3. Marque a caixa de consentimento. Sem ela o aplicativo rejeita o envio.
 4. Envie o formulário.
 

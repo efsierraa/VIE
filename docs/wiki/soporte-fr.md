@@ -7,7 +7,7 @@ Tout compte authentifié peut envoyer un signalement depuis `/soporte` pour rapp
 ## Envoyer un signalement
 
 1. Ouvrez `/soporte` et choisissez le type : **erreur**, **suggestion** ou **autre**.
-2. Écrivez un titre et une description; joignez jusqu’à 4 images ou vidéos au besoin.
+2. Écrivez un titre et une description; joignez jusqu’à 4 images ou vidéos au besoin. **Prendre une photo** ouvre la caméra avec aperçu sur bureau et utilise la caméra native sur mobile; vous pouvez aussi choisir un fichier.
 3. Cochez la case de consentement. Sans elle, l’application rejette l’envoi.
 4. Soumettez le formulaire.
 

@@ -1,0 +1,490 @@
+{
+  "base": "http://127.0.0.1:8141",
+  "checks": [
+    {
+      "check": "paquetes-escritorio-dialogo",
+      "ok": true,
+      "detalle": "diálogo abierto"
+    },
+    {
+      "check": "paquetes-titulo",
+      "ok": true,
+      "detalle": "Tomar foto del paquete"
+    },
+    {
+      "check": "paquetes-foco-inicial-cancelar",
+      "ok": true,
+      "detalle": "secundario foto-camara-cancelar"
+    },
+    {
+      "check": "paquetes-estado-permiso",
+      "ok": true,
+      "detalle": "Solicitando permiso…"
+    },
+    {
+      "check": "paquetes-capturar-deshabilitado-inicial",
+      "ok": true,
+      "detalle": "Capturar deshabilitado mientras pide permiso"
+    },
+    {
+      "check": "paquetes-archivo-visible",
+      "ok": true,
+      "detalle": "Elegir archivo visible"
+    },
+    {
+      "check": "paquetes-video-vivo",
+      "ok": true,
+      "detalle": "640x480"
+    },
+    {
+      "check": "paquetes-estado-lista",
+      "ok": true,
+      "detalle": "Cámara lista"
+    },
+    {
+      "check": "paquetes-foco-pasa-a-capturar",
+      "ok": true,
+      "detalle": "foto-camara-tomar"
+    },
+    {
+      "check": "paquetes-captura-cierra",
+      "ok": true,
+      "detalle": "diálogo cerrado y srcObject limpio"
+    },
+    {
+      "check": "paquetes-foco-devuelto",
+      "ok": true,
+      "detalle": "btn-foto-paquete"
+    },
+    {
+      "check": "paquetes-pistas-detenidas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-vista-previa-jpeg",
+      "ok": true,
+      "detalle": true
+    },
+    {
+      "check": "paquetes-cierre-cancelar-foco",
+      "ok": true,
+      "detalle": "btn-foto-paquete"
+    },
+    {
+      "check": "paquetes-cierre-cancelar-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-cierre-cancelar-previa",
+      "ok": true,
+      "detalle": "vista previa intacta"
+    },
+    {
+      "check": "paquetes-cierre-escape-foco",
+      "ok": true,
+      "detalle": "btn-foto-paquete"
+    },
+    {
+      "check": "paquetes-cierre-escape-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-cierre-escape-previa",
+      "ok": true,
+      "detalle": "vista previa intacta"
+    },
+    {
+      "check": "paquetes-cierre-backdrop-foco",
+      "ok": true,
+      "detalle": "btn-foto-paquete"
+    },
+    {
+      "check": "paquetes-cierre-backdrop-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-cierre-backdrop-previa",
+      "ok": true,
+      "detalle": "vista previa intacta"
+    },
+    {
+      "check": "paquetes-cierre-equis-foco",
+      "ok": true,
+      "detalle": "btn-foto-paquete"
+    },
+    {
+      "check": "paquetes-cierre-equis-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-cierre-equis-previa",
+      "ok": true,
+      "detalle": "vista previa intacta"
+    },
+    {
+      "check": "paquetes-captura-fallida-dialogo",
+      "ok": true,
+      "detalle": "diálogo sigue abierto tras captura fallida"
+    },
+    {
+      "check": "paquetes-captura-fallida-mensaje",
+      "ok": true,
+      "detalle": "No se pudo capturar la foto. Inténtalo de nuevo o elige un archivo."
+    },
+    {
+      "check": "paquetes-captura-fallida-no-borra",
+      "ok": true,
+      "detalle": "foto previa intacta"
+    },
+    {
+      "check": "paquetes-reintento-captura-ok",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-permiso-denegado-dialogo",
+      "ok": true,
+      "detalle": "diálogo abierto tras error"
+    },
+    {
+      "check": "paquetes-permiso-denegado-mensaje",
+      "ok": true,
+      "detalle": "No hay permiso para usar la cámara. Activa el permiso en el navegador o elige un archivo."
+    },
+    {
+      "check": "paquetes-permiso-denegado-respaldo",
+      "ok": true,
+      "detalle": "respaldo visible"
+    },
+    {
+      "check": "paquetes-permiso-denegado-foco-no-salta",
+      "ok": true,
+      "detalle": "secundario foto-camara-cancelar"
+    },
+    {
+      "check": "paquetes-permiso-denegado-sin-reintento",
+      "ok": true,
+      "detalle": "llamadas=1"
+    },
+    {
+      "check": "paquetes-sin-camara-dialogo",
+      "ok": true,
+      "detalle": "diálogo abierto tras error"
+    },
+    {
+      "check": "paquetes-sin-camara-mensaje",
+      "ok": true,
+      "detalle": "No se encontró una cámara en este dispositivo. Elige un archivo."
+    },
+    {
+      "check": "paquetes-sin-camara-respaldo",
+      "ok": true,
+      "detalle": "respaldo visible"
+    },
+    {
+      "check": "paquetes-sin-camara-foco-no-salta",
+      "ok": true,
+      "detalle": "secundario foto-camara-cancelar"
+    },
+    {
+      "check": "paquetes-sin-camara-sin-reintento",
+      "ok": true,
+      "detalle": "llamadas=1"
+    },
+    {
+      "check": "paquetes-camara-ocupada-dialogo",
+      "ok": true,
+      "detalle": "diálogo abierto tras error"
+    },
+    {
+      "check": "paquetes-camara-ocupada-mensaje",
+      "ok": true,
+      "detalle": "La cámara está ocupada por otra aplicación. Ciérrala o elige un archivo."
+    },
+    {
+      "check": "paquetes-camara-ocupada-respaldo",
+      "ok": true,
+      "detalle": "respaldo visible"
+    },
+    {
+      "check": "paquetes-camara-ocupada-foco-no-salta",
+      "ok": true,
+      "detalle": "secundario foto-camara-cancelar"
+    },
+    {
+      "check": "paquetes-camara-ocupada-sin-reintento",
+      "ok": true,
+      "detalle": "llamadas=1"
+    },
+    {
+      "check": "paquetes-sin-api-dialogo",
+      "ok": true,
+      "detalle": "diálogo abierto tras error"
+    },
+    {
+      "check": "paquetes-sin-api-mensaje",
+      "ok": true,
+      "detalle": "La cámara requiere una conexión segura (HTTPS) o no está disponible en este navegador. Elige un archivo."
+    },
+    {
+      "check": "paquetes-sin-api-respaldo",
+      "ok": true,
+      "detalle": "respaldo visible"
+    },
+    {
+      "check": "paquetes-sin-api-foco-no-salta",
+      "ok": true,
+      "detalle": "secundario foto-camara-cancelar"
+    },
+    {
+      "check": "paquetes-security-mensaje",
+      "ok": true,
+      "detalle": "La cámara requiere una conexión segura (HTTPS) o no está disponible en este navegador. Elige un archivo."
+    },
+    {
+      "check": "paquetes-security-sin-reintento",
+      "ok": true,
+      "detalle": "sin reintento tras SecurityError"
+    },
+    {
+      "check": "paquetes-pagehide-detiene-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-pagehide-srcobject",
+      "ok": true,
+      "detalle": "srcObject limpio en pagehide"
+    },
+    {
+      "check": "paquetes-cierre-con-permiso-pendiente-detiene-stream",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-cierre-con-permiso-pendiente-srcobject",
+      "ok": true,
+      "detalle": "srcObject limpio"
+    },
+    {
+      "check": "paquetes-respaldo-click-input",
+      "ok": true,
+      "detalle": "[{'method': 'Page.fileChooserOpened', 'params': {'frameId': '0C4DD18DDAF50DE40FA3C004EAE062CE', 'mode': 'selectSingle', 'backendNodeId': 642}}]"
+    },
+    {
+      "check": "paquetes-respaldo-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "paquetes-respaldo-un-click",
+      "ok": true,
+      "detalle": "un solo click al input"
+    },
+    {
+      "check": "paquetes-accept-conservado",
+      "ok": true,
+      "detalle": "{'pkg': 'image/*', 'cam': 'image/*'}"
+    },
+    {
+      "check": "paquetes-escritorio-detiene-escaner-antes",
+      "ok": true,
+      "detalle": "stop del escáner antes de showModal"
+    },
+    {
+      "check": "guarda-documento-dialogo",
+      "ok": true,
+      "detalle": "640"
+    },
+    {
+      "check": "guarda-documento-titulo",
+      "ok": true,
+      "detalle": "Tomar foto del documento"
+    },
+    {
+      "check": "guarda-documento-jpeg",
+      "ok": true,
+      "detalle": "data:image/jpeg;base64,/9j/4AA"
+    },
+    {
+      "check": "guarda-documento-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "guarda-documento-foco-miniatura",
+      "ok": true,
+      "detalle": "campo-id-foto-miniatura"
+    },
+    {
+      "check": "guarda-documento-detiene-escaner-antes",
+      "ok": true,
+      "detalle": "stop escáner documento antes de showModal"
+    },
+    {
+      "check": "guarda-documento-respaldo-chooser",
+      "ok": true,
+      "detalle": "file chooser documento"
+    },
+    {
+      "check": "guarda-documento-respaldo-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "guarda-documento-permiso-denegado",
+      "ok": true,
+      "detalle": "No hay permiso para usar la cámara. Activa el permiso en el navegador o elige un archivo."
+    },
+    {
+      "check": "admin-historial-dialogo",
+      "ok": true,
+      "detalle": "640"
+    },
+    {
+      "check": "admin-historial-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "soporte-dialogo",
+      "ok": true,
+      "detalle": "Tomar foto para soporte"
+    },
+    {
+      "check": "soporte-adjunto-jpeg",
+      "ok": true,
+      "detalle": "foto-1798036422106.jpg"
+    },
+    {
+      "check": "soporte-miniatura",
+      "ok": true,
+      "detalle": "blob:http://127.0.0.1:8141/f74a66b9-6edd-48d6-8260-cbd135ef254f"
+    },
+    {
+      "check": "soporte-foco-devuelto",
+      "ok": true,
+      "detalle": "soporte-tomar-foto"
+    },
+    {
+      "check": "soporte-pistas",
+      "ok": true,
+      "detalle": "['ended']"
+    },
+    {
+      "check": "soporte-respaldo-chooser",
+      "ok": true,
+      "detalle": "file chooser soporte"
+    },
+    {
+      "check": "soporte-respaldo-un-click",
+      "ok": true,
+      "detalle": "0->1"
+    },
+    {
+      "check": "soporte-accept-conservado",
+      "ok": true,
+      "detalle": "image/png,image/jpeg,image/webp"
+    },
+    {
+      "check": "soporte-permiso-denegado",
+      "ok": true,
+      "detalle": "No hay permiso para usar la cámara. Activa el permiso en el navegador o elige un archivo."
+    },
+    {
+      "check": "movil-emulacion-coarse",
+      "ok": true,
+      "detalle": "{'coarse': True, 'fine': False}"
+    },
+    {
+      "check": "movil-paquetes-file-chooser",
+      "ok": true,
+      "detalle": "[{'method': 'Page.fileChooserOpened', 'params': {'frameId': '0C4DD18DDAF50DE40FA3C004EAE062CE', 'mode': 'selectSingle', 'backendNodeId': 3714}}]"
+    },
+    {
+      "check": "movil-paquetes-sin-dialogo-ni-getusermedia",
+      "ok": true,
+      "detalle": "{'dialogos': 0, 'gum': 0, 'clicks': [{'id': 'pkg-foto-camara', 'accept': 'image/*', 'capture': 'environment', 'data': '', 't': 414.5}], 'dialogo': False}"
+    },
+    {
+      "check": "movil-paquetes-input-nativo-una-vez",
+      "ok": true,
+      "detalle": "[{'id': 'pkg-foto-camara', 'accept': 'image/*', 'capture': 'environment', 'data': '', 't': 414.5}]"
+    },
+    {
+      "check": "movil-paquetes-input-antes-de-detener-escaner",
+      "ok": true,
+      "detalle": "orden=[(0, 'inputClick'), (1, 'stop')]"
+    },
+    {
+      "check": "movil-paquetes-escaner-detenido",
+      "ok": true,
+      "detalle": "escáner detenido tras el clic"
+    },
+    {
+      "check": "movil-documento-input-antes-de-detener-escaner",
+      "ok": true,
+      "detalle": "orden=[(0, 'inputClick'), (1, 'stop')]"
+    },
+    {
+      "check": "movil-documento-sin-dialogo",
+      "ok": true,
+      "detalle": "{'dialogos': 0, 'clicks': 1}"
+    },
+    {
+      "check": "movil-admin-file-chooser",
+      "ok": true,
+      "detalle": "file chooser móvil admin"
+    },
+    {
+      "check": "movil-admin-sin-dialogo",
+      "ok": true,
+      "detalle": "{'dialogos': 0, 'gum': 0, 'clicks': 1}"
+    },
+    {
+      "check": "movil-soporte-file-chooser",
+      "ok": true,
+      "detalle": "file chooser móvil soporte"
+    },
+    {
+      "check": "movil-soporte-sin-dialogo",
+      "ok": true,
+      "detalle": "{'dialogos': 0, 'gum': 0, 'clicks': [{'id': 'soporte-foto', 'accept': 'image/png,image/jpeg,image/webp', 'capture': 'environment', 'data': '', 't': 422.10000002384186}]}"
+    },
+    {
+      "check": "movil-soporte-un-solo-disparo",
+      "ok": true,
+      "detalle": "[{'id': 'soporte-foto', 'accept': 'image/png,image/jpeg,image/webp', 'capture': 'environment', 'data': '', 't': 422.10000002384186}]"
+    },
+    {
+      "check": "movil-pointer-none-file-chooser",
+      "ok": true,
+      "detalle": "file chooser"
+    },
+    {
+      "check": "movil-pointer-none-nativa",
+      "ok": true,
+      "detalle": "{'usar': True, 'dialogos': 0, 'gum': 0, 'clicks': 1}"
+    },
+    {
+      "check": "movil-sin-matchmedia-file-chooser",
+      "ok": true,
+      "detalle": "file chooser"
+    },
+    {
+      "check": "movil-sin-matchmedia-nativa",
+      "ok": true,
+      "detalle": "{'usar': True, 'dialogos': 0, 'gum': 0, 'clicks': 1}"
+    },
+    {
+      "check": "consola-sin-errores-qa",
+      "ok": true,
+      "detalle": "[]"
+    }
+  ]
+}

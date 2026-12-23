@@ -25,6 +25,11 @@ desplegada, navegador y fecha.
    `enviado`, `pendiente` o `error`, y `issue_url` queda vacío hasta que exista
    el issue. Un envío inválido responde `4xx` y no guarda nada.
 
+En el campo de adjuntos, **Tomar foto** abre la cámara con vista previa en
+escritorio (**Capturar foto** entrega un JPEG del cuadro) o usa la cámara nativa
+en móvil; **Elegir archivo** también está disponible. La compresión actual no
+cambia: una imagen de más de 5 MB se reduce antes de enviarse.
+
 Un fallo al crear el issue deja el reporte en `error`. Un fallo del release o de
 un asset **no** lo deja en `error`: el issue se crea igual y el cuerpo incluye
 una nota con los adjuntos que no se pudieron publicar.

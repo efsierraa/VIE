@@ -589,6 +589,48 @@
     });
   }
 
+  async function procesarArchivoFoto(inst, archivo) {
+    try {
+      if (!archivo || inst.destruido) return;
+      marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
+      const data = await comprimirFotoDocumento(archivo);
+      if (inst.destruido) return;
+      const teniaCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
+      const previaCodigo = Boolean(
+        inst.estado.evidenciaPrevia && METODOS_CODIGO.has(inst.estado.evidenciaPrevia)
+      );
+      inst.estado.foto = data;
+      inst.fotoHidden.value = data;
+      if (!teniaCodigo) {
+        if (
+          previaCodigo &&
+          inst.estado.numeroOriginal !== null &&
+          inst.numeroInput.value.trim() === inst.estado.numeroOriginal &&
+          tipoActual(inst) === inst.estado.tipoOriginal
+        ) {
+          // Se deja el método vacío para que el servidor conserve la evidencia
+          // previa del mismo documento y añada esta foto opcional.
+          inst.estado.metodo = "";
+          inst.estado.firma = "";
+          inst.estado.contenido = "";
+        } else {
+          inst.estado.metodo = "foto";
+          inst.estado.firma = "";
+          inst.estado.contenido = "";
+          inst.modo = "manual";
+        }
+      }
+      actualizarOcultos(inst);
+      actualizarInterfaz(inst);
+      marcarEstado(inst, TEXTOS_FOTO.lista, "ok");
+      inst.fotoAmpliar.focus({ preventScroll: true });
+    } catch (err) {
+      if (!inst.destruido) {
+        marcarEstado(inst, err && err.message ? err.message : TEXTOS_FOTO.errorLeer, "error");
+      }
+    }
+  }
+
   function textoAyudaFoto(inst) {
     const info = perfilTipoActual(inst);
     if (inst.estado.foto) return window.tSeguro("js.id.foto_cambiar_ayuda");
@@ -1807,6 +1849,7 @@
       analizando: false,
       tokenAnalisis: 0,
       temporizadorQr: null,
+      fotoCamara: null,
       destruido: false,
     };
 
@@ -1965,53 +2008,39 @@
       }
     });
 
-    botonFoto.addEventListener("click", () => {
-      inst.fotoArchivo.click();
-      if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
-    });
+    if (window.FotoCamara && typeof window.FotoCamara.activar === "function") {
+      inst.fotoCamara = window.FotoCamara.activar({
+        boton: botonFoto,
+        inputCamara: fotoArchivo,
+        inputArchivo: fotoArchivo,
+        alCapturar: (archivo) => procesarArchivoFoto(inst, archivo),
+        titulo: () => {
+          const clave = "js.foto_camara.titulo_documento";
+          const traducido = window.tSeguro(clave);
+          if (traducido && traducido !== clave) {
+            const texto = String(traducido).trim();
+            if (texto) return texto;
+          }
+          return String(botonFoto.textContent || "").trim();
+        },
+        ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
+        detenerEscaner: () => {
+          if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
+        },
+      });
+    } else {
+      botonFoto.addEventListener("click", () => {
+        inst.fotoArchivo.click();
+        if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
+      });
+    }
 
-    inst.fotoArchivo.addEventListener("change", async () => {
+    // La captura del diálogo llega por alCapturar; este change es el único
+    // camino para archivos de cámara nativa o selección de archivo.
+    inst.fotoArchivo.addEventListener("change", () => {
       const archivo = inst.fotoArchivo.files && inst.fotoArchivo.files[0];
       inst.fotoArchivo.value = "";
-      if (!archivo) return;
-      marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
-      try {
-        const data = await comprimirFotoDocumento(archivo);
-        if (inst.destruido) return;
-        const teniaCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
-        const previaCodigo = Boolean(
-          inst.estado.evidenciaPrevia && METODOS_CODIGO.has(inst.estado.evidenciaPrevia)
-        );
-        inst.estado.foto = data;
-        inst.fotoHidden.value = data;
-        if (!teniaCodigo) {
-          if (
-            previaCodigo &&
-            inst.estado.numeroOriginal !== null &&
-            inst.numeroInput.value.trim() === inst.estado.numeroOriginal &&
-            tipoActual(inst) === inst.estado.tipoOriginal
-          ) {
-            // Se deja el método vacío para que el servidor conserve la evidencia
-            // previa del mismo documento y añada esta foto opcional.
-            inst.estado.metodo = "";
-            inst.estado.firma = "";
-            inst.estado.contenido = "";
-          } else {
-            inst.estado.metodo = "foto";
-            inst.estado.firma = "";
-            inst.estado.contenido = "";
-            inst.modo = "manual";
-          }
-        }
-        actualizarOcultos(inst);
-        actualizarInterfaz(inst);
-        marcarEstado(inst, TEXTOS_FOTO.lista, "ok");
-        inst.fotoAmpliar.focus({ preventScroll: true });
-      } catch (err) {
-        if (!inst.destruido) {
-          marcarEstado(inst, err && err.message ? err.message : TEXTOS_FOTO.errorLeer, "error");
-        }
-      }
+      procesarArchivoFoto(inst, archivo);
     });
 
     inst.fotoQuitar.addEventListener("click", () => {
@@ -2351,6 +2380,10 @@
     inst.destruido = true;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
+    if (inst.fotoCamara) {
+      if (typeof inst.fotoCamara.cerrar === "function") inst.fotoCamara.cerrar();
+      if (typeof inst.fotoCamara.destruir === "function") inst.fotoCamara.destruir();
+    }
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     instancias.delete(inst.contenedor);
     if (ultimoEnfocado === inst) ultimoEnfocado = null;

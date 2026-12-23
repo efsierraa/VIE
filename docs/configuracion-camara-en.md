@@ -85,6 +85,38 @@ Before permission is granted, `enumerateDevices()` may return devices without a 
 
 The dialog listens for `devicechange` while open and enumerates again if devices change. The options list is built with `document.createElement` and `textContent`; HTML is not inserted with device names.
 
+## Photo from the camera
+
+The package photo (`/guarda/paquetes`), document supporting photo (`/guarda` and
+`/admin/historial`), and support photo (`/soporte`) forms use the shared module
+`app/static/js/foto_camara.js`, loaded in `base.html` before page scripts. Its behavior
+depends on the pointer:
+
+- **Desktop (fine pointer)**: the button first stops the open camera scanner (package guide
+  or delivery; document code in identification) and opens a native `<dialog>` with
+  `showModal()`, `<video>` preview, and muted sound. The dialog has a surface-specific
+  title, visible help, status (`role="status"`), error (`role="alert"`), and the actions
+  **Capture photo**, **Choose file**, and **Cancel**, plus ✕. Focus starts on **Cancel**
+  while permission is requested; once the camera is ready it moves to **Capture photo** if
+  the person has not moved focus. **Capture photo** draws the frame to a `<canvas>` and
+  delivers a JPEG `File` (`.jpg`, no EXIF) generated with `toBlob("image/jpeg", 0.9)` to
+  each flow; it does not resize or compress: `comprimirFoto` in packages,
+  `comprimirFotoDocumento` in documents, and `archivoPreparado` in support still do that.
+  Closing with ✕, **Cancel**, `Escape`, or a backdrop click stops all tracks, clears
+  `video.srcObject`, and returns focus to the trigger if it is still visible.
+- **Mobile (`pointer: coarse`, `pointer: none`, or no `matchMedia`)**: it does not open a
+  dialog or call `getUserMedia`; the first operation of the click is the synchronous
+  `click()` of `<input type="file" capture="environment">`, and then the open scanner is
+  stopped. The native camera and current compression do not change.
+
+Camera errors appear in `role="alert"` with translatable texts: permission denied
+(`NotAllowedError`), no camera (`NotFoundError`, `OverconstrainedError`), camera busy
+(`NotReadableError`, `AbortError`), or no API/insecure context (`SecurityError` or missing
+`mediaDevices`). A denied permission does not retry automatically and **Choose file**
+remains available in one click. A failed or cancelled capture does not erase a previous
+photo in the form. QA evidence is in
+[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md).
+
 ## Accessibility and CSP
 
 - The dialog is a native `<dialog>` opened with `showModal()`, with `aria-labelledby`, `aria-describedby`, and focus returned to the hamburger button on close.
@@ -101,6 +133,8 @@ The dialog listens for `devicechange` while open and enumerates again if devices
 - `app/static/js/porteria.js`: dialog, enumeration, persistence, shared indicator, and camera startup helpers.
 - `app/static/js/guarda_ingresos.js` and `app/static/js/guarda_paquetes.js`: use of the helpers in the three scanners.
 - `app/static/js/escaneo_barras.js`: custom Code128 reader, zoom crop, and free-text validation.
+- `app/static/js/foto_camara.js`: photo dialog with preview on desktop and synchronous
+  `capture` input trigger on mobile; used by packages, documents, and support.
 - `app/static/app.js`: accessible opening/closing of the floating menu.
 - `app/static/style.css`: menu, dialog, and guide box styles.
 

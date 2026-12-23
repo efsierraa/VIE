@@ -75,7 +75,7 @@ flowchart TD
 
 ## Foto de suporte
 
-- É escolhida com a câmera do celular ou um arquivo JPEG, PNG ou WebP, é comprimida no navegador e o servidor a valida com Pillow, recodifica-a em JPEG e elimina EXIF/GPS.
+- É escolhida com a câmera do desktop em um diálogo com pré-visualização (`Capturar foto` entrega um JPEG do quadro), com a câmera nativa do celular no mobile (`capture="environment"`) ou com um arquivo JPEG, PNG ou WebP; é comprimida no navegador e o servidor a valida com Pillow, recodifica-a em JPEG e elimina EXIF/GPS.
 - É **obrigatória** quando o documento não tem código legível; é opcional quando já se escaneou um PDF417, QR ou MRZ.
 - É guardada cifrada na tabela à parte `document_evidence_photos` durante 12 meses e a veem apenas guarda e administração; o morador não a vê.
 
