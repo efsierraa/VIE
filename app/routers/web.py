@@ -1376,6 +1376,23 @@ def _exigir_origen(request: Request, db: Session, *, requerido: bool = False) ->
         raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
 
 
+def _limpiar_solicitud_prueba(db: Session, solicitud_id: int | None) -> None:
+    if solicitud_id is None:
+        return
+    try:
+        db.query(pruebas_gratuitas.SolicitudPrueba).filter(
+            pruebas_gratuitas.SolicitudPrueba.id == solicitud_id
+        ).delete(synchronize_session=False)
+        db.commit()
+    except Exception as cleanup_exc:
+        db.rollback()
+        log.warning(
+            "suscripcion_verificacion_limpieza_error solicitud_id=%s tipo=%s",
+            solicitud_id,
+            type(cleanup_exc).__name__,
+        )
+
+
 def _render_suscribirse(
     request: Request,
     db: Session,
@@ -1643,18 +1660,7 @@ def suscribirse_post(
             )
         except prueba_correo.CorreoNoDisponible:
             if solicitud_id is not None:
-                try:
-                    db.query(pruebas_gratuitas.SolicitudPrueba).filter(
-                        pruebas_gratuitas.SolicitudPrueba.id == solicitud_id
-                    ).delete(synchronize_session=False)
-                    db.commit()
-                except Exception as cleanup_exc:
-                    db.rollback()
-                    log.warning(
-                        "suscripcion_verificacion_limpieza_error solicitud_id=%s tipo=%s",
-                        solicitud_id,
-                        type(cleanup_exc).__name__,
-                    )
+                _limpiar_solicitud_prueba(db, solicitud_id)
             else:
                 db.rollback()
             log.warning("suscripcion_verificacion_correo_no_disponible")
@@ -1668,6 +1674,7 @@ def suscribirse_post(
             )
         except Exception:
             db.rollback()
+            _limpiar_solicitud_prueba(db, solicitud_id)
             log.exception("suscripcion_verificacion_error")
             raise
         return RedirectResponse("/suscribirse/verificar-correo", status_code=303)

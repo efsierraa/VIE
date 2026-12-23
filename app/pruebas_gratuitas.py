@@ -277,12 +277,53 @@ def preparar_solicitud_prueba(
         .filter(SolicitudPrueba.email_hash == email_hash)
         .first()
     )
+    codigo = validado["conjuntos"][0][1]
+    extras_json = json.dumps(
+        [
+            {"conjunto": nombre, "codigo": codigo_extra}
+            for nombre, codigo_extra in validado["conjuntos"][1:]
+        ],
+        ensure_ascii=False,
+    )
     if existente is not None:
-        token = _token_de_solicitud(existente, momento)
-        existente.token_hash = hash_token_solicitud(token)
+        nuevos = {
+            "email": validado["email"],
+            "organizacion": validado["organizacion"],
+            "conjunto": validado["conjuntos"][0][0],
+            "codigo": codigo,
+            "pais": validado["pais"],
+            "extras": extras_json,
+            "nombres": validado["nombres"],
+            "apellidos": validado["apellidos"],
+            "username": validado["username"],
+            "idioma": validado.get("idioma") or idioma or "es",
+        }
+        try:
+            cambio = any(getattr(existente, campo) != valor for campo, valor in nuevos.items())
+        except (pii.PiiDescifradoError, SQLAlchemyError, ValueError, TypeError):
+            cambio = True
+        if cambio:
+            if codigo != existente.codigo and (
+                db.query(SolicitudPrueba.id)
+                .filter(
+                    SolicitudPrueba.codigo == codigo,
+                    SolicitudPrueba.id != existente.id,
+                )
+                .first()
+                is not None
+            ):
+                raise SuscripcionInvalida("suscripcion.error.codigo_duplicado")
+            for campo, valor in nuevos.items():
+                setattr(existente, campo, valor)
+            existente.password_hash = validado["password_hash"]
+            token = secrets.token_urlsafe(32)
+            existente.token_hash = hash_token_solicitud(token)
+            existente.token_cifrado = token
+        else:
+            existente.password_hash = validado["password_hash"]
+            token = _token_de_solicitud(existente, momento)
         existente.expira_en = momento + timedelta(hours=horas_verificacion_prueba())
         return existente, token
-    codigo = validado["conjuntos"][0][1]
     if (
         db.query(SolicitudPrueba.id)
         .filter(SolicitudPrueba.codigo == codigo)
@@ -300,13 +341,7 @@ def preparar_solicitud_prueba(
         conjunto=validado["conjuntos"][0][0],
         codigo=codigo,
         pais=validado["pais"],
-        extras=json.dumps(
-            [
-                {"conjunto": nombre, "codigo": codigo}
-                for nombre, codigo in validado["conjuntos"][1:]
-            ],
-            ensure_ascii=False,
-        ),
+        extras=extras_json,
         nombres=validado["nombres"],
         apellidos=validado["apellidos"],
         username=validado["username"],

@@ -5879,6 +5879,10 @@ def _autorizar_exportacion_asistente_conjunto(
             .filter(Conjunto.id == int(reg.conjunto_id))
             .first()
         )
+        if conjunto is None:
+            raise HTTPException(
+                401, i18n.tr(request, "asistente.export_token_invalido")
+            )
         _exigir_acceso_exportacion_conjunto(request, conjunto)
         return "token", int(reg.conjunto_id), reg, None
     usuario = current_user_or_none(request, db)
