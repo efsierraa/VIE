@@ -215,10 +215,16 @@ stateDiagram-v2
    organización.
 4. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
    comprador autoriza el medio de pago en el checkout y vuelve a
-   `/suscripcion/estado/<token>`. Si la compra incluye varios conjuntos, se inicia el
-   pago del primero y los demás quedan pendientes para pagarlos desde la lista de la
-   organización. Si el Conjunto está en prueba y el pago se aprueba antes de la
-   purga, convierte a suscripción pagada y el mes empieza en `max(hoy, fin_en)`.
+   `/suscripcion/estado/<token>`. El `POST` a `/suscripcion/pagar` responde con un
+   redirect al checkout; la CSP de `app/main.py` permite en `form-action` los
+   dominios de Mercado Pago (`https://mercadopago.com.co`,
+   `https://*.mercadopago.com.co`, `https://mercadopago.com` y
+   `https://*.mercadopago.com`), porque Chrome y Safari aplican `form-action` al
+   destino del redirect y no solo al `action` del formulario. Si la compra incluye
+   varios conjuntos, se inicia el pago del primero y los demás quedan pendientes
+   para pagarlos desde la lista de la organización. Si el Conjunto está en prueba y
+   el pago se aprueba antes de la purga, convierte a suscripción pagada y el mes
+   empieza en `max(hoy, fin_en)`.
 5. El webhook `subscription_authorized_payment` o `payment` aprobado activa la
    cuenta, extiende un mes y registra el pago. La referencia única
    `mp:<payment_id>` hace idempotentes ambos eventos y los reintentos.

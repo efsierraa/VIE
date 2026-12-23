@@ -2835,7 +2835,9 @@ async def cabeceras_seguridad(request: Request, call_next):
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
         "script-src 'self' https://cdn.jsdelivr.net; connect-src 'self'; "
-        "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+        "font-src 'self'; object-src 'none'; base-uri 'self'; "
+        "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
+        "https://mercadopago.com https://*.mercadopago.com; "
         "frame-ancestors 'none'",
     )
     if os.environ.get("VIE_COOKIE_SECURE") == "1":
