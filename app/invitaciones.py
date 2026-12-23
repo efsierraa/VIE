@@ -63,7 +63,7 @@ def url_relativa(token: str) -> str:
 
 
 def datos_mensaje(
-    user: User, conjunto: Conjunto, url: str, idioma: str | None = None
+    user: User, conjunto: Conjunto, url: str
 ) -> tuple[str, str, dict[str, str]]:
     """Asunto, texto libre y variables posicionales de la plantilla de WhatsApp.
 
@@ -71,8 +71,7 @@ def datos_mensaje(
     del contexto de quien envía; si tampoco, español.
     """
     codigo = i18n.idioma_de_destinatario(
-        getattr(user, "idioma", None),
-        idioma if idioma is not None else i18n.idioma_contexto_bruto(),
+        getattr(user, "idioma", None), i18n.idioma_contexto_bruto()
     )
     nombre = (user.nombres or user.username).strip()
     horas = i18n.traducir(codigo, "invitacion.aviso_horas", horas=HORAS_INVITACION)
@@ -172,10 +171,7 @@ async def enviar_invitacion(
         return resultado
 
     url = base.rstrip("/") + url_relativa(token)
-    idioma = i18n.idioma_de_destinatario(
-        getattr(user, "idioma", None), i18n.idioma_contexto_bruto()
-    )
-    asunto, texto, variables = datos_mensaje(user, conjunto, url, idioma=idioma)
+    asunto, texto, variables = datos_mensaje(user, conjunto, url)
     canales = adaptadores if adaptadores is not None else recordatorios.adaptadores_actuales()
     email_adapter = canales.get(recordatorios.CANAL_EMAIL)
     whatsapp_adapter = canales.get(recordatorios.CANAL_WHATSAPP)

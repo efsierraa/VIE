@@ -37,7 +37,7 @@ from app import (
     recordatorios,
     retencion_suscripciones,
 )
-from app.auth import SESSION_COOKIE, SuscripcionVencida, current_user_or_none
+from app.auth import SuscripcionVencida, current_user_or_none
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
@@ -1662,12 +1662,14 @@ def _agregar_idioma_usuario() -> None:
     try:
         with engine.begin() as conn:
             conn.exec_driver_sql(f"ALTER TABLE users {agregar} idioma VARCHAR(5)")
-    except SQLAlchemyError as error:
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
         actuales = {c["name"] for c in inspect(engine).get_columns("users")}
-        if "idioma" not in actuales:
-            _vie_log.exception("users_idioma_migracion_fallo original=%s", error)
-            raise RuntimeError("No se pudo agregar la columna idioma a users") from error
-        _vie_log.warning("users_idioma_columna_ya_existente error=%s", error)
+        if not _error_columna_existente(exc, "idioma") or "idioma" not in actuales:
+            _vie_log.exception("users_idioma_migracion_fallo original=%s", exc)
+            raise RuntimeError("No se pudo agregar la columna idioma a users") from exc
+        _vie_log.warning("users_idioma_columna_ya_existente error=%s", exc)
 
 
 def _agregar_columnas_contingencia_paquetes() -> None:
@@ -2775,15 +2777,15 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
             raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
     elegido = i18n.normalizar_idioma(idioma)
-    if request.cookies.get(SESSION_COOKIE):
-        try:
-            with SessionLocal() as db:
-                usuario = current_user_or_none(request, db)
-                if usuario is not None and usuario.idioma != elegido:
-                    usuario.idioma = elegido
-                    db.commit()
-        except SQLAlchemyError:
-            _vie_log.exception("idioma_cuenta_guardar_falló")
+    with SessionLocal() as db:
+        usuario = current_user_or_none(request, db)
+        if usuario is not None and usuario.idioma != elegido:
+            usuario.idioma = elegido
+            try:
+                db.commit()
+            except SQLAlchemyError:
+                db.rollback()
+                _vie_log.exception("idioma_cuenta_guardar_falló")
     ruta = siguiente.replace("\\", "")
     partes = urlparse(ruta)
     ruta_decodificada = unquote(partes.path)
