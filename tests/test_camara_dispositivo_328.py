@@ -302,6 +302,8 @@ function probarPorteria() {
     restriccionesDesdeAlmacen: sinModulo.contexto.restriccionesVideoCamara({}, false, null),
     restriccionesUndefined: sinModulo.contexto.restriccionesVideoCamara({}, false, undefined),
     restriccionesConId: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
+    restriccionesNumerico: sinModulo.contexto.restriccionesVideoCamara({}, false, 123),
+    restriccionesCero: sinModulo.contexto.restriccionesVideoCamara({}, false, 0),
     restriccionesAutomatica: sinModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
     restriccionesFacingLlamador: sinModulo.contexto.restriccionesVideoCamara({ facingMode: { exact: "user" } }, true, "cam-p"),
     errorNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
@@ -397,6 +399,14 @@ async function escenarioFoto(opciones) {
               }
               return Promise.reject(err);
             }
+            if (respuesta && respuesta.errorPrevio) {
+              const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
+              const cajaError = dialogo ? dialogo.querySelector(".foto-camara-error") : null;
+              if (cajaError) {
+                cajaError.textContent = "js.foto_camara.error_abrir";
+                cajaError.hidden = false;
+              }
+            }
             return Promise.resolve(crearStream());
           },
         },
@@ -483,6 +493,10 @@ async function escenarioFoto(opciones) {
       guardada: "cam-b",
       sinModulo: true,
       respuestas: [{ error: "NotFoundError" }],
+    }),
+    respaldoConErrorPrevio: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "NotFoundError" }, { errorPrevio: true }],
     }),
     sinModuloSinPermiso: await escenarioFoto({
       guardada: "cam-b",
@@ -682,6 +696,14 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert sin_modulo_respaldo["tomarDisabled"] is False
     assert sin_modulo_respaldo["guardada"] == "cam-b"
 
+    con_error_previo = foto["respaldoConErrorPrevio"]
+    assert con_error_previo["avisoVisible"] is True
+    assert con_error_previo["avisoTexto"] == "js.foto_camara.camara_automatica_aviso"
+    assert con_error_previo["errorVisible"] is False
+    assert con_error_previo["errorTexto"] == ""
+    assert con_error_previo["tomarDisabled"] is False
+    assert con_error_previo["guardada"] == "cam-b"
+
     sin_modulo_permiso = foto["sinModuloSinPermiso"]
     assert sin_modulo_permiso["llamadas"] == [
         {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
@@ -772,6 +794,8 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "restriccionesDesdeAlmacen": {"deviceId": {"exact": "cam-p"}},
         "restriccionesUndefined": {"deviceId": {"exact": "cam-p"}},
         "restriccionesConId": {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-p"}},
+        "restriccionesNumerico": {"deviceId": {"exact": "123"}},
+        "restriccionesCero": {"facingMode": {"ideal": "environment"}},
         "restriccionesAutomatica": {"facingMode": {"ideal": "environment"}},
         "restriccionesFacingLlamador": {"facingMode": {"exact": "user"}},
         "errorNotFound": True,

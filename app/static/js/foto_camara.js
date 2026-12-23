@@ -162,6 +162,7 @@
   }
 
   function mostrarAviso(clave) {
+    limpiarError();
     const caja = botonDialogo(".foto-camara-aviso");
     if (!caja) return;
     caja.textContent = texto(clave);
