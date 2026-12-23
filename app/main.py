@@ -826,8 +826,10 @@ def _agregar_prueba_gratuita_config() -> None:
         for nombre, _definicion in faltantes
     ):
         raise RuntimeError("Columna de prueba gratuita no permitida")
+    columna_fallida = None
     try:
         for nombre, definicion in faltantes:
+            columna_fallida = nombre
             with engine.begin() as conn:
                 conn.exec_driver_sql(
                     f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
@@ -837,8 +839,8 @@ def _agregar_prueba_gratuita_config() -> None:
             columna["name"]
             for columna in inspect(engine).get_columns("suscripcion_config")
         }
-        duplicada = any(
-            _error_columna_existente(error, nombre) for nombre, _ in faltantes
+        duplicada = columna_fallida is not None and _error_columna_existente(
+            error, columna_fallida
         )
         if (
             _error_de_conexion(error)

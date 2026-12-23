@@ -67,10 +67,14 @@
   const validarEntero = (campo, claveError) => {
     const valor = enteroValido(campo);
     if (valor === null) {
-      if (campo && typeof campo.focus === "function") campo.focus();
+      if (campo) {
+        campo.setAttribute("aria-invalid", "true");
+        if (typeof campo.focus === "function") campo.focus();
+      }
       avisarError(traducir(claveError));
       return null;
     }
+    if (campo) campo.removeAttribute("aria-invalid");
     return valor;
   };
 
@@ -93,7 +97,9 @@
     };
     const cambiarTraducido = (clave, claveI18n, parametros) => {
       const texto = traducir(claveI18n, parametros);
-      if (texto && texto !== claveI18n) cambiarTexto(clave, texto);
+      if (texto && texto !== claveI18n && !/\{[a-zA-Z_]+\}/.test(texto)) {
+        cambiarTexto(clave, texto);
+      }
     };
     const cambiarEstado = (clave, activo) => {
       const chip = chipDe(clave);

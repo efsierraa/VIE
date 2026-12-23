@@ -369,8 +369,10 @@ def _prueba_sin_cerrar(prueba: PruebaSuscripcion | None) -> bool:
     )
 
 
-def _prueba_en_curso(suscripcion: Suscripcion | None) -> bool:
-    return _prueba_sin_cerrar(_prueba_de(suscripcion))
+def _prueba_en_curso(
+    suscripcion: Suscripcion | None, ahora: datetime | None = None
+) -> bool:
+    return estado_efectivo(suscripcion, ahora) == "prueba"
 
 
 def _dias_restantes(fin_en: datetime, ahora: datetime) -> int:
@@ -498,7 +500,7 @@ def resumen_suscripcion(
     prueba_vencida = estado == "prueba_vencida"
     prueba_fin = prueba.fin_en if prueba_sin_cerrar else None
     prueba_dias = (
-        max(1, int((prueba.fin_en - prueba.inicio_en).total_seconds() // 86400))
+        _dias_restantes(prueba.fin_en, prueba.inicio_en)
         if prueba_sin_cerrar
         else None
     )
@@ -525,6 +527,9 @@ def resumen_suscripcion(
         "dias_restantes": dias_restantes,
         "prueba_por_vencer": prueba_por_vencer,
         "prueba_vencida": prueba_vencida,
+        "prueba_limite_usuarios": (
+            int(prueba.limite_usuarios) if prueba_sin_cerrar else None
+        ),
         "limite_efectivo": limite_efectivo,
         "precio_cop": suscripcion.precio_cop if suscripcion is not None else cfg.precio_cop,
         "moneda": suscripcion.moneda if suscripcion is not None else "COP",
@@ -961,7 +966,7 @@ def crear_suscripciones_pendientes(
                 inicio_en=ahora_prueba,
                 fin_en=ahora_prueba + timedelta(days=int(cfg.prueba_dias)),
                 limite_usuarios=int(cfg.prueba_limite_usuarios),
-                idioma=(datos["idioma"] if "idioma" in datos else "es"),
+                idioma=datos["idioma"],
             )
             suscripcion.prueba = prueba_principal
         elif usar_prueba and prueba_principal is not None:

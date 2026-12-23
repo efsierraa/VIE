@@ -127,9 +127,7 @@
 <section class="card" id="suscripcion-cuentas">
   <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
   {% if prueba_vencida %}
-  {% set suscripcion_actual = resumen.suscripcion if resumen.suscripcion is defined and resumen.suscripcion else none %}
-  {% set prueba_actual = suscripcion_actual.prueba if suscripcion_actual and suscripcion_actual.prueba else none %}
-  {% set limite_cuentas = prueba_actual.limite_usuarios if prueba_actual and prueba_actual.limite_usuarios is not none else (config.prueba_limite_usuarios if config.prueba_limite_usuarios is defined and config.prueba_limite_usuarios is not none else 25) %}
+  {% set limite_cuentas = resumen.prueba_limite_usuarios if resumen.prueba_limite_usuarios is defined and resumen.prueba_limite_usuarios is not none else (config.prueba_limite_usuarios if config.prueba_limite_usuarios is defined and config.prueba_limite_usuarios is not none else 25) %}
   <p>{{ t('suscripcion.prueba_vencida_cuentas', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(limite_cuentas, idioma)) }}</p>
   {% else %}
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(config.limite_usuarios|default(25)), true), idioma)) }}</p>

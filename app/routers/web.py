@@ -1598,6 +1598,7 @@ def suscribirse_post(
                 modo_pago=modo_pago,
             )
     if intenta_prueba:
+        solicitud_id = None
         try:
             validado = suscripciones.validar_alta_publica(
                 db,
@@ -1614,6 +1615,8 @@ def suscribirse_post(
             solicitud, token = pruebas_gratuitas.preparar_solicitud_prueba(
                 db, validado=validado, idioma=validado["idioma"]
             )
+            solicitud_id = solicitud.id
+            db.commit()
             prueba_correo.enviar_verificacion(
                 db,
                 request,
@@ -1626,7 +1629,6 @@ def suscribirse_post(
                 idioma=validado["idioma"],
                 email_soporte=validado["cfg"].email_soporte,
             )
-            db.commit()
         except suscripciones.SuscripcionInvalida as exc:
             db.rollback()
             return _render_suscribirse(
@@ -1639,7 +1641,16 @@ def suscribirse_post(
                 prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",
             )
         except prueba_correo.CorreoNoDisponible:
-            db.rollback()
+            if solicitud_id is not None:
+                try:
+                    db.query(pruebas_gratuitas.SolicitudPrueba).filter(
+                        pruebas_gratuitas.SolicitudPrueba.id == solicitud_id
+                    ).delete(synchronize_session=False)
+                    db.commit()
+                except Exception:
+                    db.rollback()
+            else:
+                db.rollback()
             log.warning("suscripcion_verificacion_correo_no_disponible")
             return _render_suscribirse(
                 request,
@@ -1685,8 +1696,6 @@ def suscribirse_post(
     suscripcion = creadas[0]
     token_estado = suscripcion.checkout_token
     id_estado = suscripcion.id
-    if accion_normalizada == "prueba":
-        return RedirectResponse(_url_estado_token(token_estado), status_code=303)
     if accion_normalizada == "manual":
         try:
             for creada in creadas:

@@ -261,7 +261,8 @@ def preparar_solicitud_prueba(
         raise SuscripcionInvalida("error.email_invalido") from exc
     email_hash = hash_email_elegibilidad(canonico)
     db.query(SolicitudPrueba).filter(
-        SolicitudPrueba.expira_en <= momento
+        SolicitudPrueba.email_hash == email_hash,
+        SolicitudPrueba.expira_en <= momento,
     ).delete(synchronize_session=False)
     if (
         db.query(PruebaElegibilidad.id)
@@ -277,6 +278,7 @@ def preparar_solicitud_prueba(
     )
     if existente is not None:
         token = _token_de_solicitud(existente, momento)
+        existente.token_hash = hash_token_solicitud(token)
         existente.expira_en = momento + timedelta(hours=horas_verificacion_prueba())
         return existente, token
     codigo = validado["conjuntos"][0][1]

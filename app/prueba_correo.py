@@ -69,9 +69,13 @@ def _enviar_sync(
         else:
             enviar_sync = getattr(email, "_enviar_sync", None)
             if not callable(enviar_sync):
-                raise CorreoNoDisponible("envio_async_en_bucle")
+                raise RuntimeError(
+                    "prueba_correo: envío síncrono invocado dentro de un bucle activo"
+                )
             enviar_sync(destinatario, asunto, texto)
     except CorreoNoDisponible:
+        raise
+    except RuntimeError:
         raise
     except Exception as exc:
         log.warning("prueba_correo_error tipo=%s", type(exc).__name__)
