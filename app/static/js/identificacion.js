@@ -2035,6 +2035,8 @@
       });
     }
 
+    // La captura del diálogo llega por alCapturar; este change es el único
+    // camino para archivos de cámara nativa o selección de archivo.
     inst.fotoArchivo.addEventListener("change", () => {
       const archivo = inst.fotoArchivo.files && inst.fotoArchivo.files[0];
       inst.fotoArchivo.value = "";

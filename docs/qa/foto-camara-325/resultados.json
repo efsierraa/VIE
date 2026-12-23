@@ -462,22 +462,22 @@
       "detalle": "[{'id': 'soporte-foto', 'accept': 'image/png,image/jpeg,image/webp', 'capture': 'environment', 'data': '', 't': 422.10000002384186}]"
     },
     {
-      "check": "movil-pointer_none-file-chooser",
+      "check": "movil-pointer-none-file-chooser",
       "ok": true,
       "detalle": "file chooser"
     },
     {
-      "check": "movil-pointer_none-nativa",
+      "check": "movil-pointer-none-nativa",
       "ok": true,
       "detalle": "{'usar': True, 'dialogos': 0, 'gum': 0, 'clicks': 1}"
     },
     {
-      "check": "movil-sin_matchmedia-file-chooser",
+      "check": "movil-sin-matchmedia-file-chooser",
       "ok": true,
       "detalle": "file chooser"
     },
     {
-      "check": "movil-sin_matchmedia-nativa",
+      "check": "movil-sin-matchmedia-nativa",
       "ok": true,
       "detalle": "{'usar': True, 'dialogos': 0, 'gum': 0, 'clicks': 1}"
     },

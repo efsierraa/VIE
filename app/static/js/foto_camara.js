@@ -271,8 +271,13 @@
     if (!estado.abierto || !estado.opciones) return;
     const entrada = estado.opciones.inputArchivo || estado.opciones.inputCamara;
     if (!entrada || typeof entrada.click !== "function") return;
-    cerrarDialogo();
-    entrada.click();
+    try {
+      entrada.click();
+    } catch (err) {
+      console.error("abrir selector de foto:", err);
+    } finally {
+      cerrarDialogo();
+    }
   }
 
   function capturar() {
@@ -480,10 +485,24 @@
     estado.aperturaEnCurso = true;
     try {
       if (typeof opciones.detenerEscaner === "function") {
+        let temporizador = null;
         try {
-          await opciones.detenerEscaner();
+          const escanerDetenido = Promise.resolve(opciones.detenerEscaner());
+          const vencido = {};
+          const limite = new Promise((resolve) => {
+            temporizador = setTimeout(() => resolve(vencido), 3000);
+          });
+          const resultado = await Promise.race([escanerDetenido, limite]);
+          if (resultado === vencido) {
+            console.error("tiempo de espera agotado al cerrar escáner antes de la foto");
+          }
         } catch (err) {
           console.error("cerrar escáner antes de la foto:", err);
+        } finally {
+          if (temporizador !== null) {
+            clearTimeout(temporizador);
+            temporizador = null;
+          }
         }
       }
       abrirDialogo(opciones, disparador);
@@ -503,6 +522,7 @@
     const ayuda = opciones.ayuda;
 
     const alHacerClic = () => {
+      if (estado.abierto || boton.disabled) return;
       if (usarCamaraNativa()) {
         // En móvil la cámara nativa se abre primero y de forma síncrona; el
         // cierre del escáner ocurre después, dentro del mismo gesto. Quien
