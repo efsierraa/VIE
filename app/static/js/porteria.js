@@ -94,11 +94,16 @@ let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
 function leerCamaraGuardada() {
-  return window.CamaraDispositivo.leerCamaraGuardada();
+  const modulo = window.CamaraDispositivo;
+  return modulo && typeof modulo.leerCamaraGuardada === "function"
+    ? modulo.leerCamaraGuardada()
+    : "";
 }
 
 function guardarCamaraSeleccionada(deviceId) {
-  return window.CamaraDispositivo.guardarCamaraSeleccionada(deviceId);
+  const modulo = window.CamaraDispositivo;
+  if (!modulo || typeof modulo.guardarCamaraSeleccionada !== "function") return false;
+  return modulo.guardarCamaraSeleccionada(deviceId ? String(deviceId) : deviceId);
 }
 
 // La restauración experimental con IA es también una preferencia del
@@ -683,11 +688,18 @@ function crearBucleLectorBarras(video, opciones = {}) {
 }
 
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
-  return window.CamaraDispositivo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+    return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+  }
+  return { ...opciones, facingMode: { ideal: "environment" } };
 }
 
 function esErrorCamaraNoDisponible(err) {
-  return window.CamaraDispositivo.esErrorCamaraNoDisponible(err);
+  const modulo = window.CamaraDispositivo;
+  return modulo && typeof modulo.esErrorCamaraNoDisponible === "function"
+    ? modulo.esErrorCamaraNoDisponible(err)
+    : false;
 }
 
 async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {

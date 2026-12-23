@@ -442,7 +442,10 @@
   }
 
   function camaraGuardada() {
-    return window.CamaraDispositivo.leerCamaraGuardada();
+    const modulo = window.CamaraDispositivo;
+    return modulo && typeof modulo.leerCamaraGuardada === "function"
+      ? modulo.leerCamaraGuardada()
+      : "";
   }
 
   function normalizarPalabras(valor) {
@@ -784,7 +787,10 @@
   }
 
   function esErrorCamaraNoDisponible(err) {
-    return window.CamaraDispositivo.esErrorCamaraNoDisponible(err);
+    const modulo = window.CamaraDispositivo;
+    return modulo && typeof modulo.esErrorCamaraNoDisponible === "function"
+      ? modulo.esErrorCamaraNoDisponible(err)
+      : false;
   }
 
   function zoomDigitalDocumento(caja) {
@@ -822,15 +828,22 @@
     }
     const id = camaraGuardada();
     const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const restricciones = (usarAutomatica) => {
+      const modulo = window.CamaraDispositivo;
+      if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+        return modulo.restriccionesVideoCamara(base, usarAutomatica, id);
+      }
+      return { ...base, facingMode: { ideal: "environment" } };
+    };
     const pedir = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
     let respaldo = false;
     let stream;
     try {
-      stream = await pedir(id ? { ...base, deviceId: { exact: id } } : { ...base, facingMode: { ideal: "environment" } });
+      stream = await pedir(restricciones(false));
     } catch (err) {
       if (!id || !esErrorCamaraNoDisponible(err)) throw err;
       respaldo = true;
-      stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+      stream = await pedir(restricciones(true));
     }
     if (!id) {
       const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;

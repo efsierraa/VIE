@@ -18,6 +18,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 MODULO_CAMARA = RAIZ / "app" / "static" / "js" / "camara_dispositivo.js"
 MODULO_FOTO = RAIZ / "app" / "static" / "js" / "foto_camara.js"
 IDENTIFICACION = RAIZ / "app" / "static" / "js" / "identificacion.js"
+PORTERIA = RAIZ / "app" / "static" / "js" / "porteria.js"
 
 SCRIPT = r"""
 const fs = require('fs');
@@ -25,6 +26,7 @@ const vm = require('vm');
 const codigoModulo = fs.readFileSync(process.argv[1], 'utf8');
 const codigoFoto = fs.readFileSync(process.argv[2], 'utf8');
 const codigoIdentificacion = fs.readFileSync(process.argv[3], 'utf8');
+const codigoPorteria = fs.readFileSync(process.argv[4], 'utf8');
 
 function almacenar(items) {
   const datos = new Map(Object.entries(items || {}));
@@ -209,7 +211,7 @@ async function probarIdentificacion() {
     const contexto = vm.createContext({
       window, navigator, localStorage: datos, console, setTimeout, clearTimeout, Promise,
     });
-    vm.runInContext(codigoModulo, contexto);
+    if (!opciones.sinModulo) vm.runInContext(codigoModulo, contexto);
     vm.runInContext(fuente, contexto);
     const api = window.__pruebaIdentificacion;
     let resultado = null;
@@ -243,7 +245,56 @@ async function probarIdentificacion() {
       guardada: "",
       respuestas: [{ error: "NotFoundError" }],
     }),
+    sinModulo: await escenario({ guardada: "cam-doc", sinModulo: true }),
   };
+}
+
+function probarPorteria() {
+  function crear(conModulo, almacen, modulo) {
+    const window = {
+      tSeguro: (clave) => clave,
+      addEventListener() {},
+    };
+    if (modulo) window.CamaraDispositivo = modulo;
+    const document = {
+      getElementById() { return null; },
+      addEventListener() {},
+      querySelectorAll() { return []; },
+      querySelector() { return null; },
+    };
+    const contexto = vm.createContext({
+      window, document, navigator: {}, localStorage: almacen, console, setTimeout, clearTimeout,
+    });
+    if (conModulo) vm.runInContext(codigoModulo, contexto);
+    vm.runInContext(codigoPorteria, contexto);
+    return { contexto, window };
+  }
+  const almacenSinModulo = almacenar({ "vie_camara_id": "cam-p" });
+  const sinModulo = crear(false, almacenSinModulo);
+  const faltante = {
+    leer: sinModulo.contexto.leerCamaraGuardada(),
+    guardar: sinModulo.contexto.guardarCamaraSeleccionada("cam-x"),
+    restricciones: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
+    error: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
+    guardada: almacenSinModulo.getItem("vie_camara_id"),
+  };
+  const llamadas = [];
+  const conStub = crear(false, almacenar({}), {
+    guardarCamaraSeleccionada(deviceId) { llamadas.push(deviceId); return true; },
+  });
+  const normalizado = {
+    numero: conStub.contexto.guardarCamaraSeleccionada(123),
+    vacio: conStub.contexto.guardarCamaraSeleccionada(""),
+    argumentos: llamadas,
+  };
+  const almacenModulo = almacenar({ "vie_camara_id": "cam-p" });
+  const conModulo = crear(true, almacenModulo);
+  const normal = {
+    leida: conModulo.contexto.leerCamaraGuardada(),
+    restricciones: conModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
+    error: conModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
+  };
+  return { faltante, normalizado, normal };
 }
 
 async function esperarResultadoFoto(document) {
@@ -302,7 +353,7 @@ async function escenarioFoto(opciones) {
     window, document, navigator, localStorage: almacen, console,
     setTimeout, clearTimeout, File: class {}, Promise,
   });
-  vm.runInContext(codigoModulo, contexto);
+  if (!opciones.sinModulo) vm.runInContext(codigoModulo, contexto);
   vm.runInContext(codigoFoto, contexto);
   const boton = new Nodo("button");
   const input = new Nodo("input");
@@ -334,9 +385,10 @@ async function escenarioFoto(opciones) {
 }
 
 (async () => {
-  const modulo = probarModulo();
-  const identificacion = await probarIdentificacion();
-  const foto = {
+   const modulo = probarModulo();
+   const identificacion = await probarIdentificacion();
+   const porteria = probarPorteria();
+   const foto = {
     exito: await escenarioFoto({ guardada: "cam-b" }),
     respaldoNotFound: await escenarioFoto({
       guardada: "cam-b",
@@ -369,15 +421,16 @@ async function escenarioFoto(opciones) {
       respuestas: [{ error: "NotFoundError" }],
     }),
     automatica: await escenarioFoto({ guardada: "" }),
+    sinModulo: await escenarioFoto({ guardada: "cam-b", sinModulo: true }),
   };
-  console.log(JSON.stringify({ modulo, foto, identificacion }));
+  console.log(JSON.stringify({ modulo, foto, identificacion, porteria }));
 })();
 """
 
 
 def _ejecutar_script():
     r = subprocess.run(
-        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO), str(IDENTIFICACION)],
+        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO), str(IDENTIFICACION), str(PORTERIA)],
         capture_output=True,
         text=True,
         check=True,
@@ -526,6 +579,15 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert automatica["errorVisible"] is False
     assert automatica["tomarDisabled"] is False
 
+    sin_modulo = foto["sinModulo"]
+    assert sin_modulo["llamadas"] == []
+    assert sin_modulo["avisoVisible"] is False
+    assert sin_modulo["errorVisible"] is True
+    assert sin_modulo["errorTexto"] == "js.foto_camara.sin_api"
+    assert sin_modulo["errorRole"] == "alert"
+    assert sin_modulo["tomarDisabled"] is True
+    assert sin_modulo["guardada"] == "cam-b"
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_identificacion_respaldo_js_vm_conserva_preferencia():
@@ -562,6 +624,36 @@ def test_identificacion_respaldo_js_vm_conserva_preferencia():
     assert sin_preferencia["camaraLeida"] == ""
     assert sin_preferencia["guardada"] is None
 
+    sin_modulo = ident["sinModulo"]
+    assert sin_modulo["llamadas"] == [automatica]
+    assert sin_modulo["respaldo"] is False
+    assert sin_modulo["error"] is None
+    assert sin_modulo["camaraLeida"] == ""
+    assert sin_modulo["reconocidaNoDisponible"] is False
+    assert sin_modulo["guardada"] == "cam-doc"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
+    porteria = _ejecutar_script()["porteria"]
+    assert porteria["faltante"] == {
+        "leer": "",
+        "guardar": False,
+        "restricciones": {"width": {"ideal": 1920}, "facingMode": {"ideal": "environment"}},
+        "error": False,
+        "guardada": "cam-p",
+    }
+    assert porteria["normalizado"] == {
+        "numero": True,
+        "vacio": True,
+        "argumentos": ["123", ""],
+    }
+    assert porteria["normal"] == {
+        "leida": "cam-p",
+        "restricciones": {"facingMode": {"ideal": "environment"}},
+        "error": True,
+    }
+
 
 def test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido():
     codigo = IDENTIFICACION.read_text(encoding="utf-8")
@@ -586,4 +678,5 @@ def test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido():
     cuerpo_stream = _cuerpo_funcion(codigo, "abrirStreamDocumento")
     assert "camaraGuardada(" in cuerpo_stream
     assert "esErrorCamaraNoDisponible(" in cuerpo_stream
+    assert "restriccionesVideoCamara(" in cuerpo_stream
     assert "js.id.camara_guardada_respaldo" in codigo

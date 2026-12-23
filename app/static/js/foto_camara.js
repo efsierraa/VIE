@@ -381,12 +381,19 @@
   }
 
   async function iniciarCamara(generacion) {
+    const moduloCamara = window.CamaraDispositivo;
+    if (!moduloCamara
+      || typeof moduloCamara.leerCamaraGuardada !== "function"
+      || typeof moduloCamara.restriccionesVideoCamara !== "function"
+      || typeof moduloCamara.esErrorCamaraNoDisponible !== "function") {
+      mostrarError("js.foto_camara.sin_api");
+      return;
+    }
     const media = navigator && navigator.mediaDevices;
     if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
       mostrarError("js.foto_camara.sin_api");
       return;
     }
-    const moduloCamara = window.CamaraDispositivo;
     const id = moduloCamara.leerCamaraGuardada();
     let stream = null;
     let respaldo = false;

@@ -23,8 +23,11 @@ salida de las pruebas automatizadas y de las comprobaciones de sintaxis.
 | `foto_camara.js` sin `navigator.mediaDevices` o sin `getUserMedia`: no llama a la API, muestra `js.foto_camara.sin_api`, no deja aviso de respaldo y conserva `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
 | `foto_camara.js` con `id=""` y `NotFoundError`: pide `facingMode: {ideal: "environment"}` una sola vez, no reintenta y muestra `js.foto_camara.sin_camara` | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
 | `foto_camara.js` sin preferencia: pide `facingMode: {ideal: "environment"}` sin aviso de respaldo | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
-| `identificacion.js` en Node/VM: con `vie_camara_id` y `NotFoundError` reintenta con `facingMode: {ideal: "environment"}`, marca `respaldo: true` y conserva la clave; con `NotReadableError` no reintenta y propaga el error; sin preferencia y `NotFoundError` no reintenta | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_respaldo_js_vm_conserva_preferencia` |
-| `identificacion.js`: ningún `localStorage.removeItem` borra `vie_camara_id` (variable o literal), `camaraGuardada` y `esErrorCamaraNoDisponible` delegan directamente en `window.CamaraDispositivo`, `abrirStreamDocumento` las usa y se conserva `js.id.camara_guardada_respaldo`; la lógica de cámara vive solo en `camara_dispositivo.js` y los consumidores no tienen copias locales | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido` |
+| `foto_camara.js` sin `window.CamaraDispositivo`: no llama a `getUserMedia`, muestra `js.foto_camara.sin_api` en `role="alert"`, deja Capturar deshabilitado y conserva `vie_camara_id` sin quedar en «Solicitando permiso» | OK | `tests/test_camara_dispositivo_328.py::test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso` |
+| `identificacion.js` en Node/VM: con `vie_camara_id` y `NotFoundError` reintenta con `facingMode: {ideal: "environment"}`, marca `respaldo: true` y conserva la clave; con `NotReadableError` no reintenta y propaga el error; sin preferencia y `NotFoundError` no reintenta; sin módulo compartido pide el `base` con `facingMode: {ideal: "environment"}`, `camaraGuardada()` devuelve `""` y `esErrorCamaraNoDisponible()` devuelve `false` | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_respaldo_js_vm_conserva_preferencia` |
+| `identificacion.js`: ningún `localStorage.removeItem` borra `vie_camara_id` (variable o literal), `camaraGuardada` y `esErrorCamaraNoDisponible` delegan con guarda en `window.CamaraDispositivo`, `abrirStreamDocumento` usa `camaraGuardada`, `restriccionesVideoCamara` y `esErrorCamaraNoDisponible` y se conserva `js.id.camara_guardada_respaldo`; la lógica de cámara vive solo en `camara_dispositivo.js` y los consumidores no tienen copias locales | OK | `tests/test_camara_dispositivo_328.py::test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido` |
+| `porteria.js` sin `window.CamaraDispositivo`: `leerCamaraGuardada()` devuelve `""`, `guardarCamaraSeleccionada()` devuelve `false`, `restriccionesVideoCamara()` cae a `{...opciones, facingMode: {ideal: "environment"}}` y `esErrorCamaraNoDisponible()` devuelve `false`; no modifica `vie_camara_id` | OK | `tests/test_camara_dispositivo_328.py::test_porteria_guardas_sin_modulo_y_normaliza_device_id` |
+| `porteria.js` con módulo: `guardarCamaraSeleccionada(123)` delega `"123"` y `guardarCamaraSeleccionada("")` delega `""`; el comportamiento normal de lectura, restricciones automáticas y detección de error se conserva | OK | `tests/test_camara_dispositivo_328.py::test_porteria_guardas_sin_modulo_y_normaliza_device_id` |
 | Orden de carga: `camara_dispositivo.js` en `base.html` antes de `zoom_camara.js`, `foto_camara.js` y `{% block scripts %}`; presente antes de `porteria.js`, `foto_camara.js`, `identificacion.js`, `verificacion_documento.js`, `guarda_paquetes.js` y `soporte.js` en sus páginas, incluidos `/admin/historial` y `/admin/disputas` | OK | `tests/test_configuracion_camara.py::test_foto_camara_compartida_carga_antes_y_conserva_capture` |
 | El harness Node espera por condición (sondeo cada 5 ms, máximo 1 s) a que el diálogo muestre aviso, error o Capturar habilitado | OK | `tests/test_camara_dispositivo_328.py` (función `esperarResultadoFoto`) |
 | Rama móvil existente de `foto_camara.js` (`input click()` síncrono antes de detener el escáner, `capture="environment"`) | OK | `tests/test_configuracion_camara.py`, `tests/test_foto_camara_325.py` |
@@ -42,7 +45,7 @@ python -m pytest tests/test_configuracion_camara.py tests/test_foto_camara_325.p
 ```
 
 Resultado: los cuatro `node --check` terminaron sin errores y `pytest` terminó con
-**107 pruebas correctas** (`107 passed, 1 warning`, el aviso de deprecación de
+**108 pruebas correctas** (`108 passed, 1 warning`, el aviso de deprecación de
 `starlette.testclient`).
 
 ## Qué fue simulado
@@ -53,11 +56,15 @@ Resultado: los cuatro `node --check` terminaron sin errores y `pytest` terminó 
   `NotAllowedError`, `NotReadableError`, `SecurityError`), la ausencia de API y los
   streams son stubs deterministas.
 - En `identificacion.js` la prueba VM carga el módulo real y el módulo compartido sin
-  `document`, inyecta en memoria un export de prueba de `abrirStreamDocumento`,
-  `camaraGuardada` y `esErrorCamaraNoDisponible`, y simula `getUserMedia`; no inicializa
-  formularios ni abre una cámara real. La prueba estática complementa el escaneo de
-  cualquier `localStorage.removeItem` que reciba la clave de cámara y la delegación
-  dentro de los cuerpos de las funciones, sin fijar el formato del objeto `deviceId`.
+  `document` (y otro escenario sin el módulo), inyecta en memoria un export de prueba de
+  `abrirStreamDocumento`, `camaraGuardada` y `esErrorCamaraNoDisponible`, y simula
+  `getUserMedia`; no inicializa formularios ni abre una cámara real. La prueba estática
+  complementa el escaneo de cualquier `localStorage.removeItem` que reciba la clave de
+  cámara y la delegación dentro de los cuerpos de las funciones, sin fijar el formato del
+  objeto `deviceId`.
+- En `porteria.js` la prueba VM ejecuta el script con un `document` mínimo que no devuelve
+  nodos, sin `CamaraDispositivo`, con un módulo parcial para observar la normalización de
+  `deviceId` y con el módulo real; no inicializa el menú ni el diálogo de configuración.
 
 ## Qué no se pudo probar y límites conocidos
 
