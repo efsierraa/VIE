@@ -67,7 +67,7 @@ L’administration de l’immeuble voit le pays en lecture seule dans `/admin/cu
 
 Chaque personne met à jour ses données dans **Mon profil** (`/cuenta`) :
 
-- **Mon cellulaire et mon courriel :** facultatifs dans le profil. Le cellulaire est le numéro WhatsApp pour les avis de colis; les avis ne sont envoyés qu’aux résidents ayant un compte.
+- **Mon cellulaire et mon courriel :** facultatifs dans le profil. Le cellulaire est le numéro WhatsApp pour les avis de colis et le courriel est l’autre contact pour les recevoir; les avis au résident partent vers les contacts de son compte si le canal est actif, et le QR signé du résident n’est envoyé qu’à ces contacts. Les destinataires non enregistrés peuvent recevoir l’avis au courriel ou au cellulaire indiqués lors de l’enregistrement du colis, sans utiliser le contact du garde.
 - **Format des codes de l’immeuble :** seule l’administration de l’immeuble choisit entre **code à barres** (défaut) et **QR**. Le choix s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, quel que soit le rôle; les autres comptes voient le format actuel sans contrôle. Les changements de l’administration sont consignés dans le contrôle des modifications.
 - **Vérification en deux étapes** et **Changer mon mot de passe**. Les boutons d’action de chaque section, comme **Reconfigurer le deuxième facteur** et **Régénérer les codes de secours**, sont séparés et s’enroulent sans se toucher sur mobile et ordinateur.
 

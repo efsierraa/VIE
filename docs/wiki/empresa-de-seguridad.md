@@ -48,7 +48,8 @@ El primer superadministrador se crea por consola con `seed_platform.py`. Si pier
 Cada administrador de conjunto decide en `/admin` si su conjunto usa correo y WhatsApp. La plataforma configura las credenciales y los maestros:
 
 - Las **invitaciones** intentan primero correo y, si falta o falla, WhatsApp. Nunca envían ambos si el primero tuvo éxito. Si no hay URL pública HTTPS válida, no se envían enlaces automáticos y queda el enlace manual.
-- Los **avisos de paquetes** se envían solo a residentes con cuenta cuando el paquete queda `en_porteria`, con una ventana de tres días entre avisos reales. WhatsApp es el canal principal; si ambos canales están encendidos se intentan los dos.
+- Los **avisos de paquetes** se envían cuando el paquete queda `en_porteria`, con recordatorios para residentes y una ventana de tres días entre avisos reales: a residentes con cuenta por los contactos de su cuenta (correo y, si Twilio WhatsApp está activo y hay celular, WhatsApp) y a destinatarios no registrados por el correo opcional indicado al registrar y, si WhatsApp está activo, por el celular del paquete. El aviso incluye el código de reclamo y las instrucciones; el residente recibe siempre su QR firmado (y el Code128 del código corto si el conjunto usa código de barras). WhatsApp es el canal principal; si ambos canales están encendidos y hay contacto, se intentan los dos.
+- Si el canal está apagado por conjunto o maestro, el aviso no se envía ni se registra; encendido sin credenciales o plantilla queda en modo **seco** en `notification_logs` sin abrir red. Un error de SMTP o Twilio queda aislado y no revierte el paquete.
 - En producción WhatsApp exige plantillas aprobadas por Meta y un remitente aprobado. El sandbox gratuito solo entrega a números unidos al sandbox.
 - Los interruptores por conjunto nacen así: correo encendido (si hay SMTP y maestro) y WhatsApp apagado.
 

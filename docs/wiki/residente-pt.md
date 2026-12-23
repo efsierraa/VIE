@@ -19,6 +19,8 @@ Na nova visita o número do documento é opcional e, se você o escrever, fica c
 ## Encomendas
 
 - Quando chega uma encomenda com sua conta, o aplicativo avisa você e a mostra em **Encomendas na portaria** com foto, descrição, código curto e o QR ou código de barras para reclamá-la.
+- **Aviso:** se sua conta tiver e-mail ou celular móvel com WhatsApp e o canal estiver ativo, você recebe o aviso por e-mail e, se o Twilio WhatsApp estiver ativo e sua conta tiver celular, também por WhatsApp. O aviso inclui as instruções e sempre seu QR assinado; se o condomínio usa código de barras, também o Code128 do código curto. Seu QR assinado é enviado apenas aos contatos de sua conta, nunca a um endereço informado pelo guarda.
+- **URL pública de reclamação:** `/reclamo/<token>` (e sua imagem) mostra o código e as instruções sem iniciar sessão. É equivalente ao seu QR: só serve enquanto a encomenda estiver na portaria, não mostra nome, documento, e-mail, celular nem foto, e não é indexada nem armazenada em cache.
 - Se uma encomenda na portaria não tiver código curto ao carregar a lista, o cartão mostra um aviso traduzido no lugar da imagem do código; as demais encomendas continuam disponíveis.
 - Na portaria você apresenta seu QR (entrega segura) ou seu código. Ao entregar, o guarda registra a entrega.
 - Após a entrega, em **Minhas encomendas** você pode **confirmar o recebimento** ou marcar **Não recebi**. Se marcar que não recebeu, a encomenda passa para `disputa` para que administração e portaria a revisem.
@@ -29,7 +31,7 @@ O processo completo está em [Encomendas](paquetes-pt).
 
 ## Perfil e códigos
 
-Em **Meu perfil** (`/cuenta`) você atualiza seus dados, celular e e-mail, altera sua senha e ativa a verificação em duas etapas (opcional para morador).
+Em **Meu perfil** (`/cuenta`) você atualiza seus dados, celular e e-mail, altera sua senha e ativa a verificação em duas etapas (opcional para morador). O celular (móvel com WhatsApp) e o e-mail são opcionais; se você os registrar, recebe os avisos de encomendas nos canais ativos de sua conta.
 
 O formato dos códigos do condomínio é decidido pela administração: aplica-se a todos os passes de visita e reclamações de encomenda do condomínio, incluindo os que você gera, compartilha ou baixa, e é o mesmo para moradores, guardas e administração. Em `/cuenta` você vê o formato atual sem controle para alterá-lo. Os visores da portaria aceitam tanto código de barras quanto QR.
 

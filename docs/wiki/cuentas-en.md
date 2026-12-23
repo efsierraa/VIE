@@ -67,7 +67,7 @@ Building administration sees the country read-only in `/admin/cuentas`, and each
 
 Each person updates their details in **My profile** (`/cuenta`):
 
-- **My mobile phone and email:** optional in the profile. The mobile phone is the WhatsApp number for package notices; notices are sent only to residents with accounts.
+- **My mobile phone and email:** optional in the profile. The mobile phone is the WhatsApp number for package notices and the email is the other contact for receiving them; notices to residents go to their account contacts if the channel is active, and the resident's signed QR is sent only to those contacts. Unregistered recipients may receive the notice at the email or mobile phone provided when registering the package, without using the guard's contact.
 - **Format of building codes:** only building administration chooses between **barcode** (default) and **QR**. The choice applies to every visit pass and package claim in the building, regardless of role; other accounts see the current format without a control. Administration changes are recorded in edit control.
 - **Two-step verification** and **Change my password**. The action buttons in each section, such as **Reconfigure second factor** and **Regenerate backup codes**, are separated and wrap without touching on mobile and desktop.
 

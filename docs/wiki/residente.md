@@ -19,6 +19,8 @@ En la nueva visita el número de documento es opcional y, si lo escribes, queda 
 ## Paquetes
 
 - Cuando llega un paquete con tu cuenta, la app te avisa y lo muestra en **Paquetes en portería** con foto, descripción, código corto y el QR o código de barras para reclamarlo.
+- **Aviso:** si tu cuenta tiene correo o celular móvil con WhatsApp y el canal está activo, recibes el aviso por correo y, si Twilio WhatsApp está activo y tu cuenta tiene celular, también por WhatsApp. El aviso incluye las instrucciones y siempre tu QR firmado; si el conjunto usa código de barras, además el Code128 del código corto. Tu QR firmado se envía solo a los contactos de tu cuenta, nunca a una dirección indicada por el guarda.
+- **URL pública de reclamo:** `/reclamo/<token>` (y su imagen) muestra el código y las instrucciones sin iniciar sesión. Es equivalente a tu QR: solo sirve mientras el paquete esté en portería, no muestra nombre, documento, correo, celular ni foto, y no se indexa ni se cachea.
 - Si un paquete en portería no tiene código corto al cargarse la lista, la tarjeta muestra un aviso traducido en lugar de la imagen del código; el resto de paquetes sigue disponible.
 - En portería presentas tu QR (entrega segura) o tu código. Al entregar el guarda registra la entrega.
 - Después de la entrega, en **Mis paquetes** puedes **confirmar la recepción** o marcar **No lo recibí**. Si marcas que no lo recibiste, el paquete pasa a `disputa` para que administración y portería lo revisen.
@@ -29,7 +31,7 @@ El proceso completo está en [Paquetes](paquetes).
 
 ## Perfil y códigos
 
-En **Mi perfil** (`/cuenta`) actualizas tus datos, celular y correo, cambias tu clave y activas la verificación en dos pasos (opcional para residente).
+En **Mi perfil** (`/cuenta`) actualizas tus datos, celular y correo, cambias tu clave y activas la verificación en dos pasos (opcional para residente). El celular (móvil con WhatsApp) y el correo son opcionales; si los registras, recibes los avisos de paquetes en los canales activos de tu cuenta.
 
 El formato de los códigos del conjunto lo decide administración: aplica a todos los pases de visita y reclamos de paquete del conjunto, incluidos los que generas, compartes o descargas, y es el mismo para residentes, guardas y administración. En `/cuenta` ves el formato actual sin control para cambiarlo. Los visores de portería aceptan tanto código de barras como QR.
 

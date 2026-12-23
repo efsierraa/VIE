@@ -67,7 +67,7 @@ La administración del conjunto ve el país en modo lectura en `/admin/cuentas`,
 
 Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 
-- **Mi celular y correo:** opcionales en el perfil. El celular es el WhatsApp para avisos de paquetes; los avisos se envían solo a residentes con cuenta.
+- **Mi celular y correo:** opcionales en el perfil. El celular es el WhatsApp para avisos de paquetes y el correo es el otro contacto para recibirlos; los avisos al residente salen a los contactos de su cuenta si el canal está activo, y el QR firmado del residente solo se envía a esos contactos. Los destinatarios no registrados pueden recibir el aviso en el correo o celular indicados al registrar el paquete, sin usar el contacto del guarda.
 - **Formato de los códigos del conjunto:** solo administración elige entre **código de barras** (predeterminado) y **QR**. La elección aplica a todos los pases y reclamos del conjunto, sin importar el rol; el resto de las cuentas ve el formato actual sin control. Los cambios de administración quedan en el control de ediciones.
 - **Verificación en dos pasos** y **Cambiar mi clave**. Los botones de acción de cada sección, como **Reconfigurar segundo factor** y **Regenerar códigos de respaldo**, quedan separados entre sí y envuelven sin tocarse en móvil y escritorio.
 
