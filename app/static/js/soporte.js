@@ -213,15 +213,19 @@
 
   if (entradaArchivos) entradaArchivos.addEventListener("change", alElegirArchivos);
   if (entradaFoto) entradaFoto.addEventListener("change", alElegirArchivos);
-  if (botonFoto && entradaFoto && window.FotoCamara) {
-    window.FotoCamara.activar({
-      boton: botonFoto,
-      inputCamara: entradaFoto,
-      inputArchivo: entradaFoto,
-      alCapturar: (archivo) => agregarArchivos([archivo]),
-      titulo: () => window.tSeguro("js.foto_camara.titulo_soporte"),
-      ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
-    });
+  if (botonFoto && entradaFoto) {
+    if (window.FotoCamara) {
+      window.FotoCamara.activar({
+        boton: botonFoto,
+        inputCamara: entradaFoto,
+        inputArchivo: entradaFoto,
+        alCapturar: (archivo) => agregarArchivos([archivo]),
+        titulo: () => window.tSeguro("js.foto_camara.titulo_soporte"),
+        ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
+      });
+    } else {
+      botonFoto.addEventListener("click", () => entradaFoto.click());
+    }
   }
 
   // Una imagen de más de 5 MB se reduce en el navegador; si algo falla se
