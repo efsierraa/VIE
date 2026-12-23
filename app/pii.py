@@ -116,6 +116,13 @@ def _clave_hmac_actual() -> bytes:
     return _clave_hmac_de(_secreto_actual())
 
 
+def clave_hmac_con_contexto(etiqueta: str) -> bytes:
+    """Deriva una clave HMAC con separación de dominio desde la base de PII."""
+    return hmac.new(
+        _clave_hmac_actual(), etiqueta.encode("utf-8"), hashlib.sha256
+    ).digest()
+
+
 def _secretos_hmac() -> list[str]:
     actual = _secreto_actual()
     secretos = [actual]

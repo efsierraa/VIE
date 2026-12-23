@@ -33,6 +33,7 @@ El envío completo del formulario no puede superar 32 MiB; si se supera, la app 
 - **El issue y sus adjuntos son públicos.** No adjuntes claves, documentos de identidad ni datos de terceros; la app no puede detectarlos y la advertencia y tu revisión antes de enviar son la barrera.
 - Las menciones `@` del título y la descripción se neutralizan para que GitHub no notifique a nadie.
 - Los archivos se guardan fuera de `app/static`, con nombre aleatorio, y su descarga exige sesión de administración del mismo conjunto (o superadministración).
+- Si los reportes pertenecen a una cuenta en prueba gratuita, el barrido de baja al día 30 borra los reportes y adjuntos locales junto con los datos del Conjunto; los issues y assets ya publicados en GitHub siguen públicos y no se borran automáticamente.
 - `page_url` y el user-agent se truncan; la ruta se guarda relativa, sin dominio.
 
 ## Estados y reintento

@@ -103,4 +103,4 @@ Pour tester sans toucher GitHub, pointez `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPL
 
 ## Rétention
 
-Les signalements et leurs pièces jointes sont conservés pour le suivi. Il n’y a pas de purge automatique aujourd’hui : si le signalement a été publié, l’issue et les assets restent sur GitHub même si la copie locale est supprimée. Le propriétaire doit définir une période de rétention et supprimer les deux côtés.
+Les signalements et leurs pièces jointes sont conservés pour le suivi. Pour les comptes payants, il n’y a pas de purge automatique aujourd’hui : si le signalement a été publié, l’issue et les assets restent sur GitHub même si la copie locale est supprimée. L’exception est la fin d’un essai gratuit : `purgar_pruebas_vencidas` supprime les signalements et pièces jointes locales de l’immeuble (y compris les fichiers dans `VIE_FEEDBACK_DIR`) avec ses données ; les issues et assets déjà publiés sur GitHub ne sont pas supprimés automatiquement. Le propriétaire doit définir une période de rétention et supprimer les deux côtés.

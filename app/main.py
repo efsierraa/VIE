@@ -33,6 +33,7 @@ from app import (
     limitador,
     mercadopago,
     pii,
+    pruebas_gratuitas,
     recordatorios,
     retencion_suscripciones,
 )
@@ -778,6 +779,83 @@ _COLUMNAS_PRESUPUESTO_ASISTENTE = (
     ("export_token_creado_at", "TIMESTAMP"),
     ("export_token_ultimo_uso_at", "TIMESTAMP"),
 )
+
+
+_COLUMNAS_PRUEBA_GRATUITA = (
+    ("prueba_habilitada", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("prueba_dias", "INTEGER DEFAULT 30 NOT NULL"),
+    ("prueba_limite_usuarios", "INTEGER DEFAULT 25 NOT NULL"),
+    ("prueba_dias_aviso", "INTEGER DEFAULT 5 NOT NULL"),
+)
+
+
+def _agregar_prueba_gratuita_config() -> None:
+    """Agrega las columnas de prueba gratuita a `suscripcion_config` (#308).
+
+    `create_all` crea las tablas nuevas (`suscripciones_prueba`,
+    `prueba_conjuntos_extra`, `prueba_elegibilidad` y `solicitudes_prueba`);
+    esta migración completa
+    la configuración existente con los defaults apagados/30/25/5. Es
+    idempotente en ambos motores; en SQLite no existe ``ADD COLUMN IF NOT
+    EXISTS``, así que si dos procesos arrancan a la vez el segundo puede
+    recibir un error de columna duplicada, que se valida contra el esquema
+    actual y se registra como aviso.
+    """
+    if "suscripcion_config" not in set(inspect(engine).get_table_names()):
+        return
+    existentes = {
+        columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
+    }
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    faltantes = [
+        (nombre, definicion.format(falso=falso))
+        for nombre, definicion in _COLUMNAS_PRUEBA_GRATUITA
+        if nombre not in existentes
+    ]
+    if not faltantes:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS "
+        if engine.dialect.name == "postgresql"
+        else "ADD COLUMN "
+    )
+    nombres_permitidos = {nombre for nombre, _definicion in _COLUMNAS_PRUEBA_GRATUITA}
+    for nombre, _definicion in faltantes:
+        if nombre not in nombres_permitidos or re.fullmatch(
+            r"[a-z_][a-z0-9_]*", nombre
+        ) is None:
+            raise RuntimeError(
+                f"Columna de prueba gratuita no permitida: {nombre!r}"
+            )
+    columna_fallida = None
+    try:
+        for nombre, definicion in faltantes:
+            columna_fallida = nombre
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE suscripcion_config {agregar}{nombre} {definicion}"
+                )
+    except SQLAlchemyError as error:
+        presentes = {
+            columna["name"]
+            for columna in inspect(engine).get_columns("suscripcion_config")
+        }
+        duplicada = columna_fallida is not None and _error_columna_existente(
+            error, columna_fallida
+        )
+        if (
+            _error_de_conexion(error)
+            or not duplicada
+            or any(nombre not in presentes for nombre, _ in faltantes)
+        ):
+            _vie_log.exception("prueba_gratuita_migracion_fallo original=%s", error)
+            raise RuntimeError(
+                "No se pudieron agregar las columnas de la prueba gratuita"
+            ) from error
+        _vie_log.warning(
+            "prueba_gratuita_columnas_ya_existentes error=%s",
+            _sin_credenciales(str(error))[:200],
+        )
 
 
 def _agregar_presupuesto_asistente() -> None:
@@ -1815,6 +1893,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    _agregar_prueba_gratuita_config()
     columnas_suscripcion = {
         columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
     }
@@ -2146,7 +2225,7 @@ def _verificar_secreto() -> None:
 
 
 async def _bucle_retencion_suscripciones() -> None:
-    """Ejecuta la retención al arrancar y luego una vez al día."""
+    """Ejecuta la retención y la baja de pruebas al arrancar y luego una vez al día."""
     while True:
         try:
             await asyncio.to_thread(_ejecutar_retencion_suscripciones)
@@ -2158,9 +2237,61 @@ async def _bucle_retencion_suscripciones() -> None:
         await asyncio.sleep(24 * 60 * 60)
 
 
+def _rollback_barrido(db, nombre: str) -> None:
+    try:
+        db.rollback()
+    except Exception as rollback_exc:
+        _vie_log.warning(
+            "%s_rollback_error tipo=%s", nombre, type(rollback_exc).__name__
+        )
+
+
+def _purgar_pruebas_vencidas_seguro(db) -> None:
+    """Barrido de pruebas vencidas sin tumbar el arranque por un error transitorio."""
+    try:
+        pruebas_gratuitas.purgar_pruebas_vencidas(db)
+    except Exception as exc:
+        _vie_log.warning(
+            "barrido_pruebas_vencidas_error tipo=%s detalle=%s",
+            type(exc).__name__,
+            _sin_credenciales(str(exc))[:200],
+        )
+        _rollback_barrido(db, "barrido_pruebas_vencidas")
+
+
 def _ejecutar_retencion_suscripciones() -> None:
+    # Cada limpieza vive en su propia sesión y try/except: un fallo de la
+    # retención de 6 meses no debe impedir la baja de pruebas gratuitas.
     with SessionLocal() as db:
-        retencion_suscripciones.purgar_conjuntos_vencidos(db)
+        try:
+            retencion_suscripciones.purgar_conjuntos_vencidos(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_retencion_suscripciones_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            _rollback_barrido(db, "barrido_retencion_suscripciones")
+    with SessionLocal() as db:
+        _purgar_pruebas_vencidas_seguro(db)
+        try:
+            pruebas_gratuitas.limpiar_solicitudes_prueba_vencidas(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_solicitudes_prueba_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            _rollback_barrido(db, "barrido_solicitudes_prueba")
+        try:
+            pruebas_gratuitas.enviar_recordatorios_prueba(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_recordatorios_prueba_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            _rollback_barrido(db, "barrido_recordatorios_prueba")
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:

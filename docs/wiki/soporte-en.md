@@ -33,6 +33,7 @@ The complete form submission cannot exceed 32 MiB; if it does, the app responds 
 - **The issue and its attachments are public.** Do not attach passwords, identity documents, or third-party data; the app cannot detect them and the warning and your review before sending are the barrier.
 - `@` mentions in the title and description are neutralized so GitHub does not notify anyone.
 - Files are stored outside `app/static`, with a random name, and downloading them requires an administration session for the same community (or superadministration).
+- If reports belong to an account on a free trial, the day-30 purge sweep deletes local reports and attachments along with the community's data; issues and assets already published on GitHub remain public and are not deleted automatically.
 - `page_url` and the user-agent are truncated; the path is stored relative, without a domain.
 
 ## States and retry

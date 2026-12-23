@@ -121,6 +121,7 @@ from app.models import (
     Package,
     PackageDocumentCheck,
     PoolAccess,
+    Suscripcion,
     User,
     UsuarioInvalido,
     Visit,
@@ -1776,7 +1777,7 @@ async def import_users_csv(
     con_email = len(encabezado) == 9
     conjunto_id = exigir_conjunto(admin)
     pais = _pais_de_conjunto_id(db, conjunto_id)
-    limite_cuentas = suscripciones.limite_usuarios_conjunto(db)
+    limite_cuentas = suscripciones.limite_efectivo_conjunto(db, conjunto_id)
     actuales = suscripciones.contar_usuarios_conjunto(db, conjunto_id)
     disponibles = max(0, limite_cuentas - actuales)
     if disponibles <= 0:
@@ -5501,10 +5502,24 @@ def exportar_asistente(
     por_pagina: str | None = None,
     db: Session = Depends(get_db),
 ):
-    """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura."""
+    """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura.
+
+    La exportación de plataforma es auditoría transversal: si pide un
+    ``conjunto_id`` que está en prueba gratuita se bloquea para no exponer sus
+    eventos; sin filtro se conserva como auditoría de superadministración.
+    """
     acceso = _autorizar_exportacion_asistente(request, db)
     verificar_limite(request, "asistente-exportar", 60, 60)
     registrar_intento(request, "asistente-exportar")
+    if conjunto_id is not None and str(conjunto_id).strip():
+        try:
+            cid = asistente_presupuesto.normalizar_conjunto_id(conjunto_id)
+        except asistente_presupuesto.DatoAsistenteInvalido as exc:
+            return _error_plataforma_asistente(request, exc)
+        if cid is not None and _conjunto_en_prueba(db, cid):
+            raise HTTPException(
+                403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
+            )
     try:
         resultado = asistente_presupuesto.exportar(
             db,
@@ -5543,6 +5558,18 @@ def exportar_asistente(
             },
         )
     return resultado["payload"]
+
+
+def _conjunto_en_prueba(db: Session, conjunto_id: int) -> bool:
+    conjunto = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+        .filter(Conjunto.id == conjunto_id)
+        .first()
+    )
+    if conjunto is None:
+        return False
+    return suscripciones.en_prueba(getattr(conjunto, "suscripcion", None))
 
 
 # --- Asistencia por conjunto (administrador del conjunto, #282) --------------
@@ -5846,13 +5873,42 @@ def _autorizar_exportacion_asistente_conjunto(
             raise HTTPException(
                 401, i18n.tr(request, "asistente.export_token_invalido")
             )
+        conjunto = (
+            db.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+            .filter(Conjunto.id == int(reg.conjunto_id))
+            .first()
+        )
+        if conjunto is None:
+            raise HTTPException(
+                401, i18n.tr(request, "asistente.export_token_invalido")
+            )
+        _exigir_acceso_exportacion_conjunto(request, conjunto)
         return "token", int(reg.conjunto_id), reg, None
     usuario = current_user_or_none(request, db)
     if usuario is None:
         raise HTTPException(401, i18n.tr(request, "error.api.no_autenticado"))
     if usuario.role != ROLE_ADMIN:
         raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
+    _exigir_acceso_exportacion_conjunto(request, usuario.conjunto)
     return "sesion", exigir_conjunto(usuario), None, usuario
+
+
+def _exigir_acceso_exportacion_conjunto(
+    request: Request, conjunto: Conjunto | None
+) -> None:
+    """Bloquea la exportación de asistentes sin acceso operativo vigente."""
+    if conjunto is None:
+        raise HTTPException(
+            404, i18n.tr(request, "error.api.conjunto_no_encontrado")
+        )
+    if suscripciones.en_prueba(getattr(conjunto, "suscripcion", None)):
+        raise HTTPException(
+            403, i18n.tr(request, "suscripcion.error.exportacion_prueba")
+        )
+    if suscripciones.acceso_permitido(conjunto):
+        return
+    raise HTTPException(402, i18n.tr(request, "suscripcion.error.vencida"))
 
 
 @router.get("/admin/asistente/exportar")

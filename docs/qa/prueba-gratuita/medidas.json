@@ -1,0 +1,495 @@
+{
+  "metadata": {
+    "fecha_hora": "2026-12-22T21:27:50Z",
+    "rama": "efsierraa/ux-verificacion",
+    "commit": "7380698552a10ac7cd37a43185fa39a374d584a6",
+    "servidor": "uvicorn local con SQLite aislada ignored/qa-308 (eliminada al terminar); VIE_ENFORCE_ADMIN_2FA=0, VIE_COOKIE_SECURE=0, VIE_RATE_LIMIT=0, VIE_DEV=1",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "paginas": [
+      "GET /",
+      "GET /suscribirse",
+      "GET /suscripcion",
+      "GET /admin",
+      "GET /admin/historial",
+      "GET /plataforma",
+      "GET /condiciones",
+      "GET /suscripcion/estado/<token>",
+      "GET /login"
+    ],
+    "anchos": [
+      390,
+      1280
+    ]
+  },
+  "medidas": [
+    {
+      "archivo": "landing-escritorio-1280.png",
+      "ruta": "/",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 4375,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "landing-movil-390.png",
+      "ruta": "/",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 5089,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscribirse-escritorio-1280.png",
+      "ruta": "/suscribirse",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1808,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscribirse-movil-390.png",
+      "ruta": "/suscribirse",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3020,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscribirse-organizacion-escritorio-1280.png",
+      "ruta": "/suscribirse",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2012,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscribirse-organizacion-movil-390.png",
+      "ruta": "/suscribirse",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3389,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-prueba-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2433,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-prueba-organizacion-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2433,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-prueba-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3147,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-prueba-organizacion-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3147,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-aviso-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2551,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-aviso-manual-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2551,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-aviso-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3323,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-aviso-manual-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3323,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "admin-prueba-escritorio-1280.png",
+      "ruta": "/admin",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2129,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "admin-prueba-movil-390.png",
+      "ruta": "/admin",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 3092,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "admin-historial-prueba-escritorio-1280.png",
+      "ruta": "/admin/historial?tipo=ambos",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1278,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "admin-historial-prueba-movil-390.png",
+      "ruta": "/admin/historial?tipo=ambos",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1892,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "plataforma-suscripciones-escritorio-1280.png",
+      "ruta": "/plataforma#suscripciones-config",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 3673,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "plataforma-lista-escritorio-1280.png",
+      "ruta": "/plataforma#suscripciones-config",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 3673,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "plataforma-suscripciones-movil-390.png",
+      "ruta": "/plataforma#suscripciones-config",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 5417,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "plataforma-lista-movil-390.png",
+      "ruta": "/plataforma#suscripciones-config",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 5417,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "condiciones-escritorio-1280.png",
+      "ruta": "/condiciones",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1914,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "condiciones-movil-390.png",
+      "ruta": "/condiciones",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 2967,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "estado-publico-escritorio-1280.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-normal-308-abcdef123456",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1024,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "estado-publico-movil-390.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-normal-308-abcdef123456",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1268,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "login-escritorio-1280.png",
+      "ruta": "/login",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1000,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "login-movil-390.png",
+      "ruta": "/login",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1200,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "prueba-vencida-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 2207,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "estado-publico-vencida-escritorio-1280.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-vencida-308-abcdef123456",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1000,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "prueba-vencida-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 2853,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "estado-publico-vencida-movil-390.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-vencida-308-abcdef123456",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1200,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-pagada-escritorio-1280.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1901,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "suscripcion-pagada-movil-390.png",
+      "ruta": "/suscripcion",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 2448,
+      "body_scroll_width": 390,
+      "overflow": false
+    },
+    {
+      "archivo": "cuenta-purgada-escritorio-1280.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-purga-308-abcdef123456",
+      "viewport": {
+        "width": 1280,
+        "height": 1000
+      },
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "scroll_height": 1000,
+      "body_scroll_width": 1280,
+      "overflow": false
+    },
+    {
+      "archivo": "cuenta-purgada-movil-390.png",
+      "ruta": "/suscripcion/estado/token-qa-prueba-purga-308-abcdef123456",
+      "viewport": {
+        "width": 390,
+        "height": 1200
+      },
+      "scroll_width": 390,
+      "client_width": 390,
+      "scroll_height": 1200,
+      "body_scroll_width": 390,
+      "overflow": false
+    }
+  ]
+}

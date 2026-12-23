@@ -9,7 +9,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, User
+from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, Suscripcion, User
 from app.suscripciones import acceso_permitido
 from app.tenancy import CODIGO_RE
 
@@ -178,7 +178,11 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     # joinedload: el header lee nombre y organización del conjunto en cada página.
     user = (
         db.query(User)
-        .options(joinedload(User.conjunto).joinedload(Conjunto.suscripcion))
+        .options(
+            joinedload(User.conjunto)
+            .joinedload(Conjunto.suscripcion)
+            .joinedload(Suscripcion.prueba)
+        )
         .filter(User.id == data.get("uid"))
         .first()
     )

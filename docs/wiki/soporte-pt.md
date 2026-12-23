@@ -33,6 +33,7 @@ O envio completo do formulário não pode ultrapassar 32 MiB; se ultrapassar, o 
 - **O issue e seus anexos são públicos.** Não anexe senhas, documentos de identidade nem dados de terceiros; o aplicativo não consegue detectá-los e o aviso e sua revisão antes de enviar são a barreira.
 - As menções `@` do título e da descrição são neutralizadas para que o GitHub não notifique ninguém.
 - Os arquivos são guardados fora de `app/static`, com nome aleatório, e seu download exige sessão de administração do mesmo condomínio (ou superadministração).
+- Se os relatos pertencerem a uma conta em teste gratuito, a varredura de baixa do dia 30 apaga os relatos e anexos locais junto com os dados do condomínio; as issues e assets já publicados no GitHub continuam públicos e não são apagados automaticamente.
 - `page_url` e o user-agent são truncados; a rota é guardada relativa, sem domínio.
 
 ## Estados e nova tentativa

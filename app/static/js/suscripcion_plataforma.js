@@ -2,9 +2,9 @@
 // Reutiliza `pedir` de plataforma.js para el manejo común de errores y sesión.
 
 (() => {
-  const traducir = clave => {
-    if (typeof window.tSeguro === "function") return window.tSeguro(clave);
-    if (typeof window.t === "function") return window.t(clave);
+  const traducir = (clave, parametros) => {
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+    if (typeof window.t === "function") return window.t(clave, parametros);
     return clave;
   };
 
@@ -35,6 +35,18 @@
     alert(texto);
   };
 
+  const avisarError = texto => {
+    if (typeof mostrarErrorEnPagina === "function") {
+      mostrarErrorEnPagina("suscripciones-aviso", texto);
+      return;
+    }
+    if (typeof window.mostrarErrorEnPagina === "function") {
+      window.mostrarErrorEnPagina("suscripciones-aviso", texto);
+      return;
+    }
+    alert(texto);
+  };
+
   // Los límites de los inputs replican el contrato del servidor, que siempre
   // revalida en `suscripciones.actualizar_config` al recibir el PATCH.
   const enteroValido = campo => {
@@ -55,11 +67,75 @@
   const validarEntero = (campo, claveError) => {
     const valor = enteroValido(campo);
     if (valor === null) {
-      if (campo && typeof campo.focus === "function") campo.focus();
-      avisar(traducir(claveError));
+      if (campo) {
+        campo.setAttribute("aria-invalid", "true");
+        if (typeof campo.focus === "function") campo.focus();
+      }
+      avisarError(traducir(claveError));
       return null;
     }
+    if (campo) campo.removeAttribute("aria-invalid");
     return valor;
+  };
+
+  const actualizarResumen = config => {
+    if (!config) return;
+    const panel = document.getElementById("suscripciones-config");
+    if (!panel) return;
+    const idioma = String(
+      window.VIE_IDIOMA || (document.documentElement && document.documentElement.lang) || "es"
+    ).toLowerCase().slice(0, 2);
+    const separador =
+      {es: ".", en: ",", pt: ".", fr: "\u00a0"}[idioma] || ".";
+    const entero = valor => {
+      if (valor === null || valor === undefined || valor === "") return null;
+      const numero = Number(valor);
+      if (!Number.isFinite(numero)) return null;
+      return String(Math.round(numero)).replace(/\B(?=(\d{3})+(?!\d))/g, separador);
+    };
+    const chipDe = clave => panel.querySelector(`[data-resumen="${clave}"]`);
+    const cambiarTexto = (clave, texto) => {
+      const chip = chipDe(clave);
+      if (chip && texto) chip.textContent = texto;
+    };
+    const cambiarTraducido = (clave, claveI18n, parametros) => {
+      const texto = traducir(claveI18n, parametros);
+      if (texto && texto !== claveI18n && !/\{[a-zA-Z_]+\}/.test(texto)) {
+        cambiarTexto(clave, texto);
+        return;
+      }
+      console.warn("suscripciones_config_i18n_faltante", claveI18n);
+    };
+    const cambiarEstado = (clave, activo) => {
+      const chip = chipDe(clave);
+      if (!chip) return;
+      chip.classList.toggle("estado-activo", activo);
+      chip.classList.toggle("pendiente", !activo);
+    };
+    const precio = entero(config.precio_cop);
+    if (precio !== null) cambiarTexto("precio", `${precio} COP`);
+    const limite = entero(config.limite_usuarios);
+    if (limite !== null) {
+      cambiarTraducido("limite", "plataforma.suscripciones_chip_limite", { limite });
+    }
+    const maximo = entero(config.max_conjuntos_organizacion);
+    if (maximo !== null) {
+      cambiarTraducido("max", "plataforma.suscripciones_chip_max_conjuntos", { maximo });
+    }
+    cambiarTraducido(
+      "pagos",
+      config.pagos_habilitados
+        ? "plataforma.suscripciones_chip_pagos_on"
+        : "plataforma.suscripciones_chip_pagos_off"
+    );
+    cambiarEstado("pagos", Boolean(config.pagos_habilitados));
+    cambiarTraducido(
+      "prueba",
+      config.prueba_habilitada
+        ? "plataforma.suscripciones_chip_prueba_on"
+        : "plataforma.suscripciones_chip_prueba_off"
+    );
+    cambiarEstado("prueba", Boolean(config.prueba_habilitada));
   };
 
   const RUTA_SUSCRIPCIONES_SOLICITUD = "/api/plataforma/suscripciones/solicitudes";
@@ -103,13 +179,43 @@
           if (campoEmailSoporte && typeof campoEmailSoporte.focus === "function") {
             campoEmailSoporte.focus();
           }
-          avisar(traducir("suscripcion.error.email_soporte_invalido"));
+          avisarError(traducir("suscripcion.error.email_soporte_invalido"));
           return;
         }
         const campoPagosHabilitados = formSuscripciones.elements.pagos_habilitados;
         const pagosHabilitados = campoPagosHabilitados
           ? campoPagosHabilitados.checked
           : true;
+        const pruebaDias = validarEntero(
+          formSuscripciones.elements.prueba_dias,
+          "suscripcion.error.prueba_dias_invalido"
+        );
+        if (pruebaDias === null) return;
+        const pruebaLimite = validarEntero(
+          formSuscripciones.elements.prueba_limite_usuarios,
+          "suscripcion.error.prueba_limite_invalido"
+        );
+        if (pruebaLimite === null) return;
+        const pruebaDiasAviso = validarEntero(
+          formSuscripciones.elements.prueba_dias_aviso,
+          "suscripcion.error.prueba_dias_aviso_invalido"
+        );
+        if (pruebaDiasAviso === null) return;
+        if (pruebaDiasAviso < 1 || pruebaDiasAviso > pruebaDias) {
+          const campoAviso = formSuscripciones.elements.prueba_dias_aviso;
+          if (campoAviso) {
+            campoAviso.setAttribute("aria-invalid", "true");
+            if (typeof campoAviso.focus === "function") campoAviso.focus();
+          }
+          avisarError(traducir("suscripcion.error.prueba_dias_aviso_invalido"));
+          return;
+        }
+        const campoAvisoValido = formSuscripciones.elements.prueba_dias_aviso;
+        if (campoAvisoValido) campoAvisoValido.removeAttribute("aria-invalid");
+        const campoPruebaHabilitada = formSuscripciones.elements.prueba_habilitada;
+        const pruebaHabilitada = campoPruebaHabilitada
+          ? campoPruebaHabilitada.checked
+          : false;
         const respuesta = await pedirSeguro(
           "/api/plataforma/suscripciones/config",
           "PATCH",
@@ -119,15 +225,22 @@
             max_conjuntos_organizacion: maxConjuntos,
             dias_gracia: diasGracia,
             email_soporte: emailSoporte,
-            pagos_habilitados: pagosHabilitados
+            pagos_habilitados: pagosHabilitados,
+            prueba_habilitada: pruebaHabilitada,
+            prueba_dias: pruebaDias,
+            prueba_limite_usuarios: pruebaLimite,
+            prueba_dias_aviso: pruebaDiasAviso
           }
         );
-        if (respuesta && respuesta.ok === true) {
+        if (respuesta && respuesta.ok === true && respuesta.config) {
+          actualizarResumen(respuesta.config);
           avisar(traducir("js.suscripcion.config_guardada"));
+        } else if (respuesta && respuesta.ok === true) {
+          console.warn("suscripciones_config_sin_resumen");
         }
       } catch (error) {
         console.error("suscripciones_config_error", error);
-        avisar(traducir("js.comun.error"));
+        avisarError(traducir("js.comun.error"));
       } finally {
         enviandoConfig = false;
         if (boton) boton.disabled = false;
@@ -183,7 +296,7 @@
       if (typeof referencia !== "string") return;
       referencia = referencia.trim();
       if (referencia.length > 500) {
-        avisar(traducir("js.suscripcion.referencia_larga"));
+        avisarError(traducir("js.suscripcion.referencia_larga"));
         return;
       }
       if (!confirm(traducir("js.suscripcion.confirmar_activar"))) return;
@@ -211,7 +324,7 @@
       }
     } catch (error) {
       console.error("suscripcion_accion_error", accion, error);
-      avisar(traducir("js.comun.error"));
+      avisarError(traducir("js.comun.error"));
     } finally {
       if (!exito) botones.forEach(elemento => { elemento.disabled = false; });
     }

@@ -10,6 +10,16 @@
 {% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 
+{% set config = config|default({}) %}
+{% set resumen = resumen|default({}) %}
+{% set estados_validos = estados_validos|default(['exenta', 'pendiente', 'activa', 'cancelada_al_final', 'gracia', 'vencida', 'cancelada', 'desconocido'], true) %}
+{% set estados_conocidos = (estados_validos|list) + ['prueba', 'prueba_vencida'] %}
+{% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
+{% set prueba_por_vencer = resumen.prueba_por_vencer|default(false) %}
+{% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
+{% set prueba_dias = resumen.prueba_dias if resumen.prueba_dias is defined and resumen.prueba_dias is not none else (config.prueba_dias if config.prueba_dias is defined and config.prueba_dias is not none else 30) %}
+{% set correo_soporte = (resumen.email_soporte if resumen.email_soporte is defined and resumen.email_soporte else (config.email_soporte if config.email_soporte is defined and config.email_soporte else EMAIL_SOPORTE_DEFECTO)) %}
+
 {% if resumen.exenta %}
 <section class="card" id="suscripcion-exenta">
   <h2>{{ t('suscripcion.exenta_titulo') }}</h2>
@@ -20,9 +30,47 @@
 </section>
 {% else %}
 {% set s = resumen.suscripcion %}
-{% set estado_actual = resumen.estado if resumen.estado in estados_validos else 'desconocido' %}
+{% set estado_actual = resumen.estado if resumen.estado in estados_conocidos else 'desconocido' %}
 {% set estado_clase = estado_actual %}
 {% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
+{% if en_prueba %}
+<section class="card suscripcion-prueba{% if prueba_por_vencer %} suscripcion-prueba-por-vencer{% endif %}" id="suscripcion-prueba" aria-labelledby="suscripcion-prueba-titulo">
+  <h2 id="suscripcion-prueba-titulo">{{ t('suscripcion.prueba_titulo', dias=prueba_dias) }}</h2>
+  {% if prueba_por_vencer %}
+  <p class="alert error" role="status">{{ t('suscripcion.prueba_aviso_vencimiento') }}</p>
+  {% endif %}
+  <dl class="suscripcion-datos">
+    <div><dt>{{ t('suscripcion.prueba_dias_restantes') }}</dt><dd>{{ formatear_entero(resumen.dias_restantes|default(0), idioma) }}</dd></div>
+    <div><dt>{{ t('suscripcion.prueba_termina') }}</dt><dd>{{ resumen.prueba_fin|dt if resumen.prueba_fin else '—' }}</dd></div>
+    <div><dt>{{ t('suscripcion.prueba_limite') }}</dt><dd>{{ formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(config.limite_usuarios|default(25))), idioma) }}</dd></div>
+  </dl>
+  <p>{{ t('suscripcion.prueba_explicacion_borrado', dias=prueba_dias) }}</p>
+  <p class="alert alerta" role="status">{{ t('suscripcion.prueba_exportar_aviso') }}</p>
+  <p class="hint">{{ t('suscripcion.prueba_convertir') }}</p>
+  {% if resumen.puede_pagar|default(false) %}
+  <div class="suscripcion-acciones">
+    <form method="post" action="/suscripcion/pagar">
+      <button type="submit">{{ t('suscripcion.pagar') }}</button>
+    </form>
+  </div>
+  {% endif %}
+  <p class="hint">{{ t('suscripcion.prueba_soporte', email=correo_soporte) }}</p>
+</section>
+{% elif prueba_vencida %}
+<section class="card suscripcion-prueba suscripcion-prueba-por-vencer" id="suscripcion-prueba-vencida" aria-labelledby="suscripcion-prueba-vencida-titulo">
+  <h2 id="suscripcion-prueba-vencida-titulo">{{ t('suscripcion.prueba_vencida_titulo') }}</h2>
+  <p>{{ t('suscripcion.prueba_vencida_texto', fecha=(resumen.prueba_fin|dt if resumen.prueba_fin else '—')) }}</p>
+  <p class="alert error" role="status">{{ t('suscripcion.prueba_explicacion_borrado', dias=prueba_dias) }}</p>
+  <p class="hint">{{ t('suscripcion.prueba_soporte', email=correo_soporte) }}</p>
+  {% if resumen.puede_pagar|default(false) %}
+  <div class="suscripcion-acciones">
+    <form method="post" action="/suscripcion/pagar">
+      <button type="submit">{{ t('suscripcion.pagar') }}</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 <section class="card suscripcion-panel" aria-labelledby="suscripcion-estado-titulo">
   <div class="suscripcion-panel-cabecera">
     <div>
@@ -51,6 +99,7 @@
   <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada_al_final', fecha=(resumen.periodo_fin|dt)) }}</p>
   {% endif %}
 
+  {% if not en_prueba and not prueba_vencida %}
   <div class="suscripcion-acciones">
     {% if resumen.puede_pagar %}
     <form method="post" action="/suscripcion/pagar">
@@ -69,6 +118,7 @@
     </form>
     {% endif %}
   </div>
+  {% endif %}
   {% if resumen.puede_cancelar %}
   <p class="hint">{{ t('suscripcion.cancelar_ayuda') }}</p>
   {% endif %}
@@ -76,7 +126,12 @@
 
 <section class="card" id="suscripcion-cuentas">
   <h2>{{ t('suscripcion.cuentas_titulo') }}</h2>
-  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios, idioma), limite=formatear_entero(resumen.limite_usuarios, idioma)) }}</p>
+  {% if prueba_vencida %}
+  {% set limite_cuentas = resumen.prueba_limite_usuarios if resumen.prueba_limite_usuarios is defined and resumen.prueba_limite_usuarios is not none else (config.prueba_limite_usuarios if config.prueba_limite_usuarios is defined and config.prueba_limite_usuarios is not none else 25) %}
+  <p>{{ t('suscripcion.prueba_vencida_cuentas', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(limite_cuentas, idioma)) }}</p>
+  {% else %}
+  <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(config.limite_usuarios|default(25)), true), idioma)) }}</p>
+  {% endif %}
 </section>
 
   {% set org = resumen_organizacion|default({}) %}
@@ -86,6 +141,9 @@
   <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
   <h2 id="organizacion-plan-titulo">{{ t('suscripcion.organizacion.titulo') }}</h2>
   <p class="hint">{{ t('suscripcion.organizacion.texto', precio=formatear_cop(config.precio_cop, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  {% if en_prueba or prueba_vencida %}
+  <p class="alert alerta" role="status">{{ t('suscribirse.plan_prueba_aviso', dias=prueba_dias) }}</p>
+  {% endif %}
   <p><strong>{{ t('suscripcion.organizacion.conteo', actuales=formatear_entero(org.conjuntos, idioma), maximo=formatear_entero(org.max_conjuntos, idioma)) }}</strong></p>
   {% if org.puede_agregar and org_disponibles > 0 %}
   <form method="post" action="/suscripcion/organizacion/conjuntos" class="form suscripcion-form" data-organizacion-form>
@@ -149,9 +207,11 @@
     {% for item in org.lista %}
     <li>
       <strong>{{ item.nombre }}</strong> <code>{{ item.codigo }}</code>
-      <span class="chip chip-suscripcion-{{ item.estado if item.estado in estados_validos else 'pendiente' }}">{{ t('suscripcion.estado.' ~ (item.estado if item.estado in estados_validos else 'desconocido')) }}</span>
+      {% set estado_item_clase = item.estado if item.estado in estados_conocidos else 'pendiente' %}
+      {% set estado_item_texto = item.estado if item.estado in estados_conocidos else 'desconocido' %}
+      <span class="chip chip-suscripcion-{{ estado_item_clase }}">{{ t('suscripcion.estado.' ~ estado_item_texto) }}</span>
       {% if not item.actual and item.token %}
-      {% if config.pagos_habilitados and item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia') %}
+      {% if config.pagos_habilitados and item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia', 'prueba_vencida') %}
       <form method="post" action="/suscribirse/reintentar/{{ item.token|urlencode }}" class="suscripcion-pago-inline">
         <button type="submit" class="small">{{ t('suscripcion.organizacion.pagar_conjunto_mp') }}</button>
       </form>
@@ -168,6 +228,8 @@
 {% set manual_action = "/suscripcion/manual" %}
 {% set manual_mostrar_form = mostrar_manual %}
 {% set manual_mostrar_contacto = resumen.estado in ('activa', 'cancelada_al_final') %}
+{% set manual_prueba_aviso = en_prueba %}
+{% set manual_prueba_fin = resumen.prueba_fin %}
 {% include "_suscripcion_manual.html" %}
 
 <section class="card" id="suscripcion-historial">

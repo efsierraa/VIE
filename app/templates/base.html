@@ -53,6 +53,16 @@
   </nav>
 </header>
 <main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
+{% if prueba_aviso is defined and prueba_aviso and prueba_aviso.dias_restantes is not none and prueba_aviso.fecha_fin and user is defined and user and user.role == 'admin' and not ruta_actual.startswith(('/suscripcion', '/suscribirse', '/plataforma')) %}
+<p class="alert {{ 'error' if (prueba_aviso.vencida|default(false) or prueba_aviso.por_vencer|default(false)) else 'alerta' }} banda-prueba" role="status">
+  {% if prueba_aviso.vencida|default(false) %}
+  {{ t('suscripcion.prueba_vencida_titulo') }}
+  {% else %}
+  {{ t('suscripcion.bandera_prueba', dias=prueba_aviso.dias_restantes|default(0, true), fecha=prueba_aviso.fecha_fin|default(none)|dt) }}
+  {% endif %}
+  <a href="/suscripcion">{{ t('suscripcion.bandera_prueba_enlace') }}</a>
+</p>
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }} <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"><span class="solo-lector"> {{ t('base.colombia') }}</span></a> · <a href="/condiciones">{{ t('base.condiciones') }}</a></footer>

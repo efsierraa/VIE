@@ -103,4 +103,4 @@ To test without touching GitHub, point `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLO
 
 ## Retention
 
-Reports and their attachments are kept for follow-up. There is no automatic purge today: if the report was published, the issue and assets remain on GitHub even if the local copy is deleted. The owner must define a retention period and delete both sides.
+Reports and their attachments are kept for follow-up. For paid accounts there is no automatic purge today: if the report was published, the issue and assets remain on GitHub even if the local copy is deleted. The exception is the expiry of a free trial: `purgar_pruebas_vencidas` deletes the community's local reports and attachments (including files in `VIE_FEEDBACK_DIR`) along with its data; issues and assets already published on GitHub are not deleted automatically. The owner must define a retention period and delete both sides.

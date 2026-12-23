@@ -931,6 +931,19 @@ class SuscripcionConfig(Base):
     dias_gracia = Column(Integer, default=5, nullable=False)
     email_soporte = Column(String(320), default="soporte@vie-app.co", nullable=False)
     pagos_habilitados = Column(Boolean, default=True, nullable=False)
+    # Prueba gratuita (#308): apagada por defecto; el switch se cambia en
+    # /plataforma y se inicializa desde VIE_PRUEBA_*. La elegibilidad y la
+    # baja de la prueba viven en tablas dedicadas.
+    prueba_habilitada = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    prueba_dias = Column(Integer, default=30, server_default=text("30"), nullable=False)
+    prueba_limite_usuarios = Column(
+        Integer, default=25, server_default=text("25"), nullable=False
+    )
+    prueba_dias_aviso = Column(
+        Integer, default=5, server_default=text("5"), nullable=False
+    )
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(
         DateTime, default=utcnow, onupdate=utcnow, server_default=func.now(), nullable=False
@@ -1000,6 +1013,154 @@ class Suscripcion(Base):
         cascade="all, delete-orphan",
         order_by="SolicitudPagoManual.id",
     )
+    prueba = relationship(
+        "PruebaSuscripcion",
+        back_populates="suscripcion",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class PruebaSuscripcion(Base):
+    """Ventana de prueba gratuita de un Conjunto (#308).
+
+    La suscripción conserva `estado='pendiente'` y `periodo_fin=NULL`; el
+    estado efectivo (`prueba` o `prueba_vencida`) sale de `inicio_en`/`fin_en`.
+    `verificada_en` guarda cuándo se confirmó el correo del alta; `purgada_en`
+    marca que el Conjunto fue eliminado y una prueba convertida no se purga.
+    """
+
+    __tablename__ = "suscripciones_prueba"
+
+    id = Column(Integer, primary_key=True)
+    suscripcion_id = Column(
+        Integer,
+        ForeignKey("suscripciones.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    inicio_en = Column(DateTime, default=utcnow, nullable=False)
+    fin_en = Column(DateTime, nullable=False, index=True)
+    limite_usuarios = Column(Integer, nullable=False)
+    verificada_en = Column(DateTime)
+    convertida_en = Column(DateTime)
+    purgada_en = Column(DateTime)
+    idioma = Column(
+        String(5), default="es", server_default=text("'es'"), nullable=False
+    )
+    recordatorio_aviso_enviado_en = Column(DateTime)
+    recordatorio_final_enviado_en = Column(DateTime)
+    created_at = Column(
+        DateTime, default=utcnow, server_default=func.now(), nullable=False
+    )
+
+    suscripcion = relationship("Suscripcion", back_populates="prueba")
+    extras = relationship(
+        "PruebaConjuntoExtra",
+        back_populates="prueba",
+        cascade="all, delete-orphan",
+        order_by="PruebaConjuntoExtra.id",
+    )
+
+
+class PruebaConjuntoExtra(Base):
+    """Conjuntos adicionales creados en el mismo alta que una prueba (#308).
+
+    El vínculo explícito evita borrar por heurística un Conjunto pendiente
+    añadido después a la misma Organización.
+    """
+
+    __tablename__ = "prueba_conjuntos_extra"
+
+    id = Column(Integer, primary_key=True)
+    prueba_id = Column(
+        Integer,
+        ForeignKey("suscripciones_prueba.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    conjunto_id = Column(
+        Integer,
+        ForeignKey("conjuntos.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    creado_en = Column(
+        DateTime, default=utcnow, server_default=func.now(), nullable=False
+    )
+
+    prueba = relationship("PruebaSuscripcion", back_populates="extras")
+    conjunto = relationship("Conjunto")
+
+
+class SolicitudPrueba(Base):
+    """Alta pública en espera de verificar su correo (#308).
+
+    No crea Organization, Conjunto, User ni Suscripcion hasta consumir el
+    token; el correo, el token y los datos del alta se guardan cifrados y el
+    índice único de ``email_hash`` reserva el buzón canónico. La limpieza
+    diaria borra las solicitudes vencidas sin tocar la elegibilidad.
+    """
+
+    __tablename__ = "solicitudes_prueba"
+
+    id = Column(Integer, primary_key=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    token_cifrado = Column(pii.PiiText, nullable=False)
+    email_hash = Column(String(64), unique=True, nullable=False, index=True)
+    email = Column(pii.PiiText, nullable=False)
+    organizacion = Column(pii.PiiText, nullable=False)
+    conjunto = Column(pii.PiiText, nullable=False)
+    codigo = Column(String(40), unique=True, nullable=False, index=True)
+    pais = Column(
+        String(2),
+        nullable=False,
+        default=PAIS_DEFECTO,
+        server_default=text(f"'{PAIS_DEFECTO}'"),
+    )
+    extras = Column(pii.PiiText, nullable=False, default="[]")
+    nombres = Column(pii.PiiText, nullable=False, default="")
+    apellidos = Column(pii.PiiText, nullable=False, default="")
+    username = Column(pii.PiiText, nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    idioma = Column(
+        String(5), nullable=False, default="es", server_default=text("'es'")
+    )
+    creada_en = Column(
+        DateTime, default=utcnow, server_default=func.now(), nullable=False
+    )
+    expira_en = Column(DateTime, nullable=False, index=True)
+
+
+class PruebaElegibilidad(Base):
+    """Registro antiabuso de la prueba gratuita (#308), solo con hashes.
+
+    Nunca guarda correo, usuario ni organización en claro: las columnas son
+    HMAC-SHA-256 con `VIE_PRUEBA_HMAC_KEY` si está definida o con la clave HMAC
+    de PII (`VIE_PII_KEY`/`VIE_SECRET`) como respaldo. Rotar la clave invalida
+    la detección de elegibilidad de pruebas ya usadas; no se re-hashea
+    automáticamente porque el correo original no se conserva aquí. El índice
+    único de `email_hash` bloquea en la base el segundo alta con el mismo
+    correo canónico; `username_hash` y `organizacion_hash` son señales, sin
+    unicidad global.
+    """
+
+    __tablename__ = "prueba_elegibilidad"
+
+    id = Column(Integer, primary_key=True)
+    email_hash = Column(String(64), unique=True, nullable=False, index=True)
+    username_hash = Column(String(64), nullable=True, index=True)
+    organizacion_hash = Column(String(64), nullable=True, index=True)
+    pais = Column(
+        String(2),
+        nullable=False,
+        default=PAIS_DEFECTO,
+        server_default=text(f"'{PAIS_DEFECTO}'"),
+    )
+    creada_en = Column(DateTime, default=utcnow, nullable=False)
+    purgada_en = Column(DateTime)
 
 
 class PagoSuscripcion(Base):

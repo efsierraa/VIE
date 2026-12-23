@@ -28,6 +28,8 @@ from app import (
     integraciones,
     mercadopago,
     pii,
+    prueba_correo,
+    pruebas_gratuitas,
     suscripciones,
 )
 from app.auth import (
@@ -239,6 +241,7 @@ templates.env.globals["texto_destino"] = texto_destino
 templates.env.globals["WIKI_URL_BASE"] = asistente_soporte.WIKI_URL_BASE
 templates.env.globals["MAX_FOTOS_ASISTENTE"] = asistente_soporte.MAX_FOTOS
 templates.env.globals["MAX_API_KEY_ASISTENTE"] = asistente_soporte.MAX_API_KEY
+templates.env.globals["EMAIL_SOPORTE_DEFECTO"] = suscripciones.EMAIL_SOPORTE_DEFECTO
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -913,6 +916,7 @@ def login_page(
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
     conjunto_actual = conjunto_por_codigo(db, codigo) if CODIGO_RE.fullmatch(codigo) else None
+    config_login = suscripciones.config_lectura(db)
     response = templates.TemplateResponse(
         request,
         "login.html",
@@ -921,6 +925,8 @@ def login_page(
             "conjunto": codigo,
             "username": usuario,
             "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
+            "email_soporte": config_login.email_soporte,
+            "prueba_habilitada": bool(config_login.prueba_habilitada),
         },
     )
     if request.cookies.get(SESSION_COOKIE):
@@ -996,6 +1002,7 @@ def login(
                 ip,
                 ip_socket(request),
             )
+        config_login = suscripciones.config_lectura(db)
         return templates.TemplateResponse(
             request,
             "login.html",
@@ -1007,6 +1014,8 @@ def login(
                 "perfil": perfil_traducido_seguro(
                     conjunto_actual.pais if conjunto_actual else None
                 ),
+                "email_soporte": config_login.email_soporte,
+                "prueba_habilitada": bool(config_login.prueba_habilitada),
             },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
@@ -1242,6 +1251,36 @@ def _preparar_post_suscripcion(request: Request, db: Session, clave_limite: str)
     _exigir_origen(request, db, requerido=True)
 
 
+def _modo_pago_valor(valor: str | None) -> bool:
+    return (valor or "").strip().lower() in ("1", "true", "si", "sí", "yes", "on")
+
+
+def _minutos_espera(exc: HTTPException, ventana_seg: int) -> int:
+    """Minutos a mostrar en el 429 HTML a partir de Retry-After o la ventana."""
+    crudo = (getattr(exc, "headers", None) or {}).get("Retry-After", "")
+    try:
+        segundos = max(1, int(crudo))
+    except (TypeError, ValueError):
+        segundos = max(1, int(ventana_seg))
+    return max(1, (segundos + 59) // 60)
+
+
+def _suscripcion_en_prueba(
+    db: Session, conjunto_id: int | None, *, ahora: datetime | None = None
+) -> bool:
+    if conjunto_id is None:
+        return False
+    conjunto = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba))
+        .filter(Conjunto.id == conjunto_id)
+        .first()
+    )
+    if conjunto is None:
+        return False
+    return suscripciones.en_prueba(getattr(conjunto, "suscripcion", None), ahora)
+
+
 def _preparar_token_publico(
     request: Request, db: Session, token: str, clave_limite: str
 ) -> Suscripcion:
@@ -1337,6 +1376,23 @@ def _exigir_origen(request: Request, db: Session, *, requerido: bool = False) ->
         raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
 
 
+def _limpiar_solicitud_prueba(db: Session, solicitud_id: int | None) -> None:
+    if solicitud_id is None:
+        return
+    try:
+        db.query(pruebas_gratuitas.SolicitudPrueba).filter(
+            pruebas_gratuitas.SolicitudPrueba.id == solicitud_id
+        ).delete(synchronize_session=False)
+        db.commit()
+    except Exception as cleanup_exc:
+        db.rollback()
+        log.warning(
+            "suscripcion_verificacion_limpieza_error solicitud_id=%s tipo=%s",
+            solicitud_id,
+            type(cleanup_exc).__name__,
+        )
+
+
 def _render_suscribirse(
     request: Request,
     db: Session,
@@ -1344,6 +1400,8 @@ def _render_suscribirse(
     error: str | None = None,
     *,
     status_code: int = 200,
+    modo_pago: bool = False,
+    prueba_ya_usada: bool = False,
 ):
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
@@ -1355,6 +1413,11 @@ def _render_suscribirse(
             "config": config,
             "formulario": formulario,
             "error": error,
+            "modo_pago": bool(modo_pago),
+            "pago_forzado": bool(modo_pago),
+            "prueba_habilitada": bool(config.prueba_habilitada and not modo_pago),
+            "prueba_ya_usada": bool(prueba_ya_usada),
+            "alta_pagada_url": "/suscribirse?pago=1",
             "enlace_manual": suscripciones.enlace_correo_contacto(
                 config.email_soporte
             ),
@@ -1364,11 +1427,12 @@ def _render_suscribirse(
 
 
 @router.get("/suscribirse", response_class=HTMLResponse)
-def suscribirse_page(request: Request, db: Session = Depends(get_db)):
+def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is not None:
         destino = "/suscripcion" if user.role == ROLE_ADMIN else HOME.get(user.role, "/acerca")
         return RedirectResponse(destino, status_code=303)
+    modo_pago = _modo_pago_valor(pago)
     return _render_suscribirse(
         request,
         db,
@@ -1380,7 +1444,9 @@ def suscribirse_page(request: Request, db: Session = Depends(get_db)):
             "plan": "conjunto",
             "cantidad": 1,
             "extras": [],
+            "pago": "1" if modo_pago else "",
         },
+        modo_pago=modo_pago,
     )
 
 
@@ -1400,15 +1466,18 @@ def suscribirse_post(
     cantidad: int = Form(1),
     conjunto_extra: list[str] = Form([]),
     codigo_extra: list[str] = Form([]),
-    accion: str = Form("mercadopago"),
+    accion: str = Form(""),
+    pago: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    _preparar_post_suscripcion(request, db, "suscribirse")
     plan_normalizado = (plan or "conjunto").strip().lower()
     extras = [
         {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}
         for i, nombre in enumerate(conjunto_extra)
     ]
+    modo_pago = _modo_pago_valor(pago) or _modo_pago_valor(
+        request.query_params.get("pago")
+    )
     formulario = {
         "organizacion": organizacion,
         "conjunto": conjunto,
@@ -1421,32 +1490,72 @@ def suscribirse_post(
         "plan": plan_normalizado,
         "cantidad": cantidad,
         "extras": extras,
+        "pago": "1" if modo_pago else "",
     }
+    try:
+        _preparar_post_suscripcion(request, db, "suscribirse")
+    except HTTPException as exc:
+        if exc.status_code == 429:
+            error = i18n.tr(
+                request,
+                "suscripcion.error.demasiados_intentos",
+                minutos=_minutos_espera(exc, 600),
+            )
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                error,
+                status_code=429,
+                modo_pago=modo_pago,
+            )
+        if exc.status_code == 403:
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, "suscripcion.error.origen_invalido"),
+                status_code=403,
+                modo_pago=modo_pago,
+            )
+        raise
+    config = suscripciones.config_lectura(db)
     accion_normalizada = (accion or "").strip().lower()
-    if accion_normalizada not in ("mercadopago", "manual"):
+    if not accion_normalizada:
+        accion_normalizada = (
+            "prueba"
+            if config.prueba_habilitada and not modo_pago
+            else "mercadopago"
+        )
+    acciones_validas = {"mercadopago", "manual"}
+    if config.prueba_habilitada and not modo_pago:
+        acciones_validas.add("prueba")
+    if accion_normalizada not in acciones_validas:
         return _render_suscribirse(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.accion_invalida"),
+            i18n.tr(request, "suscripcion.error.accion_invalida"),
             status_code=400,
+            modo_pago=modo_pago,
         )
     if plan_normalizado not in ("conjunto", "organizacion"):
         return _render_suscribirse(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.plan_invalido"),
+            i18n.tr(request, "suscripcion.error.plan_invalido"),
             status_code=400,
+            modo_pago=modo_pago,
         )
-    config = suscripciones.config_lectura(db)
     if accion_normalizada == "mercadopago" and not config.pagos_habilitados:
         return _render_suscribirse(
             request,
             db,
             formulario,
-            i18n.t("suscripcion.error.pagos_deshabilitados"),
+            i18n.tr(request, "suscripcion.error.pagos_deshabilitados"),
             status_code=400,
+            modo_pago=modo_pago,
         )
     if plan_normalizado == "organizacion":
         maximo = int(config.max_conjuntos_organizacion)
@@ -1455,8 +1564,9 @@ def suscribirse_post(
                 request,
                 db,
                 formulario,
-                i18n.t("suscripcion.error.cantidad_invalida", maximo=maximo),
+                i18n.tr(request, "suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
+                modo_pago=modo_pago,
             )
         if (
             len(conjunto_extra) != cantidad - 1
@@ -1467,14 +1577,107 @@ def suscribirse_post(
                 request,
                 db,
                 formulario,
-                i18n.t("suscripcion.error.conjuntos_incompletos"),
+                i18n.tr(request, "suscripcion.error.conjuntos_incompletos"),
                 status_code=400,
+                modo_pago=modo_pago,
             )
         pares = [(conjunto, codigo)] + [
             (conjunto_extra[i], codigo_extra[i]) for i in range(cantidad - 1)
         ]
     else:
         pares = [(conjunto, codigo)]
+    # Con la prueba habilitada, cualquier alta sin modo pago crea la prueba
+    # (también mercadopago/manual, que luego abren el checkout o la solicitud),
+    # así que todos esos caminos comparten el límite estricto de la prueba.
+    # El alta pagada pura entra por /suscribirse?pago=1 con modo_pago=True.
+    intenta_prueba = bool(
+        config.prueba_habilitada
+        and not modo_pago
+        and accion_normalizada in ("prueba", "mercadopago", "manual")
+    )
+    if intenta_prueba:
+        try:
+            verificar_limite(request, "suscribirse-prueba", 5, 3600)
+            registrar_intento(request, "suscribirse-prueba")
+        except HTTPException as exc:
+            if exc.status_code != 429:
+                raise
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(
+                    request,
+                    "suscripcion.error.demasiados_intentos",
+                    minutos=_minutos_espera(exc, 3600),
+                ),
+                status_code=429,
+                modo_pago=modo_pago,
+            )
+    if intenta_prueba:
+        solicitud_id = None
+        try:
+            validado = suscripciones.validar_alta_publica(
+                db,
+                organizacion=organizacion,
+                conjuntos=pares,
+                pais=pais,
+                nombres=nombres,
+                apellidos=apellidos,
+                username=username,
+                email=email,
+                password=password,
+                idioma=i18n.idioma_contexto(),
+            )
+            solicitud, token = pruebas_gratuitas.preparar_solicitud_prueba(
+                db, validado=validado, idioma=validado["idioma"]
+            )
+            solicitud_id = solicitud.id
+            db.commit()
+            prueba_correo.enviar_verificacion(
+                db,
+                request,
+                destinatario=validado["email"],
+                organizacion=validado["organizacion"],
+                conjunto=validado["conjuntos"][0][0],
+                dias=int(validado["cfg"].prueba_dias),
+                horas=pruebas_gratuitas.horas_verificacion_prueba(),
+                token=token,
+                idioma=validado["idioma"],
+                email_soporte=validado["cfg"].email_soporte,
+                limite=int(validado["cfg"].prueba_limite_usuarios),
+            )
+        except suscripciones.SuscripcionInvalida as exc:
+            db.rollback()
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, exc.clave, **exc.parametros),
+                status_code=400,
+                modo_pago=modo_pago,
+                prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
+            )
+        except prueba_correo.CorreoNoDisponible:
+            if solicitud_id is not None:
+                _limpiar_solicitud_prueba(db, solicitud_id)
+            else:
+                db.rollback()
+            log.warning("suscripcion_verificacion_correo_no_disponible")
+            return _render_suscribirse(
+                request,
+                db,
+                formulario,
+                i18n.tr(request, "suscripcion.error.verificacion_correo"),
+                status_code=503,
+                modo_pago=modo_pago,
+            )
+        except Exception:
+            db.rollback()
+            _limpiar_solicitud_prueba(db, solicitud_id)
+            log.exception("suscripcion_verificacion_error")
+            raise
+        return RedirectResponse("/suscribirse/verificar-correo", status_code=303)
     try:
         creadas = suscripciones.crear_suscripciones_pendientes(
             db,
@@ -1486,6 +1689,7 @@ def suscribirse_post(
             username=username,
             email=email,
             password=password,
+            permitir_prueba=not modo_pago,
         )
     except suscripciones.SuscripcionInvalida as exc:
         db.rollback()
@@ -1493,8 +1697,10 @@ def suscribirse_post(
             request,
             db,
             formulario,
-            i18n.t(exc.clave, **exc.parametros),
+            i18n.tr(request, exc.clave, **exc.parametros),
             status_code=400,
+            modo_pago=modo_pago,
+            prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
         )
     except Exception:
         db.rollback()
@@ -1531,6 +1737,74 @@ def suscribirse_post(
             _url_estado_token(token_estado, error=_codigo_error_pago(exc)),
             status_code=303,
         )
+
+
+def _render_verificacion_prueba(
+    request: Request,
+    db: Session,
+    estado: str,
+    *,
+    datos: dict | None = None,
+    status_code: int = 200,
+):
+    config = suscripciones.config_lectura(db)
+    contexto = {
+        "user": current_user_or_none(request, db),
+        "tabs": [],
+        "config": config,
+        "estado": estado,
+        "datos": datos or {},
+        "dias": int((datos or {}).get("dias") or config.prueba_dias),
+        "limite": int(
+            (datos or {}).get("limite") or config.prueba_limite_usuarios
+        ),
+        "horas": pruebas_gratuitas.horas_verificacion_prueba(),
+        "email_soporte": config.email_soporte,
+    }
+    return templates.TemplateResponse(
+        request,
+        "suscribirse_verificar.html",
+        contexto,
+        status_code=status_code,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/suscribirse/verificar-correo", response_class=HTMLResponse)
+def suscribirse_verificar_correo_page(request: Request, db: Session = Depends(get_db)):
+    return _render_verificacion_prueba(request, db, "enviado")
+
+
+@router.get("/suscribirse/verificar/{token}", response_class=HTMLResponse)
+def suscribirse_verificar_token(
+    request: Request,
+    token: str,
+    db: Session = Depends(get_db),
+):
+    try:
+        verificar_limite(request, "verificar-prueba", 30, 600)
+        registrar_intento(request, "verificar-prueba")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        return _render_verificacion_prueba(
+            request, db, "limite", status_code=429
+        )
+    resultado = pruebas_gratuitas.confirmar_solicitud_prueba(db, token)
+    estado = str(resultado.get("estado") or "invalida")
+    if estado == "confirmada":
+        log.info("prueba_correo_confirmado codigo=%s", resultado.get("codigo"))
+        return _render_verificacion_prueba(
+            request, db, "confirmada", datos=resultado, status_code=200
+        )
+    status_code = {
+        "expirada": 410,
+        "deshabilitada": 410,
+        "conflicto": 409,
+    }.get(estado, 400)
+    return _render_verificacion_prueba(
+        request, db, estado, datos=resultado, status_code=status_code
+    )
 
 
 def _iniciar_pago_suscripcion(
@@ -1608,6 +1882,11 @@ def _render_estado_suscripcion(
             "gracia_hasta",
             "precio_cop",
             "email_soporte",
+            "prueba_activa",
+            "prueba_fin",
+            "dias_restantes",
+            "prueba_por_vencer",
+            "prueba_vencida",
         )
     }
     if not mostrar_detalle:
@@ -1650,6 +1929,7 @@ def _render_estado_suscripcion(
 
 
 def _render_estado_no_encontrada(request: Request, db: Session):
+    config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
@@ -1660,7 +1940,8 @@ def _render_estado_no_encontrada(request: Request, db: Session):
             "idioma": i18n.idioma_contexto(),
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
-            "pagos_habilitados": suscripciones.config_lectura(db).pagos_habilitados,
+            "pagos_habilitados": config.pagos_habilitados,
+            "email_soporte": config.email_soporte,
         },
         status_code=404,
         headers={"Cache-Control": "no-store"},
@@ -2070,6 +2351,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         .options(
             joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
             joinedload(Suscripcion.admin),
+            joinedload(Suscripcion.prueba),
         )
         .order_by(Suscripcion.id.desc())
         .limit(101)
@@ -2804,6 +3086,26 @@ def _estado_admin_asistente_seguro(cid: int, *, contexto: str) -> dict:
         return asistente_conjunto.estado_admin_no_disponible(cid)
 
 
+def _prueba_aviso(db: Session, user: User | None) -> dict | None:
+    """Aviso compacto de prueba vigente para la banda de `base.html`."""
+    if user is None or user.role != ROLE_ADMIN or user.conjunto_id is None:
+        return None
+    conjunto = getattr(user, "conjunto", None)
+    if conjunto is None:
+        return None
+    resumen = suscripciones.resumen_suscripcion(db, conjunto)
+    if not (resumen.get("prueba_activa") or resumen.get("prueba_vencida")):
+        return None
+    vencida = bool(resumen.get("prueba_vencida"))
+    dias = int(resumen.get("dias_restantes") or 0)
+    return {
+        "dias_restantes": dias,
+        "fecha_fin": resumen.get("prueba_fin"),
+        "por_vencer": bool(resumen.get("prueba_por_vencer")),
+        "vencida": vencida,
+    }
+
+
 @router.get("/admin", response_class=HTMLResponse)
 def admin_page(
     request: Request,
@@ -2911,6 +3213,7 @@ def admin_page(
             ),
             "whatsapp_configurado": canales["whatsapp_configurado"],
             "whatsapp_maestro_habilitado": canales["whatsapp_maestro_habilitado"],
+            "prueba_aviso": _prueba_aviso(db, user),
         },
     )
 
@@ -3596,8 +3899,10 @@ def admin_historial_page(
     pagina_p: str = "1",
     pagina_ed: str = "1",
     pagina_s: str = "1",
+    error: str | None = None,
     db: Session = Depends(get_db),
 ):
+    error = "exportacion_prueba" if error == "exportacion_prueba" else None
     zona = _zona_de_usuario(user)
     if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
         tipo = "ambos"
@@ -3882,6 +4187,9 @@ def admin_historial_page(
         "admin_historial.html",
         {
             "user": user,
+            "prueba_aviso": _prueba_aviso(db, user),
+            "exportacion_prueba": _suscripcion_en_prueba(db, user.conjunto_id),
+            "error": error,
             "tipo": tipo,
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
@@ -3926,6 +4234,10 @@ def exportar_visitas(
     hasta: str = "",
     db: Session = Depends(get_db),
 ):
+    if _suscripcion_en_prueba(db, user.conjunto_id):
+        return RedirectResponse(
+            "/admin/historial?error=exportacion_prueba", status_code=303
+        )
     quiere_ingresos = ingresos == "1"
     quiere_paquetes = paquetes == "1"
     quiere_piscina = piscina == "1"

@@ -6,6 +6,10 @@
 {% block content %}
 {% set perfil = perfil_de_usuario(user if user is defined else None) %}
 <h1>{{ t('historial.titulo') }}</h1>
+{% set error_historial = error if error is defined and error else '' %}
+{% if error_historial == 'exportacion_prueba' %}
+<p class="alert error" role="alert">{{ t('suscripcion.error.exportacion_prueba') }}</p>
+{% endif %}
 
 <section class="card">
   <div class="tipo-links">
@@ -56,6 +60,9 @@
     </div>
   </form>
 
+  {% if exportacion_prueba|default(false) %}
+  <p class="alert alerta" role="status">{{ t('suscripcion.prueba_exportar_aviso') }}</p>
+  {% else %}
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">
     <h2>{{ t('historial.exportar') }}</h2>
     <p class="hint">{{ t('historial.exportar_ayuda') }}</p>
@@ -67,6 +74,7 @@
     <label>{{ t('historial.hasta') }} <input type="date" name="hasta"></label>
     <button type="submit">{{ t('historial.exportar_btn') }}</button>
   </form>
+  {% endif %}
 </section>
 
 {% if ver_ingresos %}

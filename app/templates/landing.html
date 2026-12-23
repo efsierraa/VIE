@@ -3,6 +3,10 @@
 {% block meta_description %}{{ t('landing.meta_descripcion') }}{% endblock %}
 {% block wrap_clase %} landing-wrap{% endblock %}
 {% block content %}
+{% set prueba_habilitada = (config.prueba_habilitada|default(false)) if config is defined else false %}
+{% set prueba_dias = (config.prueba_dias|default(30, true)) if config is defined else 30 %}
+{% set prueba_limite = (config.prueba_limite_usuarios|default(25, true)) if config is defined else 25 %}
+{% set correo_soporte = (config.email_soporte|default('')) if config is defined else '' %}
 <article class="landing">
   <section class="landing-hero" aria-labelledby="landing-titulo">
     <div class="landing-hero-texto">
@@ -110,6 +114,24 @@
       </li>
     </ul>
   </section>
+
+  {% if prueba_habilitada %}
+  <section class="landing-final landing-prueba-gratis" aria-labelledby="landing-gratis-titulo">
+    <p class="landing-eyebrow">{{ t('landing.prueba_gratis_eyebrow') }}</p>
+    <h2 id="landing-gratis-titulo">{{ t('landing.prueba_gratis_titulo', dias=prueba_dias) }}</h2>
+    <p>{{ t('landing.prueba_gratis_texto', dias=prueba_dias) }}</p>
+    <ul class="suscripcion-lista">
+      <li>{{ t('landing.prueba_gratis_punto_1') }}</li>
+      <li>{{ t('landing.prueba_gratis_punto_2', limite=formatear_entero(prueba_limite, idioma)) }}</li>
+      <li>{{ t('landing.prueba_gratis_punto_3', dias=prueba_dias) }}</li>
+      <li>{{ t('landing.prueba_gratis_punto_4') }}</li>
+    </ul>
+    <p class="hint">{{ t('landing.prueba_gratis_soporte', email=correo_soporte) }}</p>
+    <div class="landing-acciones landing-acciones-centradas">
+      <a class="button landing-cta" href="/suscribirse">{{ t('landing.prueba_gratis_cta', dias=prueba_dias) }}</a>
+    </div>
+  </section>
+  {% endif %}
 
   <section class="landing-final" aria-labelledby="landing-final-titulo">
     <p class="landing-eyebrow">{{ t('landing.final_eyebrow') }}</p>

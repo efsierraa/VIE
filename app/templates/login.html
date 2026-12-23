@@ -14,5 +14,8 @@
     <button type="submit">{{ t('login.entrar') }}</button>
   </form>
   <p class="hint">{{ t('login.ayuda_solo') }}</p>
+  {% set correo_soporte = email_soporte if email_soporte is defined and email_soporte else EMAIL_SOPORTE_DEFECTO %}
+  <p class="hint">{{ t('login.ayuda_soporte', email_soporte=correo_soporte) }}</p>
+  <p class="hint">{{ t('login.ayuda_sin_cuenta') }} <a href="/suscribirse">{{ t('login.ir_suscribirse') if prueba_habilitada|default(false) else t('login.ir_suscribirse_sin_prueba') }}</a></p>
 </section>
 {% endblock %}
