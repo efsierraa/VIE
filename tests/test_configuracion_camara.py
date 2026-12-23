@@ -66,7 +66,7 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
 
 def test_zoom_compartido_y_camara_de_documentos():
     base = open("app/templates/base.html", encoding="utf-8").read()
-    assert base.index("/static/app.js") < base.index("/static/js/zoom_camara.js")
+    assert base.index("/static/js/texto.js") < base.index("/static/app.js") < base.index("/static/js/zoom_camara.js")
     zoom = open("app/static/js/zoom_camara.js", encoding="utf-8").read()
     for texto in ("activarZoomCamara", "ocultarZoomCamara", "zoom-camara", "data-zoom-camara", "dblclick"):
         assert texto in zoom

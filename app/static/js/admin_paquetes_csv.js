@@ -94,8 +94,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   function mostrarErrorCsv(mensaje) {
     if (!errorCsv) return;
     const textoError = String(mensaje || "").replace(/\s+/g, " ").trim();
-    errorCsv.textContent = textoError.length > 300
-      ? textoError.slice(0, 300) + "…"
+    const textoMostrado = typeof window.recortarTexto === "function"
+      ? window.recortarTexto(textoError, 300)
+      : textoError.slice(0, 300);
+    errorCsv.textContent = textoMostrado.length < textoError.length
+      ? `${textoMostrado}…`
       : textoError;
     errorCsv.hidden = false;
   }

@@ -68,7 +68,7 @@
   }
 
   function normalizarTexto(texto, maximo) {
-    return String(texto || "").replace(/\s+/g, " ").trim().slice(0, maximo);
+    return window.recortarTexto(String(texto || "").replace(/\s+/g, " ").trim(), maximo);
   }
 
   function limpiarEstadoComponente() {

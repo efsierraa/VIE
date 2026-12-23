@@ -2153,6 +2153,7 @@ const storage = {
 };
 const window = {sessionStorage: storage};
 const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.helper, 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
 const api = window.VieHandoff;
 const payload = api.construirPayload(input.entrada);
@@ -2187,6 +2188,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
         ["node", "-e", script],
         input=json.dumps(
             {
+                "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),
                 "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
                 "catalogo": catalogo,
                 "entrada": entrada,
@@ -2225,6 +2227,7 @@ const vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const window = {};
 const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.helper, 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
 const api = window.VieHandoff;
 const payload = api.construirPayload({
@@ -2246,6 +2249,7 @@ console.log(JSON.stringify({payload, borrador}));
         ["node", "-e", script],
         input=json.dumps(
             {
+                "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),
                 "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
                 "catalogo": catalogo,
             }
@@ -2271,6 +2275,7 @@ const vm = require('vm');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const window = {};
 const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.helper, 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
 const api = window.VieHandoff;
 const payload = api.construirPayload({
@@ -2292,6 +2297,7 @@ console.log(JSON.stringify({payload, borrador}));
         ["node", "-e", script],
         input=json.dumps(
             {
+                "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),
                 "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
                 "catalogo": catalogo,
             }

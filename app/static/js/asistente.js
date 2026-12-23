@@ -484,7 +484,9 @@ function configurarAsistente(dialogo) {
           if (!dictado) return;
           const base = textoBaseVoz;
           const unido = [base, dictado].filter(Boolean).join(" ");
-          campo.value = campo.maxLength > 0 ? unido.slice(0, campo.maxLength) : unido;
+          campo.value = campo.maxLength > 0
+            ? window.recortarTexto(unido, campo.maxLength)
+            : unido;
           mostrarEstadoVoz(window.tSeguro("asistente.voz_listo"));
         };
         reconocimiento.onerror = (evento) => {

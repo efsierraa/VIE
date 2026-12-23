@@ -4,6 +4,16 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// Respaldo mínimo solo si texto.js no pudo cargarse; el helper seguro vive en
+// texto.js y los scripts de página usan este global.
+if (typeof window.recortarTexto !== "function") {
+  // Respaldo mínimo: slice normaliza el límite; el recorte seguro vive en texto.js.
+  window.recortarTexto = function recortarTextoRespaldo(valor, maximo) {
+    if (typeof valor !== "string") return "";
+    return valor.slice(0, Math.max(0, maximo));
+  };
+}
+
 // Escapa texto antes de insertarlo en innerHTML. Lo usan todas las páginas
 // (base.html carga app.js antes que los scripts de cada página).
 const MAPA_ESC = Object.freeze({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"});
@@ -339,7 +349,7 @@ function normalizarContextoConfirmacion(texto) {
   const limpio = textoDialogo(texto);
   if (!limpio) return "";
   if (limpio.length <= 300) return "\n\n" + limpio;
-  const recorte = limpio.slice(0, 299);
+  const recorte = window.recortarTexto(limpio, 299);
   const espacio = recorte.lastIndexOf(" ");
   return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
 }
