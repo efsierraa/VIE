@@ -74,6 +74,8 @@ class Adaptador(Protocol):
 
     configurado: bool
     habilitado_global: bool
+    soporta_imagenes: bool
+    soporta_aviso_completo: bool
 
     async def enviar(self, destinatario: str, asunto: str, texto: str) -> None: ...
 
@@ -173,6 +175,8 @@ class AdaptadorEmail:
         lista = list(imagenes or [])
         for imagen in lista:
             datos = imagen.get("bytes") or b""
+            if not datos:
+                continue
             mime = imagen.get("mime") or "image/png"
             subtipo = mime.split("/", 1)[-1] if "/" in mime else "png"
             cid = str(imagen.get("cid") or "")
@@ -490,6 +494,25 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
     return corte[: limite - 1].rstrip() + "…"
 
 
+def _recortar_resumen_base(base: str, limite: int) -> str:
+    """Recorta datos del resumen por unidades separadas con ` | `."""
+    if len(base) <= limite:
+        return base
+    partes = base.split(" | ")
+    if len(partes) > 1:
+        elegidas: list[str] = []
+        usado = 0
+        for parte in partes:
+            extra = len(parte) + (3 if elegidas else 0)
+            if usado + extra > limite:
+                break
+            elegidas.append(parte)
+            usado += extra
+        if elegidas:
+            return " | ".join(elegidas)
+    return _recortar_sin_partir_urls(base, limite)
+
+
 def _resumen_con_urls(
     texto: str, urls: list[str], limite: int = MAX_RESUMEN_PAQUETES
 ) -> str:
@@ -517,15 +540,12 @@ def _resumen_con_urls(
         primera = sufijos[0]
         espacio = limite - len(primera) - 3
         if espacio >= 0:
-            base = _recortar_sin_partir_urls(base, espacio) if base else ""
+            base = _recortar_resumen_base(base, espacio) if base else ""
             agregados = [primera]
         else:
             return _recortar_sin_partir_urls(texto, limite)
     partes = ([base] if base else []) + agregados
-    resultado = " | ".join(partes)
-    if len(resultado) <= limite:
-        return resultado
-    return _recortar_sin_partir_urls(resultado, limite)
+    return " | ".join(partes)
 
 
 def _resumen_plantilla(resumen: str | None, paquetes: list[Package]) -> str:

@@ -115,6 +115,12 @@ function actualizarCorreoResidente(tieneEmail) {
 
 // Estados de los avisos que devuelve el servidor por canal. "programado" no
 // se anuncia como enviado: el envío ocurre en el backend.
+function traducirAviso(clave, parametros) {
+  if (typeof window.t === "function") return window.t(clave, parametros);
+  if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+  return clave;
+}
+
 function textoAvisoCanal(canal, estado) {
   const estadoSeguro = typeof estado === "string" ? estado : "";
   const claveEstado = {
@@ -129,7 +135,7 @@ function textoAvisoCanal(canal, estado) {
   };
   const claveCanal = clavesCanal[canal];
   if (!claveCanal) return "";
-  return window.t(claveCanal, {estado: window.t(claveEstado)});
+  return traducirAviso(claveCanal, {estado: traducirAviso(claveEstado)});
 }
 
 // `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
@@ -137,11 +143,11 @@ function textoAvisoCanal(canal, estado) {
 function lineasAvisos(aviso, {correoIndicado} = {}) {
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const lineas = [];
-  if (correoIndicado === false) lineas.push(window.t("paquetes.aviso_sin_correo"));
+  if (correoIndicado === false) lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
   if (!Object.keys(datos).length) return lineas;
   const tieneEmail = "email" in datos;
   if (correoIndicado === true && !tieneEmail) {
-    lineas.push(window.t("js.paquetes.aviso_correo_sin_confirmar"));
+    lineas.push(traducirAviso("js.paquetes.aviso_correo_sin_confirmar"));
   } else if (tieneEmail) {
     const linea = textoAvisoCanal("email", datos.email);
     if (linea) lineas.push(linea);

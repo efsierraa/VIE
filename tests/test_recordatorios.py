@@ -209,6 +209,7 @@ def test_normalizar_email_rechaza_formas_invalidas():
         "victim@example.com,attacker",
         "a@b_c.com",
         "a@b!.com",
+        "a@bñ.com",
         '<a@b.com>',
         "a@b.com\x00",
     ):

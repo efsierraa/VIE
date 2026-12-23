@@ -136,7 +136,7 @@ def _imagen_barras(
         contenido = codigos.codigo_barras_unico(codigo, momento)
         data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
     except Exception:  # noqa: BLE001 - el QR firmado sigue siendo válido
-        log.warning("reclamo_barras_invalidó uuid=%s", paquete.uuid, exc_info=True)
+        log.warning("reclamo_barras_invalida uuid=%s", paquete.uuid, exc_info=True)
         return None
     return _imagen_desde_data_uri(
         data_uri,
@@ -145,9 +145,7 @@ def _imagen_barras(
     )
 
 
-def imagenes_paquete(
-    paquete: Package, conjunto: Conjunto, *, solo_primera: bool = False
-) -> list[dict]:
+def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
     """Imágenes PNG del reclamo, en el orden que debe mostrarlas el aviso.
 
     Las líneas son leyenda visual dentro de la imagen; el contenido escaneable
@@ -169,8 +167,6 @@ def imagenes_paquete(
     imagen = _imagen_qr(paquete, conjunto, lineas, codigo)
     if imagen:
         salida.append(imagen)
-    if solo_primera:
-        return salida
     imagen = _imagen_barras(paquete, conjunto, lineas, codigo)
     if imagen:
         salida.append(imagen)
@@ -192,6 +188,3 @@ def imagen_por_indice(
     return _imagen_barras(paquete, conjunto, lineas, codigo)
 
 
-def primera_imagen_bytes(paquete: Package, conjunto: Conjunto) -> bytes:
-    imagen = imagen_por_indice(paquete, conjunto, 0)
-    return imagen["bytes"] if imagen else b""

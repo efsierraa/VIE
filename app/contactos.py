@@ -57,7 +57,9 @@ def normalizar_email(valor: str | None) -> str | None:
         or local.startswith(".")
         or local.endswith(".")
         or ".." in local
-        or any(not (ch.isalnum() or ch in "-.") for ch in dominio)
+        or any(
+            not (ch.isascii() and (ch.isalnum() or ch in "-.")) for ch in dominio
+        )
         or len(etiquetas) < 2
         or any(not etiqueta for etiqueta in etiquetas)
         or any(etiqueta.startswith("-") or etiqueta.endswith("-") for etiqueta in etiquetas)
