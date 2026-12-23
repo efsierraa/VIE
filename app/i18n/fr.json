@@ -659,7 +659,7 @@
   "rol_visitante.ayuda": "Obligatoire lorsque vous choisissez Autre. Maximum 60 caractères.",
   "rol_visitante.title": "Saisissez le rôle; il ne peut pas contenir seulement des espaces.",
   "config_camara.titulo": "Paramètres de la caméra",
-  "config_camara.ayuda": "Choisissez la caméra et la restauration utilisées par les visionneuses de la guérite et des colis sur cet appareil. Le changement de caméra s’applique la prochaine fois que vous démarrez la caméra; le changement de restauration s’applique à la prochaine tentative du lecteur.",
+  "config_camara.ayuda": "Choisissez la caméra et la restauration utilisées sur cet appareil par les visionneuses de la guérite et des colis et par le dialogue de photo sur bureau (colis, pièce et assistance). Sur mobile, la caméra native est utilisée. Le changement de caméra s’applique la prochaine fois que vous démarrez la caméra; le changement de restauration s’applique à la prochaine tentative du lecteur.",
   "config_camara.camara": "Caméra à utiliser pour scanner",
   "config_camara.automatica": "Automatique (celle choisie par le navigateur)",
   "config_camara.restauracion_legend": "Restauration des codes flous",

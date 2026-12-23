@@ -443,6 +443,10 @@
   }
 
   function camaraGuardada() {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
     try {
       return localStorage.getItem(CLAVE_CAMARA) || "";
     } catch (err) {
@@ -789,6 +793,10 @@
   }
 
   function esErrorCamaraNoDisponible(err) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return modulo.esErrorCamaraNoDisponible(err);
+    }
     const nombre = err && err.name ? String(err.name) : "";
     const texto = String(err && err.message ? err.message : err || "");
     return nombre === "OverconstrainedError" || nombre === "NotFoundError"
@@ -1579,7 +1587,6 @@
       aplicarControlesCamaraDocumento(video);
       if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
-        try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
         marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);

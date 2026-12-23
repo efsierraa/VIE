@@ -142,7 +142,10 @@ campo **Identificación** permite **Tomar foto del documento**:
 - La foto se toma con la cámara del escritorio en un diálogo con vista previa
   (**Capturar foto** entrega un JPEG del cuadro) o con la cámara nativa del
   teléfono en móvil (`capture="environment"`); también se puede elegir un archivo
-  JPEG/PNG/WEBP. Se comprime en el navegador y el servidor la valida de
+  JPEG/PNG/WEBP. En escritorio el diálogo pide la cámara guardada en **Configuración de
+  cámara**; si no está disponible, usa la automática, lo avisa y conserva la preferencia.
+  En móvil el selector nativo no admite `deviceId`. Se comprime en el navegador y el
+  servidor la valida de
   nuevo con Pillow: límite de tamaño y píxeles, re-codificación a JPEG y
   eliminación de EXIF/GPS. No se guarda formato HEIC ni el original.
 - **Obligatoria** cuando no hay código legible; **opcional** cuando ya se

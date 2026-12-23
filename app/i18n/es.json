@@ -657,7 +657,7 @@
   "rol_visitante.ayuda": "Obligatorio cuando eliges Otro. Máximo 60 caracteres.",
   "rol_visitante.title": "Escribe el rol; no puede quedar solo con espacios.",
   "config_camara.titulo": "Configuración de cámara",
-  "config_camara.ayuda": "Elige la cámara y la restauración que usan los visores de portería y paquetes en este dispositivo. El cambio de cámara se aplica la próxima vez que inicies la cámara; el de restauración, en el siguiente intento del lector.",
+  "config_camara.ayuda": "Elige la cámara y la restauración que usan en este dispositivo los visores de portería y paquetes y el diálogo de foto de escritorio (paquete, documento y soporte). En móvil se usa la cámara nativa. El cambio de cámara se aplica la próxima vez que inicies la cámara; el de restauración, en el siguiente intento del lector.",
   "config_camara.camara": "Cámara para escanear",
   "config_camara.automatica": "Automática (la que elija el navegador)",
   "config_camara.restauracion_legend": "Restauración de códigos borrosos",

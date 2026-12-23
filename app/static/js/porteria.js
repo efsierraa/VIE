@@ -95,6 +95,10 @@ let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
 function leerCamaraGuardada() {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+    return modulo.leerCamaraGuardada();
+  }
   try {
     return localStorage.getItem(CLAVE_CAMARA_PORTERIA) || "";
   } catch (err) {
@@ -104,6 +108,10 @@ function leerCamaraGuardada() {
 }
 
 function guardarCamaraSeleccionada(deviceId) {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.guardarCamaraSeleccionada === "function") {
+    return modulo.guardarCamaraSeleccionada(deviceId);
+  }
   try {
     if (deviceId) localStorage.setItem(CLAVE_CAMARA_PORTERIA, String(deviceId));
     else localStorage.removeItem(CLAVE_CAMARA_PORTERIA);
@@ -696,12 +704,20 @@ function crearBucleLectorBarras(video, opciones = {}) {
 }
 
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+    return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+  }
   const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
-  if (id) return { ...opciones, deviceId: { exact: id } };
+  if (id) return { ...opciones, deviceId: { exact: String(id) } };
   return { ...opciones, facingMode: "environment" };
 }
 
 function esErrorCamaraNoDisponible(err) {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+    return modulo.esErrorCamaraNoDisponible(err);
+  }
   const nombre = err && err.name ? String(err.name) : "";
   const texto = String(err && err.message ? err.message : err || "");
   return nombre === "OverconstrainedError"

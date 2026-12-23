@@ -8,7 +8,7 @@ La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas 
 
 - **Escanear pase:** en `/guarda` elige el modo **Entrada** o **Salida**, escanea el código con el lector USB (predeterminado) o con la cámara, o digita el código corto de 6 caracteres. El servidor registra la entrada o la salida.
 - **Lector USB:** funciona con lectores que emulan teclado. La lectura se procesa aunque el foco no esté en el campo. Si la cámara está abierta, se detiene al llegar la lectura.
-- **Cámara:** lee QR y códigos de barras. Si el servidor rechaza el código (4xx), la cámara se cierra y el error queda a la vista; si falla la red o hay un 5xx, puedes reintentar con la cámara abierta.
+- **Cámara:** lee QR y códigos de barras. Sigue la cámara elegida en **Configuración de cámara**; si la guardada no está disponible, usa la automática y lo avisa. Si el servidor rechaza el código (4xx), la cámara se cierra y el error queda a la vista; si falla la red o hay un 5xx, puedes reintentar con la cámara abierta.
 - **Entrada manual:** registra a quien no trae pase. Pide nombres y apellidos separados, asunto, celular del visitante (móvil con WhatsApp, obligatorio), rol del visitante y, si aplica, identificación. Si el documento no tiene código legible, la foto de soporte es obligatoria.
 - **Visitas activas:** consulta quién está dentro y vigente, con buscador y paginación.
 - **Editar ingreso manual:** puedes corregir tus propios ingresos manuales mientras sigan `pendiente` o `dentro`, durante los primeros 60 minutos. Una visita manual con salida registrada o cancelada queda congelada.

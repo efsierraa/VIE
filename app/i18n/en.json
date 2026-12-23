@@ -657,7 +657,7 @@
   "rol_visitante.ayuda": "Required when you choose Other. Maximum 60 characters.",
   "rol_visitante.title": "Type the role; it cannot be only spaces.",
   "config_camara.titulo": "Camera settings",
-  "config_camara.ayuda": "Choose the camera and restoration used by the gate and package viewers on this device. The camera change applies the next time you start the camera; the restoration change applies on the next reader attempt.",
+  "config_camara.ayuda": "Choose the camera and restoration used on this device by the gate and package viewers and by the desktop photo dialog (package, document, and support). On mobile, the native camera is used. The camera change applies the next time you start the camera; the restoration change applies on the next reader attempt.",
   "config_camara.camara": "Camera to scan with",
   "config_camara.automatica": "Automatic (the one chosen by the browser)",
   "config_camara.restauracion_legend": "Blurry code restoration",

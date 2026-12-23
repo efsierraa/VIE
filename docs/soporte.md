@@ -27,8 +27,10 @@ desplegada, navegador y fecha.
 
 En el campo de adjuntos, **Tomar foto** abre la cámara con vista previa en
 escritorio (**Capturar foto** entrega un JPEG del cuadro) o usa la cámara nativa
-en móvil; **Elegir archivo** también está disponible. La compresión actual no
-cambia: una imagen de más de 5 MB se reduce antes de enviarse.
+en móvil; **Elegir archivo** también está disponible. En escritorio el diálogo pide la
+cámara guardada en **Configuración de cámara**; si no está disponible, usa la automática,
+lo avisa y conserva la preferencia. En móvil el selector nativo no admite `deviceId`. La
+compresión actual no cambia: una imagen de más de 5 MB se reduce antes de enviarse.
 
 Un fallo al crear el issue deja el reporte en `error`. Un fallo del release o de
 un asset **no** lo deja en `error`: el issue se crea igual y el cuerpo incluye

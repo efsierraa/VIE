@@ -8,7 +8,7 @@ The guard account works at a community gate. It has two main screens: `/guarda` 
 
 - **Scan pass:** in `/guarda`, choose **Entry** or **Exit**, scan the code with the USB reader (default) or the camera, or type the 6-character short code. The server records the entry or exit.
 - **USB reader:** works with keyboard-emulating readers. The reading is processed even when focus is not in the field. If the camera is open, it stops when the reading arrives.
-- **Camera:** reads QR codes and barcodes. If the server rejects the code (4xx), the camera closes and the error stays visible; if the network fails or there is a 5xx, you can retry with the camera still open.
+- **Camera:** reads QR codes and barcodes. It follows the camera chosen in **Camera settings**; if the saved camera is not available, it uses the automatic camera and warns about it. If the server rejects the code (4xx), the camera closes and the error stays visible; if the network fails or there is a 5xx, you can retry with the camera still open.
 - **Manual entry:** records someone who does not bring a pass. It asks for first and last names separately, subject, visitor mobile phone (WhatsApp-enabled, required), visitor role, and identification if applicable. If the document has no readable code, the supporting photo is required.
 - **Active visits:** shows who is inside and still valid, with search and pagination.
 - **Edit manual entry:** you can correct your own manual entries while they are `pendiente` or `dentro`, during the first 60 minutes. A manual visit with an exit recorded or cancelled is frozen.

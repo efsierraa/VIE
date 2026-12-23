@@ -186,13 +186,14 @@ recorte; detalle y bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
-**Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
-dispositivo y para activar o desactivar la **restauración experimental con IA**. Ambas
-preferencias se guardan en el navegador. La restauración está desactivada por defecto; al
-activarla, el lector descarga y ejecuta los modelos cuando la captura sigue borrosa.
-Mientras está desactivada, lee solo con el lector Code128 y el procesamiento de imágenes,
-y la página muestra el aviso. Si la cámara guardada desaparece, la app usa la automática y
-lo avisa.
+**Configuración de cámara** para elegir qué cámara de video usan los tres visores y el
+diálogo de foto de escritorio (paquete, documento y soporte) en este dispositivo y para
+activar o desactivar la **restauración experimental con IA**. Ambas preferencias se guardan
+en el navegador. La restauración está desactivada por defecto; al activarla, el lector
+descarga y ejecuta los modelos cuando la captura sigue borrosa. Mientras está desactivada,
+lee solo con el lector Code128 y el procesamiento de imágenes, y la página muestra el
+aviso. Si la cámara guardada desaparece, la app usa la automática, lo avisa y conserva la
+preferencia; en móvil se usa la cámara nativa (`input capture`), que no admite `deviceId`.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Documentos de identidad**: los campos de identificación aceptan los tipos del país del

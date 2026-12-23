@@ -1,0 +1,356 @@
+"""Preferencia compartida de cámara (issue #328).
+
+Pruebas deterministas en Node/VM: el módulo camara_dispositivo.js y el diálogo
+de foto de escritorio de foto_camara.js con DOM y getUserMedia simulados. No
+usan red ni cámara física. La comprobación de identificacion.js es estática
+porque el módulo requiere el formulario completo del DOM para inicializar y la
+regresión concreta es que el respaldo borraba la preferencia guardada.
+"""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[1]
+MODULO_CAMARA = RAIZ / "app" / "static" / "js" / "camara_dispositivo.js"
+MODULO_FOTO = RAIZ / "app" / "static" / "js" / "foto_camara.js"
+IDENTIFICACION = RAIZ / "app" / "static" / "js" / "identificacion.js"
+
+SCRIPT = r"""
+const fs = require('fs');
+const vm = require('vm');
+const codigoModulo = fs.readFileSync(process.argv[1], 'utf8');
+const codigoFoto = fs.readFileSync(process.argv[2], 'utf8');
+
+function almacenar(items) {
+  const datos = new Map(Object.entries(items || {}));
+  return {
+    getItem(k) { return datos.has(k) ? datos.get(k) : null; },
+    setItem(k, v) { datos.set(k, String(v)); },
+    removeItem(k) { datos.delete(k); },
+  };
+}
+
+function probarModulo() {
+  const datos = almacenar({ "vie_camara_id": "cam-a" });
+  const contexto = vm.createContext({ window: {}, localStorage: datos, console });
+  vm.runInContext(codigoModulo, contexto);
+  const api = contexto.window.CamaraDispositivo;
+  const salida = {
+    leida: api.leerCamaraGuardada(),
+    guardadaOk: api.guardarCamaraSeleccionada("cam-b"),
+    trasGuardar: datos.getItem("vie_camara_id"),
+    borradoOk: api.guardarCamaraSeleccionada(""),
+    trasBorrar: datos.getItem("vie_camara_id"),
+    restriccionConId: api.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-x"),
+    restriccionAutomatica: api.restriccionesVideoCamara({ width: { ideal: 1920 } }, true, "cam-x"),
+    restriccionSinId: api.restriccionesVideoCamara(),
+  };
+  datos.setItem("vie_camara_id", "cam-a");
+  salida.restriccionDesdeAlmacen = api.restriccionesVideoCamara({}, false, null);
+  salida.errores = {
+    overName: api.esErrorCamaraNoDisponible({ name: "OverconstrainedError" }),
+    notFoundName: api.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
+    overTexto: api.esErrorCamaraNoDisponible("Html5Qrcode: OverconstrainedError: no"),
+    notFoundTexto: api.esErrorCamaraNoDisponible(new Error("NotFoundError: no")),
+    notAllowed: api.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
+  };
+
+  const bloqueado = {
+    getItem() { throw new Error("bloqueado"); },
+    setItem() { throw new Error("bloqueado"); },
+    removeItem() { throw new Error("bloqueado"); },
+  };
+  const ctxBloqueado = vm.createContext({ window: {}, localStorage: bloqueado, console });
+  vm.runInContext(codigoModulo, ctxBloqueado);
+  salida.bloqueadoLeida = ctxBloqueado.window.CamaraDispositivo.leerCamaraGuardada();
+  salida.bloqueadoGuardar = ctxBloqueado.window.CamaraDispositivo.guardarCamaraSeleccionada("cam-z");
+
+  const existente = { marca: "existente" };
+  const ctxDoble = vm.createContext({
+    window: { CamaraDispositivo: existente },
+    localStorage: almacenar(),
+    console,
+  });
+  vm.runInContext(codigoModulo, ctxDoble);
+  salida.dobleCarga = ctxDoble.window.CamaraDispositivo === existente;
+  return salida;
+}
+
+function coincide(nodo, selector) {
+  if (selector.startsWith(".")) return nodo.className.split(/\s+/).includes(selector.slice(1));
+  if (selector.startsWith("#")) return nodo.attributes.id === selector.slice(1);
+  return nodo.tagName.toLowerCase() === selector.toLowerCase();
+}
+
+class Nodo {
+  constructor(etiqueta) {
+    this.tagName = etiqueta.toUpperCase();
+    this.attributes = {};
+    this.children = [];
+    this.listeners = {};
+    this.className = "";
+    this.textContent = "";
+    this.hidden = false;
+    this.disabled = false;
+    this.open = false;
+    this.parentNode = null;
+    this.isConnected = false;
+  }
+  setAttribute(nombre, valor) {
+    if (nombre === "class") this.className = String(valor);
+    else this.attributes[nombre] = String(valor);
+  }
+  getAttribute(nombre) {
+    if (nombre === "class") return this.className;
+    return this.attributes[nombre] === undefined ? null : this.attributes[nombre];
+  }
+  removeAttribute(nombre) {
+    delete this.attributes[nombre];
+  }
+  addEventListener(tipo, fn) {
+    (this.listeners[tipo] = this.listeners[tipo] || []).push(fn);
+  }
+  removeEventListener(tipo, fn) {
+    if (!this.listeners[tipo]) return;
+    this.listeners[tipo] = this.listeners[tipo].filter((f) => f !== fn);
+  }
+  append(...nodos) {
+    for (const nodo of nodos) {
+      nodo.parentNode = this;
+      nodo.isConnected = true;
+      this.children.push(nodo);
+    }
+  }
+  replaceChildren(...nodos) {
+    this.children = [];
+    this.append(...nodos);
+  }
+  querySelector(selector) {
+    for (const hijo of this.children) {
+      if (coincide(hijo, selector)) return hijo;
+      const dentro = hijo.querySelector(selector);
+      if (dentro) return dentro;
+    }
+    return null;
+  }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
+  getBoundingClientRect() { return { left: 0, right: 0, top: 0, bottom: 0 }; }
+  focus() {}
+  click() {
+    for (const fn of this.listeners.click || []) fn({ target: this });
+  }
+}
+
+function crearVideo() {
+  const video = new Nodo("video");
+  video.readyState = 2;
+  video.videoWidth = 640;
+  video.videoHeight = 480;
+  video.srcObject = null;
+  video.muted = false;
+  video.playsInline = false;
+  video.play = () => Promise.resolve();
+  video.pause = () => {};
+  return video;
+}
+
+function crearStream() {
+  const track = {
+    readyState: "live",
+    stopped: false,
+    addEventListener() {},
+    stop() {
+      this.stopped = true;
+      this.readyState = "ended";
+    },
+  };
+  return {
+    getTracks() { return [track]; },
+    getVideoTracks() { return [track]; },
+    track,
+  };
+}
+
+async function escenarioFoto(opciones) {
+  const almacen = almacenar(opciones.guardada ? { "vie_camara_id": opciones.guardada } : {});
+  const document = {
+    body: new Nodo("body"),
+    activeElement: null,
+    createElement(tag) { return tag === "video" ? crearVideo() : new Nodo(tag); },
+    addEventListener() {},
+  };
+  document.body.isConnected = true;
+  const window = {
+    tSeguro: (clave) => clave,
+    addEventListener() {},
+    matchMedia: (consulta) => ({ matches: consulta === "(pointer: fine)" }),
+    isSecureContext: true,
+    alert() {},
+  };
+  const llamadas = [];
+  const navigator = {
+    mediaDevices: {
+      getUserMedia(restricciones) {
+        llamadas.push(JSON.parse(JSON.stringify(restricciones)));
+        const respuesta = (opciones.respuestas || [])[llamadas.length - 1];
+        if (respuesta && respuesta.error) {
+          const err = new Error(respuesta.message || respuesta.error);
+          err.name = respuesta.error;
+          return Promise.reject(err);
+        }
+        return Promise.resolve(crearStream());
+      },
+    },
+  };
+  const contexto = vm.createContext({
+    window, document, navigator, localStorage: almacen, console,
+    setTimeout, clearTimeout, File: class {}, Promise,
+  });
+  vm.runInContext(codigoModulo, contexto);
+  vm.runInContext(codigoFoto, contexto);
+  const boton = new Nodo("button");
+  const input = new Nodo("input");
+  window.FotoCamara.activar({
+    boton,
+    inputCamara: input,
+    inputArchivo: input,
+    alCapturar() {},
+    detenerEscaner() {},
+  });
+  boton.click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
+  const aviso = dialogo ? dialogo.querySelector(".foto-camara-aviso") : null;
+  const error = dialogo ? dialogo.querySelector(".foto-camara-error") : null;
+  const tomar = dialogo ? dialogo.querySelector(".foto-camara-tomar") : null;
+  return {
+    llamadas,
+    avisoVisible: Boolean(aviso && !aviso.hidden),
+    avisoTexto: aviso ? aviso.textContent : "",
+    errorVisible: Boolean(error && !error.hidden),
+    errorTexto: error ? error.textContent : "",
+    tomarDisabled: tomar ? tomar.disabled : null,
+    guardada: almacen.getItem("vie_camara_id"),
+  };
+}
+
+(async () => {
+  const modulo = probarModulo();
+  const foto = {
+    exito: await escenarioFoto({ guardada: "cam-b" }),
+    respaldoNotFound: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "NotFoundError" }],
+    }),
+    respaldoOverconstrained: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "OverconstrainedError" }],
+    }),
+    dobleOverconstrained: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "OverconstrainedError" }, { error: "OverconstrainedError" }],
+    }),
+    sinPermiso: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "NotAllowedError" }],
+    }),
+    automatica: await escenarioFoto({ guardada: "" }),
+  };
+  console.log(JSON.stringify({ modulo, foto }));
+})();
+"""
+
+
+def _ejecutar_script():
+    r = subprocess.run(
+        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(r.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modulo_compartido_leer_guardar_restricciones_y_errores():
+    datos = _ejecutar_script()["modulo"]
+    assert datos["leida"] == "cam-a"
+    assert datos["guardadaOk"] is True
+    assert datos["trasGuardar"] == "cam-b"
+    assert datos["borradoOk"] is True
+    assert datos["trasBorrar"] is None
+    assert datos["restriccionConId"] == {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-x"}}
+    assert datos["restriccionAutomatica"] == {"width": {"ideal": 1920}, "facingMode": "environment"}
+    assert datos["restriccionSinId"] == {"facingMode": "environment"}
+    assert datos["restriccionDesdeAlmacen"] == {"deviceId": {"exact": "cam-a"}}
+    assert datos["errores"] == {
+        "overName": True,
+        "notFoundName": True,
+        "overTexto": True,
+        "notFoundTexto": True,
+        "notAllowed": False,
+    }
+    assert datos["bloqueadoLeida"] == ""
+    assert datos["bloqueadoGuardar"] is False
+    assert datos["dobleCarga"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
+    foto = _ejecutar_script()["foto"]
+
+    exito = foto["exito"]
+    assert exito["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
+    assert exito["avisoVisible"] is False
+    assert exito["errorVisible"] is False
+    assert exito["tomarDisabled"] is False
+    assert exito["guardada"] == "cam-b"
+
+    for nombre in ("respaldoNotFound", "respaldoOverconstrained"):
+        respaldo = foto[nombre]
+        assert respaldo["llamadas"] == [
+            {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False},
+            {"video": {"facingMode": "environment"}, "audio": False},
+        ]
+        assert respaldo["avisoVisible"] is True
+        assert respaldo["avisoTexto"] == "js.porteria.camara_automatica_aviso"
+        assert respaldo["errorVisible"] is False
+        assert respaldo["tomarDisabled"] is False
+        assert respaldo["guardada"] == "cam-b"
+
+    doble = foto["dobleOverconstrained"]
+    assert len(doble["llamadas"]) == 2
+    assert doble["avisoVisible"] is False
+    assert doble["errorVisible"] is True
+    assert doble["errorTexto"] == "js.foto_camara.sin_camara"
+
+    sin_permiso = foto["sinPermiso"]
+    assert len(sin_permiso["llamadas"]) == 1
+    assert sin_permiso["avisoVisible"] is False
+    assert sin_permiso["errorVisible"] is True
+    assert sin_permiso["errorTexto"] == "js.foto_camara.permiso_denegado"
+    assert sin_permiso["tomarDisabled"] is True
+    assert sin_permiso["guardada"] == "cam-b"
+
+    automatica = foto["automatica"]
+    assert automatica["llamadas"] == [
+        {"video": {"facingMode": "environment"}, "audio": False}
+    ]
+    assert automatica["avisoVisible"] is False
+    assert automatica["errorVisible"] is False
+    assert automatica["tomarDisabled"] is False
+
+
+def test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido():
+    codigo = IDENTIFICACION.read_text(encoding="utf-8")
+    assert re.search(r"localStorage\.removeItem\(\s*CLAVE_CAMARA\s*\)", codigo) is None
+    assert "window.CamaraDispositivo" in codigo
+    assert "js.id.camara_guardada_respaldo" in codigo
+    assert re.search(r"deviceId:\s*\{\s*exact:\s*id\s*\}", codigo) is not None

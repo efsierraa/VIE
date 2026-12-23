@@ -1,0 +1,55 @@
+// Preferencia de cámara del dispositivo: leer, guardar y traducir a
+// restricciones de getUserMedia la clave vie_camara_id. La comparten los
+// visores de portería, la cámara de documentos y el diálogo de foto de
+// escritorio. Solo se guarda el deviceId; nunca sale del navegador.
+(function () {
+  "use strict";
+
+  if (typeof window === "undefined") return;
+
+  if (window.CamaraDispositivo) return;
+
+  const CLAVE_CAMARA = "vie_camara_id";
+
+  function leerCamaraGuardada() {
+    try {
+      return localStorage.getItem(CLAVE_CAMARA) || "";
+    } catch (err) {
+      console.error("leer preferencia de cámara:", err);
+      return "";
+    }
+  }
+
+  function guardarCamaraSeleccionada(deviceId) {
+    try {
+      if (deviceId) localStorage.setItem(CLAVE_CAMARA, String(deviceId));
+      else localStorage.removeItem(CLAVE_CAMARA);
+      return true;
+    } catch (err) {
+      console.error("guardar preferencia de cámara:", err);
+      return false;
+    }
+  }
+
+  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+    const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
+    if (id) return { ...opciones, deviceId: { exact: String(id) } };
+    return { ...opciones, facingMode: "environment" };
+  }
+
+  function esErrorCamaraNoDisponible(err) {
+    const nombre = err && err.name ? String(err.name) : "";
+    const texto = String(err && err.message ? err.message : err || "");
+    return nombre === "OverconstrainedError"
+      || nombre === "NotFoundError"
+      || texto.includes("OverconstrainedError")
+      || texto.includes("NotFoundError");
+  }
+
+  window.CamaraDispositivo = {
+    leerCamaraGuardada,
+    guardarCamaraSeleccionada,
+    restriccionesVideoCamara,
+    esErrorCamaraNoDisponible,
+  };
+})();

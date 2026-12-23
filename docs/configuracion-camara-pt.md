@@ -2,11 +2,12 @@
 
 [Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | Português | [Français](configuracion-camara-fr.md)
 
-Os três visores de portaria usam a câmera do dispositivo e compartilham a preferência
-de qual câmera usar e se a restauração experimental com IA é usada. Ambas as preferências
-são do dispositivo e do navegador, não da conta; nomes de dispositivos não são enviados
-ao servidor. Os visores aceitam tanto códigos QR quanto códigos de barras; o
-formato dos passes e retiradas gerados é escolhido em **Meu perfil** (ver
+Os três visores de portaria e o diálogo de foto no desktop (encomenda, documento e
+suporte) usam a câmera do dispositivo e compartilham a preferência de qual câmera usar.
+A preferência de câmera e a de restauração experimental com IA são do dispositivo e do
+navegador, não da conta; nomes de dispositivos não são enviados ao servidor. A
+restauração se aplica só aos visores. Os visores aceitam tanto códigos QR quanto códigos
+de barras; o formato dos passes e retiradas gerados é escolhido em **Meu perfil** (ver
 [codigos-generados-pt.md](codigos-generados-pt.md)).
 
 | Tela | Visor | Uso |
@@ -25,7 +26,9 @@ O diálogo **Configuração de câmera** (`#dialogo-config-camara`, em
 
 - **Câmera para escanear**: **Automática (a que o navegador escolher)** ou uma das
   câmeras de vídeo disponíveis. Fica salva em `localStorage` com a chave `vie_camara_id`
-  e contém só o `deviceId` escolhido.
+  e contém só o `deviceId` escolhido. O diálogo só existe em `/guarda` e
+  `/guarda/paquetes`; a mesma preferência do dispositivo e do navegador é usada pela
+  câmera de documentos e pelo diálogo de foto em `/soporte` e `/admin/historial`.
 - **Restauração experimental com IA**: caixa desmarcada por padrão. Fica salva em
   `localStorage` com a chave `vie_restauracion_ia` (`"1"` ativada, `"0"`
   desativada; se a chave não existir, está desativada). A preferência é do dispositivo
@@ -93,7 +96,15 @@ opera o mesmo leitor `EscaneoBarras`:
 
 ## Inicialização da câmera e fallback
 
-`app/static/js/porteria.js` expõe as funções compartilhadas:
+`app/static/js/camara_dispositivo.js`, carregado em `base.html`, expõe
+`window.CamaraDispositivo` com a leitura e escrita de `vie_camara_id`,
+`restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` e
+`esErrorCamaraNoDisponible(err)`. Usam-no `porteria.js`, `identificacion.js` e
+`foto_camara.js`; cada consumidor conserva um fallback local se o módulo não estiver
+carregado.
+
+`app/static/js/porteria.js` expõe as funções compartilhadas, delegadas a
+`CamaraDispositivo` quando disponível:
 
 - `leerCamaraGuardada()` e `guardarCamaraSeleccionada(deviceId)`: leem e escrevem
   `vie_camara_id` com tratamento de erros (por exemplo, modo privado).
@@ -102,9 +113,9 @@ opera o mesmo leitor `EscaneoBarras`:
   pintam a preferência `vie_restauracion_ia` por meio de
   `RestauracionBarras.restauracionIaActiva()` e `guardarRestauracionIa()`. A preferência
   só é salva ao pressionar **Salvar**; **Cancelar** descarta a mudança.
-- `restriccionesVideoCamara(opciones, usarAutomatica)`: devolve
-  `{deviceId: {exact: id}, ...opciones}` se houver uma câmera salva; se não,
-  `{facingMode: "environment", ...opciones}`.
+- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: devolve
+  `{deviceId: {exact: id}, ...opciones}` se houver uma câmera salva e a automática não
+  for forçada; se não, `{facingMode: "environment", ...opciones}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envolve `getUserMedia` para a
   câmera direta dos três visores. Pede `width: {ideal: 1920}` e `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` com `videoConstraints` que combinam
@@ -142,7 +153,10 @@ lendo Code128 com o processamento de imagem normal. O texto inicial de
 Se a câmera salva falhar ao iniciar com `OverconstrainedError` ou `NotFoundError`, o
 visor tenta uma vez com a câmera automática (`facingMode: "environment"`), mostra o
 aviso **La cámara guardada no está disponible. Se usó la cámara automática.** e preserva
-a preferência para que o guarda decida se a muda no diálogo.
+a preferência para que o guarda decida se a muda no diálogo. A câmera de documentos
+(`identificacion.js`) aplica o mesmo respaldo, conserva `vie_camara_id` e mostra
+`js.id.camara_guardada_respaldo` em estado de aviso. O diálogo de foto no desktop repete
+esse critério com um aviso `role="status"` e também não apaga a preferência.
 
 ## Permissões e estados
 
@@ -176,7 +190,12 @@ comportamento depende do ponteiro:
 
 - **Desktop (ponteiro fino)**: o botão para primeiro o escâner de câmera aberto (guia ou
   entrega em encomendas; código do documento na identificação) e abre um `<dialog>` nativo
-  com `showModal()`, pré-visualização em `<video>` e som desativado. O diálogo tem título da
+  com `showModal()`, pré-visualização em `<video>` e som desativado. Pede a câmera salva
+  com `deviceId: {exact: id}`; sem preferência ou se o dispositivo falhar com
+  `NotFoundError`/`OverconstrainedError`, tenta uma vez com a automática
+  (`facingMode: "environment"`), mostra um aviso (`role="status"`, `aria-live="polite"`)
+  com o texto de respaldo e conserva `vie_camara_id`. Um `NotAllowedError`,
+  `NotReadableError` ou `SecurityError` não tenta de novo e mostra o erro. O diálogo tem título da
   superfície, ajuda visível, estado (`role="status"`), erro (`role="alert"`) e as ações
   **Capturar foto**, **Escolher arquivo** e **Cancelar**, além do ✕. O foco começa em
   **Cancelar** enquanto a permissão é solicitada; com a câmera pronta passa para
@@ -190,7 +209,8 @@ comportamento depende do ponteiro:
 - **Celular (`pointer: coarse`, `pointer: none` ou sem `matchMedia`)**: não abre diálogo nem
   chama `getUserMedia`; a primeira operação do clique é o `click()` síncrono do
   `<input type="file" capture="environment">` e depois se para o escâner aberto. A câmera
-  nativa e a compressão atual não mudam.
+  nativa e a compressão atual não mudam. O seletor nativo do sistema não aceita
+  `deviceId`, então a câmera salva não se aplica no celular.
 
 Os erros de câmera aparecem em `role="alert"` com textos traduzíveis: permissão negada
 (`NotAllowedError`), sem câmera (`NotFoundError`, `OverconstrainedError`), câmera ocupada
@@ -198,7 +218,9 @@ Os erros de câmera aparecem em `role="alert"` com textos traduzíveis: permiss�
 `mediaDevices`). Uma permissão negada não tenta de novo automaticamente e **Escolher
 arquivo** continua disponível em um clique. Uma captura que falha ou é cancelada não apaga uma
 foto anterior do formulário. A evidência de QA está em
-[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md).
+[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md) e a da preferência
+compartilhada de câmera em
+[`docs/qa/camara-consistencia-328/README.md`](qa/camara-consistencia-328/README.md).
 
 ## Acessibilidade e CSP
 
@@ -219,6 +241,8 @@ foto anterior do formulário. A evidência de QA está em
   diálogo, aviso de câmera, estado de restauração e carregamento de `escaneo_barras.js`.
 - `app/templates/_vista_camara.html`: macro compartilhada do visor com o semáforo e a
   ajuda de foco; usada pelos três visores.
+- `app/static/js/camara_dispositivo.js`: leitura, escrita e restrições de `vie_camara_id`,
+  e reconhecimento de câmera indisponível; carregado em `base.html`.
 - `app/static/js/porteria.js`: diálogo, enumeração, persistência, semáforo compartilhado e
   helpers de inicialização de câmera.
 - `app/static/js/guarda_ingresos.js` e `app/static/js/guarda_paquetes.js`: uso dos
