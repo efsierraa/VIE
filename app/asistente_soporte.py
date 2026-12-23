@@ -922,13 +922,21 @@ def _tokens(texto: str) -> list[str]:
     return utiles or tokens
 
 
+def _recortar_extracto(texto: str, max_chars: int) -> str:
+    if len(texto) <= max_chars:
+        return texto
+    if max_chars <= 1:
+        return texto[:max_chars]
+    return texto[: max_chars - 1].rstrip() + "…"
+
+
 def _extracto(pagina: Pagina, tokens: list[str], max_chars: int = MAX_CHARS_EXTRACTO) -> str:
     contenido = pagina.contenido.strip()
     if len(contenido) <= max_chars:
         return contenido
     bloques = pagina.bloques
     if len(bloques) <= 1:
-        return contenido[:max_chars].rstrip() + "…"
+        return _recortar_extracto(contenido, max_chars)
     puntuados = []
     for indice, (bloque, normalizado) in enumerate(bloques):
         puntos = sum(normalizado.count(token) for token in tokens)
@@ -945,12 +953,10 @@ def _extracto(pagina: Pagina, tokens: list[str], max_chars: int = MAX_CHARS_EXTR
         if total >= max_chars:
             break
     if not elegidos:
-        return contenido[:max_chars].rstrip() + "…"
+        return _recortar_extracto(contenido, max_chars)
     elegidos.sort()
     texto = "\n\n".join(bloque for _, bloque in elegidos)
-    if len(texto) > max_chars:
-        texto = texto[:max_chars].rstrip() + "…"
-    return texto
+    return _recortar_extracto(texto, max_chars)
 
 
 def recuperar(pregunta: str, paginas: list[Pagina], limite: int = MAX_EXTRACTOS) -> list[tuple[Pagina, str]]:

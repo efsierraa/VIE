@@ -105,7 +105,7 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `packages` | `description` | P | Texte chiffré | Chiffré + HMAC | Recherche partielle en mémoire ; égalité par hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Texte chiffré | Chiffré + HMAC (`nombre_tercero`) | Recherche partielle en mémoire |
 | `packages` | `tercero_celular` | P | Texte chiffré | Chiffré + HMAC | Recherche partielle en mémoire ; égalité par hash |
-| `packages` | `tercero_email` | P | Texte chiffré | Chiffré + HMAC (`tercero_email_hash`) | Recherche partielle en mémoire ; égalité par hash |
+| `packages` | `tercero_email` | P | Texte chiffré | Chiffré + HMAC (`tercero_email_hash`) | Aucune recherche actuelle ; HMAC disponible pour l’égalité |
 | `packages` | `cedula_tercero` | S | Texte chiffré | Chiffré + HMAC | Égalité par hash ; masqué au résident |
 | `packages` | `recibido_por` | P | Texte chiffré | Chiffré | Recherche en mémoire ; sans index |
 | `packages` | `tower`, `apartment` | P | Texte chiffré | Chiffré | Filtre/tri en mémoire |

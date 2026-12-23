@@ -104,7 +104,7 @@ non-reversible hash, **Exception** documented below.
 | `packages` | `description` | P | Encrypted text | Encrypted + HMAC | Partial search in memory; equality by hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Encrypted text | Encrypted + HMAC (`nombre_tercero`) | Partial search in memory |
 | `packages` | `tercero_celular` | P | Encrypted text | Encrypted + HMAC | Partial search in memory; equality by hash |
-| `packages` | `tercero_email` | P | Encrypted text | Encrypted + HMAC (`tercero_email_hash`) | Partial search in memory; equality by hash |
+| `packages` | `tercero_email` | P | Encrypted text | Encrypted + HMAC (`tercero_email_hash`) | No search currently; HMAC available for equality |
 | `packages` | `cedula_tercero` | S | Encrypted text | Encrypted + HMAC | Equality by hash; hidden from residents |
 | `packages` | `recibido_por` | P | Encrypted text | Encrypted | Search in memory; no index |
 | `packages` | `tower`, `apartment` | P | Encrypted text | Encrypted | Filter/order in memory |

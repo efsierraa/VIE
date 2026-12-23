@@ -646,6 +646,7 @@ _HASH_PII = {
         ("description", "description_hash", "description"),
         ("nombre_tercero", "nombre_tercero_hash", "nombre"),
         ("tercero_celular", "tercero_celular_hash", "celular"),
+        ("tercero_email", "tercero_email_hash", "email"),
         ("cedula_tercero", "cedula_tercero_hash", "documento"),
     ),
     PoolAccess: (

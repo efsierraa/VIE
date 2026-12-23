@@ -104,7 +104,7 @@ existente não reversível, **Exceção** documentada abaixo.
 | `packages` | `description` | P | Texto cifrado | Cifrado + HMAC | Busca parcial em memória; igualdade por hash |
 | `packages` | `nombre_tercero`, `tercero_nombres`, `tercero_apellidos` | P | Texto cifrado | Cifrado + HMAC (`nombre_tercero`) | Busca parcial em memória |
 | `packages` | `tercero_celular` | P | Texto cifrado | Cifrado + HMAC | Busca parcial em memória; igualdade por hash |
-| `packages` | `tercero_email` | P | Texto cifrado | Cifrado + HMAC (`tercero_email_hash`) | Busca parcial em memória; igualdade por hash |
+| `packages` | `tercero_email` | P | Texto cifrado | Cifrado + HMAC (`tercero_email_hash`) | Sem busca atual; HMAC disponível para igualdade |
 | `packages` | `cedula_tercero` | S | Texto cifrado | Cifrado + HMAC | Igualdade por hash; oculto ao morador |
 | `packages` | `recibido_por` | P | Texto cifrado | Cifrado | Busca em memória; sem índice |
 | `packages` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/ordem em memória |

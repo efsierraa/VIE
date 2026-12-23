@@ -2951,20 +2951,19 @@ def buscar_residentes(
                     )
                 )
         users = users[:10]
-    return {
-        "ok": True,
-        "residentes": [
-            {
-                "id": u.id,
-                "nombre": u.nombre_completo,
-                "username": u.username,
-                "tower": u.tower,
-                "apartment": u.apartment,
-                "tiene_email": bool(u.email),
-            }
-            for u in users
-        ],
-    }
+    residentes = []
+    for u in users:
+        fila = {
+            "id": u.id,
+            "nombre": u.nombre_completo,
+            "username": u.username,
+            "tower": u.tower,
+            "apartment": u.apartment,
+        }
+        if user.role in ("guarda", "admin"):
+            fila["tiene_email"] = bool(u.email)
+        residentes.append(fila)
+    return {"ok": True, "residentes": residentes}
 
 
 @router.post("/packages")

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import codigos, i18n
 from app.configuracion_conjunto import texto_destino
-from app.models import Conjunto, Package, User
+from app.models import Conjunto, Package
 from app.security import decode_package_token, sign_package, token_within_validity
 from app.utils import utcnow
 
