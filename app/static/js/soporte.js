@@ -75,7 +75,7 @@
     }
     const bytes = new Uint8Array(binario.length);
     for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
-    return new File([bytes], String(nombre || "foto").slice(0, 120), {
+    return new File([bytes], window.recortarTexto(String(nombre || "foto"), 120), {
       type: coincidencia[1].toLowerCase(),
     });
   }

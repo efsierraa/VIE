@@ -95,7 +95,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!errorCsv) return;
     const textoError = String(mensaje || "").replace(/\s+/g, " ").trim();
     errorCsv.textContent = textoError.length > 300
-      ? textoError.slice(0, 300) + "…"
+      ? window.recortarTexto(textoError, 300) + "…"
       : textoError;
     errorCsv.hidden = false;
   }

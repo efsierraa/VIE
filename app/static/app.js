@@ -339,9 +339,9 @@ function normalizarContextoConfirmacion(texto) {
   const limpio = textoDialogo(texto);
   if (!limpio) return "";
   if (limpio.length <= 300) return "\n\n" + limpio;
-  const recorte = limpio.slice(0, 299);
+  const recorte = window.recortarTexto(limpio, 299);
   const espacio = recorte.lastIndexOf(" ");
-  return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
+  return "\n\n" + (espacio > 80 ? window.recortarTexto(recorte, espacio) : recorte) + "…";
 }
 
 // Normaliza un valor booleano de configuración; ausente o vacío usa el default.

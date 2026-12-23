@@ -13,7 +13,7 @@
   const MIN_DESCRIPCION = 20;
 
   function recortar(valor, maximo) {
-    return typeof valor === "string" ? valor.trim().slice(0, maximo) : "";
+    return typeof valor === "string" ? root.recortarTexto(valor.trim(), maximo) : "";
   }
 
   function normalizarIdioma(valor) {
@@ -195,16 +195,18 @@
       lineas.push(t("js.soporte.handoff_fotos_omitidas"));
     }
     lineas.push(t("js.soporte.handoff_idioma", {idioma: nombreIdioma(idioma, t)}));
-    const titulo = t("js.soporte.handoff_titulo", {
+    const titulo = root.recortarTexto(t("js.soporte.handoff_titulo", {
       pregunta: pregunta || t("js.soporte.handoff_sin_pregunta")
-    }).trim().slice(0, 160);
+    }).trim(), 160);
     const lineasFinales = [];
     let total = 0;
     for (const linea of lineas) {
       const separador = lineasFinales.length ? 1 : 0;
       const restante = MAX_DESCRIPCION - total - separador;
       if (restante <= 0) break;
-      const parte = linea.length > restante ? linea.slice(0, restante).trimEnd() : linea;
+      const parte = linea.length > restante
+        ? root.recortarTexto(linea, restante).trimEnd()
+        : linea;
       if (!parte) continue;
       lineasFinales.push(parte);
       total += parte.length + separador;
@@ -217,7 +219,7 @@
         const completa = descripcion ? `${descripcion}\n${ayuda}` : ayuda;
         descripcion = completa.length <= MAX_DESCRIPCION
           ? completa
-          : ayuda.slice(0, MAX_DESCRIPCION);
+          : root.recortarTexto(ayuda, MAX_DESCRIPCION);
       }
     }
     return {titulo, descripcion};
