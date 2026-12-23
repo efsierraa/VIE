@@ -7,6 +7,8 @@
 
   if (typeof window === "undefined") return;
 
+  if (window.FotoCamara && typeof window.FotoCamara.activar === "function") return;
+
   function texto(clave) {
     if (typeof window.tSeguro === "function") return window.tSeguro(clave);
     if (typeof window.t === "function") return window.t(clave);
@@ -445,8 +447,22 @@
     const tomar = botonDialogo(".foto-camara-tomar");
     if (tomar) tomar.disabled = true;
     mostrarEstado("js.foto_camara.estado_permiso");
-    if (typeof dialogo.showModal === "function") dialogo.showModal();
-    else dialogo.setAttribute("open", "");
+    try {
+      if (dialogo.open) {
+        if (typeof dialogo.close === "function") dialogo.close();
+        else dialogo.removeAttribute("open");
+      }
+      if (typeof dialogo.showModal === "function") dialogo.showModal();
+      else dialogo.setAttribute("open", "");
+    } catch (err) {
+      console.error("abrir diálogo de foto:", err);
+      estado.abierto = false;
+      estado.disparador = null;
+      estado.opciones = null;
+      estado.generacion += 1;
+      devolverFoco(disparador);
+      return;
+    }
     const cancelar = botonDialogo(".foto-camara-cancelar");
     if (cancelar && typeof cancelar.focus === "function") {
       try {
