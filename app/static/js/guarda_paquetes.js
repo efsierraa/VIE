@@ -222,13 +222,21 @@ if (pkgFotoCamara) pkgFotoCamara.addEventListener("change", alCambiarFotoPaquete
 if (btnGaleriaPaquete && pkgFotoInput) {
   btnGaleriaPaquete.addEventListener("click", () => pkgFotoInput.click());
 }
-if (btnFotoPaquete && pkgFotoCamara) {
+if (btnFotoPaquete && pkgFotoCamara && pkgFotoInput) {
   if (window.FotoCamara) {
     window.FotoCamara.activar({
       boton: btnFotoPaquete,
       inputCamara: pkgFotoCamara,
-      inputArchivo: pkgFotoInput || pkgFotoCamara,
-      alCapturar: file => cargarFoto(file, b64 => { pkgFotoB64 = b64; }),
+      inputArchivo: pkgFotoInput,
+      alCapturar: file => {
+        pkgFotoInput.value = "";
+        pkgFotoCamara.value = "";
+        return cargarFoto(file, b64 => { pkgFotoB64 = b64; })
+          .finally(() => {
+            pkgFotoInput.value = "";
+            pkgFotoCamara.value = "";
+          });
+      },
       titulo: () => window.tSeguro("js.foto_camara.titulo_paquete"),
       ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
       detenerEscaner: async () => {
@@ -237,7 +245,15 @@ if (btnFotoPaquete && pkgFotoCamara) {
       },
     });
   } else {
-    btnFotoPaquete.addEventListener("click", () => pkgFotoCamara.click());
+    btnFotoPaquete.addEventListener("click", async () => {
+      pkgFotoCamara.click();
+      try {
+        detenerCamaraGuia();
+        await detenerCamaraPkg();
+      } catch (err) {
+        console.error("cerrar escáner tras foto:", err);
+      }
+    });
   }
 }
 

@@ -590,10 +590,10 @@
   }
 
   async function procesarArchivoFoto(inst, archivo) {
-    if (inst.fotoArchivo) inst.fotoArchivo.value = "";
-    if (!archivo || inst.destruido) return;
-    marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
     try {
+      if (inst.fotoArchivo) inst.fotoArchivo.value = "";
+      if (!archivo || inst.destruido) return;
+      marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
       const data = await comprimirFotoDocumento(archivo);
       if (inst.destruido) return;
       const teniaCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
