@@ -244,10 +244,11 @@ def test_campos_alineados_en_plan_y_dialogo_con_regla_acotada(cliente_superadmin
     assert formulario.count('class="row campos-alineados"') == 2
     dialogo = panel.split('id="dialogo-activar-pago-manual"', 1)[1].split("</dialog>", 1)[0]
     assert 'class="row campos-alineados"' in dialogo
+    assert 'data-max-referencia="500"' in dialogo
 
     css = CSS.read_text(encoding="utf-8")
     assert ".row.campos-alineados { align-items: flex-end; }" in css
-    assert ".row.campos-alineados label {" in css
+    assert ".row.campos-alineados > label {" in css
     assert "@media (max-width: 560px) {" in css
     assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
 

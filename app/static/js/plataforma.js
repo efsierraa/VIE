@@ -33,11 +33,15 @@ function idObligatorio(valor) {
 
 async function pedir(url, metodo, cuerpo, alError = null) {
   const notificarError = (error) => {
+    const detalle =
+      error && typeof error.detail === "string" && error.detail.trim()
+        ? error.detail
+        : window.t("js.plataforma.operacion_incompleta");
     if (typeof alError === "function") {
-      alError(error);
+      alError({...error, detail: detalle});
       return null;
     }
-    alert(error.detail);
+    alert(detalle);
     return null;
   };
   let respuesta;
@@ -51,7 +55,7 @@ async function pedir(url, metodo, cuerpo, alError = null) {
     return notificarError({
       status: 0,
       detail: window.t("js.plataforma.sin_conectar"),
-      data: {}
+      data: {codigo: ""}
     });
   }
   if (respuesta.status === 401) {
@@ -60,21 +64,26 @@ async function pedir(url, metodo, cuerpo, alError = null) {
     location.reload();
     return null;
   }
+  const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
   if (respuesta.status === 403) {
     return notificarError({
       status: 403,
       detail: window.t("js.plataforma.sin_permisos"),
-      data: datos
+      data: {...datos, codigo: codigoError}
     });
   }
   if (!respuesta.ok) {
-    const detalle = typeof datos.detail === "string" ? datos.detail : "";
+    const detalleCrudo = datos.detail;
+    const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
+    if (detalleCrudo && !detalle) {
+      console.warn("plataforma_respuesta_error", datos);
+    }
     return notificarError({
       status: respuesta.status,
       detail: detalle || window.t("js.plataforma.operacion_incompleta"),
-      data: datos
+      data: {...datos, codigo: codigoError}
     });
   }
   return datos;

@@ -1144,6 +1144,15 @@ def test_api_rechaza_referencia_duplicada_sin_atender_otra_solicitud(client):
         )
         assert r.status_code == 200, r.text
         assert r.json()["periodo_fin"]
+        repetida_atendida = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": "TRF-OTRA", "monto": 50000},
+        )
+        assert repetida_atendida.status_code == 400
+        assert (
+            repetida_atendida.headers.get("X-Vie-Error")
+            == "suscripcion.error.solicitud_atendida"
+        )
         with SessionLocal() as db:
             suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
             periodo_fin_primero = suscripcion.periodo_fin
@@ -1161,6 +1170,7 @@ def test_api_rechaza_referencia_duplicada_sin_atender_otra_solicitud(client):
             json={"referencia": "  trf-dup  ", "monto": 50000},
         )
         assert r.status_code == 400
+        assert r.headers.get("X-Vie-Error") == "suscripcion.error.referencia_duplicada"
         detalle = r.json()["detail"]
         assert "referencia" in detalle.lower()
         assert "pendiente" in detalle.lower()

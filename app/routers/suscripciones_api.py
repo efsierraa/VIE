@@ -34,11 +34,15 @@ api_router = APIRouter(prefix="/api")
 
 
 def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
-    return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
+    return HTTPException(
+        400,
+        i18n.t(exc.clave, **exc.parametros),
+        headers={"X-Vie-Error": exc.clave},
+    )
 
 
 def _http_error(codigo: int, clave: str) -> HTTPException:
-    return HTTPException(codigo, i18n.t(clave))
+    return HTTPException(codigo, i18n.t(clave), headers={"X-Vie-Error": clave})
 
 
 def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:

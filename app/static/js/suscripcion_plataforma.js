@@ -154,7 +154,6 @@
   };
 
   const RUTA_SUSCRIPCIONES_SOLICITUD = "/api/plataforma/suscripciones/solicitudes";
-  const MAX_REFERENCIA_MANUAL = 500;
   let enviandoConfig = false;
   const formSuscripciones = document.getElementById("suscripciones-config-form");
   if (formSuscripciones) {
@@ -358,6 +357,7 @@
   else window.addEventListener("load", mostrarAvisoPendiente, {once: true});
 
   const dialogoActivar = document.getElementById("dialogo-activar-pago-manual");
+  const maxReferenciaManual = Number(dialogoActivar && dialogoActivar.dataset.maxReferencia);
   const formActivar = document.getElementById("dialogo-activar-pago-manual-form");
   const tituloActivar = document.getElementById("dialogo-activar-pago-manual-titulo");
   const resumenActivar = document.getElementById("dialogo-activar-pago-manual-resumen");
@@ -480,6 +480,16 @@
     if (cancelarDescartar) cancelarDescartar.focus();
   };
 
+  const esSolicitudYaAtendida = error => {
+    const status = error && Number.isInteger(error.status) ? error.status : 0;
+    const codigo =
+      error && error.data && typeof error.data.codigo === "string" ? error.data.codigo : "";
+    return (
+      (status === 400 && codigo === "suscripcion.error.solicitud_atendida") ||
+      (status === 404 && codigo === "suscripcion.error.solicitud_no_encontrada")
+    );
+  };
+
   if (dialogoActivar) {
     dialogoActivar.addEventListener("cancel", evento => {
       if (enviandoActivar) evento.preventDefault();
@@ -512,14 +522,18 @@
       if (enviandoActivar || !datosActivar) return;
       ocultarErrorDialogo(errorActivar);
       const referencia = referenciaActivar ? referenciaActivar.value.trim() : "";
-      if (referencia.length > MAX_REFERENCIA_MANUAL) {
+      if (
+        Number.isFinite(maxReferenciaManual) &&
+        maxReferenciaManual > 0 &&
+        referencia.length > maxReferenciaManual
+      ) {
         if (referenciaActivar) {
           referenciaActivar.setAttribute("aria-invalid", "true");
           referenciaActivar.focus();
         }
         mostrarErrorDialogo(
           errorActivar,
-          traducir("plataforma.pagos_manuales_referencia_larga", {maximo: MAX_REFERENCIA_MANUAL})
+          traducir("plataforma.pagos_manuales_referencia_larga", {maximo: maxReferenciaManual})
         );
         return;
       }
@@ -549,11 +563,8 @@
           "POST",
           {referencia: referencia || null, monto},
           error => {
-            const status = error && Number.isInteger(error.status) ? error.status : 0;
             const detalle = error && typeof error.detail === "string" ? error.detail : "";
-            const yaAtendida =
-              (status === 400 && detalle === traducir("suscripcion.error.solicitud_atendida")) ||
-              (status === 404 && detalle === traducir("suscripcion.error.solicitud_no_encontrada"));
+            const yaAtendida = esSolicitudYaAtendida(error);
             if (yaAtendida) {
               recargandoActivar = true;
               cerrarDialogo(dialogoActivar);
@@ -620,11 +631,8 @@
           "POST",
           {},
           error => {
-            const status = error && Number.isInteger(error.status) ? error.status : 0;
             const detalle = error && typeof error.detail === "string" ? error.detail : "";
-            const yaAtendida =
-              (status === 400 && detalle === traducir("suscripcion.error.solicitud_atendida")) ||
-              (status === 404 && detalle === traducir("suscripcion.error.solicitud_no_encontrada"));
+            const yaAtendida = esSolicitudYaAtendida(error);
             if (yaAtendida) {
               recargandoDescartar = true;
               cerrarDialogo(dialogoDescartar);

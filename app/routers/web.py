@@ -2407,6 +2407,12 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_pagos_truncado = len(historial_pagos) > 20
     historial_pagos = historial_pagos[:20]
+    historial_pagos_total = int(
+        db.query(func.count(PagoSuscripcion.id))
+        .filter(PagoSuscripcion.proveedor == "manual")
+        .scalar()
+        or 0
+    )
     historial_solicitudes = (
         db.query(SolicitudPagoManual)
         .options(
@@ -2424,6 +2430,12 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_solicitudes_truncado = len(historial_solicitudes) > 20
     historial_solicitudes = historial_solicitudes[:20]
+    historial_solicitudes_total = int(
+        db.query(func.count(SolicitudPagoManual.id))
+        .filter(SolicitudPagoManual.estado.in_(("atendida", "descartada")))
+        .scalar()
+        or 0
+    )
     pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
     for solicitud in solicitudes:
         pendientes_por_suscripcion.setdefault(solicitud.suscripcion_id, solicitud)
@@ -2464,8 +2476,11 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         "solicitudes_total": solicitudes_total,
         "historial_pagos_manuales": historial_pagos,
         "historial_pagos_manuales_truncado": historial_pagos_truncado,
+        "historial_pagos_manuales_total": historial_pagos_total,
         "historial_solicitudes_manuales": historial_solicitudes,
         "historial_solicitudes_manuales_truncado": historial_solicitudes_truncado,
+        "historial_solicitudes_manuales_total": historial_solicitudes_total,
+        "max_referencia_manual": suscripciones.MAX_REFERENCIA_MANUAL,
     }
 
 
@@ -2617,12 +2632,19 @@ def plataforma_page(
             "historial_pagos_manuales_truncado": panel_suscripciones[
                 "historial_pagos_manuales_truncado"
             ],
+            "historial_pagos_manuales_total": panel_suscripciones[
+                "historial_pagos_manuales_total"
+            ],
             "historial_solicitudes_manuales": panel_suscripciones[
                 "historial_solicitudes_manuales"
             ],
             "historial_solicitudes_manuales_truncado": panel_suscripciones[
                 "historial_solicitudes_manuales_truncado"
             ],
+            "historial_solicitudes_manuales_total": panel_suscripciones[
+                "historial_solicitudes_manuales_total"
+            ],
+            "max_referencia_manual": panel_suscripciones["max_referencia_manual"],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
         },
     )

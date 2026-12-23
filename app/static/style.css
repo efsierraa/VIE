@@ -549,7 +549,7 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 /* Filas de campos del plan y de los diálogos de pago manual (#330): los
    inputs quedan alineados al pie aunque una etiqueta ocupe dos líneas. */
 .row.campos-alineados { align-items: flex-end; }
-.row.campos-alineados label {
+.row.campos-alineados > label {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -559,7 +559,7 @@ button.small.danger:hover { background: none; color: #a91e1e; }
     flex-direction: column;
     align-items: stretch;
   }
-  .row.campos-alineados label {
+  .row.campos-alineados > label {
     flex: 1 1 auto;
     width: 100%;
   }
@@ -4274,10 +4274,11 @@ button.foto-paquete-ampliar:hover { background: none; }
   font-weight: 600;
 }
 /* Suscripciones de conjuntos: a 1100 px la tabla cabe sin recortar la última
-   columna; el enlace mantiene su aria-label completo y no se parte. */
-#suscripciones-config .tabla-suscripciones th,
-#suscripciones-config .tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
-#suscripciones-config .tabla-suscripciones td:last-child a.small {
+   columna. El relleno horizontal se reduce a 0.3rem solo en esta tabla compacta
+   y el enlace mantiene su aria-label completo sin partirse. */
+.tabla-suscripciones th,
+.tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
+.tabla-suscripciones td:last-child a.small {
   margin-right: 0;
   white-space: nowrap;
 }
