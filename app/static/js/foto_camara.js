@@ -163,6 +163,7 @@
 
   function mostrarAviso(clave) {
     limpiarError();
+    ocultarEstado();
     const caja = botonDialogo(".foto-camara-aviso");
     if (!caja) return;
     caja.textContent = texto(clave);
@@ -495,8 +496,8 @@
       if (generacion !== estado.generacion || !estado.abierto) return;
       mostrarError("js.foto_camara.camara_detenida");
     }, {once: true});
-    mostrarEstado("js.foto_camara.estado_lista");
     if (respaldo) mostrarAviso("js.foto_camara.camara_automatica_aviso");
+    else mostrarEstado("js.foto_camara.estado_lista");
     const tomar = botonDialogo(".foto-camara-tomar");
     if (tomar) tomar.disabled = false;
     const cancelar = botonDialogo(".foto-camara-cancelar");

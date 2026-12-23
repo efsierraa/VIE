@@ -407,6 +407,14 @@ async function escenarioFoto(opciones) {
                 cajaError.hidden = false;
               }
             }
+            if (respuesta && respuesta.estadoPrevio) {
+              const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
+              const cajaEstado = dialogo ? dialogo.querySelector(".foto-camara-estado") : null;
+              if (cajaEstado) {
+                cajaEstado.textContent = "js.foto_camara.estado_lista";
+                cajaEstado.hidden = false;
+              }
+            }
             return Promise.resolve(crearStream());
           },
         },
@@ -434,10 +442,13 @@ async function escenarioFoto(opciones) {
   }
   const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
   const aviso = dialogo ? dialogo.querySelector(".foto-camara-aviso") : null;
+  const estado = dialogo ? dialogo.querySelector(".foto-camara-estado") : null;
   const error = dialogo ? dialogo.querySelector(".foto-camara-error") : null;
   const tomar = dialogo ? dialogo.querySelector(".foto-camara-tomar") : null;
   return {
     llamadas,
+    estadoVisible: Boolean(estado && !estado.hidden),
+    estadoTexto: estado ? estado.textContent : "",
     avisoVisible: Boolean(aviso && !aviso.hidden),
     avisoTexto: aviso ? aviso.textContent : "",
     avisoRole: aviso ? aviso.getAttribute("role") : null,
@@ -497,6 +508,10 @@ async function escenarioFoto(opciones) {
     respaldoConErrorPrevio: await escenarioFoto({
       guardada: "cam-b",
       respuestas: [{ error: "NotFoundError" }, { errorPrevio: true }],
+    }),
+    respaldoConEstadoPrevio: await escenarioFoto({
+      guardada: "cam-b",
+      respuestas: [{ error: "NotFoundError" }, { estadoPrevio: true }],
     }),
     sinModuloSinPermiso: await escenarioFoto({
       guardada: "cam-b",
@@ -585,6 +600,8 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
     ]
     assert exito["avisoVisible"] is False
+    assert exito["estadoVisible"] is True
+    assert exito["estadoTexto"] == "js.foto_camara.estado_lista"
     assert exito["avisoRole"] == "status"
     assert exito["avisoAriaLive"] == "polite"
     assert exito["errorVisible"] is False
@@ -604,6 +621,8 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         assert respaldo["avisoAriaLive"] == "polite"
         assert respaldo["errorVisible"] is False
         assert respaldo["errorRole"] == "alert"
+        assert respaldo["estadoVisible"] is False
+        assert respaldo["estadoTexto"] == ""
         assert respaldo["tomarDisabled"] is False
         assert respaldo["guardada"] == "cam-b"
 
@@ -673,6 +692,8 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         {"video": {"facingMode": {"ideal": "environment"}}, "audio": False}
     ]
     assert automatica["avisoVisible"] is False
+    assert automatica["estadoVisible"] is True
+    assert automatica["estadoTexto"] == "js.foto_camara.estado_lista"
     assert automatica["errorVisible"] is False
     assert automatica["tomarDisabled"] is False
 
@@ -681,6 +702,7 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
         {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
     ]
     assert sin_modulo["avisoVisible"] is False
+    assert sin_modulo["estadoVisible"] is True
     assert sin_modulo["errorVisible"] is False
     assert sin_modulo["tomarDisabled"] is False
     assert sin_modulo["guardada"] == "cam-b"
@@ -693,6 +715,7 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert sin_modulo_respaldo["avisoVisible"] is True
     assert sin_modulo_respaldo["avisoTexto"] == "js.foto_camara.camara_automatica_aviso"
     assert sin_modulo_respaldo["errorVisible"] is False
+    assert sin_modulo_respaldo["estadoVisible"] is False
     assert sin_modulo_respaldo["tomarDisabled"] is False
     assert sin_modulo_respaldo["guardada"] == "cam-b"
 
@@ -703,6 +726,13 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert con_error_previo["errorTexto"] == ""
     assert con_error_previo["tomarDisabled"] is False
     assert con_error_previo["guardada"] == "cam-b"
+
+    con_estado_previo = foto["respaldoConEstadoPrevio"]
+    assert con_estado_previo["avisoVisible"] is True
+    assert con_estado_previo["estadoVisible"] is False
+    assert con_estado_previo["estadoTexto"] == ""
+    assert con_estado_previo["tomarDisabled"] is False
+    assert con_estado_previo["guardada"] == "cam-b"
 
     sin_modulo_permiso = foto["sinModuloSinPermiso"]
     assert sin_modulo_permiso["llamadas"] == [
