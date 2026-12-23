@@ -793,7 +793,8 @@ def _agregar_prueba_gratuita_config() -> None:
     """Agrega las columnas de prueba gratuita a `suscripcion_config` (#308).
 
     `create_all` crea las tablas nuevas (`suscripciones_prueba`,
-    `prueba_conjuntos_extra` y `prueba_elegibilidad`); esta migración completa
+    `prueba_conjuntos_extra`, `prueba_elegibilidad` y `solicitudes_prueba`);
+    esta migración completa
     la configuración existente con los defaults apagados/30/25/5. Es
     idempotente en ambos motores; en SQLite no existe ``ADD COLUMN IF NOT
     EXISTS``, así que si dos procesos arrancan a la vez el segundo puede
@@ -819,11 +820,8 @@ def _agregar_prueba_gratuita_config() -> None:
         else "ADD COLUMN "
     )
     nombres_permitidos = {nombre for nombre, _definicion in _COLUMNAS_PRUEBA_GRATUITA}
-    faltantes = [
-        (nombre, definicion)
-        for nombre, definicion in faltantes
-        if nombre in nombres_permitidos
-    ]
+    if any(nombre not in nombres_permitidos for nombre, _definicion in faltantes):
+        raise RuntimeError("Columna de prueba gratuita no permitida")
     try:
         for nombre, definicion in faltantes:
             with engine.begin() as conn:
@@ -2225,6 +2223,15 @@ async def _bucle_retencion_suscripciones() -> None:
         await asyncio.sleep(24 * 60 * 60)
 
 
+def _rollback_barrido(db, nombre: str) -> None:
+    try:
+        db.rollback()
+    except Exception as rollback_exc:
+        _vie_log.warning(
+            "%s_rollback_error tipo=%s", nombre, type(rollback_exc).__name__
+        )
+
+
 def _purgar_pruebas_vencidas_seguro(db) -> None:
     """Barrido de pruebas vencidas sin tumbar el arranque por un error transitorio."""
     try:
@@ -2235,13 +2242,7 @@ def _purgar_pruebas_vencidas_seguro(db) -> None:
             type(exc).__name__,
             _sin_credenciales(str(exc))[:200],
         )
-        try:
-            db.rollback()
-        except Exception as rollback_exc:
-            _vie_log.warning(
-                "barrido_pruebas_vencidas_rollback_error tipo=%s",
-                type(rollback_exc).__name__,
-            )
+        _rollback_barrido(db, "barrido_pruebas_vencidas")
 
 
 def _ejecutar_retencion_suscripciones() -> None:
@@ -2256,13 +2257,7 @@ def _ejecutar_retencion_suscripciones() -> None:
                 type(exc).__name__,
                 _sin_credenciales(str(exc))[:200],
             )
-            try:
-                db.rollback()
-            except Exception as rollback_exc:
-                _vie_log.warning(
-                    "barrido_retencion_suscripciones_rollback_error tipo=%s",
-                    type(rollback_exc).__name__,
-                )
+            _rollback_barrido(db, "barrido_retencion_suscripciones")
     with SessionLocal() as db:
         _purgar_pruebas_vencidas_seguro(db)
         try:
@@ -2273,10 +2268,7 @@ def _ejecutar_retencion_suscripciones() -> None:
                 type(exc).__name__,
                 _sin_credenciales(str(exc))[:200],
             )
-            try:
-                db.rollback()
-            except Exception:
-                pass
+            _rollback_barrido(db, "barrido_solicitudes_prueba")
         try:
             pruebas_gratuitas.enviar_recordatorios_prueba(db)
         except Exception as exc:
@@ -2285,10 +2277,7 @@ def _ejecutar_retencion_suscripciones() -> None:
                 type(exc).__name__,
                 _sin_credenciales(str(exc))[:200],
             )
-            try:
-                db.rollback()
-            except Exception:
-                pass
+            _rollback_barrido(db, "barrido_recordatorios_prueba")
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:

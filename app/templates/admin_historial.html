@@ -60,7 +60,7 @@
     </div>
   </form>
 
-  {% if prueba_aviso is defined and prueba_aviso %}
+  {% if exportacion_prueba is defined and exportacion_prueba %}
   <p class="alert alerta" role="status">{{ t('suscripcion.prueba_exportar_aviso') }}</p>
   {% else %}
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">

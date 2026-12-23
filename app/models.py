@@ -1026,9 +1026,8 @@ class PruebaSuscripcion(Base):
 
     La suscripción conserva `estado='pendiente'` y `periodo_fin=NULL`; el
     estado efectivo (`prueba` o `prueba_vencida`) sale de `inicio_en`/`fin_en`.
-    `verificada_en` queda preparada para una verificación de correo futura y no
-    se usa en esta versión. `purgada_en` marca que el Conjunto fue eliminado;
-    una prueba convertida no se purga y conserva `convertida_en`.
+    `verificada_en` guarda cuándo se confirmó el correo del alta; `purgada_en`
+    marca que el Conjunto fue eliminado y una prueba convertida no se purga.
     """
 
     __tablename__ = "suscripciones_prueba"
@@ -1115,13 +1114,20 @@ class SolicitudPrueba(Base):
     organizacion = Column(pii.PiiText, nullable=False)
     conjunto = Column(pii.PiiText, nullable=False)
     codigo = Column(String(40), unique=True, nullable=False, index=True)
-    pais = Column(String(2), nullable=False, default=PAIS_DEFECTO)
+    pais = Column(
+        String(2),
+        nullable=False,
+        default=PAIS_DEFECTO,
+        server_default=text(f"'{PAIS_DEFECTO}'"),
+    )
     extras = Column(pii.PiiText, nullable=False, default="[]")
     nombres = Column(pii.PiiText, nullable=False, default="")
     apellidos = Column(pii.PiiText, nullable=False, default="")
     username = Column(pii.PiiText, nullable=False)
     password_hash = Column(String(255), nullable=False)
-    idioma = Column(String(5), nullable=False, default="es")
+    idioma = Column(
+        String(5), nullable=False, default="es", server_default=text("'es'")
+    )
     creada_en = Column(
         DateTime, default=utcnow, server_default=func.now(), nullable=False
     )

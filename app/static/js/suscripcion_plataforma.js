@@ -86,12 +86,17 @@
         ? numero.toLocaleString(locale, { maximumFractionDigits: 0 })
         : null;
     };
+    const chipDe = clave => panel.querySelector(`[data-resumen="${clave}"]`);
     const cambiarTexto = (clave, texto) => {
-      const chip = panel.querySelector(`[data-resumen="${clave}"]`);
-      if (chip) chip.textContent = texto;
+      const chip = chipDe(clave);
+      if (chip && texto) chip.textContent = texto;
+    };
+    const cambiarTraducido = (clave, claveI18n, parametros) => {
+      const texto = traducir(claveI18n, parametros);
+      if (texto && texto !== claveI18n) cambiarTexto(clave, texto);
     };
     const cambiarEstado = (clave, activo) => {
-      const chip = panel.querySelector(`[data-resumen="${clave}"]`);
+      const chip = chipDe(clave);
       if (!chip) return;
       chip.classList.toggle("estado-activo", activo);
       chip.classList.toggle("pendiente", !activo);
@@ -99,12 +104,26 @@
     const precio = entero(config.precio_cop);
     if (precio !== null) cambiarTexto("precio", `${precio} COP`);
     const limite = entero(config.limite_usuarios);
-    if (limite !== null) cambiarTexto("limite", traducir("plataforma.suscripciones_chip_limite", { limite }));
+    if (limite !== null) {
+      cambiarTraducido("limite", "plataforma.suscripciones_chip_limite", { limite });
+    }
     const maximo = entero(config.max_conjuntos_organizacion);
-    if (maximo !== null) cambiarTexto("max", traducir("plataforma.suscripciones_chip_max_conjuntos", { maximo }));
-    cambiarTexto("pagos", traducir(config.pagos_habilitados ? "plataforma.suscripciones_chip_pagos_on" : "plataforma.suscripciones_chip_pagos_off"));
+    if (maximo !== null) {
+      cambiarTraducido("max", "plataforma.suscripciones_chip_max_conjuntos", { maximo });
+    }
+    cambiarTraducido(
+      "pagos",
+      config.pagos_habilitados
+        ? "plataforma.suscripciones_chip_pagos_on"
+        : "plataforma.suscripciones_chip_pagos_off"
+    );
     cambiarEstado("pagos", Boolean(config.pagos_habilitados));
-    cambiarTexto("prueba", traducir(config.prueba_habilitada ? "plataforma.suscripciones_chip_prueba_on" : "plataforma.suscripciones_chip_prueba_off"));
+    cambiarTraducido(
+      "prueba",
+      config.prueba_habilitada
+        ? "plataforma.suscripciones_chip_prueba_on"
+        : "plataforma.suscripciones_chip_prueba_off"
+    );
     cambiarEstado("prueba", Boolean(config.prueba_habilitada));
   };
 

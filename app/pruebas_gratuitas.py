@@ -227,7 +227,9 @@ def hash_token_solicitud(token: str) -> str:
     return digest
 
 
-def _token_de_solicitud(solicitud: SolicitudPrueba) -> str:
+def _token_de_solicitud(
+    solicitud: SolicitudPrueba, ahora: datetime | None = None
+) -> str:
     try:
         token = solicitud.token_cifrado or ""
     except Exception:
@@ -237,6 +239,8 @@ def _token_de_solicitud(solicitud: SolicitudPrueba) -> str:
     token = secrets.token_urlsafe(32)
     solicitud.token_hash = hash_token_solicitud(token)
     solicitud.token_cifrado = token
+    if ahora is not None:
+        solicitud.expira_en = ahora + timedelta(hours=horas_verificacion_prueba())
     return token
 
 
@@ -273,7 +277,7 @@ def preparar_solicitud_prueba(
         .first()
     )
     if existente is not None:
-        return existente, _token_de_solicitud(existente)
+        return existente, _token_de_solicitud(existente, momento)
     codigo = validado["conjuntos"][0][1]
     if (
         db.query(SolicitudPrueba.id)
@@ -693,10 +697,10 @@ def _purgar_datos_de_conjuntos(
             )
             .all()
         ]
-    paquetes_ajenos: list[int] = []
+    paquetes_ajenos: set[int] = set()
     if user_ids and otros_conjuntos:
         for lote in _lotes(user_ids):
-            paquetes_ajenos.extend(
+            paquetes_ajenos.update(
                 fila[0]
                 for fila in db.query(Package.id)
                 .filter(
@@ -705,7 +709,7 @@ def _purgar_datos_de_conjuntos(
                 )
                 .all()
             )
-    todos_paquetes = list(dict.fromkeys(paquetes_propios + paquetes_ajenos))
+    todos_paquetes = list(dict.fromkeys(paquetes_propios + sorted(paquetes_ajenos)))
     for lote in _lotes(todos_paquetes):
         conteo["notificaciones"] += (
             db.query(NotificationLog)
@@ -718,7 +722,7 @@ def _purgar_datos_de_conjuntos(
         .filter(PackageDocumentCheck.conjunto_id.in_(conjunto_ids))
         .delete(synchronize_session=False)
     )
-    for lote in _lotes(paquetes_ajenos):
+    for lote in _lotes(sorted(paquetes_ajenos)):
         conteo["cotejos_paquete"] += (
             db.query(PackageDocumentCheck)
             .filter(PackageDocumentCheck.package_id.in_(lote))

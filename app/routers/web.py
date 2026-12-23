@@ -1765,7 +1765,11 @@ def suscribirse_verificar_token(
         return _render_verificacion_prueba(
             request, db, "confirmada", datos=resultado, status_code=200
         )
-    status_code = 410 if estado == "expirada" else 400
+    status_code = {
+        "expirada": 410,
+        "deshabilitada": 410,
+        "conflicto": 409,
+    }.get(estado, 400)
     return _render_verificacion_prueba(
         request, db, estado, datos=resultado, status_code=status_code
     )
@@ -3054,13 +3058,22 @@ def _prueba_aviso(db: Session, user: User | None) -> dict | None:
     """Aviso compacto de prueba vigente para la banda de `base.html`."""
     if user is None or user.role != ROLE_ADMIN or user.conjunto_id is None:
         return None
-    resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
-    if not resumen.get("prueba_activa"):
+    conjunto = getattr(user, "conjunto", None)
+    suscripcion = getattr(conjunto, "suscripcion", None) if conjunto is not None else None
+    if suscripcion is None:
         return None
+    ahora = utcnow()
+    if suscripciones.estado_efectivo(suscripcion, ahora) != "prueba":
+        return None
+    prueba = getattr(suscripcion, "prueba", None)
+    if prueba is None or prueba.fin_en <= ahora:
+        return None
+    cfg = suscripciones.config_lectura(db)
+    dias = suscripciones._dias_restantes(prueba.fin_en, ahora)
     return {
-        "dias_restantes": resumen.get("dias_restantes"),
-        "fecha_fin": resumen.get("prueba_fin"),
-        "por_vencer": bool(resumen.get("prueba_por_vencer")),
+        "dias_restantes": dias,
+        "fecha_fin": prueba.fin_en,
+        "por_vencer": dias <= int(cfg.prueba_dias_aviso),
     }
 
 
@@ -4146,6 +4159,7 @@ def admin_historial_page(
         {
             "user": user,
             "prueba_aviso": _prueba_aviso(db, user),
+            "exportacion_prueba": _suscripcion_en_prueba(db, user.conjunto_id),
             "error": error,
             "tipo": tipo,
             "ver_ingresos": ver_ingresos,

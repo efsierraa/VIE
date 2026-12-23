@@ -42,12 +42,12 @@ def base_url_publica(db, request=None) -> str:
 
 
 def _enviar_sync(
-    db,
     destinatario: str,
     asunto: str,
     texto: str,
     adaptadores=None,
 ) -> None:
+    """Envía correo síncrono; las rutas async deben usar ``asyncio.to_thread``."""
     canales = (
         adaptadores if adaptadores is not None else recordatorios.adaptadores_actuales()
     )
@@ -106,7 +106,7 @@ def enviar_verificacion(
         enlace=enlace,
         email_soporte=email_soporte,
     )
-    _enviar_sync(db, destinatario, asunto, texto, adaptadores=adaptadores)
+    _enviar_sync(destinatario, asunto, texto, adaptadores=adaptadores)
 
 
 def enviar_recordatorio(
@@ -136,4 +136,4 @@ def enviar_recordatorio(
         fecha=fecha,
         email_soporte=email_soporte,
     )
-    _enviar_sync(db, destinatario, asunto, texto, adaptadores=adaptadores)
+    _enviar_sync(destinatario, asunto, texto, adaptadores=adaptadores)

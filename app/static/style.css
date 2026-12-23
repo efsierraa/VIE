@@ -4180,11 +4180,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   border-color: var(--verde);
 }
 .landing-final .landing-cta:hover,
-.landing-final .landing-cta:focus-visible {
-  background: var(--verde-oscuro);
-  color: #fff;
-  border-color: var(--verde-oscuro);
-}
+.landing-final .landing-cta:focus-visible,
 .landing-final .landing-cta:active {
   background: var(--verde-oscuro);
   color: #fff;
