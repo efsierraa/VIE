@@ -82,13 +82,16 @@
     if (!config) return;
     const panel = document.getElementById("suscripciones-config");
     if (!panel) return;
-    const locale = typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : undefined;
+    const idioma = String(
+      window.VIE_IDIOMA || (document.documentElement && document.documentElement.lang) || "es"
+    ).toLowerCase().slice(0, 2);
+    const separador =
+      {es: ".", en: ",", pt: ".", fr: "\u00a0"}[idioma] || ".";
     const entero = valor => {
       if (valor === null || valor === undefined || valor === "") return null;
       const numero = Number(valor);
-      return Number.isFinite(numero)
-        ? numero.toLocaleString(locale, { maximumFractionDigits: 0 })
-        : null;
+      if (!Number.isFinite(numero)) return null;
+      return String(Math.round(numero)).replace(/\B(?=(\d{3})+(?!\d))/g, separador);
     };
     const chipDe = clave => panel.querySelector(`[data-resumen="${clave}"]`);
     const cambiarTexto = (clave, texto) => {
@@ -99,7 +102,9 @@
       const texto = traducir(claveI18n, parametros);
       if (texto && texto !== claveI18n && !/\{[a-zA-Z_]+\}/.test(texto)) {
         cambiarTexto(clave, texto);
+        return;
       }
+      console.warn("suscripciones_config_i18n_faltante", claveI18n);
     };
     const cambiarEstado = (clave, activo) => {
       const chip = chipDe(clave);
@@ -196,7 +201,7 @@
           "suscripcion.error.prueba_dias_aviso_invalido"
         );
         if (pruebaDiasAviso === null) return;
-        if (pruebaDiasAviso > pruebaDias) {
+        if (pruebaDiasAviso < 1 || pruebaDiasAviso > pruebaDias) {
           const campoAviso = formSuscripciones.elements.prueba_dias_aviso;
           if (campoAviso) {
             campoAviso.setAttribute("aria-invalid", "true");

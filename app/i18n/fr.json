@@ -290,13 +290,13 @@
   "suscripcion.error.verificacion_correo": "Impossible d’envoyer le courriel de vérification. Réessayez plus tard ou écrivez au soutien.",
   "suscripcion.error.prueba_pendiente": "Une vérification est déjà en cours pour ce courriel. Vérifiez votre boîte de réception ou attendez quelques minutes.",
   "suscripcion.prueba.correo_verificacion_asunto": "Confirmez votre courriel pour activer votre essai gratuit de {dias} jours",
-  "suscripcion.prueba.correo_verificacion_texto": "Bonjour :\n\nPour activer l’essai gratuit de {dias} jours de {organizacion} ({conjunto}), confirmez votre courriel avec ce lien :\n{enlace}\n\nLe lien expire dans {horas} heures. L’essai comprend jusqu’à 25 comptes par immeuble et ne permet pas les exportations. Au jour {dias}, s’il n’y a ni paiement approuvé ni activation manuelle, le compte et les données sont supprimés.\n\nSi vous n’avez pas demandé ce compte, ignorez ce message. Soutien : {email_soporte}.",
+  "suscripcion.prueba.correo_verificacion_texto": "Bonjour :\n\nPour activer l’essai gratuit de {dias} jours de {organizacion} ({conjunto}), confirmez votre courriel avec ce lien :\n{enlace}\n\nLe lien expire dans {horas} heures. L’essai comprend jusqu’à {limite} comptes par immeuble et ne permet pas les exportations. Au jour {dias}, s’il n’y a ni paiement approuvé ni activation manuelle, le compte et les données sont supprimés.\n\nSi vous n’avez pas demandé ce compte, ignorez ce message. Soutien : {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Vérification de l’essai gratuit — VIE",
   "suscripcion.verificacion.enviado_titulo": "Vérifiez votre courriel",
   "suscripcion.verificacion.enviado_texto": "Nous vous avons envoyé un lien pour confirmer votre courriel et activer l’essai gratuit de 30 jours. L’essai commence lorsque vous ouvrez le lien.",
   "suscripcion.verificacion.enviado_ayuda": "Si vous ne le voyez pas, vérifiez le dossier de courrier indésirable. Le lien expire dans {horas} heures ; s’il expire, vous pouvez recommencer l’inscription.",
   "suscripcion.verificacion.confirmada_titulo": "Courriel confirmé",
-  "suscripcion.verificacion.confirmada_texto": "L’essai gratuit de {organizacion} ({conjunto}) est actif pendant {dias} jours. Il comprend jusqu’à 25 comptes et ne permet pas les exportations pendant l’essai.",
+  "suscripcion.verificacion.confirmada_texto": "L’essai gratuit de {organizacion} ({conjunto}) est actif pendant {dias} jours. Il comprend jusqu’à {limite} comptes et ne permet pas les exportations pendant l’essai.",
   "suscripcion.verificacion.datos_login": "Connectez-vous avec le code {codigo} et l’utilisateur {usuario} que vous avez choisi.",
   "suscripcion.verificacion.ir_login": "Aller à la connexion",
   "suscripcion.verificacion.confirmada_ayuda": "Au jour {dias}, s’il n’y a ni paiement approuvé ni activation manuelle, le compte et les données sont supprimés. Vous pouvez payer plus tôt depuis /suscripcion après vous être connecté.",
@@ -2657,7 +2657,6 @@
   "zona.lugar.America/Goose_Bay": "Goose Bay",
   "zona.lugar.America/Cambridge_Bay": "Cambridge Bay",
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
-
   "nav.asistente": "Coûts de l’assistant",
   "asistente_conjunto.requiere_clave_propia": "Enregistrez une clé API propre à la copropriété pour voir son résumé et configurer son budget.",
   "plataforma.uso_nota_claves_propias": "Ce panneau global mesure uniquement l'utilisation avec la clé de plateforme. La consommation avec la clé propre de chaque copropriété se voit dans son panneau Utilisation et coûts de l’assistant (<code>/admin/asistente</code>) et ne consomme pas le budget global.",
@@ -2980,6 +2979,7 @@
   "disputas.ver_abiertas": "Voir les ouverts",
   "js.disputas.error_resolver": "Erreur lors de la confirmation du litige",
   "js.disputas.error_red": "Impossible de se connecter. Vérifiez la connexion et réessayez.",
-  "acerca.parrafo_disputas": "<strong>Litiges.</strong> Dans <code>/admin</code>, l’administration voit les cas ouverts et entre dans <code>/admin/disputas</code>, où elle filtre par statut, recherche, tour, appartement et date de livraison. Chaque cas montre la preuve enregistrée (méthode de livraison, pièce du réclamant, photo du colis) et le statut des deux parties; le litige ne se ferme que lorsque la guérite et le résident confirment. La confirmation du côté guérite est consignée dans le contrôle des modifications."
-
+  "acerca.parrafo_disputas": "<strong>Litiges.</strong> Dans <code>/admin</code>, l’administration voit les cas ouverts et entre dans <code>/admin/disputas</code>, où elle filtre par statut, recherche, tour, appartement et date de livraison. Chaque cas montre la preuve enregistrée (méthode de livraison, pièce du réclamant, photo du colis) et le statut des deux parties; le litige ne se ferme que lorsque la guérite et le résident confirment. La confirmation du côté guérite est consignée dans le contrôle des modifications.",
+  "suscripcion.verificacion.limite_titulo": "Trop de tentatives",
+  "suscripcion.verificacion.limite_texto": "Attendez quelques minutes avant de réessayer. Si le lien est valide, vous pourrez encore l’utiliser plus tard."
 }

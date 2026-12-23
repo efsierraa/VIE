@@ -8,7 +8,7 @@
   <p class="hint">{{ t('suscripcion.verificacion.enviado_ayuda', horas=horas) }}</p>
 {% elif estado == 'confirmada' %}
   <h1>{{ t('suscripcion.verificacion.confirmada_titulo') }}</h1>
-  <p>{{ t('suscripcion.verificacion.confirmada_texto', organizacion=(datos.organizacion|default('')), conjunto=(datos.conjunto|default('')), dias=dias) }}</p>
+  <p>{{ t('suscripcion.verificacion.confirmada_texto', organizacion=(datos.organizacion|default('')), conjunto=(datos.conjunto|default('')), dias=dias, limite=limite) }}</p>
   <p><strong>{{ t('suscripcion.verificacion.datos_login', codigo=(datos.codigo|default('')), usuario=(datos.username|default(''))) }}</strong></p>
   <p><a class="button" href="/login?conjunto={{ (datos.codigo|default(''))|urlencode|e }}">{{ t('suscripcion.verificacion.ir_login') }}</a></p>
   <p class="hint">{{ t('suscripcion.verificacion.confirmada_ayuda', dias=dias) }}</p>
@@ -24,12 +24,16 @@
   <h1>{{ t('suscripcion.verificacion.conflicto_titulo') }}</h1>
   <p>{{ t('suscripcion.verificacion.conflicto_texto') }}</p>
   <p><a class="button" href="/suscribirse">{{ t('suscripcion.verificacion.volver') }}</a></p>
+{% elif estado == 'limite' %}
+  <h1>{{ t('suscripcion.verificacion.limite_titulo') }}</h1>
+  <p>{{ t('suscripcion.verificacion.limite_texto') }}</p>
+  <p><a class="button" href="/suscribirse">{{ t('suscripcion.verificacion.volver') }}</a></p>
 {% else %}
   <h1>{{ t('suscripcion.verificacion.invalida_titulo') }}</h1>
   <p>{{ t('suscripcion.verificacion.invalida_texto') }}</p>
   <p><a class="button" href="/suscribirse">{{ t('suscripcion.verificacion.volver') }}</a></p>
 {% endif %}
-  {% if estado not in ('expirada', 'deshabilitada', 'conflicto', 'invalida') %}
+  {% if estado not in ('expirada', 'deshabilitada', 'conflicto', 'invalida', 'limite') %}
   <p class="hint">{{ t('suscripcion.verificacion.volver_enlace') }} <a href="/suscribirse">{{ t('suscripcion.verificacion.volver') }}</a></p>
   {% endif %}
   <p class="hint">{{ t('suscripcion.verificacion.soporte', email_soporte=(email_soporte|default(''))) }}</p>

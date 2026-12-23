@@ -28,7 +28,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import mercadopago, pii
@@ -67,6 +67,7 @@ log = logging.getLogger("vie")
 
 _LOTE_IDS = 500
 MARCA_PREAPPROVAL_ANTERIOR = "preapproval_anterior_activo:"
+CLAVE_PRUEBA_YA_USADA = "suscripcion.error.prueba_ya_usada"
 
 _CLAVES_RESUMEN = (
     "pruebas",
@@ -206,7 +207,7 @@ def reservar_elegibilidad(
             db.add(fila)
             db.flush()
     except IntegrityError as exc:
-        raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada") from exc
+        raise SuscripcionInvalida(CLAVE_PRUEBA_YA_USADA) from exc
     return fila
 
 
@@ -231,7 +232,7 @@ def _token_de_solicitud(
 ) -> str:
     try:
         token = solicitud.token_cifrado or ""
-    except Exception:
+    except (pii.PiiDescifradoError, SQLAlchemyError, ValueError, TypeError):
         token = ""
     if isinstance(token, str) and len(token) >= 20:
         return token
@@ -270,7 +271,7 @@ def preparar_solicitud_prueba(
         .first()
         is not None
     ):
-        raise SuscripcionInvalida("suscripcion.error.prueba_ya_usada")
+        raise SuscripcionInvalida(CLAVE_PRUEBA_YA_USADA)
     existente = (
         db.query(SolicitudPrueba)
         .filter(SolicitudPrueba.email_hash == email_hash)
@@ -493,6 +494,7 @@ def confirmar_solicitud_prueba(
         "username": solicitud.username,
         "email": solicitud.email,
         "dias": int(cfg.prueba_dias),
+        "limite": int(cfg.prueba_limite_usuarios),
     }
     try:
         creadas = suscripciones.crear_suscripciones_pendientes(
@@ -912,17 +914,22 @@ def _purgar_datos_de_conjuntos(
                 Suscripcion.admin_id.in_(lote),
             ).update({Suscripcion.admin_id: None}, synchronize_session=False)
 
-    filtro_feedback = Feedback.conjunto_id.in_(conjunto_ids)
+    feedback_ids = {
+        fila[0]
+        for fila in db.query(Feedback.id)
+        .filter(Feedback.conjunto_id.in_(conjunto_ids))
+        .all()
+    }
     if user_ids:
         for lote in _lotes(user_ids):
-            filtro_feedback = or_(
-                filtro_feedback,
-                Feedback.user_id.in_(lote),
+            feedback_ids.update(
+                fila[0]
+                for fila in db.query(Feedback.id)
+                .filter(Feedback.user_id.in_(lote))
+                .all()
             )
-    feedback_ids = [
-        fila[0] for fila in db.query(Feedback.id).filter(filtro_feedback).all()
-    ]
     if feedback_ids:
+        feedback_ids = sorted(feedback_ids)
         for lote in _lotes(feedback_ids):
             archivos.extend(
                 fila[0]

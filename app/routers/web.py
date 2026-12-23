@@ -1578,7 +1578,7 @@ def suscribirse_post(
         and not modo_pago
         and accion_normalizada in ("prueba", "mercadopago", "manual")
     )
-    if intenta_prueba:
+    if config.prueba_habilitada:
         try:
             verificar_limite(request, "suscribirse-prueba", 5, 3600)
             registrar_intento(request, "suscribirse-prueba")
@@ -1628,6 +1628,7 @@ def suscribirse_post(
                 token=token,
                 idioma=validado["idioma"],
                 email_soporte=validado["cfg"].email_soporte,
+                limite=int(validado["cfg"].prueba_limite_usuarios),
             )
         except suscripciones.SuscripcionInvalida as exc:
             db.rollback()
@@ -1638,7 +1639,7 @@ def suscribirse_post(
                 i18n.tr(request, exc.clave, **exc.parametros),
                 status_code=400,
                 modo_pago=modo_pago,
-                prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",
+                prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
             )
         except prueba_correo.CorreoNoDisponible:
             if solicitud_id is not None:
@@ -1647,8 +1648,13 @@ def suscribirse_post(
                         pruebas_gratuitas.SolicitudPrueba.id == solicitud_id
                     ).delete(synchronize_session=False)
                     db.commit()
-                except Exception:
+                except Exception as cleanup_exc:
                     db.rollback()
+                    log.warning(
+                        "suscripcion_verificacion_limpieza_error solicitud_id=%s tipo=%s",
+                        solicitud_id,
+                        type(cleanup_exc).__name__,
+                    )
             else:
                 db.rollback()
             log.warning("suscripcion_verificacion_correo_no_disponible")
@@ -1687,7 +1693,7 @@ def suscribirse_post(
             i18n.tr(request, exc.clave, **exc.parametros),
             status_code=400,
             modo_pago=modo_pago,
-            prueba_ya_usada=exc.clave == "suscripcion.error.prueba_ya_usada",
+            prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
         )
     except Exception:
         db.rollback()
@@ -1742,6 +1748,9 @@ def _render_verificacion_prueba(
         "estado": estado,
         "datos": datos or {},
         "dias": int((datos or {}).get("dias") or config.prueba_dias),
+        "limite": int(
+            (datos or {}).get("limite") or config.prueba_limite_usuarios
+        ),
         "horas": pruebas_gratuitas.horas_verificacion_prueba(),
         "email_soporte": config.email_soporte,
     }
@@ -1765,8 +1774,15 @@ def suscribirse_verificar_token(
     token: str,
     db: Session = Depends(get_db),
 ):
-    verificar_limite(request, "verificar-prueba", 30, 600)
-    registrar_intento(request, "verificar-prueba")
+    try:
+        verificar_limite(request, "verificar-prueba", 30, 600)
+        registrar_intento(request, "verificar-prueba")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        return _render_verificacion_prueba(
+            request, db, "limite", status_code=429
+        )
     resultado = pruebas_gratuitas.confirmar_solicitud_prueba(db, token)
     estado = str(resultado.get("estado") or "invalida")
     if estado == "confirmada":
@@ -3068,25 +3084,17 @@ def _prueba_aviso(db: Session, user: User | None) -> dict | None:
     if user is None or user.role != ROLE_ADMIN or user.conjunto_id is None:
         return None
     conjunto = getattr(user, "conjunto", None)
-    suscripcion = getattr(conjunto, "suscripcion", None) if conjunto is not None else None
-    if suscripcion is None:
+    if conjunto is None:
         return None
-    ahora = utcnow()
-    estado = suscripciones.estado_efectivo(suscripcion, ahora)
-    if estado not in ("prueba", "prueba_vencida"):
+    resumen = suscripciones.resumen_suscripcion(db, conjunto)
+    if not (resumen.get("prueba_activa") or resumen.get("prueba_vencida")):
         return None
-    prueba = getattr(suscripcion, "prueba", None)
-    if prueba is None:
-        return None
-    vencida = estado == "prueba_vencida"
-    if not vencida and prueba.fin_en <= ahora:
-        return None
-    cfg = suscripciones.config_lectura(db)
-    dias = 0 if vencida else suscripciones._dias_restantes(prueba.fin_en, ahora)
+    vencida = bool(resumen.get("prueba_vencida"))
+    dias = int(resumen.get("dias_restantes") or 0)
     return {
         "dias_restantes": dias,
-        "fecha_fin": prueba.fin_en,
-        "por_vencer": not vencida and dias <= int(cfg.prueba_dias_aviso),
+        "fecha_fin": resumen.get("prueba_fin"),
+        "por_vencer": bool(resumen.get("prueba_por_vencer")),
         "vencida": vencida,
     }
 
@@ -4210,7 +4218,6 @@ def admin_historial_page(
 
 @router.get("/admin/exportar")
 def exportar_visitas(
-    request: Request,
     user: User = Depends(require_page("admin")),
     ingresos: str = "",
     paquetes: str = "",

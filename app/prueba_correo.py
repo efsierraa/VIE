@@ -94,6 +94,7 @@ def enviar_verificacion(
     token: str,
     idioma: str,
     email_soporte: str,
+    limite: int = 25,
     adaptadores=None,
 ) -> None:
     base = base_url_publica(db, request)
@@ -112,6 +113,7 @@ def enviar_verificacion(
         horas=horas,
         enlace=enlace,
         email_soporte=email_soporte,
+        limite=limite,
     )
     _enviar_sync(destinatario, asunto, texto, adaptadores=adaptadores)
 

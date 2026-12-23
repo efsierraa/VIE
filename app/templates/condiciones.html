@@ -9,7 +9,7 @@
   <h2>{{ t('condiciones.servicio_titulo') }}</h2>
   <p>{{ t('condiciones.servicio_texto')|html_catalogo }}</p>
 
-  {% if config.prueba_habilitada|default(false) %}
+  {% if config is defined and config.prueba_habilitada|default(false) %}
   <h2>{{ t('condiciones.prueba_titulo') }}</h2>
   <p>{{ t('condiciones.prueba_texto', dias=(config.prueba_dias|default(30, true))|e, limite=formatear_entero(config.prueba_limite_usuarios|default(25, true), idioma)|e)|html_catalogo }}</p>
 

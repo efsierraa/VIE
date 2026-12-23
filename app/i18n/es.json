@@ -291,13 +291,13 @@
   "suscripcion.error.verificacion_correo": "No se pudo enviar el correo de verificación. Intenta de nuevo más tarde o escribe a soporte.",
   "suscripcion.error.prueba_pendiente": "Ya hay una verificación en curso para este correo. Revisa tu correo o espera unos minutos.",
   "suscripcion.prueba.correo_verificacion_asunto": "Confirma tu correo para activar tu prueba gratuita de {dias} días",
-  "suscripcion.prueba.correo_verificacion_texto": "Hola:\n\nPara activar la prueba gratuita de {dias} días de {organizacion} ({conjunto}), confirma tu correo con este enlace:\n{enlace}\n\nEl enlace vence en {horas} horas. La prueba incluye hasta 25 cuentas por Conjunto y no permite exportaciones. Al día {dias}, si no hay un pago aprobado ni una activación manual, se borran la cuenta y los datos.\n\nSi no solicitaste esta cuenta, ignora este mensaje. Soporte: {email_soporte}.",
+  "suscripcion.prueba.correo_verificacion_texto": "Hola:\n\nPara activar la prueba gratuita de {dias} días de {organizacion} ({conjunto}), confirma tu correo con este enlace:\n{enlace}\n\nEl enlace vence en {horas} horas. La prueba incluye hasta {limite} cuentas por Conjunto y no permite exportaciones. Al día {dias}, si no hay un pago aprobado ni una activación manual, se borran la cuenta y los datos.\n\nSi no solicitaste esta cuenta, ignora este mensaje. Soporte: {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Verificación de la prueba gratuita — VIE",
   "suscripcion.verificacion.enviado_titulo": "Revisa tu correo",
   "suscripcion.verificacion.enviado_texto": "Te enviamos un enlace para confirmar tu correo y activar la prueba gratuita de 30 días. La prueba empieza cuando abres el enlace.",
   "suscripcion.verificacion.enviado_ayuda": "Si no lo ves, revisa la carpeta de spam. El enlace vence en {horas} horas; si vence, puedes iniciar el alta de nuevo.",
   "suscripcion.verificacion.confirmada_titulo": "Correo confirmado",
-  "suscripcion.verificacion.confirmada_texto": "La prueba gratuita de {organizacion} ({conjunto}) está activa por {dias} días. Incluye hasta 25 cuentas y no permite exportaciones durante la prueba.",
+  "suscripcion.verificacion.confirmada_texto": "La prueba gratuita de {organizacion} ({conjunto}) está activa por {dias} días. Incluye hasta {limite} cuentas y no permite exportaciones durante la prueba.",
   "suscripcion.verificacion.datos_login": "Entra con el código {codigo} y el usuario {usuario} que elegiste.",
   "suscripcion.verificacion.ir_login": "Ir a iniciar sesión",
   "suscripcion.verificacion.confirmada_ayuda": "Al día {dias}, si no hay un pago aprobado ni una activación manual, se borran la cuenta y los datos. Puedes pagar antes desde /suscripcion después de entrar.",
@@ -2657,7 +2657,6 @@
   "zona.lugar.America/Goose_Bay": "Goose Bay",
   "zona.lugar.America/Cambridge_Bay": "Cambridge Bay",
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
-
   "nav.asistente": "Costos del asistente",
   "asistente_conjunto.requiere_clave_propia": "Guarda una clave API propia del conjunto para ver su resumen y configurar su presupuesto.",
   "plataforma.uso_nota_claves_propias": "Este panel global mide solo el uso con la clave de plataforma. El consumo con clave propia de cada conjunto se ve en su panel Uso y costos del asistente (<code>/admin/asistente</code>) y no consume el presupuesto global.",
@@ -2980,6 +2979,7 @@
   "disputas.ver_abiertas": "Ver abiertas",
   "js.disputas.error_resolver": "Error confirmando la disputa",
   "js.disputas.error_red": "No se pudo conectar. Revisa la conexión e inténtalo de nuevo.",
-  "acerca.parrafo_disputas": "<strong>Disputas.</strong> En <code>/admin</code> la administración ve los casos abiertos y entra a <code>/admin/disputas</code>, donde filtra por estado, búsqueda, torre, apartamento y fecha de entrega. Cada caso muestra la evidencia guardada (método de entrega, documento de quien reclamó y foto del paquete) y el estado de las dos partes; la disputa solo se cierra cuando portería y residente confirman. Confirmar el lado de portería queda en el control de ediciones."
-
+  "acerca.parrafo_disputas": "<strong>Disputas.</strong> En <code>/admin</code> la administración ve los casos abiertos y entra a <code>/admin/disputas</code>, donde filtra por estado, búsqueda, torre, apartamento y fecha de entrega. Cada caso muestra la evidencia guardada (método de entrega, documento de quien reclamó y foto del paquete) y el estado de las dos partes; la disputa solo se cierra cuando portería y residente confirman. Confirmar el lado de portería queda en el control de ediciones.",
+  "suscripcion.verificacion.limite_titulo": "Demasiados intentos",
+  "suscripcion.verificacion.limite_texto": "Espera unos minutos antes de volver a intentar. Si el enlace es válido, todavía puedes usarlo más tarde."
 }

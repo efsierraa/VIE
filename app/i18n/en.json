@@ -291,13 +291,13 @@
   "suscripcion.error.verificacion_correo": "Could not send the verification email. Try again later or write to support.",
   "suscripcion.error.prueba_pendiente": "A verification is already in progress for this email. Check your inbox or wait a few minutes.",
   "suscripcion.prueba.correo_verificacion_asunto": "Confirm your email to activate your {dias}-day free trial",
-  "suscripcion.prueba.correo_verificacion_texto": "Hello:\n\nTo activate the {dias}-day free trial for {organizacion} ({conjunto}), confirm your email with this link:\n{enlace}\n\nThe link expires in {horas} hours. The trial includes up to 25 accounts per community and does not allow exports. On day {dias}, if there is no approved payment or manual activation, the account and data are deleted.\n\nIf you did not request this account, ignore this message. Support: {email_soporte}.",
+  "suscripcion.prueba.correo_verificacion_texto": "Hello:\n\nTo activate the {dias}-day free trial for {organizacion} ({conjunto}), confirm your email with this link:\n{enlace}\n\nThe link expires in {horas} hours. The trial includes up to {limite} accounts per community and does not allow exports. On day {dias}, if there is no approved payment or manual activation, the account and data are deleted.\n\nIf you did not request this account, ignore this message. Support: {email_soporte}.",
   "suscripcion.verificacion.titulo_pagina": "Free trial verification — VIE",
   "suscripcion.verificacion.enviado_titulo": "Check your email",
   "suscripcion.verificacion.enviado_texto": "We sent you a link to confirm your email and activate the 30-day free trial. The trial starts when you open the link.",
   "suscripcion.verificacion.enviado_ayuda": "If you don't see it, check your spam folder. The link expires in {horas} hours; if it expires, you can start the signup again.",
   "suscripcion.verificacion.confirmada_titulo": "Email confirmed",
-  "suscripcion.verificacion.confirmada_texto": "The free trial for {organizacion} ({conjunto}) is active for {dias} days. It includes up to 25 accounts and does not allow exports during the trial.",
+  "suscripcion.verificacion.confirmada_texto": "The free trial for {organizacion} ({conjunto}) is active for {dias} days. It includes up to {limite} accounts and does not allow exports during the trial.",
   "suscripcion.verificacion.datos_login": "Sign in with code {codigo} and username {usuario}.",
   "suscripcion.verificacion.ir_login": "Go to sign in",
   "suscripcion.verificacion.confirmada_ayuda": "On day {dias}, if there is no approved payment or manual activation, the account and data are deleted. You can pay earlier from /suscripcion after signing in.",
@@ -2657,7 +2657,6 @@
   "zona.lugar.America/Goose_Bay": "Goose Bay",
   "zona.lugar.America/Cambridge_Bay": "Cambridge Bay",
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
-
   "nav.asistente": "Assistant costs",
   "asistente_conjunto.requiere_clave_propia": "Save an API key owned by this building to see its summary and configure its budget.",
   "plataforma.uso_nota_claves_propias": "This global panel measures only usage with the platform key. Usage paid with each building's own key is shown in its Assistant usage and costs panel (<code>/admin/asistente</code>) and does not consume the global budget.",
@@ -2980,6 +2979,7 @@
   "disputas.ver_abiertas": "View open",
   "js.disputas.error_resolver": "Error confirming the dispute",
   "js.disputas.error_red": "Could not connect. Check your connection and try again.",
-  "acerca.parrafo_disputas": "<strong>Disputes.</strong> On <code>/admin</code> administration sees open cases and opens <code>/admin/disputas</code>, where it filters by status, search, tower, apartment, and delivery date. Each case shows the saved evidence (delivery method, claimant's document, package photo) and both parties' status; the dispute closes only when the gate and the resident both confirm. Confirming the gate side is recorded in edit control."
-
+  "acerca.parrafo_disputas": "<strong>Disputes.</strong> On <code>/admin</code> administration sees open cases and opens <code>/admin/disputas</code>, where it filters by status, search, tower, apartment, and delivery date. Each case shows the saved evidence (delivery method, claimant's document, package photo) and both parties' status; the dispute closes only when the gate and the resident both confirm. Confirming the gate side is recorded in edit control.",
+  "suscripcion.verificacion.limite_titulo": "Too many attempts",
+  "suscripcion.verificacion.limite_texto": "Wait a few minutes before trying again. If the link is valid, you can still use it later."
 }
