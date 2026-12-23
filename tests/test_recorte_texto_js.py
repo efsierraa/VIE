@@ -134,6 +134,14 @@ const tAyuda = (clave) => {
   return "";
 };
 const borradorAyuda = api.describir({}, tAyuda);
+const tAyudaConTexto = (clave) => {
+  if (clave === "js.soporte.handoff_pregunta") return "p";
+  if (clave === "soporte.handoff_ayuda") return "z".repeat(6000);
+  if (clave === "js.soporte.handoff_idioma") return "";
+  if (clave === "js.soporte.handoff_titulo") return "Titulo";
+  return "";
+};
+const borradorAyudaConTexto = api.describir({pregunta: "p"}, tAyudaConTexto);
 const textos = [
   payload.pregunta,
   payload.respuesta,
@@ -141,11 +149,13 @@ const textos = [
   payload.fotos[0].nombre,
   borradorLinea.descripcion,
   borradorAyuda.descripcion,
+  borradorAyudaConTexto.descripcion,
 ];
 console.log(JSON.stringify({
   payload,
   borradorLinea,
   borradorAyuda,
+  borradorAyudaConTexto,
   rotos: textos.map(textoRoto),
 }));
 """
@@ -167,6 +177,7 @@ console.log(JSON.stringify({
     assert payload["fotos"][0]["nombre"] == "a" * 119
     assert datos["borradorLinea"]["descripcion"] == "x" * 5999
     assert datos["borradorAyuda"]["descripcion"] == "z" * 5999
+    assert datos["borradorAyudaConTexto"]["descripcion"] == "p\n" + "z" * 5998
     assert not any(datos["rotos"])
     for texto in (
         payload["pregunta"],
@@ -175,6 +186,7 @@ console.log(JSON.stringify({
         payload["fotos"][0]["nombre"],
         datos["borradorLinea"]["descripcion"],
         datos["borradorAyuda"]["descripcion"],
+        datos["borradorAyudaConTexto"]["descripcion"],
     ):
         _assert_texto_seguro(texto)
 

@@ -218,10 +218,12 @@
       const ayuda = t("soporte.handoff_ayuda");
       const restante = MAX_DESCRIPCION - descripcion.length - 1;
       if (restante > 0) {
-        const completa = descripcion ? `${descripcion}\n${ayuda}` : ayuda;
-        descripcion = completa.length <= MAX_DESCRIPCION
-          ? completa
-          : root.recortarTexto(ayuda, MAX_DESCRIPCION);
+        if (descripcion) {
+          const parteAyuda = root.recortarTexto(ayuda, restante);
+          if (parteAyuda) descripcion = `${descripcion}\n${parteAyuda}`;
+        } else {
+          descripcion = root.recortarTexto(ayuda, MAX_DESCRIPCION);
+        }
       }
     }
     return {titulo, descripcion};
