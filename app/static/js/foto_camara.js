@@ -268,7 +268,9 @@
   function elegirArchivo() {
     if (!estado.abierto || !estado.opciones) return;
     const entrada = estado.opciones.inputArchivo || estado.opciones.inputCamara;
-    if (entrada && typeof entrada.click === "function") entrada.click();
+    if (!entrada || typeof entrada.click !== "function") return;
+    cerrarDialogo();
+    entrada.click();
   }
 
   function capturar() {
