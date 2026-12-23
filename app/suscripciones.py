@@ -1801,17 +1801,15 @@ def activar_manual(
     db.query(Suscripcion).filter(
         Suscripcion.id == suscripcion.id
     ).with_for_update().populate_existing().first()
-    ref_completa = (referencia or "").strip()
-    ref = ref_completa[:MAX_REFERENCIA_MANUAL] or None
+    ref = (referencia or "").strip()[:MAX_REFERENCIA_MANUAL] or None
     if ref is None and solicitud_id is None:
         raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
     if ref is None and solicitud_id is not None:
         ref = f"solicitud:{int(solicitud_id)}"
-        ref_completa = ref
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
-        referencia_pago = referencia_pago_manual(suscripcion.id, ref_completa)
-        existente = pago_manual_con_referencia(db, suscripcion, ref_completa)
+        referencia_pago = referencia_pago_manual(suscripcion.id, ref)
+        existente = pago_manual_con_referencia(db, suscripcion, ref)
         if existente is not None:
             if rechazar_referencia_duplicada:
                 raise SuscripcionInvalida("suscripcion.error.referencia_duplicada")

@@ -5,7 +5,13 @@
     "commit": "135d85a6",
     "navegador": "Chrome 159 headless por CDP",
     "protocolo": "CDP / websockets",
-    "servidor": "uvicorn local http://127.0.0.1:59389"
+    "servidor": "uvicorn local http://127.0.0.1:59389",
+    "idiomas_catalogo": [
+      "es",
+      "en",
+      "pt",
+      "fr"
+    ]
   },
   "entorno": {
     "url": "http://127.0.0.1:59389",
@@ -270,7 +276,7 @@
     },
     "enlace": {
       "texto": "Ver solicitud",
-      "ariaLabel": "Ver la solicitud pendiente de Conjunto Norte QA (qa330) en Pagos manuales",
+      "aria_label": "Ver la solicitud pendiente de Conjunto Norte QA (qa330) en Pagos manuales",
       "left": 814.03,
       "right": 892.19,
       "visible_en_wrap": true
