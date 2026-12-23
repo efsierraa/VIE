@@ -108,7 +108,7 @@ opera o mesmo leitor `EscaneoBarras`:
 `window.CamaraDispositivo`; se o módulo não estiver carregado (por exemplo, um HTML
 em cache), usam um fallback mínimo local que lê `vie_camara_id`, aplica
 `deviceId: {exact: id}` ou `facingMode: {ideal: "environment"}` e reconhece
-`OverconstrainedError`/`NotFoundError` por nome ou texto.
+`OverconstrainedError`/`NotFoundError` por nome e, só quando não há nome, por texto.
 
 `app/static/js/porteria.js` expõe as funções compartilhadas, que delegam em
 `CamaraDispositivo` quando disponível e usam esse fallback se faltar:

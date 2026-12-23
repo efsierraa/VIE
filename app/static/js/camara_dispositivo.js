@@ -39,11 +39,11 @@
 
   function esErrorCamaraNoDisponible(err) {
     const nombre = err && err.name ? String(err.name) : "";
+    if (nombre) {
+      return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+    }
     const texto = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError"
-      || nombre === "NotFoundError"
-      || texto.includes("OverconstrainedError")
-      || texto.includes("NotFoundError");
+    return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
   }
 
   window.CamaraDispositivo = {

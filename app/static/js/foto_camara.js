@@ -15,6 +15,9 @@
     return clave;
   }
 
+  // Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
+  // camino normal delega en window.CamaraDispositivo y estos valores deben
+  // mantenerse alineados con ese módulo.
   function leerCamaraGuardada() {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.leerCamaraGuardada === "function") {
@@ -45,11 +48,11 @@
       return modulo.esErrorCamaraNoDisponible(err);
     }
     const nombre = err && err.name ? String(err.name) : "";
+    if (nombre) {
+      return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+    }
     const mensaje = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError"
-      || nombre === "NotFoundError"
-      || mensaje.includes("OverconstrainedError")
-      || mensaje.includes("NotFoundError");
+    return mensaje.includes("OverconstrainedError") || mensaje.includes("NotFoundError");
   }
 
   // Coarse, none o sin matchMedia usan la cámara nativa del input; solo un
@@ -437,7 +440,6 @@
         mostrarError(mensajeErrorCamara(err));
         return;
       }
-      if (generacion !== estado.generacion || !estado.abierto) return;
       try {
         stream = await media.getUserMedia({
           video: restriccionesVideoCamara({}, true, id),

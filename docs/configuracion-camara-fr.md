@@ -50,7 +50,7 @@ Les trois visionneuses utilisent `iniciarEscanerAmbos()` de `porteria.js`, qui o
 
 ## Démarrage et repli de la caméra
 
-`app/static/js/camara_dispositivo.js`, chargé dans `base.html`, expose `window.CamaraDispositivo` avec la lecture et l’écriture de `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` et `esErrorCamaraNoDisponible(err)`. Il est utilisé par `porteria.js`, `identificacion.js` et `foto_camara.js`. Sur le chemin normal, les consommateurs délèguent à `window.CamaraDispositivo`; si le module n’est pas chargé (par exemple, un HTML en cache), ils utilisent un repli local minimal qui lit `vie_camara_id`, applique `deviceId: {exact: id}` ou `facingMode: {ideal: "environment"}` et reconnaît `OverconstrainedError`/`NotFoundError` par nom ou texte.
+`app/static/js/camara_dispositivo.js`, chargé dans `base.html`, expose `window.CamaraDispositivo` avec la lecture et l’écriture de `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` et `esErrorCamaraNoDisponible(err)`. Il est utilisé par `porteria.js`, `identificacion.js` et `foto_camara.js`. Sur le chemin normal, les consommateurs délèguent à `window.CamaraDispositivo`; si le module n’est pas chargé (par exemple, un HTML en cache), ils utilisent un repli local minimal qui lit `vie_camara_id`, applique `deviceId: {exact: id}` ou `facingMode: {ideal: "environment"}` et reconnaît `OverconstrainedError`/`NotFoundError` par nom et, seulement sans nom, par texte.
 
 `app/static/js/porteria.js` expose les fonctions partagées, qui délèguent à `CamaraDispositivo` lorsqu’il est disponible et utilisent ce repli s’il manque :
 

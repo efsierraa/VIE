@@ -441,6 +441,9 @@
     return promesaJsQR;
   }
 
+  // Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
+  // camino normal delega en window.CamaraDispositivo y estos valores deben
+  // mantenerse alineados con ese módulo.
   function camaraGuardada() {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.leerCamaraGuardada === "function") {
@@ -803,15 +806,18 @@
     if (inst.botonEscanear) actualizarInterfaz(inst);
   }
 
+  // Fallback mínimo del módulo compartido ausente; ver camaraGuardada.
   function esErrorCamaraNoDisponible(err) {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
       return modulo.esErrorCamaraNoDisponible(err);
     }
     const nombre = err && err.name ? String(err.name) : "";
+    if (nombre) {
+      return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+    }
     const texto = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
-      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+    return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
   }
 
   function zoomDigitalDocumento(caja) {
@@ -1598,6 +1604,9 @@
       aplicarControlesCamaraDocumento(video);
       if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
+        // Se conserva vie_camara_id a propósito (contrato de #328, igual que
+        // porteria.js y foto_camara.js) para que el guarda la cambie en
+        // Configuración de cámara y no se borre automáticamente.
         marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);

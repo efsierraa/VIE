@@ -58,8 +58,10 @@ function probarModulo() {
     overName: api.esErrorCamaraNoDisponible({ name: "OverconstrainedError" }),
     notFoundName: api.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
     overTexto: api.esErrorCamaraNoDisponible("Html5Qrcode: OverconstrainedError: no"),
-    notFoundTexto: api.esErrorCamaraNoDisponible(new Error("NotFoundError: no")),
+    notFoundTexto: api.esErrorCamaraNoDisponible({ message: "NotFoundError: no" }),
     notAllowed: api.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
+    notAllowedNotFound: api.esErrorCamaraNoDisponible({ name: "NotAllowedError", message: "NotFoundError: hidden" }),
+    notAllowedOver: api.esErrorCamaraNoDisponible({ name: "NotAllowedError", message: "OverconstrainedError: hidden" }),
     notReadable: api.esErrorCamaraNoDisponible({ name: "NotReadableError" }),
     security: api.esErrorCamaraNoDisponible({ name: "SecurityError" }),
   };
@@ -252,6 +254,15 @@ async function probarIdentificacion() {
       sinModulo: true,
       respuestas: [{ error: "NotFoundError" }],
     }),
+    sinPermisoMensajeNotFound: await escenario({
+      guardada: "cam-doc",
+      respuestas: [{ error: "NotAllowedError", message: "NotFoundError: hidden" }],
+    }),
+    sinModuloSinPermisoMensajeNotFound: await escenario({
+      guardada: "cam-doc",
+      sinModulo: true,
+      respuestas: [{ error: "NotAllowedError", message: "NotFoundError: hidden" }],
+    }),
   };
 }
 
@@ -283,8 +294,9 @@ function probarPorteria() {
     restriccionesConId: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
     restriccionesAutomatica: sinModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
     errorNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
-    errorTexto: sinModulo.contexto.esErrorCamaraNoDisponible(new Error("OverconstrainedError: no")),
+    errorTexto: sinModulo.contexto.esErrorCamaraNoDisponible({ message: "OverconstrainedError: no" }),
     errorPermiso: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
+    errorPermisoMensajeNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError", message: "NotFoundError: hidden" }),
     guardar: sinModulo.contexto.guardarCamaraSeleccionada("cam-x"),
     trasGuardar: almacenSinModulo.getItem("vie_camara_id"),
     borrar: sinModulo.contexto.guardarCamaraSeleccionada(""),
@@ -429,7 +441,7 @@ async function escenarioFoto(opciones) {
     }),
     sinPermiso: await escenarioFoto({
       guardada: "cam-b",
-      respuestas: [{ error: "NotAllowedError" }],
+      respuestas: [{ error: "NotAllowedError", message: "NotFoundError: hidden" }],
     }),
     sinLectura: await escenarioFoto({
       guardada: "cam-b",
@@ -451,6 +463,11 @@ async function escenarioFoto(opciones) {
       guardada: "cam-b",
       sinModulo: true,
       respuestas: [{ error: "NotFoundError" }],
+    }),
+    sinModuloSinPermiso: await escenarioFoto({
+      guardada: "cam-b",
+      sinModulo: true,
+      respuestas: [{ error: "NotAllowedError", message: "NotFoundError: hidden" }],
     }),
     retryTrasCierre: await escenarioFoto({
       guardada: "cam-b",
@@ -506,6 +523,8 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
         "overTexto": True,
         "notFoundTexto": True,
         "notAllowed": False,
+        "notAllowedNotFound": False,
+        "notAllowedOver": False,
         "notReadable": False,
         "security": False,
     }
@@ -634,6 +653,17 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert sin_modulo_respaldo["tomarDisabled"] is False
     assert sin_modulo_respaldo["guardada"] == "cam-b"
 
+    sin_modulo_permiso = foto["sinModuloSinPermiso"]
+    assert sin_modulo_permiso["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
+    assert sin_modulo_permiso["avisoVisible"] is False
+    assert sin_modulo_permiso["errorVisible"] is True
+    assert sin_modulo_permiso["errorTexto"] == "js.foto_camara.permiso_denegado"
+    assert sin_modulo_permiso["errorRole"] == "alert"
+    assert sin_modulo_permiso["tomarDisabled"] is True
+    assert sin_modulo_permiso["guardada"] == "cam-b"
+
     tras_cierre = foto["retryTrasCierre"]
     assert tras_cierre["llamadas"] == [
         {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
@@ -696,6 +726,14 @@ def test_identificacion_respaldo_js_vm_conserva_preferencia():
     assert sin_modulo_respaldo["reconocidaNotFound"] is True
     assert sin_modulo_respaldo["guardada"] == "cam-doc"
 
+    for nombre in ("sinPermisoMensajeNotFound", "sinModuloSinPermisoMensajeNotFound"):
+        sin_permiso = ident[nombre]
+        assert sin_permiso["llamadas"] == [con_guardada]
+        assert sin_permiso["respaldo"] is None
+        assert sin_permiso["error"] == "NotAllowedError"
+        assert sin_permiso["camaraLeida"] == "cam-doc"
+        assert sin_permiso["guardada"] == "cam-doc"
+
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
@@ -708,6 +746,7 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "errorNotFound": True,
         "errorTexto": True,
         "errorPermiso": False,
+        "errorPermisoMensajeNotFound": False,
         "guardar": True,
         "trasGuardar": "cam-x",
         "borrar": True,

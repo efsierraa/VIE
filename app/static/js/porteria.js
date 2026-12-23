@@ -94,6 +94,9 @@ const ETIQUETA_CAMARA_AUTOMATICA = window.tSeguro("config_camara.automatica");
 let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
+// Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
+// camino normal delega en window.CamaraDispositivo y estos valores deben
+// mantenerse alineados con ese módulo.
 function leerCamaraGuardada() {
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.leerCamaraGuardada === "function") {
@@ -704,6 +707,9 @@ function crearBucleLectorBarras(video, opciones = {}) {
   };
 }
 
+// Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js; el
+// camino normal delega en window.CamaraDispositivo. Cubre restricciones y
+// esErrorCamaraNoDisponible.
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
@@ -720,11 +726,11 @@ function esErrorCamaraNoDisponible(err) {
     return modulo.esErrorCamaraNoDisponible(err);
   }
   const nombre = err && err.name ? String(err.name) : "";
+  if (nombre) {
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+  }
   const texto = String(err && err.message ? err.message : err || "");
-  return nombre === "OverconstrainedError"
-    || nombre === "NotFoundError"
-    || texto.includes("OverconstrainedError")
-    || texto.includes("NotFoundError");
+  return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
 }
 
 async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {
