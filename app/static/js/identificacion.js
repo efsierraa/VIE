@@ -591,7 +591,6 @@
 
   async function procesarArchivoFoto(inst, archivo) {
     try {
-      if (inst.fotoArchivo) inst.fotoArchivo.value = "";
       if (!archivo || inst.destruido) return;
       marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
       const data = await comprimirFotoDocumento(archivo);
@@ -2009,14 +2008,14 @@
       }
     });
 
-    if (window.FotoCamara) {
+    if (window.FotoCamara && typeof window.FotoCamara.activar === "function") {
       inst.fotoCamara = window.FotoCamara.activar({
         boton: botonFoto,
         inputCamara: fotoArchivo,
         inputArchivo: fotoArchivo,
         alCapturar: (archivo) => procesarArchivoFoto(inst, archivo),
-        titulo: () => String(botonFoto.textContent || "").trim()
-          || window.tSeguro("js.foto_camara.titulo_documento"),
+        titulo: () => window.tSeguro("js.foto_camara.titulo_documento")
+          || String(botonFoto.textContent || "").trim(),
         ayuda: () => window.tSeguro("js.foto_camara.ayuda"),
         detenerEscaner: () => {
           if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -2031,6 +2030,7 @@
 
     inst.fotoArchivo.addEventListener("change", () => {
       const archivo = inst.fotoArchivo.files && inst.fotoArchivo.files[0];
+      inst.fotoArchivo.value = "";
       procesarArchivoFoto(inst, archivo);
     });
 

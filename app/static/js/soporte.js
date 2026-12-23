@@ -214,7 +214,7 @@
   if (entradaArchivos) entradaArchivos.addEventListener("change", alElegirArchivos);
   if (entradaFoto) entradaFoto.addEventListener("change", alElegirArchivos);
   if (botonFoto && entradaFoto) {
-    if (window.FotoCamara) {
+    if (window.FotoCamara && typeof window.FotoCamara.activar === "function") {
       window.FotoCamara.activar({
         boton: botonFoto,
         inputCamara: entradaFoto,

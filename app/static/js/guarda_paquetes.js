@@ -223,7 +223,7 @@ if (btnGaleriaPaquete && pkgFotoInput) {
   btnGaleriaPaquete.addEventListener("click", () => pkgFotoInput.click());
 }
 if (btnFotoPaquete && pkgFotoCamara && pkgFotoInput) {
-  if (window.FotoCamara) {
+  if (window.FotoCamara && typeof window.FotoCamara.activar === "function") {
     window.FotoCamara.activar({
       boton: btnFotoPaquete,
       inputCamara: pkgFotoCamara,
@@ -246,7 +246,12 @@ if (btnFotoPaquete && pkgFotoCamara && pkgFotoInput) {
     });
   } else {
     btnFotoPaquete.addEventListener("click", async () => {
-      pkgFotoCamara.click();
+      try {
+        pkgFotoCamara.click();
+      } catch (err) {
+        console.error("abrir selector de foto:", err);
+        return;
+      }
       try {
         detenerCamaraGuia();
         await detenerCamaraPkg();

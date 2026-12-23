@@ -30,7 +30,7 @@
       <input id="soporte-archivos" type="file" name="archivos" multiple accept="image/png,image/jpeg,image/webp,video/webm,video/mp4,video/quicktime">
     </label>
     <div class="row soporte-botones">
-      <input id="soporte-foto" class="solo-lector" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" tabindex="-1">
+      <input id="soporte-foto" class="solo-lector" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" tabindex="-1" aria-label="{{ t('soporte.tomar_foto') }}">
       <button type="button" id="soporte-tomar-foto" class="secundario">{{ t('soporte.tomar_foto') }}</button>
       <button type="button" id="soporte-grabar" class="secundario" hidden>{{ t('soporte.grabar_pantalla') }}</button>
       <button type="button" id="soporte-cancelar-grabacion" class="secundario" hidden>{{ t('soporte.cancelar_grabacion') }}</button>
