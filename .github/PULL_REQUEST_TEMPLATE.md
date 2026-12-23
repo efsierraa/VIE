@@ -22,6 +22,15 @@ existe, se crea antes de abrir la PR. -->
 
 <!-- Comandos o recorridos manuales y su resultado. Si no ejecutaste nada, dilo. -->
 
+## Optimización de tests
+
+<!--
+Toda PR termina con la pasada de `.agents/skills/optimizar-tests/SKILL.md`: mide con
+`python -m pytest -q --durations=20 --durations-min=0.5`, aplica una mejora segura y
+vuelve a medir. Escribe aquí el tiempo base, el tiempo final y el cambio aplicado. Si
+no hubo una mejora segura, deja la línea base y explica el motivo.
+-->
+
 ## Documentación
 
 <!--
@@ -37,6 +46,7 @@ afectada en esta PR. Si no aplica, escribe: "Documentación: no aplica" y el mot
 - [ ] El cuerpo enlaza el issue con `Closes #N`.
 - [ ] Si hay dependencia, la PR está apilada sobre su base y la sección **Stack** lo declara.
 - [ ] Los tests pasan en local (`python -m pytest -q`).
+- [ ] Ejecuté la pasada de optimización de tests y dejé el antes y el después en **Optimización de tests**.
 - [ ] OpenCodeReview no tiene hallazgos pendientes: los corregí o justifiqué en esta PR.
 - [ ] La sección de documentación está completa: archivos actualizados o “no aplica” con motivo.
 - [ ] Si es un cambio mayor, actualicé toda la documentación afectada en esta PR.

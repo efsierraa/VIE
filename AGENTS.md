@@ -281,6 +281,38 @@ revisión marque y se vuelve a ejecutar.
 - Si un hallazgo se rechaza, se explica en la PR con el motivo técnico; nunca se
   ignora en silencio.
 
+## Optimización de tests al final de cada PR
+
+Toda PR ejecuta una pasada de optimización de la suite de `pytest` al final, cuando el
+cambio funcional ya está implementado y verificado, y antes de pedir revisión humana. La
+pasada reduce el tiempo de la suite sin debilitar la cobertura ni volver inestables las
+pruebas. El procedimiento operativo está en
+[`.agents/skills/optimizar-tests/SKILL.md`](.agents/skills/optimizar-tests/SKILL.md).
+
+Ciclo obligatorio:
+
+1. **Medir.** Ejecutar `python -m pytest -q --durations=20 --durations-min=0.5` y
+   guardar el tiempo total y las entradas más lentas.
+2. **Clasificar.** Separar las entradas lentas en `setup` (fixtures), `call` (E/S real,
+   esperas o cómputo repetido) y `teardown`.
+3. **Cambiar una cosa por vez.** Subir el `scope` de un fixture inmutable, revisar
+   fixtures `autouse`, aislar la base de datos con una transacción y rollback, reemplazar
+   esperas o llamadas externas por mocks deterministas o separar con un marker las
+   pruebas lentas. No se eliminan aserciones, no se omite cobertura y no se silencian
+   fallos.
+4. **Repetir.** Medir con el mismo comando y correr la suite completa en SQLite y, cuando
+   haya PostgreSQL disponible, también contra PostgreSQL. `pytest-xdist` o cualquier
+   plugin de paralelización solo se usa si cada worker aísla su base de datos y su
+   estado, y si la suite no queda intermitente. `--lf`, `--testmon` y los markers
+   aceleran la corrida local, pero no reemplazan la suite completa en CI.
+5. **Reportar.** Dejar en el cuerpo de la PR, en la sección **Optimización de tests**, el
+   tiempo base, el tiempo final y el cambio aplicado. Si no hay una mejora segura, se
+   deja la línea base medida y se explica el motivo.
+
+Un cuello de botella en código de producción o una dependencia nueva (como
+`pytest-xdist`) se justifica en la PR y en el issue; no se cambia el comportamiento de
+la app durante esta pasada.
+
 ## Modo asamblea: perfiles funcionales
 
 Cuando la evidencia no alcance para tomar una decisión —un juicio de UX/UI con señales
