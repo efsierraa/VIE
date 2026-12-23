@@ -13,10 +13,11 @@
 {% set config = config|default({}) %}
 {% set resumen = resumen|default({}) %}
 {% set estados_validos = estados_validos|default(['exenta', 'pendiente', 'activa', 'cancelada_al_final', 'gracia', 'vencida', 'cancelada', 'desconocido'], true) %}
+{% set estados_conocidos = (estados_validos|list) + ['prueba', 'prueba_vencida'] %}
 {% set en_prueba = (resumen.prueba_activa|default(false)) or resumen.estado == 'prueba' %}
 {% set prueba_por_vencer = resumen.prueba_por_vencer|default(false) %}
 {% set prueba_vencida = (resumen.prueba_vencida|default(false)) or resumen.estado == 'prueba_vencida' %}
-{% set prueba_dias = resumen.prueba_dias|default(config.prueba_dias|default(30), true) %}
+{% set prueba_dias = resumen.prueba_dias if resumen.prueba_dias is defined and resumen.prueba_dias is not none else (config.prueba_dias if config.prueba_dias is defined and config.prueba_dias is not none else 30) %}
 {% set correo_soporte = (resumen.email_soporte if resumen.email_soporte is defined and resumen.email_soporte else (config.email_soporte if config.email_soporte is defined and config.email_soporte else EMAIL_SOPORTE_DEFECTO)) %}
 
 {% if resumen.exenta %}
@@ -29,7 +30,7 @@
 </section>
 {% else %}
 {% set s = resumen.suscripcion %}
-{% set estado_actual = resumen.estado if (resumen.estado in estados_validos or resumen.estado in ('prueba', 'prueba_vencida')) else 'desconocido' %}
+{% set estado_actual = resumen.estado if resumen.estado in estados_conocidos else 'desconocido' %}
 {% set estado_clase = estado_actual %}
 {% set estado_texto = t('suscripcion.estado.' ~ estado_actual) %}
 {% if en_prueba %}
@@ -128,7 +129,7 @@
   {% if prueba_vencida %}
   {% set suscripcion_actual = resumen.suscripcion if resumen.suscripcion is defined and resumen.suscripcion else none %}
   {% set prueba_actual = suscripcion_actual.prueba if suscripcion_actual and suscripcion_actual.prueba else none %}
-  {% set limite_cuentas = (prueba_actual.limite_usuarios if prueba_actual else none)|default(config.prueba_limite_usuarios|default(25), true) %}
+  {% set limite_cuentas = prueba_actual.limite_usuarios if prueba_actual and prueba_actual.limite_usuarios is not none else (config.prueba_limite_usuarios if config.prueba_limite_usuarios is defined and config.prueba_limite_usuarios is not none else 25) %}
   <p>{{ t('suscripcion.prueba_vencida_cuentas', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(limite_cuentas, idioma)) }}</p>
   {% else %}
   <p>{{ t('suscripcion.cuentas_texto', actuales=formatear_entero(resumen.usuarios|default(0), idioma), limite=formatear_entero(resumen.limite_efectivo|default(resumen.limite_usuarios|default(config.limite_usuarios|default(25)), true), idioma)) }}</p>
@@ -208,8 +209,8 @@
     {% for item in org.lista %}
     <li>
       <strong>{{ item.nombre }}</strong> <code>{{ item.codigo }}</code>
-      {% set estado_item_clase = item.estado if (item.estado in estados_validos or item.estado in ('prueba', 'prueba_vencida')) else 'pendiente' %}
-      {% set estado_item_texto = item.estado if (item.estado in estados_validos or item.estado in ('prueba', 'prueba_vencida')) else 'desconocido' %}
+      {% set estado_item_clase = item.estado if item.estado in estados_conocidos else 'pendiente' %}
+      {% set estado_item_texto = item.estado if item.estado in estados_conocidos else 'desconocido' %}
       <span class="chip chip-suscripcion-{{ estado_item_clase }}">{{ t('suscripcion.estado.' ~ estado_item_texto) }}</span>
       {% if not item.actual and item.token %}
       {% if config.pagos_habilitados and item.estado in ('pendiente', 'vencida', 'cancelada', 'gracia', 'prueba_vencida') %}

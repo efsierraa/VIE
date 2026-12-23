@@ -820,7 +820,11 @@ def _agregar_prueba_gratuita_config() -> None:
         else "ADD COLUMN "
     )
     nombres_permitidos = {nombre for nombre, _definicion in _COLUMNAS_PRUEBA_GRATUITA}
-    if any(nombre not in nombres_permitidos for nombre, _definicion in faltantes):
+    if any(
+        nombre not in nombres_permitidos
+        or re.fullmatch(r"[a-z_][a-z0-9_]*", nombre) is None
+        for nombre, _definicion in faltantes
+    ):
         raise RuntimeError("Columna de prueba gratuita no permitida")
     try:
         for nombre, definicion in faltantes:
@@ -833,7 +837,14 @@ def _agregar_prueba_gratuita_config() -> None:
             columna["name"]
             for columna in inspect(engine).get_columns("suscripcion_config")
         }
-        if any(nombre not in presentes for nombre, _ in faltantes):
+        duplicada = any(
+            _error_columna_existente(error, nombre) for nombre, _ in faltantes
+        )
+        if (
+            _error_de_conexion(error)
+            or not duplicada
+            or any(nombre not in presentes for nombre, _ in faltantes)
+        ):
             _vie_log.exception("prueba_gratuita_migracion_fallo original=%s", error)
             raise RuntimeError(
                 "No se pudieron agregar las columnas de la prueba gratuita"

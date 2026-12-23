@@ -1049,8 +1049,8 @@ class PruebaSuscripcion(Base):
     idioma = Column(
         String(5), default="es", server_default=text("'es'"), nullable=False
     )
-    recordatorio_5_enviado_en = Column(DateTime)
-    recordatorio_1_enviado_en = Column(DateTime)
+    recordatorio_aviso_enviado_en = Column(DateTime)
+    recordatorio_final_enviado_en = Column(DateTime)
     created_at = Column(
         DateTime, default=utcnow, server_default=func.now(), nullable=False
     )

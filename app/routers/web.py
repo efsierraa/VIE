@@ -3063,17 +3063,22 @@ def _prueba_aviso(db: Session, user: User | None) -> dict | None:
     if suscripcion is None:
         return None
     ahora = utcnow()
-    if suscripciones.estado_efectivo(suscripcion, ahora) != "prueba":
+    estado = suscripciones.estado_efectivo(suscripcion, ahora)
+    if estado not in ("prueba", "prueba_vencida"):
         return None
     prueba = getattr(suscripcion, "prueba", None)
-    if prueba is None or prueba.fin_en <= ahora:
+    if prueba is None:
+        return None
+    vencida = estado == "prueba_vencida"
+    if not vencida and prueba.fin_en <= ahora:
         return None
     cfg = suscripciones.config_lectura(db)
-    dias = suscripciones._dias_restantes(prueba.fin_en, ahora)
+    dias = 0 if vencida else suscripciones._dias_restantes(prueba.fin_en, ahora)
     return {
         "dias_restantes": dias,
         "fecha_fin": prueba.fin_en,
-        "por_vencer": dias <= int(cfg.prueba_dias_aviso),
+        "por_vencer": not vencida and dias <= int(cfg.prueba_dias_aviso),
+        "vencida": vencida,
     }
 
 

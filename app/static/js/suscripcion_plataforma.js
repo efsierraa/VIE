@@ -192,10 +192,15 @@
         if (pruebaDiasAviso === null) return;
         if (pruebaDiasAviso > pruebaDias) {
           const campoAviso = formSuscripciones.elements.prueba_dias_aviso;
-          if (campoAviso && typeof campoAviso.focus === "function") campoAviso.focus();
+          if (campoAviso) {
+            campoAviso.setAttribute("aria-invalid", "true");
+            if (typeof campoAviso.focus === "function") campoAviso.focus();
+          }
           avisarError(traducir("suscripcion.error.prueba_dias_aviso_invalido"));
           return;
         }
+        const campoAvisoValido = formSuscripciones.elements.prueba_dias_aviso;
+        if (campoAvisoValido) campoAvisoValido.removeAttribute("aria-invalid");
         const campoPruebaHabilitada = formSuscripciones.elements.prueba_habilitada;
         const pruebaHabilitada = campoPruebaHabilitada
           ? campoPruebaHabilitada.checked
@@ -220,7 +225,7 @@
           actualizarResumen(respuesta.config);
           avisar(traducir("js.suscripcion.config_guardada"));
         } else if (respuesta && respuesta.ok === true) {
-          console.warn("suscripciones_config_sin_resumen", respuesta);
+          console.warn("suscripciones_config_sin_resumen");
         }
       } catch (error) {
         console.error("suscripciones_config_error", error);

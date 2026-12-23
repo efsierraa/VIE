@@ -2558,23 +2558,25 @@ def test_recordatorios_prueba_por_hito(monkeypatch, config_guardada):
         monkeypatch.setattr(prueba_correo, "enviar_recordatorio", _fake)
         with SessionLocal() as db:
             resumen = pruebas_gratuitas.enviar_recordatorios_prueba(db, ahora=ahora)
-            assert resumen["recordatorio_5"] == 1
-            assert resumen["recordatorio_1"] == 0
+            assert resumen["recordatorio_aviso"] == 1
+            assert resumen["recordatorio_final"] == 0
             assert (
-                db.get(PruebaSuscripcion, datos["prueba_id"]).recordatorio_5_enviado_en
+                db.get(
+                    PruebaSuscripcion, datos["prueba_id"]
+                ).recordatorio_aviso_enviado_en
                 == ahora
             )
             repetido = pruebas_gratuitas.enviar_recordatorios_prueba(
                 db, ahora=ahora + timedelta(minutes=5)
             )
-            assert repetido["recordatorio_5"] == 0
+            assert repetido["recordatorio_aviso"] == 0
         assert enviados[-1]["final"] is False
         assert enviados[-1]["conjunto"] == datos["conjunto_name"]
         with SessionLocal() as db:
             final = pruebas_gratuitas.enviar_recordatorios_prueba(
                 db, ahora=ahora + timedelta(days=3, hours=2)
             )
-            assert final["recordatorio_1"] == 1
+            assert final["recordatorio_final"] == 1
         assert enviados[-1]["final"] is True
         assert enviados[-1]["dias"] == 1
     finally:

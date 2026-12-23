@@ -32,7 +32,10 @@ def base_url_publica(db, request=None) -> str:
     if base:
         return base
     if request is not None and os.environ.get("VIE_DEV") == "1":
-        partes = urlsplit(str(request.base_url))
+        try:
+            partes = urlsplit(str(request.base_url))
+        except ValueError:
+            return ""
         if (
             partes.scheme in ("http", "https")
             and partes.hostname in ("localhost", "127.0.0.1", "testserver")

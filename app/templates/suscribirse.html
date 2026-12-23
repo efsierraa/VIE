@@ -72,7 +72,7 @@
     <div class="alert error" role="alert" aria-live="assertive">
       <span>{{ error_actual }}</span>
       {% if error_prueba_ya_usada %}
-      <a href="/suscribirse?pago=1">{{ t('suscribirse.pago_ya_usada_enlace') }}</a>
+      <a href="{{ alta_pagada_url|default('/suscribirse?pago=1')|e }}">{{ t('suscribirse.pago_ya_usada_enlace') }}</a>
       {% endif %}
     </div>
     {% endif %}

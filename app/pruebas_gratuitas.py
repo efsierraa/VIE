@@ -136,9 +136,8 @@ def canonicalizar_email_elegibilidad(email: str | None) -> str:
 def _hmac_elegibilidad(campo: str, valor: str | None) -> str | None:
     """HMAC-SHA-256 con la clave dedicada ``VIE_PRUEBA_HMAC_KEY`` si existe.
 
-    Si no existe la variable dedicada se usa la misma fórmula con la clave
-    HMAC de PII (``pii.clave_hmac_actual()``, derivada de ``VIE_PII_KEY`` o
-    ``VIE_SECRET``): solo cambia la clave, no el mensaje normalizado. Cambiar
+    Si no existe la variable dedicada se deriva una clave con separación de
+    dominio desde la base HMAC de PII (``VIE_PII_KEY`` o ``VIE_SECRET``). Cambiar
     la clave cambia todos los hashes: la detección de reuso no puede
     re-hashear los correos viejos porque no se guardan en claro.
     """
@@ -151,7 +150,7 @@ def _hmac_elegibilidad(campo: str, valor: str | None) -> str | None:
     clave = (
         hashlib.sha256(f"vie-prueba-hmac-v1:{dedicada}".encode("utf-8")).digest()
         if dedicada
-        else pii.clave_hmac_actual()
+        else pii.clave_hmac_con_contexto("vie-prueba-hmac-v1")
     )
     mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
     return hmac.new(clave, mensaje, hashlib.sha256).hexdigest()
@@ -277,7 +276,9 @@ def preparar_solicitud_prueba(
         .first()
     )
     if existente is not None:
-        return existente, _token_de_solicitud(existente, momento)
+        token = _token_de_solicitud(existente, momento)
+        existente.expira_en = momento + timedelta(hours=horas_verificacion_prueba())
+        return existente, token
     codigo = validado["conjuntos"][0][1]
     if (
         db.query(SolicitudPrueba.id)
@@ -343,7 +344,7 @@ def enviar_recordatorios_prueba(
     from app import prueba_correo, suscripciones
 
     momento = ahora or utcnow()
-    resumen = {"recordatorio_5": 0, "recordatorio_1": 0, "errores": 0}
+    resumen = {"recordatorio_aviso": 0, "recordatorio_final": 0, "errores": 0}
     cfg = suscripciones.config_lectura(db)
     aviso_dias = max(1, int(cfg.prueba_dias_aviso))
     pruebas = (
@@ -359,6 +360,7 @@ def enviar_recordatorios_prueba(
         .all()
     )
     for prueba in pruebas:
+        prueba_id = prueba.id
         suscripcion = db.get(Suscripcion, prueba.suscripcion_id)
         if suscripcion is None:
             continue
@@ -371,24 +373,40 @@ def enviar_recordatorios_prueba(
             0,
             restante.days + (1 if restante.seconds or restante.microseconds else 0),
         )
-        final = dias <= 1 and prueba.recordatorio_1_enviado_en is None
+        final = dias <= 1 and prueba.recordatorio_final_enviado_en is None
         aviso = (
             not final
             and dias <= aviso_dias
-            and prueba.recordatorio_5_enviado_en is None
+            and prueba.recordatorio_aviso_enviado_en is None
         )
         if not final and not aviso:
             continue
         conjunto = suscripcion.conjunto
         nombre = conjunto.name if conjunto is not None else ""
+        fecha = prueba.fin_en.date().isoformat()
+        idioma = prueba.idioma or "es"
+        campo = (
+            "recordatorio_final_enviado_en"
+            if final
+            else "recordatorio_aviso_enviado_en"
+        )
+        # Persistir la marca antes de enviar evita reenviar el mismo correo
+        # si falla el commit posterior; si el envío falla se revierte la marca.
+        setattr(prueba, campo, momento)
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            resumen["errores"] += 1
+            continue
         try:
             prueba_correo.enviar_recordatorio(
                 db,
                 destinatario=correo,
                 conjunto=nombre,
                 dias=dias,
-                fecha=prueba.fin_en.date().isoformat(),
-                idioma=prueba.idioma or "es",
+                fecha=fecha,
+                idioma=idioma,
                 email_soporte=cfg.email_soporte,
                 final=final,
                 adaptadores=adaptadores,
@@ -396,22 +414,27 @@ def enviar_recordatorios_prueba(
         except Exception as exc:
             log.warning(
                 "prueba_recordatorio_error prueba_id=%s tipo=%s",
-                prueba.id,
+                prueba_id,
                 type(exc).__name__,
             )
+            try:
+                fila = db.get(PruebaSuscripcion, prueba_id)
+                if fila is not None:
+                    setattr(fila, campo, None)
+                    db.commit()
+            except Exception as reset_exc:
+                log.warning(
+                    "prueba_recordatorio_reset_error prueba_id=%s tipo=%s",
+                    prueba_id,
+                    type(reset_exc).__name__,
+                )
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
             resumen["errores"] += 1
             continue
-        if final:
-            prueba.recordatorio_1_enviado_en = momento
-            resumen["recordatorio_1"] += 1
-        else:
-            prueba.recordatorio_5_enviado_en = momento
-            resumen["recordatorio_5"] += 1
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
-            resumen["errores"] += 1
+        resumen["recordatorio_final" if final else "recordatorio_aviso"] += 1
     return resumen
 
 
