@@ -2344,6 +2344,14 @@ def _id_consulta(valor: str | None) -> int | None:
     return numero if numero > 0 else None
 
 
+def _filtro_pago_manual():
+    return PagoSuscripcion.proveedor == "manual"
+
+
+def _filtro_solicitud_historial():
+    return SolicitudPagoManual.estado.in_(("atendida", "descartada"))
+
+
 def _opciones_pago_manual() -> tuple:
     return (
         joinedload(PagoSuscripcion.suscripcion)
@@ -2408,7 +2416,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     historial_pagos = (
         db.query(PagoSuscripcion)
         .options(*_opciones_pago_manual())
-        .filter(PagoSuscripcion.proveedor == "manual")
+        .filter(_filtro_pago_manual())
         .order_by(PagoSuscripcion.pagado_en.desc(), PagoSuscripcion.id.desc())
         .limit(21)
         .all()
@@ -2417,14 +2425,14 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     historial_pagos = historial_pagos[:20]
     historial_pagos_total = int(
         db.query(func.count(PagoSuscripcion.id))
-        .filter(PagoSuscripcion.proveedor == "manual")
+        .filter(_filtro_pago_manual())
         .scalar()
         or 0
     )
     historial_solicitudes = (
         db.query(SolicitudPagoManual)
         .options(*_opciones_solicitud_manual())
-        .filter(SolicitudPagoManual.estado.in_(("atendida", "descartada")))
+        .filter(_filtro_solicitud_historial())
         .order_by(
             func.coalesce(
                 SolicitudPagoManual.atendida_en, SolicitudPagoManual.creada_en
@@ -2438,7 +2446,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     historial_solicitudes = historial_solicitudes[:20]
     historial_solicitudes_total = int(
         db.query(func.count(SolicitudPagoManual.id))
-        .filter(SolicitudPagoManual.estado.in_(("atendida", "descartada")))
+        .filter(_filtro_solicitud_historial())
         .scalar()
         or 0
     )
