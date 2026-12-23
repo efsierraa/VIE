@@ -3679,7 +3679,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   .disputa-caso-saliendo,
   .disputa-parte,
   .disputas-mas-filtros summary::before,
-  .historial-cambios summary::after {
+  .historial-cambios summary::after,
+  .pagos-manuales-historial > summary::before {
     transition: none !important;
     animation: none !important;
   }
@@ -4272,7 +4273,15 @@ button.foto-paquete-ampliar:hover { background: none; }
   cursor: pointer;
   color: var(--verde-oscuro);
   font-weight: 600;
+  list-style: none;
 }
+.pagos-manuales-historial > summary::-webkit-details-marker { display: none; }
+.pagos-manuales-historial > summary::before {
+  content: "▸";
+  color: var(--gris-texto);
+  transition: transform 0.15s ease;
+}
+.pagos-manuales-historial[open] > summary::before { transform: rotate(90deg); }
 /* Suscripciones de conjuntos: a 1100 px la tabla cabe sin recortar la última
    columna. El relleno horizontal se reduce a 0.3rem solo en esta tabla compacta
    y el enlace mantiene su aria-label completo sin partirse. */

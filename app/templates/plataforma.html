@@ -697,7 +697,7 @@
     {% endif %}
   </details>
 
-  <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual }}" aria-modal="true" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
+  <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual|default(500) }}" aria-modal="true" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
     <div class="dialogo-uso-cabecera">
       <h2 id="dialogo-activar-pago-manual-titulo">{{ t('plataforma.pagos_manuales_activar_titulo') }}</h2>
       <button type="button" class="cerrar-tarjeta" id="dialogo-activar-pago-manual-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -713,7 +713,7 @@
           <input name="monto" id="dialogo-activar-pago-manual-monto" type="number" min="1" max="100000000" step="1" inputmode="numeric" required aria-describedby="dialogo-activar-pago-manual-monto-aviso">
         </label>
       </div>
-      <p id="dialogo-activar-pago-manual-referencia-ayuda" class="hint">{{ t('plataforma.pagos_manuales_referencia_ayuda', maximo=max_referencia_manual) }}</p>
+      <p id="dialogo-activar-pago-manual-referencia-ayuda" class="hint">{{ t('plataforma.pagos_manuales_referencia_ayuda', maximo=(max_referencia_manual|default(500))) }}</p>
       <p id="dialogo-activar-pago-manual-monto-aviso" class="alert alerta" role="status" aria-live="polite" hidden></p>
       <p id="dialogo-activar-pago-manual-error" class="alert error" role="alert" hidden></p>
       <div class="row">

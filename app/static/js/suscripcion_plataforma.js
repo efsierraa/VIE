@@ -313,14 +313,15 @@
       console.warn("suscripcion_accion_id_invalido", boton.dataset.solicitudId);
       return null;
     }
-    const precio = Number(boton.dataset.precio);
+    const precioCrudo = boton.dataset.precio;
+    const precio = precioCrudo === undefined || precioCrudo === "" ? null : Number(precioCrudo);
     return {
       id: solicitudId,
       organizacion: boton.dataset.organizacion || "—",
       conjunto: boton.dataset.conjunto || "—",
       codigo: boton.dataset.codigo || "",
       admin: boton.dataset.admin || "—",
-      precio: Number.isFinite(precio) ? precio : 0,
+      precio: precio === null || !Number.isFinite(precio) ? null : precio,
       precioTexto: boton.dataset.precioTexto || "—",
       nota: boton.dataset.nota || ""
     };
@@ -388,7 +389,11 @@
   const actualizarAvisoMonto = () => {
     if (!avisoMonto || !montoActivar || !datosActivar) return;
     const valor = enteroValido(montoActivar);
-    if (valor === null || valor === datosActivar.precio) {
+    if (
+      datosActivar.precio === null ||
+      valor === null ||
+      valor === datosActivar.precio
+    ) {
       ocultarAvisoMonto();
       return;
     }
@@ -427,7 +432,7 @@
       referenciaActivar.removeAttribute("aria-invalid");
     }
     if (montoActivar) {
-      montoActivar.value = datos.precio > 0 ? String(datos.precio) : "";
+      montoActivar.value = datos.precio !== null && datos.precio > 0 ? String(datos.precio) : "";
       montoActivar.removeAttribute("aria-invalid");
     }
     ocultarErrorDialogo(errorActivar);
@@ -498,14 +503,25 @@
       if (!recargandoActivar && disparadorActivar && typeof disparadorActivar.focus === "function") {
         disparadorActivar.focus();
       }
+      const seguiaEnviando = enviandoActivar;
       disparadorActivar = null;
       datosActivar = null;
-      enviandoActivar = false;
-      bloquearActivar(false);
+      if (!seguiaEnviando) {
+        enviandoActivar = false;
+        bloquearActivar(false);
+      }
     });
   }
-  if (cancelarActivar) cancelarActivar.addEventListener("click", () => cerrarDialogo(dialogoActivar));
-  if (cerrarActivar) cerrarActivar.addEventListener("click", () => cerrarDialogo(dialogoActivar));
+  if (cancelarActivar) {
+    cancelarActivar.addEventListener("click", () => {
+      if (!enviandoActivar) cerrarDialogo(dialogoActivar);
+    });
+  }
+  if (cerrarActivar) {
+    cerrarActivar.addEventListener("click", () => {
+      if (!enviandoActivar) cerrarDialogo(dialogoActivar);
+    });
+  }
   if (referenciaActivar) {
     referenciaActivar.addEventListener("input", () => referenciaActivar.removeAttribute("aria-invalid"));
   }
@@ -608,14 +624,25 @@
       if (!recargandoDescartar && disparadorDescartar && typeof disparadorDescartar.focus === "function") {
         disparadorDescartar.focus();
       }
+      const seguiaEnviando = enviandoDescartar;
       disparadorDescartar = null;
       datosDescartar = null;
-      enviandoDescartar = false;
-      bloquearDescartar(false);
+      if (!seguiaEnviando) {
+        enviandoDescartar = false;
+        bloquearDescartar(false);
+      }
     });
   }
-  if (cancelarDescartar) cancelarDescartar.addEventListener("click", () => cerrarDialogo(dialogoDescartar));
-  if (cerrarDescartar) cerrarDescartar.addEventListener("click", () => cerrarDialogo(dialogoDescartar));
+  if (cancelarDescartar) {
+    cancelarDescartar.addEventListener("click", () => {
+      if (!enviandoDescartar) cerrarDialogo(dialogoDescartar);
+    });
+  }
+  if (cerrarDescartar) {
+    cerrarDescartar.addEventListener("click", () => {
+      if (!enviandoDescartar) cerrarDialogo(dialogoDescartar);
+    });
+  }
 
   if (confirmarDescartar) {
     confirmarDescartar.addEventListener("click", async () => {

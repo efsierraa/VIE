@@ -78,7 +78,10 @@ async function pedir(url, metodo, cuerpo, alError = null) {
     const detalleCrudo = datos.detail;
     const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
     if (detalleCrudo && !detalle) {
-      console.warn("plataforma_respuesta_error", datos);
+      console.warn("plataforma_respuesta_error", {
+        status: respuesta.status,
+        codigo: codigoError
+      });
     }
     return notificarError({
       status: respuesta.status,

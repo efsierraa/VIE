@@ -2344,6 +2344,24 @@ def _id_consulta(valor: str | None) -> int | None:
     return numero if numero > 0 else None
 
 
+def _opciones_pago_manual() -> tuple:
+    return (
+        joinedload(PagoSuscripcion.suscripcion)
+        .joinedload(Suscripcion.conjunto)
+        .joinedload(Conjunto.organization),
+        joinedload(PagoSuscripcion.suscripcion).joinedload(Suscripcion.admin),
+    )
+
+
+def _opciones_solicitud_manual() -> tuple:
+    return (
+        joinedload(SolicitudPagoManual.suscripcion)
+        .joinedload(Suscripcion.conjunto)
+        .joinedload(Conjunto.organization),
+        joinedload(SolicitudPagoManual.suscripcion).joinedload(Suscripcion.admin),
+    )
+
+
 def _contexto_suscripciones_plataforma(db: Session) -> dict:
     """Configuración, suscripciones y solicitudes manuales para /plataforma."""
     config = suscripciones.config_lectura(db)
@@ -2373,12 +2391,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     solicitudes = (
         db.query(SolicitudPagoManual)
-        .options(
-            joinedload(SolicitudPagoManual.suscripcion)
-            .joinedload(Suscripcion.conjunto)
-            .joinedload(Conjunto.organization),
-            joinedload(SolicitudPagoManual.suscripcion).joinedload(Suscripcion.admin),
-        )
+        .options(*_opciones_solicitud_manual())
         .filter(SolicitudPagoManual.estado == "pendiente")
         .order_by(SolicitudPagoManual.id.desc())
         .limit(101)
@@ -2394,12 +2407,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_pagos = (
         db.query(PagoSuscripcion)
-        .options(
-            joinedload(PagoSuscripcion.suscripcion)
-            .joinedload(Suscripcion.conjunto)
-            .joinedload(Conjunto.organization),
-            joinedload(PagoSuscripcion.suscripcion).joinedload(Suscripcion.admin),
-        )
+        .options(*_opciones_pago_manual())
         .filter(PagoSuscripcion.proveedor == "manual")
         .order_by(PagoSuscripcion.pagado_en.desc(), PagoSuscripcion.id.desc())
         .limit(21)
@@ -2415,15 +2423,13 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_solicitudes = (
         db.query(SolicitudPagoManual)
-        .options(
-            joinedload(SolicitudPagoManual.suscripcion)
-            .joinedload(Suscripcion.conjunto)
-            .joinedload(Conjunto.organization),
-            joinedload(SolicitudPagoManual.suscripcion).joinedload(Suscripcion.admin),
-        )
+        .options(*_opciones_solicitud_manual())
         .filter(SolicitudPagoManual.estado.in_(("atendida", "descartada")))
         .order_by(
-            SolicitudPagoManual.atendida_en.desc(), SolicitudPagoManual.id.desc()
+            func.coalesce(
+                SolicitudPagoManual.atendida_en, SolicitudPagoManual.creada_en
+            ).desc(),
+            SolicitudPagoManual.id.desc(),
         )
         .limit(21)
         .all()
