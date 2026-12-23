@@ -15,16 +15,16 @@
     return clave;
   }
 
-  // Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
-  // camino normal delega en window.CamaraDispositivo y estos valores deben
-  // mantenerse alineados con ese módulo.
+  const CLAVE_CAMARA = "vie_camara_id";
+
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
   function leerCamaraGuardada() {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.leerCamaraGuardada === "function") {
       return modulo.leerCamaraGuardada();
     }
     try {
-      return localStorage.getItem("vie_camara_id") || "";
+      return localStorage.getItem(CLAVE_CAMARA) || "";
     } catch (err) {
       return "";
     }

@@ -94,9 +94,7 @@ const ETIQUETA_CAMARA_AUTOMATICA = window.tSeguro("config_camara.automatica");
 let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
-// Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
-// camino normal delega en window.CamaraDispositivo y estos valores deben
-// mantenerse alineados con ese módulo.
+// Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
 function leerCamaraGuardada() {
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.leerCamaraGuardada === "function") {
@@ -707,15 +705,15 @@ function crearBucleLectorBarras(video, opciones = {}) {
   };
 }
 
-// Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js; el
-// camino normal delega en window.CamaraDispositivo. Cubre restricciones y
-// esErrorCamaraNoDisponible.
+// Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
     return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
   }
-  const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
+  const id = usarAutomatica
+    ? ""
+    : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
   if (id) return { ...opciones, deviceId: { exact: String(id) } };
   return { ...opciones, facingMode: { ideal: "environment" } };
 }

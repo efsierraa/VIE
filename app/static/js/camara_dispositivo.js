@@ -2,6 +2,11 @@
 // restricciones de getUserMedia la clave vie_camara_id. La comparten los
 // visores de portería, la cámara de documentos y el diálogo de foto de
 // escritorio. Solo se guarda el deviceId; nunca sale del navegador.
+// Los consumidores (porteria.js, identificacion.js y foto_camara.js) delegan
+// en este módulo; si el script no cargó (HTML/asset cacheado), conservan un
+// fallback local mínimo con la clave, las restricciones y la detección por
+// nombre/texto de OverconstrainedError/NotFoundError. Ese fallback debe
+// mantenerse alineado con este archivo.
 (function () {
   "use strict";
 
@@ -32,7 +37,9 @@
   }
 
   function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
-    const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
+    const id = usarAutomatica
+      ? ""
+      : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
     return { ...opciones, facingMode: { ideal: "environment" } };
   }

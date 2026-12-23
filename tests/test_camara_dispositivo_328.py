@@ -54,6 +54,7 @@ function probarModulo() {
   };
   datos.setItem("vie_camara_id", "cam-a");
   salida.restriccionDesdeAlmacen = api.restriccionesVideoCamara({}, false, null);
+  salida.restriccionUndefined = api.restriccionesVideoCamara({}, false, undefined);
   salida.errores = {
     overName: api.esErrorCamaraNoDisponible({ name: "OverconstrainedError" }),
     notFoundName: api.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
@@ -291,6 +292,7 @@ function probarPorteria() {
   const faltante = {
     leer: sinModulo.contexto.leerCamaraGuardada(),
     restriccionesDesdeAlmacen: sinModulo.contexto.restriccionesVideoCamara({}, false, null),
+    restriccionesUndefined: sinModulo.contexto.restriccionesVideoCamara({}, false, undefined),
     restriccionesConId: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
     restriccionesAutomatica: sinModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
     errorNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
@@ -517,6 +519,7 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
     assert datos["restriccionAutomatica"] == {"width": {"ideal": 1920}, "facingMode": {"ideal": "environment"}}
     assert datos["restriccionSinId"] == {"facingMode": {"ideal": "environment"}}
     assert datos["restriccionDesdeAlmacen"] == {"deviceId": {"exact": "cam-a"}}
+    assert datos["restriccionUndefined"] == {"deviceId": {"exact": "cam-a"}}
     assert datos["errores"] == {
         "overName": True,
         "notFoundName": True,
@@ -741,6 +744,7 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
     assert porteria["faltante"] == {
         "leer": "cam-p",
         "restriccionesDesdeAlmacen": {"deviceId": {"exact": "cam-p"}},
+        "restriccionesUndefined": {"deviceId": {"exact": "cam-p"}},
         "restriccionesConId": {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-p"}},
         "restriccionesAutomatica": {"facingMode": {"ideal": "environment"}},
         "errorNotFound": True,

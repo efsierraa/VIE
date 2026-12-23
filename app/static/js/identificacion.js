@@ -10,6 +10,7 @@
     window.tSeguro = function (clave) { return clave; };
   }
   const DOCUMENTO_GENERICO = window.tSeguro("doc.documento_generico");
+  const CLAVE_CAMARA = "vie_camara_id";
   function esClavePeligrosa(clave) {
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
@@ -441,16 +442,14 @@
     return promesaJsQR;
   }
 
-  // Fallback mínimo para HTML/asset cacheado sin camara_dispositivo.js: el
-  // camino normal delega en window.CamaraDispositivo y estos valores deben
-  // mantenerse alineados con ese módulo.
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
   function camaraGuardada() {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.leerCamaraGuardada === "function") {
       return modulo.leerCamaraGuardada();
     }
     try {
-      return localStorage.getItem("vie_camara_id") || "";
+      return localStorage.getItem(CLAVE_CAMARA) || "";
     } catch (err) {
       return "";
     }
@@ -806,7 +805,7 @@
     if (inst.botonEscanear) actualizarInterfaz(inst);
   }
 
-  // Fallback mínimo del módulo compartido ausente; ver camaraGuardada.
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
   function esErrorCamaraNoDisponible(err) {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
