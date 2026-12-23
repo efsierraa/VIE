@@ -62,21 +62,23 @@ async function pedir(url, metodo, cuerpo, alError = null) {
       data: {codigo: ""}
     }, alError);
   }
+  const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   if (respuesta.status === 401) {
     // Sesión vencida: no hay forma de continuar sin volver a entrar.
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 401, codigo: codigoError});
     alert(window.t("js.plataforma.sesion_expirada"));
     location.reload();
     return null;
   }
-  const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
   const detalleCrudo = datos.detail;
   const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
   if (respuesta.status === 403) {
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 403, codigo: codigoError});
     return notificarErrorPedir({
       status: 403,
-      detail: detalle || window.t("js.plataforma.sin_permisos"),
+      detail: (codigoError ? detalle : "") || window.t("js.plataforma.sin_permisos"),
       data: {...datos, codigo: codigoError}
     }, alError);
   }

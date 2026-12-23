@@ -4282,11 +4282,16 @@ button.foto-paquete-ampliar:hover { background: none; }
   transition: transform 0.15s ease;
 }
 .pagos-manuales-historial[open] > summary::before { transform: rotate(90deg); }
+@media (forced-colors: active) {
+  .pagos-manuales-historial > summary::before { color: CanvasText; }
+}
 /* Suscripciones de conjuntos: a 1100 px la tabla cabe sin recortar la última
-   columna. El relleno horizontal se reduce a 0.3rem solo en esta tabla compacta
-   y el enlace mantiene su aria-label completo sin partirse. */
-.tabla-suscripciones th,
-.tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
+   columna. El relleno horizontal se reduce a 0.3rem solo en escritorio y en
+   esta tabla compacta; el enlace mantiene su aria-label completo sin partirse. */
+@media (min-width: 701px) {
+  .tabla-suscripciones th,
+  .tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
+}
 .tabla-suscripciones td:last-child a.small {
   margin-right: 0;
   white-space: nowrap;

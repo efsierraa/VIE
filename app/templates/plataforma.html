@@ -545,8 +545,8 @@
 
 {# La visibilidad del panel es cosmética: las mutaciones exigen ROLE_SUPERADMIN en require_api. #}
 {% if user and user.role == "superadmin" %}
-{% set total_pendientes = solicitudes_manuales_total if solicitudes_manuales_total is defined else solicitudes_manuales|length %}
-<section class="card" id="pagos-manuales" aria-labelledby="pagos-manuales-titulo">
+{% set total_pendientes = solicitudes_manuales_total %}
+<section class="card" id="pagos-manuales" aria-labelledby="pagos-manuales-titulo" tabindex="-1">
   <div class="card-head">
     <h2 id="pagos-manuales-titulo">{{ t('plataforma.pagos_manuales_titulo') }}</h2>
     <span class="chip {{ 'pendiente' if total_pendientes else 'estado-activo' }}">{{ t('plataforma.pagos_manuales_pendientes_singular' if total_pendientes == 1 else 'plataforma.pagos_manuales_pendientes_plural', n=total_pendientes) }}</span>
@@ -680,7 +680,8 @@
             <td data-etiqueta="{{ t('plataforma.suscripciones_col_conjunto') }}">{{ conjunto_solicitud.name if conjunto_solicitud else '—' }} <code>{{ conjunto_solicitud.code if conjunto_solicitud else '' }}</code></td>
             <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ admin_solicitud.username if admin_solicitud else '—' }}</td>
             <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_fecha_solicitud') }}">{{ solicitud.creada_en|dt if solicitud.creada_en else '—' }}</td>
-            <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip {{ 'estado-activo' if solicitud.estado == 'atendida' else 'estado-inactivo' }}">{{ t('plataforma.pagos_manuales_estado_atendida' if solicitud.estado == 'atendida' else 'plataforma.pagos_manuales_estado_descartada') }}</span></td>
+            {% set estado_solicitud = solicitud.estado if solicitud.estado in ('atendida', 'descartada') else 'desconocido' %}
+            <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip {{ 'estado-activo' if estado_solicitud == 'atendida' else ('estado-inactivo' if estado_solicitud == 'descartada' else 'pendiente') }}">{{ t('plataforma.pagos_manuales_estado_atendida') if estado_solicitud == 'atendida' else (t('plataforma.pagos_manuales_estado_descartada') if estado_solicitud == 'descartada' else t('plataforma.pagos_manuales_estado_desconocido')) }}</span></td>
             <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_atendida_en') }}">{{ solicitud.atendida_en|dt if solicitud.atendida_en else '—' }}</td>
             <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_atendida_por') }}">{{ solicitud.atendida_por or '—' }}</td>
             <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_nota') }}">{% if solicitud.nota %}<span class="pagos-manuales-nota">{{ solicitud.nota }}</span>{% else %}—{% endif %}</td>

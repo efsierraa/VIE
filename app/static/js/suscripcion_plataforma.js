@@ -2,6 +2,9 @@
 // Reutiliza `pedir` de plataforma.js para el manejo común de errores y sesión.
 
 (() => {
+  const CODIGO_SOLICITUD_ATENDIDA = "suscripcion.error.solicitud_atendida";
+  const CODIGO_SOLICITUD_NO_ENCONTRADA = "suscripcion.error.solicitud_no_encontrada";
+
   const traducir = (clave, parametros) => {
     if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
     if (typeof window.t === "function") return window.t(clave, parametros);
@@ -408,11 +411,16 @@
   const actualizarAvisoMonto = () => {
     if (!avisoMonto || !montoActivar || !datosActivar) return;
     const valor = enteroValido(montoActivar);
-    if (
-      datosActivar.precio === null ||
-      valor === null ||
-      valor === datosActivar.precio
-    ) {
+    if (valor === null) {
+      ocultarAvisoMonto();
+      return;
+    }
+    if (datosActivar.precio === null) {
+      avisoMonto.textContent = traducir("plataforma.pagos_manuales_precio_desconocido");
+      avisoMonto.hidden = false;
+      return;
+    }
+    if (valor === datosActivar.precio) {
       ocultarAvisoMonto();
       return;
     }
@@ -459,7 +467,7 @@
       montoActivar.removeAttribute("aria-invalid");
     }
     ocultarErrorDialogo(errorActivar);
-    ocultarAvisoMonto();
+    actualizarAvisoMonto();
     if (typeof dialogoActivar.showModal === "function") {
       dialogoActivar.showModal();
     } else {
@@ -519,8 +527,8 @@
     const codigo =
       error && error.data && typeof error.data.codigo === "string" ? error.data.codigo : "";
     return (
-      (status === 400 && codigo === "suscripcion.error.solicitud_atendida") ||
-      (status === 404 && codigo === "suscripcion.error.solicitud_no_encontrada")
+      (status === 400 && codigo === CODIGO_SOLICITUD_ATENDIDA) ||
+      (status === 404 && codigo === CODIGO_SOLICITUD_NO_ENCONTRADA)
     );
   };
 

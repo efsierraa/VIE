@@ -262,14 +262,6 @@ def _validar_referencia_manual(referencia: str | None) -> str | None:
     return recortada or None
 
 
-def _validar_referencia_no_duplicada(
-    db: Session, suscripcion: Suscripcion, referencia: str | None
-) -> None:
-    """La API rechaza una referencia ya usada; `activar_manual` sigue idempotente."""
-    if suscripciones.pago_manual_con_referencia(db, suscripcion, referencia) is not None:
-        raise _http_error(400, "suscripcion.error.referencia_duplicada")
-
-
 @api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/activar")
 def activar_solicitud_manual(
     solicitud_id: int,
@@ -282,7 +274,6 @@ def activar_solicitud_manual(
     suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
     referencia = _validar_referencia_manual(datos.referencia)
-    _validar_referencia_no_duplicada(db, suscripcion, referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
@@ -291,6 +282,7 @@ def activar_solicitud_manual(
             referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
+            rechazar_referencia_duplicada=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc
@@ -336,7 +328,6 @@ def activar_suscripcion_manual(
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
     referencia = _validar_referencia_manual(datos.referencia)
-    _validar_referencia_no_duplicada(db, suscripcion, referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
@@ -345,6 +336,7 @@ def activar_suscripcion_manual(
             referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
+            rechazar_referencia_duplicada=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc

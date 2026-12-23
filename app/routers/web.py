@@ -2345,7 +2345,7 @@ def _id_consulta(valor: str | None) -> int | None:
 
 
 def _filtro_pago_manual():
-    return PagoSuscripcion.proveedor == "manual"
+    return PagoSuscripcion.proveedor == suscripciones.PROVEEDOR_MANUAL
 
 
 def _filtro_solicitud_historial():
@@ -2407,11 +2407,15 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     solicitudes_truncadas = len(solicitudes) > 100
     solicitudes = solicitudes[:100]
-    solicitudes_total = int(
-        db.query(func.count(SolicitudPagoManual.id))
-        .filter(SolicitudPagoManual.estado == "pendiente")
-        .scalar()
-        or 0
+    solicitudes_total = (
+        int(
+            db.query(func.count(SolicitudPagoManual.id))
+            .filter(SolicitudPagoManual.estado == "pendiente")
+            .scalar()
+            or 0
+        )
+        if solicitudes_truncadas
+        else len(solicitudes)
     )
     historial_pagos = (
         db.query(PagoSuscripcion)
@@ -2423,11 +2427,15 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_pagos_truncado = len(historial_pagos) > 20
     historial_pagos = historial_pagos[:20]
-    historial_pagos_total = int(
-        db.query(func.count(PagoSuscripcion.id))
-        .filter(_filtro_pago_manual())
-        .scalar()
-        or 0
+    historial_pagos_total = (
+        int(
+            db.query(func.count(PagoSuscripcion.id))
+            .filter(_filtro_pago_manual())
+            .scalar()
+            or 0
+        )
+        if historial_pagos_truncado
+        else len(historial_pagos)
     )
     historial_solicitudes = (
         db.query(SolicitudPagoManual)
@@ -2443,11 +2451,15 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
     )
     historial_solicitudes_truncado = len(historial_solicitudes) > 20
     historial_solicitudes = historial_solicitudes[:20]
-    historial_solicitudes_total = int(
-        db.query(func.count(SolicitudPagoManual.id))
-        .filter(_filtro_solicitud_historial())
-        .scalar()
-        or 0
+    historial_solicitudes_total = (
+        int(
+            db.query(func.count(SolicitudPagoManual.id))
+            .filter(_filtro_solicitud_historial())
+            .scalar()
+            or 0
+        )
+        if historial_solicitudes_truncado
+        else len(historial_solicitudes)
     )
     pendientes_por_suscripcion: dict[int, SolicitudPagoManual] = {}
     for solicitud in solicitudes:

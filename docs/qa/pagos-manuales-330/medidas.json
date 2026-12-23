@@ -1,4 +1,12 @@
 {
+  "metadata": {
+    "fecha": "2026-12-23",
+    "rama": "efsierraa/impl-pagos-manuales-330",
+    "commit": "135d85a6",
+    "navegador": "Chrome 159 headless por CDP",
+    "protocolo": "CDP / websockets",
+    "servidor": "uvicorn local http://127.0.0.1:59389"
+  },
   "entorno": {
     "url": "http://127.0.0.1:59389",
     "base": "ignored/qa-pagos-manuales-330/qa.db (SQLite aislada)",

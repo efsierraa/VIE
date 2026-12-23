@@ -1795,6 +1795,7 @@ def activar_manual(
     referencia: str | None = None,
     monto,
     solicitud_id: int | None = None,
+    rechazar_referencia_duplicada: bool = False,
 ) -> PagoSuscripcion:
     """Registra un pago manual y extiende un mes; idempotente por referencia."""
     db.query(Suscripcion).filter(
@@ -1812,6 +1813,8 @@ def activar_manual(
         referencia_pago = referencia_pago_manual(suscripcion.id, ref_completa)
         existente = pago_manual_con_referencia(db, suscripcion, ref_completa)
         if existente is not None:
+            if rechazar_referencia_duplicada:
+                raise SuscripcionInvalida("suscripcion.error.referencia_duplicada")
             return existente
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
