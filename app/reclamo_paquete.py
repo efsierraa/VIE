@@ -71,7 +71,10 @@ def resolver_paquete_por_token(db: Session, token: str) -> Package | None:
 
 def _bytes_data_uri(data_uri: str) -> bytes:
     try:
-        _, b64 = data_uri.split(",", 1)
+        cabecera, b64 = data_uri.split(",", 1)
+        if not cabecera.startswith("data:image/png;base64"):
+            log.warning("reclamo_imagen_data_uri_formato_inesperado")
+            return b""
         return base64.b64decode(b64, validate=True)
     except (ValueError, binascii.Error) as exc:
         log.warning("reclamo_imagen_data_uri_invalida tipo=%s", type(exc).__name__)

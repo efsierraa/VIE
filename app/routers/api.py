@@ -3014,12 +3014,16 @@ def registrar_paquete(
     db.refresh(pkg)
     # Después de responder: un fallo de red no tumba ni retrasa al guarda.
     background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
-    aviso = recordatorios.estado_avisos(
-        db.get(Conjunto, guard.conjunto_id),
-        email=residente.email,
-        celular=residente.celular,
-        db=db,
-    )
+    try:
+        aviso = recordatorios.estado_avisos(
+            db.get(Conjunto, guard.conjunto_id),
+            email=residente.email,
+            celular=residente.celular,
+            db=db,
+        )
+    except Exception:
+        log.exception("estado_avisos_falló paquete=%s", pkg.id)
+        aviso = {}
     return {"ok": True, "package": package_dict(pkg), "aviso": aviso}
 
 
@@ -3531,12 +3535,16 @@ def registrar_paquete_tercero(
     if destino:
         lineas.append(destino)
     qr, formato = imagen_codigo_pase(guard, token, pkg.short_code, lineas)
-    aviso = recordatorios.estado_avisos(
-        db.get(Conjunto, conjunto_id),
-        email=email,
-        celular=celular,
-        db=db,
-    )
+    try:
+        aviso = recordatorios.estado_avisos(
+            db.get(Conjunto, conjunto_id),
+            email=email,
+            celular=celular,
+            db=db,
+        )
+    except Exception:
+        log.exception("estado_avisos_falló paquete=%s", pkg.id)
+        aviso = {}
     return {
         "ok": True,
         "token": token,

@@ -167,19 +167,7 @@ class AdaptadorEmail:
             "<p>" + html.escape(texto).replace("\n", "<br>") + "</p>"
         )
         mensaje.add_alternative(cuerpo_html, subtype="html")
-        partes = mensaje.get_payload()
-        parte_html = (
-            next(
-                (
-                    parte
-                    for parte in partes
-                    if getattr(parte, "get_content_type", lambda: "")() == "text/html"
-                ),
-                None,
-            )
-            if isinstance(partes, list)
-            else None
-        )
+        parte_html = mensaje.get_body(preferencelist=("html",))
         if parte_html is None:
             raise RuntimeError("aviso_sin_parte_html")
         lista = list(imagenes or [])
@@ -188,7 +176,9 @@ class AdaptadorEmail:
             mime = imagen.get("mime") or "image/png"
             subtipo = mime.split("/", 1)[-1] if "/" in mime else "png"
             cid = str(imagen.get("cid") or "")
-            if cid and not cid.startswith("<"):
+            if not cid:
+                continue
+            if not cid.startswith("<"):
                 cid = f"<{cid}>"
             parte_html.add_related(
                 datos,
@@ -393,27 +383,30 @@ class AdaptadorWhatsApp:
         self._peticion_twilio(url)
 
 
-def adaptadores_actuales(db: Session | None = None) -> dict[str, Adaptador]:
+def adaptadores_actuales(
+    db: Session | None = None, *, crear: bool = True
+) -> dict[str, Adaptador]:
     """Construye los canales desde la configuración global guardada.
 
     Si el llamador ya tiene una sesión abierta (por ejemplo, un handler que
     va a responder el estado de aviso tras registrar un paquete), se reutiliza
     en lugar de abrir una conexión nueva solo para leer la configuración.
+    `crear=False` evita persistir la fila singleton desde una lectura de estado.
     """
     def _construir(sesion: Session) -> dict[str, Adaptador]:
-        reg = integraciones.obtener(sesion, crear=True)
+        reg = integraciones.obtener(sesion, crear=crear)
         smtp = integraciones.smtp_guardado(reg) or {}
         twilio = integraciones.twilio_guardado(reg) or {}
         return {
             CANAL_EMAIL: AdaptadorEmail(
                 **smtp,
-                habilitado_global=bool(reg.email_maestro_habilitado),
+                habilitado_global=bool(reg.email_maestro_habilitado) if reg is not None else True,
             ),
             CANAL_WHATSAPP: AdaptadorWhatsApp(
                 **twilio,
-                habilitado_global=bool(reg.whatsapp_maestro_habilitado),
-                plantilla_invitacion_sid=reg.plantilla_invitacion_sid or "",
-                plantilla_paquete_sid=reg.plantilla_paquete_sid or "",
+                habilitado_global=bool(reg.whatsapp_maestro_habilitado) if reg is not None else False,
+                plantilla_invitacion_sid=(reg.plantilla_invitacion_sid or "") if reg is not None else "",
+                plantilla_paquete_sid=(reg.plantilla_paquete_sid or "") if reg is not None else "",
             ),
         }
 
@@ -981,7 +974,11 @@ def estado_avisos(
     credenciales (o sin plantilla de paquete en producción) →
     `sin_configurar`; resto → `programado`. No expone el correo ni el número.
     """
-    canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
+    canales = (
+        adaptadores
+        if adaptadores is not None
+        else adaptadores_actuales(db, crear=False)
+    )
     perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
     try:
         email_valido = normalizar_email(email)

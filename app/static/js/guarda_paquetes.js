@@ -149,6 +149,11 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
     const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
     if (linea) lineas.push(linea);
   }
+  for (const canal of Object.keys(datos)) {
+    if (canal !== "email" && canal !== "whatsapp") {
+      console.warn("aviso de paquete con canal desconocido:", canal);
+    }
+  }
   return lineas;
 }
 
@@ -617,12 +622,14 @@ pkgInput.addEventListener("input", () => {
         pkgResultados.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_buscar_residente")) + '</p>';
         return;
       }
-      // `tiene_email` solo viene para guarda/admin; si falta, se trata como false.
+      // `/api/residentes` solo envía `tiene_email` a guarda/admin; si falta,
+      // el botón deja el dato vacío para no afirmar «sin correo».
       if (turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
       pkgResultados.innerHTML = j.residentes.length
         ? j.residentes.map(r => {
           const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
-          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '" data-tiene-email="' + (r.tiene_email ? "1" : "0") + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
+          const tieneEmail = r.tiene_email === true ? "1" : r.tiene_email === false ? "0" : "";
+          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '" data-tiene-email="' + tieneEmail + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
         }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
@@ -632,10 +639,12 @@ pkgResultados.addEventListener("click", e => {
   const btn = e.target.closest("[data-id]");
   if (!btn) return;
   turnoBusquedaResidentes += 1;
+  clearTimeout(debounceId);
   pkgResidentId.value = btn.dataset.id;
   pkgInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
   pkgResultados.innerHTML = "";
-  actualizarCorreoResidente(btn.dataset.tieneEmail === "1");
+  const datoEmail = btn.dataset.tieneEmail;
+  actualizarCorreoResidente(datoEmail === "1" ? true : datoEmail === "0" ? false : null);
 });
 
 document.getElementById("pkg-form").addEventListener("submit", async e => {

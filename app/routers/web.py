@@ -2790,13 +2790,13 @@ def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(g
             "reclamo_paquete.html",
             _contexto_reclamo_publico(token),
             status_code=404,
-            headers=_CABECERAS_RECLAMO_PUBLICO,
+            headers=dict(_CABECERAS_RECLAMO_PUBLICO),
         )
     return templates.TemplateResponse(
         request,
         "reclamo_paquete.html",
         _contexto_reclamo_publico(token, paquete, conjunto),
-        headers=_CABECERAS_RECLAMO_PUBLICO,
+        headers=dict(_CABECERAS_RECLAMO_PUBLICO),
     )
 
 
@@ -2824,7 +2824,7 @@ def _imagen_publica_reclamo(
     paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
     conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
     if paquete is None or conjunto is None:
-        return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
+        return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
     imagenes = reclamo_paquete.imagenes_paquete(
         paquete, conjunto, solo_primera=(indice == 0)
     )
@@ -2832,11 +2832,11 @@ def _imagen_publica_reclamo(
         log.warning(
             "reclamo_imagen_no_disponible uuid=%s indice=%s", paquete.uuid, indice
         )
-        return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
+        return Response(status_code=404, headers=dict(_CABECERAS_RECLAMO_PUBLICO))
     return Response(
         content=imagenes[indice]["bytes"],
         media_type="image/png",
-        headers=_CABECERAS_RECLAMO_PUBLICO,
+        headers=dict(_CABECERAS_RECLAMO_PUBLICO),
     )
 
 
