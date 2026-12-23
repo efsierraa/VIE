@@ -95,7 +95,7 @@
       "tag": "INPUT"
     },
     "aviso_monto_visible": true,
-    "sigue_abierto_tras_click_fondo": true,
+    "sigue_abierto_tras_clic_fondo": true,
     "validacion_referencia_larga": {
       "visible": true,
       "texto": "La referencia no puede superar 500 caracteres.",

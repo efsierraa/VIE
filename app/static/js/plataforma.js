@@ -53,6 +53,7 @@ async function pedir(url, metodo, cuerpo, alError = null) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
+    console.warn("plataforma_respuesta_error", {status: 0, codigo: ""});
     return notificarErrorPedir({
       status: 0,
       detail: window.t("js.plataforma.sin_conectar"),

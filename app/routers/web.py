@@ -2434,9 +2434,8 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         .options(*_opciones_solicitud_manual())
         .filter(_filtro_solicitud_historial())
         .order_by(
-            func.coalesce(
-                SolicitudPagoManual.atendida_en, SolicitudPagoManual.creada_en
-            ).desc(),
+            SolicitudPagoManual.atendida_en.desc().nullslast(),
+            SolicitudPagoManual.creada_en.desc(),
             SolicitudPagoManual.id.desc(),
         )
         .limit(21)

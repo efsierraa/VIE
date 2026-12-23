@@ -436,7 +436,7 @@
   "plataforma.suscripciones_solicitud_pendiente": "Manual payment pending",
   "plataforma.suscripciones_sin_registros": "There are no subscriptions created from sales yet.",
   "plataforma.suscripciones_lista_truncada": "Showing the 100 most recent subscriptions.",
-  "plataforma.suscripciones_solicitudes_truncadas": "Showing the 100 most recent pending requests.",
+  "plataforma.suscripciones_solicitudes_truncadas": "Showing the 100 most recent of {total} pending requests.",
   "plataforma.suscripciones_chip_prueba_on": "Trial enabled",
   "plataforma.suscripciones_chip_prueba_off": "Trial disabled",
   "plataforma.suscripciones_prueba_titulo": "Free trial",

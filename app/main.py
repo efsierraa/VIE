@@ -1930,9 +1930,9 @@ def _agregar_indices_pagos_manuales() -> None:
             "ON pagos_suscripcion (proveedor, pagado_en)",
         ),
         (
-            "ix_solicitudes_pago_manual_estado_atendida_en",
-            "CREATE INDEX IF NOT EXISTS ix_solicitudes_pago_manual_estado_atendida_en "
-            "ON solicitudes_pago_manual (estado, atendida_en)",
+            "ix_solicitudes_pago_manual_estado_atendida_creada",
+            "CREATE INDEX IF NOT EXISTS ix_solicitudes_pago_manual_estado_atendida_creada "
+            "ON solicitudes_pago_manual (estado, atendida_en, creada_en)",
         ),
     )
     for nombre, sentencia in sentencias:

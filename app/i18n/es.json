@@ -436,7 +436,7 @@
   "plataforma.suscripciones_solicitud_pendiente": "Pago manual pendiente",
   "plataforma.suscripciones_sin_registros": "Todavía no hay suscripciones creadas desde la venta.",
   "plataforma.suscripciones_lista_truncada": "Se muestran las 100 suscripciones más recientes.",
-  "plataforma.suscripciones_solicitudes_truncadas": "Se muestran las 100 solicitudes pendientes más recientes.",
+  "plataforma.suscripciones_solicitudes_truncadas": "Se muestran las 100 más recientes de {total} solicitudes pendientes.",
   "plataforma.suscripciones_chip_prueba_on": "Prueba habilitada",
   "plataforma.suscripciones_chip_prueba_off": "Prueba deshabilitada",
   "plataforma.suscripciones_prueba_titulo": "Prueba gratuita",

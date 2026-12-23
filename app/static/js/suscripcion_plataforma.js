@@ -14,7 +14,7 @@
     return null;
   };
 
-  const pintarAviso = (id, texto, clase) => {
+  const pintarAvisoLocal = (id, texto, clase) => {
     const nodo = document.getElementById(id);
     if (!nodo) return null;
     nodo.classList.remove("ok", "error");
@@ -23,6 +23,10 @@
     nodo.hidden = false;
     return nodo;
   };
+  const pintarAviso = (id, texto, clase) =>
+    typeof window.pintarAviso === "function"
+      ? window.pintarAviso(id, texto, clase)
+      : pintarAvisoLocal(id, texto, clase);
 
   const pedirSeguro = async (url, metodo, datos, alError = null) => {
     const funcionPedir = obtenerPedir();
@@ -490,6 +494,8 @@
     if (cancelarDescartar) cancelarDescartar.focus();
   };
 
+  // Contrato con app/routers/suscripciones_api.py: _http_error y _error_suscripcion
+  // envían X-Vie-Error con la clave i18n; pedir la adjunta en error.data.codigo.
   const esSolicitudYaAtendida = error => {
     const status = error && Number.isInteger(error.status) ? error.status : 0;
     const codigo =
@@ -565,8 +571,8 @@
           montoActivar.setAttribute("aria-invalid", "true");
           montoActivar.focus();
         }
-        const minimo = montoActivar && montoActivar.min ? montoActivar.min : "1";
-        const maximo = montoActivar && montoActivar.max ? montoActivar.max : "100000000";
+        const minimo = montoActivar ? montoActivar.min : "";
+        const maximo = montoActivar ? montoActivar.max : "";
         mostrarErrorDialogo(
           errorActivar,
           traducir("plataforma.pagos_manuales_monto_invalido", {minimo, maximo})
@@ -704,9 +710,14 @@
     if (!boton || boton.disabled) return;
     const accion = boton.dataset.suscripcionAccion;
     if (accion !== "solicitud-activar" && accion !== "solicitud-descartar") return;
-    evento.preventDefault();
     const datos = leerDatosSolicitud(boton);
     if (!datos) return;
+    const dialogo = accion === "solicitud-activar" ? dialogoActivar : dialogoDescartar;
+    if (!dialogo) {
+      pintarAviso("pagos-manuales-aviso", traducir("js.comun.error"), "error");
+      return;
+    }
+    evento.preventDefault();
     if (accion === "solicitud-activar") abrirActivar(boton, datos);
     else abrirDescartar(boton, datos);
   });

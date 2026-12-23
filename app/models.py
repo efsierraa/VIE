@@ -1212,7 +1212,12 @@ class SolicitudPagoManual(Base):
 
     __tablename__ = "solicitudes_pago_manual"
     __table_args__ = (
-        Index("ix_solicitudes_pago_manual_estado_atendida_en", "estado", "atendida_en"),
+        Index(
+            "ix_solicitudes_pago_manual_estado_atendida_creada",
+            "estado",
+            "atendida_en",
+            "creada_en",
+        ),
     )
 
     id = Column(Integer, primary_key=True)

@@ -436,7 +436,7 @@
   "plataforma.suscripciones_solicitud_pendiente": "Paiement manuel en attente",
   "plataforma.suscripciones_sin_registros": "Aucun abonnement créé par la vente pour le moment.",
   "plataforma.suscripciones_lista_truncada": "Affichage des 100 abonnements les plus récents.",
-  "plataforma.suscripciones_solicitudes_truncadas": "Affichage des 100 demandes en attente les plus récentes.",
+  "plataforma.suscripciones_solicitudes_truncadas": "Affichage des 100 plus récentes sur {total} demandes en attente.",
   "plataforma.suscripciones_chip_prueba_on": "Essai activé",
   "plataforma.suscripciones_chip_prueba_off": "Essai désactivé",
   "plataforma.suscripciones_prueba_titulo": "Essai gratuit",

@@ -602,7 +602,7 @@
   <p class="hint">{{ t('plataforma.pagos_manuales_sin_pendientes') }}</p>
   {% endif %}
   {% if solicitudes_truncadas %}
-  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas') }}</p>
+  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas', total=solicitudes_manuales_total) }}</p>
   {% endif %}
 
   <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial">

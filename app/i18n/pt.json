@@ -436,7 +436,7 @@
   "plataforma.suscripciones_solicitud_pendiente": "Pagamento manual pendente",
   "plataforma.suscripciones_sin_registros": "Ainda não há assinaturas criadas pela venda.",
   "plataforma.suscripciones_lista_truncada": "Mostrando as 100 assinaturas mais recentes.",
-  "plataforma.suscripciones_solicitudes_truncadas": "Mostrando as 100 solicitações pendentes mais recentes.",
+  "plataforma.suscripciones_solicitudes_truncadas": "Mostrando as 100 mais recentes de {total} solicitações pendentes.",
   "plataforma.suscripciones_chip_prueba_on": "Teste habilitado",
   "plataforma.suscripciones_chip_prueba_off": "Teste desabilitado",
   "plataforma.suscripciones_prueba_titulo": "Teste gratuito",
