@@ -420,9 +420,9 @@ morador novo—, o vigilante marca **"O destinatário NÃO está cadastrado"**:
    vêm na etiqueta— e tira a **foto**. Não se pede cédula ao cadastrar: quem trouxe o
    pacote é a transportadora.
 2. O pacote **nasce com QR de retirada e código curto**. Se indicou e-mail, o VIE envia
-   por SMTP o aviso com o código de retirada no formato efetivo do conjunto (QR ou código
-   de barras), código curto, rastreio, descrição, destino e instruções; se o pacote for
-   retirado, exige-se documento de identidade. Com WhatsApp ativo e celular, também é
+   por SMTP o aviso com o QR assinado e, se o condomínio usa `barras`, também o Code128
+   do código curto; inclui código curto, rastreio, descrição, destino e instruções; se o
+   pacote for retirado, exige-se documento de identidade. Com WhatsApp ativo e celular, também é
    enviado por WhatsApp. Em qualquer caso pode reenviá-lo com **Ver QR** na lista de
    pendentes; a imagem leva o código impresso.
 3. Na retirada, a pessoa apresenta **seu QR e seu documento de identidade**. O vigilante
@@ -545,9 +545,9 @@ janela de três dias entre avisos reais. Um **morador com conta** recebe e-mail 
 tiver `email` e, quando o WhatsApp estiver ativo e a conta tiver celular, também WhatsApp;
 o aviso inclui **sempre o QR assinado** e, se o condomínio usa `barras`, também o Code128
 do código curto. Um **terceiro sem conta** recebe aviso se o vigilante indicou o e-mail
-opcional ou se tiver celular; a mensagem leva o código de retirada no formato efetivo,
-código curto, rastreio, descrição, destino e instruções, e seu QR é uma alternativa que
-não isenta. Se os dois canais estiverem ligados e houver contatos, enviam-se WhatsApp e
+opcional ou se tiver celular; a mensagem leva sempre o QR assinado e, se o condomínio usa
+`barras`, também o Code128 do código curto, junto com código curto, rastreio, descrição,
+destino e instruções; seu QR é uma alternativa que não isenta. Se os dois canais estiverem ligados e houver contatos, enviam-se WhatsApp e
 e-mail; o WhatsApp é o canal principal e uma falha não bloqueia o outro. Não se avisa por
 entrega, confirmação ou disputa. A mensagem nunca inclui a foto. O QR assinado do morador
 só vai para os contatos de sua conta: o vigilante não pode redirecioná-lo.
@@ -562,8 +562,9 @@ efetiva segue esta prioridade: a URL salva no painel, `RAILWAY_PUBLIC_DOMAIN` do
 Railway, convertido em `https://`, se estiver definido e for válido, e a origem HTTPS da
 requisição atual. Se não houver nenhuma URL pública HTTPS, não se enviam links automáticos
 e o link manual fica disponível; em HTTP local esse link manual usa a origem do navegador.
-Os avisos de pacote usam essa mesma URL para o link assinado `/reclamo/<token>` e a imagem
-`/reclamo/<token>/codigo.png`: o token é o mesmo do QR, só vale enquanto o pacote estiver
+Os avisos de pacote usam essa mesma URL para o link assinado `/reclamo/<token>`, a imagem
+do QR `/reclamo/<token>/codigo.png` e, se o condomínio usa `barras`, a do Code128
+`/reclamo/<token>/barras.png`: o token é o mesmo do QR, só vale enquanto o pacote estiver
 `en_porteria`, não mostra nome, documento, e-mail, celular nem foto, não é armazenado em
 cache nem indexado, e possuir o link equivale a possuir o QR.
 

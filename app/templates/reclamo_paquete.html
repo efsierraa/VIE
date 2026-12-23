@@ -12,8 +12,14 @@
   {% else %}
   <h1>{{ t('reclamo.titulo') }}</h1>
   <div class="qr-box">
-    <img src="{{ imagen_url }}" alt="{{ t('reclamo.codigo_alt', codigo=short_code) }}"{% if es_tercero and formato == 'barras' %} class="formato-barras"{% endif %}>
+    <img src="{{ imagen_url }}" alt="{{ t('reclamo.codigo_alt', codigo=short_code) }}">
   </div>
+  {% if imagen_barras_url %}
+  <p class="hint">{{ t('reclamo.barras_ayuda') }}</p>
+  <div class="qr-box">
+    <img src="{{ imagen_barras_url }}" alt="{{ t('reclamo.barras_alt', codigo=short_code) }}" class="formato-barras">
+  </div>
+  {% endif %}
   <p><strong>{{ t('reclamo.codigo_corto', codigo=short_code) }}</strong></p>
   {% if destino %}<p>{{ t('reclamo.destino', destino=destino) }}</p>{% endif %}
   {% if descripcion %}<p>{{ t('reclamo.descripcion', descripcion=descripcion) }}</p>{% endif %}

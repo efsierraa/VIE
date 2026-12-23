@@ -3002,6 +3002,8 @@
   "reclamo.invalido_titulo": "Enlace no válido",
   "reclamo.invalido_texto": "Este enlace de reclamo no existe o el paquete ya no está en portería.",
   "reclamo.codigo_alt": "Código de reclamo del paquete {codigo}",
+  "reclamo.barras_alt": "Código de barras de reclamo del paquete {codigo}",
+  "reclamo.barras_ayuda": "También puedes presentar el código de barras en portería.",
   "reclamo.codigo_corto": "Código: {codigo}",
   "reclamo.destino": "Destino: {destino}",
   "reclamo.descripcion": "Descripción: {descripcion}",

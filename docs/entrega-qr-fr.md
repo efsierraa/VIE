@@ -59,15 +59,17 @@ enregistré est scannée.
   son compte et le garde ne peut ni l’émettre ni le rediriger vers un autre courriel ; le
   garde voit si le compte a un courriel (sans l’adresse) et l’état de l’avis.
 - **URL publique.** Si une URL publique HTTPS est configurée (enregistrée ou
-  `RAILWAY_PUBLIC_DOMAIN`), l’avis inclut le lien signé `/reclamo/<token>` et l’image
-  `/reclamo/<token>/codigo.png`. Ils utilisent le même jeton que le QR, ne fonctionnent que
+  `RAILWAY_PUBLIC_DOMAIN`), l’avis inclut le lien signé `/reclamo/<token>`, l’image du QR
+  `/reclamo/<token>/codigo.png` et, si l’immeuble utilise `barras`, celle du Code128
+  `/reclamo/<token>/barras.png`. Ils utilisent le même jeton que le QR, ne fonctionnent que
   tant que le colis est `en_porteria`, n’affichent ni nom, ni pièce, ni courriel, ni
   cellulaire, ni photo, et sont servis sans cache et sans indexation. Posséder le lien
   équivaut à posséder le QR.
 - **Non-enregistré.** Si le garde a indiqué le courriel facultatif, l’avis part par SMTP ;
-  avec WhatsApp actif et un cellulaire enregistré, aussi par WhatsApp. Le code utilise le
-  format effectif de l’immeuble (QR ou code à barres), et la réclamation exige une pièce
-  d’identité : ce QR est une solution de rechange et ne dégage pas.
+  avec WhatsApp actif et un cellulaire enregistré, aussi par WhatsApp. L’avis inclut
+  toujours le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court ;
+  la réclamation exige une pièce d’identité : ce QR est une solution de rechange et ne
+  dégage pas.
 
 ## Où la méthode est affichée
 

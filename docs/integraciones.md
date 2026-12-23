@@ -41,8 +41,9 @@ La configuración no se guarda en variables de entorno una vez importada: vive e
 En `/plataforma`, abre **Integraciones de mensajes** y revisa **URL pública**.
 
 - Es la base de los enlaces que salen por correo o WhatsApp: `https://tu-dominio/invitacion/<token>`
-  y, en avisos de paquete, el enlace firmado de reclamo `https://tu-dominio/reclamo/<token>`
-  y su imagen `https://tu-dominio/reclamo/<token>/codigo.png`. El token de reclamo es el
+  y, en avisos de paquete, el enlace firmado de reclamo `https://tu-dominio/reclamo/<token>`,
+  la imagen del QR `https://tu-dominio/reclamo/<token>/codigo.png` y, si el conjunto usa
+  `barras`, la del Code128 `https://tu-dominio/reclamo/<token>/barras.png`. El token de reclamo es el
   mismo del QR: solo vale mientras el paquete esté `en_porteria`, no muestra nombre,
   documento, correo, celular ni foto, no se cachea ni se indexa, y poseer el enlace
   equivale a poseer el QR.
@@ -162,9 +163,9 @@ La invitación vence a las 72 horas, sirve una sola vez y la cuenta solo se acti
 - Se avisa cuando un paquete queda `en_porteria`: un **residente con cuenta** recibe correo si `users.email` existe y, cuando WhatsApp está activo y hay celular de cuenta, también WhatsApp; un **tercero sin cuenta** recibe aviso si el guarda indicó el correo opcional del paquete o si tiene celular. No se avisa por entrega, confirmación o disputa.
 - Hay un intento inmediato al registrar el paquete y recordatorios mientras siga en portería, con una ventana de tres días entre avisos reales. Los paquetes importados de contingencia siguen sin avisos automáticos.
 - Un **residente registrado** recibe siempre el **QR firmado**; si el conjunto usa `barras`, recibe además el Code128 del código corto. No existe un campo del guarda para redirigir ese QR: solo va a los contactos de su cuenta, y el guarda ve si la cuenta tiene correo (sin la dirección) y el estado del aviso.
-- Un **tercero sin cuenta** recibe el código de reclamo en el formato efectivo del conjunto (QR o código de barras), código corto, guía, descripción, destino e instrucciones; al reclamar se exige documento de identidad, y su QR es una alternativa que no exonera.
+- Un **tercero sin cuenta** recibe siempre el **QR firmado** y, si el conjunto usa `barras`, además el Code128 del código corto, junto con el código corto, guía, descripción, destino e instrucciones; al reclamar se exige documento de identidad, y su QR es una alternativa que no exonera.
 - Si ambos canales están encendidos y hay contactos, se envían **WhatsApp y también correo** en cada aviso y recordatorio. WhatsApp es el canal principal; un fallo en uno no impide intentar el otro.
-- El correo es multipart texto y HTML, con las imágenes PNG del código inline y adjuntas; el máximo es **10 paquetes con imágenes por aviso** (`MAX_IMAGENES_PAQUETES`; en modo `barras` cada residente lleva QR y Code128), y el resto de paquetes se lista con sus códigos en texto. El mensaje nunca incluye la foto del paquete.
+- El correo es `multipart/alternative`: texto plano y HTML con las imágenes PNG del código inline por `Content-ID`, sin adjuntos duplicados; el máximo es **10 paquetes con imágenes por aviso** (`MAX_IMAGENES_PAQUETES`; en modo `barras` cada paquete lleva QR y Code128), y el resto se lista con sus códigos en texto. El mensaje nunca incluye la foto del paquete.
 - El formulario de guarda muestra el estado o motivo del aviso (`programado`, `desactivado`, `sin_configurar`, `sin_contacto`) y no afirma «enviado» en segundo plano.
 - Un interruptor apagado por conjunto o maestro no envía ni registra. Con el canal encendido pero sin credenciales, o en producción sin la plantilla, el intento queda como **seco** en `notification_logs` y no abre red. Si el envío falla, queda como **error** con un detalle sanitizado sin destinatario ni secretos, y no revierte el paquete.
 - En WhatsApp, el resumen de `{{2}}` incluye la URL pública firmada de reclamo cuando existe URL pública configurada; en sandbox la imagen del código puede ir como `MediaUrl`.

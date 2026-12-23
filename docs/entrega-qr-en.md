@@ -60,15 +60,17 @@ resident is scanned.
   another email; the guard sees whether the account has an email (without the address)
   and the notice status.
 - **Public URL.** When a public HTTPS URL is configured (saved or
-  `RAILWAY_PUBLIC_DOMAIN`), the notice includes the signed link `/reclamo/<token>` and the
-  image `/reclamo/<token>/codigo.png`. They use the same token as the QR, only work while
+  `RAILWAY_PUBLIC_DOMAIN`), the notice includes the signed link `/reclamo/<token>`, the QR
+  image `/reclamo/<token>/codigo.png` and, if the community uses `barras`, the Code128
+  image `/reclamo/<token>/barras.png`. They use the same token as the QR, only work while
   the package is `en_porteria`, show no name, document, email, phone, or photo, and are
   served without caching and without indexing. Possession of the link is equivalent to
   possession of the QR.
 - **Unregistered recipient.** If the guard provided the optional email, the notice goes
-  out by SMTP; with WhatsApp on and a stored mobile number, also by WhatsApp. The code
-  uses the community's effective format (QR or barcode), and claiming it requires an
-  identity document: that QR is an alternative and does not exonerate.
+  out by SMTP; with WhatsApp on and a stored mobile number, also by WhatsApp. The notice
+  always includes the signed QR and, if the community uses `barras`, also the Code128 of
+  the short code; claiming it requires an identity document: that QR is an alternative
+  and does not exonerate.
 
 ## Where the method is shown
 

@@ -33,6 +33,10 @@ def url_codigo(token: str) -> str:
     return url_pagina(token) + "/codigo.png"
 
 
+def url_barras(token: str) -> str:
+    return url_pagina(token) + "/barras.png"
+
+
 def url_pagina_absoluta(base_publica: str | None, token: str) -> str | None:
     base = (base_publica or "").strip().rstrip("/")
     return base + url_pagina(token) if base else None
@@ -41,6 +45,11 @@ def url_pagina_absoluta(base_publica: str | None, token: str) -> str | None:
 def url_codigo_absoluta(base_publica: str | None, token: str) -> str | None:
     base = (base_publica or "").strip().rstrip("/")
     return base + url_codigo(token) if base else None
+
+
+def url_barras_absoluta(base_publica: str | None, token: str) -> str | None:
+    base = (base_publica or "").strip().rstrip("/")
+    return base + url_barras(token) if base else None
 
 
 def token_de_paquete(paquete: Package) -> str:
@@ -95,6 +104,14 @@ def _lineas_codigo(paquete: Package, conjunto: Conjunto) -> list[str]:
     return lineas
 
 
+def requiere_barras(paquete: Package, conjunto: Conjunto) -> bool:
+    """¿El conjunto usa `barras` y el paquete tiene código corto para Code128?"""
+    return bool(
+        str(paquete.short_code or "").strip()
+        and codigos.formato_efectivo(conjunto) == "barras"
+    )
+
+
 def imagenes_paquete(
     paquete: Package, conjunto: Conjunto, *, solo_primera: bool = False
 ) -> list[dict]:
@@ -103,12 +120,12 @@ def imagenes_paquete(
     Las líneas son leyenda visual dentro de la imagen; el contenido escaneable
     del QR es solo el token firmado (lo que espera `/api/packages/scan`).
 
-    - Residente registrado: QR firmado siempre; si el conjunto usa `barras`,
-      se añade también Code128 con el código corto. Así el correo conserva la
-      entrega segura aunque la configuración del conjunto sea código de barras.
-    - No registrado: el formato efectivo del conjunto (su QR no exonera). Si
-      un paquete histórico sin código corto usa `barras`, no hay Code128
-      posible y se usa el QR firmado como alternativa válida.
+    Todo paquete (residencial o no registrado) incluye siempre el QR firmado.
+    Si el conjunto usa `barras` y hay código corto, se añade además el Code128
+    para los lectores de código de barras. El QR de un no registrado es una
+    alternativa: la entrega exige documento de identidad y no exonera. Si un
+    paquete histórico sin código corto usa `barras`, no hay Code128 posible y
+    queda el QR firmado como alternativa válida.
 
     Cada elemento trae `bytes`, `mime`, `filename` y `alt`. Las imágenes que no
     se puedan decodificar se omiten para no adjuntar adjuntos vacíos.
@@ -118,53 +135,32 @@ def imagenes_paquete(
     codigo = str(paquete.short_code or "").strip()
     nombre = f"paquete-vie-{codigo or paquete.uuid[:8]}.png"
     salida: list[dict] = []
-    if not paquete.tercero:
-        imagen = _imagen_desde_data_uri(
-            codigos.qr_pase_data_uri(token, lineas),
-            nombre,
-            f"QR de reclamo del paquete {codigo}",
-        )
-        if imagen:
-            salida.append(imagen)
-        if solo_primera:
-            return salida
-        if codigos.formato_efectivo(conjunto) == "barras" and codigo:
-            try:
-                momento = paquete.created_at or utcnow()
-                contenido = codigos.codigo_barras_unico(codigo, momento)
-                data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
-            except ValueError:
-                log.warning("reclamo_barras_invalido uuid=%s", paquete.uuid)
-            else:
-                imagen = _imagen_desde_data_uri(
-                    data_uri,
-                    f"paquete-vie-{codigo}-barras.png",
-                    f"Código de barras de reclamo del paquete {codigo}",
-                )
-                if imagen:
-                    salida.append(imagen)
-        return salida
-
-    # No registrado: formato efectivo; sin código corto no hay barcode posible.
-    try:
-        data_uri, _formato = codigos.codigo_pase_data_uri(
-            conjunto,
-            token,
-            codigo or None,
-            lineas,
-            momento=paquete.created_at,
-        )
-    except Exception as exc:  # noqa: BLE001 - degradar siempre a un código válido
-        # Excepción histórica o fallo del generador (sin código corto, código
-        # legado no ASCII o error de dibujo): el QR firmado sigue siendo un
-        # código de reclamo válido para un tercero.
-        log.warning("reclamo_imagen_tercero_falló uuid=%s tipo=%s", paquete.uuid, type(exc).__name__)
-        data_uri = codigos.qr_pase_data_uri(token, lineas)
     imagen = _imagen_desde_data_uri(
-        data_uri, nombre, f"Código de reclamo del paquete {codigo}"
+        codigos.qr_pase_data_uri(token, lineas),
+        nombre,
+        f"QR de reclamo del paquete {codigo}",
     )
     if imagen:
         salida.append(imagen)
+    if solo_primera:
+        return salida
+    if requiere_barras(paquete, conjunto):
+        try:
+            momento = paquete.created_at or utcnow()
+            contenido = codigos.codigo_barras_unico(codigo, momento)
+            data_uri = codigos.barcode_pase_data_uri(contenido, lineas)
+        except Exception as exc:  # noqa: BLE001 - el QR firmado ya está en la lista
+            log.warning(
+                "reclamo_barras_invalidó uuid=%s tipo=%s", paquete.uuid, type(exc).__name__
+            )
+        else:
+            imagen = _imagen_desde_data_uri(
+                data_uri,
+                f"paquete-vie-{codigo}-barras.png",
+                f"Código de barras de reclamo del paquete {codigo}",
+            )
+            if imagen:
+                salida.append(imagen)
     return salida
 
 

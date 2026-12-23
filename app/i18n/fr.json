@@ -3002,6 +3002,8 @@
   "reclamo.invalido_titulo": "Lien invalide",
   "reclamo.invalido_texto": "Ce lien de réclamation n’existe pas ou le colis n’est plus à la guérite.",
   "reclamo.codigo_alt": "Code de réclamation du colis {codigo}",
+  "reclamo.barras_alt": "Code à barres de réclamation du colis {codigo}",
+  "reclamo.barras_ayuda": "Vous pouvez aussi montrer le code à barres à la guérite.",
   "reclamo.codigo_corto": "Code : {codigo}",
   "reclamo.destino": "Destination : {destino}",
   "reclamo.descripcion": "Description : {descripcion}",

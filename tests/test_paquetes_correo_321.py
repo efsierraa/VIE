@@ -8,6 +8,7 @@ imágenes, los modos seco/error y las rutas públicas sin PII.
 import asyncio
 import base64
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from urllib.parse import parse_qs
@@ -90,7 +91,7 @@ def _sin_red(monkeypatch):
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {
+        lambda *args, **kwargs: {
             recordatorios.CANAL_EMAIL: SinConfigurarFalso(),
             recordatorios.CANAL_WHATSAPP: SinConfigurarFalso(),
         },
@@ -332,7 +333,7 @@ def test_alta_tercero_con_email_y_aviso_programado(client, control, configurar_c
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {
+        lambda *args, **kwargs: {
             recordatorios.CANAL_EMAIL: correo,
             recordatorios.CANAL_WHATSAPP: whatsapp,
         },
@@ -399,7 +400,7 @@ def test_alta_residente_respuesta_incluye_aviso_de_su_cuenta(
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {
+        lambda *args, **kwargs: {
             recordatorios.CANAL_EMAIL: email,
             recordatorios.CANAL_WHATSAPP: whatsapp,
         },
@@ -480,10 +481,11 @@ def test_editar_email_conserva_actualiza_limpia_y_no_loguea_valor(client, contro
             and "uno@example.com" not in (edicion.cambios or "")
             for edicion in ediciones
         )
-    # Vacío limpia.
+    # Vacío limpia y borra el hash ciego del correo.
     r = client.patch(f"/api/packages/{uuid}/editar", json={**base, "email": ""})
     assert r.status_code == 200, r.json()
     assert r.json()["package"]["tercero_email"] is None
+    assert _paquete_por_uuid(uuid).tercero_email_hash is None
 
 
 def test_editar_paquete_oculta_email_para_residente(client, control):
@@ -556,13 +558,14 @@ def test_aviso_residente_formato_barras_incluye_qr_code128_y_tope(control, confi
         assert paquete.short_code in aviso["texto"]
     assert aviso["texto"].count("También puedes abrirlo aquí:") == recordatorios.MAX_IMAGENES_PAQUETES
     assert aviso["texto"].count("https://vie.example.com/reclamo/") == recordatorios.MAX_IMAGENES_PAQUETES
-    assert len(aviso["media_urls"]) == recordatorios.MAX_IMAGENES_PAQUETES
+    assert len(aviso["media_urls"]) == recordatorios.MAX_IMAGENES_PAQUETES * 2
+    assert any(url.endswith("/barras.png") for url in aviso["media_urls"])
     assert "Tienes 12 paquetes sin reclamar en portería." in aviso["texto"]
     assert "QR firmado" in aviso["texto"] and "entrega segura" in aviso["texto"]
 
 
-def test_aviso_tercero_usa_formato_efectivo_y_documento(control, configurar_conjunto):
-    for formato, esperado in (("qr", "QR"), ("barras", "código de barras")):
+def test_aviso_tercero_siempre_qr_y_code128_si_usa_barras(control, configurar_conjunto):
+    for formato in ("qr", "barras"):
         configurar_conjunto(formato_codigo=formato)
         pid = _crear_paquete(
             control,
@@ -581,16 +584,31 @@ def test_aviso_tercero_usa_formato_efectivo_y_documento(control, configurar_conj
                 base_publica="https://vie.example.com",
                 para_tercero=True,
             )
-        assert len(aviso["imagenes"]) == 1
-        assert "Código de reclamo" in aviso["imagenes"][0]["alt"]
+        assert "QR de reclamo" in aviso["imagenes"][0]["alt"]
         assert aviso["imagenes"][0]["bytes"].startswith(PNG)
-        assert f"Presenta este {esperado} y tu documento de identidad" in aviso["texto"]
+        assert aviso["media_urls"][0].endswith("/codigo.png")
+        if formato == "qr":
+            assert len(aviso["imagenes"]) == 1
+            assert len(aviso["media_urls"]) == 1
+            assert (
+                "Presenta este QR firmado y tu documento de identidad"
+                in aviso["texto"]
+            )
+        else:
+            assert len(aviso["imagenes"]) == 2
+            assert "Código de barras" in aviso["imagenes"][1]["alt"]
+            assert aviso["imagenes"][1]["bytes"].startswith(PNG)
+            assert len(aviso["media_urls"]) == 2
+            assert aviso["media_urls"][1].endswith("/barras.png")
+            assert (
+                "Presenta el QR firmado o el código de barras y tu documento de identidad"
+                in aviso["texto"]
+            )
         assert "cotejar tu documento" in aviso["texto"]
         assert "Persona Tercera" in aviso["texto"]
         assert paquete.short_code in aviso["texto"]
         assert "GUIA-T3" in aviso["texto"]
-        assert f"https://vie.example.com/reclamo/" in aviso["texto"]
-        assert aviso["media_urls"][0].endswith("/codigo.png")
+        assert "https://vie.example.com/reclamo/" in aviso["texto"]
         # HTML escapa los valores del paquete.
         assert "&lt;b&gt;frágil&lt;/b&gt;" in aviso["html"]
         assert "<b>frágil</b>" not in aviso["html"]
@@ -673,7 +691,7 @@ def _imagenes_mensaje(mensaje):
     return inline, adjuntas
 
 
-def test_correo_residente_lleva_multipart_qr_inline_adjunto_y_texto_equivalente(
+def test_correo_residente_lleva_multipart_qr_inline_y_texto_equivalente(
     control, configurar_conjunto, integracion_limpia, smtp_captura
 ):
     configurar_conjunto(formato_codigo="qr")
@@ -721,16 +739,18 @@ def test_correo_residente_lleva_multipart_qr_inline_adjunto_y_texto_equivalente(
     assert "<b>azul</b>" not in html
     assert "persona@example.com" not in texto and "persona@example.com" not in html
     inline, adjuntas = _imagenes_mensaje(mensaje)
-    assert len(inline) == 1 and len(adjuntas) == 1
+    assert mensaje.get_content_type() == "multipart/alternative"
+    assert len(inline) == 1 and adjuntas == []
     assert inline[0]["cid"] in html
-    assert inline[0]["datos"].startswith(PNG) and adjuntas[0]["datos"].startswith(PNG)
-    assert inline[0]["filename"] == adjuntas[0]["filename"]
+    assert inline[0]["datos"].startswith(PNG)
     assert "cid:" in html and 'src="http' not in html
     # El residente solo recibe su QR; nunca el del tercero ni datos del guarda.
     assert "guarda1" not in texto and "guarda1" not in html
 
 
-def test_correo_residente_barras_adjunta_qr_y_code128(control, configurar_conjunto, smtp_captura):
+def test_correo_residente_barras_incluye_qr_y_code128_inline(
+    control, configurar_conjunto, smtp_captura
+):
     configurar_conjunto(formato_codigo="barras")
     residente_id = _crear_residente(control, email="barras@example.com")
     pid = _crear_paquete(control, residente_id=residente_id)
@@ -746,11 +766,12 @@ def test_correo_residente_barras_adjunta_qr_y_code128(control, configurar_conjun
             )
         )
     assert len(smtp_captura) == 1
-    inline, adjuntas = _imagenes_mensaje(smtp_captura[0]["mensaje"])
-    assert len(inline) == 2 and len(adjuntas) == 2
-    assert all(parte["datos"].startswith(PNG) for parte in inline + adjuntas)
+    mensaje = smtp_captura[0]["mensaje"]
+    inline, adjuntas = _imagenes_mensaje(mensaje)
+    assert mensaje.get_content_type() == "multipart/alternative"
+    assert len(inline) == 2 and adjuntas == []
+    assert all(parte["datos"].startswith(PNG) for parte in inline)
     assert any("-barras.png" in (parte["filename"] or "") for parte in inline)
-    assert any("-barras.png" in (parte["filename"] or "") for parte in adjuntas)
 
 
 # --- Modo seco, error aislado y terceros -------------------------------------
@@ -1084,6 +1105,7 @@ def test_rutas_publicas_token_valido_cabeceras_y_sin_pii(client, control, config
     assert "guarda1" not in pagina
     assert "/api/" not in pagina
 
+    assert "/barras.png" not in pagina
     r = client.get(f"/reclamo/{token}/codigo.png")
     assert r.status_code == 200
     _cabeceras_ok(r)
@@ -1097,6 +1119,9 @@ def test_rutas_publicas_invalido_entregado_y_fuera_de_vigencia(client, control, 
     assert r.status_code == 404
     _cabeceras_ok(r)
     r = client.get("/reclamo/token-invalido/codigo.png")
+    assert r.status_code == 404
+    _cabeceras_ok(r)
+    r = client.get("/reclamo/token-invalido/barras.png")
     assert r.status_code == 404
     _cabeceras_ok(r)
 
@@ -1151,3 +1176,16 @@ def test_pagina_publica_residente_muestra_qr_firmado_e_instruccion_propia(
     assert "res-privado@example.com" not in r.text
     assert "573009998877" not in r.text
     assert "entrega segura" in r.text
+    assert "código de barras" in r.text
+    barras = re.search(r'src="(/reclamo/[^"]+/barras\.png)"', r.text)
+    assert barras
+    r = client.get(f"/reclamo/{token}/codigo.png")
+    assert r.status_code == 200
+    _cabeceras_ok(r)
+    assert r.headers["content-type"].startswith("image/png")
+    assert r.content.startswith(PNG) and len(r.content) > 100
+    r = client.get(barras.group(1))
+    assert r.status_code == 200
+    _cabeceras_ok(r)
+    assert r.headers["content-type"].startswith("image/png")
+    assert r.content.startswith(PNG) and len(r.content) > 100

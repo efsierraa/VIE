@@ -103,14 +103,15 @@ registrado.
   de sua conta e o vigilante não pode emiti-lo nem redirecioná-lo para outro e-mail; o
   vigilante vê se a conta tem e-mail (sem o endereço) e o estado do aviso.
 - **URL pública.** Se houver URL pública HTTPS configurada (salva ou
-  `RAILWAY_PUBLIC_DOMAIN`), o aviso inclui o link assinado `/reclamo/<token>` e a imagem
-  `/reclamo/<token>/codigo.png`. Usam o mesmo token do QR, só servem enquanto o pacote
+  `RAILWAY_PUBLIC_DOMAIN`), o aviso inclui o link assinado `/reclamo/<token>`, a imagem do
+  QR `/reclamo/<token>/codigo.png` e, se o condomínio usa `barras`, a do Code128
+  `/reclamo/<token>/barras.png`. Usam o mesmo token do QR, só servem enquanto o pacote
   estiver `en_porteria`, não mostram nome, documento, e-mail, celular nem foto, e são
   servidos sem cache e sem indexação. Possuir o link equivale a possuir o QR.
 - **Não registrado.** Se o vigilante indicou o e-mail opcional, o aviso sai por SMTP; com
-  WhatsApp ativo e celular salvo, também por WhatsApp. O código vai no formato efetivo do
-  condomínio (QR ou código de barras), e na retirada exige-se documento de identidade: esse
-  QR é uma alternativa e não isenta.
+  WhatsApp ativo e celular salvo, também por WhatsApp. O aviso inclui sempre o QR assinado
+  e, se o condomínio usa `barras`, também o Code128 do código curto; na retirada exige-se
+  documento de identidade: esse QR é uma alternativa e não isenta.
 
 ## Onde o método é visto
 

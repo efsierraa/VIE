@@ -665,7 +665,7 @@ def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
+        lambda *args, **kwargs: {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
     )
     monkeypatch.setattr(recordatorios, "utcnow", Reloj(datetime(2026, 3, 1, 15, 0)))
 
@@ -685,7 +685,7 @@ def test_fallo_de_red_no_rompe_el_registro(
     monkeypatch.setattr(
         recordatorios,
         "adaptadores_actuales",
-        lambda: {
+        lambda *args, **kwargs: {
             recordatorios.CANAL_EMAIL: AdaptadorFalso(falla=True),
             recordatorios.CANAL_WHATSAPP: AdaptadorFalso(falla=True),
         },

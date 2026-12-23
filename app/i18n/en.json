@@ -3002,6 +3002,8 @@
   "reclamo.invalido_titulo": "Invalid link",
   "reclamo.invalido_texto": "This claim link does not exist or the package is no longer at the front desk.",
   "reclamo.codigo_alt": "Claim code for package {codigo}",
+  "reclamo.barras_alt": "Claim barcode for package {codigo}",
+  "reclamo.barras_ayuda": "You can also show the barcode at the front desk.",
   "reclamo.codigo_corto": "Code: {codigo}",
   "reclamo.destino": "Destination: {destino}",
   "reclamo.descripcion": "Description: {descripcion}",

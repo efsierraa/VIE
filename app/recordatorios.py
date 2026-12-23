@@ -140,11 +140,11 @@ class AdaptadorEmail:
         html: str | None = None,
         imagenes: list[dict] | None = None,
     ) -> None:
-        """Aviso multipart texto/plain + texto/html con PNG inline y adjunto.
+        """Aviso multipart/alternative: texto/plain + related(html + PNG inline).
 
-        Las imágenes viajan con `Content-ID` (`cid`) para el HTML y como
-        adjunto con nombre de archivo; no se usan recursos remotos. El texto
-        plano conserva códigos e instrucciones por sí solo.
+        Las imágenes viajan una sola vez como inline con `Content-ID` (`cid`)
+        para el HTML; no se duplican como adjunto ni se usan recursos remotos.
+        El texto plano conserva códigos e instrucciones por sí solo.
         """
         await asyncio.to_thread(
             self._enviar_paquete_sync, destinatario, asunto, texto, html, imagenes
@@ -197,16 +197,6 @@ class AdaptadorEmail:
                 cid=cid or None,
                 filename=imagen.get("filename"),
                 disposition="inline",
-            )
-        for imagen in lista:
-            datos = imagen.get("bytes") or b""
-            mime = imagen.get("mime") or "image/png"
-            subtipo = mime.split("/", 1)[-1] if "/" in mime else "png"
-            mensaje.add_attachment(
-                datos,
-                maintype="image",
-                subtype=subtipo,
-                filename=imagen.get("filename"),
             )
         with self._abrir_smtp() as smtp:
             smtp.send_message(mensaje, to_addrs=[destinatario])
@@ -403,10 +393,15 @@ class AdaptadorWhatsApp:
         self._peticion_twilio(url)
 
 
-def adaptadores_actuales() -> dict[str, Adaptador]:
-    """Construye los canales desde la configuración global guardada."""
-    with SessionLocal() as db:
-        reg = integraciones.obtener(db, crear=True)
+def adaptadores_actuales(db: Session | None = None) -> dict[str, Adaptador]:
+    """Construye los canales desde la configuración global guardada.
+
+    Si el llamador ya tiene una sesión abierta (por ejemplo, un handler que
+    va a responder el estado de aviso tras registrar un paquete), se reutiliza
+    en lugar de abrir una conexión nueva solo para leer la configuración.
+    """
+    def _construir(sesion: Session) -> dict[str, Adaptador]:
+        reg = integraciones.obtener(sesion, crear=True)
         smtp = integraciones.smtp_guardado(reg) or {}
         twilio = integraciones.twilio_guardado(reg) or {}
         return {
@@ -421,6 +416,11 @@ def adaptadores_actuales() -> dict[str, Adaptador]:
                 plantilla_paquete_sid=reg.plantilla_paquete_sid or "",
             ),
         }
+
+    if db is not None:
+        return _construir(db)
+    with SessionLocal() as sesion:
+        return _construir(sesion)
 
 
 def fecha_en_zona(ahora: datetime, zona) -> str:
@@ -472,7 +472,8 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
     """Recorta texto plano sin dejar una URL a medias al final.
 
     Si el corte cae dentro de un enlace `http(s)://…`, descarta ese enlace
-    parcial. El resultado nunca supera `limite` y conserva el texto previo.
+    parcial. Si la URL cabe completa antes del límite, conserva todo el texto
+    previo. El resultado nunca supera `limite`.
     """
     if len(texto) <= limite:
         return texto
@@ -481,13 +482,11 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
     if limite == 1:
         return "…"
     corte = texto[: limite - 1]
-    inicios = [
-        i
-        for marca in ("https://", "http://")
-        if (i := corte.rfind(marca)) >= 0
-    ]
-    if inicios:
-        inicio = max(inicios)
+    inicio = max(
+        (corte.rfind(marca) for marca in ("https://", "http://")),
+        default=-1,
+    )
+    if inicio >= 0:
         fin = len(texto)
         for delimitador in (" ", "|", "\n", ")", "]", ">"):
             posicion = texto.find(delimitador, inicio)
@@ -495,7 +494,7 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
                 fin = min(fin, posicion)
         if fin > limite - 1:
             corte = corte[:inicio].rstrip(" |·—-:(")
-    return corte.rstrip() + "…"
+    return corte[: limite - 1].rstrip() + "…"
 
 
 def _resumen_con_urls(
@@ -598,10 +597,10 @@ def construir_aviso_paquetes(
     - Residente: QR firmado siempre y, si el conjunto usa `barras`, el Code128
       del código corto. Instrucción de presentar QR o código; el QR registra
       entrega segura.
-    - Tercero: formato efectivo del conjunto; instrucción de presentar código
-      y documento de identidad. Un tercero histórico sin código corto en modo
-      `barras` no tiene Code128 posible: se usa el QR firmado como alternativa
-      válida (misma regla que `reclamo_paquete.imagenes_paquete`).
+    - Tercero: QR firmado siempre y, si el conjunto usa `barras`, el Code128;
+      instrucción de presentar código y documento de identidad. Su QR sigue
+      siendo una alternativa que no exonera. Un tercero histórico sin código
+      corto en modo `barras` no tiene Code128 posible: queda el QR firmado.
     - Solo los primeros `MAX_IMAGENES_PAQUETES` paquetes llevan imágenes y URL
       pública; todos se listan en el texto con su código.
     """
@@ -620,11 +619,14 @@ def construir_aviso_paquetes(
     for indice, paquete in enumerate(paquetes):
         url_pagina = None
         url_codigo = None
+        url_barras = None
         imagenes_paquete: list[dict] = []
         if indice < MAX_IMAGENES_PAQUETES and conjunto is not None:
             token = reclamo_paquete.token_de_paquete(paquete)
             url_pagina = reclamo_paquete.url_pagina_absoluta(base_publica, token)
             url_codigo = reclamo_paquete.url_codigo_absoluta(base_publica, token)
+            if reclamo_paquete.requiere_barras(paquete, conjunto):
+                url_barras = reclamo_paquete.url_barras_absoluta(base_publica, token)
             if incluir_imagenes:
                 for imagen in reclamo_paquete.imagenes_paquete(paquete, conjunto):
                     datos = dict(imagen)
@@ -636,6 +638,7 @@ def construir_aviso_paquetes(
                 "paquete": paquete,
                 "url_pagina": url_pagina,
                 "url_codigo": url_codigo,
+                "url_barras": url_barras,
                 "imagenes": imagenes_paquete,
             }
         )
@@ -649,19 +652,24 @@ def construir_aviso_paquetes(
         )
         asunto = "Paquete en portería — VIE"
         formato = formato_efectivo(conjunto) if conjunto is not None else "qr"
-        etiqueta_formato = "QR" if formato == "qr" else "código de barras"
-        instruccion = (
-            f"Presenta este {etiqueta_formato} y tu documento de identidad en "
-            "portería. El código identifica el paquete; la entrega exige cotejar "
-            "tu documento."
-        )
+        if formato == "qr":
+            instruccion = (
+                "Presenta este QR firmado y tu documento de identidad en portería. "
+                "El código identifica el paquete; la entrega exige cotejar tu documento."
+            )
+        else:
+            instruccion = (
+                "Presenta el QR firmado o el código de barras y tu documento de "
+                "identidad en portería. El código identifica el paquete; la entrega "
+                "exige cotejar tu documento."
+            )
         lineas = [apertura, ""]
     else:
         plural = "" if total == 1 else "s"
         asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
         instruccion = (
-            "Presenta el QR firmado o el código en portería. El QR firmado "
-            "registra la entrega segura."
+            "Presenta el QR firmado o el código de barras en portería. El QR "
+            "firmado registra la entrega segura."
         )
         lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
 
@@ -703,7 +711,12 @@ def construir_aviso_paquetes(
         " | ".join(_linea_aviso(item["paquete"], conjunto) for item in info),
         [item["url_pagina"] for item in info if item["url_pagina"]],
     )
-    media_urls = [item["url_codigo"] for item in info if item["url_codigo"]]
+    media_urls = [
+        url
+        for item in info
+        for url in (item["url_codigo"], item["url_barras"])
+        if url
+    ]
     return {
         "asunto": asunto,
         "texto": texto,
@@ -951,6 +964,7 @@ def estado_avisos(
     email: str | None,
     celular: str | None,
     adaptadores: dict[str, Adaptador] | None = None,
+    db: Session | None = None,
 ) -> dict[str, str]:
     """Estado sin red de los avisos de correo y WhatsApp para un contacto.
 
@@ -1256,6 +1270,7 @@ async def notificar_paquete_tercero(
             fecha = fecha_en_zona(momento, zona)
             corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
             base_publica: str | None = None
+            avisos_por_canal: dict[str, dict] = {}
             for canal in CANALES:
                 destinatario = destinos.get(canal)
                 adaptador = canales.get(canal)
@@ -1287,14 +1302,17 @@ async def notificar_paquete_tercero(
                 try:
                     if base_publica is None:
                         base_publica = _base_publica(db)
-                    aviso = _aviso_para_canal(
-                        canal,
-                        [paquete],
-                        conjunto=conjunto,
-                        base_publica=base_publica,
-                        para_tercero=True,
-                        adaptador=adaptador,
-                    )
+                    aviso = avisos_por_canal.get(canal)
+                    if aviso is None:
+                        aviso = _aviso_para_canal(
+                            canal,
+                            [paquete],
+                            conjunto=conjunto,
+                            base_publica=base_publica,
+                            para_tercero=True,
+                            adaptador=adaptador,
+                        )
+                        avisos_por_canal[canal] = aviso
                     await _enviar_aviso(adaptador, canal, destinatario, aviso, [paquete])
                 except asyncio.CancelledError:
                     try:

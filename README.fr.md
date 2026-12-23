@@ -366,8 +366,8 @@ nouveau résident —, le garde coche **« Le destinataire n’est PAS enregistr
    **photo**. Aucune pièce d’identité n’est demandée à l’enregistrement : le livreur a
    apporté le colis.
 2. Le colis est **créé avec un QR de réclamation et un code court**. Si vous avez indiqué
-   un courriel, VIE envoie l’avis par SMTP avec le code de réclamation dans le format
-   effectif de l’immeuble (QR ou code à barres), le code court, le numéro de suivi, la
+   un courriel, VIE envoie l’avis par SMTP avec le QR signé et, si l’immeuble utilise
+   `barras`, aussi le Code128 du code court, le code court, le numéro de suivi, la
    description, la destination et les instructions; réclamer le colis exige une pièce
    d’identité. Si WhatsApp est actif et qu’il y a un cellulaire, l’avis part aussi par
    WhatsApp. Dans tous les cas, vous pouvez le renvoyer avec **Voir le QR** depuis la liste
@@ -504,10 +504,10 @@ une fenêtre de trois jours entre avis réels. Un **résident ayant un compte** 
 courriel si le compte a `email` et, lorsque WhatsApp est actif et que le compte a un
 cellulaire, aussi WhatsApp; l’avis inclut **toujours le QR signé** et, si l’immeuble
 utilise `barras`, aussi le Code128 du code court. Un **tiers sans compte** reçoit un avis
-si le garde a indiqué le courriel facultatif ou s’il a un cellulaire; le message porte le
-code de réclamation dans le format effectif, le code court, le numéro de suivi, la
-description, la destination et les instructions, et son QR est une solution de rechange qui
-ne dégage pas. Si les deux canaux sont actifs et que les contacts existent, WhatsApp et
+si le garde a indiqué le courriel facultatif ou s’il a un cellulaire; le message porte
+toujours le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court,
+avec le code court, le numéro de suivi, la description, la destination et les
+instructions; son QR est une solution de rechange qui ne dégage pas. Si les deux canaux sont actifs et que les contacts existent, WhatsApp et
 courriel sont envoyés; WhatsApp est le canal principal et un échec ne bloque pas l’autre.
 Aucun avis n’est envoyé à la livraison, la confirmation ou un litige. Le message n’inclut
 jamais la photo. Le QR signé du résident ne va qu’aux contacts de son compte : le garde ne
@@ -522,10 +522,11 @@ suit cette priorité : l’URL enregistrée dans le panneau, `RAILWAY_PUBLIC_DOM
 Railway, converti en `https://`, s’il est défini et valide, puis l’origine HTTPS de la
 requête courante. S’il n’y a pas d’URL HTTPS publique, aucun lien automatique n’est envoyé
 et le lien manuel reste disponible. Les avis de colis utilisent cette même URL pour le
-lien signé `/reclamo/<token>` et l’image `/reclamo/<token>/codigo.png` : le jeton est le
-même que celui du QR, ne fonctionne que tant que le colis est `en_porteria`, n’affiche ni
-nom, ni pièce, ni courriel, ni cellulaire, ni photo, n’est ni mis en cache ni indexé, et
-posséder le lien équivaut à posséder le QR.
+lien signé `/reclamo/<token>`, l’image du QR `/reclamo/<token>/codigo.png` et, si
+l’immeuble utilise `barras`, celle du Code128 `/reclamo/<token>/barras.png` : le jeton
+est le même que celui du QR, ne fonctionne que tant que le colis est `en_porteria`,
+n’affiche ni nom, ni pièce, ni courriel, ni cellulaire, ni photo, n’est ni mis en cache
+ni indexé, et posséder le lien équivaut à posséder le QR.
 
 Chaque message WhatsApp est facturé au compte Twilio et Meta peut facturer par
 conversation ou modèle. En production, l’application envoie toujours des modèles approuvés

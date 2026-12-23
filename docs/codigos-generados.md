@@ -41,11 +41,11 @@ sin importar el rol que los cree, reemita, comparta o descargue:
 | Guarda registra un paquete de no registrado | Guarda | El del conjunto | `POST /api/packages/manual` |
 | Administración reemite una visita o un paquete desde el historial | Admin | El del conjunto | `GET /api/visits/{uuid}/pass`, `GET /api/packages/{uuid}/pass` |
 
-**Excepción en los avisos de paquete.** El aviso por correo o WhatsApp a un residente
-registrado incluye siempre el **QR firmado** de reclamo, aunque el conjunto use `barras`;
-si el conjunto usa `barras`, añade además el Code128 del código corto. El aviso a un no
-registrado usa el formato efectivo del conjunto (QR o código de barras), y su QR es una
-alternativa que no exonera. El resto de códigos generados sigue el formato efectivo.
+**Excepción en los avisos de paquete.** Todo aviso por correo o WhatsApp (a residente
+registrado o a no registrado) incluye siempre el **QR firmado** de reclamo, aunque el
+conjunto use `barras`; si el conjunto usa `barras`, añade además el Code128 del código
+corto. El QR de un no registrado es una alternativa que no exonera. El resto de códigos
+generados sigue el formato efectivo.
 
 El QR para activar la verificación en dos pasos (`/api/me/2fa/setup/start`) y los códigos
 de documentos de identidad no cambian: no dependen de este formato.

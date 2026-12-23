@@ -422,9 +422,9 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
    —obligatorios, vienen en la etiqueta— y toma la **foto**. No se pide cédula al registrar:
    quien trajo el paquete es la transportadora.
 2. El paquete **nace con QR de reclamo y código corto**. Si indicaste correo, VIE envía por
-   SMTP el aviso con el código de reclamo en el formato efectivo del conjunto (QR o código
-   de barras), código corto, guía, descripción, destino e instrucciones; si el paquete se
-   reclama, se exige documento de identidad. Con WhatsApp activo y celular, también se
+   SMTP el aviso con el QR firmado y, si el conjunto usa `barras`, además el Code128 del
+   código corto; incluye código corto, guía, descripción, destino e instrucciones; si el
+   paquete se reclama, se exige documento de identidad. Con WhatsApp activo y celular, también se
    envía por WhatsApp. En cualquier caso puedes reenviarlo con **Ver QR** desde la lista de
    pendientes; la imagen lleva el código impreso.
 3. Al reclamar, la persona presenta **su QR y su documento de identidad**. El guarda
@@ -547,9 +547,9 @@ ventana de tres días entre avisos reales. Un **residente con cuenta** recibe co
 cuenta tiene `email` y, cuando WhatsApp está activo y la cuenta tiene celular, también
 WhatsApp; el aviso incluye **siempre el QR firmado** y, si el conjunto usa `barras`,
 además el Code128 del código corto. Un **tercero sin cuenta** recibe aviso si el guarda
-indicó un correo opcional o si tiene celular; el mensaje lleva el código de reclamo en el
-formato efectivo, código corto, guía, descripción, destino e instrucciones, y su QR es una
-alternativa que no exonera. Si ambos canales están encendidos y hay contactos, se envían
+indicó un correo opcional o si tiene celular; el mensaje lleva siempre el QR firmado y, si
+el conjunto usa `barras`, además el Code128 del código corto, junto con el código corto,
+guía, descripción, destino e instrucciones; su QR es una alternativa que no exonera. Si ambos canales están encendidos y hay contactos, se envían
 WhatsApp y correo; WhatsApp es el canal principal y un fallo no bloquea al otro. No se
 avisa por entrega, confirmación o disputa. El mensaje nunca incluye la foto. El QR firmado
 del residente solo va a los contactos de su cuenta: el guarda no puede redirigirlo.
@@ -564,8 +564,9 @@ efectiva sigue esta prioridad: la URL guardada en el panel, `RAILWAY_PUBLIC_DOMA
 Railway, convertido a `https://`, si está definido y es válido, y el origen HTTPS de la
 petición actual. Si no hay ninguna URL pública HTTPS, no se envían enlaces automáticos y el
 enlace manual queda disponible; en HTTP local ese enlace manual usa el origen del navegador.
-Los avisos de paquete usan esa misma URL para el enlace firmado `/reclamo/<token>` y la
-imagen `/reclamo/<token>/codigo.png`: el token es el mismo del QR, solo vale mientras el
+Los avisos de paquete usan esa misma URL para el enlace firmado `/reclamo/<token>`, la
+imagen del QR `/reclamo/<token>/codigo.png` y, si el conjunto usa `barras`, la del Code128
+`/reclamo/<token>/barras.png`: el token es el mismo del QR, solo vale mientras el
 paquete esté `en_porteria`, no muestra nombre, documento, correo, celular ni foto, no se
 cachea ni se indexa, y poseer el enlace equivale a poseer el QR.
 

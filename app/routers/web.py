@@ -2736,10 +2736,17 @@ def _contexto_reclamo_publico(
     contexto = {
         "user": None,
         "tabs": [],
-        "token": token,
+        "conjunto": conjunto,
         "paquete": paquete,
         "limite": limite,
         "imagen_url": reclamo_paquete.url_codigo(token) if paquete is not None else None,
+        "imagen_barras_url": (
+            reclamo_paquete.url_barras(token)
+            if paquete is not None
+            and conjunto is not None
+            and reclamo_paquete.requiere_barras(paquete, conjunto)
+            else None
+        ),
         "short_code": paquete.short_code if paquete is not None else None,
         "destino": (
             texto_destino(
@@ -2750,11 +2757,6 @@ def _contexto_reclamo_publico(
         ),
         "descripcion": paquete.description if paquete is not None else None,
         "es_tercero": bool(paquete.tercero) if paquete is not None else False,
-        "formato": (
-            formato_efectivo(conjunto)
-            if paquete is not None and conjunto is not None and paquete.tercero
-            else "qr"
-        ),
     }
     return contexto
 
@@ -2798,9 +2800,15 @@ def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(g
     )
 
 
-@router.get("/reclamo/{token}/codigo.png")
-def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(get_db)):
-    """PNG del código de reclamo; mismas reglas de vigencia y cabeceras."""
+_PNG_LIMITE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
+def _imagen_publica_reclamo(
+    request: Request, token: str, db: Session, indice: int
+) -> Response:
+    """PNG del código de reclamo (0=QR, 1=Code128) con vigencia y cabeceras."""
     try:
         verificar_limite(request, "reclamo-paquete", 600, 600)
         registrar_intento(request, "reclamo-paquete")
@@ -2808,6 +2816,8 @@ def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(g
         if exc.status_code != 429:
             raise
         return Response(
+            content=_PNG_LIMITE,
+            media_type="image/png",
             status_code=429,
             headers={**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})},
         )
@@ -2815,14 +2825,31 @@ def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(g
     conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
     if paquete is None or conjunto is None:
         return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
-    imagen = reclamo_paquete.primera_imagen_bytes(paquete, conjunto)
-    if not imagen:
+    imagenes = reclamo_paquete.imagenes_paquete(
+        paquete, conjunto, solo_primera=(indice == 0)
+    )
+    if indice >= len(imagenes) or not imagenes[indice]["bytes"]:
+        log.warning(
+            "reclamo_imagen_no_disponible uuid=%s indice=%s", paquete.uuid, indice
+        )
         return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
     return Response(
-        content=imagen,
+        content=imagenes[indice]["bytes"],
         media_type="image/png",
         headers=_CABECERAS_RECLAMO_PUBLICO,
     )
+
+
+@router.get("/reclamo/{token}/codigo.png")
+def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(get_db)):
+    """PNG del QR firmado; mismas reglas de vigencia y cabeceras."""
+    return _imagen_publica_reclamo(request, token, db, 0)
+
+
+@router.get("/reclamo/{token}/barras.png")
+def reclamo_publico_barras(request: Request, token: str, db: Session = Depends(get_db)):
+    """PNG del Code128 cuando el conjunto usa barras; si no aplica, 404."""
+    return _imagen_publica_reclamo(request, token, db, 1)
 
 
 # --- Residente ---------------------------------------------------------------

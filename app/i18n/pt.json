@@ -3002,6 +3002,8 @@
   "reclamo.invalido_titulo": "Link inválido",
   "reclamo.invalido_texto": "Este link de retirada não existe ou o pacote não está mais na portaria.",
   "reclamo.codigo_alt": "Código de retirada do pacote {codigo}",
+  "reclamo.barras_alt": "Código de barras de retirada do pacote {codigo}",
+  "reclamo.barras_ayuda": "Você também pode apresentar o código de barras na portaria.",
   "reclamo.codigo_corto": "Código: {codigo}",
   "reclamo.destino": "Destino: {destino}",
   "reclamo.descripcion": "Descrição: {descripcion}",

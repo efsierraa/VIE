@@ -104,14 +104,15 @@ residente registrado.
   contactos de su cuenta y el guarda no lo puede emitir ni redirigir a otro correo; el
   guarda ve si la cuenta tiene correo (sin la dirección) y el estado del aviso.
 - **URL pública.** Si hay URL pública HTTPS configurada (guardada o
-  `RAILWAY_PUBLIC_DOMAIN`), el aviso incluye el enlace firmado `/reclamo/<token>` y la
-  imagen `/reclamo/<token>/codigo.png`. Usan el mismo token del QR, solo sirven mientras
+  `RAILWAY_PUBLIC_DOMAIN`), el aviso incluye el enlace firmado `/reclamo/<token>`, la
+  imagen del QR `/reclamo/<token>/codigo.png` y, si el conjunto usa `barras`, la del
+  Code128 `/reclamo/<token>/barras.png`. Usan el mismo token del QR, solo sirven mientras
   el paquete esté `en_porteria`, no muestran nombre, documento, correo, celular ni foto,
   y se sirven sin caché y sin indexar. Poseer el enlace equivale a poseer el QR.
 - **No registrado.** Si el guarda indicó el correo opcional, el aviso sale por SMTP; con
-  WhatsApp activo y celular guardado, también por WhatsApp. El código va en el formato
-  efectivo del conjunto (QR o código de barras), y al reclamar se exige documento de
-  identidad: ese QR es una alternativa y no exonera.
+  WhatsApp activo y celular guardado, también por WhatsApp. El aviso incluye siempre el
+  QR firmado y, si el conjunto usa `barras`, además el Code128 del código corto; al
+  reclamar se exige documento de identidad: ese QR es una alternativa y no exonera.
 
 ## Dónde se ve el método
 

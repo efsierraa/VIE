@@ -2962,6 +2962,8 @@ def buscar_residentes(
         }
         if user.role in ("guarda", "admin"):
             # El hash cifrado existe desde la migración/alta; evitar descifrar PII.
+            # `piscina` también puede buscar residentes, pero no registra
+            # paquetes ni muestra avisos: no se expone la existencia de correo.
             fila["tiene_email"] = bool(u.email_hash)
         residentes.append(fila)
     return {"ok": True, "residentes": residentes}
@@ -3016,6 +3018,7 @@ def registrar_paquete(
         db.get(Conjunto, guard.conjunto_id),
         email=residente.email,
         celular=residente.celular,
+        db=db,
     )
     return {"ok": True, "package": package_dict(pkg), "aviso": aviso}
 
@@ -3532,6 +3535,7 @@ def registrar_paquete_tercero(
         db.get(Conjunto, conjunto_id),
         email=email,
         celular=celular,
+        db=db,
     )
     return {
         "ok": True,
