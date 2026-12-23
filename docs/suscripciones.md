@@ -343,18 +343,48 @@ tokens.
 
 ## Activar o descartar pagos manuales
 
-En `/plataforma`, el panel **Suscripciones** lista:
+En `/plataforma`, la tarjeta **Pagos manuales** es anterior a **Configuración del
+plan** y muestra:
 
-- solicitudes manuales pendientes con su organización, conjunto, admin, monto y
-  fecha;
-- todas las suscripciones creadas desde la venta con su estado y vigencia.
+- el contador de solicitudes pendientes y la tabla de solicitudes con
+  organización, conjunto y código, administración, precio de la suscripción,
+  fecha y nota;
+- el historial de pagos manuales recientes con monto, fecha, quién los registró,
+  vigencia y detalle humano;
+- las solicitudes atendidas y descartadas recientes, con estado, fecha, quién
+  las atendió y nota.
 
-**Activar un mes** registra un `PagoSuscripcion` con proveedor `manual`, extiende
-el periodo desde el fin vigente o desde hoy (en una prueba, desde
-`max(hoy, fin_en)`), activa el conjunto y el admin si estaban pendientes y
-convierte la prueba si seguía activa, y marca las solicitudes pendientes como
-atendidas. **Descartar** solo cierra la solicitud, sin tocar el acceso. Una
-solicitud manual pendiente no impide la purga de una prueba vencida.
+La tabla de solicitudes pendientes y sus acciones viven solo en esta tarjeta. La
+lista de **Suscripciones** conserva el estado y la vigencia de cada conjunto, y
+enlaza a **Pagos manuales** cuando hay una solicitud pendiente.
+
+**Activar un mes** abre un diálogo con el contexto de la solicitud, un campo de
+referencia opcional y el monto recibido en COP. El monto se precarga con el
+precio de esa suscripción, que puede ser distinto del precio global actual
+porque las suscripciones conservan su precio histórico. Si el monto escrito
+difiere, el diálogo lo advierte y el servidor lo registra en el detalle del pago;
+la referencia admite hasta 500 caracteres y, si queda vacía, se usa el número de
+la solicitud.
+
+Al confirmar, la API registra un `PagoSuscripcion` con proveedor `manual`,
+extiende un mes desde el fin vigente o desde hoy (en una prueba, desde
+`max(hoy, fin_en)`), activa el conjunto y el admin si estaban pendientes,
+convierte la prueba si seguía activa y marca como atendida la solicitud
+seleccionada. La UI recarga la tarjeta y muestra la nueva vigencia. **Descartar**
+abre su propio diálogo y solo cierra la solicitud seleccionada, sin tocar el
+acceso ni los pagos.
+
+La API recorta los espacios al inicio y al final de la referencia. Si la
+referencia recortada supera 500 caracteres, responde `400` con
+`suscripcion.error.referencia_larga`, no registra el pago y deja pendiente la
+solicitud intentada.
+
+Una referencia se usa una vez por pago y por suscripción. `activar_manual`
+mantiene la idempotencia para llamadas directas: si la referencia ya existe,
+devuelve el pago existente sin extender otro mes. La API HTTP, en cambio,
+responde `400` con `suscripcion.error.referencia_duplicada`, no extiende el
+periodo y deja pendiente la solicitud intentada. Una solicitud manual pendiente
+no impide la purga de una prueba vencida.
 
 ## Comportamiento ante fallos
 

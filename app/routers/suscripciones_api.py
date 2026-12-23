@@ -34,11 +34,15 @@ api_router = APIRouter(prefix="/api")
 
 
 def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
-    return HTTPException(400, i18n.t(exc.clave, **exc.parametros))
+    return HTTPException(
+        400,
+        i18n.t(exc.clave, **exc.parametros),
+        headers={"X-Vie-Error": exc.clave},
+    )
 
 
 def _http_error(codigo: int, clave: str) -> HTTPException:
-    return HTTPException(codigo, i18n.t(clave))
+    return HTTPException(codigo, i18n.t(clave), headers={"X-Vie-Error": clave})
 
 
 def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
@@ -250,6 +254,14 @@ def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
     }
 
 
+def _validar_referencia_manual(referencia: str | None) -> str | None:
+    """Normaliza la referencia humana y rechaza una longitud fuera del contrato."""
+    recortada = (referencia or "").strip()
+    if len(recortada) > suscripciones.MAX_REFERENCIA_MANUAL:
+        raise _http_error(400, "suscripcion.error.referencia_larga")
+    return recortada or None
+
+
 @api_router.post("/plataforma/suscripciones/solicitudes/{solicitud_id}/activar")
 def activar_solicitud_manual(
     solicitud_id: int,
@@ -261,14 +273,16 @@ def activar_solicitud_manual(
     _validar_solicitud_pendiente(solicitud)
     suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
+    referencia = _validar_referencia_manual(datos.referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
             suscripcion,
             actor=admin.username,
-            referencia=datos.referencia,
+            referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
+            rechazar_referencia_duplicada=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc
@@ -313,14 +327,16 @@ def activar_suscripcion_manual(
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
+    referencia = _validar_referencia_manual(datos.referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
             suscripcion,
             actor=admin.username,
-            referencia=datos.referencia,
+            referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
+            rechazar_referencia_duplicada=True,
         )
     except suscripciones.SuscripcionInvalida as exc:
         raise _error_suscripcion(exc) from exc

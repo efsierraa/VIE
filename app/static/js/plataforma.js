@@ -25,13 +25,28 @@ function paisEsValido(form, valor, permitirLegado = "") {
   return opcion.dataset.legado === "1" && normalizado === legado;
 }
 
+const AVISO_RESPUESTA_ERROR = "plataforma_respuesta_error";
+
 function idObligatorio(valor) {
   const id = idValido(valor);
   if (!id) alert(window.t("js.plataforma.id_invalido"));
   return id;
 }
 
-async function pedir(url, metodo, cuerpo) {
+function notificarErrorPedir(error, alError = null) {
+  const detalle =
+    error && typeof error.detail === "string" && error.detail.trim()
+      ? error.detail
+      : window.t("js.plataforma.operacion_incompleta");
+  if (typeof alError === "function") {
+    alError({...error, detail: detalle});
+    return null;
+  }
+  alert(detalle);
+  return null;
+}
+
+async function pedir(url, metodo, cuerpo, alError = null) {
   let respuesta;
   try {
     respuesta = await fetch(url, {
@@ -40,25 +55,43 @@ async function pedir(url, metodo, cuerpo) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
-    alert(window.t("js.plataforma.sin_conectar"));
-    return null;
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 0, codigo: ""});
+    return notificarErrorPedir({
+      status: 0,
+      detail: window.t("js.plataforma.sin_conectar"),
+      data: {codigo: ""}
+    }, alError);
   }
+  const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   if (respuesta.status === 401) {
     // Sesión vencida: no hay forma de continuar sin volver a entrar.
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 401, codigo: codigoError});
     alert(window.t("js.plataforma.sesion_expirada"));
     location.reload();
     return null;
   }
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
+  const detalleCrudo = datos.detail;
+  const detalle = typeof detalleCrudo === "string" ? detalleCrudo.trim() : "";
   if (respuesta.status === 403) {
-    alert(window.t("js.plataforma.sin_permisos"));
-    return null;
+    console.warn(AVISO_RESPUESTA_ERROR, {status: 403, codigo: codigoError});
+    return notificarErrorPedir({
+      status: 403,
+      detail: (codigoError ? detalle : "") || window.t("js.plataforma.sin_permisos"),
+      data: {...datos, codigo: codigoError}
+    }, alError);
   }
   if (!respuesta.ok) {
-    const detalle = typeof datos.detail === "string" ? datos.detail : "";
-    alert(detalle || window.t("js.plataforma.operacion_incompleta"));
-    return null;
+    console.warn(AVISO_RESPUESTA_ERROR, {
+      status: respuesta.status,
+      codigo: codigoError
+    });
+    return notificarErrorPedir({
+      status: respuesta.status,
+      detail: detalle || window.t("js.plataforma.operacion_incompleta"),
+      data: {...datos, codigo: codigoError}
+    }, alError);
   }
   return datos;
 }

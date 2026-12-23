@@ -1183,6 +1183,7 @@ class PagoSuscripcion(Base):
             "proveedor IN ('mercadopago', 'manual')",
             name="ck_pago_suscripcion_proveedor",
         ),
+        Index("ix_pagos_suscripcion_proveedor_pagado_en", "proveedor", "pagado_en"),
     )
 
     id = Column(Integer, primary_key=True)
@@ -1210,6 +1211,14 @@ class SolicitudPagoManual(Base):
     """Solicitud de compra o renovación por transferencia para revisar en plataforma."""
 
     __tablename__ = "solicitudes_pago_manual"
+    __table_args__ = (
+        Index(
+            "ix_solicitudes_pago_manual_estado_atendida_creada",
+            "estado",
+            "atendida_en",
+            "creada_en",
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     suscripcion_id = Column(

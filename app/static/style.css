@@ -546,6 +546,24 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 .row > button.small,
 .row > a.small { margin-right: 0; }
 .row label { flex: 1 1 140px; min-width: 0; }
+/* Filas de campos del plan y de los diálogos de pago manual (#330): los
+   inputs quedan alineados al pie aunque una etiqueta ocupe dos líneas. */
+.row.campos-alineados { align-items: flex-end; }
+.row.campos-alineados > label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+@media (max-width: 560px) {
+  .row.campos-alineados {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .row.campos-alineados > label {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
 /* Etiquetas de torre y apartamento (issue #245): dos columnas de igual ancho
    con el borde inferior de los inputs alineado aunque una etiqueta ocupe dos
    líneas; en móvil se apilan a ancho completo. */
@@ -3661,7 +3679,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   .disputa-caso-saliendo,
   .disputa-parte,
   .disputas-mas-filtros summary::before,
-  .historial-cambios summary::after {
+  .historial-cambios summary::after,
+  .pagos-manuales-historial > summary::before {
     transition: none !important;
     animation: none !important;
   }
@@ -4227,6 +4246,56 @@ button.foto-paquete-ampliar:hover { background: none; }
 .chip.chip-suscripcion-cancelada,
 .chip.chip-suscripcion-cancelada_al_final,
 .chip.chip-suscripcion-desconocido { background: var(--gris-suave); color: var(--gris-texto); }
+/* Pagos manuales (#330): notas sin desbordar y acciones agrupadas en la tabla. */
+.pagos-manuales-nota { overflow-wrap: anywhere; }
+.pagos-manuales-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.pagos-manuales-celda .hint { margin: 0; }
+.pagos-manuales-celda code { overflow-wrap: anywhere; }
+.pagos-manuales-precio,
+.pagos-manuales-fecha { white-space: nowrap; }
+.pagos-manuales-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.pagos-manuales-acciones button.small { margin: 0; white-space: nowrap; }
+.pagos-manuales-historial > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--verde-oscuro);
+  font-weight: 600;
+  list-style: none;
+}
+.pagos-manuales-historial > summary::-webkit-details-marker { display: none; }
+.pagos-manuales-historial > summary::before {
+  content: "▸";
+  color: var(--gris-texto);
+  transition: transform 0.15s ease;
+}
+.pagos-manuales-historial[open] > summary::before { transform: rotate(90deg); }
+@media (forced-colors: active) {
+  .pagos-manuales-historial > summary::before { color: CanvasText; }
+}
+/* Suscripciones de conjuntos: a 1100 px la tabla cabe sin recortar la última
+   columna. El relleno horizontal se reduce a 0.3rem solo en escritorio y en
+   esta tabla compacta; el enlace mantiene su aria-label completo sin partirse. */
+@media (min-width: 701px) {
+  .tabla-suscripciones th,
+  .tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
+}
+.tabla-suscripciones td:last-child a.small {
+  margin-right: 0;
+  white-space: nowrap;
+}
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }
 .condiciones p { margin: 0.4rem 0; }

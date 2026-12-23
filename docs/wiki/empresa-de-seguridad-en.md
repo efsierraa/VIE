@@ -67,13 +67,32 @@ In **`/plataforma → Subscriptions`**, superadministration:
 
 - configures the monthly price in COP, the account limit, the maximum communities per organization, the grace days, and the support email;
 - enables or disables the free trial (`prueba_habilitada`) and configures its length, account quota, and warning days;
-- reviews manual payment requests created when Mercado Pago fails or the buyer chooses a transfer;
-- activates one month of service for a request or subscription, which records the manual payment and activates the community and its admin if they were pending (during a trial, it converts the community and the month starts at `max(hoy, fin_en)`);
-- discards manual requests without touching access and checks the status and active-until date of subscriptions.
+- checks the status and active-until date of subscriptions.
+
+Manual payment requests and their activation or discard are in `/plataforma → Manual payments`; the next subsection describes that flow.
 
 Turning the trial switch off prevents new trials; active trials continue their cycle until `fin_en`. Rollback is additive: no tables or data are deleted when it is disabled.
 
 Automatic payment uses Mercado Pago Suscripciones in COP and a signed webhook at `/webhooks/mercadopago`. If Mercado Pago is not configured or fails, the purchase shows `soporte@vie-app.co` and is recorded for manual activation. Mercado Pago credentials are loaded from local `.env` or Railway environment variables; they are never stored in the database or shown in the panel. The technical procedure and tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Manual payments for support
+
+Superadministration signs in at `/login` with code `plataforma` and 2FA. The path is `/plataforma → Manual payments`. The card is always visible and groups **manual payments**, pending **requests**, and their history.
+
+**What the panel shows.** The pending request counter; the requests table with organization, community and code, administration, plan price, date, and note; manual payment history with amount, date, who recorded it, end date, and reference or detail; and handled and discarded requests with status, date, handler, and note.
+
+**How to activate one month.**
+
+1. Open **Activate one month** on the correct request and review organization, community, code, administration, and price.
+2. Enter an optional reference (`referencia`, up to 500 characters). If left blank, the request number is used.
+3. Review the amount received in COP. It is prefilled with that subscription's price and may differ from the global price because the subscription keeps its historical price. If you change it, the panel warns you and the payment is recorded with the amount entered.
+4. Confirm with **Activate for one month**. The manual payment is recorded, one month is added from the current end date or today (during a free trial, from `max(hoy, fin_en)`), pending community and administration are activated, the trial is converted, and the selected request is closed. The list reloads with the new end date.
+
+**How to discard a request.** Open **Discard** on the correct row. **Cancel** changes nothing. Confirming the discard only closes the request: it does not change access, validity, or payments.
+
+**Duplicate reference and common errors.** A reference is used once per payment within the same subscription. If it already exists, the API adds no extra month, returns an error, and leaves the request pending; do not tell the user the payment was applied. Other frequent responses: expired session (sign in again), no permission (the account is not superadministration), request already handled or nonexistent (reload the panel), invalid amount (must be a positive whole amount in COP), reference longer than 500 characters, and different amount (accepted and recorded). A community deactivated by the platform is not reactivated by a manual payment. A pending request does not stop the purge of an expired free trial.
+
+Technical detail and the API contract are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Staff accounts
 

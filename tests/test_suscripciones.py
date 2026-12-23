@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import time
 from datetime import timedelta
 from uuid import uuid4
@@ -270,7 +271,8 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
         login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
         panel = plataforma.get("/plataforma")
         assert panel.status_code == 200
-        assert "Solicitudes de pago manual" in panel.text
+        assert 'id="pagos-manuales"' in panel.text
+        assert "Pagos manuales" in panel.text
         assert datos["codigo"] in panel.text
 
         r = plataforma.post(
@@ -1008,6 +1010,269 @@ def test_activar_manual_atiende_una_solicitud_y_es_idempotente_por_referencia():
                 PagoSuscripcion.suscripcion_id == suscripcion.id
             ).count() == 1
     finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(sufijo, estado="activa")
+    super_user, super_pass = _crear_superadmin(sufijo)
+    ahora = utcnow()
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            suscripcion.precio_cop = 47000
+            pendiente = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id,
+                estado="pendiente",
+                nota="Transferencia <b>segura</b>",
+            )
+            atendida = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id,
+                estado="atendida",
+                nota="nota atendida",
+                atendida_en=ahora - timedelta(days=1),
+                atendida_por="super_atendio",
+            )
+            descartada = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id,
+                estado="descartada",
+                nota="nota descartada",
+                atendida_en=ahora - timedelta(days=2),
+                atendida_por="super_descarto",
+            )
+            pago = PagoSuscripcion(
+                suscripcion_id=suscripcion.id,
+                proveedor="manual",
+                referencia=f"manual:ref:interno-{sufijo}",
+                monto_cop=47000,
+                moneda="COP",
+                pagado_en=ahora - timedelta(days=3),
+                periodo_inicio=ahora - timedelta(days=3),
+                periodo_fin=ahora + timedelta(days=27),
+                registrado_por="super_hist",
+                detalle="TRF-HIST-001",
+            )
+            db.add_all([pendiente, atendida, descartada, pago])
+            db.commit()
+            db.refresh(pendiente)
+            pendiente_id = pendiente.id
+
+        plataforma = TestClient(app)
+        login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
+        r = plataforma.get("/plataforma")
+        assert r.status_code == 200
+        html = r.text
+        assert html.index('id="pagos-manuales"') < html.index('id="suscripciones-config"')
+        seccion = re.search(
+            r'<section class="card" id="pagos-manuales".*?\n</section>', html, re.S
+        )
+        assert seccion is not None
+        bloque = seccion.group(0)
+
+        assert "Pagos manuales" in bloque
+        assert "1 solicitud pendiente" in bloque
+        assert "Organización y conjunto" in bloque
+        assert 'class="pagos-manuales-celda"' in bloque
+        assert f'data-solicitud-id="{pendiente_id}"' in bloque
+        assert 'data-suscripcion-accion="solicitud-activar"' in bloque
+        assert 'data-suscripcion-accion="solicitud-descartar"' in bloque
+        assert f'data-organizacion="Org entorno {sufijo}"' in bloque
+        assert f'data-conjunto="Entorno {sufijo}"' in bloque
+        assert f'data-codigo="{datos["codigo"]}"' in bloque
+        assert f'data-admin="{datos["admin_user"]}"' in bloque
+        assert 'data-precio="47000"' in bloque
+        assert 'data-precio-texto="47.000 COP"' in bloque
+        assert "47.000 COP" in bloque
+        assert "Transferencia &lt;b&gt;segura&lt;/b&gt;" in bloque
+        assert "Transferencia <b>segura</b>" not in bloque
+        assert "TRF-HIST-001" in bloque
+        assert f"manual:ref:interno-{sufijo}" not in bloque
+        assert "super_hist" in bloque
+        assert "super_atendio" in bloque
+        assert "super_descarto" in bloque
+        assert "nota atendida" in bloque
+        assert "nota descartada" in bloque
+        assert "Atendida" in bloque
+        assert "Descartada" in bloque
+        assert 'aria-modal="true"' in bloque
+        assert 'aria-labelledby="dialogo-activar-pago-manual-titulo"' in bloque
+        assert 'aria-labelledby="dialogo-descartar-solicitud-titulo"' in bloque
+        assert 'role="alert"' in bloque
+        assert 'role="status"' in bloque
+        assert 'scope="col"' in bloque
+
+        bloque_suscripciones = html[
+            html.index('id="suscripciones-config"') : html.index('<details class="card org"')
+        ]
+        assert "data-suscripcion-accion" not in bloque_suscripciones
+        assert "Solicitudes de pago manual" not in bloque_suscripciones
+        assert 'href="#pagos-manuales"' in bloque_suscripciones
+        assert "Ver solicitud" in bloque_suscripciones
+        assert "1 solicitud manual" in bloque_suscripciones
+        assert "1 solicitudes manuales" not in bloque_suscripciones
+    finally:
+        _borrar_superadmin(super_user)
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_api_rechaza_referencia_duplicada_sin_atender_otra_solicitud(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(sufijo, estado="pendiente")
+    super_user, super_pass = _crear_superadmin(sufijo)
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            primera = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="uno"
+            )
+            segunda = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="dos"
+            )
+            db.add_all([primera, segunda])
+            db.commit()
+            db.refresh(primera)
+            db.refresh(segunda)
+            primera_id = primera.id
+            segunda_id = segunda.id
+
+        plataforma = TestClient(app)
+        login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": "TRF-DUP", "monto": 51000},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["periodo_fin"]
+        repetida_atendida = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": "TRF-OTRA", "monto": 50000},
+        )
+        assert repetida_atendida.status_code == 400
+        assert (
+            repetida_atendida.headers.get("X-Vie-Error")
+            == "suscripcion.error.solicitud_atendida"
+        )
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            periodo_fin_primero = suscripcion.periodo_fin
+            pago = (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+                .one()
+            )
+            pago_id = pago.id
+            assert pago.monto_cop == 51000
+            assert "51000 distinto de 50000" in (pago.detalle or "")
+
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{segunda_id}/activar",
+            json={"referencia": "  trf-dup  ", "monto": 50000},
+        )
+        assert r.status_code == 400
+        assert r.headers.get("X-Vie-Error") == "suscripcion.error.referencia_duplicada"
+        detalle = r.json()["detail"]
+        assert "referencia" in detalle.lower()
+        assert "pendiente" in detalle.lower()
+        with SessionLocal() as db:
+            segunda = db.get(SolicitudPagoManual, segunda_id)
+            assert segunda.estado == "pendiente"
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            assert suscripcion.periodo_fin == periodo_fin_primero
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+                .count()
+                == 1
+            )
+            repetido = suscripciones.activar_manual(
+                db,
+                suscripcion,
+                actor="prueba",
+                referencia="trf-dup",
+                monto=50000,
+                solicitud_id=segunda_id,
+            )
+            assert repetido.id == pago_id
+            db.refresh(segunda)
+            assert segunda.estado == "pendiente"
+    finally:
+        _borrar_superadmin(super_user)
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_api_rechaza_referencia_larga_sin_atender_solicitud(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(sufijo, estado="pendiente")
+    super_user, super_pass = _crear_superadmin(sufijo)
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            primera = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="uno"
+            )
+            segunda = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="dos"
+            )
+            db.add_all([primera, segunda])
+            db.commit()
+            db.refresh(primera)
+            db.refresh(segunda)
+            primera_id = primera.id
+            segunda_id = segunda.id
+            periodo_fin_original = suscripcion.periodo_fin
+
+        plataforma = TestClient(app)
+        login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
+        larga = "X" * 501
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": f"  {larga}  ", "monto": 50000},
+        )
+        assert r.status_code == 400
+        detalle = r.json()["detail"]
+        assert "500" in detalle
+        assert "pendiente" in detalle.lower()
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, primera_id).estado == "pendiente"
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .count()
+                == 0
+            )
+            assert db.get(Suscripcion, datos["suscripcion_id"]).periodo_fin == periodo_fin_original
+
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/{datos['suscripcion_id']}/activar",
+            json={"referencia": larga, "monto": 50000},
+        )
+        assert r.status_code == 400
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, segunda_id).estado == "pendiente"
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .count()
+                == 0
+            )
+
+        valida = "X" * 500
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": f"  {valida}  ", "monto": 50000},
+        )
+        assert r.status_code == 200, r.text
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, primera_id).estado == "atendida"
+            pago = (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .one()
+            )
+            assert pago.detalle == valida
+    finally:
+        _borrar_superadmin(super_user)
         _limpiar_por_codigo(datos["codigo"])
 
 

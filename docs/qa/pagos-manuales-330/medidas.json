@@ -1,0 +1,570 @@
+{
+  "metadata": {
+    "fecha": "2026-12-23",
+    "rama": "efsierraa/impl-pagos-manuales-330",
+    "commit": "135d85a6",
+    "navegador": "Chrome 159 headless por CDP",
+    "protocolo": "CDP / websockets",
+    "servidor": "uvicorn local http://127.0.0.1:59389",
+    "idiomas_catalogo": [
+      "es",
+      "en",
+      "pt",
+      "fr"
+    ]
+  },
+  "entorno": {
+    "url": "http://127.0.0.1:59389",
+    "base": "ignored/qa-pagos-manuales-330/qa.db (SQLite aislada)",
+    "idiomas_probados": [
+      "es",
+      "en"
+    ],
+    "anchos_probados": [
+      1280,
+      1100,
+      390
+    ]
+  },
+  "tarjeta_es_1280": {
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "desborde_pagina": false,
+    "alto_documento": 2454,
+    "tarjeta": {
+      "top": 99.45,
+      "bottom": 517.16,
+      "height": 417.7
+    },
+    "botones": [
+      {
+        "texto": "Activar un mes",
+        "accion": "solicitud-activar",
+        "width": 94.73,
+        "height": 18.19
+      },
+      {
+        "texto": "Descartar",
+        "accion": "solicitud-descartar",
+        "width": 63.73,
+        "height": 18.19
+      }
+    ]
+  },
+  "dialogo_activar_es_1280": {
+    "abierto": true,
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "desborde_pagina": false,
+    "fila": {
+      "disposicion": "en_linea",
+      "inputs": [
+        {
+          "name": "referencia",
+          "top": 468.2,
+          "left": 401,
+          "width": 234.2,
+          "height": 37.59
+        },
+        {
+          "name": "monto",
+          "top": 468.2,
+          "left": 644.8,
+          "width": 234.2,
+          "height": 37.59
+        }
+      ],
+      "diferencia_max_top_px": 0
+    },
+    "botones": [
+      {
+        "id": "dialogo-activar-pago-manual-cerrar",
+        "texto": "✕",
+        "width": 44,
+        "height": 44
+      },
+      {
+        "id": "dialogo-activar-pago-manual-cancelar",
+        "texto": "Cancelar",
+        "width": 101.22,
+        "height": 39.19
+      },
+      {
+        "id": "dialogo-activar-pago-manual-confirmar",
+        "texto": "Activar por un mes",
+        "width": 168.58,
+        "height": 37.19
+      }
+    ],
+    "foco_inicial": {
+      "id": "dialogo-activar-pago-manual-referencia",
+      "tag": "INPUT"
+    },
+    "aviso_monto_visible": true,
+    "sigue_abierto_tras_clic_fondo": true,
+    "validacion_referencia_larga": {
+      "visible": true,
+      "texto": "La referencia no puede superar 500 caracteres.",
+      "dialogo_abierto": true
+    },
+    "foco_tras_escape": {
+      "id": "",
+      "tag": "BUTTON",
+      "accion": "solicitud-activar",
+      "solicitud_id": "1",
+      "texto": "Activar un mes"
+    }
+  },
+  "dialogo_descartar_es_1280": {
+    "abierto": true,
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "desborde_pagina": false,
+    "fila": {
+      "disposicion": "en_linea",
+      "inputs": [],
+      "diferencia_max_top_px": 0
+    },
+    "botones": [
+      {
+        "id": "dialogo-descartar-solicitud-cerrar",
+        "texto": "✕",
+        "width": 44,
+        "height": 44
+      },
+      {
+        "id": "dialogo-descartar-solicitud-cancelar",
+        "texto": "Cancelar",
+        "width": 101.22,
+        "height": 39.19
+      },
+      {
+        "id": "dialogo-descartar-solicitud-confirmar",
+        "texto": "Descartar",
+        "width": 106.55,
+        "height": 39.19
+      }
+    ],
+    "foco_inicial": {
+      "id": "dialogo-descartar-solicitud-cancelar",
+      "tag": "BUTTON"
+    },
+    "foco_tras_cancelar": {
+      "id": "",
+      "tag": "BUTTON",
+      "accion": "solicitud-descartar",
+      "solicitud_id": "1",
+      "texto": "Descartar"
+    }
+  },
+  "configuracion_plan_es_1100": {
+    "viewport": {
+      "width": 1100,
+      "height": 900
+    },
+    "scrollWidth": 1100,
+    "clientWidth": 1100,
+    "desborde_pagina": false,
+    "alto_documento": 3442,
+    "filas": [
+      {
+        "fila": 1,
+        "disposicion": "en_linea",
+        "inputs": [
+          {
+            "name": "precio_cop",
+            "top": 145.53,
+            "bottom": 183.13,
+            "left": 203,
+            "width": 166.3,
+            "height": 37.59
+          },
+          {
+            "name": "limite_usuarios",
+            "top": 145.53,
+            "bottom": 183.13,
+            "left": 378.89,
+            "width": 166.31,
+            "height": 37.59
+          },
+          {
+            "name": "dias_gracia",
+            "top": 145.53,
+            "bottom": 183.13,
+            "left": 554.8,
+            "width": 166.3,
+            "height": 37.59
+          },
+          {
+            "name": "max_conjuntos_organizacion",
+            "top": 145.53,
+            "bottom": 183.13,
+            "left": 730.69,
+            "width": 166.31,
+            "height": 37.59
+          }
+        ],
+        "diferencia_max_top_px": 0
+      },
+      {
+        "fila": 2,
+        "disposicion": "en_linea",
+        "inputs": [
+          {
+            "name": "prueba_dias",
+            "top": 559.09,
+            "bottom": 596.69,
+            "left": 203,
+            "width": 224.94,
+            "height": 37.59
+          },
+          {
+            "name": "prueba_limite_usuarios",
+            "top": 559.09,
+            "bottom": 596.69,
+            "left": 437.53,
+            "width": 224.94,
+            "height": 37.59
+          },
+          {
+            "name": "prueba_dias_aviso",
+            "top": 559.09,
+            "bottom": 596.69,
+            "left": 672.06,
+            "width": 224.94,
+            "height": 37.59
+          }
+        ],
+        "diferencia_max_top_px": 0
+      }
+    ]
+  },
+  "suscripciones_es_1100": {
+    "viewport": {
+      "width": 1100,
+      "height": 900
+    },
+    "scrollWidth": 1100,
+    "clientWidth": 1100,
+    "desborde_pagina": false,
+    "wrap": {
+      "clientWidth": 694,
+      "scrollWidth": 694,
+      "desborde_wrap": false,
+      "right": 897
+    },
+    "tabla": {
+      "clientWidth": 694,
+      "scrollWidth": 694
+    },
+    "ultima_columna": {
+      "left": 809.23,
+      "right": 897,
+      "visible_en_wrap": true
+    },
+    "enlace": {
+      "texto": "Ver solicitud",
+      "aria_label": "Ver la solicitud pendiente de Conjunto Norte QA (qa330) en Pagos manuales",
+      "left": 814.03,
+      "right": 892.19,
+      "visible_en_wrap": true
+    }
+  },
+  "configuracion_plan_es_390": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "desborde_pagina": false,
+    "alto_documento": 5818,
+    "filas": [
+      {
+        "fila": 1,
+        "disposicion": "apilada",
+        "inputs": [
+          {
+            "name": "precio_cop",
+            "top": 169.5,
+            "bottom": 213.5,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          },
+          {
+            "name": "limite_usuarios",
+            "top": 260.67,
+            "bottom": 304.67,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          },
+          {
+            "name": "dias_gracia",
+            "top": 351.84,
+            "bottom": 395.84,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          },
+          {
+            "name": "max_conjuntos_organizacion",
+            "top": 443.02,
+            "bottom": 487.02,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          }
+        ],
+        "diferencia_max_top_px": 273.52
+      },
+      {
+        "fila": 2,
+        "disposicion": "apilada",
+        "inputs": [
+          {
+            "name": "prueba_dias",
+            "top": 941.39,
+            "bottom": 985.39,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          },
+          {
+            "name": "prueba_limite_usuarios",
+            "top": 1032.56,
+            "bottom": 1076.56,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          },
+          {
+            "name": "prueba_dias_aviso",
+            "top": 1123.73,
+            "bottom": 1167.73,
+            "left": 33,
+            "width": 324,
+            "height": 44
+          }
+        ],
+        "diferencia_max_top_px": 182.34
+      }
+    ]
+  },
+  "tarjeta_es_390": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "desborde_pagina": false,
+    "alto_documento": 5818,
+    "tarjeta": {
+      "top": 142.97,
+      "bottom": 769.55,
+      "height": 626.58
+    },
+    "botones": [
+      {
+        "texto": "Activar un mes",
+        "accion": "solicitud-activar",
+        "width": 109.14,
+        "height": 44
+      },
+      {
+        "texto": "Descartar",
+        "accion": "solicitud-descartar",
+        "width": 78.14,
+        "height": 44
+      }
+    ]
+  },
+  "dialogo_activar_es_390": {
+    "abierto": true,
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "desborde_pagina": false,
+    "fila": {
+      "disposicion": "apilada",
+      "inputs": [
+        {
+          "name": "referencia",
+          "top": 362.22,
+          "left": 33,
+          "width": 324,
+          "height": 44
+        },
+        {
+          "name": "monto",
+          "top": 453.39,
+          "left": 33,
+          "width": 324,
+          "height": 44
+        }
+      ],
+      "diferencia_max_top_px": 91.17
+    },
+    "botones": [
+      {
+        "id": "dialogo-activar-pago-manual-cerrar",
+        "texto": "✕",
+        "width": 44,
+        "height": 44
+      },
+      {
+        "id": "dialogo-activar-pago-manual-cancelar",
+        "texto": "Cancelar",
+        "width": 324,
+        "height": 44
+      },
+      {
+        "id": "dialogo-activar-pago-manual-confirmar",
+        "texto": "Activar por un mes",
+        "width": 324,
+        "height": 44
+      }
+    ],
+    "foco_inicial": {
+      "id": "dialogo-activar-pago-manual-referencia",
+      "tag": "INPUT"
+    },
+    "aviso_monto_visible": true
+  },
+  "tarjeta_en_1280": {
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "desborde_pagina": false,
+    "alto_documento": 2425,
+    "tarjeta": {
+      "top": 99.08,
+      "bottom": 516.78,
+      "height": 417.7
+    },
+    "botones": [
+      {
+        "texto": "Activate one month",
+        "accion": "solicitud-activar",
+        "width": 121.22,
+        "height": 18.19
+      },
+      {
+        "texto": "Discard",
+        "accion": "solicitud-descartar",
+        "width": 50.89,
+        "height": 18.19
+      }
+    ]
+  },
+  "configuracion_plan_en_1100": {
+    "viewport": {
+      "width": 1100,
+      "height": 900
+    },
+    "scrollWidth": 1100,
+    "clientWidth": 1100,
+    "desborde_pagina": false,
+    "alto_documento": 3413,
+    "filas": [
+      {
+        "fila": 1,
+        "disposicion": "en_linea",
+        "inputs": [
+          {
+            "name": "precio_cop",
+            "top": 145.58,
+            "bottom": 183.17,
+            "left": 203,
+            "width": 166.3,
+            "height": 37.59
+          },
+          {
+            "name": "limite_usuarios",
+            "top": 145.58,
+            "bottom": 183.17,
+            "left": 378.89,
+            "width": 166.31,
+            "height": 37.59
+          },
+          {
+            "name": "dias_gracia",
+            "top": 145.58,
+            "bottom": 183.17,
+            "left": 554.8,
+            "width": 166.3,
+            "height": 37.59
+          },
+          {
+            "name": "max_conjuntos_organizacion",
+            "top": 145.58,
+            "bottom": 183.17,
+            "left": 730.69,
+            "width": 166.31,
+            "height": 37.59
+          }
+        ],
+        "diferencia_max_top_px": 0
+      },
+      {
+        "fila": 2,
+        "disposicion": "en_linea",
+        "inputs": [
+          {
+            "name": "prueba_dias",
+            "top": 559.14,
+            "bottom": 596.73,
+            "left": 203,
+            "width": 224.94,
+            "height": 37.59
+          },
+          {
+            "name": "prueba_limite_usuarios",
+            "top": 559.14,
+            "bottom": 596.73,
+            "left": 437.53,
+            "width": 224.94,
+            "height": 37.59
+          },
+          {
+            "name": "prueba_dias_aviso",
+            "top": 559.14,
+            "bottom": 596.73,
+            "left": 672.06,
+            "width": 224.94,
+            "height": 37.59
+          }
+        ],
+        "diferencia_max_top_px": 0
+      }
+    ]
+  },
+  "despues_activacion_es_1280": {
+    "aviso_visible": true,
+    "aviso_texto": "Se activó un mes para Conjunto Norte QA (qa330). Nueva vigencia: 23/1, 15:53.",
+    "historial_abierto": true,
+    "muestra_pago_nuevo": true,
+    "muestra_pago_historico": true,
+    "muestra_vacio_pendientes": true
+  }
+}

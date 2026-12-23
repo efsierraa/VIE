@@ -66,14 +66,33 @@ O **teste gratuito de 30 dias** vem desligado por padrão e é ativado em `/plat
 Em **`/plataforma → Assinaturas`**, a superadministração:
 
 - configura o preço mensal em COP, o limite de contas, o máximo de condomínios por organização, os dias de carência e o e-mail de suporte;
-- ativa ou desativa o teste gratuito (`prueba_habilitada`) e configura sua duração, cupo de contas e dias de aviso;
-- revisa as solicitações de pagamento manual criadas quando o Mercado Pago falha ou o comprador escolhe transferência;
-- ativa um mês de serviço para uma solicitação ou assinatura, o que registra o pagamento manual e ativa o condomínio e seu admin se estavam pendentes (durante um teste, converte o condomínio e o mês começa em `max(hoy, fin_en)`);
-- descarta solicitações manuais sem tocar no acesso e consulta o estado e a vigência das assinaturas.
+- ativa ou desativa o teste gratuito (`prueba_habilitada`) e configura sua duração, limite de contas e dias de aviso;
+- consulta o estado e a vigência das assinaturas.
+
+As solicitações de pagamento manual e sua ativação ou descarte ficam em `/plataforma → Pagamentos manuais`; a subseção seguinte descreve esse fluxo.
 
 Desligar o interruptor do teste impede testes novos; os já ativos seguem seu ciclo até `fin_en`. A reversão é aditiva: nenhuma tabela ou dado é apagado ao desativá-lo.
 
 O pagamento automático usa Mercado Pago Assinaturas em COP e um webhook assinado em `/webhooks/mercadopago`. Se o Mercado Pago não estiver configurado ou falhar, a compra mostra `soporte@vie-app.co` e fica registrada para ativação manual. As credenciais do Mercado Pago são carregadas no `.env` local ou nas variáveis da Railway; nunca são salvas no banco nem mostradas no painel. O procedimento técnico e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Pagamentos manuais para o suporte
+
+A superadministração entra em `/login` com o código `plataforma` e 2FA. O caminho é `/plataforma → Pagamentos manuais`. O cartão fica sempre visível e reúne o **pagamento manual**, as **solicitações** pendentes e o histórico.
+
+**O que o painel mostra.** O contador de solicitações pendentes; a tabela de solicitações com organização, condomínio e código, administração, preço do plano, data e nota; o histórico de pagamentos manuais com valor, data, quem registrou, vigência e referência ou detalhe; e as solicitações atendidas e descartadas com estado, data, responsável e nota.
+
+**Como ativar um mês.**
+
+1. Abra **Ativar um mês** na solicitação correta e revise organização, condomínio, código, administração e preço.
+2. Informe uma referência opcional (`referencia`, máximo de 500 caracteres). Se ficar em branco, usa-se o número da solicitação.
+3. Revise o valor recebido em COP. Ele vem preenchido com o preço da assinatura e pode ser diferente do preço global porque a assinatura conserva o preço histórico. Se alterar, o painel avisa e o pagamento fica registrado com o valor informado.
+4. Confirme com **Ativar por um mês**. O pagamento manual é registrado, estende-se um mês a partir do fim vigente ou de hoje (no teste gratuito, a partir de `max(hoy, fin_en)`), ativam-se o condomínio e a administração se estavam pendentes, o teste é convertido e a solicitação selecionada é fechada. A lista é recarregada com a nova vigência.
+
+**Como descartar uma solicitação.** Abra **Descartar** na linha correta. **Cancelar** não altera nada. Confirmar o descarte apenas fecha a solicitação: não modifica o acesso, a vigência nem os pagamentos.
+
+**Referência duplicada e erros frequentes.** Uma referência é usada uma vez por pagamento dentro da mesma assinatura. Se já existir, a API não estende outro mês, devolve erro e deixa a solicitação pendente; não diga à pessoa que o pagamento foi aplicado. Outras respostas frequentes: sessão expirada (entre novamente), sem permissão (a conta não é de superadministração), solicitação já atendida ou inexistente (recarregue o painel), valor inválido (deve ser inteiro positivo em COP), referência com mais de 500 caracteres e valor diferente (é aceito e fica registrado). Um condomínio desativado pela plataforma não é reativado por pagamento manual. Uma solicitação pendente não impede a limpeza de um teste gratuito vencido.
+
+Detalhes técnicos e contrato da API em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Contas da equipe
 

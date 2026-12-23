@@ -78,6 +78,7 @@ MIN_PRUEBA_DIAS_AVISO = 1
 MAX_PRUEBA_DIAS_AVISO = 90
 MIN_PASSWORD_BYTES = 8
 MAX_PASSWORD_BYTES = 72
+MAX_REFERENCIA_MANUAL = 500
 MAX_LARGO_NOMBRE = 120
 
 ESTADOS_CON_ACCESO = frozenset(
@@ -1762,6 +1763,30 @@ def registrar_fallo_pago(db: Session, suscripcion: Suscripcion, *, motivo: str) 
     db.commit()
 
 
+def referencia_pago_manual(suscripcion_id: int, referencia: str | None) -> str | None:
+    """Clave interna estable para una referencia humana de pago manual."""
+    ref_completa = (referencia or "").strip()
+    if not ref_completa:
+        return None
+    normalizada = f"{suscripcion_id}:{ref_completa.upper()}"
+    digest = hashlib.sha256(normalizada.encode("utf-8")).hexdigest()[:32]
+    return f"manual:ref:{digest}"
+
+
+def pago_manual_con_referencia(
+    db: Session, suscripcion: Suscripcion, referencia: str | None
+) -> PagoSuscripcion | None:
+    """Pago manual ya registrado con esa referencia para la suscripción."""
+    clave = referencia_pago_manual(suscripcion.id, referencia)
+    if clave is None:
+        return None
+    return (
+        db.query(PagoSuscripcion)
+        .filter(PagoSuscripcion.referencia == clave)
+        .first()
+    )
+
+
 def activar_manual(
     db: Session,
     suscripcion: Suscripcion,
@@ -1770,29 +1795,24 @@ def activar_manual(
     referencia: str | None = None,
     monto,
     solicitud_id: int | None = None,
+    rechazar_referencia_duplicada: bool = False,
 ) -> PagoSuscripcion:
     """Registra un pago manual y extiende un mes; idempotente por referencia."""
     db.query(Suscripcion).filter(
         Suscripcion.id == suscripcion.id
     ).with_for_update().populate_existing().first()
-    ref_completa = (referencia or "").strip()
-    ref = ref_completa[:500] or None
+    ref = (referencia or "").strip()[:MAX_REFERENCIA_MANUAL] or None
     if ref is None and solicitud_id is None:
         raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
     if ref is None and solicitud_id is not None:
         ref = f"solicitud:{int(solicitud_id)}"
-        ref_completa = ref
     referencia_pago = f"manual:{uuid4().hex}"
     if ref:
-        referencia_normalizada = f"{suscripcion.id}:{ref_completa.strip().upper()}"
-        digest = hashlib.sha256(referencia_normalizada.encode("utf-8")).hexdigest()[:32]
-        referencia_pago = f"manual:ref:{digest}"
-        existente = (
-            db.query(PagoSuscripcion)
-            .filter(PagoSuscripcion.referencia == referencia_pago)
-            .first()
-        )
+        referencia_pago = referencia_pago_manual(suscripcion.id, ref)
+        existente = pago_manual_con_referencia(db, suscripcion, ref)
         if existente is not None:
+            if rechazar_referencia_duplicada:
+                raise SuscripcionInvalida("suscripcion.error.referencia_duplicada")
             return existente
     motivo_no_reactivable = _motivo_no_reactivable(db, suscripcion)
     if motivo_no_reactivable is not None:
@@ -1811,7 +1831,7 @@ def activar_manual(
     if monto_cop != precio_esperado:
         detalle_pago = (
             f"{ref or 'pago manual'} (monto {monto_cop} distinto de {precio_esperado})"
-        )[:500]
+        )[:MAX_REFERENCIA_MANUAL]
     ahora = utcnow()
     primera = suscripcion.periodo_fin is None
     prueba = _prueba_de(suscripcion)

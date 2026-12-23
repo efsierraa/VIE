@@ -545,6 +545,199 @@
 
 {# La visibilidad del panel es cosmética: las mutaciones exigen ROLE_SUPERADMIN en require_api. #}
 {% if user and user.role == "superadmin" %}
+{% set total_pendientes = solicitudes_manuales_total %}
+<section class="card" id="pagos-manuales" aria-labelledby="pagos-manuales-titulo" tabindex="-1">
+  <div class="card-head">
+    <h2 id="pagos-manuales-titulo">{{ t('plataforma.pagos_manuales_titulo') }}</h2>
+    <span class="chip {{ 'pendiente' if total_pendientes else 'estado-activo' }}">{{ t('plataforma.pagos_manuales_pendientes_singular' if total_pendientes == 1 else 'plataforma.pagos_manuales_pendientes_plural', n=total_pendientes) }}</span>
+  </div>
+  <p class="hint">{{ t('plataforma.pagos_manuales_ayuda')|html_catalogo }}</p>
+  <p id="pagos-manuales-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+
+  <h3>{{ t('plataforma.pagos_manuales_pendientes_tabla_aria') }}</h3>
+  {% if solicitudes_manuales %}
+  <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_pendientes_tabla_aria')|e }}">
+    <table class="tabla-cartas">
+      <caption class="solo-lector">{{ t('plataforma.pagos_manuales_pendientes_tabla_aria') }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{{ t('plataforma.pagos_manuales_col_organizacion_conjunto') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_admin') }}</th>
+          <th scope="col">{{ t('plataforma.pagos_manuales_col_precio_plan') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_fecha') }}</th>
+          <th scope="col">{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in solicitudes_manuales %}
+        {% set org_pendiente = item.org.name if item.org else '—' %}
+        {% set conjunto_pendiente = item.conjunto.name if item.conjunto else '—' %}
+        {% set codigo_pendiente = item.conjunto.code if item.conjunto else '' %}
+        {% set admin_pendiente = item.admin.username if item.admin else '—' %}
+        {% set precio_pendiente = item.suscripcion.precio_cop if item.suscripcion else none %}
+        {% set precio_pendiente_texto = formatear_cop(precio_pendiente, idioma) if precio_pendiente is not none else '—' %}
+        <tr>
+          <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_organizacion_conjunto') }}">
+            <div class="pagos-manuales-celda">
+              <span><strong>{{ conjunto_pendiente }}</strong> <code>{{ codigo_pendiente }}</code></span>
+              <span class="hint">{{ org_pendiente }}</span>
+              {% if item.solicitud.nota %}<span class="hint pagos-manuales-nota">{{ item.solicitud.nota }}</span>{% endif %}
+            </div>
+          </td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ admin_pendiente }}</td>
+          <td class="pagos-manuales-precio" data-etiqueta="{{ t('plataforma.pagos_manuales_col_precio_plan') }}">{{ precio_pendiente_texto }}</td>
+          <td class="pagos-manuales-fecha" data-etiqueta="{{ t('plataforma.suscripciones_col_fecha') }}">{{ item.solicitud.creada_en|dt }}</td>
+          <td data-etiqueta="{{ t('comun.acciones') }}">
+            <div class="pagos-manuales-acciones">
+              <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}" data-organizacion="{{ org_pendiente|e }}" data-conjunto="{{ conjunto_pendiente|e }}" data-codigo="{{ codigo_pendiente|e }}" data-admin="{{ admin_pendiente|e }}" data-precio="{{ precio_pendiente if precio_pendiente is not none else '' }}" data-precio-texto="{{ precio_pendiente_texto|e }}" data-nota="{{ (item.solicitud.nota or '')|e }}" aria-label="{{ t('plataforma.pagos_manuales_activar_aria', conjunto=conjunto_pendiente, codigo=codigo_pendiente)|e }}">{{ t('plataforma.suscripciones_activar') }}</button>
+              <button type="button" class="small danger" data-suscripcion-accion="solicitud-descartar" data-solicitud-id="{{ item.solicitud.id }}" data-organizacion="{{ org_pendiente|e }}" data-conjunto="{{ conjunto_pendiente|e }}" data-codigo="{{ codigo_pendiente|e }}" data-admin="{{ admin_pendiente|e }}" data-precio="{{ precio_pendiente if precio_pendiente is not none else '' }}" data-precio-texto="{{ precio_pendiente_texto|e }}" data-nota="{{ (item.solicitud.nota or '')|e }}" aria-label="{{ t('plataforma.pagos_manuales_descartar_aria', conjunto=conjunto_pendiente, codigo=codigo_pendiente)|e }}">{{ t('plataforma.suscripciones_descartar') }}</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.pagos_manuales_sin_pendientes') }}</p>
+  {% endif %}
+  {% if solicitudes_truncadas %}
+  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas', total=solicitudes_manuales_total) }}</p>
+  {% endif %}
+
+  <details id="pagos-manuales-historial-pagos" class="pagos-manuales-historial">
+    <summary>{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_pagos_manuales|length, total=historial_pagos_manuales_total) if historial_pagos_manuales_truncado else historial_pagos_manuales_total }}</span></summary>
+    {% if historial_pagos_manuales %}
+    <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_pagos_titulo')|e }}">
+      <table class="tabla-cartas">
+        <caption class="solo-lector">{{ t('plataforma.pagos_manuales_historial_pagos_titulo') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('plataforma.suscripciones_col_organizacion') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_admin') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_monto_pagado') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_fecha') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_registrado_por') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_vigencia') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_referencia_detalle') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pago in historial_pagos_manuales %}
+          {% set suscripcion_pago = pago.suscripcion %}
+          {% set conjunto_pago = suscripcion_pago.conjunto if suscripcion_pago else none %}
+          {% set org_pago = conjunto_pago.organization if conjunto_pago else none %}
+          {% set admin_pago = suscripcion_pago.admin if suscripcion_pago else none %}
+          <tr>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_organizacion') }}">{{ org_pago.name if org_pago else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_conjunto') }}">{{ conjunto_pago.name if conjunto_pago else '—' }} <code>{{ conjunto_pago.code if conjunto_pago else '' }}</code></td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ admin_pago.username if admin_pago else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_monto_pagado') }}">{{ formatear_cop(pago.monto_cop, idioma) }}</td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_fecha') }}">{{ pago.pagado_en|dt if pago.pagado_en else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_registrado_por') }}">{{ pago.registrado_por or '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_vigencia') }}">{{ pago.periodo_fin|dt if pago.periodo_fin else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_referencia_detalle') }}"><span class="pagos-manuales-nota">{{ pago.detalle or '—' }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint">{{ t('plataforma.pagos_manuales_historial_pagos_vacio') }}</p>
+    {% endif %}
+    {% if historial_pagos_manuales_truncado %}
+    <p class="hint">{{ t('plataforma.pagos_manuales_historial_pagos_truncado') }}</p>
+    {% endif %}
+  </details>
+
+  <details id="pagos-manuales-historial-solicitudes" class="pagos-manuales-historial">
+    <summary>{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }} <span class="chip">{{ t('plataforma.pagos_manuales_historial_mostrados', mostrados=historial_solicitudes_manuales|length, total=historial_solicitudes_manuales_total) if historial_solicitudes_manuales_truncado else historial_solicitudes_manuales_total }}</span></summary>
+    {% if historial_solicitudes_manuales %}
+    <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo')|e }}">
+      <table class="tabla-cartas">
+        <caption class="solo-lector">{{ t('plataforma.pagos_manuales_historial_solicitudes_titulo') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('plataforma.suscripciones_col_organizacion') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+            <th scope="col">{{ t('plataforma.suscripciones_col_admin') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_fecha_solicitud') }}</th>
+            <th scope="col">{{ t('comun.estado') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_atendida_en') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_atendida_por') }}</th>
+            <th scope="col">{{ t('plataforma.pagos_manuales_col_nota') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for solicitud in historial_solicitudes_manuales %}
+          {% set suscripcion_solicitud = solicitud.suscripcion %}
+          {% set conjunto_solicitud = suscripcion_solicitud.conjunto if suscripcion_solicitud else none %}
+          {% set org_solicitud = conjunto_solicitud.organization if conjunto_solicitud else none %}
+          {% set admin_solicitud = suscripcion_solicitud.admin if suscripcion_solicitud else none %}
+          <tr>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_organizacion') }}">{{ org_solicitud.name if org_solicitud else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_conjunto') }}">{{ conjunto_solicitud.name if conjunto_solicitud else '—' }} <code>{{ conjunto_solicitud.code if conjunto_solicitud else '' }}</code></td>
+            <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ admin_solicitud.username if admin_solicitud else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_fecha_solicitud') }}">{{ solicitud.creada_en|dt if solicitud.creada_en else '—' }}</td>
+            {% set estado_solicitud = solicitud.estado if solicitud.estado in ('atendida', 'descartada') else 'desconocido' %}
+            <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip {{ 'estado-activo' if estado_solicitud == 'atendida' else ('estado-inactivo' if estado_solicitud == 'descartada' else 'pendiente') }}">{{ t('plataforma.pagos_manuales_estado_atendida') if estado_solicitud == 'atendida' else (t('plataforma.pagos_manuales_estado_descartada') if estado_solicitud == 'descartada' else t('plataforma.pagos_manuales_estado_desconocido')) }}</span></td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_atendida_en') }}">{{ solicitud.atendida_en|dt if solicitud.atendida_en else '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_atendida_por') }}">{{ solicitud.atendida_por or '—' }}</td>
+            <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_nota') }}">{% if solicitud.nota %}<span class="pagos-manuales-nota">{{ solicitud.nota }}</span>{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint">{{ t('plataforma.pagos_manuales_historial_solicitudes_vacio') }}</p>
+    {% endif %}
+    {% if historial_solicitudes_manuales_truncado %}
+    <p class="hint">{{ t('plataforma.pagos_manuales_historial_solicitudes_truncado') }}</p>
+    {% endif %}
+  </details>
+
+  <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual|default(500) }}" aria-modal="true" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
+    <div class="dialogo-uso-cabecera">
+      <h2 id="dialogo-activar-pago-manual-titulo">{{ t('plataforma.pagos_manuales_activar_titulo') }}</h2>
+      <button type="button" class="cerrar-tarjeta" id="dialogo-activar-pago-manual-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <p id="dialogo-activar-pago-manual-resumen" class="hint"></p>
+    <form id="dialogo-activar-pago-manual-form" class="form" novalidate>
+      <input type="hidden" name="solicitud_id" id="dialogo-activar-pago-manual-solicitud-id">
+      <div class="row campos-alineados">
+        <label>{{ t('plataforma.pagos_manuales_referencia_label') }}
+          <input name="referencia" id="dialogo-activar-pago-manual-referencia" type="text" autocapitalize="off" spellcheck="false" aria-describedby="dialogo-activar-pago-manual-referencia-ayuda">
+        </label>
+        <label>{{ t('plataforma.pagos_manuales_monto_label') }}
+          <input name="monto" id="dialogo-activar-pago-manual-monto" type="number" min="1" max="100000000" step="1" inputmode="numeric" required aria-describedby="dialogo-activar-pago-manual-monto-aviso">
+        </label>
+      </div>
+      <p id="dialogo-activar-pago-manual-referencia-ayuda" class="hint">{{ t('plataforma.pagos_manuales_referencia_ayuda', maximo=(max_referencia_manual|default(500))) }}</p>
+      <p id="dialogo-activar-pago-manual-monto-aviso" class="alert alerta" role="status" aria-live="polite" hidden></p>
+      <p id="dialogo-activar-pago-manual-error" class="alert error" role="alert" hidden></p>
+      <div class="row">
+        <button type="button" class="secundario" id="dialogo-activar-pago-manual-cancelar">{{ t('comun.cancelar') }}</button>
+        <button type="submit" id="dialogo-activar-pago-manual-confirmar">{{ t('plataforma.pagos_manuales_activar_confirmar') }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-descartar-solicitud" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-descartar-solicitud-titulo" aria-describedby="dialogo-descartar-solicitud-contexto dialogo-descartar-solicitud-consecuencia">
+    <div class="dialogo-uso-cabecera">
+      <h2 id="dialogo-descartar-solicitud-titulo">{{ t('plataforma.pagos_manuales_descartar_titulo') }}</h2>
+      <button type="button" class="cerrar-tarjeta" id="dialogo-descartar-solicitud-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <p id="dialogo-descartar-solicitud-contexto" class="hint"></p>
+    <p id="dialogo-descartar-solicitud-consecuencia">{{ t('plataforma.pagos_manuales_descartar_consecuencia') }}</p>
+    <p id="dialogo-descartar-solicitud-error" class="alert error" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="secundario" id="dialogo-descartar-solicitud-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
+      <button type="button" class="peligro" id="dialogo-descartar-solicitud-confirmar">{{ t('plataforma.pagos_manuales_descartar_confirmar') }}</button>
+    </div>
+  </dialog>
+</section>
 <details class="card" id="suscripciones-config">
   <summary>
     <span class="integracion-linea">
@@ -555,7 +748,7 @@
         <span class="chip" data-resumen="max">{{ t('plataforma.suscripciones_chip_max_conjuntos', maximo=formatear_entero(suscripcion_config.max_conjuntos_organizacion, idioma)) }}</span>
         <span class="chip {{ 'estado-activo' if suscripcion_config.pagos_habilitados else 'pendiente' }}" data-resumen="pagos">{{ t('plataforma.suscripciones_chip_pagos_on' if suscripcion_config.pagos_habilitados else 'plataforma.suscripciones_chip_pagos_off') }}</span>
         <span class="chip {{ 'estado-activo' if suscripcion_config.prueba_habilitada|default(false) else 'pendiente' }}" data-resumen="prueba">{{ t('plataforma.suscripciones_chip_prueba_on' if suscripcion_config.prueba_habilitada|default(false) else 'plataforma.suscripciones_chip_prueba_off') }}</span>
-        <span class="chip {{ 'pendiente' if solicitudes_manuales else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitudes', n=solicitudes_manuales|length) }}</span>
+        <span class="chip {{ 'pendiente' if total_pendientes else 'estado-activo' }}">{{ t('plataforma.suscripciones_chip_solicitud_singular' if total_pendientes == 1 else 'plataforma.suscripciones_chip_solicitudes', n=total_pendientes) }}</span>
       </span>
     </span>
   </summary>
@@ -564,7 +757,7 @@
 
   <form class="form" id="suscripciones-config-form" novalidate>
     <h3>{{ t('plataforma.suscripciones_config_titulo') }}</h3>
-    <div class="row">
+    <div class="row campos-alineados">
       <label>{{ t('plataforma.suscripciones_precio') }}
         <input name="precio_cop" type="number" min="1000" max="100000000" step="1" inputmode="numeric" value="{{ suscripcion_config.precio_cop }}" required>
       </label>
@@ -593,7 +786,7 @@
       <span>{{ t('plataforma.suscripciones_prueba_habilitada') }}</span>
     </label>
     <p class="hint" id="suscripciones-prueba-ayuda">{{ t('plataforma.suscripciones_prueba_ayuda')|html_catalogo }}</p>
-    <div class="row">
+    <div class="row campos-alineados">
       <label>{{ t('plataforma.suscripciones_prueba_dias') }}
         <input name="prueba_dias" type="number" min="1" max="90" step="1" inputmode="numeric" aria-describedby="suscripciones-prueba-rangos" value="{{ suscripcion_config.prueba_dias|default(30) }}" required>
       </label>
@@ -609,76 +802,42 @@
     <button type="submit">{{ t('comun.guardar') }}</button>
   </form>
 
-  <h3>{{ t('plataforma.suscripciones_solicitudes_titulo') }}</h3>
-  {% if solicitudes_manuales %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>{{ t('plataforma.suscripciones_col_organizacion') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_conjunto') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_admin') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_monto') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_fecha') }}</th>
-          <th>{{ t('comun.acciones') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in solicitudes_manuales %}
-        <tr>
-          <td>{{ item.org.name if item.org else '—' }}</td>
-          <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
-          <td>{{ item.admin.username if item.admin else '—' }}</td>
-          <td>{% if item.suscripcion %}{{ formatear_cop(item.suscripcion.precio_cop, idioma) }}{% else %}—{% endif %}</td>
-          <td>{{ item.solicitud.creada_en|dt }}</td>
-          <td>
-            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
-            <button type="button" class="small danger" data-suscripcion-accion="solicitud-descartar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_descartar') }}</button>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="hint">{{ t('plataforma.suscripciones_sin_solicitudes') }}</p>
-  {% endif %}
-  {% if solicitudes_truncadas %}
-  <p class="hint">{{ t('plataforma.suscripciones_solicitudes_truncadas') }}</p>
-  {% endif %}
-
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
   {% if suscripciones_plataforma %}
-  <div class="table-wrap">
-    <table>
+  <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.suscripciones_lista_titulo')|e }}">
+    <table class="tabla-cartas tabla-suscripciones">
+      <caption class="solo-lector">{{ t('plataforma.suscripciones_lista_titulo') }}</caption>
       <thead>
         <tr>
-          <th>{{ t('plataforma.suscripciones_col_organizacion') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_conjunto') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_admin') }}</th>
-          <th>{{ t('comun.estado') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_precio') }}</th>
-          <th>{{ t('plataforma.suscripciones_col_vigencia') }}</th>
-          <th>{{ t('comun.acciones') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_organizacion') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_admin') }}</th>
+          <th scope="col">{{ t('comun.estado') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_precio') }}</th>
+          <th scope="col">{{ t('plataforma.suscripciones_col_vigencia') }}</th>
+          <th scope="col">{{ t('comun.acciones') }}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in suscripciones_plataforma %}
+        {% set org_suscripcion = item.org.name if item.org else '—' %}
+        {% set conjunto_suscripcion = item.conjunto.name if item.conjunto else '—' %}
+        {% set codigo_suscripcion = item.conjunto.code if item.conjunto else '' %}
         <tr>
-          <td>{{ item.org.name if item.org else '—' }}</td>
-          <td>{{ item.conjunto.name if item.conjunto else '—' }} <code>{{ item.conjunto.code if item.conjunto else '' }}</code></td>
-          <td>{{ item.admin.username if item.admin else '—' }}</td>
-          <td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_organizacion') }}">{{ org_suscripcion }}</td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_conjunto') }}">{{ conjunto_suscripcion }} <code>{{ codigo_suscripcion }}</code></td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ item.admin.username if item.admin else '—' }}</td>
+          <td data-etiqueta="{{ t('comun.estado') }}">
             {% set estado_clase = item.estado if item.estado in estados_validos else 'pendiente' %}
             {% set estado_texto = item.estado if item.estado in estados_validos else 'desconocido' %}
             <span class="chip chip-suscripcion-{{ estado_clase }}">{{ t('suscripcion.estado.' ~ estado_texto) }}</span>
             {% if item.solicitud %}<span class="chip pendiente">{{ t('plataforma.suscripciones_solicitud_pendiente') }}</span>{% endif %}
           </td>
-          <td>{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
-          <td>{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
-          <td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_precio') }}">{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_vigencia') }}">{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
+          <td data-etiqueta="{{ t('comun.acciones') }}">
             {% if item.solicitud %}
-            <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}">{{ t('plataforma.suscripciones_activar') }}</button>
+            <a class="small" href="#pagos-manuales" aria-label="{{ t('plataforma.pagos_manuales_ver_en_panel_aria', conjunto=conjunto_suscripcion, codigo=codigo_suscripcion)|e }}">{{ t('plataforma.pagos_manuales_ver_en_panel') }}</a>
             {% else %}—{% endif %}
           </td>
         </tr>

@@ -67,13 +67,32 @@ En **`/plataforma → Suscripciones`** la superadministración:
 
 - configura el precio mensual en COP, el límite de cuentas, el máximo de conjuntos por organización, los días de gracia y el correo de soporte;
 - activa o desactiva la prueba gratuita (`prueba_habilitada`) y configura su duración, cupo de cuentas y días de aviso;
-- revisa las solicitudes de pago manual creadas cuando Mercado Pago falla o el comprador elige transferencia;
-- activa un mes de servicio para una solicitud o una suscripción, lo que registra el pago manual y activa el conjunto y su admin si estaban pendientes (durante una prueba, convierte el Conjunto y el mes empieza en `max(hoy, fin_en)`);
-- descarta solicitudes manuales sin tocar el acceso y consulta el estado y la vigencia de las suscripciones.
+- consulta el estado y la vigencia de las suscripciones.
+
+Las solicitudes de pago manual y su activación o descarte están en `/plataforma → Pagos manuales`; la subsección siguiente describe ese flujo.
 
 Apagar el interruptor de la prueba impide pruebas nuevas; las que ya están activas siguen su ciclo hasta `fin_en`. La reversión es aditiva: no se eliminan tablas ni datos al desactivarla.
 
 El pago automático usa Mercado Pago Suscripciones en COP y un webhook firmado en `/webhooks/mercadopago`. Si Mercado Pago no está configurado o falla, la compra muestra el correo `soporte@vie-app.co` y queda registrada para activación manual. Las credenciales de Mercado Pago se cargan en `.env` local o en las variables de Railway; nunca se guardan en la base ni se muestran en el panel. El procedimiento técnico y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Pagos manuales para el asistente de soporte
+
+La persona de superadministración entra por `/login` con el código `plataforma` y su 2FA. La ruta es `/plataforma → Pagos manuales`. Esta tarjeta está siempre visible y agrupa el **pago manual**, las **solicitudes** pendientes y su historial.
+
+**Qué muestra el panel.** El contador de solicitudes pendientes; la tabla de solicitudes con organización, conjunto y código, administración, precio del plan, fecha y nota; el historial de pagos manuales con monto, fecha, quién registró, vigencia y referencia o detalle; y las solicitudes atendidas y descartadas con su estado, fecha, responsable y nota.
+
+**Cómo activar un mes.**
+
+1. Abre **Activar un mes** en la solicitud correcta y revisa organización, conjunto, código, administración y precio.
+2. Escribe una referencia opcional (`referencia`, máximo 500 caracteres). Si la dejas vacía, se usa el número de la solicitud.
+3. Revisa el monto recibido en COP. Se precarga con el precio de esa suscripción; puede ser distinto del precio global porque conserva el precio histórico. Si lo cambias, el panel avisa y el pago queda anotado con el monto escrito.
+4. Confirma con **Activar por un mes**. Se registra el pago manual, se extiende un mes desde el fin vigente o desde hoy (en una prueba gratuita, desde `max(hoy, fin_en)`), se activan el conjunto y la administración si estaban pendientes, se convierte la prueba y se cierra la solicitud seleccionada. La lista se recarga con la nueva vigencia.
+
+**Cómo descartar una solicitud.** Abre **Descartar** en la fila correcta. **Cancelar** no cambia nada. Confirmar el descarte solo cierra la solicitud: no modifica el acceso, la vigencia ni los pagos.
+
+**Referencia duplicada y errores frecuentes.** Una referencia se usa una vez por pago dentro de la misma suscripción. Si ya existe, la API no extiende otro mes, devuelve un error y deja la solicitud pendiente; no le digas a la persona que el pago quedó aplicado. Otras respuestas frecuentes: sesión vencida (vuelve a entrar), sin permisos (la cuenta no es de superadministración), solicitud ya atendida o inexistente (recarga el panel), monto inválido (debe ser entero positivo en COP), referencia mayor a 500 caracteres y monto distinto (se acepta y queda anotado). Un conjunto desactivado por la plataforma no se reactiva con un pago manual. Una solicitud pendiente no frena la purga de una prueba gratuita vencida.
+
+El detalle técnico y el contrato de la API están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Cuentas del personal
 

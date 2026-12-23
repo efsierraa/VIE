@@ -1921,6 +1921,32 @@ def _agregar_columnas_contingencia_paquetes() -> None:
     )
 
 
+def _agregar_indices_pagos_manuales() -> None:
+    """Índices del historial de pagos manuales (#330); idempotente."""
+    sentencias = (
+        (
+            "ix_pagos_suscripcion_proveedor_pagado_en",
+            "CREATE INDEX IF NOT EXISTS ix_pagos_suscripcion_proveedor_pagado_en "
+            "ON pagos_suscripcion (proveedor, pagado_en)",
+        ),
+        (
+            "ix_solicitudes_pago_manual_estado_atendida_creada",
+            "CREATE INDEX IF NOT EXISTS ix_solicitudes_pago_manual_estado_atendida_creada "
+            "ON solicitudes_pago_manual (estado, atendida_en, creada_en)",
+        ),
+    )
+    for nombre, sentencia in sentencias:
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencia)
+        except SQLAlchemyError as exc:
+            _vie_log.warning(
+                "indice_pagos_manuales_fallo indice=%s error=%s",
+                nombre,
+                _sin_credenciales(str(exc))[:200],
+            )
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
@@ -1989,6 +2015,7 @@ def _ensure_schema():
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
+    _agregar_indices_pagos_manuales()  # #330: historial por fecha
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
     faltantes = {"nombres", "apellidos"} - cols
