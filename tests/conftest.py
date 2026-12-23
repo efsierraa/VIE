@@ -79,6 +79,7 @@ os.environ["VIE_WIKI_DIR"] = os.path.join(
 )
 os.environ["VIE_WIKI_ALLOW_LOCAL"] = "1"
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -101,7 +102,27 @@ def conjunto_test_id() -> int:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def database():
+def bcrypt_rapido():
+    """Baja el costo de bcrypt solo en pruebas: el login no debe dominar la suite.
+
+    Aplica solo a llamadas por atributo (`bcrypt.gensalt`), que es como lo usa
+    `app/auth.py`; una referencia importada antes de montar el fixture conserva
+    el costo real.
+    """
+    original = bcrypt.gensalt
+
+    def gensalt_rapido(*args, **kwargs):
+        if not args and "rounds" not in kwargs:
+            kwargs["rounds"] = 4
+        return original(*args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bcrypt, "gensalt", gensalt_rapido)
+        yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database(bcrypt_rapido):
     if engine.dialect.name == "sqlite" and os.path.exists(DB_FILE):
         os.remove(DB_FILE)
     if engine.dialect.name != "sqlite":
