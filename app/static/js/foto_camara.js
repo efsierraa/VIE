@@ -15,6 +15,43 @@
     return clave;
   }
 
+  function leerCamaraGuardada() {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
+    try {
+      return localStorage.getItem("vie_camara_id") || "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function restriccionesVideoCamara(opciones, usarAutomatica, idCamara) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+    }
+    const id = usarAutomatica
+      ? ""
+      : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
+    if (id) return {...opciones, deviceId: {exact: String(id)}};
+    return {...opciones, facingMode: {ideal: "environment"}};
+  }
+
+  function esErrorCamaraNoDisponible(err) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return modulo.esErrorCamaraNoDisponible(err);
+    }
+    const nombre = err && err.name ? String(err.name) : "";
+    const mensaje = String(err && err.message ? err.message : err || "");
+    return nombre === "OverconstrainedError"
+      || nombre === "NotFoundError"
+      || mensaje.includes("OverconstrainedError")
+      || mensaje.includes("NotFoundError");
+  }
+
   // Coarse, none o sin matchMedia usan la cámara nativa del input; solo un
   // puntero fino abre el diálogo con getUserMedia.
   function usarCamaraNativa() {
@@ -381,36 +418,29 @@
   }
 
   async function iniciarCamara(generacion) {
-    const moduloCamara = window.CamaraDispositivo;
-    if (!moduloCamara
-      || typeof moduloCamara.leerCamaraGuardada !== "function"
-      || typeof moduloCamara.restriccionesVideoCamara !== "function"
-      || typeof moduloCamara.esErrorCamaraNoDisponible !== "function") {
-      mostrarError("js.foto_camara.sin_api");
-      return;
-    }
     const media = navigator && navigator.mediaDevices;
     if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
       mostrarError("js.foto_camara.sin_api");
       return;
     }
-    const id = moduloCamara.leerCamaraGuardada();
+    const id = leerCamaraGuardada();
     let stream = null;
     let respaldo = false;
     try {
       stream = await media.getUserMedia({
-        video: moduloCamara.restriccionesVideoCamara({}, false, id),
+        video: restriccionesVideoCamara({}, false, id),
         audio: false,
       });
     } catch (err) {
       if (generacion !== estado.generacion || !estado.abierto) return;
-      if (!id || !moduloCamara.esErrorCamaraNoDisponible(err)) {
+      if (!id || !esErrorCamaraNoDisponible(err)) {
         mostrarError(mensajeErrorCamara(err));
         return;
       }
+      if (generacion !== estado.generacion || !estado.abierto) return;
       try {
         stream = await media.getUserMedia({
-          video: moduloCamara.restriccionesVideoCamara({}, true, id),
+          video: restriccionesVideoCamara({}, true, id),
           audio: false,
         });
         respaldo = true;

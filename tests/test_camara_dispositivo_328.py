@@ -228,6 +228,7 @@ async function probarIdentificacion() {
       error,
       camaraLeida: api.camaraGuardada(),
       reconocidaNoDisponible: api.esErrorCamaraNoDisponible({ name: "NotReadableError" }),
+      reconocidaNotFound: api.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
       guardada: datos.getItem("vie_camara_id"),
     };
   }
@@ -246,6 +247,11 @@ async function probarIdentificacion() {
       respuestas: [{ error: "NotFoundError" }],
     }),
     sinModulo: await escenario({ guardada: "cam-doc", sinModulo: true }),
+    sinModuloRespaldoNotFound: await escenario({
+      guardada: "cam-doc",
+      sinModulo: true,
+      respuestas: [{ error: "NotFoundError" }],
+    }),
   };
 }
 
@@ -273,10 +279,16 @@ function probarPorteria() {
   const sinModulo = crear(false, almacenSinModulo);
   const faltante = {
     leer: sinModulo.contexto.leerCamaraGuardada(),
+    restriccionesDesdeAlmacen: sinModulo.contexto.restriccionesVideoCamara({}, false, null),
+    restriccionesConId: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
+    restriccionesAutomatica: sinModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
+    errorNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
+    errorTexto: sinModulo.contexto.esErrorCamaraNoDisponible(new Error("OverconstrainedError: no")),
+    errorPermiso: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
     guardar: sinModulo.contexto.guardarCamaraSeleccionada("cam-x"),
-    restricciones: sinModulo.contexto.restriccionesVideoCamara({ width: { ideal: 1920 } }, false, "cam-p"),
-    error: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
-    guardada: almacenSinModulo.getItem("vie_camara_id"),
+    trasGuardar: almacenSinModulo.getItem("vie_camara_id"),
+    borrar: sinModulo.contexto.guardarCamaraSeleccionada(""),
+    trasBorrar: almacenSinModulo.getItem("vie_camara_id"),
   };
   const llamadas = [];
   const conStub = crear(false, almacenar({}), {
@@ -343,6 +355,14 @@ async function escenarioFoto(opciones) {
             if (respuesta && respuesta.error) {
               const err = new Error(respuesta.message || respuesta.error);
               err.name = respuesta.error;
+              if (respuesta.cerrarAntes) {
+                return new Promise((resolve, reject) => {
+                  setTimeout(() => {
+                    window.FotoCamara.cerrar();
+                    reject(err);
+                  }, 10);
+                });
+              }
               return Promise.reject(err);
             }
             return Promise.resolve(crearStream());
@@ -365,7 +385,11 @@ async function escenarioFoto(opciones) {
     detenerEscaner() {},
   });
   boton.click();
-  await esperarResultadoFoto(document);
+  if (opciones.cerrarAlRechazar) {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  } else {
+    await esperarResultadoFoto(document);
+  }
   const dialogo = document.body.children.find((nodo) => nodo.tagName === "DIALOG");
   const aviso = dialogo ? dialogo.querySelector(".foto-camara-aviso") : null;
   const error = dialogo ? dialogo.querySelector(".foto-camara-error") : null;
@@ -380,6 +404,7 @@ async function escenarioFoto(opciones) {
     errorTexto: error ? error.textContent : "",
     errorRole: error ? error.getAttribute("role") : null,
     tomarDisabled: tomar ? tomar.disabled : null,
+    dialogoOpen: dialogo ? dialogo.open : null,
     guardada: almacen.getItem("vie_camara_id"),
   };
 }
@@ -422,6 +447,16 @@ async function escenarioFoto(opciones) {
     }),
     automatica: await escenarioFoto({ guardada: "" }),
     sinModulo: await escenarioFoto({ guardada: "cam-b", sinModulo: true }),
+    sinModuloRespaldo: await escenarioFoto({
+      guardada: "cam-b",
+      sinModulo: true,
+      respuestas: [{ error: "NotFoundError" }],
+    }),
+    retryTrasCierre: await escenarioFoto({
+      guardada: "cam-b",
+      cerrarAlRechazar: true,
+      respuestas: [{ error: "NotFoundError", cerrarAntes: true }],
+    }),
   };
   console.log(JSON.stringify({ modulo, foto, identificacion, porteria }));
 })();
@@ -580,13 +615,33 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert automatica["tomarDisabled"] is False
 
     sin_modulo = foto["sinModulo"]
-    assert sin_modulo["llamadas"] == []
+    assert sin_modulo["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
     assert sin_modulo["avisoVisible"] is False
-    assert sin_modulo["errorVisible"] is True
-    assert sin_modulo["errorTexto"] == "js.foto_camara.sin_api"
-    assert sin_modulo["errorRole"] == "alert"
-    assert sin_modulo["tomarDisabled"] is True
+    assert sin_modulo["errorVisible"] is False
+    assert sin_modulo["tomarDisabled"] is False
     assert sin_modulo["guardada"] == "cam-b"
+
+    sin_modulo_respaldo = foto["sinModuloRespaldo"]
+    assert sin_modulo_respaldo["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False},
+        {"video": {"facingMode": {"ideal": "environment"}}, "audio": False},
+    ]
+    assert sin_modulo_respaldo["avisoVisible"] is True
+    assert sin_modulo_respaldo["avisoTexto"] == "js.foto_camara.camara_automatica_aviso"
+    assert sin_modulo_respaldo["errorVisible"] is False
+    assert sin_modulo_respaldo["tomarDisabled"] is False
+    assert sin_modulo_respaldo["guardada"] == "cam-b"
+
+    tras_cierre = foto["retryTrasCierre"]
+    assert tras_cierre["llamadas"] == [
+        {"video": {"deviceId": {"exact": "cam-b"}}, "audio": False}
+    ]
+    assert tras_cierre["dialogoOpen"] is False
+    assert tras_cierre["avisoVisible"] is False
+    assert tras_cierre["errorVisible"] is False
+    assert tras_cierre["guardada"] == "cam-b"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -625,23 +680,38 @@ def test_identificacion_respaldo_js_vm_conserva_preferencia():
     assert sin_preferencia["guardada"] is None
 
     sin_modulo = ident["sinModulo"]
-    assert sin_modulo["llamadas"] == [automatica]
+    assert sin_modulo["llamadas"] == [con_guardada]
     assert sin_modulo["respaldo"] is False
     assert sin_modulo["error"] is None
-    assert sin_modulo["camaraLeida"] == ""
+    assert sin_modulo["camaraLeida"] == "cam-doc"
     assert sin_modulo["reconocidaNoDisponible"] is False
+    assert sin_modulo["reconocidaNotFound"] is True
     assert sin_modulo["guardada"] == "cam-doc"
+
+    sin_modulo_respaldo = ident["sinModuloRespaldoNotFound"]
+    assert sin_modulo_respaldo["llamadas"] == [con_guardada, automatica]
+    assert sin_modulo_respaldo["respaldo"] is True
+    assert sin_modulo_respaldo["error"] is None
+    assert sin_modulo_respaldo["camaraLeida"] == "cam-doc"
+    assert sin_modulo_respaldo["reconocidaNotFound"] is True
+    assert sin_modulo_respaldo["guardada"] == "cam-doc"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
     porteria = _ejecutar_script()["porteria"]
     assert porteria["faltante"] == {
-        "leer": "",
-        "guardar": False,
-        "restricciones": {"width": {"ideal": 1920}, "facingMode": {"ideal": "environment"}},
-        "error": False,
-        "guardada": "cam-p",
+        "leer": "cam-p",
+        "restriccionesDesdeAlmacen": {"deviceId": {"exact": "cam-p"}},
+        "restriccionesConId": {"width": {"ideal": 1920}, "deviceId": {"exact": "cam-p"}},
+        "restriccionesAutomatica": {"facingMode": {"ideal": "environment"}},
+        "errorNotFound": True,
+        "errorTexto": True,
+        "errorPermiso": False,
+        "guardar": True,
+        "trasGuardar": "cam-x",
+        "borrar": True,
+        "trasBorrar": None,
     }
     assert porteria["normalizado"] == {
         "numero": True,

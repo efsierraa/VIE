@@ -443,9 +443,26 @@
 
   function camaraGuardada() {
     const modulo = window.CamaraDispositivo;
-    return modulo && typeof modulo.leerCamaraGuardada === "function"
-      ? modulo.leerCamaraGuardada()
-      : "";
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
+    try {
+      return localStorage.getItem("vie_camara_id") || "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function restriccionesVideoCamara(opciones, usarAutomatica, idCamara) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+    }
+    const id = usarAutomatica
+      ? ""
+      : (idCamara === null || idCamara === undefined ? camaraGuardada() : idCamara);
+    if (id) return { ...opciones, deviceId: { exact: String(id) } };
+    return { ...opciones, facingMode: { ideal: "environment" } };
   }
 
   function normalizarPalabras(valor) {
@@ -788,9 +805,13 @@
 
   function esErrorCamaraNoDisponible(err) {
     const modulo = window.CamaraDispositivo;
-    return modulo && typeof modulo.esErrorCamaraNoDisponible === "function"
-      ? modulo.esErrorCamaraNoDisponible(err)
-      : false;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return modulo.esErrorCamaraNoDisponible(err);
+    }
+    const nombre = err && err.name ? String(err.name) : "";
+    const texto = String(err && err.message ? err.message : err || "");
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
+      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
   }
 
   function zoomDigitalDocumento(caja) {
@@ -828,22 +849,15 @@
     }
     const id = camaraGuardada();
     const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
-    const restricciones = (usarAutomatica) => {
-      const modulo = window.CamaraDispositivo;
-      if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
-        return modulo.restriccionesVideoCamara(base, usarAutomatica, id);
-      }
-      return { ...base, facingMode: { ideal: "environment" } };
-    };
     const pedir = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
     let respaldo = false;
     let stream;
     try {
-      stream = await pedir(restricciones(false));
+      stream = await pedir(restriccionesVideoCamara(base, false, id));
     } catch (err) {
       if (!id || !esErrorCamaraNoDisponible(err)) throw err;
       respaldo = true;
-      stream = await pedir(restricciones(true));
+      stream = await pedir(restriccionesVideoCamara(base, true, id));
     }
     if (!id) {
       const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;

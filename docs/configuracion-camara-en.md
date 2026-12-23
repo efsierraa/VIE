@@ -50,9 +50,9 @@ The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens th
 
 ## Camera startup and fallback
 
-`app/static/js/camara_dispositivo.js`, loaded in `base.html`, exposes `window.CamaraDispositivo` with reading and writing of `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`, and `esErrorCamaraNoDisponible(err)`. It is used by `porteria.js`, `identificacion.js`, and `foto_camara.js`; the logic lives only in `camara_dispositivo.js` and consumers delegate to `window.CamaraDispositivo` without local copies.
+`app/static/js/camara_dispositivo.js`, loaded in `base.html`, exposes `window.CamaraDispositivo` with reading and writing of `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`, and `esErrorCamaraNoDisponible(err)`. It is used by `porteria.js`, `identificacion.js`, and `foto_camara.js`. On the normal path consumers delegate to `window.CamaraDispositivo`; if the module is not loaded (for example, a cached HTML page), they use a minimal local fallback that reads `vie_camara_id`, applies `deviceId: {exact: id}` or `facingMode: {ideal: "environment"}`, and recognizes `OverconstrainedError`/`NotFoundError` by name or text.
 
-`app/static/js/porteria.js` exposes the shared functions, which delegate directly to `CamaraDispositivo`:
+`app/static/js/porteria.js` exposes the shared functions, which delegate to `CamaraDispositivo` when available and use that fallback if it is missing:
 
 - `leerCamaraGuardada()` and `guardarCamaraSeleccionada(deviceId)`: read and write `vie_camara_id` with error handling (for example, private mode).
 - `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`, `actualizarEstadoRestauracion()`, and `sincronizarConfigRestauracion()`: read, save, and paint the `vie_restauracion_ia` preference through `RestauracionBarras.restauracionIaActiva()` and `guardarRestauracionIa()`. The preference is only saved when **Save** is pressed; **Cancel** discards the change.

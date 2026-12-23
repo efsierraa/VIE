@@ -104,11 +104,14 @@ opera o mesmo leitor `EscaneoBarras`:
 `window.CamaraDispositivo` com a leitura e escrita de `vie_camara_id`,
 `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)` e
 `esErrorCamaraNoDisponible(err)`. Usam-no `porteria.js`, `identificacion.js` e
-`foto_camara.js`. A lógica vive só em `camara_dispositivo.js` e os consumidores delegam
-em `window.CamaraDispositivo`; não mantêm cópias locais.
+`foto_camara.js`. No caminho normal os consumidores delegam em
+`window.CamaraDispositivo`; se o módulo não estiver carregado (por exemplo, um HTML
+em cache), usam um fallback mínimo local que lê `vie_camara_id`, aplica
+`deviceId: {exact: id}` ou `facingMode: {ideal: "environment"}` e reconhece
+`OverconstrainedError`/`NotFoundError` por nome ou texto.
 
-`app/static/js/porteria.js` expõe as funções compartilhadas, que delegam diretamente
-em `CamaraDispositivo`:
+`app/static/js/porteria.js` expõe as funções compartilhadas, que delegam em
+`CamaraDispositivo` quando disponível e usam esse fallback se faltar:
 
 - `leerCamaraGuardada()` e `guardarCamaraSeleccionada(deviceId)`: leem e escrevem
   `vie_camara_id` com tratamento de erros (por exemplo, modo privado).
