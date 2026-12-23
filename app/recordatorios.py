@@ -20,7 +20,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import html
-import inspect
 import json
 import logging
 import smtplib
@@ -457,21 +456,21 @@ def _recortar_sin_partir_urls(texto: str, limite: int) -> str:
     """
     if len(texto) <= limite:
         return texto
-    if limite <= 1:
-        return "…"[: max(limite, 0)]
+    if limite <= 0:
+        return ""
+    if limite == 1:
+        return "…"
     corte = texto[: limite - 1]
-    for marca in ("https://", "http://"):
-        inicio = corte.rfind(marca)
-        if inicio == -1:
-            continue
+    inicios = [corte.rfind(marca) for marca in ("https://", "http://")]
+    inicio = max(inicios)
+    if inicio >= 0:
         fin = len(texto)
         for delimitador in (" ", "|", "\n", ")", "]", ">"):
             posicion = texto.find(delimitador, inicio)
             if posicion != -1:
                 fin = min(fin, posicion)
-        if fin > limite:
+        if fin > limite - 1:
             corte = corte[:inicio].rstrip(" |·—-:(")
-        break
     return corte.rstrip() + "…"
 
 
@@ -574,7 +573,9 @@ def construir_aviso_paquetes(
       del código corto. Instrucción de presentar QR o código; el QR registra
       entrega segura.
     - Tercero: formato efectivo del conjunto; instrucción de presentar código
-      y documento de identidad.
+      y documento de identidad. Un tercero histórico sin código corto en modo
+      `barras` no tiene Code128 posible: se usa el QR firmado como alternativa
+      válida (misma regla que `reclamo_paquete.imagenes_paquete`).
     - Solo los primeros `MAX_IMAGENES_PAQUETES` paquetes llevan imágenes y URL
       pública; todos se listan en el texto con su código.
     """
@@ -963,18 +964,6 @@ def estado_avisos(
     return resultado
 
 
-def _firma_acepta(func, nombre: str) -> bool:
-    """Indica si el callable acepta el parámetro nombrado (o `**kwargs`)."""
-    try:
-        parametros = inspect.signature(func).parameters.values()
-    except (TypeError, ValueError):
-        return False
-    return any(
-        p.name == nombre or p.kind == inspect.Parameter.VAR_KEYWORD
-        for p in parametros
-    )
-
-
 def _aviso_para_canal(
     canal: str,
     paquetes: list[Package],
@@ -984,9 +973,7 @@ def _aviso_para_canal(
     para_tercero: bool,
     adaptador: Adaptador,
 ) -> dict:
-    incluir_imagenes = canal == CANAL_EMAIL and hasattr(
-        adaptador, "enviar_paquete"
-    ) and _firma_acepta(adaptador.enviar_paquete, "imagenes")
+    incluir_imagenes = canal == CANAL_EMAIL and isinstance(adaptador, AdaptadorEmail)
     return construir_aviso_paquetes(
         paquetes,
         conjunto=conjunto,
@@ -1003,23 +990,35 @@ async def _enviar_aviso(
     aviso: dict,
     paquetes: list[Package],
 ) -> None:
-    if not hasattr(adaptador, "enviar_paquete"):
+    """Envía con el contrato explícito de cada adaptador real.
+
+    Los dobles de prueba que solo implementan `enviar_paquete(dest, asunto,
+    texto, paquetes)` o `enviar(...)` siguen funcionando sin kwargs nuevos.
+    """
+    if isinstance(adaptador, AdaptadorEmail):
+        await adaptador.enviar_paquete(
+            destinatario,
+            aviso["asunto"],
+            aviso["texto"],
+            paquetes,
+            html=aviso["html"],
+            imagenes=aviso["imagenes"],
+        )
+    elif isinstance(adaptador, AdaptadorWhatsApp):
+        await adaptador.enviar_paquete(
+            destinatario,
+            aviso["asunto"],
+            aviso["texto"],
+            paquetes,
+            resumen=aviso["resumen"],
+            media_urls=aviso["media_urls"],
+        )
+    elif hasattr(adaptador, "enviar_paquete"):
+        await adaptador.enviar_paquete(
+            destinatario, aviso["asunto"], aviso["texto"], paquetes
+        )
+    else:
         await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
-        return
-    kwargs: dict = {}
-    if canal == CANAL_EMAIL:
-        if _firma_acepta(adaptador.enviar_paquete, "html"):
-            kwargs["html"] = aviso["html"]
-        if _firma_acepta(adaptador.enviar_paquete, "imagenes"):
-            kwargs["imagenes"] = aviso["imagenes"]
-    elif canal == CANAL_WHATSAPP:
-        if _firma_acepta(adaptador.enviar_paquete, "resumen"):
-            kwargs["resumen"] = aviso["resumen"]
-        if _firma_acepta(adaptador.enviar_paquete, "media_urls"):
-            kwargs["media_urls"] = aviso["media_urls"]
-    await adaptador.enviar_paquete(
-        destinatario, aviso["asunto"], aviso["texto"], paquetes, **kwargs
-    )
 
 
 async def enviar_a_residente(
@@ -1055,8 +1054,8 @@ async def enviar_a_residente(
     fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     base_publica: str | None = None
-    aviso_con_imagenes: dict | None = None
-    aviso_sin_imagenes: dict | None = None
+    aviso_email: dict | None = None
+    aviso_texto: dict | None = None
     enviados = 0
     for canal in CANALES:
         destinatario = destinos.get(canal)
@@ -1093,14 +1092,9 @@ async def enviar_a_residente(
         try:
             if base_publica is None:
                 base_publica = _base_publica(db)
-            necesita_imagenes = (
-                canal == CANAL_EMAIL
-                and hasattr(adaptador, "enviar_paquete")
-                and _firma_acepta(adaptador.enviar_paquete, "imagenes")
-            )
-            if necesita_imagenes:
-                if aviso_con_imagenes is None:
-                    aviso_con_imagenes = _aviso_para_canal(
+            if canal == CANAL_EMAIL and isinstance(adaptador, AdaptadorEmail):
+                if aviso_email is None:
+                    aviso_email = _aviso_para_canal(
                         canal,
                         paquetes,
                         conjunto=conjunto,
@@ -1108,12 +1102,10 @@ async def enviar_a_residente(
                         para_tercero=False,
                         adaptador=adaptador,
                     )
-                aviso = aviso_con_imagenes
-            elif aviso_con_imagenes is not None:
-                aviso = aviso_con_imagenes
+                aviso = aviso_email
             else:
-                if aviso_sin_imagenes is None:
-                    aviso_sin_imagenes = _aviso_para_canal(
+                if aviso_texto is None:
+                    aviso_texto = _aviso_para_canal(
                         canal,
                         paquetes,
                         conjunto=conjunto,
@@ -1121,7 +1113,7 @@ async def enviar_a_residente(
                         para_tercero=False,
                         adaptador=adaptador,
                     )
-                aviso = aviso_sin_imagenes
+                aviso = aviso_texto
             await _enviar_aviso(adaptador, canal, destinatario, aviso, paquetes)
         except asyncio.CancelledError:
             # `to_thread` no interrumpe el envío: el hilo puede completarlo y
@@ -1231,6 +1223,7 @@ async def notificar_paquete_tercero(
             momento = ahora or utcnow()
             zona = zona_horaria_efectiva(conjunto) if conjunto is not None else zona_horaria_de(perfil)
             fecha = fecha_en_zona(momento, zona)
+            corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
             base_publica: str | None = None
             for canal in CANALES:
                 destinatario = destinos.get(canal)
@@ -1238,6 +1231,8 @@ async def notificar_paquete_tercero(
                 if not destinatario or adaptador is None:
                     continue
                 if not _canal_habilitado(conjunto, canal, adaptador):
+                    continue
+                if paquete.id in _paquetes_avisados(db, [paquete.id], canal, corte):
                     continue
                 try:
                     filas = _reclamar(db, [paquete], canal, destinatario, momento, fecha)

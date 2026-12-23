@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 from urllib.parse import quote
 
 from sqlalchemy.orm import Session
@@ -20,6 +21,8 @@ from app.configuracion_conjunto import texto_destino
 from app.models import Conjunto, Package
 from app.security import decode_package_token, sign_package, token_within_validity
 from app.utils import utcnow
+
+log = logging.getLogger("vie")
 
 
 def url_pagina(token: str) -> str:
@@ -61,7 +64,8 @@ def _bytes_data_uri(data_uri: str) -> bytes:
     try:
         _, b64 = data_uri.split(",", 1)
         return base64.b64decode(b64, validate=True)
-    except (ValueError, binascii.Error):
+    except (ValueError, binascii.Error) as exc:
+        log.warning("reclamo_imagen_data_uri_invalida tipo=%s", type(exc).__name__)
         return b""
 
 
@@ -83,7 +87,9 @@ def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
     - Residente registrado: QR firmado siempre; si el conjunto usa `barras`,
       se añade también Code128 con el código corto. Así el correo conserva la
       entrega segura aunque la configuración del conjunto sea código de barras.
-    - No registrado: el formato efectivo del conjunto (su QR no exonera).
+    - No registrado: el formato efectivo del conjunto (su QR no exonera). Si
+      un paquete histórico sin código corto usa `barras`, no hay Code128
+      posible y se usa el QR firmado como alternativa válida.
 
     Cada elemento trae `bytes`, `mime`, `filename` y `alt`.
     """
@@ -134,6 +140,8 @@ def imagenes_paquete(paquete: Package, conjunto: Conjunto) -> list[dict]:
             }
         )
     except codigos.CodigoCortoRequerido:
+        # Excepción histórica: sin código corto no hay barras que generar; el
+        # QR firmado sigue siendo un código de reclamo válido para un tercero.
         salida.append(
             {
                 "bytes": _bytes_data_uri(codigos.qr_pase_data_uri(token, lineas)),

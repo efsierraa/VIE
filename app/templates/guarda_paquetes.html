@@ -96,6 +96,7 @@
     <button type="submit">{{ t('comun.buscar') }}</button>
     {% if q %}<a class="small" href="/guarda/paquetes">{{ t('comun.limpiar') }}</a>{% endif %}
   </form>
+  {# El correo del tercero alimenta el modal de edición (guarda/admin del conjunto); el correo de cuenta de un residente nunca se incluye en el DOM. #}
   <div class="table-wrap">
   {% if pendientes %}
   <table>

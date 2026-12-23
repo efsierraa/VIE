@@ -83,6 +83,7 @@ function textoReclamoDocumento() {
       : window.tSeguro(CLAVE_RECLAMO_DOCUMENTO));
 }
 let debounceId = null;
+let turnoBusquedaResidentes = 0;  // invalida respuestas viejas de /api/residentes
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
 
@@ -121,7 +122,12 @@ function textoAvisoCanal(canal, estado) {
     sin_configurar: "paquetes.aviso_estado_sin_configurar",
     sin_contacto: "paquetes.aviso_estado_sin_contacto",
   }[estado] || "js.paquetes.aviso_estado_desconocido";
-  const claveCanal = canal === "email" ? "paquetes.aviso_canal_correo" : "paquetes.aviso_canal_whatsapp";
+  const clavesCanal = {
+    email: "paquetes.aviso_canal_correo",
+    whatsapp: "paquetes.aviso_canal_whatsapp",
+  };
+  const claveCanal = clavesCanal[canal];
+  if (!claveCanal) return "";
   return window.t(claveCanal, {estado: window.t(claveEstado)});
 }
 
@@ -133,9 +139,13 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
   } else if (correoIndicado === true && !("email" in datos)) {
     lineas.push(window.t("js.paquetes.aviso_correo_sin_confirmar"));
   } else if ("email" in datos) {
-    lineas.push(textoAvisoCanal("email", datos.email));
+    const linea = textoAvisoCanal("email", datos.email);
+    if (linea) lineas.push(linea);
   }
-  if ("whatsapp" in datos) lineas.push(textoAvisoCanal("whatsapp", datos.whatsapp));
+  if ("whatsapp" in datos) {
+    const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
+    if (linea) lineas.push(linea);
+  }
   return lineas;
 }
 
@@ -584,14 +594,18 @@ function limpiarGuia() {
 
 pkgInput.addEventListener("input", () => {
     pkgResidentId.value = "";
+    turnoBusquedaResidentes += 1;
+    const turno = turnoBusquedaResidentes;
     actualizarCorreoResidente(null);
     clearTimeout(debounceId);
     debounceId = setTimeout(async () => {
+      if (turno !== turnoBusquedaResidentes) return;
       const q = pkgInput.value.trim();
       if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
       const r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
-      if (!r.ok) return;
+      if (!r.ok || turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
       const j = await r.json();
+      if (turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
       pkgResultados.innerHTML = j.residentes.length
         ? j.residentes.map(r => {
           const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
@@ -604,6 +618,7 @@ pkgInput.addEventListener("input", () => {
 pkgResultados.addEventListener("click", e => {
   const btn = e.target.closest("[data-id]");
   if (!btn) return;
+  turnoBusquedaResidentes += 1;
   pkgResidentId.value = btn.dataset.id;
   pkgInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
   pkgResultados.innerHTML = "";
@@ -619,6 +634,11 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
     const email = pkgTerceroEmail ? pkgTerceroEmail.value.trim() : "";
+    if (email && pkgTerceroEmail && !pkgTerceroEmail.checkValidity()) {
+      alert(window.t("error.email_invalido"));
+      pkgTerceroEmail.focus();
+      return;
+    }
     const torre = valorCampo("pkg-tercero-torre").trim().toUpperCase();
     const apto = valorCampo("pkg-tercero-apto").trim();
     if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
@@ -665,6 +685,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       alternarVistaPrevia(false);
       pkgResidentId.value = "";
       pkgInput.value = "";
+      turnoBusquedaResidentes += 1;
       actualizarCorreoResidente(null);
       pkgEsTercero.checked = false;
       pkgEsTercero.dispatchEvent(new Event("change"));
@@ -695,6 +716,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     alternarVistaPrevia(false);
     pkgResidentId.value = "";
     pkgInput.value = "";
+    turnoBusquedaResidentes += 1;
     actualizarCorreoResidente(null);
     limpiarGuia();
     guiarA(okBox, true);
@@ -1115,7 +1137,8 @@ if (editPkgCard && editPkgForm) {
     document.getElementById("edit-p-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
-    document.getElementById("edit-p-email").value = btn.dataset.email || "";
+    const editEmail = document.getElementById("edit-p-email");
+    if (editEmail) editEmail.value = btn.dataset.email || "";
     document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
     asignarCampo("edit-p-torre", btn.dataset.torre || "");
     document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
@@ -1127,6 +1150,13 @@ if (editPkgCard && editPkgForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
+    const editEmail = document.getElementById("edit-p-email");
+    const email = editEmail ? editEmail.value.trim() : "";
+    if (email && editEmail && !editEmail.checkValidity()) {
+      alert(window.t("error.email_invalido"));
+      editEmail.focus();
+      return;
+    }
     const cfg = configuracionConjunto();
     const torre = valorCampo("edit-p-torre").trim().toUpperCase();
     const apto = document.getElementById("edit-p-apto").value.trim();
@@ -1141,7 +1171,7 @@ if (editPkgCard && editPkgForm) {
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
       celular,
-      email: document.getElementById("edit-p-email").value.trim(),
+      email,
       apartment: document.getElementById("edit-p-apto").value,
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,

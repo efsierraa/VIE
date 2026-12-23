@@ -119,6 +119,7 @@
 <h2>{{ t('historial.tab_paquetes') }}</h2>
 <section class="card">
   <p class="hint">{{ t('historial.paquetes_ayuda', documento=perfil.documento_principal, autoridad=perfil.autoridad_documento) }}</p>
+  {# El correo del tercero alimenta el modal de edición (guarda/admin del conjunto); el correo de cuenta de un residente nunca se incluye en el DOM. #}
   <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}">
   {% if paquetes_hist %}
   <table class="tabla-cartas tabla-acciones-fija">

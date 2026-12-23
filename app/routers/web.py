@@ -2749,7 +2749,7 @@ def _contexto_reclamo_publico(
         "es_tercero": bool(paquete.tercero) if paquete is not None else False,
         "formato": (
             formato_efectivo(conjunto)
-            if paquete is not None and conjunto is not None
+            if paquete is not None and conjunto is not None and paquete.tercero
             else "qr"
         ),
     }
