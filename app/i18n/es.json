@@ -2996,5 +2996,15 @@
   "js.disputas.error_red": "No se pudo conectar. Revisa la conexión e inténtalo de nuevo.",
   "acerca.parrafo_disputas": "<strong>Disputas.</strong> En <code>/admin</code> la administración ve los casos abiertos y entra a <code>/admin/disputas</code>, donde filtra por estado, búsqueda, torre, apartamento y fecha de entrega. Cada caso muestra la evidencia guardada (método de entrega, documento de quien reclamó y foto del paquete) y el estado de las dos partes; la disputa solo se cierra cuando portería y residente confirman. Confirmar el lado de portería queda en el control de ediciones.",
   "suscripcion.verificacion.limite_titulo": "Demasiados intentos",
-  "suscripcion.verificacion.limite_texto": "Espera unos minutos antes de volver a intentar. Si el enlace es válido, todavía puedes usarlo más tarde."
+  "suscripcion.verificacion.limite_texto": "Espera unos minutos antes de volver a intentar. Si el enlace es válido, todavía puedes usarlo más tarde.",
+  "reclamo.titulo": "Código de reclamo",
+  "reclamo.descripcion_meta": "Código de reclamo de un paquete en portería.",
+  "reclamo.invalido_titulo": "Enlace no válido",
+  "reclamo.invalido_texto": "Este enlace de reclamo no existe o el paquete ya no está en portería.",
+  "reclamo.codigo_alt": "Código de reclamo del paquete {codigo}",
+  "reclamo.codigo_corto": "Código: {codigo}",
+  "reclamo.destino": "Destino: {destino}",
+  "reclamo.descripcion": "Descripción: {descripcion}",
+  "reclamo.instr_residente": "Presenta este código en portería. Si es tu QR firmado, registra la entrega segura.",
+  "reclamo.instr_tercero": "Presenta este código y tu documento de identidad en portería. El código identifica el paquete; la entrega exige cotejar tu documento."
 }

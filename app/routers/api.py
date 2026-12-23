@@ -2391,6 +2391,7 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
         "tercero_nombres": p.tercero_nombres,
         "tercero_apellidos": p.tercero_apellidos,
         "tercero_celular": p.tercero_celular,
+        "tercero_email": p.tercero_email,
         "cedula_tercero": p.cedula_tercero,
         "tipo_doc_tercero": p.tipo_doc_tercero,
         "metodo_doc_tercero": p.metodo_doc_tercero,
@@ -2409,6 +2410,7 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
     if include_photo and p.photo:
         d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
     if para_residente:
+        d.pop("tercero_email", None)
         d.pop("cedula_tercero", None)
         d.pop("tipo_doc_tercero", None)
         d.pop("metodo_doc_tercero", None)
@@ -2958,6 +2960,7 @@ def buscar_residentes(
                 "username": u.username,
                 "tower": u.tower,
                 "apartment": u.apartment,
+                "tiene_email": bool(u.email),
             }
             for u in users
         ],
@@ -3009,7 +3012,12 @@ def registrar_paquete(
     db.refresh(pkg)
     # Después de responder: un fallo de red no tumba ni retrasa al guarda.
     background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
-    return {"ok": True, "package": package_dict(pkg)}
+    aviso = recordatorios.estado_avisos(
+        db.get(Conjunto, guard.conjunto_id),
+        email=residente.email,
+        celular=residente.celular,
+    )
+    return {"ok": True, "package": package_dict(pkg), "aviso": aviso}
 
 
 @router.post("/packages/scan")
@@ -3091,6 +3099,7 @@ class PackageManualIn(BaseModel):
     apellidos: str | None = None
     nombre: str | None = None  # compatibilidad: clientes antiguos
     celular: str | None = None  # obligatorio: móvil con WhatsApp para enviar el QR
+    email: str | None = None  # opcional: correo del destinatario sin cuenta
     tower: str | None = None
     apartment: str
     description: str | None = None
@@ -3119,6 +3128,7 @@ class EditarPaqueteIn(BaseModel):
     nombres: str
     apellidos: str
     celular: str | None = None  # obligatorio mientras el tercero siga en portería; vacío no borra
+    email: str | None = None  # None/"": borra el correo; ausente: conserva
     tower: str | None = None
     apartment: str
     description: str | None = None
@@ -3390,6 +3400,8 @@ def editar_paquete(
         pais=_pais_de_conjunto_id(db, pkg.conjunto_id),
         original=pkg.tercero_celular,
     )
+    cambio_email = "email" in data.model_fields_set
+    email_nuevo = normalizar_email(data.email) if cambio_email else None
     completo, nombres, apellidos = resolver_nombre(data.nombres, data.apellidos)
     cfg = configuracion_ubicacion(user)
     if cfg["usa_torre"]:
@@ -3423,11 +3435,17 @@ def editar_paquete(
     for etiqueta, antes, despues in pares:
         if (antes or "") != (despues or ""):
             cambios.append(f"{etiqueta}: '{antes or ''}' → '{despues or ''}'")
+    if cambio_email and (pkg.tercero_email or None) != (email_nuevo or None):
+        # El correo es PII: la bitácora registra que cambió, nunca su valor.
+        cambios.append("correo actualizado")
 
     pkg.tercero_nombres = nombres
     pkg.tercero_apellidos = apellidos
     pkg.nombre_tercero = completo
     pkg.tercero_celular = celular
+    if cambio_email:
+        pkg.tercero_email = email_nuevo
+        pkg.tercero_email_hash = pii.hmac_campo("email", email_nuevo)
     pkg.tower = tower
     pkg.apartment = apartment
     pkg.description = description
@@ -3435,12 +3453,17 @@ def editar_paquete(
     _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
     db.commit()
     log.info("paquete_editado uuid=%s por=%s campos=%s", pkg.uuid, user.username, len(cambios))
-    return {"ok": True, "message": i18n.t("api.msg.paquete_actualizado"), "package": package_dict(pkg)}
+    return {
+        "ok": True,
+        "message": i18n.t("api.msg.paquete_actualizado"),
+        "package": package_dict(pkg),
+    }
 
 
 @router.post("/packages/manual")
 def registrar_paquete_tercero(
     data: PackageManualIn,
+    background: BackgroundTasks,
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
@@ -3464,6 +3487,7 @@ def registrar_paquete_tercero(
     celular = _celular_whatsapp_paquete(
         data.celular, pais=_pais_de_conjunto_id(db, conjunto_id)
     )
+    email = normalizar_email(data.email)
     try:
         numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
@@ -3484,12 +3508,15 @@ def registrar_paquete_tercero(
         tercero_nombres=t_nombres,
         tercero_apellidos=t_apellidos,
         tercero_celular=celular,
+        tercero_email=email,
+        tercero_email_hash=pii.hmac_campo("email", email),
         tower=tower,
         apartment=apartment,
     )
     db.add(pkg)
     db.commit()
     db.refresh(pkg)
+    background.add_task(recordatorios.notificar_paquete_tercero, pkg.id)
     log.info(
         "paquete_tercero_registrado nombre=%s por=%s",
         pii.hmac_campo("nombre", nombre),
@@ -3501,7 +3528,19 @@ def registrar_paquete_tercero(
     if destino:
         lineas.append(destino)
     qr, formato = imagen_codigo_pase(guard, token, pkg.short_code, lineas)
-    return {"ok": True, "token": token, "formato_codigo": formato, "qr_data_uri": qr, "package": package_dict(pkg)}
+    aviso = recordatorios.estado_avisos(
+        db.get(Conjunto, conjunto_id),
+        email=email,
+        celular=celular,
+    )
+    return {
+        "ok": True,
+        "token": token,
+        "formato_codigo": formato,
+        "qr_data_uri": qr,
+        "package": package_dict(pkg),
+        "aviso": aviso,
+    }
 
 
 MAX_LARGO_BUSQUEDA_PAQUETES = 80

@@ -30,6 +30,7 @@ from app import (
     pii,
     prueba_correo,
     pruebas_gratuitas,
+    reclamo_paquete,
     suscripciones,
 )
 from app.auth import (
@@ -2713,6 +2714,111 @@ def invitacion_aceptar(
     log.info("invitacion_aceptada usuario=%s conjunto=%s", usuario_login, codigo)
     return RedirectResponse(
         f"/login?{urlencode({'conjunto': codigo, 'usuario': usuario_login})}", status_code=303
+    )
+
+
+# --- Reclamo público de paquetes ---------------------------------------------
+
+_CABECERAS_RECLAMO_PUBLICO = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+
+def _contexto_reclamo_publico(
+    token: str,
+    paquete: Package | None = None,
+    conjunto: Conjunto | None = None,
+) -> dict:
+    contexto = {
+        "user": None,
+        "tabs": [],
+        "token": token,
+        "paquete": paquete,
+        "imagen_url": reclamo_paquete.url_codigo(token) if paquete is not None else None,
+        "short_code": paquete.short_code if paquete is not None else None,
+        "destino": (
+            texto_destino(
+                conjunto, paquete.tower, paquete.apartment, mostrar_torre=True
+            )
+            if paquete is not None and conjunto is not None
+            else ""
+        ),
+        "descripcion": paquete.description if paquete is not None else None,
+        "es_tercero": bool(paquete.tercero) if paquete is not None else False,
+        "formato": (
+            formato_efectivo(conjunto)
+            if paquete is not None and conjunto is not None
+            else "qr"
+        ),
+    }
+    return contexto
+
+
+@router.get("/reclamo/{token}", response_class=HTMLResponse)
+def reclamo_publico_pagina(request: Request, token: str, db: Session = Depends(get_db)):
+    """Código e instrucciones de reclamo sin PII ni enlaces a la app.
+
+    El token firmado es un portador: solo sirve mientras el paquete sigue
+    `en_porteria`; cualquier otro estado o token inválido responde 404 genérico.
+    """
+    try:
+        verificar_limite(request, "reclamo-paquete", 240, 600)
+        registrar_intento(request, "reclamo-paquete")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        headers = {**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})}
+        return templates.TemplateResponse(
+            request,
+            "reclamo_paquete.html",
+            _contexto_reclamo_publico(token),
+            status_code=429,
+            headers=headers,
+        )
+    paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
+    conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
+    if paquete is None or conjunto is None:
+        return templates.TemplateResponse(
+            request,
+            "reclamo_paquete.html",
+            _contexto_reclamo_publico(token),
+            status_code=404,
+            headers=_CABECERAS_RECLAMO_PUBLICO,
+        )
+    return templates.TemplateResponse(
+        request,
+        "reclamo_paquete.html",
+        _contexto_reclamo_publico(token, paquete, conjunto),
+        headers=_CABECERAS_RECLAMO_PUBLICO,
+    )
+
+
+@router.get("/reclamo/{token}/codigo.png")
+def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(get_db)):
+    """PNG del código de reclamo; mismas reglas de vigencia y cabeceras."""
+    try:
+        verificar_limite(request, "reclamo-paquete-codigo", 240, 600)
+        registrar_intento(request, "reclamo-paquete-codigo")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        return Response(
+            status_code=429,
+            headers={**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})},
+        )
+    paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
+    conjunto = db.get(Conjunto, paquete.conjunto_id) if paquete is not None else None
+    if paquete is None or conjunto is None:
+        return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
+    imagen = reclamo_paquete.primera_imagen_bytes(paquete, conjunto)
+    if not imagen:
+        return Response(status_code=404, headers=_CABECERAS_RECLAMO_PUBLICO)
+    return Response(
+        content=imagen,
+        media_type="image/png",
+        headers=_CABECERAS_RECLAMO_PUBLICO,
     )
 
 

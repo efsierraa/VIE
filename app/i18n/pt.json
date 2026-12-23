@@ -2996,5 +2996,15 @@
   "js.disputas.error_red": "Não foi possível conectar. Verifique a conexão e tente novamente.",
   "acerca.parrafo_disputas": "<strong>Disputas.</strong> Em <code>/admin</code> a administração vê os casos abertos e entra em <code>/admin/disputas</code>, onde filtra por estado, busca, torre, apartamento e data de entrega. Cada caso mostra a evidência salva (método de entrega, documento de quem reclamou e foto do pacote) e o estado das duas partes; a disputa só é fechada quando a portaria e o morador confirmam. Confirmar o lado da portaria fica no controle de edições.",
   "suscripcion.verificacion.limite_titulo": "Muitas tentativas",
-  "suscripcion.verificacion.limite_texto": "Aguarde alguns minutos antes de tentar novamente. Se o link for válido, você ainda poderá usá-lo mais tarde."
+  "suscripcion.verificacion.limite_texto": "Aguarde alguns minutos antes de tentar novamente. Se o link for válido, você ainda poderá usá-lo mais tarde.",
+  "reclamo.titulo": "Código de retirada",
+  "reclamo.descripcion_meta": "Código de retirada de um pacote na portaria.",
+  "reclamo.invalido_titulo": "Link inválido",
+  "reclamo.invalido_texto": "Este link de retirada não existe ou o pacote não está mais na portaria.",
+  "reclamo.codigo_alt": "Código de retirada do pacote {codigo}",
+  "reclamo.codigo_corto": "Código: {codigo}",
+  "reclamo.destino": "Destino: {destino}",
+  "reclamo.descripcion": "Descrição: {descripcion}",
+  "reclamo.instr_residente": "Apresente este código na portaria. Se for seu QR assinado, registra a entrega segura.",
+  "reclamo.instr_tercero": "Apresente este código e seu documento de identidade na portaria. O código identifica o pacote; a entrega exige conferir seu documento."
 }

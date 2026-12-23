@@ -2996,5 +2996,15 @@
   "js.disputas.error_red": "Could not connect. Check your connection and try again.",
   "acerca.parrafo_disputas": "<strong>Disputes.</strong> On <code>/admin</code> administration sees open cases and opens <code>/admin/disputas</code>, where it filters by status, search, tower, apartment, and delivery date. Each case shows the saved evidence (delivery method, claimant's document, package photo) and both parties' status; the dispute closes only when the gate and the resident both confirm. Confirming the gate side is recorded in edit control.",
   "suscripcion.verificacion.limite_titulo": "Too many attempts",
-  "suscripcion.verificacion.limite_texto": "Wait a few minutes before trying again. If the link is valid, you can still use it later."
+  "suscripcion.verificacion.limite_texto": "Wait a few minutes before trying again. If the link is valid, you can still use it later.",
+  "reclamo.titulo": "Claim code",
+  "reclamo.descripcion_meta": "Claim code for a package at the front desk.",
+  "reclamo.invalido_titulo": "Invalid link",
+  "reclamo.invalido_texto": "This claim link does not exist or the package is no longer at the front desk.",
+  "reclamo.codigo_alt": "Claim code for package {codigo}",
+  "reclamo.codigo_corto": "Code: {codigo}",
+  "reclamo.destino": "Destination: {destino}",
+  "reclamo.descripcion": "Description: {descripcion}",
+  "reclamo.instr_residente": "Show this code at the front desk. If it is your signed QR, it records a secure delivery.",
+  "reclamo.instr_tercero": "Show this code and your ID document at the front desk. The code identifies the package; delivery requires checking your document."
 }

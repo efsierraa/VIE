@@ -1097,7 +1097,7 @@ def test_adaptador_email_usa_starttls_y_login(monkeypatch):
         def login(self, usuario, password):
             eventos.append(("login", usuario, password))
 
-        def send_message(self, mensaje):
+        def send_message(self, mensaje, to_addrs=None):
             eventos.append(("enviar", mensaje["To"], mensaje["Subject"], mensaje.get_content().strip()))
 
     monkeypatch.setattr(recordatorios.smtplib, "SMTP", SMTPFalso)
