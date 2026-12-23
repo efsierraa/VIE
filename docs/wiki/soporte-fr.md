@@ -7,7 +7,7 @@ Tout compte authentifié peut envoyer un signalement depuis `/soporte` pour rapp
 ## Envoyer un signalement
 
 1. Ouvrez `/soporte` et choisissez le type : **erreur**, **suggestion** ou **autre**.
-2. Écrivez un titre et une description; joignez jusqu’à 4 images ou vidéos au besoin. **Prendre une photo** ouvre la caméra avec aperçu sur bureau et utilise la caméra native sur mobile; vous pouvez aussi choisir un fichier.
+2. Écrivez un titre et une description; joignez jusqu’à 4 images ou vidéos au besoin. **Prendre une photo** ouvre la caméra avec aperçu sur bureau et utilise la caméra native sur mobile; vous pouvez aussi choisir un fichier. Sur bureau, le dialogue demande la caméra choisie dans **Paramètres de la caméra** (le dialogue n’existe que dans `/guarda` et `/guarda/paquetes`; la préférence est partagée dans ce navigateur) et, si elle n’est pas disponible, utilise la caméra automatique avec un avertissement et conserve la préférence; sur mobile, le sélecteur natif n’accepte pas `deviceId`.
 3. Cochez la case de consentement. Sans elle, l’application rejette l’envoi.
 4. Soumettez le formulaire.
 

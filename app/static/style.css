@@ -739,6 +739,7 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
 }
+.foto-camara-aviso,
 .foto-camara-error { margin: 0.5rem 0 0; }
 .foto-camara-acciones { justify-content: flex-end; margin-top: 1rem; }
 

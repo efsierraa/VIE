@@ -10,11 +10,11 @@
     window.tSeguro = function (clave) { return clave; };
   }
   const DOCUMENTO_GENERICO = window.tSeguro("doc.documento_generico");
+  const CLAVE_CAMARA = "vie_camara_id";
   function esClavePeligrosa(clave) {
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
   }
-  const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
   const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
@@ -442,12 +442,30 @@
     return promesaJsQR;
   }
 
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
   function camaraGuardada() {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
     try {
       return localStorage.getItem(CLAVE_CAMARA) || "";
     } catch (err) {
       return "";
     }
+  }
+
+  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+    }
+    const id = usarAutomatica
+      ? ""
+      : (idCamara === null || idCamara === undefined ? camaraGuardada() : idCamara);
+    if (id) return { ...opciones, deviceId: { exact: String(id) } };
+    if (opciones && opciones.facingMode !== undefined) return { ...opciones };
+    return { ...opciones, facingMode: { ideal: "environment" } };
   }
 
   function normalizarPalabras(valor) {
@@ -788,11 +806,18 @@
     if (inst.botonEscanear) actualizarInterfaz(inst);
   }
 
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
   function esErrorCamaraNoDisponible(err) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return modulo.esErrorCamaraNoDisponible(err);
+    }
     const nombre = err && err.name ? String(err.name) : "";
+    if (nombre) {
+      return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+    }
     const texto = String(err && err.message ? err.message : err || "");
-    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
-      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+    return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
   }
 
   function zoomDigitalDocumento(caja) {
@@ -834,11 +859,11 @@
     let respaldo = false;
     let stream;
     try {
-      stream = await pedir(id ? { ...base, deviceId: { exact: id } } : { ...base, facingMode: { ideal: "environment" } });
+      stream = await pedir(restriccionesVideoCamara(base, false, id));
     } catch (err) {
       if (!id || !esErrorCamaraNoDisponible(err)) throw err;
       respaldo = true;
-      stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+      stream = await pedir(restriccionesVideoCamara(base, true, id));
     }
     if (!id) {
       const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
@@ -1579,7 +1604,10 @@
       aplicarControlesCamaraDocumento(video);
       if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
-        try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
+        // Se conserva vie_camara_id a propósito (contrato de #328 documentado
+        // en docs/configuracion-camara*): el guarda puede cambiarla en
+        // Configuración de cámara cuando está disponible en /guarda o
+        // /guarda/paquetes; no se borra automáticamente.
         marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);

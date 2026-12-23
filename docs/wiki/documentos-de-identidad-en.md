@@ -75,7 +75,7 @@ flowchart TD
 
 ## Supporting photo
 
-- Chosen with the desktop camera in a preview dialog (`Capture photo` delivers a JPEG of the frame), with the phone's native camera on mobile (`capture="environment"`), or with a JPEG, PNG, or WebP file; it is compressed in the browser, the server validates it with Pillow, re-encodes it as JPEG, and removes EXIF/GPS.
+- Chosen with the desktop camera in a preview dialog (`Capture photo` delivers a JPEG of the frame), with the phone's native camera on mobile (`capture="environment"`), or with a JPEG, PNG, or WebP file. On desktop the dialog requests the camera chosen in **Camera settings** (the dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser) and, if it is not available, uses the automatic camera with a warning and keeps the preference; on mobile the native picker does not accept `deviceId`. It is compressed in the browser, the server validates it with Pillow, re-encodes it as JPEG, and removes EXIF/GPS.
 - It is **mandatory** when the document has no readable code; it is optional when a PDF417, QR, or MRZ was already scanned.
 - It is stored encrypted in the separate `document_evidence_photos` table for 12 months and is visible only to guard and administration; the resident cannot see it.
 

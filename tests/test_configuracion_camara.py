@@ -26,13 +26,21 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
 
 def test_foto_camara_compartida_carga_antes_y_conserva_capture(client):
     base = open("app/templates/base.html", encoding="utf-8").read()
+    assert base.index("/static/js/texto.js") < base.index("/static/js/camara_dispositivo.js")
+    assert base.index("/static/js/camara_dispositivo.js") < base.index("/static/js/zoom_camara.js")
     assert base.index("/static/js/zoom_camara.js") < base.index("/static/js/foto_camara.js")
+    assert base.index("/static/js/camara_dispositivo.js") < base.index("{% block scripts %}")
     assert base.index("/static/js/foto_camara.js") < base.index("{% block scripts %}")
 
     login(client, "guarda1")
     guarda = client.get("/guarda").text
     paquetes = client.get("/guarda/paquetes").text
     soporte = client.get("/soporte").text
+    assert guarda.index("/static/js/camara_dispositivo.js") < guarda.index("/static/js/foto_camara.js")
+    assert paquetes.index("/static/js/camara_dispositivo.js") < paquetes.index("/static/js/foto_camara.js")
+    assert soporte.index("/static/js/camara_dispositivo.js") < soporte.index("/static/js/foto_camara.js")
+    assert guarda.index("/static/js/camara_dispositivo.js") < guarda.index("/static/js/porteria.js")
+    assert paquetes.index("/static/js/camara_dispositivo.js") < paquetes.index("/static/js/porteria.js")
     assert guarda.index("/static/js/foto_camara.js") < guarda.index("/static/js/identificacion.js")
     assert paquetes.index("/static/js/foto_camara.js") < paquetes.index("/static/js/identificacion.js")
     assert paquetes.index("/static/js/foto_camara.js") < paquetes.index("/static/js/guarda_paquetes.js")
@@ -47,7 +55,11 @@ def test_foto_camara_compartida_carga_antes_y_conserva_capture(client):
 
     login(client, "admin1")
     historial = client.get("/admin/historial").text
+    assert historial.index("/static/js/camara_dispositivo.js") < historial.index("/static/js/foto_camara.js")
+    assert historial.index("/static/js/camara_dispositivo.js") < historial.index("/static/js/verificacion_documento.js")
     assert historial.index("/static/js/foto_camara.js") < historial.index("/static/js/identificacion.js")
+    disputas = client.get("/admin/disputas").text
+    assert disputas.index("/static/js/camara_dispositivo.js") < disputas.index("/static/js/verificacion_documento.js")
 
     identificacion = open("app/static/js/identificacion.js", encoding="utf-8").read()
     assert 'capture: "environment"' in identificacion

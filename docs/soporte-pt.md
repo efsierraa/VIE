@@ -24,8 +24,12 @@ problema: tipo, condomínio, função e usuário, tela, versão implantada, nave
 
 No campo de anexos, **Tirar foto** abre a câmera com pré-visualização no desktop
 (**Capturar foto** entrega um JPEG do quadro) ou usa a câmera nativa no celular;
-**Escolher arquivo** também está disponível. A compressão atual não muda: uma
-imagem de mais de 5 MB é reduzida antes do envio.
+**Escolher arquivo** também está disponível. No desktop o diálogo pede a câmera salva em
+**Configuração de câmera** (esse diálogo só existe em `/guarda` e `/guarda/paquetes`, mas
+a preferência é compartilhada neste navegador); se não estiver disponível, usa a
+automática, avisa e conserva a preferência. No celular o seletor nativo não aceita
+`deviceId`. A compressão atual não muda: uma imagem de mais de 5 MB é reduzida antes do
+envio.
 
 Uma falha ao criar a issue deixa o relatório em `error`. Uma falha do release ou de um
 asset **não** o deixa em `error`: a issue é criada da mesma forma e o corpo inclui uma

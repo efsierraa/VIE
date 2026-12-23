@@ -94,7 +94,12 @@ const ETIQUETA_CAMARA_AUTOMATICA = window.tSeguro("config_camara.automatica");
 let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
+// Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
 function leerCamaraGuardada() {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+    return modulo.leerCamaraGuardada();
+  }
   try {
     return localStorage.getItem(CLAVE_CAMARA_PORTERIA) || "";
   } catch (err) {
@@ -104,8 +109,13 @@ function leerCamaraGuardada() {
 }
 
 function guardarCamaraSeleccionada(deviceId) {
+  const valor = deviceId === null || deviceId === undefined ? "" : String(deviceId);
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.guardarCamaraSeleccionada === "function") {
+    return modulo.guardarCamaraSeleccionada(valor);
+  }
   try {
-    if (deviceId) localStorage.setItem(CLAVE_CAMARA_PORTERIA, String(deviceId));
+    if (valor) localStorage.setItem(CLAVE_CAMARA_PORTERIA, valor);
     else localStorage.removeItem(CLAVE_CAMARA_PORTERIA);
     return true;
   } catch (err) {
@@ -695,19 +705,31 @@ function crearBucleLectorBarras(video, opciones = {}) {
   };
 }
 
+// Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
-  const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
-  if (id) return { ...opciones, deviceId: { exact: id } };
-  return { ...opciones, facingMode: "environment" };
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+    return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+  }
+  const id = usarAutomatica
+    ? ""
+    : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
+  if (id) return { ...opciones, deviceId: { exact: String(id) } };
+  if (opciones && opciones.facingMode !== undefined) return { ...opciones };
+  return { ...opciones, facingMode: { ideal: "environment" } };
 }
 
 function esErrorCamaraNoDisponible(err) {
+  const modulo = window.CamaraDispositivo;
+  if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+    return modulo.esErrorCamaraNoDisponible(err);
+  }
   const nombre = err && err.name ? String(err.name) : "";
+  if (nombre) {
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+  }
   const texto = String(err && err.message ? err.message : err || "");
-  return nombre === "OverconstrainedError"
-    || nombre === "NotFoundError"
-    || texto.includes("OverconstrainedError")
-    || texto.includes("NotFoundError");
+  return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
 }
 
 async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {

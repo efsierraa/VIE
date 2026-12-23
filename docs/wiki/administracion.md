@@ -64,7 +64,7 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 ## Historial y supervisión
 
 - En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. La exportación conserva la torre histórica de cada registro cuando existe.
-- **Foto de soporte del documento:** en `/admin/historial`, el campo de identificación usa la misma captura de cámara que portería (diálogo con vista previa en escritorio, cámara nativa en móvil y elección de archivo).
+- **Foto de soporte del documento:** en `/admin/historial`, el campo de identificación usa la misma captura de cámara que portería (diálogo con vista previa en escritorio, cámara nativa en móvil y elección de archivo). En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo solo está en `/guarda` y `/guarda/paquetes`; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`.
 
 - **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el código (QR o código de barras según el formato del conjunto), enviarlo por WhatsApp y descargarlo.
 - **Asignar paquetes:** puedes asignar un paquete a un residente incluso después de entregado. Los paquetes de no registrados aparecen como alerta hasta que se asignan.

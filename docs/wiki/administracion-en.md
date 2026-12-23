@@ -64,7 +64,7 @@ Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again do
 ## History and supervision
 
 - In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower (when the building uses towers), and export filtered rows to Excel with **Export to Excel**. Exports keep each record's historical tower when present.
-- **Document supporting photo:** in `/admin/historial`, the identification field uses the same camera capture as the gate (preview dialog on desktop, native camera on mobile, and file choice).
+- **Document supporting photo:** in `/admin/historial`, the identification field uses the same camera capture as the gate (preview dialog on desktop, native camera on mobile, and file choice). On desktop the dialog requests the camera chosen in **Camera settings** (the dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser) and, if it is not available, uses the automatic camera with a warning and keeps the preference; on mobile the native picker does not accept `deviceId`.
 
 - **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue the code (QR or barcode according to the building format), send it by WhatsApp, and download it.
 - **Assign packages:** you can assign a package to a resident even after delivery. Packages from unregistered recipients appear as alerts until assigned.

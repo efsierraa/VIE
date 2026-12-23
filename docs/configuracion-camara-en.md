@@ -2,7 +2,7 @@
 
 [Español](configuracion-camara.md) | English | [Português](configuracion-camara-pt.md) | [Français](configuracion-camara-fr.md)
 
-The three gate scanners use the device camera and share the preference for which camera to use and whether experimental AI restoration is enabled. Both preferences are per device and browser, not per account; device names are not sent to the server. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
+The three gate and package viewers, the document camera, and the desktop photo dialog (package, document, and support) use the device camera and share the preference for which camera to use. The camera preference and the experimental AI restoration preference are per device and browser, not per account; device names are not sent to the server. Restoration applies only to the scanners. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
 
 | Screen | Scanner | Use |
 |---|---|---|
@@ -16,7 +16,7 @@ The three viewers share the same camera reader (`EscaneoBarras`), image processi
 
 The **Camera settings** dialog (`#dialogo-config-camara`, in `app/templates/_configuracion_camara.html`) contains:
 
-- **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`.
+- **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`. The dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser with the document camera and the package, document, and support photo dialog (`/guarda`, `/guarda/paquetes`, `/soporte`, and `/admin/historial`). On mobile the viewers and the document camera still use `getUserMedia` with this preference; only the mobile photo dialog uses the native camera (`input capture`).
 - **Experimental AI restoration**: checkbox off by default. It is saved in `localStorage` under key `vie_restauracion_ia` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). The preference is per device and applies to `/guarda` and `/guarda/paquetes` scanners. While disabled, the reader does not request `modelo_restauracion*.json/.bin`, does not run the neural network, and does not create restoration votes or consensus; the Code128 reader, image passes, and `mejorarCuadroGris` remain available. Enabling it preserves the current restoration, fallback, and temporary consensus path.
 - The **Allow camera** button, visible when the browser does not yet provide device names or identifiers.
 - The **Cancel** and **Save** buttons.
@@ -50,13 +50,15 @@ The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens th
 
 ## Camera startup and fallback
 
-`app/static/js/porteria.js` exposes the shared functions:
+`app/static/js/camara_dispositivo.js`, loaded in `base.html`, exposes `window.CamaraDispositivo` with reading and writing of `vie_camara_id`, `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`, and `esErrorCamaraNoDisponible(err)`. It is used by `porteria.js`, `identificacion.js`, and `foto_camara.js`. On the normal path consumers delegate to `window.CamaraDispositivo`; if the module is not loaded (for example, a cached HTML page), they use a minimal local fallback that reads `vie_camara_id`, applies `deviceId: {exact: id}` or `facingMode: {ideal: "environment"}`, and recognizes `OverconstrainedError`/`NotFoundError` by name, and only by text when there is no name.
+
+`app/static/js/porteria.js` exposes the shared functions, which delegate to `CamaraDispositivo` when available and use that fallback if it is missing:
 
 - `leerCamaraGuardada()` and `guardarCamaraSeleccionada(deviceId)`: read and write `vie_camara_id` with error handling (for example, private mode).
 - `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`, `actualizarEstadoRestauracion()`, and `sincronizarConfigRestauracion()`: read, save, and paint the `vie_restauracion_ia` preference through `RestauracionBarras.restauracionIaActiva()` and `guardarRestauracionIa()`. The preference is only saved when **Save** is pressed; **Cancel** discards the change.
-- `restriccionesVideoCamara(opciones, usarAutomatica)`: returns `{deviceId: {exact: id}, ...opciones}` if there is a saved camera; otherwise `{facingMode: "environment", ...opciones}`.
+- `restriccionesVideoCamara(opciones, usarAutomatica, idCamara)`: returns `{...opciones, deviceId: {exact: String(id)}}` if there is a saved camera and automatic is not forced; otherwise it preserves `opciones.facingMode` when already defined and, if missing, adds `facingMode: {ideal: "environment"}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: wraps `getUserMedia` for the direct camera of the three viewers. It requests `width: {ideal: 1920}` and `height: {ideal: 1080}`.
-- `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` with `videoConstraints` combining the chosen camera (or `facingMode: "environment"`) with the ideal `1920×1080` resolution. It is used as the QR fallback in `#reader` and `#reader-pkg` when `BarcodeDetector` does not support `qr_code`.
+- `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` with `videoConstraints` combining the chosen camera (or `facingMode: {ideal: "environment"}`) with the ideal `1920×1080` resolution. It is used as the QR fallback in `#reader` and `#reader-pkg` when `BarcodeDetector` does not support `qr_code`.
 - `iniciarEscanerAmbos(...)`: entry point for the three viewers. If native QR is available (or the viewer does not require it, as with `#reader-guia`), it opens the direct camera, mounts the `<video>`, applies `aplicarControlesCamaraDeVideo()` and zoom, and binds `crearBucleLectorBarras()`. If there is no native QR and the viewer requires it, it starts `iniciarEscanerQrAltaResolucion()` and binds the same loop over that video. Before starting, it waits for `restauracion_barras.js` to load if `vie_restauracion_ia` is enabled.
 - `crearBucleLectorBarras(video, opciones)`: `150 ms` timer that creates the reader over an existing `<video>`, delivers `alResultado` on each pass, calls `alValor` and `alError`, updates the viewer indicator, and exposes `iniciar`, `pausar`, `reanudar`, and `detener`.
 - `crearDetectorCodigo(formatos)`: creates `BarcodeDetector` with supported formats or returns `null`; viewers pass the barcode formats and `qr_code`.
@@ -65,7 +67,7 @@ The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens th
 
 The `restauracion_barras.js` module is also not downloaded on entry to `/guarda` or `/guarda/paquetes`. Its versioned URL travels in `data-modulo-restauracion` of `#estado-restauracion`; `porteria.js` loads it when **Camera settings** opens or when starting a camera with the preference enabled. Without the module, `escaneo_barras.js` keeps reading Code128 with normal image processing. The initial text of `#estado-restauracion` is rendered in the template so it is visible without waiting for JavaScript.
 
-If the saved camera fails to start with `OverconstrainedError` or `NotFoundError`, the scanner retries once with the automatic camera (`facingMode: "environment"`), shows the notice **La cámara guardada no está disponible. Se usó la cámara automática.** and keeps the preference so the guard can decide whether to change it in the dialog.
+If the saved camera fails to start with `OverconstrainedError` or `NotFoundError`, the scanner retries once with the automatic camera (`facingMode: {ideal: "environment"}`), shows the notice **The saved camera is not available. The automatic camera was used.** and keeps the preference so the guard can decide whether to change it in the dialog. The document camera (`identificacion.js`) applies the same fallback, keeps `vie_camara_id`, and shows `js.id.camara_guardada_respaldo` as a warning state. The desktop photo dialog follows the same rule with a `role="status"` notice and does not delete the preference either.
 
 ## Permissions and states
 
@@ -87,14 +89,21 @@ The dialog listens for `devicechange` while open and enumerates again if devices
 
 ## Photo from the camera
 
-The package photo (`/guarda/paquetes`), document supporting photo (`/guarda` and
-`/admin/historial`), and support photo (`/soporte`) forms use the shared module
+The package photo (`/guarda/paquetes`), document supporting photo (`/guarda`,
+`/guarda/paquetes` in the third-party package claim with `conFoto: true` in `renderTercero`,
+and `/admin/historial`), and support photo (`/soporte`) forms use the shared module
 `app/static/js/foto_camara.js`, loaded in `base.html` before page scripts. Its behavior
 depends on the pointer:
 
 - **Desktop (fine pointer)**: the button first stops the open camera scanner (package guide
   or delivery; document code in identification) and opens a native `<dialog>` with
-  `showModal()`, `<video>` preview, and muted sound. The dialog has a surface-specific
+  `showModal()`, `<video>` preview, and muted sound. It requests the saved camera with
+  `deviceId: {exact: id}`; with no preference, or if the device fails with
+  `NotFoundError`/`OverconstrainedError`, it retries once with the automatic camera
+  (`facingMode: {ideal: "environment"}`), shows a notice (`role="status"`, `aria-live="polite"`)
+  with the fallback text, and keeps `vie_camara_id`. A `NotAllowedError`,
+  `NotReadableError`, or `SecurityError` does not retry and shows its error. The dialog has
+  a surface-specific
   title, visible help, status (`role="status"`), error (`role="alert"`), and the actions
   **Capture photo**, **Choose file**, and **Cancel**, plus ✕. Focus starts on **Cancel**
   while permission is requested; once the camera is ready it moves to **Capture photo** if
@@ -107,7 +116,9 @@ depends on the pointer:
 - **Mobile (`pointer: coarse`, `pointer: none`, or no `matchMedia`)**: it does not open a
   dialog or call `getUserMedia`; the first operation of the click is the synchronous
   `click()` of `<input type="file" capture="environment">`, and then the open scanner is
-  stopped. The native camera and current compression do not change.
+  stopped. The native camera and current compression do not change. The system's native
+  picker does not accept `deviceId`, so the saved camera does not apply in the mobile photo
+  dialog.
 
 Camera errors appear in `role="alert"` with translatable texts: permission denied
 (`NotAllowedError`), no camera (`NotFoundError`, `OverconstrainedError`), camera busy
@@ -115,7 +126,9 @@ Camera errors appear in `role="alert"` with translatable texts: permission denie
 `mediaDevices`). A denied permission does not retry automatically and **Choose file**
 remains available in one click. A failed or cancelled capture does not erase a previous
 photo in the form. QA evidence is in
-[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md).
+[`docs/qa/foto-camara-325/README.md`](qa/foto-camara-325/README.md) and for the shared
+camera preference in
+[`docs/qa/camara-consistencia-328/README.md`](qa/camara-consistencia-328/README.md).
 
 ## Accessibility and CSP
 
@@ -130,6 +143,7 @@ photo in the form. QA evidence is in
 - `app/templates/_configuracion_camara.html`: shared settings dialog.
 - `app/templates/guarda.html` and `app/templates/guarda_paquetes.html`: menu entry, dialog, camera notice, restoration status, and `escaneo_barras.js` loading.
 - `app/templates/_vista_camara.html`: shared viewer macro with the indicator and focus help; used by the three viewers.
+- `app/static/js/camara_dispositivo.js`: reading, writing, and restrictions for `vie_camara_id`, and unavailable-camera detection; loaded in `base.html`.
 - `app/static/js/porteria.js`: dialog, enumeration, persistence, shared indicator, and camera startup helpers.
 - `app/static/js/guarda_ingresos.js` and `app/static/js/guarda_paquetes.js`: use of the helpers in the three scanners.
 - `app/static/js/escaneo_barras.js`: custom Code128 reader, zoom crop, and free-text validation.

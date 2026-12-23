@@ -15,6 +15,47 @@
     return clave;
   }
 
+  const CLAVE_CAMARA = "vie_camara_id";
+
+  // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
+  function leerCamaraGuardada() {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
+    try {
+      return localStorage.getItem(CLAVE_CAMARA) || "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+    }
+    const id = usarAutomatica
+      ? ""
+      : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
+    if (id) return {...opciones, deviceId: {exact: String(id)}};
+    if (opciones && opciones.facingMode !== undefined) return {...opciones};
+    return {...opciones, facingMode: {ideal: "environment"}};
+  }
+
+  function esErrorCamaraNoDisponible(err) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return modulo.esErrorCamaraNoDisponible(err);
+    }
+    const nombre = err && err.name ? String(err.name) : "";
+    if (nombre) {
+      return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+    }
+    const mensaje = String(err && err.message ? err.message : err || "");
+    return mensaje.includes("OverconstrainedError") || mensaje.includes("NotFoundError");
+  }
+
   // Coarse, none o sin matchMedia usan la cámara nativa del input; solo un
   // puntero fino abre el diálogo con getUserMedia.
   function usarCamaraNativa() {
@@ -113,9 +154,26 @@
     salida.hidden = false;
   }
 
+  function limpiarAviso() {
+    const caja = botonDialogo(".foto-camara-aviso");
+    if (!caja) return;
+    caja.hidden = true;
+    caja.textContent = "";
+  }
+
+  function mostrarAviso(clave) {
+    limpiarError();
+    ocultarEstado();
+    const caja = botonDialogo(".foto-camara-aviso");
+    if (!caja) return;
+    caja.textContent = texto(clave);
+    caja.hidden = false;
+  }
+
   function mostrarError(clave, {detener = true} = {}) {
     if (detener) detenerPistas();
     ocultarEstado();
+    limpiarAviso();
     const caja = botonDialogo(".foto-camara-error");
     if (caja) {
       caja.textContent = texto(clave);
@@ -135,7 +193,8 @@
     if (nombre === "NotAllowedError" || nombre === "PermissionDeniedError") {
       return "js.foto_camara.permiso_denegado";
     }
-    if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError") {
+    if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError"
+      || nombre === "OverconstrainedError") {
       return "js.foto_camara.sin_camara";
     }
     if (nombre === "NotReadableError" || nombre === "TrackStartError" || nombre === "AbortError") {
@@ -185,6 +244,12 @@
       role: "alert",
       hidden: true,
     });
+    const aviso = crearNodo("p", {
+      class: "foto-camara-aviso alert alerta",
+      role: "status",
+      "aria-live": "polite",
+      hidden: true,
+    });
 
     const acciones = crearNodo("div", {class: "row foto-camara-acciones"});
     const tomar = crearNodo("button", {
@@ -202,7 +267,7 @@
     }, texto("js.foto_camara.cancelar"));
     acciones.append(tomar, archivo, cancelar);
 
-    dialogo.append(cabecera, ayuda, marco, error, acciones);
+    dialogo.append(cabecera, ayuda, marco, error, aviso, acciones);
 
     cerrar.addEventListener("click", () => cerrarDialogo());
     cancelar.addEventListener("click", () => cerrarDialogo());
@@ -256,6 +321,7 @@
     estado.disparador = null;
     estado.opciones = null;
     detenerPistas();
+    limpiarAviso();
     const dialogo = estado.dialogo;
     if (dialogo) {
       if (typeof dialogo.close === "function" && dialogo.open) {
@@ -358,18 +424,37 @@
   }
 
   async function iniciarCamara(generacion) {
+    limpiarAviso();
     const media = navigator && navigator.mediaDevices;
     if (!media || typeof media.getUserMedia !== "function" || window.isSecureContext === false) {
       mostrarError("js.foto_camara.sin_api");
       return;
     }
-    let stream;
+    const id = leerCamaraGuardada();
+    let stream = null;
+    let respaldo = false;
     try {
-      stream = await media.getUserMedia({video: true, audio: false});
+      stream = await media.getUserMedia({
+        video: restriccionesVideoCamara({}, false, id),
+        audio: false,
+      });
     } catch (err) {
       if (generacion !== estado.generacion || !estado.abierto) return;
-      mostrarError(mensajeErrorCamara(err));
-      return;
+      if (!id || !esErrorCamaraNoDisponible(err)) {
+        mostrarError(mensajeErrorCamara(err));
+        return;
+      }
+      try {
+        stream = await media.getUserMedia({
+          video: restriccionesVideoCamara({}, true, id),
+          audio: false,
+        });
+        respaldo = true;
+      } catch (err2) {
+        if (generacion !== estado.generacion || !estado.abierto) return;
+        mostrarError(mensajeErrorCamara(err2));
+        return;
+      }
     }
     if (generacion !== estado.generacion || !estado.abierto) {
       detenerStream(stream);
@@ -411,7 +496,8 @@
       if (generacion !== estado.generacion || !estado.abierto) return;
       mostrarError("js.foto_camara.camara_detenida");
     }, {once: true});
-    mostrarEstado("js.foto_camara.estado_lista");
+    if (respaldo) mostrarAviso("js.foto_camara.camara_automatica_aviso");
+    else mostrarEstado("js.foto_camara.estado_lista");
     const tomar = botonDialogo(".foto-camara-tomar");
     if (tomar) tomar.disabled = false;
     const cancelar = botonDialogo(".foto-camara-cancelar");
@@ -447,6 +533,7 @@
       ayuda.textContent = textoDe(opciones.ayuda, texto("js.foto_camara.ayuda"));
     }
     limpiarError();
+    limpiarAviso();
     const video = botonDialogo(".foto-camara-video");
     if (video) video.srcObject = null;
     const tomar = botonDialogo(".foto-camara-tomar");

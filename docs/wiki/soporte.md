@@ -7,7 +7,7 @@ Cualquier cuenta autenticada puede enviar un reporte desde `/soporte` para repor
 ## Enviar un reporte
 
 1. Abre `/soporte` y elige el tipo: **error**, **sugerencia** u **otro**.
-2. Escribe un título y una descripción; adjunta hasta 4 imágenes o videos si hace falta. **Tomar foto** abre la cámara con vista previa en escritorio y usa la cámara nativa en móvil; también puedes elegir un archivo.
+2. Escribe un título y una descripción; adjunta hasta 4 imágenes o videos si hace falta. **Tomar foto** abre la cámara con vista previa en escritorio y usa la cámara nativa en móvil; también puedes elegir un archivo. En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo solo está en `/guarda` y `/guarda/paquetes`; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`.
 3. Marca la casilla de consentimiento. Sin ella la app rechaza el envío.
 4. Envía el formulario.
 

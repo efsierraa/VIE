@@ -7,7 +7,7 @@ Any authenticated account can send a report from `/soporte` to report an error, 
 ## Sending a report
 
 1. Open `/soporte` and choose the type: **error**, **suggestion**, or **other**.
-2. Write a title and description; attach up to 4 images or videos if needed. **Take photo** opens the camera with preview on desktop and uses the native camera on mobile; you can also choose a file.
+2. Write a title and description; attach up to 4 images or videos if needed. **Take photo** opens the camera with preview on desktop and uses the native camera on mobile; you can also choose a file. On desktop the dialog requests the camera chosen in **Camera settings** (the dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser) and, if it is not available, uses the automatic camera with a warning and keeps the preference; on mobile the native picker does not accept `deviceId`.
 3. Check the consent box. Without it, the app rejects the submission.
 4. Submit the form.
 

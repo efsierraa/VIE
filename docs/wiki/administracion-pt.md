@@ -64,7 +64,7 @@ Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo
 ## Histórico e supervisão
 
 - Em `/admin/historial` você pode filtrar **Entradas**, **Encomendas** e **Piscina** por tipo, data, estado, texto ou torre (quando o condomínio usa torre), e exportar as linhas filtradas para Excel com **Exportar para Excel**. A exportação conserva a torre histórica de cada registro quando existe.
-- **Foto de suporte do documento:** em `/admin/historial`, o campo de identificação usa a mesma captura de câmera da portaria (diálogo com pré-visualização no desktop, câmera nativa no celular e escolha de arquivo).
+- **Foto de suporte do documento:** em `/admin/historial`, o campo de identificação usa a mesma captura de câmera da portaria (diálogo com pré-visualização no desktop, câmera nativa no celular e escolha de arquivo). No desktop o diálogo pede a câmera escolhida em **Configuração de câmera** (o diálogo só existe em `/guarda` e `/guarda/paquetes`; a preferência é compartilhada neste navegador) e, se não estiver disponível, usa a automática com aviso e conserva a preferência; no celular o seletor nativo não aceita `deviceId`.
 
 - **Reemitir passes:** para visitas em estado `pendiente` ou `dentro` e encomendas em `en_porteria`, o cartão permite reemitir o código (QR ou código de barras conforme o formato do condomínio), enviá-lo por WhatsApp e baixá-lo.
 - **Atribuir encomendas:** você pode atribuir uma encomenda a um morador mesmo depois de entregue. As encomendas de não cadastrados aparecem como alerta até serem atribuídas.

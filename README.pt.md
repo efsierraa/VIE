@@ -184,14 +184,19 @@ recorte; detalhes e bitácora em [docs/zoom-camara.md](docs/zoom-camara.md) e
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configurações da câmera**: em `/guarda` e `/guarda/paquetes`, o menu flutuante inclui
-**Configurações da câmera** para escolher qual câmera de vídeo os três visualizadores usam neste
-dispositivo e para ativar ou desativar a **restauração experimental com IA**. Ambas as
+**Configurações da câmera** para escolher qual câmera de vídeo os três visores de portaria
+e pacotes, a câmera de documentos e o diálogo de foto no desktop (encomenda, documento e
+suporte) usam neste dispositivo, e para ativar ou desativar a **restauração experimental
+com IA**. O diálogo só existe em `/guarda` e `/guarda/paquetes`; a preferência de câmera é
+compartilhada neste navegador com a câmera de documentos e o diálogo de foto. Ambas as
 preferências ficam salvas no navegador. A restauração está desativada por padrão; ao
-ativá-la, o leitor baixa e executa os modelos quando a captura continua borrada.
-Enquanto está desativada, lê apenas com o leitor Code128 e o processamento de imagens,
-e a página mostra o aviso. Se a câmera salva desaparecer, o app usa a automática e
-avisa.
-Detalhes em [docs/configuracion-camara.md](docs/configuracion-camara.md).
+ativá-la, o leitor baixa e executa os modelos quando a captura continua borrada. Enquanto
+está desativada, lê apenas com o leitor Code128 e o processamento de imagens, e a página
+mostra o aviso. Se a câmera salva desaparecer, o app usa a automática, avisa e conserva a
+preferência. No celular a câmera salva também se aplica aos visores e à câmera de
+documentos; o diálogo de foto no celular usa a câmera nativa (`input capture`), que não
+aceita `deviceId`.
+Detalhes em [docs/configuracion-camara-pt.md](docs/configuracion-camara-pt.md).
 
 **Documentos de identidade**: os campos de identificação aceitam os tipos do país do
 condomínio. A lista inicial habilita Colômbia (`CO`: cédula de cidadania, cédula de

@@ -13,7 +13,7 @@ L’issue est créée dans le dépôt configuré avec le contexte qui permet de 
 3. S’il y a un jeton, le module `app/github_issues.py` réutilise ou crée le release `feedback-media`, téléverse les pièces jointes comme assets et crée l’issue.
 4. Si le signalement a été enregistré, la réponse arrive avec `200` : `estado` vaut `enviado`, `pendiente` ou `error`, et `issue_url` reste vide jusqu’à l’existence de l’issue. Un envoi invalide répond `4xx` et n’enregistre rien.
 
-Dans le champ des pièces jointes, **Prendre une photo** ouvre la caméra avec aperçu sur bureau (**Capturer la photo** remet un JPEG de l’image) ou utilise la caméra native sur mobile; **Choisir un fichier** est aussi disponible. La compression actuelle ne change pas : une image de plus de 5 Mo est réduite avant l’envoi.
+Dans le champ des pièces jointes, **Prendre une photo** ouvre la caméra avec aperçu sur bureau (**Capturer la photo** remet un JPEG de l’image) ou utilise la caméra native sur mobile; **Choisir un fichier** est aussi disponible. Sur bureau, le dialogue demande la caméra enregistrée dans **Paramètres de la caméra** (ce dialogue n’existe que dans `/guarda` et `/guarda/paquetes`, mais la préférence est partagée dans ce navigateur); si elle n’est pas disponible, il utilise la caméra automatique, l’avertit et conserve la préférence. Sur mobile, le sélecteur natif n’accepte pas `deviceId`. La compression actuelle ne change pas : une image de plus de 5 Mo est réduite avant l’envoi.
 
 Un échec de création de l’issue laisse le signalement en `error`. Un échec du release ou d’un asset **ne** le laisse **pas** en `error` : l’issue est créée quand même et le corps inclut une note sur les pièces jointes qui n’ont pas pu être publiées.
 
