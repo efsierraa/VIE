@@ -219,7 +219,7 @@ def _crear_paquete(
     apartment: str = "401",
 ) -> int:
     codigo = short_code or ("C" + uuid4().hex[:6].upper())
-    uuid = f"cor321-{uuid4().hex}"
+    uuid = str(uuid4())
     with SessionLocal() as db:
         if tercero:
             if residente_id is None:

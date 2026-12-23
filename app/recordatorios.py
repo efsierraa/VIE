@@ -651,25 +651,33 @@ def construir_aviso_paquetes(
             else "Hay un paquete en portería para ti."
         )
         asunto = "Paquete en portería — VIE"
-        formato = formato_efectivo(conjunto) if conjunto is not None else "qr"
-        if formato == "qr":
-            instruccion = (
-                "Presenta este QR firmado y tu documento de identidad en portería. "
-                "El código identifica el paquete; la entrega exige cotejar tu documento."
-            )
-        else:
+        if conjunto is not None and any(
+            reclamo_paquete.requiere_barras(paquete, conjunto)
+            for paquete in paquetes[:MAX_IMAGENES_PAQUETES]
+        ):
             instruccion = (
                 "Presenta el QR firmado o el código de barras y tu documento de "
                 "identidad en portería. El código identifica el paquete; la entrega "
                 "exige cotejar tu documento."
             )
+        else:
+            instruccion = (
+                "Presenta este QR firmado y tu documento de identidad en portería. "
+                "El código identifica el paquete; la entrega exige cotejar tu documento."
+            )
         lineas = [apertura, ""]
     else:
         plural = "" if total == 1 else "s"
         asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
+        hay_barras = conjunto is not None and any(
+            reclamo_paquete.requiere_barras(paquete, conjunto) for paquete in paquetes
+        )
         instruccion = (
             "Presenta el QR firmado o el código de barras en portería. El QR "
             "firmado registra la entrega segura."
+            if hay_barras
+            else "Presenta el QR firmado en portería. El QR firmado registra la "
+            "entrega segura."
         )
         lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
 
@@ -973,7 +981,7 @@ def estado_avisos(
     credenciales (o sin plantilla de paquete en producción) →
     `sin_configurar`; resto → `programado`. No expone el correo ni el número.
     """
-    canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+    canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
     perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
     try:
         email_valido = normalizar_email(email)
@@ -1083,7 +1091,7 @@ async def enviar_a_residente(
     una sola vez por barrido.
     """
     momento = ahora or utcnow()
-    canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+    canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
     if paquetes is None:
         paquetes = _paquetes_pendientes(db, residente.id)
     if not paquetes:
@@ -1247,7 +1255,7 @@ async def notificar_paquete_tercero(
                 return
             conjunto = db.get(Conjunto, paquete.conjunto_id)
             perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
-            canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+            canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
             destinos: dict[str, str] = {}
             if paquete.tercero_email:
                 try:
@@ -1366,7 +1374,7 @@ async def enviar_recordatorios(
         db = SessionLocal()
     try:
         momento = ahora or utcnow()
-        canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+        canales = adaptadores if adaptadores is not None else adaptadores_actuales(db)
         pendientes = (
             db.query(Package)
             .join(User, User.id == Package.resident_id)

@@ -28,8 +28,8 @@ function validarEmailOpcional(input) {
   if (!input) return "";
   const valor = input.value.trim();
   input.value = valor;
-  if (valor && !input.checkValidity()) {
-    alert(window.t("error.email_invalido"));
+  if (valor && input.type === "email" && input.validity.typeMismatch) {
+    alert(window.tSeguro("error.email_invalido"));
     input.focus();
     return null;
   }
