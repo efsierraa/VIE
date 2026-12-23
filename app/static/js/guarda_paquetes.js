@@ -8,6 +8,8 @@ const pkgPreviewBoton = document.getElementById("pkg-preview-boton");
 const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
+const pkgTerceroEmail = document.getElementById("pkg-tercero-email");
+const pkgResidenteCorreoEstado = document.getElementById("pkg-residente-correo-estado");
 const pkgGuia = document.getElementById("pkg-guia");
 const pkgCode = document.getElementById("pkg-code");
 const formGuia = document.getElementById("guia-form");
@@ -94,6 +96,53 @@ function aplicarBloqueTercero() {
 }
 pkgEsTercero.addEventListener("change", aplicarBloqueTercero);
 aplicarBloqueTercero();
+
+// La cuenta del residente solo se anuncia como "con correo" o "sin correo";
+// la dirección nunca viaja al DOM. `/api/residentes` entrega `tiene_email`.
+function actualizarCorreoResidente(tieneEmail) {
+  if (!pkgResidenteCorreoEstado) return;
+  if (tieneEmail === null) {
+    pkgResidenteCorreoEstado.hidden = true;
+    pkgResidenteCorreoEstado.textContent = "";
+    return;
+  }
+  pkgResidenteCorreoEstado.hidden = false;
+  pkgResidenteCorreoEstado.textContent = window.t(tieneEmail
+    ? "paquetes.residente_con_correo"
+    : "paquetes.residente_sin_correo");
+}
+
+// Estados de los avisos que devuelve el servidor por canal. "programado" no
+// se anuncia como enviado: el envío ocurre en el backend.
+function textoAvisoCanal(canal, estado) {
+  const claveEstado = {
+    programado: "paquetes.aviso_estado_programado",
+    desactivado: "paquetes.aviso_estado_desactivado",
+    sin_configurar: "paquetes.aviso_estado_sin_configurar",
+    sin_contacto: "paquetes.aviso_estado_sin_contacto",
+  }[estado] || "js.paquetes.aviso_estado_desconocido";
+  const claveCanal = canal === "email" ? "paquetes.aviso_canal_correo" : "paquetes.aviso_canal_whatsapp";
+  return window.t(claveCanal, {estado: window.t(claveEstado)});
+}
+
+function lineasAvisos(aviso, {correoIndicado} = {}) {
+  const datos = aviso && typeof aviso === "object" ? aviso : {};
+  const lineas = [];
+  if (correoIndicado === false) {
+    lineas.push(window.t("paquetes.aviso_sin_correo"));
+  } else if (correoIndicado === true && !("email" in datos)) {
+    lineas.push(window.t("js.paquetes.aviso_correo_sin_confirmar"));
+  } else if ("email" in datos) {
+    lineas.push(textoAvisoCanal("email", datos.email));
+  }
+  if ("whatsapp" in datos) lineas.push(textoAvisoCanal("whatsapp", datos.whatsapp));
+  return lineas;
+}
+
+function parrafoAvisos(lineas) {
+  if (!lineas.length) return "";
+  return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
+}
 
 function comprimirFoto(file) {
   return new Promise((resolve, reject) => {
@@ -534,19 +583,20 @@ function limpiarGuia() {
 }
 
 pkgInput.addEventListener("input", () => {
-  pkgResidentId.value = "";
-  clearTimeout(debounceId);
-  debounceId = setTimeout(async () => {
-    const q = pkgInput.value.trim();
-    if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
-    const r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
-    if (!r.ok) return;
-    const j = await r.json();
-    pkgResultados.innerHTML = j.residentes.length
-      ? j.residentes.map(r => {
-        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
-        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
-      }).join("")
+    pkgResidentId.value = "";
+    actualizarCorreoResidente(null);
+    clearTimeout(debounceId);
+    debounceId = setTimeout(async () => {
+      const q = pkgInput.value.trim();
+      if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
+      const r = await fetch("/api/residentes?q=" + encodeURIComponent(q));
+      if (!r.ok) return;
+      const j = await r.json();
+      pkgResultados.innerHTML = j.residentes.length
+        ? j.residentes.map(r => {
+          const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
+          return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '" data-tiene-email="' + (r.tiene_email ? "1" : "0") + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
+        }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
 });
@@ -557,6 +607,7 @@ pkgResultados.addEventListener("click", e => {
   pkgResidentId.value = btn.dataset.id;
   pkgInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
   pkgResultados.innerHTML = "";
+  actualizarCorreoResidente(btn.dataset.tieneEmail === "1");
 });
 
 document.getElementById("pkg-form").addEventListener("submit", async e => {
@@ -567,6 +618,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const nombres = document.getElementById("pkg-tercero-nombres").value.trim();
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
+    const email = pkgTerceroEmail ? pkgTerceroEmail.value.trim() : "";
     const torre = valorCampo("pkg-tercero-torre").trim().toUpperCase();
     const apto = valorCampo("pkg-tercero-apto").trim();
     if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
@@ -584,6 +636,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       apellidos,
       apartment: apto,
       celular,
+      email,
       description: document.getElementById("pkg-desc").value,
       numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
@@ -597,7 +650,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
         || (typeof window.t === "function"
           ? window.t("js.paquetes.registrado_tercero_cotejo")
           : window.tSeguro("js.paquetes.registrado_tercero_cotejo"));
-      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(textoCotejo) + ' ' + esc(window.t("js.paquetes.registrado_admin_alerta")) + '</p>';
+      const avisos = parrafoAvisos(lineasAvisos(j.aviso, {correoIndicado: Boolean(email)}));
+      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(textoCotejo) + ' ' + esc(window.t("js.paquetes.registrado_admin_alerta")) + '</p>' + avisos;
       const texto = window.t("js.historial.paquete_texto_titulo") +
         window.t("js.historial.paquete_texto_destinatario") + j.package.nombre_tercero + "\n" +
         (destino ? destino + "\n" : "") +
@@ -611,6 +665,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       alternarVistaPrevia(false);
       pkgResidentId.value = "";
       pkgInput.value = "";
+      actualizarCorreoResidente(null);
       pkgEsTercero.checked = false;
       pkgEsTercero.dispatchEvent(new Event("change"));
       limpiarGuia();
@@ -633,12 +688,14 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   })});
   const j = await r.json();
   if (r.ok && j.ok) {
-    okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_codigo", {codigo: j.package.short_code})) + '</p>';
+    const avisos = parrafoAvisos(lineasAvisos(j.aviso));
+    okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_codigo", {codigo: j.package.short_code})) + '</p>' + avisos;
     e.target.reset();
     pkgFotoB64 = null;
     alternarVistaPrevia(false);
     pkgResidentId.value = "";
     pkgInput.value = "";
+    actualizarCorreoResidente(null);
     limpiarGuia();
     guiarA(okBox, true);
   } else {
@@ -1058,6 +1115,7 @@ if (editPkgCard && editPkgForm) {
     document.getElementById("edit-p-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
+    document.getElementById("edit-p-email").value = btn.dataset.email || "";
     document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
     asignarCampo("edit-p-torre", btn.dataset.torre || "");
     document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
@@ -1083,6 +1141,7 @@ if (editPkgCard && editPkgForm) {
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
       celular,
+      email: document.getElementById("edit-p-email").value.trim(),
       apartment: document.getElementById("edit-p-apto").value,
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,

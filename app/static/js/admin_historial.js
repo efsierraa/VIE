@@ -90,6 +90,7 @@ function llenarPaquete(btn) {
   document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
   document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
   document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
+  document.getElementById("edit-p-email").value = btn.dataset.email || "";
   const card = document.getElementById("edit-paquete-card");
   card.classList.remove("hidden");
   card.scrollIntoView({behavior: "smooth"});
@@ -161,6 +162,7 @@ if (editPForm) {
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
       celular,
+      email: document.getElementById("edit-p-email").value.trim(),
     }, "edit-p-torre");
     let r;
     try {
