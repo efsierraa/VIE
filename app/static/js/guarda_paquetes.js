@@ -131,14 +131,17 @@ function textoAvisoCanal(canal, estado) {
   return window.t(claveCanal, {estado: window.t(claveEstado)});
 }
 
+// `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
+// presentes. `correoIndicado` solo describe el campo opcional del tercero.
 function lineasAvisos(aviso, {correoIndicado} = {}) {
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const lineas = [];
   if (correoIndicado === false) lineas.push(window.t("paquetes.aviso_sin_correo"));
   if (!Object.keys(datos).length) return lineas;
-  if (correoIndicado === true && !("email" in datos)) {
+  const tieneEmail = "email" in datos;
+  if (correoIndicado === true && !tieneEmail) {
     lineas.push(window.t("js.paquetes.aviso_correo_sin_confirmar"));
-  } else if ("email" in datos) {
+  } else if (tieneEmail) {
     const linea = textoAvisoCanal("email", datos.email);
     if (linea) lineas.push(linea);
   }
@@ -614,6 +617,7 @@ pkgInput.addEventListener("input", () => {
         pkgResultados.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_buscar_residente")) + '</p>';
         return;
       }
+      // `tiene_email` solo viene para guarda/admin; si falta, se trata como false.
       if (turno !== turnoBusquedaResidentes || pkgResidentId.value) return;
       pkgResultados.innerHTML = j.residentes.length
         ? j.residentes.map(r => {
@@ -642,13 +646,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const nombres = document.getElementById("pkg-tercero-nombres").value.trim();
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
-    const email = pkgTerceroEmail ? pkgTerceroEmail.value.trim() : "";
-    if (pkgTerceroEmail) pkgTerceroEmail.value = email;
-    if (email && pkgTerceroEmail && !pkgTerceroEmail.checkValidity()) {
-      alert(window.t("error.email_invalido"));
-      pkgTerceroEmail.focus();
-      return;
-    }
+    const email = validarEmailOpcional(pkgTerceroEmail);
+    if (email === null) return;
     const torre = valorCampo("pkg-tercero-torre").trim().toUpperCase();
     const apto = valorCampo("pkg-tercero-apto").trim();
     if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
@@ -1160,14 +1159,8 @@ if (editPkgCard && editPkgForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
-    const editEmail = document.getElementById("edit-p-email");
-    const email = editEmail ? editEmail.value.trim() : "";
-    if (editEmail) editEmail.value = email;
-    if (email && editEmail && !editEmail.checkValidity()) {
-      alert(window.t("error.email_invalido"));
-      editEmail.focus();
-      return;
-    }
+    const email = validarEmailOpcional(document.getElementById("edit-p-email"));
+    if (email === null) return;
     const cfg = configuracionConjunto();
     const torre = valorCampo("edit-p-torre").trim().toUpperCase();
     const apto = document.getElementById("edit-p-apto").value.trim();

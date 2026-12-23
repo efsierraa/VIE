@@ -22,6 +22,20 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => MAPA_ESC[c]);
 }
 
+// Valida y normaliza un correo opcional de formulario; devuelve "" si está
+// vacío, el valor recortado si es válido o null tras avisar y enfocar el campo.
+function validarEmailOpcional(input) {
+  if (!input) return "";
+  const valor = input.value.trim();
+  input.value = valor;
+  if (valor && !input.checkValidity()) {
+    alert(window.t("error.email_invalido"));
+    input.focus();
+    return null;
+  }
+  return valor;
+}
+
 // Un proxy, una sesión vencida o una respuesta HTML pueden romper r.json():
 // el llamador recibe {} y muestra su error en lugar de dejar una promesa rechazada.
 async function leerJson(r) {

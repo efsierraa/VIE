@@ -34,9 +34,11 @@ def normalizar_email(valor: str | None) -> str | None:
     """Correo opcional; vacío → None. Inválido → ContactoInvalido. Se guarda en minúsculas.
 
     Validación mínima, sin expresión regular: un `@` exacto, local y dominio
-    no vacíos, sin espacios, dominio con al menos un punto, etiquetas sin
-    guion en los extremos y TLD no numérico. No valida todos los caracteres
-    del local ni todos los casos de RFC 5322. El costo es lineal.
+    no vacíos; sin espacios ni controles; el local no lleva separadores de
+    lista/cabecera (`,;<>()[]:"\\`), no empieza/termina con punto ni tiene
+    `..`; el dominio solo usa letras, dígitos, guion y punto, con al menos un
+    punto, etiquetas sin guion en los extremos y TLD no numérico. No valida
+    todos los casos de RFC 5322. El costo es lineal.
     """
     correo = (valor or "").strip().lower()
     if not correo:

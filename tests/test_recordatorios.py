@@ -205,6 +205,12 @@ def test_normalizar_email_rechaza_formas_invalidas():
         "a@1.2",
         "a@-x.com",
         "a@x-.com",
+        "victim,attacker@example.com",
+        "victim@example.com,attacker",
+        "a@b_c.com",
+        "a@b!.com",
+        '<a@b.com>',
+        "a@b.com\x00",
     ):
         with pytest.raises(ContactoInvalido):
             normalizar_email(correo)

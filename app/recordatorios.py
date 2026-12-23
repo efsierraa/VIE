@@ -648,7 +648,7 @@ def construir_aviso_paquetes(
             else "Hay un paquete en portería para ti."
         )
         asunto = "Paquete en portería — VIE"
-        formato = formato_efectivo(conjunto) if conjunto is not None else "barras"
+        formato = formato_efectivo(conjunto) if conjunto is not None else "qr"
         etiqueta_formato = "QR" if formato == "qr" else "código de barras"
         instruccion = (
             f"Presenta este {etiqueta_formato} y tu documento de identidad en "

@@ -156,14 +156,8 @@ if (editPForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.historial.celular_obligatorio")); return; }
-    const editEmail = document.getElementById("edit-p-email");
-    const email = editEmail ? editEmail.value.trim() : "";
-    if (editEmail) editEmail.value = email;
-    if (email && editEmail && !editEmail.checkValidity()) {
-      alert(window.t("error.email_invalido"));
-      editEmail.focus();
-      return;
-    }
+    const email = validarEmailOpcional(document.getElementById("edit-p-email"));
+    if (email === null) return;
     const datos = conTorreConfigurada({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),

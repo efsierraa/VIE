@@ -45,7 +45,7 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     assert 'window.t("js.paquetes.celular_obligatorio")' in js
     assert 'window.t("js.paquetes.campos_obligatorios_etiqueta"' in js
     assert 'window.t("js.paquetes.digita_nombres_destinatario")' in js
-    assert 'const email = pkgTerceroEmail ? pkgTerceroEmail.value.trim() : "";' in js
+    assert "const email = validarEmailOpcional(pkgTerceroEmail);" in js
     assert "email," in js
     assert '"paquetes.aviso_canal_correo"' in js
     assert '"paquetes.aviso_sin_correo"' in js

@@ -2961,7 +2961,8 @@ def buscar_residentes(
             "apartment": u.apartment,
         }
         if user.role in ("guarda", "admin"):
-            fila["tiene_email"] = bool(u.email)
+            # El hash cifrado existe desde la migración/alta; evitar descifrar PII.
+            fila["tiene_email"] = bool(u.email_hash)
         residentes.append(fila)
     return {"ok": True, "residentes": residentes}
 

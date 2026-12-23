@@ -154,10 +154,11 @@ def imagenes_paquete(
             lineas,
             momento=paquete.created_at,
         )
-    except (codigos.CodigoCortoRequerido, ValueError):
-        # Excepción histórica: sin código corto (o con caracteres no ASCII en
-        # un código legado) no hay barras que generar; el QR firmado sigue
-        # siendo un código de reclamo válido para un tercero.
+    except Exception as exc:  # noqa: BLE001 - degradar siempre a un código válido
+        # Excepción histórica o fallo del generador (sin código corto, código
+        # legado no ASCII o error de dibujo): el QR firmado sigue siendo un
+        # código de reclamo válido para un tercero.
+        log.warning("reclamo_imagen_tercero_falló uuid=%s tipo=%s", paquete.uuid, type(exc).__name__)
         data_uri = codigos.qr_pase_data_uri(token, lineas)
     imagen = _imagen_desde_data_uri(
         data_uri, nombre, f"Código de reclamo del paquete {codigo}"
