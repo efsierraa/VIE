@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 from conftest import login
 
-from app import integraciones, invitaciones, recordatorios
+from app import i18n, integraciones, invitaciones, recordatorios
 from app.auth import hash_password
 from app.database import Base, SessionLocal
 from app.models import Conjunto, IntegrationSetting, Invitation, Organization, Package, User
@@ -517,3 +517,116 @@ def test_cuenta_pendiente_no_admite_clave_ni_activar_ni_enlace_viejo(client):
                 db.query(Invitation).filter(Invitation.user_id == u.id).delete(synchronize_session=False)
                 db.delete(u)
                 db.commit()
+
+
+_ESPERADOS_INVITACION = {
+    "es": {
+        "asunto": "Define tu clave en VIE — Conjunto prueba",
+        "saludo": "Hola Resi,",
+        "cuenta": "Tu cuenta resi_prueba en Conjunto prueba (código prueba) está lista.",
+        "vencimiento": "El enlace vence en 72 horas y sirve una sola vez.",
+        "ignorar": "Si no esperabas este mensaje, ignóralo.",
+        "horas": "72 horas",
+    },
+    "en": {
+        "asunto": "Set your password on VIE — Conjunto prueba",
+        "saludo": "Hello Resi,",
+        "cuenta": "Your account resi_prueba in Conjunto prueba (code prueba) is ready.",
+        "vencimiento": "The link expires in 72 hours and works only once.",
+        "ignorar": "If you were not expecting this message, ignore it.",
+        "horas": "72 hours",
+    },
+    "pt": {
+        "asunto": "Defina sua senha no VIE — Conjunto prueba",
+        "saludo": "Olá, Resi,",
+        "cuenta": "Sua conta resi_prueba em Conjunto prueba (código prueba) está pronta.",
+        "vencimiento": "O link expira em 72 horas e funciona uma única vez.",
+        "ignorar": "Se você não esperava esta mensagem, ignore-a.",
+        "horas": "72 horas",
+    },
+    "fr": {
+        "asunto": "Définissez votre mot de passe sur VIE — Conjunto prueba",
+        "saludo": "Bonjour Resi,",
+        "cuenta": "Votre compte resi_prueba dans Conjunto prueba (code prueba) est prêt.",
+        "vencimiento": "Le lien expire dans 72 heures et ne fonctionne qu’une seule fois.",
+        "ignorar": "Si vous n’attendiez pas ce message, ignorez-le.",
+        "horas": "72 heures",
+    },
+}
+
+
+@pytest.mark.parametrize("idioma", list(_ESPERADOS_INVITACION))
+def test_datos_mensaje_invitacion_en_cada_idioma(db_tmp, idioma):
+    _, user, conjunto = db_tmp
+    esperado = _ESPERADOS_INVITACION[idioma]
+    user.idioma = idioma
+    url = "https://vie.example.com/invitacion/token-de-prueba"
+    asunto, texto, variables = invitaciones.datos_mensaje(user, conjunto, url)
+    assert asunto == esperado["asunto"]
+    assert esperado["saludo"] in texto
+    assert esperado["cuenta"] in texto
+    assert esperado["vencimiento"] in texto
+    assert esperado["ignorar"] in texto
+    assert url in texto
+    assert variables == {
+        "1": "Conjunto prueba",
+        "2": "prueba",
+        "3": "resi_prueba",
+        "4": url,
+        "5": esperado["horas"],
+    }
+
+
+def test_invitacion_prefiere_idioma_de_cuenta_y_cae_al_contexto(db_tmp):
+    _, user, conjunto = db_tmp
+    url = "https://vie.example.com/invitacion/token-de-prueba"
+    anterior = i18n.idioma_contexto_bruto()
+    token = i18n.establecer_idioma_contexto("pt")
+    try:
+        user.idioma = None
+        asunto, texto, variables = invitaciones.datos_mensaje(user, conjunto, url)
+        assert asunto.startswith("Defina sua senha no VIE")
+        assert variables["5"] == "72 horas"
+
+        user.idioma = "en"
+        asunto, texto, variables = invitaciones.datos_mensaje(user, conjunto, url)
+        assert asunto == "Set your password on VIE — Conjunto prueba"
+        assert variables["5"] == "72 hours"
+
+        token_es = i18n.establecer_idioma_contexto("es")
+        user.idioma = None
+        asunto, texto, variables = invitaciones.datos_mensaje(user, conjunto, url)
+        assert asunto == "Define tu clave en VIE — Conjunto prueba"
+        assert variables["5"] == "72 horas"
+        i18n.restaurar_idioma_contexto(token_es, "pt")
+    finally:
+        i18n.restaurar_idioma_contexto(token, anterior)
+
+
+def test_enviar_invitacion_usa_idioma_de_la_cuenta_en_whatsapp(db_tmp):
+    db, user, _ = db_tmp
+    user.idioma = "fr"
+    integraciones.guardar_publica(db, "https://vie.example.com", por="jefe")
+    token = invitaciones.nueva_invitacion(db, user)
+    db.commit()
+    email, whatsapp = AdaptadorFalso(falla=True), AdaptadorFalso()
+
+    resultado = asyncio.run(
+        invitaciones.enviar_invitacion(
+            db,
+            user,
+            token,
+            adaptadores={
+                recordatorios.CANAL_EMAIL: email,
+                recordatorios.CANAL_WHATSAPP: whatsapp,
+            },
+        )
+    )
+
+    assert resultado["envio"]["canal"] == "whatsapp"
+    assert len(whatsapp.envios) == 1
+    destinatario, asunto, texto, variables = whatsapp.envios[0]
+    assert asunto == "Définissez votre mot de passe sur VIE — Conjunto prueba"
+    assert "Bonjour Resi," in texto
+    assert "Le lien expire dans 72 heures" in texto
+    assert variables["5"] == "72 heures"

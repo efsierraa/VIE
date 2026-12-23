@@ -1125,3 +1125,282 @@ def test_adaptador_email_usa_starttls_y_login(monkeypatch):
     assert enviado[1] == "destino@example.com"
     assert enviado[2] == "Asunto"
     assert "Cuerpo" in enviado[3]
+
+
+_ESPERADOS_AVISO = {
+    "es": {
+        "asunto_uno": "Tienes 1 paquete sin reclamar — VIE",
+        "asunto_varios": "Tienes 2 paquetes sin reclamar — VIE",
+        "apertura_uno": "Tienes 1 paquete sin reclamar en portería.",
+        "apertura_varios": "Tienes 2 paquetes sin reclamar en portería.",
+        "reclamo_uno": "Reclámalo con tu QR o tu código en portería.",
+        "reclamo_varios": "Reclámalos con tu QR o tu código en portería.",
+        "codigo": "Código",
+        "guia": "guía",
+        "fallback": "Paquete en portería",
+        "abrir": "También puedes abrirlo aquí:",
+        "pie": "Aviso automático de VIE; no respondas a este mensaje.",
+        "resumen_url": "Reclamo:",
+        "instruccion_qr": "Presenta el QR firmado en portería. El QR firmado registra la entrega segura.",
+        "instruccion_barras": "Presenta el QR firmado o el código de barras en portería. El QR firmado registra la entrega segura.",
+        "instruccion_tercero_qr": "Presenta este QR firmado y tu documento de identidad en portería. El código identifica el paquete; la entrega exige cotejar tu documento.",
+        "instruccion_tercero_barras": "Presenta el QR firmado o el código de barras y tu documento de identidad en portería. El código identifica el paquete; la entrega exige cotejar tu documento.",
+        "asunto_tercero": "Paquete en portería — VIE",
+        "tercero_nombre": "Hay un paquete en portería a nombre de Persona Tercera.",
+        "tercero_sin_nombre": "Hay un paquete en portería para ti.",
+    },
+    "en": {
+        "asunto_uno": "You have 1 unclaimed package — VIE",
+        "asunto_varios": "You have 2 unclaimed packages — VIE",
+        "apertura_uno": "You have 1 unclaimed package at the gate.",
+        "apertura_varios": "You have 2 unclaimed packages at the gate.",
+        "reclamo_uno": "Claim it with your QR or your code at the gate.",
+        "reclamo_varios": "Claim them with your QR or your code at the gate.",
+        "codigo": "Code",
+        "guia": "tracking",
+        "fallback": "Package at the gate",
+        "abrir": "You can also open it here:",
+        "pie": "Automated notice from VIE; do not reply to this message.",
+        "resumen_url": "Claim:",
+        "instruccion_qr": "Show the signed QR at the gate. The signed QR records a secure delivery.",
+        "instruccion_barras": "Show the signed QR or the barcode at the gate. The signed QR records a secure delivery.",
+        "instruccion_tercero_qr": "Show this signed QR and your ID document at the gate. The code identifies the package; delivery requires checking your document.",
+        "instruccion_tercero_barras": "Show the signed QR or the barcode and your ID document at the gate. The code identifies the package; delivery requires checking your document.",
+        "asunto_tercero": "Package at the gate — VIE",
+        "tercero_nombre": "There is a package at the gate for Persona Tercera.",
+        "tercero_sin_nombre": "There is a package at the gate for you.",
+    },
+    "pt": {
+        "asunto_uno": "Você tem 1 pacote para retirar — VIE",
+        "asunto_varios": "Você tem 2 pacotes para retirar — VIE",
+        "apertura_uno": "Você tem 1 pacote para retirar na portaria.",
+        "apertura_varios": "Você tem 2 pacotes para retirar na portaria.",
+        "reclamo_uno": "Retire-o com seu QR ou seu código na portaria.",
+        "reclamo_varios": "Retire-os com seu QR ou seu código na portaria.",
+        "codigo": "Código",
+        "guia": "rastreio",
+        "fallback": "Pacote na portaria",
+        "abrir": "Você também pode abri-lo aqui:",
+        "pie": "Aviso automático do VIE; não responda a esta mensagem.",
+        "resumen_url": "Retirada:",
+        "instruccion_qr": "Apresente o QR assinado na portaria. O QR assinado registra a entrega segura.",
+        "instruccion_barras": "Apresente o QR assinado ou o código de barras na portaria. O QR assinado registra a entrega segura.",
+        "instruccion_tercero_qr": "Apresente este QR assinado e seu documento de identidade na portaria. O código identifica o pacote; a entrega exige conferir seu documento.",
+        "instruccion_tercero_barras": "Apresente o QR assinado ou o código de barras e seu documento de identidade na portaria. O código identifica o pacote; a entrega exige conferir seu documento.",
+        "asunto_tercero": "Pacote na portaria — VIE",
+        "tercero_nombre": "Há um pacote na portaria em nome de Persona Tercera.",
+        "tercero_sin_nombre": "Há um pacote na portaria para você.",
+    },
+    "fr": {
+        "asunto_uno": "Vous avez 1 colis à réclamer — VIE",
+        "asunto_varios": "Vous avez 2 colis à réclamer — VIE",
+        "apertura_uno": "Vous avez 1 colis à réclamer à la guérite.",
+        "apertura_varios": "Vous avez 2 colis à réclamer à la guérite.",
+        "reclamo_uno": "Réclamez-le avec votre QR ou votre code à la guérite.",
+        "reclamo_varios": "Réclamez-les avec votre QR ou votre code à la guérite.",
+        "codigo": "Code",
+        "guia": "suivi",
+        "fallback": "Colis à la guérite",
+        "abrir": "Vous pouvez aussi l’ouvrir ici :",
+        "pie": "Avis automatique de VIE; ne répondez pas à ce message.",
+        "resumen_url": "Réclamation :",
+        "instruccion_qr": "Montrez le QR signé à la guérite. Le QR signé consigne une remise sécurisée.",
+        "instruccion_barras": "Montrez le QR signé ou le code à barres à la guérite. Le QR signé consigne une remise sécurisée.",
+        "instruccion_tercero_qr": "Montrez ce QR signé et votre pièce d’identité à la guérite. Le code identifie le colis; la remise exige de vérifier votre pièce.",
+        "instruccion_tercero_barras": "Montrez le QR signé ou le code à barres et votre pièce d’identité à la guérite. Le code identifie le colis; la remise exige de vérifier votre pièce.",
+        "asunto_tercero": "Colis à la guérite — VIE",
+        "tercero_nombre": "Il y a un colis à la guérite au nom de Persona Tercera.",
+        "tercero_sin_nombre": "Il y a un colis à la guérite pour vous.",
+    },
+}
+
+
+def _paquete_sintetico(codigo="K7M2PA", guia="GUIA-1", descripcion="caja azul"):
+    return SimpleNamespace(
+        uuid=str(uuid4()),
+        short_code=codigo,
+        numero_guia=guia,
+        description=descripcion,
+        tower="4",
+        apartment="401",
+        nombre_tercero=None,
+    )
+
+
+def _conjunto_sintetico(formato="qr"):
+    return Conjunto(name="Conjunto Prueba", code="prueba", formato_codigo=formato)
+
+
+@pytest.mark.parametrize("idioma", list(_ESPERADOS_AVISO))
+def test_texto_paquetes_por_idioma_con_singular_y_plural(idioma):
+    esperado = _ESPERADOS_AVISO[idioma]
+    uno = _paquete_sintetico()
+    asunto, cuerpo = recordatorios.texto_paquetes([uno], idioma=idioma)
+    assert asunto == esperado["asunto_uno"]
+    assert esperado["apertura_uno"] in cuerpo
+    assert f'{esperado["codigo"]} K7M2PA' in cuerpo
+    assert f'{esperado["guia"]} GUIA-1' in cuerpo
+    assert esperado["reclamo_uno"] in cuerpo
+    assert esperado["pie"] in cuerpo
+
+    dos = [_paquete_sintetico(), _paquete_sintetico("B8N3QB", "GUIA-2")]
+    asunto, cuerpo = recordatorios.texto_paquetes(dos, idioma=idioma)
+    assert asunto == esperado["asunto_varios"]
+    assert esperado["apertura_varios"] in cuerpo
+    assert esperado["reclamo_varios"] in cuerpo
+
+    vacio = _paquete_sintetico(codigo=None, guia=None, descripcion=None)
+    assert esperado["fallback"] in recordatorios.texto_paquetes([vacio], idioma=idioma)[1]
+
+
+@pytest.mark.parametrize("idioma", list(_ESPERADOS_AVISO))
+def test_aviso_paquetes_traduce_texto_html_resumen_e_instrucciones(idioma):
+    esperado = _ESPERADOS_AVISO[idioma]
+    for formato, clave_instruccion in (
+        ("qr", "instruccion_qr"),
+        ("barras", "instruccion_barras"),
+    ):
+        aviso = recordatorios.construir_aviso_paquetes(
+            [_paquete_sintetico()],
+            conjunto=_conjunto_sintetico(formato),
+            base_publica="https://vie.example.com",
+            incluir_imagenes=False,
+            idioma=idioma,
+        )
+        assert aviso["asunto"] == esperado["asunto_uno"]
+        assert esperado["apertura_uno"] in aviso["texto"]
+        assert f'{esperado["codigo"]} K7M2PA' in aviso["texto"]
+        assert f'{esperado["guia"]} GUIA-1' in aviso["texto"]
+        assert esperado["abrir"] in aviso["texto"]
+        assert esperado["pie"] in aviso["texto"]
+        assert esperado[clave_instruccion] in aviso["texto"]
+        assert "https://vie.example.com/reclamo/" in aviso["texto"]
+        assert esperado["abrir"] in aviso["html"]
+        assert esperado["pie"] in aviso["html"]
+        assert esperado[clave_instruccion] in aviso["html"]
+        assert esperado["resumen_url"] in aviso["resumen"]
+        assert "https://vie.example.com/reclamo/" in aviso["resumen"]
+        assert f'{esperado["codigo"]} K7M2PA' in aviso["resumen"]
+
+
+@pytest.mark.parametrize("idioma", list(_ESPERADOS_AVISO))
+def test_aviso_tercero_traduce_apertura_e_instrucciones(idioma):
+    esperado = _ESPERADOS_AVISO[idioma]
+    con_nombre = _paquete_sintetico()
+    con_nombre.nombre_tercero = "Persona Tercera"
+    for formato, clave_instruccion in (
+        ("qr", "instruccion_tercero_qr"),
+        ("barras", "instruccion_tercero_barras"),
+    ):
+        aviso = recordatorios.construir_aviso_paquetes(
+            [con_nombre],
+            conjunto=_conjunto_sintetico(formato),
+            base_publica="https://vie.example.com",
+            para_tercero=True,
+            incluir_imagenes=False,
+            idioma=idioma,
+        )
+        assert aviso["asunto"] == esperado["asunto_tercero"]
+        assert esperado["tercero_nombre"] in aviso["texto"]
+        assert esperado[clave_instruccion] in aviso["texto"]
+        assert esperado[clave_instruccion] in aviso["html"]
+        assert esperado["codigo"] + " K7M2PA" in aviso["texto"]
+        assert esperado["guia"] + " GUIA-1" in aviso["texto"]
+
+    sin_nombre = _paquete_sintetico()
+    sin_nombre.nombre_tercero = None
+    aviso = recordatorios.construir_aviso_paquetes(
+        [sin_nombre],
+        conjunto=_conjunto_sintetico("qr"),
+        base_publica="https://vie.example.com",
+        para_tercero=True,
+        incluir_imagenes=False,
+        idioma=idioma,
+    )
+    assert esperado["tercero_sin_nombre"] in aviso["texto"]
+
+
+def test_aviso_en_espanol_por_defecto_sin_idioma_explicito():
+    aviso = recordatorios.construir_aviso_paquetes(
+        [_paquete_sintetico()],
+        conjunto=_conjunto_sintetico("qr"),
+        base_publica="https://vie.example.com",
+        incluir_imagenes=False,
+    )
+    assert aviso["asunto"] == "Tienes 1 paquete sin reclamar — VIE"
+    assert "Tienes 1 paquete sin reclamar en portería." in aviso["texto"]
+    assert "También puedes abrirlo aquí:" in aviso["texto"]
+    assert "Reclamo: https://vie.example.com/reclamo/" in aviso["resumen"]
+
+
+def test_whatsapp_produccion_usa_resumen_traducido(monkeypatch):
+    aviso = recordatorios.construir_aviso_paquetes(
+        [_paquete_sintetico()],
+        conjunto=_conjunto_sintetico("qr"),
+        base_publica="https://vie.example.com",
+        incluir_imagenes=False,
+        idioma="en",
+    )
+    capturado = {}
+
+    class RespuestaFalsa:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def urlopen_falso(peticion, timeout=None):
+        capturado["datos"] = peticion.data
+        return RespuestaFalsa()
+
+    monkeypatch.setattr(recordatorios, "urlopen", urlopen_falso)
+    adaptador = recordatorios.AdaptadorWhatsApp(
+        sid="AC123",
+        token="secreto",
+        remitente="+14155238886",
+        modo="produccion",
+        plantilla_paquete_sid="HXpaquete",
+    )
+    asyncio.run(
+        adaptador.enviar_paquete(
+            "+573001112233",
+            aviso["asunto"],
+            aviso["texto"],
+            [_paquete_sintetico()],
+            resumen=aviso["resumen"],
+            media_urls=aviso["media_urls"],
+        )
+    )
+    datos = parse_qs(capturado["datos"].decode("utf-8"))
+    variables = json.loads(datos["ContentVariables"][0])
+    assert variables["1"] == "1"
+    assert variables["2"] == aviso["resumen"]
+    assert "Claim: https://vie.example.com/reclamo/" in variables["2"]
+    assert "Code K7M2PA" in variables["2"]
+
+
+def test_barrido_en_segundo_plano_usa_idioma_guardado(crear_residente):
+    uid = crear_residente(email="english315@example.com")
+    with SessionLocal() as db:
+        usuario = db.get(User, uid)
+        usuario.idioma = "en"
+        db.commit()
+    pid, codigo = _paquete(uid)
+    email = AdaptadorFalso()
+    asyncio.run(
+        recordatorios.enviar_recordatorios(
+            ahora=datetime(2026, 4, 1, 15, 0),
+            adaptadores={recordatorios.CANAL_EMAIL: email},
+        )
+    )
+    envios = _envios_a(email, "english315@example.com")
+    assert len(envios) == 1
+    assert envios[0]["asunto"] == "You have 1 unclaimed package — VIE"
+    assert "You have 1 unclaimed package at the gate." in envios[0]["texto"]
+    assert f"Code {codigo}" in envios[0]["texto"]

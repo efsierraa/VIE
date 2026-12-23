@@ -218,6 +218,9 @@ class User(Base):
     celular_hash = Column(String(64), index=True)
     email = Column(pii.PiiEmail)  # opcional, avisos de paquetes por correo
     email_hash = Column(String(64), index=True)
+    # Preferencia de idioma para avisos e invitaciones (#315); NULL = sin
+    # preferencia guardada, se usa el idioma del request o español.
+    idioma = Column(String(5))
     tower = Column(pii.PiiText)
     apartment = Column(pii.PiiText)
     active = Column(Boolean, default=True, nullable=False)

@@ -62,20 +62,36 @@ def url_relativa(token: str) -> str:
     return f"/invitacion/{token}"
 
 
-def datos_mensaje(user: User, conjunto: Conjunto, url: str) -> tuple[str, str, dict[str, str]]:
-    """Asunto, texto libre y variables posicionales de la plantilla de WhatsApp."""
+def datos_mensaje(
+    user: User, conjunto: Conjunto, url: str, idioma: str | None = None
+) -> tuple[str, str, dict[str, str]]:
+    """Asunto, texto libre y variables posicionales de la plantilla de WhatsApp.
+
+    Usa la preferencia guardada del usuario invitado; si no existe, el idioma
+    del contexto de quien envía; si tampoco, español.
+    """
+    codigo = i18n.idioma_de_destinatario(
+        getattr(user, "idioma", None),
+        idioma if idioma is not None else i18n.idioma_contexto_bruto(),
+    )
     nombre = (user.nombres or user.username).strip()
-    horas = f"{HORAS_INVITACION} horas"
-    asunto = f"Define tu clave en VIE — {conjunto.name}"
+    horas = i18n.traducir(codigo, "invitacion.aviso_horas", horas=HORAS_INVITACION)
+    asunto = i18n.traducir(codigo, "invitacion.aviso_asunto", conjunto=conjunto.name)
     lineas = [
-        f"Hola {nombre},",
+        i18n.traducir(codigo, "invitacion.aviso_saludo", nombre=nombre),
         "",
-        f"Tu cuenta {user.username} en {conjunto.name} (código {conjunto.code}) está lista.",
-        "Define tu clave con este enlace:",
+        i18n.traducir(
+            codigo,
+            "invitacion.aviso_cuenta",
+            usuario=user.username,
+            conjunto=conjunto.name,
+            codigo=conjunto.code,
+        ),
+        i18n.traducir(codigo, "invitacion.aviso_enlace"),
         url,
         "",
-        f"El enlace vence en {horas} y sirve una sola vez.",
-        "Si no esperabas este mensaje, ignóralo.",
+        i18n.traducir(codigo, "invitacion.aviso_vencimiento", horas=horas),
+        i18n.traducir(codigo, "invitacion.aviso_ignorar"),
     ]
     variables = {
         "1": conjunto.name,
@@ -156,7 +172,10 @@ async def enviar_invitacion(
         return resultado
 
     url = base.rstrip("/") + url_relativa(token)
-    asunto, texto, variables = datos_mensaje(user, conjunto, url)
+    idioma = i18n.idioma_de_destinatario(
+        getattr(user, "idioma", None), i18n.idioma_contexto_bruto()
+    )
+    asunto, texto, variables = datos_mensaje(user, conjunto, url, idioma=idioma)
     canales = adaptadores if adaptadores is not None else recordatorios.adaptadores_actuales()
     email_adapter = canales.get(recordatorios.CANAL_EMAIL)
     whatsapp_adapter = canales.get(recordatorios.CANAL_WHATSAPP)

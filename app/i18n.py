@@ -63,6 +63,23 @@ def normalizar_idioma(valor: str | None) -> str:
     return idioma if idioma in IDIOMAS else IDIOMA_POR_DEFECTO
 
 
+def idioma_de_destinatario(
+    preferencia: str | None = None, contexto: str | None = None
+) -> str:
+    """Idioma de un aviso fuera de la interfaz (#315).
+
+    Usa la preferencia guardada del destinatario si es un código soportado;
+    si no la hay, el idioma del request o contexto cuando existe; si tampoco,
+    español. `normalizar_idioma` no sirve aquí porque un valor inválido no debe
+    tapar un contexto válido.
+    """
+    for valor in (preferencia, contexto):
+        idioma = (valor or "").strip().lower()
+        if idioma in IDIOMAS:
+            return idioma
+    return IDIOMA_POR_DEFECTO
+
+
 def _cargar_desde_disco() -> dict[str, dict[str, str]]:
     catalogos: dict[str, dict[str, str]] = {}
     for idioma in IDIOMAS:

@@ -40,6 +40,7 @@ stateDiagram-v2
 - A lista de contas mostra o estado `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
 - Desativar a conta revoga o link pendente.
 - O convite só é enviado se houver uma URL pública HTTPS válida; se não houver, fica o link manual (em HTTP local usa a origem do navegador).
+- O convite é redigido no idioma salvo na conta convidada; se ela não tiver preferência, usa o idioma ativo da requisição de quem o envia e, por padrão, o espanhol. O seletor do cabeçalho atualiza a preferência da conta com sessão iniciada.
 
 ## Senha e 2FA
 

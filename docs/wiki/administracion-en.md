@@ -43,6 +43,7 @@ In `/admin/cuentas` you create and manage your community's accounts: `admin`, `g
 
 - **New account:** created inactive with at least one contact (email or WhatsApp-enabled mobile phone). The app tries to send the invitation by email and, if it cannot, by WhatsApp; it always shows the manual link with **Copy link**, **Open WhatsApp**, and **Open email**.
 - **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 characters; accents and emojis count as several) at `/invitacion/<token>` and then signs in with the community code.
+- **Notice and invitation language:** a notice or invitation is written in the language saved on the recipient's account; without a preference it uses the active request language and, by default, Spanish. The header selector saves the preference on the account when signed in.
 - **Resend invitation / New invitation:** generates a new link and invalidates the previous one. Deactivating the account revokes the pending link.
 - **Import users from CSV:** creates active accounts with the `clave` column; check the format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
 - **Activate, deactivate, assign password, and reset 2FA:** done from the same account list. Resetting 2FA requires a reason and is recorded.

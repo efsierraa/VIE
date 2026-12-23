@@ -62,6 +62,7 @@ Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsier
 
 ## Notices and reminders
 
+- The notice text, HTML, instructions, and WhatsApp summary are written in the language saved on the resident's account; if the account has no preference, they use the active request language and, in browserless sweeps or for third parties without an account, Spanish.
 - When a package becomes `en_porteria`, the app sends an immediate notice; for a resident with an account it also sends reminders while it remains pending, with a three-day window between actual notices.
 - A **resident with an account** receives the notice if their account has email or a WhatsApp-enabled mobile phone and the channel is active; the notice includes instructions and always their signed QR (and also the Code128 of the short code if the community uses a barcode). The resident's signed QR is sent only to their account contacts, never to an address provided by the guard.
 - An **unregistered recipient** receives the notice at the optional email provided at registration if the email channel is active and, if Twilio WhatsApp is active, at the package's mobile phone. Third-party package messages do not use the guard's contact.

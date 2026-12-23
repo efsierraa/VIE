@@ -53,6 +53,39 @@ flowchart LR
 - `app/static/js/asistente_handoff.js` reconoce `pt`, `en` y `fr` al normalizar el idioma
   del payload y devuelve el nombre localizado del idioma (`idioma.nombre.<codigo>`).
 
+## Idioma de los avisos y las invitaciones
+
+Los correos y mensajes de WhatsApp de `app/recordatorios.py` y `app/invitaciones.py` usan
+las mismas claves de `app/i18n/*.json` que la interfaz, con estas reglas:
+
+```mermaid
+flowchart LR
+  A[Aviso de paquete o invitación] --> B{¿El destinatario tiene cuenta con idioma guardado?}
+  B -->|sí| C[users.idioma]
+  B -->|no| D{¿Hay petición o contexto activo?}
+  D -->|sí| E[Idioma del request]
+  D -->|no| F[Español]
+```
+
+- Un residente con cuenta usa `users.idioma`. La columna es nullable: las cuentas
+  existentes o que nunca eligieron idioma quedan en NULL y no tienen preferencia guardada.
+- `POST /idioma` guarda la cookie `vie_idioma` y, si hay sesión válida, también actualiza
+  `users.idioma` con el valor normalizado. Sin sesión, solo cambia la cookie.
+- Un aviso de un destinatario sin cuenta (por ejemplo, un paquete de tercero) no tiene
+  preferencia propia: usa el idioma del request o contexto que lo origina y, si no hay,
+  español.
+- Los barridos en segundo plano (`enviar_recordatorios`) no tienen request activo: usan
+  `users.idioma` y, si está en NULL, español. El idioma se resuelve una vez por
+  destinatario y se pasa explícito a las funciones de construcción.
+- Una invitación usa `users.idioma` de la cuenta invitada y, si está en NULL, el idioma
+  del request de quien la envía; si tampoco hay, español.
+- `HORAS_INVITACION` se interpola en la clave `invitacion.aviso_horas`, y las variables
+  posicionales de WhatsApp (`{{2}}` de paquetes y `{{5}}` de invitación) llevan el texto
+  ya traducido; el orden de variables no cambia.
+- La migración de arranque `_agregar_idioma_usuario` en `app/main.py` agrega
+  `users.idioma VARCHAR(5)` nullable si falta, es idempotente en SQLite y PostgreSQL y no
+  toca filas existentes.
+
 ## Textos y claves
 
 Los textos viven en `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` y
@@ -122,16 +155,17 @@ Los macros importados que llaman `t()` necesitan `with context` en el
    y escritorio. El selector de cuatro botones debe caber sin desbordar ni tapar el resto
    de la cabecera en 320 px de ancho.
 
-No hay migración de base de datos ni variable de entorno nueva: el idioma es una
-preferencia del navegador.
+La interfaz conserva la preferencia en la cookie `vie_idioma`; no hay variables de
+entorno nuevas. Los avisos de paquetes y las invitaciones usan además la columna nullable
+`users.idioma` con la migración de arranque descrita arriba.
 
 ## Alcance
 
 La traducción cubre la interfaz web, los mensajes visibles de JavaScript, los errores que
-la API devuelve a la interfaz y las etiquetas de las exportaciones. Los cuerpos de correo y
-WhatsApp que se envían desde `app/recordatorios.py` y `app/invitaciones.py` se generan fuera
-de la sesión del navegador y no usan la cookie de idioma; los textos de auditoría guardados
-en la base se conservan como datos históricos.
+la API devuelve a la interfaz, las etiquetas de las exportaciones y los cuerpos de correo y
+WhatsApp que se envían desde `app/recordatorios.py` y `app/invitaciones.py`. Esos cuerpos no
+usan la cookie de idioma: se resuelven con el idioma de la cuenta o del contexto descrito
+arriba. Los textos de auditoría guardados en la base se conservan como datos históricos.
 
 ## Documentación de usuario en todos los idiomas
 

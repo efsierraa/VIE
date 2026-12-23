@@ -35,7 +35,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.orm.exc import DetachedInstanceError
 
-from app import integraciones, reclamo_paquete
+from app import i18n, integraciones, reclamo_paquete
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import texto_destino
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
@@ -441,23 +441,37 @@ def clave_unica(package_id: int, canal: str, fecha: str) -> str:
     return f"{package_id}:{canal}:{fecha}"
 
 
-def _partes_paquete(paquete: Package) -> list[str]:
+def _idioma_efectivo(idioma: str | None) -> str:
+    """Idioma explícito del aviso o, si falta, el del contexto actual."""
+    return i18n.idioma_de_destinatario(
+        None, idioma if idioma is not None else i18n.idioma_contexto_bruto()
+    )
+
+
+def _partes_paquete(paquete: Package, idioma: str | None = None) -> list[str]:
+    codigo = _idioma_efectivo(idioma)
     partes = []
     if paquete.short_code:
-        partes.append(f"Código {paquete.short_code}")
+        partes.append(
+            i18n.traducir(codigo, "paquetes.aviso_codigo", codigo=paquete.short_code)
+        )
     if paquete.numero_guia:
-        partes.append(f"guía {paquete.numero_guia}")
+        partes.append(
+            i18n.traducir(codigo, "paquetes.aviso_guia", guia=paquete.numero_guia)
+        )
     if paquete.description:
         partes.append(" ".join(paquete.description.split()))
     return partes
 
 
-def resumen_paquetes(paquetes: list[Package]) -> str:
+def resumen_paquetes(paquetes: list[Package], idioma: str | None = None) -> str:
     """Una línea con códigos, guías y descripciones para la variable {{2}}."""
     if not paquetes:
         return ""
+    codigo = _idioma_efectivo(idioma)
     texto = " | ".join(
-        " — ".join(_partes_paquete(paquete)) or "Paquete en portería"
+        " — ".join(_partes_paquete(paquete, codigo))
+        or i18n.traducir(codigo, "paquetes.aviso_paquete_en_porteria")
         for paquete in paquetes
     )
     if len(texto) <= MAX_RESUMEN_PAQUETES:
@@ -514,7 +528,11 @@ def _recortar_resumen_base(base: str, limite: int) -> str:
 
 
 def _resumen_con_urls(
-    texto: str, urls: list[str], limite: int = MAX_RESUMEN_PAQUETES
+    texto: str,
+    urls: list[str],
+    limite: int = MAX_RESUMEN_PAQUETES,
+    *,
+    idioma: str | None = None,
 ) -> str:
     """Resumen acotado a `limite` que conserva URLs completas.
 
@@ -523,7 +541,12 @@ def _resumen_con_urls(
     esa URL completa en lugar de partirla. Si ni la URL cabe, la omite: Twilio
     rechaza o trunca enlaces rotos y no vale la pena enviarlos.
     """
-    sufijos = [f"Reclamo: {url}" for url in urls if url]
+    codigo = _idioma_efectivo(idioma)
+    sufijos = [
+        i18n.traducir(codigo, "paquetes.aviso_resumen_url", url=url)
+        for url in urls
+        if url
+    ]
     if not sufijos:
         return _recortar_sin_partir_urls(texto, limite)
     base = (texto or "").strip()
@@ -548,22 +571,29 @@ def _resumen_con_urls(
     return " | ".join(partes)
 
 
-def _resumen_plantilla(resumen: str | None, paquetes: list[Package]) -> str:
+def _resumen_plantilla(
+    resumen: str | None, paquetes: list[Package], idioma: str | None = None
+) -> str:
     """Variable {{2}} de producción: resumen enriquecido o el histórico.
 
     El límite de la variable es `MAX_RESUMEN_PAQUETES`; un resumen ajeno se
     recorta sin partir una URL y el interno ya viene acotado con sus enlaces.
     """
     if resumen is None:
-        return resumen_paquetes(paquetes)
+        return resumen_paquetes(paquetes, idioma=idioma)
     return _recortar_sin_partir_urls(resumen, MAX_RESUMEN_PAQUETES)
 
 
-def _partes_aviso(paquete: Package, conjunto: Conjunto | None) -> list[str]:
+def _partes_aviso(
+    paquete: Package, conjunto: Conjunto | None, idioma: str | None = None
+) -> list[str]:
     """Código, destino, guía y descripción del paquete para el aviso."""
+    codigo = _idioma_efectivo(idioma)
     partes = []
     if paquete.short_code:
-        partes.append(f"Código {paquete.short_code}")
+        partes.append(
+            i18n.traducir(codigo, "paquetes.aviso_codigo", codigo=paquete.short_code)
+        )
     if conjunto is not None:
         destino = texto_destino(
             conjunto, paquete.tower, paquete.apartment, mostrar_torre=True
@@ -571,7 +601,9 @@ def _partes_aviso(paquete: Package, conjunto: Conjunto | None) -> list[str]:
         if destino:
             partes.append(destino)
     if paquete.numero_guia:
-        partes.append(f"guía {paquete.numero_guia}")
+        partes.append(
+            i18n.traducir(codigo, "paquetes.aviso_guia", guia=paquete.numero_guia)
+        )
     if paquete.description:
         descripcion = " ".join(str(paquete.description).split())
         if descripcion:
@@ -579,8 +611,13 @@ def _partes_aviso(paquete: Package, conjunto: Conjunto | None) -> list[str]:
     return partes
 
 
-def _linea_aviso(paquete: Package, conjunto: Conjunto | None) -> str:
-    return " — ".join(_partes_aviso(paquete, conjunto)) or "Paquete en portería"
+def _linea_aviso(
+    paquete: Package, conjunto: Conjunto | None, idioma: str | None = None
+) -> str:
+    codigo = _idioma_efectivo(idioma)
+    return " — ".join(_partes_aviso(paquete, conjunto, codigo)) or i18n.traducir(
+        codigo, "paquetes.aviso_paquete_en_porteria"
+    )
 
 
 def _base_publica(db: Session | None = None) -> str:
@@ -604,6 +641,7 @@ def construir_aviso_paquetes(
     base_publica: str | None = None,
     para_tercero: bool = False,
     incluir_imagenes: bool = True,
+    idioma: str | None = None,
 ) -> dict:
     """Aviso de paquetes en texto, HTML, imágenes y datos de WhatsApp.
 
@@ -626,6 +664,7 @@ def construir_aviso_paquetes(
             "resumen": "",
             "media_urls": [],
         }
+    codigo = _idioma_efectivo(idioma)
     total = len(paquetes)
     imagenes: list[dict] = []
     info: list[dict] = []
@@ -659,51 +698,56 @@ def construir_aviso_paquetes(
     if para_tercero:
         nombre = " ".join(str(paquetes[0].nombre_tercero or "").split())
         apertura = (
-            f"Hay un paquete en portería a nombre de {nombre}."
+            i18n.traducir(codigo, "paquetes.aviso_tercero_nombre", nombre=nombre)
             if nombre
-            else "Hay un paquete en portería para ti."
+            else i18n.traducir(codigo, "paquetes.aviso_tercero_sin_nombre")
         )
-        asunto = "Paquete en portería — VIE"
+        asunto = i18n.traducir(codigo, "paquetes.aviso_asunto_tercero")
         if conjunto is not None and any(
             reclamo_paquete.requiere_barras(paquete, conjunto)
             for paquete in paquetes[:MAX_IMAGENES_PAQUETES]
         ):
-            instruccion = (
-                "Presenta el QR firmado o el código de barras y tu documento de "
-                "identidad en portería. El código identifica el paquete; la entrega "
-                "exige cotejar tu documento."
+            instruccion = i18n.traducir(
+                codigo, "paquetes.aviso_instruccion_tercero_barras"
             )
         else:
-            instruccion = (
-                "Presenta este QR firmado y tu documento de identidad en portería. "
-                "El código identifica el paquete; la entrega exige cotejar tu documento."
+            instruccion = i18n.traducir(
+                codigo, "paquetes.aviso_instruccion_tercero_qr"
             )
         lineas = [apertura, ""]
     else:
-        plural = "" if total == 1 else "s"
-        asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
+        clave_asunto = (
+            "paquetes.aviso_asunto_uno"
+            if total == 1
+            else "paquetes.aviso_asunto_varios"
+        )
+        clave_apertura = (
+            "paquetes.aviso_apertura_uno"
+            if total == 1
+            else "paquetes.aviso_apertura_varios"
+        )
+        asunto = i18n.traducir(codigo, clave_asunto, total=total)
         hay_barras = conjunto is not None and any(
             reclamo_paquete.requiere_barras(paquete, conjunto) for paquete in paquetes
         )
-        instruccion = (
-            "Presenta el QR firmado o el código de barras en portería. El QR "
-            "firmado registra la entrega segura."
-            if hay_barras
-            else "Presenta el QR firmado en portería. El QR firmado registra la "
-            "entrega segura."
-        )
-        lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
+        if hay_barras:
+            instruccion = i18n.traducir(
+                codigo, "paquetes.aviso_instruccion_residente_barras"
+            )
+        else:
+            instruccion = i18n.traducir(
+                codigo, "paquetes.aviso_instruccion_residente_qr"
+            )
+        lineas = [i18n.traducir(codigo, clave_apertura, total=total), ""]
 
+    abrir = i18n.traducir(codigo, "paquetes.aviso_abrir_aqui")
+    pie = i18n.traducir(codigo, "paquetes.aviso_pie")
     for item in info:
-        linea = "· " + _linea_aviso(item["paquete"], conjunto)
+        linea = "· " + _linea_aviso(item["paquete"], conjunto, codigo)
         if item["url_pagina"]:
-            linea += "\n  También puedes abrirlo aquí: " + item["url_pagina"]
+            linea += "\n  " + abrir + " " + item["url_pagina"]
         lineas.append(linea)
-    lineas += [
-        "",
-        instruccion,
-        "Aviso automático de VIE; no respondas a este mensaje.",
-    ]
+    lineas += ["", instruccion, pie]
     texto = "\n".join(lineas)
 
     def esc(valor) -> str:
@@ -711,7 +755,7 @@ def construir_aviso_paquetes(
 
     bloques_html = [f"<p>{esc(lineas[0])}</p>", "<ul>"]
     for item in info:
-        contenido = esc(_linea_aviso(item["paquete"], conjunto))
+        contenido = esc(_linea_aviso(item["paquete"], conjunto, codigo))
         for imagen in item["imagenes"]:
             contenido += (
                 f'<br><img src="cid:{esc(imagen["cid"])}" '
@@ -719,18 +763,19 @@ def construir_aviso_paquetes(
             )
         if item["url_pagina"]:
             url = esc(item["url_pagina"])
-            contenido += f'<br>También puedes abrirlo aquí: <a href="{url}">{url}</a>'
+            contenido += f'<br>{esc(abrir)} <a href="{url}">{url}</a>'
         bloques_html.append(f"<li>{contenido}</li>")
     bloques_html.append("</ul>")
     bloques_html.append(f"<p>{esc(instruccion)}</p>")
-    bloques_html.append(
-        f"<p>{esc('Aviso automático de VIE; no respondas a este mensaje.')}</p>"
-    )
+    bloques_html.append(f"<p>{esc(pie)}</p>")
     html_texto = "".join(bloques_html)
 
     resumen = _resumen_con_urls(
-        " | ".join(_linea_aviso(item["paquete"], conjunto) for item in info),
+        " | ".join(
+            _linea_aviso(item["paquete"], conjunto, codigo) for item in info
+        ),
         [item["url_pagina"] for item in info if item["url_pagina"]],
+        idioma=codigo,
     )
     media_urls = [
         url
@@ -748,26 +793,46 @@ def construir_aviso_paquetes(
     }
 
 
-def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
+def texto_paquetes(
+    paquetes: list[Package], idioma: str | None = None
+) -> tuple[str, str]:
     """Asunto y cuerpo de un residente con N paquetes sin reclamar.
 
     Incluye código corto y guía cuando existen; nunca la foto ni datos de
-    contacto. El asunto es para email y lo ignora WhatsApp.
+    contacto. El asunto es para email y lo ignora WhatsApp. Sin `idioma`
+    explícito usa el del contexto activo y, si no hay, español.
     """
     if not paquetes:
         return "", ""
+    codigo = _idioma_efectivo(idioma)
     total = len(paquetes)
-    plural = "" if total == 1 else "s"
-    asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
-    lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
+    clave_asunto = (
+        "paquetes.aviso_asunto_uno" if total == 1 else "paquetes.aviso_asunto_varios"
+    )
+    clave_apertura = (
+        "paquetes.aviso_apertura_uno"
+        if total == 1
+        else "paquetes.aviso_apertura_varios"
+    )
+    clave_reclamo = (
+        "paquetes.aviso_reclamar_uno"
+        if total == 1
+        else "paquetes.aviso_reclamar_varios"
+    )
+    asunto = i18n.traducir(codigo, clave_asunto, total=total)
+    lineas = [i18n.traducir(codigo, clave_apertura, total=total), ""]
     for paquete in paquetes:
-        lineas.append("· " + (" — ".join(_partes_paquete(paquete)) or "Paquete en portería"))
+        lineas.append(
+            "· "
+            + (
+                " — ".join(_partes_paquete(paquete, codigo))
+                or i18n.traducir(codigo, "paquetes.aviso_paquete_en_porteria")
+            )
+        )
     lineas += [
         "",
-        "Reclámalo con tu QR o tu código en portería."
-        if total == 1
-        else "Reclámalos con tu QR o tu código en portería.",
-        "Aviso automático de VIE; no respondas a este mensaje.",
+        i18n.traducir(codigo, clave_reclamo),
+        i18n.traducir(codigo, "paquetes.aviso_pie"),
     ]
     return asunto, "\n".join(lineas)
 
@@ -1037,6 +1102,7 @@ def _aviso_para_canal(
     base_publica: str,
     para_tercero: bool,
     adaptador: Adaptador,
+    idioma: str,
 ) -> dict:
     incluir_imagenes = canal == CANAL_EMAIL and bool(
         getattr(adaptador, "soporta_imagenes", False)
@@ -1047,6 +1113,7 @@ def _aviso_para_canal(
         base_publica=base_publica,
         para_tercero=para_tercero,
         incluir_imagenes=incluir_imagenes,
+        idioma=idioma,
     )
 
 
@@ -1113,6 +1180,11 @@ async def enviar_a_residente(
         paquetes = _paquetes_pendientes(db, residente.id)
     if not paquetes:
         return 0
+    # El idioma se resuelve una sola vez por destinatario: preferencia de la
+    # cuenta, luego el contexto de la petición si existe, y español.
+    idioma = i18n.idioma_de_destinatario(
+        getattr(residente, "idioma", None), i18n.idioma_contexto_bruto()
+    )
     # El mensaje lleva el total y todos los pendientes: el residente ve el
     # acumulado. El reclamo y la marca de aviso son por paquete elegible.
     conjunto = _conjunto_de_residente(residente, db)
@@ -1171,6 +1243,7 @@ async def enviar_a_residente(
                         base_publica=base_publica,
                         para_tercero=False,
                         adaptador=adaptador,
+                        idioma=idioma,
                     )
                 aviso = aviso_email
             else:
@@ -1182,6 +1255,7 @@ async def enviar_a_residente(
                         base_publica=base_publica,
                         para_tercero=False,
                         adaptador=adaptador,
+                        idioma=idioma,
                     )
                 aviso = aviso_texto
             await _enviar_aviso(adaptador, canal, destinatario, aviso, paquetes)
@@ -1290,6 +1364,9 @@ async def notificar_paquete_tercero(
                     destinos[CANAL_WHATSAPP] = "+" + movil
             if not destinos:
                 return
+            # Un tercero no tiene cuenta: su idioma es el del contexto de quien
+            # generó el aviso y, en un barrido sin petición, español.
+            idioma = i18n.idioma_de_destinatario(None, i18n.idioma_contexto_bruto())
             momento = ahora or utcnow()
             zona = zona_horaria_efectiva(conjunto) if conjunto is not None else zona_horaria_de(perfil)
             fecha = fecha_en_zona(momento, zona)
@@ -1336,6 +1413,7 @@ async def notificar_paquete_tercero(
                             base_publica=base_publica,
                             para_tercero=True,
                             adaptador=adaptador,
+                            idioma=idioma,
                         )
                         avisos_por_canal[canal] = aviso
                     await _enviar_aviso(adaptador, canal, destinatario, aviso, [paquete])

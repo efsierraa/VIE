@@ -62,6 +62,7 @@ Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsie
 
 ## Avisos y recordatorios
 
+- El texto del aviso, el HTML, las instrucciones y el resumen de WhatsApp se redactan en el idioma guardado en la cuenta del residente; si la cuenta no tiene preferencia, usan el idioma activo de la petición y, en barridos sin navegador o para terceros sin cuenta, español.
 - Cuando un paquete queda `en_porteria`, la app envía un aviso inmediato; a un residente con cuenta también le envía recordatorios mientras siga pendiente, con una ventana de tres días entre avisos reales.
 - Un **residente con cuenta** recibe el aviso si su cuenta tiene correo o celular móvil con WhatsApp y el canal está activo; el aviso incluye las instrucciones y siempre su QR firmado (y además el Code128 del código corto si el conjunto usa código de barras). El QR firmado del residente se envía solo a los contactos de su cuenta, nunca a una dirección indicada por el guarda.
 - Un **destinatario no registrado** recibe el aviso en el correo opcional indicado al registrar si el canal de correo está activo y, si Twilio WhatsApp está activo, en el celular del paquete. Los mensajes de paquete de terceros no usan el contacto del guarda.

@@ -122,9 +122,10 @@ Unidos, português do Brasil e francês do Canadá. O cabeçalho mostra um selet
 (uma bandeira híbrida da Colômbia e do México para espanhol, não a da Espanha, a dos Estados
 Unidos para inglês, a do Brasil para português e a do Canadá para francês) e as siglas ES,
 EN, PT e FR que mudam o idioma sem sair da tela atual e funcionam sem JavaScript; a
-preferência fica salva no cookie
-`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o idioma
-ativo em `<html lang="...">` (`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
+preferência fica salva no cookie `vie_idioma` por um ano e, com a sessão iniciada, o
+idioma escolhido também fica salvo na conta para os avisos de pacotes e os convites; o
+espanhol continua como idioma padrão. O app declara o idioma ativo em `<html lang="...">`
+(`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
 mensagens de JavaScript, erros visíveis da API e rótulos de exportação, e lê os textos de
 `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` e `app/i18n/fr.json`.
 
@@ -527,6 +528,10 @@ e os endpoints estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md#configuración-propia-por-conjunto-282).
 
 ### Convites e lembretes automáticos
+
+Os avisos de pacotes e os convites são redigidos no idioma salvo na conta do destinatário;
+sem preferência salva, usam o idioma ativo da requisição e, por padrão, o espanhol. Um
+terceiro sem conta usa o idioma da requisição ou o espanhol.
 
 Os cadastros individuais —qualquer papel a partir de `/admin/cuentas` e administradores a partir de
 `/plataforma`— criam uma conta **inativa** com pelo menos um contato (e-mail ou celular
