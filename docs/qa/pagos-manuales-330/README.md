@@ -16,13 +16,14 @@ una atendida, una descartada y un pago manual histórico `TRF-HIST-330`.
 
 | Captura | Qué muestra |
 |---|---|
-| [`pagos-manuales-pendientes-1280.png`](pagos-manuales-pendientes-1280.png) | Tarjeta **Pagos manuales** con contador, solicitud pendiente, precio histórico por fila, nota y acciones. |
+| [`pagos-manuales-pendientes-1280.png`](pagos-manuales-pendientes-1280.png) | Tarjeta **Pagos manuales** con contador, tabla de 5 columnas, conjunto/código con organización y nota, precio histórico y acciones sin cortes. |
 | [`pagos-manuales-pendientes-390.png`](pagos-manuales-pendientes-390.png) | La misma tarjeta a 390 px con `tabla-cartas`, acciones visibles y sin scroll horizontal. |
 | [`pagos-manuales-pendientes-en-1280.png`](pagos-manuales-pendientes-en-1280.png) | Estado de pendientes en inglés. |
 | [`dialogo-activar-1280.png`](dialogo-activar-1280.png) | Diálogo de activación con referencia, monto precargado y aviso de monto distinto. |
 | [`dialogo-activar-390.png`](dialogo-activar-390.png) | El mismo diálogo a 390 px, con campos y botones apilados. |
 | [`dialogo-descartar-1280.png`](dialogo-descartar-1280.png) | Confirmación de descarte con contexto y aclaración de que no toca acceso ni pagos. |
 | [`configuracion-plan-1100.png`](configuracion-plan-1100.png) | Las filas de 4 y 3 campos de **Configuración del plan** con los inputs alineados. |
+| [`suscripciones-1100.png`](suscripciones-1100.png) | Tabla **Suscripciones de conjuntos** a 1100 px: la columna Acciones y el enlace «Ver solicitud» quedan completos. |
 | [`configuracion-plan-390.png`](configuracion-plan-390.png) | La fila de 4 campos apilada a una columna a 390 px. |
 | [`configuracion-plan-en-1100.png`](configuracion-plan-en-1100.png) | La alineación del plan en inglés a 1100 px. |
 | [`despues-activacion-1280.png`](despues-activacion-1280.png) | Aviso de éxito, estado vacío de pendientes e historial con el pago nuevo y el histórico. |
@@ -50,6 +51,13 @@ Los valores crudos están en [`medidas.json`](medidas.json).
   diálogo no lo cierra.
 - **Aviso de monto distinto:** visible en 1280 y 390 px al cambiar el monto
   precargado de 47.000 a 45.000 COP, sin bloquear el envío.
+- **Validación de referencia larga:** en 1280 px, pegar 501 caracteres y enviar
+  deja el diálogo abierto y muestra el error inline de referencia de más de 500
+  caracteres; el input no trunca el valor.
+- **Suscripciones a 1100 px:** el `table-wrap` mide 694 px de ancho y su
+  `scrollWidth` también es 694 px (`desbordeWrap: false`). La última columna y
+  el enlace «Ver solicitud» quedan dentro del contenedor; el `aria-label`
+  conserva conjunto y código.
 - **Activación real:** al enviar el diálogo con la referencia `TRF-QA-330` y
   monto 47.000 COP, la página recargó, mostró el aviso de nueva vigencia, dejó
   el estado vacío de pendientes e incorporó el pago al historial; el pago

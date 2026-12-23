@@ -20,18 +20,18 @@
     "scrollWidth": 1280,
     "clientWidth": 1280,
     "desbordePagina": false,
-    "altoDocumento": 2534,
+    "altoDocumento": 2454,
     "tarjeta": {
       "top": 99.45,
-      "bottom": 597.38,
-      "height": 497.92
+      "bottom": 517.16,
+      "height": 417.7
     },
     "botones": [
       {
         "texto": "Activar un mes",
         "accion": "solicitud-activar",
-        "width": 76.23,
-        "height": 33.19
+        "width": 94.73,
+        "height": 18.19
       },
       {
         "texto": "Descartar",
@@ -96,6 +96,11 @@
     },
     "aviso_monto_visible": true,
     "sigue_abierto_tras_click_fondo": true,
+    "validacion_referencia_larga": {
+      "visible": true,
+      "texto": "La referencia no puede superar 500 caracteres.",
+      "dialogo_abierto": true
+    },
     "foco_tras_escape": {
       "id": "",
       "tag": "BUTTON",
@@ -158,7 +163,7 @@
     "scrollWidth": 1100,
     "clientWidth": 1100,
     "desbordePagina": false,
-    "altoDocumento": 3522,
+    "altoDocumento": 3442,
     "filas": [
       {
         "fila": 1,
@@ -166,32 +171,32 @@
         "inputs": [
           {
             "name": "precio_cop",
-            "top": 145.75,
-            "bottom": 183.34,
+            "top": 145.53,
+            "bottom": 183.13,
             "left": 203,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "limite_usuarios",
-            "top": 145.75,
-            "bottom": 183.34,
+            "top": 145.53,
+            "bottom": 183.13,
             "left": 378.89,
             "width": 166.31,
             "height": 37.59
           },
           {
             "name": "dias_gracia",
-            "top": 145.75,
-            "bottom": 183.34,
+            "top": 145.53,
+            "bottom": 183.13,
             "left": 554.8,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "max_conjuntos_organizacion",
-            "top": 145.75,
-            "bottom": 183.34,
+            "top": 145.53,
+            "bottom": 183.13,
             "left": 730.69,
             "width": 166.31,
             "height": 37.59
@@ -205,24 +210,24 @@
         "inputs": [
           {
             "name": "prueba_dias",
-            "top": 559.31,
-            "bottom": 596.91,
+            "top": 559.09,
+            "bottom": 596.69,
             "left": 203,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_limite_usuarios",
-            "top": 559.31,
-            "bottom": 596.91,
+            "top": 559.09,
+            "bottom": 596.69,
             "left": 437.53,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_dias_aviso",
-            "top": 559.31,
-            "bottom": 596.91,
+            "top": 559.09,
+            "bottom": 596.69,
             "left": 672.06,
             "width": 224.94,
             "height": 37.59
@@ -232,6 +237,37 @@
       }
     ]
   },
+  "suscripciones_es_1100": {
+    "viewport": {
+      "width": 1100,
+      "height": 900
+    },
+    "scrollWidth": 1100,
+    "clientWidth": 1100,
+    "desbordePagina": false,
+    "wrap": {
+      "clientWidth": 694,
+      "scrollWidth": 694,
+      "desbordeWrap": false,
+      "right": 897
+    },
+    "tabla": {
+      "clientWidth": 694,
+      "scrollWidth": 694
+    },
+    "ultima_columna": {
+      "left": 809.23,
+      "right": 897,
+      "visible_en_wrap": true
+    },
+    "enlace": {
+      "texto": "Ver solicitud",
+      "ariaLabel": "Ver la solicitud pendiente de Conjunto Norte QA (qa330) en Pagos manuales",
+      "left": 814.03,
+      "right": 892.19,
+      "visible_en_wrap": true
+    }
+  },
   "configuracion_plan_es_390": {
     "viewport": {
       "width": 390,
@@ -240,7 +276,7 @@
     "scrollWidth": 390,
     "clientWidth": 390,
     "desbordePagina": false,
-    "altoDocumento": 5839,
+    "altoDocumento": 5818,
     "filas": [
       {
         "fila": 1,
@@ -248,38 +284,38 @@
         "inputs": [
           {
             "name": "precio_cop",
-            "top": 169.66,
-            "bottom": 213.66,
+            "top": 169.5,
+            "bottom": 213.5,
             "left": 33,
             "width": 324,
             "height": 44
           },
           {
             "name": "limite_usuarios",
-            "top": 260.83,
-            "bottom": 304.83,
+            "top": 260.67,
+            "bottom": 304.67,
             "left": 33,
             "width": 324,
             "height": 44
           },
           {
             "name": "dias_gracia",
-            "top": 352,
-            "bottom": 396,
+            "top": 351.84,
+            "bottom": 395.84,
             "left": 33,
             "width": 324,
             "height": 44
           },
           {
             "name": "max_conjuntos_organizacion",
-            "top": 443.17,
-            "bottom": 487.17,
+            "top": 443.02,
+            "bottom": 487.02,
             "left": 33,
             "width": 324,
             "height": 44
           }
         ],
-        "diferencia_max_top_px": 273.51
+        "diferencia_max_top_px": 273.52
       },
       {
         "fila": 2,
@@ -287,24 +323,24 @@
         "inputs": [
           {
             "name": "prueba_dias",
-            "top": 941.55,
-            "bottom": 985.55,
+            "top": 941.39,
+            "bottom": 985.39,
             "left": 33,
             "width": 324,
             "height": 44
           },
           {
             "name": "prueba_limite_usuarios",
-            "top": 1032.72,
-            "bottom": 1076.72,
+            "top": 1032.56,
+            "bottom": 1076.56,
             "left": 33,
             "width": 324,
             "height": 44
           },
           {
             "name": "prueba_dias_aviso",
-            "top": 1123.89,
-            "bottom": 1167.89,
+            "top": 1123.73,
+            "bottom": 1167.73,
             "left": 33,
             "width": 324,
             "height": 44
@@ -322,11 +358,11 @@
     "scrollWidth": 390,
     "clientWidth": 390,
     "desbordePagina": false,
-    "altoDocumento": 5839,
+    "altoDocumento": 5818,
     "tarjeta": {
       "top": 142.97,
-      "bottom": 789.7,
-      "height": 646.73
+      "bottom": 769.55,
+      "height": 626.58
     },
     "botones": [
       {
@@ -406,18 +442,18 @@
     "scrollWidth": 1280,
     "clientWidth": 1280,
     "desbordePagina": false,
-    "altoDocumento": 2514,
+    "altoDocumento": 2451,
     "tarjeta": {
       "top": 99.08,
-      "bottom": 580,
-      "height": 480.92
+      "bottom": 516.78,
+      "height": 417.7
     },
     "botones": [
       {
         "texto": "Activate one month",
         "accion": "solicitud-activar",
-        "width": 72.66,
-        "height": 33.19
+        "width": 121.22,
+        "height": 18.19
       },
       {
         "texto": "Discard",
@@ -435,7 +471,7 @@
     "scrollWidth": 1100,
     "clientWidth": 1100,
     "desbordePagina": false,
-    "altoDocumento": 3502,
+    "altoDocumento": 3439,
     "filas": [
       {
         "fila": 1,
@@ -443,32 +479,32 @@
         "inputs": [
           {
             "name": "precio_cop",
-            "top": 145.38,
-            "bottom": 182.97,
+            "top": 145.16,
+            "bottom": 182.75,
             "left": 203,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "limite_usuarios",
-            "top": 145.38,
-            "bottom": 182.97,
+            "top": 145.16,
+            "bottom": 182.75,
             "left": 378.89,
             "width": 166.31,
             "height": 37.59
           },
           {
             "name": "dias_gracia",
-            "top": 145.38,
-            "bottom": 182.97,
+            "top": 145.16,
+            "bottom": 182.75,
             "left": 554.8,
             "width": 166.3,
             "height": 37.59
           },
           {
             "name": "max_conjuntos_organizacion",
-            "top": 145.38,
-            "bottom": 182.97,
+            "top": 145.16,
+            "bottom": 182.75,
             "left": 730.69,
             "width": 166.31,
             "height": 37.59
@@ -482,24 +518,24 @@
         "inputs": [
           {
             "name": "prueba_dias",
-            "top": 558.94,
-            "bottom": 596.53,
+            "top": 558.72,
+            "bottom": 596.31,
             "left": 203,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_limite_usuarios",
-            "top": 558.94,
-            "bottom": 596.53,
+            "top": 558.72,
+            "bottom": 596.31,
             "left": 437.53,
             "width": 224.94,
             "height": 37.59
           },
           {
             "name": "prueba_dias_aviso",
-            "top": 558.94,
-            "bottom": 596.53,
+            "top": 558.72,
+            "bottom": 596.31,
             "left": 672.06,
             "width": 224.94,
             "height": 37.59
@@ -511,7 +547,7 @@
   },
   "despues_activacion_es_1280": {
     "aviso_visible": true,
-    "aviso_texto": "Se activó un mes para Conjunto Norte QA (qa330). Nueva vigencia: 23/1, 15:23.",
+    "aviso_texto": "Se activó un mes para Conjunto Norte QA (qa330). Nueva vigencia: 23/1, 15:32.",
     "historial_abierto": true,
     "muestra_pago_nuevo": true,
     "muestra_pago_historico": true,

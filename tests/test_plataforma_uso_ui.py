@@ -215,6 +215,9 @@ def test_panel_pagos_manuales_accesible_y_sin_prompt_ni_confirm(cliente_superadm
     assert 'role="alert"' in panel
     assert 'role="status"' in panel
     assert 'scope="col"' in panel
+    dialogo_activar = panel.split('id="dialogo-activar-pago-manual"', 1)[1].split("</dialog>", 1)[0]
+    assert 'name="referencia"' in dialogo_activar
+    assert "maxlength=" not in dialogo_activar
 
     js = JS_SUSCRIPCION.read_text(encoding="utf-8")
     assert "prompt(" not in js

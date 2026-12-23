@@ -250,6 +250,14 @@ def _resultado_activacion(suscripcion: Suscripcion, pago=None) -> dict:
     }
 
 
+def _validar_referencia_manual(referencia: str | None) -> str | None:
+    """Normaliza la referencia humana y rechaza una longitud fuera del contrato."""
+    recortada = (referencia or "").strip()
+    if len(recortada) > suscripciones.MAX_REFERENCIA_MANUAL:
+        raise _http_error(400, "suscripcion.error.referencia_larga")
+    return recortada or None
+
+
 def _validar_referencia_no_duplicada(
     db: Session, suscripcion: Suscripcion, referencia: str | None
 ) -> None:
@@ -269,13 +277,14 @@ def activar_solicitud_manual(
     _validar_solicitud_pendiente(solicitud)
     suscripcion = _suscripcion_para_activar(db, solicitud.suscripcion_id)
     datos = data or ActivacionManualIn()
-    _validar_referencia_no_duplicada(db, suscripcion, datos.referencia)
+    referencia = _validar_referencia_manual(datos.referencia)
+    _validar_referencia_no_duplicada(db, suscripcion, referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
             suscripcion,
             actor=admin.username,
-            referencia=datos.referencia,
+            referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
         )
@@ -322,13 +331,14 @@ def activar_suscripcion_manual(
         raise _http_error(400, "suscripcion.error.sin_solicitud_pendiente")
     _validar_solicitud_pendiente(solicitud)
     datos = data or ActivacionManualIn()
-    _validar_referencia_no_duplicada(db, suscripcion, datos.referencia)
+    referencia = _validar_referencia_manual(datos.referencia)
+    _validar_referencia_no_duplicada(db, suscripcion, referencia)
     try:
         pago = suscripciones.activar_manual(
             db,
             suscripcion,
             actor=admin.username,
-            referencia=datos.referencia,
+            referencia=referencia,
             monto=datos.monto if datos.monto and datos.monto > 0 else suscripcion.precio_cop,
             solicitud_id=solicitud.id,
         )

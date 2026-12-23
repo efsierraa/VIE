@@ -561,12 +561,10 @@
       <caption class="solo-lector">{{ t('plataforma.pagos_manuales_pendientes_tabla_aria') }}</caption>
       <thead>
         <tr>
-          <th scope="col">{{ t('plataforma.suscripciones_col_organizacion') }}</th>
-          <th scope="col">{{ t('plataforma.suscripciones_col_conjunto') }}</th>
+          <th scope="col">{{ t('plataforma.pagos_manuales_col_organizacion_conjunto') }}</th>
           <th scope="col">{{ t('plataforma.suscripciones_col_admin') }}</th>
           <th scope="col">{{ t('plataforma.pagos_manuales_col_precio_plan') }}</th>
           <th scope="col">{{ t('plataforma.suscripciones_col_fecha') }}</th>
-          <th scope="col">{{ t('plataforma.pagos_manuales_col_nota') }}</th>
           <th scope="col">{{ t('comun.acciones') }}</th>
         </tr>
       </thead>
@@ -579,12 +577,16 @@
         {% set precio_pendiente = item.suscripcion.precio_cop if item.suscripcion else none %}
         {% set precio_pendiente_texto = formatear_cop(precio_pendiente, idioma) if precio_pendiente is not none else '—' %}
         <tr>
-          <td data-etiqueta="{{ t('plataforma.suscripciones_col_organizacion') }}">{{ org_pendiente }}</td>
-          <td data-etiqueta="{{ t('plataforma.suscripciones_col_conjunto') }}">{{ conjunto_pendiente }} <code>{{ codigo_pendiente }}</code></td>
+          <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_organizacion_conjunto') }}">
+            <div class="pagos-manuales-celda">
+              <span><strong>{{ conjunto_pendiente }}</strong> <code>{{ codigo_pendiente }}</code></span>
+              <span class="hint">{{ org_pendiente }}</span>
+              {% if item.solicitud.nota %}<span class="hint pagos-manuales-nota">{{ item.solicitud.nota }}</span>{% endif %}
+            </div>
+          </td>
           <td data-etiqueta="{{ t('plataforma.suscripciones_col_admin') }}">{{ admin_pendiente }}</td>
-          <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_precio_plan') }}">{{ precio_pendiente_texto }}</td>
-          <td data-etiqueta="{{ t('plataforma.suscripciones_col_fecha') }}">{{ item.solicitud.creada_en|dt }}</td>
-          <td data-etiqueta="{{ t('plataforma.pagos_manuales_col_nota') }}">{% if item.solicitud.nota %}<span class="pagos-manuales-nota">{{ item.solicitud.nota }}</span>{% else %}—{% endif %}</td>
+          <td class="pagos-manuales-precio" data-etiqueta="{{ t('plataforma.pagos_manuales_col_precio_plan') }}">{{ precio_pendiente_texto }}</td>
+          <td class="pagos-manuales-fecha" data-etiqueta="{{ t('plataforma.suscripciones_col_fecha') }}">{{ item.solicitud.creada_en|dt }}</td>
           <td data-etiqueta="{{ t('comun.acciones') }}">
             <div class="pagos-manuales-acciones">
               <button type="button" class="small" data-suscripcion-accion="solicitud-activar" data-solicitud-id="{{ item.solicitud.id }}" data-organizacion="{{ org_pendiente }}" data-conjunto="{{ conjunto_pendiente }}" data-codigo="{{ codigo_pendiente }}" data-admin="{{ admin_pendiente }}" data-precio="{{ precio_pendiente if precio_pendiente is not none else '' }}" data-precio-texto="{{ precio_pendiente_texto }}" data-nota="{{ item.solicitud.nota or '' }}" aria-label="{{ t('plataforma.pagos_manuales_activar_aria', conjunto=conjunto_pendiente, codigo=codigo_pendiente)|e }}">{{ t('plataforma.suscripciones_activar') }}</button>
@@ -705,7 +707,7 @@
       <input type="hidden" name="solicitud_id" id="dialogo-activar-pago-manual-solicitud-id">
       <div class="row campos-alineados">
         <label>{{ t('plataforma.pagos_manuales_referencia_label') }}
-          <input name="referencia" id="dialogo-activar-pago-manual-referencia" type="text" maxlength="500" autocapitalize="off" spellcheck="false" aria-describedby="dialogo-activar-pago-manual-referencia-ayuda">
+          <input name="referencia" id="dialogo-activar-pago-manual-referencia" type="text" autocapitalize="off" spellcheck="false" aria-describedby="dialogo-activar-pago-manual-referencia-ayuda">
         </label>
         <label>{{ t('plataforma.pagos_manuales_monto_label') }}
           <input name="monto" id="dialogo-activar-pago-manual-monto" type="number" min="1" max="100000000" step="1" inputmode="numeric" required aria-describedby="dialogo-activar-pago-manual-monto-aviso">
@@ -802,7 +804,7 @@
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
   {% if suscripciones_plataforma %}
   <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.suscripciones_lista_titulo')|e }}">
-    <table class="tabla-cartas">
+    <table class="tabla-cartas tabla-suscripciones">
       <caption class="solo-lector">{{ t('plataforma.suscripciones_lista_titulo') }}</caption>
       <thead>
         <tr>

@@ -66,10 +66,10 @@ O **teste gratuito de 30 dias** vem desligado por padrão e é ativado em `/plat
 Em **`/plataforma → Assinaturas`**, a superadministração:
 
 - configura o preço mensal em COP, o limite de contas, o máximo de condomínios por organização, os dias de carência e o e-mail de suporte;
-- ativa ou desativa o teste gratuito (`prueba_habilitada`) e configura sua duração, cupo de contas e dias de aviso;
-- revisa as solicitações de pagamento manual criadas quando o Mercado Pago falha ou o comprador escolhe transferência;
-- ativa um mês de serviço para uma solicitação ou assinatura, o que registra o pagamento manual e ativa o condomínio e seu admin se estavam pendentes (durante um teste, converte o condomínio e o mês começa em `max(hoy, fin_en)`);
-- descarta solicitações manuais sem tocar no acesso e consulta o estado e a vigência das assinaturas.
+- ativa ou desativa o teste gratuito (`prueba_habilitada`) e configura sua duração, limite de contas e dias de aviso;
+- consulta o estado e a vigência das assinaturas.
+
+As solicitações de pagamento manual e sua ativação ou descarte ficam em `/plataforma → Pagamentos manuais`; a subseção seguinte descreve esse fluxo.
 
 Desligar o interruptor do teste impede testes novos; os já ativos seguem seu ciclo até `fin_en`. A reversão é aditiva: nenhuma tabela ou dado é apagado ao desativá-lo.
 
@@ -85,7 +85,7 @@ A superadministração entra em `/login` com o código `plataforma` e 2FA. O cam
 
 1. Abra **Ativar um mês** na solicitação correta e revise organização, condomínio, código, administração e preço.
 2. Informe uma referência opcional (`referencia`, máximo de 500 caracteres). Se ficar em branco, usa-se o número da solicitação.
-3. Revise o valor recebido em COP. Ele vem preenchido com o preço da assinatura e pode ser diferente do preço global porque a assinatura conserva o preço histórico. Se você alterar, o painel avisa e o pagamento fica registrado com o valor informado.
+3. Revise o valor recebido em COP. Ele vem preenchido com o preço da assinatura e pode ser diferente do preço global porque a assinatura conserva o preço histórico. Se alterar, o painel avisa e o pagamento fica registrado com o valor informado.
 4. Confirme com **Ativar por um mês**. O pagamento manual é registrado, estende-se um mês a partir do fim vigente ou de hoje (no teste gratuito, a partir de `max(hoy, fin_en)`), ativam-se o condomínio e a administração se estavam pendentes, o teste é convertido e a solicitação selecionada é fechada. A lista é recarregada com a nova vigência.
 
 **Como descartar uma solicitação.** Abra **Descartar** na linha correta. **Cancelar** não altera nada. Confirmar o descarte apenas fecha a solicitação: não modifica o acesso, a vigência nem os pagamentos.

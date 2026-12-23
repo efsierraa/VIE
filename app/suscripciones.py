@@ -78,6 +78,7 @@ MIN_PRUEBA_DIAS_AVISO = 1
 MAX_PRUEBA_DIAS_AVISO = 90
 MIN_PASSWORD_BYTES = 8
 MAX_PASSWORD_BYTES = 72
+MAX_REFERENCIA_MANUAL = 500
 MAX_LARGO_NOMBRE = 120
 
 ESTADOS_CON_ACCESO = frozenset(
@@ -1800,7 +1801,7 @@ def activar_manual(
         Suscripcion.id == suscripcion.id
     ).with_for_update().populate_existing().first()
     ref_completa = (referencia or "").strip()
-    ref = ref_completa[:500] or None
+    ref = ref_completa[:MAX_REFERENCIA_MANUAL] or None
     if ref is None and solicitud_id is None:
         raise SuscripcionInvalida("suscripcion.error.referencia_requerida")
     if ref is None and solicitud_id is not None:
@@ -1829,7 +1830,7 @@ def activar_manual(
     if monto_cop != precio_esperado:
         detalle_pago = (
             f"{ref or 'pago manual'} (monto {monto_cop} distinto de {precio_esperado})"
-        )[:500]
+        )[:MAX_REFERENCIA_MANUAL]
     ahora = utcnow()
     primera = suscripcion.periodo_fin is None
     prueba = _prueba_de(suscripcion)

@@ -374,6 +374,11 @@ seleccionada. La UI recarga la tarjeta y muestra la nueva vigencia. **Descartar*
 abre su propio diálogo y solo cierra la solicitud seleccionada, sin tocar el
 acceso ni los pagos.
 
+La API recorta los espacios al inicio y al final de la referencia. Si la
+referencia recortada supera 500 caracteres, responde `400` con
+`suscripcion.error.referencia_larga`, no registra el pago y deja pendiente la
+solicitud intentada.
+
 Una referencia se usa una vez por pago y por suscripción. `activar_manual`
 mantiene la idempotencia para llamadas directas: si la referencia ya existe,
 devuelve el pago existente sin extender otro mes. La API HTTP, en cambio,

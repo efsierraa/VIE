@@ -4247,13 +4247,23 @@ button.foto-paquete-ampliar:hover { background: none; }
 .chip.chip-suscripcion-desconocido { background: var(--gris-suave); color: var(--gris-texto); }
 /* Pagos manuales (#330): notas sin desbordar y acciones agrupadas en la tabla. */
 .pagos-manuales-nota { overflow-wrap: anywhere; }
+.pagos-manuales-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.pagos-manuales-celda .hint { margin: 0; }
+.pagos-manuales-celda code { white-space: nowrap; }
+.pagos-manuales-precio,
+.pagos-manuales-fecha { white-space: nowrap; }
 .pagos-manuales-acciones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
 }
-.pagos-manuales-acciones button.small { margin: 0; }
+.pagos-manuales-acciones button.small { margin: 0; white-space: nowrap; }
 .pagos-manuales-historial > summary {
   display: flex;
   align-items: center;
@@ -4262,6 +4272,14 @@ button.foto-paquete-ampliar:hover { background: none; }
   cursor: pointer;
   color: var(--verde-oscuro);
   font-weight: 600;
+}
+/* Suscripciones de conjuntos: a 1100 px la tabla cabe sin recortar la última
+   columna; el enlace mantiene su aria-label completo y no se parte. */
+#suscripciones-config .tabla-suscripciones th,
+#suscripciones-config .tabla-suscripciones td { padding-left: 0.3rem; padding-right: 0.3rem; }
+#suscripciones-config .tabla-suscripciones td:last-child a.small {
+  margin-right: 0;
+  white-space: nowrap;
 }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }

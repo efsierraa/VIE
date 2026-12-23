@@ -67,9 +67,9 @@ In **`/plataforma → Subscriptions`**, superadministration:
 
 - configures the monthly price in COP, the account limit, the maximum communities per organization, the grace days, and the support email;
 - enables or disables the free trial (`prueba_habilitada`) and configures its length, account quota, and warning days;
-- reviews manual payment requests created when Mercado Pago fails or the buyer chooses a transfer;
-- activates one month of service for a request or subscription, which records the manual payment and activates the community and its admin if they were pending (during a trial, it converts the community and the month starts at `max(hoy, fin_en)`);
-- discards manual requests without touching access and checks the status and active-until date of subscriptions.
+- checks the status and active-until date of subscriptions.
+
+Manual payment requests and their activation or discard are in `/plataforma → Manual payments`; the next subsection describes that flow.
 
 Turning the trial switch off prevents new trials; active trials continue their cycle until `fin_en`. Rollback is additive: no tables or data are deleted when it is disabled.
 

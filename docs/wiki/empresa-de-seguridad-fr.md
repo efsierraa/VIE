@@ -67,9 +67,9 @@ Dans **`/plataforma → Abonnements`**, la superadministration :
 
 - configure le prix mensuel en COP, la limite de comptes, le nombre maximal d’immeubles par organisation, les jours de grâce et le courriel d’assistance ;
 - active ou désactive l’essai gratuit (`prueba_habilitada`) et configure sa durée, son quota de comptes et ses jours d’avis ;
-- examine les demandes de paiement manuel créées lorsque Mercado Pago échoue ou que l’acheteur choisit un virement ;
-- active un mois de service pour une demande ou un abonnement, ce qui enregistre le paiement manuel et active l’immeuble et son admin s’ils étaient en attente (pendant un essai, il convertit l’immeuble et le mois commence à `max(hoy, fin_en)`) ;
-- écarte les demandes manuelles sans toucher à l’accès et consulte l’état et la date de fin de validité des abonnements.
+- consulte l’état et la date de fin de validité des abonnements.
+
+Les demandes de paiement manuel et leur activation ou écartement se trouvent dans `/plataforma → Paiements manuels` ; la sous-section suivante décrit ce parcours.
 
 Couper l’interrupteur de l’essai empêche les nouveaux essais ; ceux déjà actifs suivent leur cycle jusqu’à `fin_en`. La réversion est additive : aucune table ni donnée n’est supprimée lorsqu’il est désactivé.
 

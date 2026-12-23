@@ -1072,6 +1072,8 @@ def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(cli
 
         assert "Pagos manuales" in bloque
         assert "1 solicitud pendiente" in bloque
+        assert "Organización y conjunto" in bloque
+        assert 'class="pagos-manuales-celda"' in bloque
         assert f'data-solicitud-id="{pendiente_id}"' in bloque
         assert 'data-suscripcion-accion="solicitud-activar"' in bloque
         assert 'data-suscripcion-accion="solicitud-descartar"' in bloque
@@ -1106,6 +1108,7 @@ def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(cli
         assert "data-suscripcion-accion" not in bloque_suscripciones
         assert "Solicitudes de pago manual" not in bloque_suscripciones
         assert 'href="#pagos-manuales"' in bloque_suscripciones
+        assert "Ver solicitud" in bloque_suscripciones
     finally:
         _borrar_superadmin(super_user)
         _limpiar_por_codigo(datos["codigo"])
@@ -1181,6 +1184,81 @@ def test_api_rechaza_referencia_duplicada_sin_atender_otra_solicitud(client):
             assert repetido.id == pago_id
             db.refresh(segunda)
             assert segunda.estado == "pendiente"
+    finally:
+        _borrar_superadmin(super_user)
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_api_rechaza_referencia_larga_sin_atender_solicitud(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(sufijo, estado="pendiente")
+    super_user, super_pass = _crear_superadmin(sufijo)
+    try:
+        with SessionLocal() as db:
+            suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
+            primera = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="uno"
+            )
+            segunda = SolicitudPagoManual(
+                suscripcion_id=suscripcion.id, estado="pendiente", nota="dos"
+            )
+            db.add_all([primera, segunda])
+            db.commit()
+            db.refresh(primera)
+            db.refresh(segunda)
+            primera_id = primera.id
+            segunda_id = segunda.id
+            periodo_fin_original = suscripcion.periodo_fin
+
+        plataforma = TestClient(app)
+        login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
+        larga = "X" * 501
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": f"  {larga}  ", "monto": 50000},
+        )
+        assert r.status_code == 400
+        detalle = r.json()["detail"]
+        assert "500" in detalle
+        assert "pendiente" in detalle.lower()
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, primera_id).estado == "pendiente"
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .count()
+                == 0
+            )
+            assert db.get(Suscripcion, datos["suscripcion_id"]).periodo_fin == periodo_fin_original
+
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/{datos['suscripcion_id']}/activar",
+            json={"referencia": larga, "monto": 50000},
+        )
+        assert r.status_code == 400
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, segunda_id).estado == "pendiente"
+            assert (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .count()
+                == 0
+            )
+
+        valida = "X" * 500
+        r = plataforma.post(
+            f"/api/plataforma/suscripciones/solicitudes/{primera_id}/activar",
+            json={"referencia": f"  {valida}  ", "monto": 50000},
+        )
+        assert r.status_code == 200, r.text
+        with SessionLocal() as db:
+            assert db.get(SolicitudPagoManual, primera_id).estado == "atendida"
+            pago = (
+                db.query(PagoSuscripcion)
+                .filter(PagoSuscripcion.suscripcion_id == datos["suscripcion_id"])
+                .one()
+            )
+            assert pago.detalle == valida
     finally:
         _borrar_superadmin(super_user)
         _limpiar_por_codigo(datos["codigo"])
