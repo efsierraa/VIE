@@ -13,7 +13,8 @@
     "notas_medidas": [
       "pantalla_margen_derecho_px es la diferencia entre el borde derecho de la pantalla y el borde derecho del marco; -1 indica 1 px dentro del marco.",
       "Las capturas de 390 y 320 px tienen DPR 2; los archivos miden 780×1688 y 640×1280 respectivamente.",
-      "escena_2_s y escena_3_s se midieron con el intervalo de 6,5 s y el umbral de intersección 0,15."
+      "escena_2_s y escena_3_s se midieron con el intervalo de 6.5 s y el umbral de intersección 0.15.",
+      "demo_px solo detalla el ancho 320 (el más restringido); 1280 y 390 se validan en overflow_px y en las capturas."
     ]
   },
   "assets": {
@@ -47,8 +48,8 @@
         "fr": {"1280": 0, "390": 0, "320": 0}
       },
       "demo_top": {
-        "es": {"1280": 0, "320": 0},
-        "fr": {"1280": 0, "320": 0}
+        "es": {"1280": 0, "390": 0, "320": 0},
+        "fr": {"1280": 0, "390": 0, "320": 0}
       }
     },
     "demo_px": {

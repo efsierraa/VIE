@@ -29,6 +29,7 @@
   let respaldoObservador = null;
   let observadorReporto = false;
   const RESPALDO_OBSERVADOR_MS = 600;
+  const precargas = [];
 
   function mostrar(i) {
     indice = ((i % escenas.length) + escenas.length) % escenas.length;
@@ -95,8 +96,13 @@
   });
 
   function alCambiarVisible() {
-    if (document.hidden) detener();
-    else programar();
+    if (document.hidden) {
+      detener();
+      return;
+    }
+    pintarControl();
+    mostrar(indice);
+    programar();
   }
 
   function conectarEventos() {
@@ -166,6 +172,7 @@
     escena.querySelectorAll("img[src]").forEach((img) => {
       const precarga = new Image();
       precarga.src = img.currentSrc || img.src;
+      precargas.push(precarga);
     });
   }
 
