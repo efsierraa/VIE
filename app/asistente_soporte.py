@@ -1080,13 +1080,17 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             return None
         nofollow = getattr(os, "O_NOFOLLOW", 0)
         banderas = os.O_RDONLY | getattr(os, "O_BINARY", 0) | nofollow
-        if os.name != "nt" and hasattr(os, "O_DIRECTORY"):
+        soporta_dir_fd = (
+            os.name != "nt"
+            and hasattr(os, "O_DIRECTORY")
+            and os.open in getattr(os, "supports_dir_fd", set())
+        )
+        if os.name != "nt" and not soporta_dir_fd:
+            return None
+        if soporta_dir_fd:
             fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY | nofollow)
             try:
-                try:
-                    fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
-                except TypeError:
-                    fd = os.open(str(candidata), banderas)
+                fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
             finally:
                 os.close(fd_dir)
         else:
@@ -1454,7 +1458,7 @@ def validar_respuesta_modelo(
         if pagina is None:
             continue
         for imagen in pagina.imagenes:
-            imagenes_permitidas.setdefault(imagen.archivo, imagen.alt)
+            imagenes_permitidas.setdefault(imagen.archivo.casefold(), imagen.alt)
     imagenes = []
     vistas_imagenes = set()
     imagenes_crudas = datos.get("imagenes")
@@ -1467,11 +1471,12 @@ def validar_respuesta_modelo(
             else:
                 continue
             archivo = str(archivo).strip()
-            if archivo not in imagenes_permitidas or archivo in vistas_imagenes:
+            clave_imagen = archivo.casefold()
+            if clave_imagen not in imagenes_permitidas or clave_imagen in vistas_imagenes:
                 continue
-            vistas_imagenes.add(archivo)
+            vistas_imagenes.add(clave_imagen)
             alt_limpio = (
-                " ".join((imagenes_permitidas.get(archivo) or "").split())[:160]
+                " ".join((imagenes_permitidas.get(clave_imagen) or "").split())[:160]
                 or archivo
             )
             imagenes.append(

@@ -215,12 +215,18 @@ def _correo_admin_organizacion(db: Session, organization_id: int) -> str | None:
     return None
 
 
-def _url_enlace(base_url: str | None, suscripcion: Suscripcion | None) -> str | None:
-    if suscripcion is None or not suscripcion.checkout_token:
+def _url_enlace_token(base_url: str | None, token: str | None) -> str | None:
+    if not token:
         return None
-    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
+    ruta = f"/suscripcion/estado/{quote(token, safe='')}"
     base = (base_url or "").rstrip("/")
     return f"{base}{ruta}" if base else ruta
+
+
+def _url_enlace(base_url: str | None, suscripcion: Suscripcion | None) -> str | None:
+    if suscripcion is None:
+        return None
+    return _url_enlace_token(base_url, suscripcion.checkout_token)
 
 
 def _origen_publico(base_url: str | None) -> str:
@@ -794,9 +800,9 @@ def importar_suscripciones_csv(
 
             if fila["estado"] == "duplicado":
                 if fila["enlace"] is None:
-                    token = datos.get("checkout_token")
-                    if token:
-                        fila["enlace"] = f"/suscripcion/estado/{quote(token, safe='')}"
+                    fila["enlace"] = _url_enlace_token(
+                        base_url, datos.get("checkout_token")
+                    )
                 duplicados += 1
 
         if creados:

@@ -10,16 +10,14 @@
   const texto = (clave, parametros) => traducir(clave, parametros);
   // base.html carga app.js antes que este archivo; si cambia el orden, este
   // fallback mantiene el manejo de respuestas no JSON.
-  const leerJsonRespuesta =
-    typeof leerJson === "function"
-      ? leerJson
-      : async respuesta => {
-        try {
-          return await respuesta.json();
-        } catch {
-          return {};
-        }
-      };
+  const leerJsonRespuesta = async respuesta => {
+    if (typeof leerJson === "function") return leerJson(respuesta);
+    try {
+      return await respuesta.json();
+    } catch {
+      return {};
+    }
+  };
   const urlOrg = (orgId, sufijo = "") => {
     const id = Number(orgId);
     return Number.isInteger(id) && id > 0

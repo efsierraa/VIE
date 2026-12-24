@@ -201,7 +201,7 @@
   {% else %}
   <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
   {% endif %}
-  {% include "_aviso_ventas.html" %}
+  {% with maximo_ventas=org.max_conjuntos if org.max_conjuntos is defined else none %}{% include "_aviso_ventas.html" %}{% endwith %}
   {% if org.lista|length > 1 %}
   <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>
   <ul class="suscripcion-organizacion-lista">
