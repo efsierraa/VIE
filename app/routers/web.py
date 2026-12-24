@@ -55,6 +55,7 @@ from app.auth import (
     read_pre2fa,
     recordar_conjunto,
     recordar_plataforma,
+    require_api,
     require_page,
     verify_password,
 )
@@ -2679,7 +2680,7 @@ def plataforma_page(
     name="descargar_plantilla_suscripciones_csv",
 )
 def descargar_plantilla_suscripciones_csv(
-    user: User = Depends(require_page(ROLE_SUPERADMIN)),
+    user: User = Depends(require_api(ROLE_SUPERADMIN)),
 ):
     """Plantilla CSV descargable desde la tarjeta de suscripciones por CSV."""
     return Response(

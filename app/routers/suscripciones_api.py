@@ -9,6 +9,7 @@ plataforma, además del webhook firmado.
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
@@ -23,7 +24,6 @@ from app.database import SessionLocal, get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     ROLE_SUPERADMIN,
-    Organization,
     Suscripcion,
     SolicitudPagoManual,
     User,
@@ -352,7 +352,7 @@ def _ejecutar_csv_suscripciones(
     raw: bytes,
     nombre: str,
     convertir_exentos: bool,
-    base_url: str,
+    base_peticion: str,
 ) -> dict:
     """Abre una sesión propia en el hilo para validar o importar el CSV."""
     with SessionLocal() as db:
@@ -361,6 +361,9 @@ def _ejecutar_csv_suscripciones(
             raise _http_error(401, "error.api.no_autenticado")
         if admin.role != ROLE_SUPERADMIN:
             raise _http_error(403, "error.no_autorizado")
+        base_url = suscripciones.resolver_base_publica(
+            SimpleNamespace(base_url=base_peticion), db
+        ).rstrip("/")
         if accion == "preview":
             return suscripciones_csv.previsualizar_suscripciones_csv(
                 raw,
@@ -385,9 +388,8 @@ def _ejecutar_csv_suscripciones(
 async def _preparar_csv_suscripciones(
     request: Request,
     db: Session,
-    organization_id: int,
     file: UploadFile,
-) -> tuple[bytes, str, str]:
+) -> tuple[bytes, str]:
     origen.exigir_origen(
         request,
         db,
@@ -396,16 +398,11 @@ async def _preparar_csv_suscripciones(
     )
     verificar_limite(request, "suscripciones-csv", 30, 600)
     registrar_intento(request, "suscripciones-csv")
-    if db.get(Organization, organization_id) is None:
-        raise _http_error(
-            404, "error.api.suscripciones_csv_organizacion_no_encontrada"
-        )
     try:
         raw, nombre = await _leer_csv_suscripciones(file)
     finally:
         await file.close()
-    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
-    return raw, nombre, base_url
+    return raw, nombre
 
 
 @api_router.post("/plataforma/organizaciones/{organization_id}/suscripciones/csv/preview")
@@ -419,9 +416,7 @@ async def preview_suscripciones_csv(
 ):
     """Valida el CSV de suscripciones sin escribir en la base."""
     try:
-        raw, nombre, base_url = await _preparar_csv_suscripciones(
-            request, db, organization_id, file
-        )
+        raw, nombre = await _preparar_csv_suscripciones(request, db, file)
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "preview",
@@ -430,7 +425,7 @@ async def preview_suscripciones_csv(
             raw,
             nombre,
             _form_bool(convertir_exentos),
-            base_url,
+            str(request.base_url),
         )
     except suscripciones_csv.ErrorLote as exc:
         return JSONResponse(
@@ -453,9 +448,7 @@ async def importar_suscripciones_csv(
 ):
     """Importa el lote de conjuntos y suscripciones de forma atómica."""
     try:
-        raw, nombre, base_url = await _preparar_csv_suscripciones(
-            request, db, organization_id, file
-        )
+        raw, nombre = await _preparar_csv_suscripciones(request, db, file)
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "importar",
@@ -464,7 +457,7 @@ async def importar_suscripciones_csv(
             raw,
             nombre,
             _form_bool(convertir_exentos),
-            base_url,
+            str(request.base_url),
         )
     except suscripciones_csv.ErrorLote as exc:
         return JSONResponse(
@@ -489,10 +482,13 @@ def enlaces_suscripciones_organizacion(
     )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
-    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
-    return suscripciones_csv.listar_enlaces_organizacion(
-        db, organization_id, base_url=base_url
-    )
+    try:
+        base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
+        return suscripciones_csv.listar_enlaces_organizacion(
+            db, organization_id, base_url=base_url
+        )
+    except HTTPException as exc:
+        return _respuesta_error_csv(exc)
 
 
 @api_router.get(
@@ -510,10 +506,13 @@ def enlaces_suscripciones_organizacion_csv(
     )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
-    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
-    contenido = suscripciones_csv.csv_enlaces_organizacion(
-        db, organization_id, base_url=base_url
-    )
+    try:
+        base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
+        contenido = suscripciones_csv.csv_enlaces_organizacion(
+            db, organization_id, base_url=base_url
+        )
+    except HTTPException as exc:
+        return _respuesta_error_csv(exc)
     return Response(
         content=contenido,
         media_type="text/csv; charset=utf-8",

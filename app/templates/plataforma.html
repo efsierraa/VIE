@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% from "_marca.html" import tarjeta_marca with context %}
+{% macro encabezados_suscripciones(claves) %}
+        <tr>
+          {% for clave in claves %}
+          <th>{{ t(clave) }}</th>
+          {% endfor %}
+        </tr>
+{% endmacro %}
 {% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set opciones_pais = paises_opciones() %}
@@ -772,16 +779,16 @@
     <div class="table-wrap tabla-wrap-cartas">
       <table id="suscripciones-csv-tabla" class="tabla-cartas">
         <thead>
-          <tr>
-            <th>{{ t('plataforma.suscripciones_csv_col_linea') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_pais') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_precio') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_email_pago') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_motivo') }}</th>
-          </tr>
+          {{ encabezados_suscripciones([
+            'plataforma.suscripciones_csv_col_linea',
+            'plataforma.suscripciones_csv_col_conjunto',
+            'plataforma.suscripciones_csv_col_codigo',
+            'plataforma.suscripciones_csv_col_pais',
+            'plataforma.suscripciones_csv_col_precio',
+            'plataforma.suscripciones_csv_col_email_pago',
+            'plataforma.suscripciones_csv_col_estado',
+            'plataforma.suscripciones_csv_col_motivo',
+          ]) }}
         </thead>
         <tbody id="suscripciones-csv-filas"></tbody>
       </table>
@@ -798,13 +805,13 @@
     <div class="table-wrap tabla-wrap-cartas">
       <table id="suscripciones-csv-enlaces-tabla" class="tabla-cartas">
         <thead>
-          <tr>
-            <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_enlace') }}</th>
-            <th>{{ t('plataforma.suscripciones_csv_col_accion') }}</th>
-          </tr>
+          {{ encabezados_suscripciones([
+            'plataforma.suscripciones_csv_col_conjunto',
+            'plataforma.suscripciones_csv_col_codigo',
+            'plataforma.suscripciones_csv_col_estado',
+            'plataforma.suscripciones_csv_col_enlace',
+            'plataforma.suscripciones_csv_col_accion',
+          ]) }}
         </thead>
         <tbody id="suscripciones-csv-enlaces-filas"></tbody>
       </table>
@@ -817,7 +824,7 @@
   {% endif %}
 </section>
 
-<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
+<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso dialogo-ancho" aria-modal="true" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
   <div class="dialogo-uso-cabecera">
     <h2 id="dialogo-enlaces-organizacion-titulo">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -828,14 +835,14 @@
   <div class="table-wrap tabla-wrap-cartas">
     <table class="tabla-cartas" aria-labelledby="dialogo-enlaces-organizacion-titulo">
       <thead>
-        <tr>
-          <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
-          <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
-          <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
-          <th>{{ t('plataforma.suscripciones_csv_col_precio') }}</th>
-          <th>{{ t('plataforma.suscripciones_csv_col_enlace') }}</th>
-          <th>{{ t('plataforma.suscripciones_csv_col_accion') }}</th>
-        </tr>
+        {{ encabezados_suscripciones([
+          'plataforma.suscripciones_csv_col_conjunto',
+          'plataforma.suscripciones_csv_col_codigo',
+          'plataforma.suscripciones_csv_col_estado',
+          'plataforma.suscripciones_csv_col_precio',
+          'plataforma.suscripciones_csv_col_enlace',
+          'plataforma.suscripciones_csv_col_accion',
+        ]) }}
       </thead>
       <tbody id="dialogo-enlaces-organizacion-filas"></tbody>
     </table>
@@ -982,7 +989,7 @@
   </form>
   {% set _nombre_org_enlaces = item.o.name %}
   <div class="row">
-    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ _nombre_org_enlaces }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=_nombre_org_enlaces) }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ _nombre_org_enlaces|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=_nombre_org_enlaces)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
   </div>
 
   {{ tarjeta_marca(

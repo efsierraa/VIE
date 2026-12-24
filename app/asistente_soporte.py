@@ -1064,7 +1064,10 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             break
         if resuelta is None or resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
             return None
-        datos = resuelta.read_bytes()
+        with resuelta.open("rb") as abierto:
+            datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
+        if len(datos) > MAX_BYTES_IMAGEN_WIKI:
+            return None
     except OSError:
         return None
     mime = MIMES_IMAGEN_WIKI.get(resuelta.suffix.lower())
@@ -1396,9 +1399,9 @@ def validar_respuesta_modelo(
             imagenes_permitidas.setdefault(imagen.archivo, imagen.alt)
     imagenes = []
     vistas_imagenes = set()
-    crudas = datos.get("imagenes")
-    if isinstance(crudas, list):
-        for item in crudas:
+    imagenes_crudas = datos.get("imagenes")
+    if isinstance(imagenes_crudas, list):
+        for item in imagenes_crudas:
             if isinstance(item, dict):
                 archivo = item.get("archivo") or item.get("url") or ""
                 alt = item.get("alt")

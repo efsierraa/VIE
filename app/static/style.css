@@ -2546,13 +2546,15 @@ small.nota-manual { color: var(--gris-texto); }
 }
 #suscripciones-csv-resultado .table-wrap table,
 #dialogo-enlaces-organizacion .table-wrap table { min-width: 0; }
-dialog#dialogo-enlaces-organizacion { width: min(56rem, calc(100vw - 2rem)); }
+dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 .copia-temporaria {
   position: fixed;
-  top: -1000px;
+  top: 0;
   left: 0;
   width: 1px;
   height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   opacity: 0;
   pointer-events: none;
 }

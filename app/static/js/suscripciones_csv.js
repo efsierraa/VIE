@@ -110,6 +110,7 @@
   let enviandoPreview = false;
   let enviandoImportacion = false;
   let enviandoEnlaces = false;
+  let peticionEnlaces = 0;
 
   const texto = (clave, parametros) => traducir(clave, parametros);
   const firmaArchivo = archivo =>
@@ -118,7 +119,7 @@
     if (valor === null || valor === undefined || valor === "") return "—";
     const numero = Number(valor);
     if (!Number.isFinite(numero)) return String(valor);
-    return `${numero.toLocaleString()} COP`;
+    return `${numero.toLocaleString("es-CO")} COP`;
   };
   const etiquetaEstado = estado =>
     texto(ETIQUETAS_ESTADO[estado] || "plataforma.suscripciones_csv_estado_error");
@@ -201,9 +202,15 @@
         credentials: "same-origin",
       });
     } catch (error) {
+      console.warn("suscripciones_csv_red", error);
       return {ok: false, status: 0, detail: texto("plataforma.suscripciones_csv_error_red")};
     }
-    return leerRespuestaSesion(respuesta, claveError);
+    try {
+      return await leerRespuestaSesion(respuesta, claveError);
+    } catch (error) {
+      console.warn("suscripciones_csv_respuesta", error);
+      return {ok: false, status: respuesta.status, detail: texto(claveError)};
+    }
   }
 
   function pintarFilaPreview(fila) {
@@ -425,10 +432,6 @@
 
     btnConfirm.addEventListener("click", async () => {
       if (enviandoPreview || enviandoImportacion) return;
-      if (!vistaValida) {
-        mostrarError(texto("plataforma.suscripciones_csv_revisar_primero"));
-        return;
-      }
       const orgId = Number(selectOrg.value);
       const archivo = inputFile.files && inputFile.files[0] ? inputFile.files[0] : null;
       if (!Number.isInteger(orgId) || orgId <= 0 || !archivo) {
@@ -491,6 +494,7 @@
 
   async function cargarEnlacesOrganizacion(orgId, orgNombre) {
     if (!dialogo) return;
+    const peticion = ++peticionEnlaces;
     if (dialogoResumen) dialogoResumen.textContent = orgNombre || "";
     mostrarError("", dialogoError);
     if (dialogoVacio) dialogoVacio.hidden = true;
@@ -506,14 +510,26 @@
         {headers: {"Accept": "application/json"}, credentials: "same-origin"}
       );
     } catch (error) {
+      console.warn("suscripciones_csv_enlaces_red", error);
+      if (peticion !== peticionEnlaces || !dialogo.open) return;
       mostrarEstado(dialogoEstado, "");
       mostrarError(texto("plataforma.suscripciones_csv_enlaces_error"), dialogoError);
       return;
     }
-    const lectura = await leerRespuestaSesion(
-      respuesta,
-      "plataforma.suscripciones_csv_enlaces_error"
-    );
+    let lectura;
+    try {
+      lectura = await leerRespuestaSesion(
+        respuesta,
+        "plataforma.suscripciones_csv_enlaces_error"
+      );
+    } catch (error) {
+      console.warn("suscripciones_csv_enlaces_respuesta", error);
+      if (peticion !== peticionEnlaces || !dialogo.open) return;
+      mostrarEstado(dialogoEstado, "");
+      mostrarError(texto("plataforma.suscripciones_csv_enlaces_error"), dialogoError);
+      return;
+    }
+    if (peticion !== peticionEnlaces || !dialogo.open) return;
     if (lectura.recargando) return;
     if (!lectura.ok) {
       mostrarEstado(dialogoEstado, "");
@@ -539,6 +555,7 @@
 
   function cerrarDialogo() {
     if (!dialogo) return;
+    peticionEnlaces += 1;
     if (typeof dialogo.close === "function" && dialogo.open) dialogo.close();
     else dialogo.removeAttribute("open");
   }

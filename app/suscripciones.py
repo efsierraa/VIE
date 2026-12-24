@@ -198,9 +198,10 @@ def email_ventas() -> str:
     """Correo de ventas para organizaciones que superan el plan público.
 
     Es constante de servidor (la columna legada `email_ventas` se elimina al
-    arrancar); `VIE_VENTAS_EMAIL` se lee del entorno en cada llamada para
-    permitir el override en pruebas y despliegue, y la validación se cachea por
-    valor normalizado.
+    arrancar). `VIE_VENTAS_EMAIL` se lee del entorno en cada llamada, así que un
+    cambio de valor se refleja en la siguiente llamada; solo la validación se
+    cachea por valor normalizado, por lo que repetir un valor ya validado no
+    vuelve a ejecutar la comprobación.
     """
     return _normalizar_email_ventas(
         os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO

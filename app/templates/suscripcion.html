@@ -204,7 +204,7 @@
   </form>
   {% include "_aviso_ventas.html" %}
   {% else %}
-  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(maximo_ventas, idioma)) }}</p>
+  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
   {% include "_aviso_ventas.html" %}
   {% endif %}
   {% if org.lista|length > 1 %}
