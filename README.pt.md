@@ -103,7 +103,7 @@ automaticamente; o alcance dessa exceção segue pendente de decisão do mantene
 ## Documentação para usuários
 
 O guia de uso e operação para vigilante, administração, morador e empresa de segurança
-está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki). Suas páginas-fonte ficam
+está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki/Home-pt). Suas páginas-fonte ficam
 em [`docs/wiki/`](docs/wiki/) e são publicadas ao integrar mudanças em `main`; cada página
 de usuário tem suas versões em inglês (`*-en.md`), português (`*-pt.md`) e francês (`*-fr.md`)
 com links de idioma no topo.
@@ -147,7 +147,7 @@ textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
    escolhido entre Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou
    técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou
    **Outro** (com um campo de texto editável); detalhes em
-   [docs/roles-visitante.md](docs/roles-visitante.md). Recebe um **QR de uso único**
+   [docs/roles-visitante-pt.md](docs/roles-visitante-pt.md). Recebe um **QR de uso único**
    com um **código curto de 6 caracteres**, o papel e a vigência. Compartilha-se por
    WhatsApp manualmente desde o navegador (imagem e texto) e, se informou e-mail e o canal
    de e-mail está ativo, o app envia o passe por SMTP em segundo plano. **Reenviar por
@@ -209,7 +209,7 @@ estrangeiro e passaporte), México (`MX`: credencial INE, CURP e passaporte), Es
 (`US`: carteira de motorista, identificação estadual e passaporte), Canadá (`CA`: carteira
 de motorista, identidade provincial `PID` e passaporte) e Brasil (`BR`: CPF, RG, CNH e
 passaporte). O país fica salvo em cada condomínio e define regras, rótulos, fuso horário e
-textos; veja [docs/paises.md](docs/paises.md). Os tipos sem leitor (INE, CURP,
+textos; veja [docs/paises-pt.md](docs/paises-pt.md). Os tipos sem leitor (INE, CURP,
 carteira/ID estadual, `PID`, CPF, RG, CNH e passaporte) pedem número manual e foto de
 suporte e ocultam o escaneamento. Para as cédulas
 colombianas, a opção recomendada e padrão é **receber o documento pelo seu
@@ -261,7 +261,7 @@ morador vê o resultado sem o número nem a assinatura do documento. As disputas
 de qualquer data aparecem separadas em `/guarda/paquetes` e na central de administração
 `/admin/disputas`; os documentos digitados à mão não têm assinatura e não podem ser
 conferidos. Detalhes em
-[docs/documentos-identidad.md](docs/documentos-identidad.md) e verificação em
+[docs/documentos-identidad-pt.md](docs/documentos-identidad-pt.md) e verificação em
 [docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md)
 e [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
 
@@ -276,7 +276,7 @@ aceitam os dois formatos independentemente da configuração atual. O leitor USB
 códigos de barras e a câmera continua disponível para QR e como backup. Em pacotes, o
 código de barras é uma alternativa válida para retirar, embora não seja tão seguro quanto o
 QR assinado e não isenta o vigilante em uma disputa. Detalhes em
-[docs/codigos-generados.md](docs/codigos-generados.md).
+[docs/codigos-generados-pt.md](docs/codigos-generados-pt.md).
 
 **Leitor USB de código de barras**: em `/guarda` e `/guarda/paquetes`, um leitor USB em
 modo teclado (USB-KB) é o método padrão para ler códigos de barras. O leitor
@@ -381,7 +381,7 @@ está em [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    **Cadastrar este pacote** com o rastreio carregado. Se a entrega foi feita **escaneando o
    comprovante assinado**, fica registrada como **verificada por QR** (`metodo_entrega`): em
    uma disputa isenta o vigilante, e o vigilante não pode gerar esse QR; só o morador e
-   a administração o emitem. Veja [docs/entrega-qr.md](docs/entrega-qr.md).
+   a administração o emitem. Veja [docs/entrega-qr-pt.md](docs/entrega-qr-pt.md).
 4. O morador **confirma o recebimento** ou marca "Não recebi"; nesse caso o pacote
    fica em disputa para a administração. O painel **Disputas abertas** de `/admin` resume
    os casos e abre a central **Disputas** (`/admin/disputas`), onde a administração filtra
@@ -393,7 +393,7 @@ está em [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    [docs/centro-disputas-admin-pt.md](docs/centro-disputas-admin-pt.md).
 5. Se não confirmar em **30 dias**, o pacote é **autoconfirmado**. Seu app mostra um
    **lembrete em tempo real** com os dias que faltam, que pode ser fechado. A regra completa
-   está em [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md). A administração
+   está em [docs/paquetes-confirmacion-pt.md](docs/paquetes-confirmacion-pt.md). A administração
    inspeciona os pendentes pelo dashboard e pelo histórico.
 6. As fotos de pacotes entregues são **apagadas sozinhas 30 dias depois** da entrega; as
    de pacotes pendentes são conservadas até serem entregues. Os **registros de pacotes
@@ -477,7 +477,7 @@ continuar na portaria; deve ser um celular com WhatsApp (a API rejeita fixos, n�
 DDD e formatos inválidos). Os pacotes históricos sem celular **continuam retiráveis**
 e ao editá-los pode-se completar o número.
 
-Se o app falhar, o vigilante registra cada pacote recebido na planilha CSV de contingência e a administração a importa quando o serviço voltar. Veja [Importar pacotes por CSV durante uma queda](#importar-pacotes-por-csv-durante-uma-queda) e o guia completo em [docs/contingencia-paquetes-csv.md](docs/contingencia-paquetes-csv.md).
+Se o app falhar, o vigilante registra cada pacote recebido na planilha CSV de contingência e a administração a importa quando o serviço voltar. Veja [Importar pacotes por CSV durante uma queda](#importar-pacotes-por-csv-durante-uma-queda) e o guia completo em [docs/contingencia-paquetes-csv-pt.md](docs/contingencia-paquetes-csv-pt.md).
 
 ### Piscina
 
@@ -485,7 +485,7 @@ O papel de piscina registra entradas e saídas de **adultos moradores**, **crian
 com seu acompanhante; não entram nem saem sozinhas— e várias crianças por adulto, com nomes e
 sobrenomes. Os **convidados** ficam vinculados a um morador anfitrião e também podem levar
 crianças. A página mostra a lista de "na piscina" com busca, e a administração
-supervisiona tudo no Histórico. Regra completa em [docs/piscina.md](docs/piscina.md).
+supervisiona tudo no Histórico. Regra completa em [docs/piscina-pt.md](docs/piscina-pt.md).
 
 ### Suporte
 
@@ -504,14 +504,16 @@ Sem `VIE_GITHUB_TOKEN` o relatório fica **pendente**; se falhar a criação da 
 **erro**. Nos dois casos ele é conservado, a administração o vê em `/admin/soporte` e pode
 tentar novamente. Uma falha do release ou de um asset não impede a issue: ela é criada
 mesmo assim com uma nota no corpo. Guia completo, permissões do token e diagnóstico em
-[docs/soporte.md](docs/soporte.md).
+[docs/soporte-pt.md](docs/soporte-pt.md).
 
 ### Assistente de suporte
 
 O botão flutuante inclui **Assistente de suporte**, um diálogo que responde dúvidas de uso com a
 wiki do VIE como única fonte e vincula as páginas que respaldam cada resposta. Se a
 wiki não cobre a pergunta, encaminha para `/soporte`. Responde no idioma ativo da
-interface e prefere as páginas `*-en.md` da wiki quando o idioma é inglês. Não consulta
+interface e prefere as páginas da wiki nesse idioma (`*-en.md`, `*-pt.md` ou `*-fr.md`, e
+as páginas-base em espanhol); se não houver páginas correspondentes, recorre às
+disponíveis como reserva. Não consulta
 dados privados de moradores, visitas, pacotes nem contas, e não executa ações no app.
 
 Inclui um compositor único com microfone (**Ditar pergunta**, Web Speech API quando o navegador permite; o texto fica editável, não se envia nem guarda áudio), anexar até **3 fotos JPEG/PNG/WebP de 2 MB cada uma** (6 MB no total) com pré-visualização e remover, e enviar. As respostas são exibidas com Markdown seguro (parágrafos, negrito, listas, código e links apenas para a wiki), com estado **Pensando…** enquanto se aguarda; no desktop o diálogo é redimensionado com uma alça e lembra o tamanho, e no celular ocupa a tela. Inclui o link **Continuar no Suporte** que abre `/soporte` com um rascunho em `sessionStorage` da pergunta, última resposta ou aviso, referências, fotos se couberem e idioma. Nada é publicado automaticamente: o formulário exige consentimento e o rascunho é limpo ao enviar. As fotos só são enviadas ao modelo com `VIE_AGENTE_VISION=1`; se o modelo não tiver visão, um aviso é mostrado e elas são conservadas para o repasse.
@@ -525,7 +527,7 @@ painel indica isso. O mesmo cartão liga ou desliga o assistente e fixa um limit
 e, ao se esgotar, o app responde 429 sem chamar o modelo. A arquitetura, as variáveis,
 a fonte da wiki e como avaliar respostas estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md). A página de usuário está na
-wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-pt).
 
 Desde #265 o assistente registra telemetria por solicitação (usuário, papel, conjunto, modelo,
 tokens, custo estimado, latência e estado; nunca o texto da pergunta), aplica orçamento mensal
@@ -696,7 +698,7 @@ uma entidade nem um papel; é só um exemplo de quem pode operar uma organizaç�
   muda o país em `/plataforma`, a administração do condomínio o vê em modo leitura
   em `/admin/cuentas` e `/cuenta`, e as páginas operacionais não têm seletor. Os dados
   existentes são conservados e as edições posteriores só validam os campos modificados.
-  Detalhes, decisão de UI/UX e passos para adicionar um país em [docs/paises.md](docs/paises.md).
+  Detalhes, decisão de UI/UX e passos para adicionar um país em [docs/paises-pt.md](docs/paises-pt.md).
 
 ### Configuração de torre e etiquetas
 
@@ -1121,7 +1123,7 @@ Se o app não estiver disponível, a portaria registra as recepções na planilh
 serviço voltar, a administração entra em `/admin/paquetes/csv`, envia o arquivo, revisa a
 pré-visualização linha por linha e confirma a importação. O guia completo para portaria e
 administração está em
-[`docs/contingencia-paquetes-csv.md`](docs/contingencia-paquetes-csv.md) e sua versão em
+[`docs/contingencia-paquetes-csv-pt.md`](docs/contingencia-paquetes-csv-pt.md) e sua versão em
 inglês em
 [`docs/contingencia-paquetes-csv-en.md`](docs/contingencia-paquetes-csv-en.md).
 
@@ -1155,7 +1157,7 @@ inglês em
 
 - Senhas com bcrypt (mínimo 8), sessões assinadas com expiração, autorização por condomínio,
   por papel e por proprietário.
-- 2FA TOTP obrigatório para administração e plataforma ([guia](docs/2fa-admin.md)); QR
+- 2FA TOTP obrigatório para administração e plataforma ([guia](docs/2fa-admin-pt.md)); QR
   assinados com HMAC (sal separado) e uso único.
 - Limite global por IP (token bucket configurável, `429` com `Retry-After`), limites por
   rota para login, 2FA, convite, escaneamentos, troca de senha e integrações, e tamanho

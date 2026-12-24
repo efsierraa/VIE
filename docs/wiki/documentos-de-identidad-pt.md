@@ -95,4 +95,4 @@ Em uma disputa, a portaria ou a administração podem **conferir de novo** o doc
 - O morador vê o resultado da disputa sem o número nem a assinatura e não pode abrir a foto.
 - A conferência não valida a identidade nem consulta a Registraduría ou a Migración Colombia; apenas compara a evidência com a guardada.
 
-Detalhe técnico: [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).
+Detalhe técnico: [`docs/documentos-identidad-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-pt.md).

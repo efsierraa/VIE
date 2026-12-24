@@ -109,7 +109,7 @@ attente de la décision du mainteneur.
 ## Documentation utilisateur
 
 Le guide d’utilisation et d’exploitation pour les gardes, l’administration, les résidents
-et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/efsierraa/VIE/wiki).
+et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/efsierraa/VIE/wiki/Home-fr).
 Ses pages sources vivent dans [`docs/wiki/`](docs/wiki/) et sont publiées à l’intégration
 des changements dans `main`; chaque page utilisateur a ses versions en anglais (`*-en.md`),
 portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut. La règle de
@@ -470,8 +470,9 @@ complet, permissions du jeton et diagnostics dans [docs/soporte-fr.md](docs/sopo
 Le bouton flottant inclut **Assistant de soutien**, un dialogue qui répond aux questions
 d’utilisation avec la wiki de VIE comme seule source et enlace les pages qui appuient
 chaque réponse. Si la wiki ne couvre pas la question, il renvoie vers `/soporte`. Il répond
-dans la langue active de l’interface et préfère les pages `*-fr.md` lorsque l’interface
-est en français, `*-en.md` en anglais et `*-pt.md` en portugais.
+dans la langue active de l’interface et préfère les pages de la wiki dans cette langue
+(`*-fr.md`, `*-en.md`, `*-pt.md` et les pages de base en espagnol) ; s’il n’y a pas de pages
+correspondantes, il recourt à celles disponibles comme solution de rechange.
 
 Il comprend un compositeur unique avec microphone (**Dicter la question**, Web Speech API si
 le navigateur le permet; le texte reste modifiable et aucun audio n’est envoyé ni

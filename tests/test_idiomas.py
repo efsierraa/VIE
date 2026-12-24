@@ -566,10 +566,13 @@ def test_idioma_es_declara_variante_neutral_latinoamericana():
     assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "docs" / "idiomas.md").read_text(encoding="utf-8")
     assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "README.md").read_text(encoding="utf-8")
     assert "neutral Latin American Spanish (LATAM)" in (RAIZ / "README.en.md").read_text(encoding="utf-8")
+    assert "espanhol neutro da América Latina (LATAM)" in (RAIZ / "README.pt.md").read_text(encoding="utf-8")
+    assert "espagnol neutre d’Amérique latine (LATAM)" in (RAIZ / "README.fr.md").read_text(encoding="utf-8")
     for pagina, variante in (
         ("Home.md", "Estados Unidos"),
         ("Home-en.md", "United States"),
         ("Home-pt.md", "Estados Unidos"),
+        ("Home-fr.md", "États-Unis"),
     ):
         wiki = (RAIZ / "docs" / "wiki" / pagina).read_text(encoding="utf-8")
         assert "LATAM" in wiki and "ES" in wiki and "EN" in wiki

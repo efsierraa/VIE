@@ -34,7 +34,7 @@ A **superadministração da plataforma** entra por `/login` com o código reserv
 - Configura o assistente no cartão **Configuração do assistente**: liga ou desliga para toda a plataforma, guarda ou exclui a chave de API do provedor (é guardada cifrada com `VIE_CREDENTIALS_KEY` e nunca é mostrada; se faltar uma chave guardada, usa `VIE_AGENTE_API_KEY`) e fixa seu limite diário global de solicitações (`0` ou vazio = sem limite). O painel mostra se há chave configurada e quantas solicitações vão no dia UTC. Ver [Assistente de suporte](asistente-de-soporte-pt).
 - Não vê visitas, encomendas, moradores nem piscina dos condomínios.
 
-O primeiro superadministrador é criado por console com `seed_platform.py`. Se perder o telefone e os códigos de backup, a recuperação também é por console (`seed_platform.py --reset-2fa`). Os passos de implantação estão no [README](https://github.com/efsierraa/VIE#readme).
+O primeiro superadministrador é criado por console com `seed_platform.py`. Se perder o telefone e os códigos de backup, a recuperação também é por console (`seed_platform.py --reset-2fa`). Os passos de implantação estão no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md).
 
 ## Isolamento e login
 

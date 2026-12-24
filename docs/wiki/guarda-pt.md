@@ -37,7 +37,7 @@ O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paq
 
 - Em **Meu perfil** (`/cuenta`) estão seus dados, contatos, alteração de senha e verificação em duas etapas (opcional para guarda).
 - O formato dos códigos do condomínio é escolhido apenas pela administração e se aplica a todos os papéis; o guarda vê sempre o formato efetivo e pode escanear qualquer um dos dois.
-- Para relatar um erro do aplicativo, use [Suporte](soporte-pt). Se o aplicativo falhar, registre cada encomenda recebida no modelo CSV de contingência e entregue-o à administração quando o serviço voltar. O modelo e as instruções estão em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md) e o resumo do fluxo em [Encomendas](paquetes-pt#recebimento-durante-uma-queda-csv). Não marque encomendas como entregues ou devolvidas no CSV: anote o recebimento e complete a entrega ou o cancelamento na portaria quando o aplicativo voltar.
+- Para relatar um erro do aplicativo, use [Suporte](soporte-pt). Se o aplicativo falhar, registre cada encomenda recebida no modelo CSV de contingência e entregue-o à administração quando o serviço voltar. O modelo e as instruções estão em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md) e o resumo do fluxo em [Encomendas](paquetes-pt#recebimento-durante-uma-queda-csv). Não marque encomendas como entregues ou devolvidas no CSV: anote o recebimento e complete a entrega ou o cancelamento na portaria quando o aplicativo voltar.
 
 ## Configuração de torre e rótulos
 

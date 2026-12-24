@@ -73,4 +73,4 @@ O papel `piscina` é criado em **Administração → Contas** ou por CSV. Não h
 
 A administração decide em `/admin` se o condomínio usa torre e como se chamam os campos. Com a torre ativa, um morador exige torre e apartamento e a busca de destino os combina (`T4 1005`, `4-1005`, `T4.1005` ou o rótulo configurado). Com a torre desativada, o morador exige apenas apartamento, o buscador aceita apartamento (`101`, `101-A`) ou nome, e o campo de torre desaparece de formulários e filtros. Os destinos históricos conservam sua torre e são mostrados com os rótulos configurados. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalhe técnico: [`docs/piscina.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina.md).
+Detalhe técnico: [`docs/piscina-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-pt.md).
