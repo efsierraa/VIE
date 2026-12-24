@@ -45,7 +45,7 @@
 
   function programar() {
     detener();
-    if (reduce.matches || pausaUsuario || !enPantalla) return;
+    if (reduce.matches || pausaUsuario || !enPantalla || document.hidden) return;
     temporizador = window.setInterval(() => {
       mostrar((indice + 1) % escenas.length);
     }, intervalo);
@@ -81,14 +81,19 @@
     else programar();
   });
 
+  let observador = null;
   if ("IntersectionObserver" in window) {
-    const observador = new IntersectionObserver((entradas) => {
+    observador = new IntersectionObserver((entradas) => {
       enPantalla = entradas.some((entrada) => entrada.isIntersecting);
       if (enPantalla) programar();
       else detener();
     }, { threshold: 0.4 });
     observador.observe(demo);
   }
+  window.addEventListener("pagehide", () => {
+    detener();
+    if (observador) observador.disconnect();
+  });
 
   function alCambiarReduce() {
     pintarControl();

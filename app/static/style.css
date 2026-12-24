@@ -4627,7 +4627,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .condiciones p { margin: 0.4rem 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .landing-demo-dinamico .landing-demo-barrido {
+  .landing-demo-dinamico .landing-demo-escena.activa .landing-demo-barrido {
     display: block;
     animation: landing-demo-scan 2.8s ease-in-out infinite alternate;
   }

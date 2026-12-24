@@ -1,7 +1,7 @@
 {
   "issue": 349,
   "fecha": "2026-12-24",
-  "entorno": "Chromium headless en Windows sobre SQLite local ignorada; servidor 127.0.0.1:8791; datos sinteticos",
+  "entorno": "Chromium headless en Windows sobre SQLite local ignorada; servidor 127.0.0.1:8791; datos sintéticos",
   "assets": {
     "landing-demo-admin.webp": {"width": 900, "height": 900, "bytes": 37504},
     "landing-demo-paquete.webp": {"width": 840, "height": 584, "bytes": 18490},
@@ -55,8 +55,8 @@
     "sin_js_barrido_activo": false,
     "sin_js_pasos_visibles": 3
   },
-  "limites": [
+  "límites": [
     "Sin QA en dispositivos Android/iOS reales ni en Safari, Firefox o Edge reales.",
-    "La compatibilidad por navegador actualizado es soporte de producto; el limite se declara en la captura de QA y en README."
+    "La compatibilidad por navegador actualizado es soporte de producto; el límite se declara en la captura de QA y en README."
   ]
 }
