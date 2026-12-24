@@ -1998,7 +1998,7 @@
   "acerca.parrafo_invitaciones": "As contas novas são criadas por convite: a administração ou a plataforma cadastra pelo menos um e-mail ou um celular com WhatsApp, e a pessoa define sua senha a partir de um link de uso único que expira em 72 horas. O convite é enviado por e-mail e, se não for possível, por WhatsApp; o link também fica disponível para envio manual. Cada administrador de condomínio decide quais canais o condomínio usa, e a superadministração da plataforma configura as credenciais de e-mail e WhatsApp e a URL pública dos links. Se nenhuma URL própria for salva, o app usa como reserva a URL pública HTTPS do Railway (<code>RAILWAY_PUBLIC_DOMAIN</code>) ou a origem HTTPS da requisição atual; sem uma URL HTTPS válida, nenhum convite automático é enviado.",
   "acerca.principio_corazon": "❤️ <strong>Feita com o coração</strong>: primeiro as pessoas, depois o código.",
   "acerca.principio_datos": "🏠 <strong>Os dados são do condomínio</strong>: a empresa de segurança os opera e a administração e o conselho os supervisionam — aqui ninguém vê nem vende nada.",
-  "acerca.quien_residente": "🏠 <strong>Morador</strong>: gera e compartilha seus passes de visita; recebe e confirma suas encomendas.",
+  "acerca.quien_residente": "🏠 <strong>Morador</strong>: gera e compartilha seus passes de visita pelo WhatsApp ou por e-mail; recebe e confirma suas encomendas.",
   "acerca.soporte_formulario": "O formulário está disponível após iniciar sessão.",
   "acerca.wiki_vie": "wiki do VIE",
   "admin.config_ayuda": "Se você desativar, o campo {torre} desaparece de formulários, filtros, validações e importação CSV. Os registros existentes mantêm seu valor e as telas continuam exibindo-o quando existe.",
