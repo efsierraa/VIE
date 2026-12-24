@@ -1227,6 +1227,8 @@ if (pkgPaseCard) {
   }
 
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
+    pkgPaseCard.classList.add("hidden");
+    limpiarReenvioPaseCorreo(pkgPaseCorreoEstado, pkgPaseCorreo);
     let r;
     let j;
     try {

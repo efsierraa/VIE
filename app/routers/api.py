@@ -591,6 +591,8 @@ def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
     if user.role == "guarda":
         if not visit.manual or visit.entry_guard_id is None:
             return False
+        if visit.conjunto_id != getattr(user, "conjunto_id", None):
+            return False
         return _puede_editar(
             visit.entry_guard_id,
             visit.entry_at or visit.created_at,
@@ -634,7 +636,7 @@ def _reservar_cupo_correo(
             (f"correo:conjunto:{conjunto_id}", 120, 600),
             (f"correo:{entidad}", 3, 3600),
         ],
-        cooldown_clave=f"correo:{entidad}",
+        cooldown_clave=f"correo-cd:{entidad}",
         cooldown_seg=60,
     )
 

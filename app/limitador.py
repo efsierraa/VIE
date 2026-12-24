@@ -436,7 +436,7 @@ def reservar_envio_correo(
     for clave, maximo, ventana_seg in claves:
         if maximo <= 0:
             continue
-        ventana = min(max(0, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
+        ventana = min(max(1, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
         actual = acotadas.get(clave)
         if (
             actual is None
@@ -526,7 +526,7 @@ def reservar_cupo(
 
 
 def limpiar_cupos_correo(
-    ahora: float | None = None, *, max_ventana: int = 3600
+    ahora: float | None = None, *, max_ventana: int = _VENTANA_MAX_INTENTOS
 ) -> None:
     """Poda cupos de correo vencidos; útil para pruebas y mantenimiento."""
     momento = _ahora() if ahora is None else float(ahora)

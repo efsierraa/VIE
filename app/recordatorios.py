@@ -1723,22 +1723,13 @@ async def _enviar_correo_aviso(
             opciones["html"] = aviso.get("html")
         if "imagenes" in parametros:
             opciones["imagenes"] = aviso.get("imagenes")
-        posicionales = [
-            p
-            for p in parametros.values()
-            if p.kind
-            in (
-                inspect.Parameter.POSITIONAL_ONLY,
-                inspect.Parameter.POSITIONAL_OR_KEYWORD,
-            )
-        ]
-        admite_varargs = any(
+        admite_paquetes = "paquetes" in parametros or any(
             p.kind == inspect.Parameter.VAR_POSITIONAL
             for p in parametros.values()
         )
         if opciones or not callable(enviar_simple):
             argumentos = [destinatario, aviso["asunto"], aviso["texto"]]
-            if admite_varargs or len(posicionales) >= 4:
+            if admite_paquetes:
                 argumentos.append(list(paquetes or []))
             await enviar_paquete(*argumentos, **opciones)
             return
