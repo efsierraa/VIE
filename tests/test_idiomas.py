@@ -304,7 +304,51 @@ def test_selector_rechaza_origen_externo(client):
         )
         assert r.status_code == 303, cabeceras
         assert "vie_idioma=en" in r.headers["set-cookie"]
+    # La política previa aceptaba peticiones sin Origin/Referer/Sec-Fetch-Site
+    # (TestClient y navegadores antiguos); se conserva y no es una relajación.
     client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    client.cookies.clear()
+
+
+def test_selector_en_produccion_sin_url_publica_rechaza_origen(client, monkeypatch):
+    from app import integraciones
+
+    monkeypatch.setenv("VIE_ENV", "production")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "")
+    monkeypatch.setattr(integraciones, "obtener", lambda *args, **kwargs: None)
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        headers={"origin": "http://testserver"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    assert "set-cookie" not in r.headers
+
+
+def test_selector_rechaza_origen_malformado_sin_consultar_origenes(client, monkeypatch):
+    from app import origen
+
+    def no_debe_consultar(*args, **kwargs):
+        raise AssertionError("no debe consultar orígenes permitidos")
+
+    monkeypatch.setattr(origen, "origenes_permitidos", no_debe_consultar)
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        headers={"origin": "null"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    assert "set-cookie" not in r.headers
 
 
 def test_selector_permite_host_propio_si_falla_lectura_integraciones(client, monkeypatch):

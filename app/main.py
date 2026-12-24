@@ -2820,11 +2820,13 @@ def catalogo_idioma_js(idioma: str):
 @app.post("/idioma")
 def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = Form("/")):
     """Guarda la preferencia de idioma y vuelve a la ruta actual."""
+    # Sin Origin/Referer se conserva el selector previo (TestClient y
+    # navegadores antiguos); las cabeceras presentes y Sec-Fetch-Site se validan.
+    exigir_origen(request, clave_error="error.origen_no_permitido")
     # Valores constantes para que la cookie no dependa de texto del formulario.
     elegido = i18n.normalizar_idioma(idioma)
     try:
         with SessionLocal() as db:
-            exigir_origen(request, db, clave_error="error.origen_no_permitido")
             usuario = current_user_or_none(request, db)
             if usuario is not None and usuario.idioma != elegido:
                 usuario.idioma = elegido
