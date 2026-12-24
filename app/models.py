@@ -272,7 +272,7 @@ class AuditoriaMarcaOrganizacion(Base):
     actor_id = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    actor_username = Column(String(50), nullable=False)
+    actor_username = Column(pii.PiiText, nullable=False)
     accion = Column(String(20), nullable=False)  # tema | logo | tema_y_logo
     tema_anterior = Column(String(32), nullable=True)
     tema_nuevo = Column(String(32), nullable=True)

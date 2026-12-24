@@ -51,7 +51,7 @@
     <div class="marca-previa-bloque">
       <h3>{{ t('marca.previa_titulo') }}</h3>
       <p class="hint">{{ t('marca.previa_ayuda') }}</p>
-      <div class="marca-previa" data-marca-previa data-tema="{{ estado.tema }}" data-tema-heredado="{{ 'vie' if es_organizacion else estado.tema_organizacion }}" data-tiene-logo="{{ '1' if estado.logo_url else '0' }}">
+      <div class="marca-previa" data-marca-previa data-tema="{{ estado.tema }}" data-tema-heredado="{{ 'vie' if es_organizacion else estado.tema_organizacion }}" data-tiene-logo="{{ '1' if estado.logo_url else '0' }}" aria-hidden="true">
         <div class="top marca-previa-top">
           <span class="brand">
             <img class="brand-logo" data-marca-previa-logo{% if estado.logo_url %} src="{{ estado.logo_url|e }}"{% endif %} alt="" width="128" height="38" decoding="async"{% if not estado.logo_url %} hidden{% endif %}>

@@ -230,6 +230,17 @@ def test_base_organizacion_aplica_a_conjuntos_pasados_presentes_y_futuros(client
         assert auditoria is not None
         assert auditoria.tema_nuevo == "petroleo"
         assert auditoria.actor_username == entorno_marca["superadmin"]
+        from sqlalchemy import text
+
+        valor_guardado = db.execute(
+            text(
+                "SELECT actor_username FROM auditoria_marca_organizacion "
+                "WHERE organization_id = :org_id ORDER BY id DESC LIMIT 1"
+            ),
+            {"org_id": org.id},
+        ).scalar()
+        assert valor_guardado.startswith("enc:v1:")
+        assert entorno_marca["superadmin"] not in valor_guardado
 
     for admin in ("admin1", "admin2"):
         _login_admin(client, entorno_marca, admin)
@@ -560,11 +571,24 @@ def test_retencion_pagada_conserva_logo_y_desvincula_creador(client, entorno_mar
 
 
 def test_invitacion_publica_conserva_marca_vie_sin_logo_de_tenant():
+    from types import SimpleNamespace
+
     from app.routers.web import _contexto_invitacion
 
     contexto = _contexto_invitacion(None, "token-de-prueba")
     assert contexto["marca"]["tema"] == "vie"
     assert contexto["marca"]["logo_url"] == ""
+    inv = SimpleNamespace(
+        user=SimpleNamespace(
+            username="invitada",
+            role="residente",
+            conjunto=SimpleNamespace(name="Conjunto QA"),
+        )
+    )
+    contexto_valido = _contexto_invitacion(inv, "token-de-prueba")
+    assert contexto_valido["marca"]["tema"] == "vie"
+    assert contexto_valido["marca"]["logo_url"] == ""
+    assert contexto_valido["conjunto"] is inv.user.conjunto
 
 
 def test_migracion_idempotente_y_columnas_nuevas():
