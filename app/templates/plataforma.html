@@ -751,7 +751,7 @@
         {% endfor %}
       </select>
     </label>
-    <p><a href="/plataforma/suscripciones/plantilla.csv" download>{{ t('plataforma.suscripciones_csv_plantilla') }}</a></p>
+    <p><a href="{{ plantilla_suscripciones_csv_url|e }}" download>{{ t('plataforma.suscripciones_csv_plantilla') }}</a></p>
     <label>{{ t('plataforma.suscripciones_csv_archivo') }}
       <input type="file" name="file" accept=".csv,text/csv" required>
     </label>
@@ -787,8 +787,9 @@
       </table>
     </div>
     <div class="row">
-      <button type="button" id="suscripciones-csv-confirmar" disabled>{{ t('plataforma.suscripciones_csv_confirmar') }}</button>
+      <button type="button" id="suscripciones-csv-confirmar" aria-describedby="suscripciones-csv-confirmar-ayuda" disabled>{{ t('plataforma.suscripciones_csv_confirmar') }}</button>
     </div>
+    <p id="suscripciones-csv-confirmar-ayuda" class="hint">{{ t('plataforma.suscripciones_csv_confirmar_ayuda') }}</p>
   </section>
   <section id="suscripciones-csv-resultado" aria-labelledby="suscripciones-csv-resultado-titulo" hidden>
     <h3 id="suscripciones-csv-resultado-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_resultado_titulo') }}</h3>
@@ -980,7 +981,7 @@
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
   <p>
-    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces') }}: {{ item.o.name|e }}">{{ t('plataforma.suscripciones_csv_ver_enlaces') }}</button>
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=item.o.name)|e }}">{{ t('plataforma.suscripciones_csv_ver_enlaces') }}</button>
   </p>
 
   {{ tarjeta_marca(

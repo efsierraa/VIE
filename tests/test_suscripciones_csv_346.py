@@ -941,7 +941,11 @@ def test_ui_plataforma_tarjeta_csv_y_enlaces(client):
     assert re.search(
         r'name="convertir_exentos"[^>]*checked', html
     ) is None
-    assert 'id="suscripciones-csv-confirmar" disabled' in html
+    assert re.search(
+        r'id="suscripciones-csv-confirmar"[^>]*aria-describedby="suscripciones-csv-confirmar-ayuda"[^>]*disabled',
+        html,
+    ) is not None
+    assert 'id="suscripciones-csv-confirmar-ayuda"' in html
     assert 'id="suscripciones-csv-tabla"' in html
     assert 'id="suscripciones-csv-enlaces-tabla"' in html
     assert 'id="suscripciones-csv-error" class="alert error" role="alert"' in html

@@ -3262,5 +3262,7 @@
   "plataforma.suscripciones_csv_error_importar": "No se pudo importar el CSV.",
   "plataforma.suscripciones_csv_error_red": "No se pudo conectar con el servidor. Revisa la conexión e inténtalo de nuevo.",
   "plataforma.suscripciones_csv_revisar_primero": "Previsualiza el CSV antes de confirmar.",
-  "plataforma.suscripciones_csv_error_sesion": "Tu sesión expiró o no tienes permiso. Vuelve a iniciar sesión."
+  "plataforma.suscripciones_csv_error_sesion": "Tu sesión expiró o no tienes permiso. Vuelve a iniciar sesión.",
+  "plataforma.suscripciones_csv_confirmar_ayuda": "Primero previsualiza el CSV; podrás confirmar cuando no haya errores.",
+  "plataforma.suscripciones_csv_ver_enlaces_org": "Ver enlaces de cobro de {organizacion}"
 }

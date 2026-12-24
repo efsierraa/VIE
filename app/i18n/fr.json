@@ -3262,5 +3262,7 @@
   "plataforma.suscripciones_csv_error_importar": "Impossible d’importer le CSV.",
   "plataforma.suscripciones_csv_error_red": "Impossible de joindre le serveur. Vérifiez la connexion et réessayez.",
   "plataforma.suscripciones_csv_revisar_primero": "Prévisualisez le CSV avant de confirmer.",
-  "plataforma.suscripciones_csv_error_sesion": "Votre session a expiré ou vous n’avez pas la permission. Reconnectez-vous."
+  "plataforma.suscripciones_csv_error_sesion": "Votre session a expiré ou vous n’avez pas la permission. Reconnectez-vous.",
+  "plataforma.suscripciones_csv_confirmar_ayuda": "Prévisualisez d’abord le CSV ; vous pourrez confirmer lorsqu’il n’y a pas d’erreurs.",
+  "plataforma.suscripciones_csv_ver_enlaces_org": "Voir les liens de paiement de {organizacion}"
 }

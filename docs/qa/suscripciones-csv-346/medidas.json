@@ -2,7 +2,7 @@
   "metadata": {
     "fecha": "2026-12-24T19:30:29Z",
     "rama": "feat/suscripciones-csv-plataforma-346",
-    "commit_codigo_verificado": "9f046848d9",
+    "commit": "63aa19e293",
     "servidor": "http://127.0.0.1:8796 (uvicorn local, SQLite aislada ignored/qa-346/qa.db)",
     "navegador": "Chrome/159.0.0.0 headless (Chromium compartido)"
   },

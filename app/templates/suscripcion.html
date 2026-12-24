@@ -10,7 +10,7 @@
 {% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 {% if aviso_ventas_error|default(false) %}
-<p class="aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion else config.max_conjuntos_organizacion, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
+<p class="aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion else (config.max_conjuntos_organizacion|default(10, true)), idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
 {% endif %}
 
 {% set config = config|default({}) %}
@@ -203,7 +203,8 @@
   </form>
   <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(org.max_conjuntos, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
   {% else %}
-  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }} {{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(org.max_conjuntos, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
+  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(org.max_conjuntos, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
   {% endif %}
   {% if org.lista|length > 1 %}
   <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>

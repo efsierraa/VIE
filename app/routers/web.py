@@ -2643,6 +2643,9 @@ def plataforma_page(
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
             "email_ventas": suscripciones.email_ventas(),
+            "plantilla_suscripciones_csv_url": str(
+                request.url_for("descargar_plantilla_suscripciones_csv")
+            ),
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
             "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
