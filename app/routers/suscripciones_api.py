@@ -331,6 +331,15 @@ async def _leer_csv_suscripciones(file: UploadFile) -> tuple[bytes, str]:
     return bytes(buffer), nombre
 
 
+def _respuesta_error_csv(exc: HTTPException) -> JSONResponse:
+    detalle = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"ok": False, "detail": detalle, "errores": [detalle]},
+        headers=dict(exc.headers or {}),
+    )
+
+
 def _ejecutar_csv_suscripciones(
     accion: str,
     admin_id: int,
@@ -404,10 +413,10 @@ async def preview_suscripciones_csv(
     db: Session = Depends(get_db),
 ):
     """Valida el CSV de suscripciones sin escribir en la base."""
-    raw, nombre, base_url = await _preparar_csv_suscripciones(
-        request, db, organization_id, file
-    )
     try:
+        raw, nombre, base_url = await _preparar_csv_suscripciones(
+            request, db, organization_id, file
+        )
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "preview",
@@ -424,6 +433,8 @@ async def preview_suscripciones_csv(
             content=exc.payload(),
             headers={"X-Vie-Error": exc.clave},
         )
+    except HTTPException as exc:
+        return _respuesta_error_csv(exc)
 
 
 @api_router.post("/plataforma/organizaciones/{organization_id}/suscripciones/csv/importar")
@@ -436,10 +447,10 @@ async def importar_suscripciones_csv(
     db: Session = Depends(get_db),
 ):
     """Importa el lote de conjuntos y suscripciones de forma atómica."""
-    raw, nombre, base_url = await _preparar_csv_suscripciones(
-        request, db, organization_id, file
-    )
     try:
+        raw, nombre, base_url = await _preparar_csv_suscripciones(
+            request, db, organization_id, file
+        )
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "importar",
@@ -456,6 +467,8 @@ async def importar_suscripciones_csv(
             content=exc.payload(),
             headers={"X-Vie-Error": exc.clave},
         )
+    except HTTPException as exc:
+        return _respuesta_error_csv(exc)
 
 
 @api_router.get("/plataforma/organizaciones/{organization_id}/suscripciones/enlaces")

@@ -739,7 +739,19 @@ def test_validacion_csv_limites_y_fallo_guardar(client):
             content_type=content_type,
         )
         assert r.status_code == 400, r.text
+        datos = r.json()
+        assert datos.get("ok") is False
+        assert datos.get("errores")
         return r
+
+    inexistente = _enviar(
+        plataforma,
+        "/api/plataforma/organizaciones/99999999/suscripciones/csv/preview",
+        _csv([_fila(f"Sin Organización {sufijo}", f"no{sufijo}")]),
+    )
+    assert inexistente.status_code == 404, inexistente.text
+    assert inexistente.json()["ok"] is False
+    assert inexistente.json()["errores"]
 
     assert "Faltan" in _400(_csv([f"A {sufijo},c{sufijo}"], cabecera="conjunto,codigo,pais")).json()["detail"]
     assert "desconocida" in _400(

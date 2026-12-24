@@ -444,7 +444,7 @@ def _evaluar_filas(
                 base["estado"] = "duplicado"
                 base["motivo"] = i18n.t("error.api.suscripciones_csv_duplicado")
                 base["suscripcion_id"] = suscripcion.id
-                base["enlace"] = _enlace_visible(base_url, suscripcion)
+                base["enlace"] = _url_enlace(base_url, suscripcion)
                 base["_datos"] = {
                     "nombre": nombre,
                     "codigo": codigo,
@@ -602,6 +602,9 @@ def importar_suscripciones_csv(
     except ErrorLote:
         db.rollback()
         raise
+    except Exception:
+        db.rollback()
+        raise
     errores = _errores_texto(filas)
     if errores:
         db.rollback()
@@ -723,7 +726,7 @@ def importar_suscripciones_csv(
                     else None
                 )
                 if fila["enlace"] is None:
-                    fila["enlace"] = _enlace_visible(base_url, suscripcion)
+                    fila["enlace"] = _url_enlace(base_url, suscripcion)
                 duplicados += 1
 
         db.commit()
@@ -806,14 +809,6 @@ def importar_suscripciones_csv(
     }
 
 
-def _enlace_visible(base_url: str | None, suscripcion: Suscripcion | None) -> str | None:
-    if suscripcion is None:
-        return None
-    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
-    base = (base_url or "").rstrip("/")
-    return f"{base}{ruta}" if base else ruta
-
-
 def listar_enlaces_organizacion(
     db: Session, organization_id: int, *, base_url: str | None = None
 ) -> dict:
@@ -840,7 +835,7 @@ def listar_enlaces_organizacion(
                 "precio": suscripciones.formatear_cop(precio_cop)
                 if precio_cop is not None
                 else "",
-                "enlace": _enlace_visible(base_url, suscripcion),
+                "enlace": _url_enlace(base_url, suscripcion),
             }
         )
     return {

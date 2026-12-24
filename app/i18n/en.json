@@ -3261,5 +3261,6 @@
   "plataforma.suscripciones_csv_error_revision": "Could not preview the CSV.",
   "plataforma.suscripciones_csv_error_importar": "Could not import the CSV.",
   "plataforma.suscripciones_csv_error_red": "Could not reach the server. Check your connection and try again.",
-  "plataforma.suscripciones_csv_revisar_primero": "Preview the CSV before confirming."
+  "plataforma.suscripciones_csv_revisar_primero": "Preview the CSV before confirming.",
+  "plataforma.suscripciones_csv_error_sesion": "Your session expired or you do not have permission. Sign in again."
 }

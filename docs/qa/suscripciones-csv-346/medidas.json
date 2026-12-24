@@ -150,6 +150,6 @@
   "enlace_publico_generado": {
     "http_status": 200,
     "muestra_pendiente_de_pago": true,
-    "expone_nombre_conjunto_sin_sesion": false
+    "expone_nombre_conjunto_sin_sesión": false
   }
 }

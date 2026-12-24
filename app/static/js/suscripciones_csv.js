@@ -7,6 +7,16 @@
     if (typeof window.t === "function") return window.t(clave, parametros);
     return clave;
   };
+  const leerJsonRespuesta =
+    typeof leerJson === "function"
+      ? leerJson
+      : async respuesta => {
+        try {
+          return await respuesta.json();
+        } catch {
+          return {};
+        }
+      };
 
   const ETIQUETAS_ESTADO = {
     crear: "plataforma.suscripciones_csv_estado_crear",
@@ -16,6 +26,18 @@
     exento: "plataforma.suscripciones_csv_estado_exento",
     omitido: "plataforma.suscripciones_csv_estado_omitido",
     error: "plataforma.suscripciones_csv_estado_error",
+  };
+  const ESTADOS_SUSCRIPCION = {
+    exenta: "chip-suscripcion-exenta",
+    pendiente: "chip-suscripcion-pendiente",
+    activa: "chip-suscripcion-activa",
+    gracia: "chip-suscripcion-gracia",
+    prueba: "chip-suscripcion-prueba",
+    prueba_vencida: "chip-suscripcion-prueba_vencida",
+    vencida: "chip-suscripcion-vencida",
+    cancelada: "chip-suscripcion-cancelada",
+    cancelada_al_final: "chip-suscripcion-cancelada_al_final",
+    desconocido: "chip-suscripcion-desconocido",
   };
   const CLASES_ESTADO = {
     crear: "chip estado-csv-crear",
@@ -88,6 +110,16 @@
     return chip;
   }
 
+  function crearChipSuscripcion(estado) {
+    const clave = Object.prototype.hasOwnProperty.call(ESTADOS_SUSCRIPCION, estado)
+      ? estado
+      : "desconocido";
+    const chip = document.createElement("span");
+    chip.className = `chip ${ESTADOS_SUSCRIPCION[clave]}`;
+    chip.textContent = estadoSuscripcion(clave);
+    return chip;
+  }
+
   function mostrarEstado(nodo, mensaje) {
     if (!nodo) return;
     nodo.textContent = mensaje || "";
@@ -137,9 +169,13 @@
     }
     if (respuesta.status === 401) {
       location.reload();
-      return {ok: false, status: 401, detail: texto("plataforma.suscripciones_csv_error_red")};
+      return {ok: false, status: 401, detail: texto("plataforma.suscripciones_csv_error_sesion")};
     }
-    const datos = await respuesta.json().catch(() => ({}));
+    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
+    const datos = await leerJsonRespuesta(respuesta);
+    if (respuesta.redirected || !tipo.includes("application/json")) {
+      return {ok: false, status: respuesta.status, detail: texto("plataforma.suscripciones_csv_error_sesion")};
+    }
     if (!respuesta.ok) {
       const detalle =
         datos && typeof datos.detail === "string" && datos.detail.trim()
@@ -249,12 +285,7 @@
     tr.appendChild(crearCelda(fila.codigo || "—", texto("plataforma.suscripciones_csv_col_codigo")));
     const estado = opciones.esSuscripcion
       ? crearChipEstado(fila.estado)
-      : (() => {
-        const chip = document.createElement("span");
-        chip.className = `chip chip-suscripcion-${fila.estado || "desconocido"}`;
-        chip.textContent = estadoSuscripcion(fila.estado);
-        return chip;
-      })();
+      : crearChipSuscripcion(fila.estado);
     tr.appendChild(crearCelda(estado, texto("plataforma.suscripciones_csv_col_estado")));
     if (opciones.conPrecio) {
       tr.appendChild(crearCelda(fila.precio || "—", texto("plataforma.suscripciones_csv_col_precio")));
@@ -304,8 +335,14 @@
       errores: resumen.errores ?? 0,
     });
     const org = datos.organizacion || {};
-    if (descargarEnlaces && org.id) {
-      descargarEnlaces.href = `/api/plataforma/organizaciones/${encodeURIComponent(org.id)}/suscripciones/enlaces.csv`;
+    if (descargarEnlaces) {
+      if (org.id) {
+        descargarEnlaces.href = `/api/plataforma/organizaciones/${encodeURIComponent(org.id)}/suscripciones/enlaces.csv`;
+        descargarEnlaces.hidden = false;
+      } else {
+        descargarEnlaces.removeAttribute("href");
+        descargarEnlaces.hidden = true;
+      }
     }
     resultado.hidden = false;
   }
@@ -391,6 +428,7 @@
           "plataforma.suscripciones_csv_error_importar"
         );
         if (!respuesta.ok) {
+          invalidarVistaPrevia();
           mostrarError(respuesta.detail);
           mostrarEstado(estadoNodo, "");
           return;
@@ -442,7 +480,16 @@
       location.reload();
       return;
     }
-    const datos = await respuesta.json().catch(() => ({}));
+    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
+    const datos = await leerJsonRespuesta(respuesta);
+    if (respuesta.redirected || !tipo.includes("application/json")) {
+      mostrarEstado(dialogoEstado, "");
+      if (dialogoError) {
+        dialogoError.textContent = texto("plataforma.suscripciones_csv_error_sesion");
+        dialogoError.hidden = false;
+      }
+      return;
+    }
     if (!respuesta.ok) {
       mostrarEstado(dialogoEstado, "");
       if (dialogoError) {
