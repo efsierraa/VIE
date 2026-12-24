@@ -109,6 +109,17 @@ attente de la décision du mainteneur.
   Mercado Pago et essai, et le test avec tunnel sont dans
   [docs/suscripciones.md](docs/suscripciones.md).
 
+### Appareils et exigences
+
+La page d’accueil publique (`/`) explique dans `#dispositivos` sur quoi VIE fonctionne et montre une démonstration animée du parcours avec de nouvelles captures dans `app/static/img/landing/landing-demo-*.webp`, générées depuis l’app locale avec des données synthétiques. La démonstration peut être mise en pause, respecte `prefers-reduced-motion` et laisse la première scène et les étapes lisibles sans JavaScript.
+
+- **Téléphone :** navigateur à jour ; Chrome, Edge ou Firefox sur Android, et Safari sur iPhone ou iPad. La caméra exige HTTPS et l’autorisation du navigateur. Sur Android, l’app peut être installée comme PWA ; le visiteur n’installe rien.
+- **Ordinateur :** la guérite et l’administration fonctionnent dans le navigateur (Chrome, Edge, Firefox ou Safari à jour).
+- **De meilleures performances à la guérite :** caméra web 1080p et lecteur de codes-barres USB ou Bluetooth en mode clavier (il envoie le code comme un clavier et se termine par Entrée ou Tabulation). La caméra lit les QR et les codes-barres, et le code court peut être saisi à la main comme solution de repli.
+- Les lecteurs uniquement USB-COM/série ou HID POS ne peuvent pas être lus : il leur faut le mode clavier ou la caméra.
+
+La QA visuelle de cette page a été exécutée dans Chromium headless à 1280, 390 et 320 px ; elle n’a pas été testée sur de vrais appareils iOS/Android ni sur de vrais Safari/Firefox/Edge. La recette de capture et les limites sont dans [docs/qa/landing-349/README.md](docs/qa/landing-349/README.md).
+
 ## Documentation utilisateur
 
 Le guide d’utilisation et d’exploitation pour les gardes, l’administration, les résidents

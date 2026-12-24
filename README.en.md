@@ -97,6 +97,17 @@ automatically; the scope of that exception is still pending the maintainer's dec
   `/condiciones` publishes the terms of service. The technical flow, Mercado Pago and trial
   variables, and tunnel test are in [docs/suscripciones.md](docs/suscripciones.md).
 
+### Devices and requirements
+
+The public landing page (`/`) explains in `#dispositivos` what VIE runs on and shows an animated demo of the flow with new screenshots in `app/static/img/landing/landing-demo-*.webp`, generated from the local app with synthetic data. The demo can be paused, respects `prefers-reduced-motion`, and leaves the first scene and the steps readable without JavaScript.
+
+- **Phone:** up-to-date browser; Chrome, Edge, or Firefox on Android, and Safari on iPhone or iPad. The camera requires HTTPS and browser permission. On Android it can be installed as a PWA; visitors install nothing.
+- **Computer:** gate and administration run in the browser (up-to-date Chrome, Edge, Firefox, or Safari).
+- **Best performance at the gate:** 1080p webcam and USB or Bluetooth barcode reader in keyboard mode (it sends the code as a keyboard and ends with Enter or Tab). The camera reads QR codes and barcodes, and the short code can be typed as a fallback.
+- Readers that only use USB-COM/serial or HID POS cannot be read: they need keyboard mode or the camera.
+
+Visual QA for this landing ran in headless Chromium at 1280, 390, and 320 px; it was not tested on real iOS/Android devices or real Safari/Firefox/Edge. The capture recipe and limits are in [docs/qa/landing-349/README.md](docs/qa/landing-349/README.md).
+
 ## User documentation
 
 The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki/Home-en). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/). The journey to the first stable release is in [docs/mvp.html](docs/mvp.html): a self-contained visual report, in Spanish, detailing the commits, pull requests, and issues of the MVP.

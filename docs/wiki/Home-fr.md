@@ -33,6 +33,15 @@ Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, co
 - `429` avec `Retry-After` : l’application a reçu trop de requêtes en peu de temps depuis votre connexion ou vous avez dépassé les tentatives permises sur une route protégée (par exemple le code 2FA). Attendez les secondes indiquées par `Retry-After` et réessayez; n’envoyez pas d’autres requêtes.
 - `413` : l’envoi dépasse la taille maximale permise. Si cela arrive lors de l’envoi d’un signalement à l’Assistance, vérifiez que les pièces jointes ne dépassent pas 25 Mo au total.
 
+## Appareils et exigences
+
+VIE s’utilise dans le navigateur, sans installer d’application pour les résidents ni les visiteurs.
+
+- **Téléphone :** navigateur à jour ; Android avec Chrome, Edge ou Firefox, et iPhone ou iPad avec Safari. La caméra exige HTTPS et l’autorisation du navigateur. Sur Android, elle peut être installée comme application (PWA).
+- **Ordinateur :** la guérite et l’administration fonctionnent dans le navigateur (Chrome, Edge, Firefox ou Safari à jour).
+- **De meilleures performances à la guérite :** caméra web 1080p et lecteur de codes-barres USB ou Bluetooth en mode clavier (il envoie le code comme un clavier et se termine par Entrée ou Tabulation). La caméra lit les QR et les codes-barres ; le code court peut être saisi à la main comme solution de repli.
+- Un lecteur qui n’utilise que USB-COM/série ou HID POS ne peut pas être lu : il lui faut le mode clavier ou la caméra.
+
 ## Langue de l’interface
 
 L’en-tête inclut un sélecteur avec drapeaux (un drapeau hybride de la Colombie et du Mexique pour l’espagnol, États-Unis pour l’anglais, Brésil pour le portugais et Canada pour le français) et les sigles **ES**, **EN**, **PT** et **FR**. La documentation est disponible en espagnol neutre d’Amérique latine (LATAM), anglais (États-Unis), portugais du Brésil et français du Canada. L’espagnol est neutre d’Amérique latine (LATAM), pas d’Espagne. Lorsque vous choisissez une option, l’écran se recharge dans la langue choisie sans changer de route et la préférence est enregistrée dans ce navigateur pendant un an et, lorsque la session est ouverte, aussi sur le compte pour les avis de colis et les invitations; l’espagnol est la langue par défaut. Le sélecteur fonctionne au clavier et avec un lecteur d’écran, et la langue active est mise en évidence.

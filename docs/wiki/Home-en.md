@@ -33,6 +33,15 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 - `429` with `Retry-After`: the app received too many requests from your connection in a short time, or you exceeded the allowed attempts on a protected route (for example, the 2FA code). Wait the seconds indicated in `Retry-After` and try again; do not keep sending requests.
 - `413`: the submission exceeds the maximum allowed size. If it happens when sending a support report, check that attachments do not exceed 25 MB in total.
 
+## Devices and requirements
+
+VIE runs in the browser, with no app to install for residents or visitors.
+
+- **Phone:** up-to-date browser; Android with Chrome, Edge, or Firefox, and iPhone or iPad with Safari. The camera requires HTTPS and browser permission. On Android it can be installed as an app (PWA).
+- **Computer:** gate and administration run in the browser (up-to-date Chrome, Edge, Firefox, or Safari).
+- **Best performance at the gate:** 1080p webcam and USB or Bluetooth barcode reader in keyboard mode (it sends the code as a keyboard and ends with Enter or Tab). The camera reads QR codes and barcodes; the short code can be typed as a fallback.
+- A reader that only uses USB-COM/serial or HID POS cannot be read: it needs keyboard mode or the camera.
+
 ## Interface language
 
 The header includes a selector with flags (a hybrid flag of Colombia and Mexico for Spanish, United States for English, Brazil for Portuguese, and Canada for French) and the **ES**, **EN**, **PT**, and **FR** codes. The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year and, when signed in, also on the account for package notices and invitations; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.

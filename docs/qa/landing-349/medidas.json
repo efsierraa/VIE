@@ -1,0 +1,103 @@
+{
+  "metadata": {
+    "issue": 349,
+    "fecha": "2026-12-24",
+    "rama": "efsierraa/landing-dispositivos-demo-349",
+    "commit_capturas": "5fe66516",
+    "entorno": "Chromium headless en Windows; SQLite local ignorada; datos sintéticos",
+    "servidor": "uvicorn local en http://127.0.0.1:8791",
+    "navegador": "Chrome headless vía Chrome DevTools Protocol",
+    "anchos": [1280, 390, 320],
+    "idiomas": ["es", "fr"],
+    "fuente_assets": "Dimensiones intrínsecas de los WebP en app/static/img/landing; bytes del commit de capturas.",
+    "notas_medidas": [
+      "pantalla_margen_derecho_px es la diferencia entre el borde derecho de la pantalla y el borde derecho del marco; -1 indica 1 px dentro del marco.",
+      "Las capturas de 390 y 320 px tienen DPR 2; los archivos miden 780×1688 y 640×1280 respectivamente.",
+      "escena_2_s y escena_3_s se midieron con el intervalo de 6.5 s y el umbral de intersección 0.15.",
+      "demo_px solo detalla el ancho 320 (el más restringido); 1280 y 390 se validan en overflow_px y en las capturas."
+    ]
+  },
+  "assets": {
+    "landing-demo-admin.webp": {"ancho": 900, "alto": 900, "bytes": 37504},
+    "landing-demo-paquete.webp": {"ancho": 840, "alto": 584, "bytes": 18490},
+    "landing-demo-paquetes.webp": {"ancho": 1200, "alto": 750, "bytes": 35790},
+    "landing-demo-pase.webp": {"ancho": 560, "alto": 653, "bytes": 26756},
+    "landing-demo-porteria.webp": {"ancho": 1120, "alto": 298, "bytes": 12006},
+    "landing-demo-visita.webp": {"ancho": 900, "alto": 900, "bytes": 40874}
+  },
+  "peso_total_kib": 167.4,
+  "capturas": {
+    "landing-escritorio-top.png": [1280, 900],
+    "landing-demo-escena-2.png": [1280, 900],
+    "landing-demo-escena-3.png": [1280, 900],
+    "landing-dispositivos-escritorio.png": [1280, 900],
+    "landing-movil-390-top.png": [780, 1688],
+    "landing-dispositivos-movil-390.png": [780, 1688],
+    "landing-dispositivos-movil-320.png": [640, 1280],
+    "landing-movil-320-escena-3.png": [640, 1280],
+    "landing-fr-390-dispositivos.png": [780, 1688],
+    "landing-fr-320-dispositivos.png": [640, 1280],
+    "landing-fr-320-escena-3.png": [640, 1280],
+    "landing-reduce-demo.png": [1280, 900],
+    "landing-sin-js-top.png": [1280, 900]
+  },
+  "comprobaciones": {
+    "overflow_px": {
+      "pagina": {
+        "es": {"1280": 0, "390": 0, "320": 0},
+        "fr": {"1280": 0, "390": 0, "320": 0}
+      },
+      "demo_top": {
+        "es": {"1280": 0, "390": 0, "320": 0},
+        "fr": {"1280": 0, "390": 0, "320": 0}
+      }
+    },
+    "demo_px": {
+      "320": {
+        "es": {
+          "pantalla": {"ancho": 259, "alto": 256},
+          "pantalla_margen_derecho_px": -1,
+          "overflow_y": 0,
+          "fuera": 0,
+          "fuera_derecha": 0,
+          "fuera_izquierda": 0
+        },
+        "fr": {
+          "pantalla": {"ancho": 259, "alto": 256},
+          "pantalla_margen_derecho_px": -1,
+          "overflow_y": 0,
+          "fuera": 0,
+          "fuera_derecha": 0,
+          "fuera_izquierda": 0
+        }
+      }
+    },
+    "consola": {
+      "errores": 0,
+      "excepciones": 0,
+      "solicitudes_externas": 0
+    },
+    "demo": {
+      "intervalo_s": 6.5,
+      "umbral_interseccion": 0.15,
+      "escena_2_s": 6.9,
+      "escena_3_s": 13.6,
+      "pausa_estable_s": 7.2
+    },
+    "movimiento_reducido": {
+      "control_oculto": true,
+      "solo_primera_escena": true,
+      "barrido_oculto": true
+    },
+    "sin_javascript": {
+      "solo_primera_escena": true,
+      "barrido_activo": false,
+      "pasos_visibles": 3
+    }
+  },
+  "limitaciones": [
+    "Sin QA en dispositivos Android/iOS reales ni en Safari, Firefox o Edge reales.",
+    "La compatibilidad declarada para navegadores actualizados es soporte de producto, no una medición en cada navegador.",
+    "La QA se hizo en Chromium headless sobre SQLite local con datos sintéticos."
+  ]
+}
