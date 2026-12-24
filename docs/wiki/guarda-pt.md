@@ -41,4 +41,4 @@ O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paq
 
 ## Configuração de torre e rótulos
 
-Os formulários e tabelas da portaria usam os rótulos configurados pela administração para torre e apartamento. Se o condomínio não usa torre, o campo de torre não aparece nos formulários nem nos filtros; os registros históricos que conservam torre continuam mostrando-a em tabelas, passes e resultados. Ao digitar um destino ou buscar um morador, use o rótulo configurado. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+Os formulários e tabelas da portaria usam os rótulos configurados pela administração para torre e apartamento. Se o condomínio não usa torre, o campo de torre não aparece nos formulários nem nos filtros; os registros históricos que conservam torre continuam mostrando-a em tabelas, passes e resultados. Ao digitar um destino ou buscar um morador, use o rótulo configurado. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).

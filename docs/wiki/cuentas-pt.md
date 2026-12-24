@@ -11,7 +11,7 @@ As contas pertencem a um condomínio e têm um destes papéis: `admin` (administ
 | `residente` | `/residente`. | Apartamento obrigatório; torre se o condomínio a usa. |
 | `piscina` | `/piscina`. | Não exigidos. |
 
-A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ## Cadastro de uma conta
 

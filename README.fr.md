@@ -688,7 +688,7 @@ peut être vide (sa valeur est ignorée). La tour et l’appartement sont des ch
 acceptent des valeurs alphanumériques comme `B`, `A1`, `PH` ou `101-A`.
 
 Détails, migration et valeurs par défaut dans
-[docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
+[docs/configuracion-conjunto-fr.md](docs/configuracion-conjunto-fr.md).
 
 ### Zone horaire de l’immeuble
 

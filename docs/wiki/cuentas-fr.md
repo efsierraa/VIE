@@ -11,7 +11,7 @@ Les comptes appartiennent à un immeuble et ont l’un de ces rôles : `admin` (
 | `residente` | `/residente`. | Appartement requis; tour si l’immeuble utilise des tours. |
 | `piscina` | `/piscina`. | Non requis. |
 
-L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 ## Création d’un compte
 
