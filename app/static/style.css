@@ -2551,7 +2551,7 @@ dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
   }
 }
 @media (max-width: 700px) {
-  #asistente-uso .uso-eje-escritorio { display: none; }
+  #asistente-uso .uso-eje-fecha { font-size: 11px; }
   #asistente-uso .uso-filtros label { min-width: min(10rem, 100%); }
   #asistente-uso .uso-filtros button { width: 100%; }
   #asistente-uso .uso-precio-fila button { width: 100%; }
