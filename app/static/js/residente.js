@@ -5,15 +5,16 @@ if (typeof esc !== "function" || typeof textoPaseVisita !== "function") {
 const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 
-function pintarEstadoCorreoResidente(aviso, tieneEmail) {
-  const estado = document.getElementById("result-correo-estado");
-  if (!estado) return;
-  const datos = aviso && typeof aviso === "object" ? aviso : {};
-  const emailEstado = typeof datos.email === "string" ? datos.email : "";
-  const mostrar = Boolean(tieneEmail) || (emailEstado && emailEstado !== "sin_contacto");
-  const lineas = mostrar ? lineasAvisos(datos) : [];
-  estado.textContent = lineas.join(" ");
-  estado.hidden = lineas.length === 0;
+function pintarCorreoResidente(aviso, tieneEmail, puedeReenviar) {
+  configurarReenvioPaseCorreo({
+    aviso,
+    tieneEmail: tieneEmail === true,
+    estadoEl: document.getElementById("result-correo-estado"),
+    boton: document.getElementById("btn-correo"),
+    tipo: "visita",
+    uuid: result && result.dataset ? result.dataset.visitUuid : "",
+    permitirReenvio: Boolean(puedeReenviar),
+  });
 }
 
 function rellenarContactoResidente(v) {
@@ -26,38 +27,6 @@ function rellenarContactoResidente(v) {
   if (celular && Object.prototype.hasOwnProperty.call(v, "visitor_celular")) {
     celular.value = v.visitor_celular || "";
   }
-}
-
-function pintarBotonCorreoResidente(puedeReenviar, tieneEmail, aviso) {
-  const btn = document.getElementById("btn-correo");
-  if (!btn) return;
-  const datos = aviso && typeof aviso === "object" ? aviso : {};
-  const mostrar = Boolean(puedeReenviar && tieneEmail && datos.email === "programado");
-  btn.hidden = !mostrar;
-  if (!mostrar) {
-    btn.onclick = null;
-    return;
-  }
-  btn.onclick = async () => {
-    const uuid = result && result.dataset ? result.dataset.visitUuid : "";
-    if (!uuid || btn.disabled) return;
-    btn.disabled = true;
-    try {
-      const r = await fetch("/api/visits/" + encodeURIComponent(uuid) + "/enviar-correo", {method: "POST"});
-      const j = await leerJson(r);
-      if (r.ok && j.ok) {
-        const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
-        pintarEstadoCorreoResidente(avisoNuevo, true);
-      } else {
-        alert(j.detail || window.tSeguro("js.comun.error_reenviar_correo"));
-      }
-    } catch (error) {
-      console.error("reenviar correo:", error);
-      alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
-    } finally {
-      btn.disabled = false;
-    }
-  };
 }
 
 function mostrarPase(j, {puedeReenviar = false} = {}) {
@@ -116,8 +85,7 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
     dl.href = j.qr_data_uri;
     dl.download = "pase-vie-" + archivoCodigo + ".png";
   }
-  pintarEstadoCorreoResidente(j.aviso, j.tiene_email);
-  pintarBotonCorreoResidente(puedeReenviar, j.tiene_email, j.aviso);
+  pintarCorreoResidente(j.aviso, j.tiene_email, puedeReenviar);
   rellenarContactoResidente(v);
   irAlResultado(result);
 }
@@ -176,7 +144,7 @@ document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("c
   let r;
   let j;
   try {
-    r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+    r = await fetch("/api/visits/" + encodeURIComponent(btn.dataset.verqr) + "/pass");
     j = await leerJson(r);
   } catch (error) {
     console.error("abrir pase:", error);
@@ -225,8 +193,7 @@ if (contactoForm) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
       rellenarContactoResidente(j.visit);
     }
-    pintarEstadoCorreoResidente(j.aviso, j.tiene_email);
-    pintarBotonCorreoResidente(result.dataset.puedeReenviar === "1", j.tiene_email, j.aviso);
+    pintarCorreoResidente(j.aviso, j.tiene_email, result.dataset.puedeReenviar === "1");
     const aviso = document.getElementById("result-aviso");
     if (aviso) {
       aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");

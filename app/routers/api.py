@@ -557,13 +557,7 @@ def _celular_visitante(
 
 
 def _detalle_contacto_visita_obligatorio() -> str:
-    clave = "error.api.contacto_visita_obligatorio"
-    if i18n.clave_existe(clave):
-        return clave
-    return (
-        "El celular del visitante es obligatorio si no indicas un correo "
-        "válido; debe ser un móvil con WhatsApp o un correo electrónico"
-    )
+    return "error.api.contacto_visita_obligatorio"
 
 
 def _exigir_contacto_visita(
@@ -1790,7 +1784,9 @@ def manual_entry(
         "qr_data_uri": codigo_uri,
         "aviso": {"email": aviso_email},
         "tiene_email": bool(visit.visitor_email),
-        "visit": visit_dict(visit, incluir_email=True),
+        "visit": visit_dict(
+            visit, incluir_email=_puede_ver_email_visita(visit, guard)
+        ),
     }
 
 
@@ -3711,7 +3707,9 @@ def editar_visita(
     return {
         "ok": True,
         "message": i18n.t("api.msg.visita_actualizada"),
-        "visit": visit_dict(visit, incluir_email=True),
+        "visit": visit_dict(
+            visit, incluir_email=_puede_ver_email_visita(visit, user)
+        ),
     }
 
 
@@ -4450,6 +4448,9 @@ def paquete_pass(
     residente = None
     if not pkg.tercero:
         residente = db.get(User, pkg.resident_id)
+    puede_reenviar = not (
+        user.role == "guarda" and not _puede_ver_email_paquete(pkg, user)
+    )
     return {
         "ok": True,
         "token": token,
@@ -4458,7 +4459,7 @@ def paquete_pass(
         "aviso": recordatorios.estado_aviso_paquete(
             pkg, conjunto, residente=residente, db=db
         ),
-        "tiene_email": (
+        "tiene_email": puede_reenviar and (
             bool(pkg.tercero_email)
             if pkg.tercero
             else bool(getattr(residente, "email", None))
@@ -4490,6 +4491,8 @@ def enviar_correo_paquete(
         raise HTTPException(404, "Paquete no encontrado")
     if user.role == "guarda" and not pkg.tercero:
         raise HTTPException(403, "error.api.qr_solo_residente_admin")
+    if user.role == "guarda" and not _puede_ver_email_paquete(pkg, user):
+        raise HTTPException(403, "error.api.sin_permiso")
     if pkg.status != "en_porteria":
         raise HTTPException(400, "error.api.pase_usado_o_cancelado")
     if pkg.tercero:

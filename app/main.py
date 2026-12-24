@@ -1960,10 +1960,13 @@ def _agregar_columnas_visita_pii() -> None:
         faltantes.append("ALTER TABLE visits ADD COLUMN visitor_email VARCHAR(120)")
     if "visitor_email_hash" not in existentes:
         faltantes.append("ALTER TABLE visits ADD COLUMN visitor_email_hash VARCHAR(64)")
-    if faltantes:
-        with engine.begin() as conn:
-            for sentencia in faltantes:
-                conn.exec_driver_sql(sentencia)
+    with engine.begin() as conn:
+        for sentencia in faltantes:
+            conn.exec_driver_sql(sentencia)
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visits_visitor_email_hash "
+            "ON visits (visitor_email_hash)"
+        )
 
 
 def _ensure_schema():

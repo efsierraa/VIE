@@ -1216,54 +1216,28 @@ if (pkgPaseCard) {
   const pkgPaseCorreo = document.getElementById("pkg-pase-correo");
 
   function pintarCorreoPasePaquete(aviso, tieneEmail, uuid) {
-    const datos = aviso && typeof aviso === "object" ? aviso : {};
-    const emailEstado = typeof datos.email === "string" ? datos.email : "";
-    const mostrarEstado = Boolean(tieneEmail) || (emailEstado && emailEstado !== "sin_contacto");
-    const lineas = mostrarEstado ? lineasAvisos(datos) : [];
-    if (pkgPaseCorreoEstado) {
-      pkgPaseCorreoEstado.textContent = lineas.join(" ");
-      pkgPaseCorreoEstado.hidden = lineas.length === 0;
-    }
-    if (!pkgPaseCorreo) return;
-    const puede = Boolean(uuid && tieneEmail && emailEstado === "programado");
-    pkgPaseCorreo.hidden = !puede;
-    if (!puede) {
-      pkgPaseCorreo.onclick = null;
-      return;
-    }
-    pkgPaseCorreo.onclick = async () => {
-      if (pkgPaseCorreo.disabled) return;
-      pkgPaseCorreo.disabled = true;
-      try {
-        const r = await fetch("/api/packages/" + encodeURIComponent(uuid) + "/enviar-correo", {method: "POST"});
-        const j = await leerJson(r);
-        if (r.ok && j.ok) {
-          const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
-          pintarCorreoPasePaquete(avisoNuevo, true, uuid);
-        } else {
-          alert(j.detail || window.t("js.comun.error_reenviar_correo"));
-        }
-      } catch (error) {
-        console.error("reenviar correo:", error);
-        alert(window.t("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
-      } finally {
-        pkgPaseCorreo.disabled = false;
-      }
-    };
+    configurarReenvioPaseCorreo({
+      aviso,
+      tieneEmail: tieneEmail === true,
+      estadoEl: pkgPaseCorreoEstado,
+      boton: pkgPaseCorreo,
+      tipo: "paquete",
+      uuid,
+    });
   }
 
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
     let r;
     let j;
     try {
-      r = await fetch("/api/packages/" + btn.dataset.verqrPkg + "/pass");
+      r = await fetch("/api/packages/" + encodeURIComponent(btn.dataset.verqrPkg) + "/pass");
       j = await leerJson(r);
     } catch (error) {
       console.error("abrir pase:", error);
-      alert(window.t("js.historial.no_abrir_codigo") + " " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.historial.no_abrir_codigo") + " " + AVISO_SIN_CONEXION);
       return;
     }
-    if (!(r.ok && j.ok)) { alert(j.detail || window.t("js.historial.no_abrir_codigo")); return; }
+    if (!(r.ok && j.ok)) { alert(j.detail || window.tSeguro("js.historial.no_abrir_codigo")); return; }
     const p = j.package;
     const texto = window.t("js.historial.paquete_texto_titulo") +
       window.t("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +

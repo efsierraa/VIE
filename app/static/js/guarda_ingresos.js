@@ -289,7 +289,7 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
     const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
     const avisos = parrafoAvisos(lineasAvisos(j.aviso));
-    const correoVisitante = j.tiene_email && v.visitor_email
+    const correoVisitante = j.tiene_email === true && v.visitor_email
       ? '<p class="hint">' + esc(window.tSeguro("comun.correo_visitante")) + ': ' + esc(v.visitor_email) + '</p>'
       : "";
     show('<p class="alert ok">' + esc(j.message) + '. ' + esc(window.tSeguro("js.guarda.entrega_el_pase")) + '</p>' +
@@ -315,40 +315,14 @@ if (paseCard) {
   const paseCorreoBtn = document.getElementById("pase-correo");
 
   function pintarCorreoPaseVisita(aviso, tieneEmail, uuid) {
-    const datos = aviso && typeof aviso === "object" ? aviso : {};
-    const emailEstado = typeof datos.email === "string" ? datos.email : "";
-    const mostrarEstado = Boolean(tieneEmail) || (emailEstado && emailEstado !== "sin_contacto");
-    const lineas = mostrarEstado ? lineasAvisos(datos) : [];
-    if (paseCorreoEstado) {
-      paseCorreoEstado.textContent = lineas.join(" ");
-      paseCorreoEstado.hidden = lineas.length === 0;
-    }
-    if (!paseCorreoBtn) return;
-    const puede = Boolean(uuid && tieneEmail && emailEstado === "programado");
-    paseCorreoBtn.hidden = !puede;
-    if (!puede) {
-      paseCorreoBtn.onclick = null;
-      return;
-    }
-    paseCorreoBtn.onclick = async () => {
-      if (paseCorreoBtn.disabled) return;
-      paseCorreoBtn.disabled = true;
-      try {
-        const r = await fetch("/api/visits/" + encodeURIComponent(uuid) + "/enviar-correo", {method: "POST"});
-        const j = await leerJson(r);
-        if (r.ok && j.ok) {
-          const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
-          pintarCorreoPaseVisita(avisoNuevo, true, uuid);
-        } else {
-          alert(j.detail || window.tSeguro("js.comun.error_reenviar_correo"));
-        }
-      } catch (error) {
-        console.error("reenviar correo:", error);
-        alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
-      } finally {
-        paseCorreoBtn.disabled = false;
-      }
-    };
+    configurarReenvioPaseCorreo({
+      aviso,
+      tieneEmail: tieneEmail === true,
+      estadoEl: paseCorreoEstado,
+      boton: paseCorreoBtn,
+      tipo: "visita",
+      uuid,
+    });
   }
 
   document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
@@ -426,6 +400,7 @@ if (editCard && editForm) {
     editCel.value = btn.dataset.cel || "";
     const editEmail = document.getElementById("edit-v-email");
     if (editEmail) editEmail.value = btn.dataset.email || "";
+    editForm.dataset.emailOriginal = btn.dataset.email || "";
     const rol = document.getElementById("edit-v-rol");
     const rolOtro = document.getElementById("edit-v-rol-otro");
     rol.value = btn.dataset.rol || "visitante";
@@ -458,6 +433,14 @@ if (editCard && editForm) {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
+    const celularEdit = document.getElementById("edit-v-cel").value.trim();
+    const emailInputEdit = document.getElementById("edit-v-email");
+    const emailEdit = emailInputEdit ? emailInputEdit.value.trim() : "";
+    if (!celularEdit && !emailEdit) {
+      alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
+      return;
+    }
+    const emailOriginal = editForm.dataset.emailOriginal || "";
     let r;
     let j;
     try {
@@ -468,8 +451,8 @@ if (editCard && editForm) {
         ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
           ? datosDocumentoVisita(docEdit)
           : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
-        visitor_celular: document.getElementById("edit-v-cel").value,
-        visitor_email: document.getElementById("edit-v-email").value.trim(),
+        visitor_celular: celularEdit,
+        ...(emailEdit !== emailOriginal ? {visitor_email: emailEdit} : {}),
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
         apartment: document.getElementById("edit-v-apto").value,

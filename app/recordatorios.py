@@ -21,6 +21,7 @@ import asyncio
 import base64
 import binascii
 import html
+import inspect
 import json
 import logging
 import smtplib
@@ -164,6 +165,9 @@ class AdaptadorEmail:
         html: str | None = None,
         imagenes: list[dict] | None = None,
     ) -> None:
+        # Alias heredado: la firma posicional se conserva, aunque el aviso ya no
+        # depende de la lista de paquetes.
+        del paquetes
         await self.enviar_aviso(
             destinatario, asunto, texto, html=html, imagenes=imagenes
         )
@@ -1702,10 +1706,25 @@ async def _enviar_correo_aviso(
     if paquetes is not None:
         await _enviar_aviso(adaptador, CANAL_EMAIL, destinatario, aviso, paquetes)
         return
+    # Fallback para dobles heredados sin `enviar_aviso`. Si su firma admite
+    # HTML/imágenes se envían; si es el doble posicional antiguo, solo texto.
     enviar_paquete = getattr(adaptador, "enviar_paquete", None)
     if callable(enviar_paquete):
+        try:
+            parametros = inspect.signature(enviar_paquete).parameters
+        except (TypeError, ValueError):
+            parametros = {}
+        opciones = {}
+        if "html" in parametros:
+            opciones["html"] = aviso.get("html")
+        if "imagenes" in parametros:
+            opciones["imagenes"] = aviso.get("imagenes")
         await enviar_paquete(
-            destinatario, aviso["asunto"], aviso["texto"], []
+            destinatario,
+            aviso["asunto"],
+            aviso["texto"],
+            list(paquetes or []),
+            **opciones,
         )
         return
     await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])

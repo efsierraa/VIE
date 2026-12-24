@@ -3117,6 +3117,7 @@
   "error.api.correo_sin_destinatario": "La visite n’a pas de courriel pour envoyer le laissez-passer",
   "error.api.correo_desactivado": "L’envoi de courriels est désactivé dans l’immeuble",
   "error.api.correo_sin_configurar": "L’envoi de courriels n’est pas configuré",
+  "error.api.sin_permiso": "Vous n’avez pas la permission d’effectuer cette action",
   "js.comun.error_reenviar_correo": "Impossible de renvoyer le courriel.",
   "js.comun.error_guardar_contacto": "Impossible d’enregistrer le contact.",
   "js.comun.contacto_actualizado": "Contact mis à jour."

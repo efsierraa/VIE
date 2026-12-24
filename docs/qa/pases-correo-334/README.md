@@ -83,8 +83,10 @@ administración y piscina con una base SQLite aislada y SMTP falso local.
    sin dirección en el DOM del guarda.
 4. **Administración.** La tabla de ingresos de `/admin/historial` mostró el
    correo bajo el celular. La tarjeta compartida mostró estado y reenvío para
-   visitas y paquetes. Al cambiar de un pase con correo a una visita sin correo,
-   el texto de estado y el botón de reenvío se limpiaron. La edición manual
+  visitas y paquetes. Al cambiar de un pase con correo a una visita sin correo,
+  el botón de reenvío se ocultó; la revisión posterior de OpenCodeReview ajustó
+  la tarjeta de administración para mostrar siempre el estado (`sin contacto` en
+  ese caso). La edición manual
    abrió con el correo precargado. Las visitas creadas por residente no
    ofrecieron edición para administración.
 5. **Estados de canal.** Con `email_habilitado=0` la tarjeta mostró

@@ -374,6 +374,10 @@ def test_migracion_columnas_pii_idempotente(tmp_path, monkeypatch):
         main_mod._agregar_columnas_visita_pii()
         columnas = {c["name"] for c in inspect(motor).get_columns("visits")}
         assert {"visitor_email", "visitor_email_hash"} <= columnas
+        indices_columna = {
+            i["name"] for i in inspect(motor).get_indexes("visits")
+        }
+        assert "ix_visits_visitor_email_hash" in indices_columna
         # Caso base con la columna nueva ya existente: sigue siendo idempotente.
         with motor.begin() as conn:
             conn.exec_driver_sql(
@@ -840,6 +844,32 @@ def test_limites_reenvio_429_por_cuenta(client, control, correo, monkeypatch):
     assert "demasiados" in r.json()["detail"].lower()
 
 
+def test_limitador_espera_maxima_y_poda_correo(monkeypatch):
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    limitador.reiniciar()
+    try:
+        claves = [("correo:a", 1, 600), ("correo:b", 1, 1200)]
+        assert limitador.reservar_envio_correo(
+            claves, cooldown_clave="correo:a", cooldown_seg=60, ahora=0.0
+        ) is None
+        espera = limitador.reservar_envio_correo(
+            claves, cooldown_clave="correo:a", cooldown_seg=60, ahora=10.0
+        )
+        assert espera == 1190  # devuelve el máximo, no el primer límite lleno
+        espera = limitador.reservar_envio_correo(
+            [("correo:a", 1, 600)],
+            cooldown_clave="correo:a",
+            cooldown_seg=60,
+            ahora=61.0,
+        )
+        assert espera == 539
+        limitador.limpiar_expirados(ahora=4000.0)
+        assert not limitador._cupos_correo
+        assert not limitador._ultimo_correo
+    finally:
+        limitador.reiniciar()
+
+
 # --- Contenido del correo, idioma y AdaptadorEmail --------------------------
 
 
@@ -1088,8 +1118,8 @@ def test_reenvio_paquete_tercero_destino_guardado_y_permisos(
     assert correo.aviso_envios[0]["imagenes"]
     assert "cid:" in correo.aviso_envios[0]["html"]
 
-    # Fuera de gracia el guarda ya no recibe la dirección en el pass,
-    # pero puede reenviar al contacto guardado.
+    # Fuera de gracia el guarda ya no recibe la dirección en el pass ni puede
+    # reenviar: la matriz de lectura y el reenvío exigen la misma ventana.
     with SessionLocal() as db:
         p = db.query(Package).filter(Package.uuid == uuid).one()
         p.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=2)
@@ -1097,10 +1127,11 @@ def test_reenvio_paquete_tercero_destino_guardado_y_permisos(
     r = client.get(f"/api/packages/{uuid}/pass")
     assert r.status_code == 200
     assert "tercero_email" not in r.json()["package"]
-    assert r.json()["tiene_email"] is True
+    assert r.json()["tiene_email"] is False
     assert r.json()["aviso"] == {"email": "programado"}
     r = client.post(f"/api/packages/{uuid}/enviar-correo")
-    assert r.status_code == 200
+    assert r.status_code == 403
+    assert "permiso" in r.json()["detail"].lower()
 
     # Administración ve la dirección en el pass y puede reenviar.
     login(client, "admin1")

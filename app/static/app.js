@@ -984,6 +984,94 @@ function parrafoAvisos(lineas) {
   return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
 }
 
+// URL única para reenviar el pase de una visita o un paquete al contacto guardado.
+function urlReenvioPaseCorreo(tipo, uuid) {
+  const recurso = {visita: "visits", paquete: "packages"}[tipo];
+  if (!recurso || !uuid) return "";
+  return "/api/" + recurso + "/" + encodeURIComponent(uuid) + "/enviar-correo";
+}
+
+function pintarEstadoAvisoCorreo(estadoEl, aviso, {tieneEmail = false, mostrarSinContacto = false} = {}) {
+  if (!estadoEl) return;
+  const datos = aviso && typeof aviso === "object" ? aviso : {};
+  const emailEstado = typeof datos.email === "string" ? datos.email : "";
+  const mostrar = emailEstado
+    ? (mostrarSinContacto || emailEstado !== "sin_contacto")
+    : tieneEmail === true;
+  const lineas = mostrar ? lineasAvisos(datos) : [];
+  estadoEl.textContent = lineas.join(" ");
+  estadoEl.hidden = lineas.length === 0;
+}
+
+function limpiarReenvioPaseCorreo(estadoEl, boton) {
+  if (estadoEl) {
+    estadoEl.textContent = "";
+    estadoEl.hidden = true;
+  }
+  if (!boton) return;
+  boton.hidden = true;
+  boton.disabled = false;
+  boton.onclick = null;
+  boton.dataset.correoToken = String((Number(boton.dataset.correoToken) || 0) + 1);
+}
+
+function configurarReenvioPaseCorreo({
+  aviso,
+  tieneEmail,
+  estadoEl,
+  boton,
+  tipo,
+  uuid,
+  permitirReenvio = true,
+  mostrarSinContacto = false,
+}) {
+  pintarEstadoAvisoCorreo(estadoEl, aviso, {
+    tieneEmail: tieneEmail === true,
+    mostrarSinContacto,
+  });
+  if (!boton) return;
+  const datos = aviso && typeof aviso === "object" ? aviso : {};
+  const emailEstado = typeof datos.email === "string" ? datos.email : "";
+  const endpoint = urlReenvioPaseCorreo(tipo, uuid);
+  const puede = Boolean(
+    permitirReenvio && endpoint && tieneEmail === true && emailEstado === "programado"
+  );
+  boton.hidden = !puede;
+  boton.disabled = false;
+  if (!puede) {
+    boton.onclick = null;
+    boton.dataset.correoToken = String((Number(boton.dataset.correoToken) || 0) + 1);
+    return;
+  }
+  const token = String((Number(boton.dataset.correoToken) || 0) + 1);
+  boton.dataset.correoToken = token;
+  boton.onclick = async () => {
+    if (boton.disabled || boton.dataset.correoToken !== token) return;
+    boton.disabled = true;
+    try {
+      const r = await fetch(endpoint, {method: "POST"});
+      const j = await leerJson(r);
+      if (!(r.ok && j.ok)) {
+        alert(j.detail || window.tSeguro("js.comun.error_reenviar_correo"));
+        return;
+      }
+      if (boton.dataset.correoToken !== token) return;
+      const avisoNuevo = j.aviso && typeof j.aviso === "object"
+        ? j.aviso
+        : {email: "programado"};
+      pintarEstadoAvisoCorreo(estadoEl, avisoNuevo, {
+        tieneEmail: true,
+        mostrarSinContacto,
+      });
+    } catch (error) {
+      console.error("reenviar correo:", error);
+      alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
+    } finally {
+      if (boton.dataset.correoToken === token) boton.disabled = false;
+    }
+  };
+}
+
 // --- Envío del pase por WhatsApp: imagen (pase con leyenda) y texto juntos ---
 // Usa la hoja de compartir del celular: imagen + texto van en un solo envío y
 // el usuario elige el chat. Sin soporte: descarga + texto copiado, jamás a medias.

@@ -75,7 +75,7 @@ _VENTANA_MAX_INTENTOS = 3600
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
 _cupos_correo: OrderedDict[str, deque[float]] = OrderedDict()
-_ultimo_correo: OrderedDict[str, float] = OrderedDict()
+_ultimo_correo: OrderedDict[str, tuple[float, int]] = OrderedDict()
 _lock = threading.Lock()
 _aviso_lock = threading.Lock()
 _operaciones = 0
@@ -307,15 +307,45 @@ def _limpiar_cubos(ahora: float) -> None:
             del _cubos[ip]
 
 
+def _limpiar_cupos_correo(ahora: float) -> None:
+    """Poda acotada de cupos de correo y cooldowns vencidos (cola LRU)."""
+    limite = ahora - _VENTANA_MAX_INTENTOS
+    for clave, dq in list(islice(_cupos_correo.items(), _MAX_LIMPIEZA_POR_PASO)):
+        while dq and dq[0] < limite:
+            dq.popleft()
+        if not dq:
+            del _cupos_correo[clave]
+    for clave, (inicio, duracion) in list(
+        islice(_ultimo_correo.items(), _MAX_LIMPIEZA_POR_PASO)
+    ):
+        if ahora - inicio >= duracion:
+            del _ultimo_correo[clave]
+
+
+def _hacer_espacio_correo(ahora: float) -> None:
+    """Expira vencidos antes de evictar por capacidad; la evicción es el último recurso."""
+    _limpiar_cupos_correo(ahora)
+    while len(_cupos_correo) >= MAX_CLAVES:
+        _cupos_correo.popitem(last=False)
+    while len(_ultimo_correo) >= MAX_CLAVES:
+        _ultimo_correo.popitem(last=False)
+
+
 def _podar_si_toca(ahora: float) -> None:
     global _operaciones
     _operaciones += 1
     umbral = int(MAX_CLAVES * _UMBRAL_PRESION)
-    presion = len(_intentos) >= umbral or len(_cubos) >= umbral
+    presion = (
+        len(_intentos) >= umbral
+        or len(_cubos) >= umbral
+        or len(_cupos_correo) >= umbral
+        or len(_ultimo_correo) >= umbral
+    )
     intervalo = _INTERVALO_PODA_PRESION if presion else _INTERVALO_PODA
     if _operaciones % intervalo == 0:
         _limpiar_intentos(ahora)
         _limpiar_cubos(ahora)
+        _limpiar_cupos_correo(ahora)
 
 
 def limpiar_expirados(ahora: float | None = None) -> None:
@@ -324,6 +354,7 @@ def limpiar_expirados(ahora: float | None = None) -> None:
     with _lock:
         _limpiar_intentos(momento)
         _limpiar_cubos(momento)
+        _limpiar_cupos_correo(momento)
 
 
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
@@ -411,18 +442,22 @@ def reservar_envio_correo(
         return None
     momento = _ahora() if ahora is None else float(ahora)
     with _lock:
+        espera = 0.0
         if cooldown_clave and cooldown_seg > 0:
-            ultimo = _ultimo_correo.get(cooldown_clave)
-            if ultimo is not None:
-                transcurrido = momento - ultimo
-                if transcurrido < cooldown_seg:
-                    return max(1, int(ceil(cooldown_seg - transcurrido)))
+            previo = _ultimo_correo.get(cooldown_clave)
+            if previo is not None:
+                _ultimo_correo.move_to_end(cooldown_clave)
+                inicio, duracion = previo
+                transcurrido = momento - inicio
+                if transcurrido < duracion:
+                    espera = max(espera, duracion - transcurrido)
         for clave, maximo, ventana_seg in claves:
             if maximo <= 0:
                 continue
             dq = _cupos_correo.get(clave)
             if dq is None:
                 continue
+            _cupos_correo.move_to_end(clave)
             limite = momento - ventana_seg
             while dq and dq[0] < limite:
                 dq.popleft()
@@ -430,14 +465,16 @@ def reservar_envio_correo(
                 _cupos_correo.pop(clave, None)
                 continue
             if len(dq) >= maximo:
-                return max(1, int(ceil(dq[0] + ventana_seg - momento)))
+                espera = max(espera, dq[0] + ventana_seg - momento)
+        if espera > 0:
+            return max(1, int(ceil(espera)))
         for clave, maximo, ventana_seg in claves:
             if maximo <= 0:
                 continue
             dq = _cupos_correo.get(clave)
             if dq is None:
                 if len(_cupos_correo) >= MAX_CLAVES:
-                    _cupos_correo.popitem(last=False)
+                    _hacer_espacio_correo(momento)
                 dq = deque()
                 _cupos_correo[clave] = dq
             else:
@@ -450,8 +487,8 @@ def reservar_envio_correo(
                 cooldown_clave not in _ultimo_correo
                 and len(_ultimo_correo) >= MAX_CLAVES
             ):
-                _ultimo_correo.popitem(last=False)
-            _ultimo_correo[cooldown_clave] = momento
+                _hacer_espacio_correo(momento)
+            _ultimo_correo[cooldown_clave] = (momento, cooldown_seg)
             _ultimo_correo.move_to_end(cooldown_clave)
         return None
 
@@ -482,8 +519,8 @@ def limpiar_cupos_correo(
                 dq.popleft()
             if not dq:
                 del _cupos_correo[clave]
-        for clave in list(_ultimo_correo):
-            if momento - _ultimo_correo[clave] > max_ventana:
+        for clave, (inicio, duracion) in list(_ultimo_correo.items()):
+            if momento - inicio >= duracion:
                 del _ultimo_correo[clave]
 
 

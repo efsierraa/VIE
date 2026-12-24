@@ -70,6 +70,7 @@ function llenarVisita(btn) {
   editCel.value = btn.dataset.cel || "";
   const editEmail = document.getElementById("edit-v-email");
   if (editEmail) editEmail.value = btn.dataset.email || "";
+  form.dataset.emailOriginal = btn.dataset.email || "";
   const rol = document.getElementById("edit-v-rol");
   const rolOtro = document.getElementById("edit-v-rol-otro");
   rol.value = btn.dataset.rol || "visitante";
@@ -126,6 +127,14 @@ if (editVForm) {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
+    const celularEdit = document.getElementById("edit-v-cel").value.trim();
+    const emailInputEdit = document.getElementById("edit-v-email");
+    const emailEdit = emailInputEdit ? emailInputEdit.value.trim() : "";
+    if (!celularEdit && !emailEdit) {
+      alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
+      return;
+    }
+    const emailOriginal = editVForm.dataset.emailOriginal || "";
     const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
@@ -133,15 +142,15 @@ if (editVForm) {
       ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
         ? datosDocumentoVisita(docEdit)
         : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
-      visitor_celular: document.getElementById("edit-v-cel").value,
-      visitor_email: document.getElementById("edit-v-email").value.trim(),
+      visitor_celular: celularEdit,
+      ...(emailEdit !== emailOriginal ? {visitor_email: emailEdit} : {}),
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
       apartment: document.getElementById("edit-v-apto").value,
     }, "edit-v-torre");
     let r;
     try {
-      r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+      r = await fetch("/api/visits/" + encodeURIComponent(editVForm.dataset.uuid) + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
     } catch (error) {
       console.error("editar visita:", error);
       alert(window.t("js.historial.error_editar_visita") + " " + AVISO_SIN_CONEXION);
@@ -224,15 +233,7 @@ if (paseHistorialCard) {
     paseHistorialCodigo.textContent = "";
     paseHistorialNota.textContent = "";
     paseHistorialTercero.classList.add("hidden");
-    if (paseHistorialCorreoEstado) {
-      paseHistorialCorreoEstado.textContent = "";
-      paseHistorialCorreoEstado.hidden = true;
-    }
-    if (paseHistorialCorreo) {
-      paseHistorialCorreo.hidden = true;
-      paseHistorialCorreo.disabled = false;
-      paseHistorialCorreo.onclick = null;
-    }
+    limpiarReenvioPaseCorreo(paseHistorialCorreoEstado, paseHistorialCorreo);
   }
 
   async function pedirPaseHistorial(url) {
@@ -250,54 +251,15 @@ if (paseHistorialCard) {
   function mostrarPaseHistorial(pase, pedido) {
     // El contenido va primero y la tarjeta se muestra al final, para que aria-live
     // anuncie el pase completo.
-    const aviso = pase.aviso && typeof pase.aviso === "object" ? pase.aviso : null;
-    if (aviso || pase.tieneEmail !== undefined) {
-      pase.correo = {
-        endpoint: pase.correoEndpoint || "",
-        puedeReenviar: Boolean(pase.tieneEmail && aviso && aviso.email === "programado"),
-      };
-    } else {
-      pase.correo = null;
-    }
-    if (paseHistorialCorreoEstado) {
-      const emailEstado = aviso && typeof aviso.email === "string" ? aviso.email : "";
-      const mostrarEstado = Boolean(aviso && (pase.tieneEmail || (emailEstado && emailEstado !== "sin_contacto")));
-      const lineasCorreo = mostrarEstado ? lineasAvisos(aviso) : [];
-      paseHistorialCorreoEstado.textContent = lineasCorreo.join(" ");
-      paseHistorialCorreoEstado.hidden = lineasCorreo.length === 0;
-    }
-    if (paseHistorialCorreo) {
-      const puede = Boolean(pase.correo && pase.correo.endpoint && pase.correo.puedeReenviar);
-      paseHistorialCorreo.hidden = !puede;
-      paseHistorialCorreo.disabled = false;
-      if (puede) {
-        paseHistorialCorreo.onclick = async () => {
-          if (paseHistorialCorreo.disabled) return;
-          paseHistorialCorreo.disabled = true;
-          try {
-            const r = await fetch(pase.correo.endpoint, {method: "POST"});
-            const j = await leerJson(r);
-            if (!(r.ok && j.ok)) {
-              alert(j.detail || window.t("js.comun.error_reenviar_correo"));
-              return;
-            }
-            const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
-            if (paseHistorialCorreoEstado) {
-              const lineas = lineasAvisos(avisoNuevo);
-              paseHistorialCorreoEstado.textContent = lineas.join(" ");
-              paseHistorialCorreoEstado.hidden = lineas.length === 0;
-            }
-          } catch (error) {
-            console.error("reenviar correo:", error);
-            alert(window.t("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
-          } finally {
-            paseHistorialCorreo.disabled = false;
-          }
-        };
-      } else {
-        paseHistorialCorreo.onclick = null;
-      }
-    }
+    configurarReenvioPaseCorreo({
+      aviso: pase.aviso,
+      tieneEmail: pase.tieneEmail === true,
+      estadoEl: paseHistorialCorreoEstado,
+      boton: paseHistorialCorreo,
+      tipo: pase.tipo,
+      uuid: pase.uuid,
+      mostrarSinContacto: true,
+    });
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
@@ -335,7 +297,7 @@ if (paseHistorialCard) {
   }
 
   document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", () => {
-    abrirPaseHistorial("/api/visits/" + btn.dataset.verqrHistVisita + "/pass", j => {
+    abrirPaseHistorial("/api/visits/" + encodeURIComponent(btn.dataset.verqrHistVisita) + "/pass", j => {
       const v = j.visit;
       if (!v) throw new Error(window.t("js.historial.sin_visita_servidor"));
       const codigo = v.short_code || "";
@@ -357,13 +319,14 @@ if (paseHistorialCard) {
         texto: texto,
         aviso: j.aviso,
         tieneEmail: j.tiene_email,
-        correoEndpoint: "/api/visits/" + v.uuid + "/enviar-correo",
+        tipo: "visita",
+        uuid: v.uuid || btn.dataset.verqrHistVisita || "",
       };
     });
   }));
 
   document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", () => {
-    abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
+    abrirPaseHistorial("/api/packages/" + encodeURIComponent(btn.dataset.verqrHistPaquete) + "/pass", j => {
       const p = j.package;
       if (!p) throw new Error(window.t("js.historial.sin_paquete_servidor"));
       const codigo = p.short_code || "";
@@ -399,7 +362,8 @@ if (paseHistorialCard) {
         texto: texto,
         aviso: j.aviso,
         tieneEmail: j.tiene_email,
-        correoEndpoint: "/api/packages/" + p.uuid + "/enviar-correo",
+        tipo: "paquete",
+        uuid: p.uuid || btn.dataset.verqrHistPaquete || "",
       };
     });
   }));
