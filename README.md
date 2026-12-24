@@ -101,6 +101,17 @@ mantenedor.
   condiciones del servicio. El flujo técnico, las variables de Mercado Pago y de la prueba y
   la prueba con túnel están en [docs/suscripciones.md](docs/suscripciones.md).
 
+### Dispositivos y requisitos
+
+La landing pública (`/`) explica en `#dispositivos` con qué se usa VIE y muestra una demo animada del flujo con capturas nuevas en `app/static/img/landing/landing-demo-*.webp`, generadas desde la app local con datos sintéticos. La demo se pausa, respeta `prefers-reduced-motion` y deja la primera escena y los pasos visibles sin JavaScript.
+
+- **Celular:** navegador actualizado; en Android con Chrome, Edge o Firefox, y en iPhone o iPad con Safari. La cámara exige HTTPS y permiso del navegador. En Android se puede instalar como PWA; el visitante no instala nada.
+- **Computador:** portería y administración funcionan en el navegador (Chrome, Edge, Firefox o Safari actualizado).
+- **Mejor desempeño en portería:** cámara web 1080p y lector USB o Bluetooth de códigos de barras en modo teclado (envía el código como teclado y termina con Enter o Tab). La cámara lee QR y códigos de barras, y el código corto se puede digitar como respaldo.
+- Los lectores solo USB-COM/serie o HID POS no se pueden leer: necesitan modo teclado o la cámara.
+
+La QA visual de esta landing se ejecutó en Chromium headless a 1280, 390 y 320 px; no se probó en dispositivos iOS/Android reales ni en Safari/Firefox/Edge reales. La receta de captura y los límites están en [docs/qa/landing-349/README.md](docs/qa/landing-349/README.md).
+
 ## Documentación para usuarios
 
 La guía de uso y operación para guarda, administración, residente y empresa de seguridad
