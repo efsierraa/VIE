@@ -71,6 +71,11 @@ resident is scanned.
   always includes the signed QR and, if the community uses `barras`, also the Code128 of
   the short code; claiming it requires an identity document: that QR is an alternative
   and does not exonerate.
+- **Manual resend.** The package pass card allows resending by email only to the saved
+  contact (the unregistered recipient's email or the resident account's email); it does
+  not accept a free address in the request. Resending does not change the evidence:
+  delivery is still recorded only when scanned at the gate and does not turn an
+  alternative delivery into `qr`.
 
 ## Where the method is shown
 

@@ -149,14 +149,19 @@ L’architecture, la portée et les étapes pour ajouter des textes ou des langu
 ### Visites
 
 1. **Résident :** crée une visite avec prénoms et nom de famille séparés, objet, pièce
-   d’identité facultative (type du pays de l’immeuble), **cellulaire du visiteur
-   obligatoire — compatible WhatsApp** et rôle. Le rôle se choisit parmi Visiteur, Ami ou
-   famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou
-   proche aidant, Promeneur d’animaux ou **Autre** (avec un texte modifiable); détails dans
+   d’identité facultative (type du pays de l’immeuble), **rôle** et **au moins un contact
+   valide : cellulaire mobile compatible WhatsApp ou courriel**. Le courriel est facultatif
+   s’il y a un cellulaire et le cellulaire est facultatif s’il y a un courriel. Le rôle se
+   choisit parmi Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service
+   domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux ou **Autre** (avec
+   un texte modifiable); détails dans
    [docs/roles-visitante-fr.md](docs/roles-visitante-fr.md). La personne reçoit un **QR à
-   usage unique** à partager par WhatsApp — image et texte — avec un **code court de 6
-   caractères**. La validité va de 1 à 24 heures; pour de la famille en visite ou des
-   rénovations, il existe des **visites prolongées** de 2 à 30 jours.
+   usage unique** avec un **code court de 6 caractères**, le rôle et la validité. Il se
+   partage par WhatsApp manuellement depuis le navigateur (image et texte) et, si un
+   courriel a été saisi et que le canal courriel est actif, l’application envoie le
+   laissez-passer par SMTP en arrière-plan. **Renvoyer par courriel** n’utilise que le
+   courriel enregistré. La validité va de 1 à 24 heures; pour de la famille en visite ou
+   des rénovations, il existe des **visites prolongées** de 2 à 30 jours.
 2. **Garde :** scanne le laissez-passer avec le **lecteur USB** (par défaut) ou la caméra,
    ou saisit le code court, et enregistre l’**entrée**. Le lecteur lit à la fois le code à
    barres du laissez-passer lorsque l’administration a choisi ce format et le QR par
@@ -166,6 +171,8 @@ L’architecture, la portée et les étapes pour ajouter des textes ou des langu
 3. **Visites actives :** le garde peut vérifier à tout moment quelles visites sont **à
    l’intérieur et valides**, avec recherche par nom et pagination.
 4. **Administration :** supervise tout depuis l’historique avec une traçabilité complète.
+
+**Courriel du visiteur et état.** Le courriel du visiteur est facultatif, enregistré chiffré comme PII avec son hachage, et seul le résident propriétaire le voit et le corrige sur ses visites actives (le garde ou l’administration sur les entrées manuelles selon les règles de modification). Le garde ne voit pas l’adresse des visites créées par des résidents : il voit s’il y a un courriel et l’état de l’avis, et peut renvoyer uniquement à la valeur enregistrée. L’état visible est `programado` (mis en file en arrière-plan, pas livré), `desactivado`, `sin_configurar`, `sin_contacto` ou `limitado` à la création parce que le quota est atteint. L’envoi et le renvoi partagent des limites en mémoire par route, compte, immeuble et visite (3 envois par heure par visite en comptant l’automatique et une attente de 60 secondes) ; elles se réinitialisent au redémarrage du processus, ne sont pas partagées entre instances et il n’y a pas de nouvelle tentative automatique après redémarrage. **Partager par WhatsApp** ouvre la feuille du système : WhatsApp reste manuel pour les visites, sans modèle Twilio ; le courriel est envoyé par le serveur. Une visite annulée, expirée ou terminée n’est pas renvoyée.
 
 Quand un QR valide est lu, la caméra se ferme et le résultat reste visible. Si le serveur
 rejette le code avec un 4xx (QR invalide, visite déjà enregistrée), la caméra se ferme
@@ -261,10 +268,12 @@ sortie, y compris ceux générés en code à barres plutôt qu’en QR) et les c
 réclamation des colis. Dans `/guarda/paquetes`, le **numéro de suivi du colis** se lit avec
 le lecteur USB; la caméra reste en solution de rechange.
 
-**Cellulaire :** le cellulaire du visiteur est obligatoire lors de la création ou de la
-modification d’une visite active et doit être un mobile compatible WhatsApp, car c’est le
-canal du laissez-passer. Les visites historiques sans numéro restent consultables et une
-visite héritée active peut être complétée lors de la modification. Une visite manuelle
+**Cellulaire et courriel :** une visite active exige au moins un contact valide, un
+cellulaire mobile compatible WhatsApp ou un courriel. Le cellulaire est facultatif s’il y
+a un courriel et le courriel est facultatif s’il y a un cellulaire compatible WhatsApp ;
+un cellulaire hérité qui ne change pas est maintenu lors de la modification. Les visites
+historiques sans numéro restent consultables et une visite héritée active peut être
+complétée lors de la modification. Une visite manuelle
 avec sortie enregistrée ou annulée est figée : ni la guérite ni l’administration ne
 peuvent modifier ses données, pour éviter d’altérer l’historique après le départ de la
 personne. Dans les colis de non-enregistré, le numéro est aussi obligatoire pour envoyer le
@@ -402,10 +411,20 @@ nouveau résident —, le garde coche **« Le destinataire n’est PAS enregistr
    signature du code scanné restent dans le registre comme preuve.
 
 Le QR d’un non-enregistré est une solution de rechange et ne dégage pas. Le formulaire du
-garde montre l’état ou le motif de l’avis (`programado`, `desactivado`, `sin_configurar`,
-`sin_contacto`) et n’affirme pas « envoyé » en arrière-plan. Le garde voit si un compte de
-résident a un courriel, sans l’adresse, et l’état de l’avis; il n’existe aucun champ pour
-rediriger le QR signé du résident vers un autre courriel.
+garde et la carte du laissez-passer montrent l’état ou le motif de l’avis (`programado`,
+`desactivado`, `sin_configurar`, `sin_contacto`) et n’affirment pas « envoyé » en
+arrière-plan : `programado` est mis en file, pas livré. La carte du laissez-passer d’un
+colis permet **Renvoyer par courriel** uniquement au contact enregistré, tant que le colis
+est `en_porteria` et que l’état est `programado` ; elle n’accepte pas une adresse libre.
+Le garde voit si un compte de résident a un courriel, sans l’adresse, et l’état de l’avis;
+il n’existe aucun champ pour rediriger le QR signé du résident vers un autre courriel. Sur
+la carte d’un non-enregistré, le garde voit l’adresse du destinataire seulement tant que le
+colis est modifiable pendant son heure de grâce. Le renvoi manuel ne crée pas de nouvelle
+ligne `notification_logs` et partage des limites en mémoire par route, compte, immeuble et
+colis (3 renvois par heure et attente de 60 secondes) : au dépassement il répond `429` avec
+`Retry-After`, elles se réinitialisent au redémarrage et ne sont pas partagées entre
+instances. **Partager par WhatsApp** sur la carte ouvre la feuille du système et n’est pas
+un envoi du serveur.
 
 Le **cellulaire du destinataire** est obligatoire pour enregistrer et modifier le colis
 tant qu’il reste à la guérite; il doit être un mobile compatible WhatsApp (l’API rejette
@@ -550,7 +569,26 @@ conversation ou modèle. En production, l’application envoie toujours des mod�
 par Meta pour les invitations et les avis de colis; si le modèle manque, elle n’ouvre pas
 de connexion à Twilio et utilise la solution de rechange. Le sandbox permet le texte libre
 uniquement vers les numéros joints au sandbox. Twilio exige aussi le consentement du
-destinataire.
+destinataire. Le laissez-passer de visite n’a pas de modèle Twilio : son WhatsApp est manuel
+depuis le navigateur ; son courriel utilise SMTP et le renvoi manuel partage les limites en
+mémoire décrites ci-dessus. Les invitations conservent leur propre contrat d’états et de
+tentatives ; piscine, assistance, litiges et vérification de l’essai gratuit (SMTP
+seulement) ne changent pas dans cette portée.
+
+**Courriel du laissez-passer de visite.** Si la visite a un courriel et que le canal
+courriel est actif, la création de la visite du résident ou de l’entrée manuelle met le
+laissez-passer en file par SMTP en arrière-plan, après l’enregistrement de la visite et
+sans la bloquer ni l’annuler si SMTP échoue. Le courriel est `multipart/alternative` avec
+texte et HTML et une image PNG inline du QR ou du code à barres ; il inclut le visiteur, la
+destination, le rôle, le code court, la validité dans le fuseau horaire de l’immeuble et
+les instructions, jamais la pièce ni la photo. Il n’est renvoyé qu’au courriel enregistré
+et n’accepte pas d’autre adresse. Les états sont `programado`, `desactivado`,
+`sin_configurar`, `sin_contacto` ou `limitado` à la création par quota ; il n’y a pas de
+nouvelle tentative automatique si le processus redémarre. Les limites en mémoire sont 10
+envois toutes les 10 minutes par route, 20 par compte, 120 par immeuble, 3 par heure par
+visite (en comptant l’automatique) et 60 s d’attente entre les envois de la même visite.
+**Partager par WhatsApp** pour les visites ouvre la feuille du système et n’utilise pas
+Twilio.
 
 Un interrupteur désactivé dans l’immeuble ou au maître n’envoie rien et n’enregistre rien;
 actif sans identifiants ni modèle, il laisse la tentative en `seco` sans ouvrir de réseau;

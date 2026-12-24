@@ -117,8 +117,10 @@ def test_formulario_residente_tiene_campo_celular(client):
     login(client, "residente1")
     page = client.get("/residente")
     assert 'name="visitor_celular"' in page.text
-    assert 'autocomplete="tel" required' in page.text
-    assert "Obligatorio para enviar el pase" in page.text
+    assert 'name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required' not in page.text
+    assert 'name="visitor_email"' in page.text
+    assert 'name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120"' in page.text
+    assert "Opcional si indicas un correo" in page.text
 
 
 def test_entrada_manual_con_celular_de_contacto(client):

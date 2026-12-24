@@ -113,62 +113,6 @@ function actualizarCorreoResidente(tieneEmail) {
     : "paquetes.residente_sin_correo");
 }
 
-// Estados de los avisos que devuelve el servidor por canal. "programado" no
-// se anuncia como enviado: el envío ocurre en el backend.
-function traducirAviso(clave, parametros) {
-  if (typeof window.t === "function") return window.t(clave, parametros);
-  if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
-  return clave;
-}
-
-function textoAvisoCanal(canal, estado) {
-  const estadoSeguro = typeof estado === "string" ? estado : "";
-  const claveEstado = {
-    programado: "paquetes.aviso_estado_programado",
-    desactivado: "paquetes.aviso_estado_desactivado",
-    sin_configurar: "paquetes.aviso_estado_sin_configurar",
-    sin_contacto: "paquetes.aviso_estado_sin_contacto",
-  }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
-  const clavesCanal = {
-    email: "paquetes.aviso_canal_correo",
-    whatsapp: "paquetes.aviso_canal_whatsapp",
-  };
-  const claveCanal = clavesCanal[canal];
-  if (!claveCanal) return "";
-  return traducirAviso(claveCanal, {estado: traducirAviso(claveEstado)});
-}
-
-// `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
-// presentes. `correoIndicado` solo describe el campo opcional del tercero.
-function lineasAvisos(aviso, {correoIndicado} = {}) {
-  const datos = aviso && typeof aviso === "object" ? aviso : {};
-  const lineas = [];
-  if (correoIndicado === false) lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
-  if (!Object.keys(datos).length) return lineas;
-  const tieneEmail = "email" in datos;
-  if (correoIndicado === true && !tieneEmail) {
-    lineas.push(traducirAviso("js.paquetes.aviso_correo_sin_confirmar"));
-  } else if (tieneEmail) {
-    const linea = textoAvisoCanal("email", datos.email);
-    if (linea) lineas.push(linea);
-  }
-  if ("whatsapp" in datos) {
-    const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
-    if (linea) lineas.push(linea);
-  }
-  for (const canal of Object.keys(datos)) {
-    if (canal !== "email" && canal !== "whatsapp") {
-      console.warn("aviso de paquete con canal desconocido:", canal);
-    }
-  }
-  return lineas;
-}
-
-function parrafoAvisos(lineas) {
-  if (!lineas.length) return "";
-  return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
-}
-
 function comprimirFoto(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -1268,14 +1212,41 @@ document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener
 // Ver y reenviar el QR de reclamo de un paquete en portería
 const pkgPaseCard = document.getElementById("pkg-pase-card");
 if (pkgPaseCard) {
+  const pkgPaseCorreoEstado = document.getElementById("pkg-pase-correo-estado");
+  const pkgPaseCorreo = document.getElementById("pkg-pase-correo");
+
+  function pintarCorreoPasePaquete(aviso, tieneEmail, uuid) {
+    configurarReenvioPaseCorreo({
+      aviso,
+      tieneEmail: tieneEmail === true,
+      estadoEl: pkgPaseCorreoEstado,
+      boton: pkgPaseCorreo,
+      tipo: "paquete",
+      uuid,
+    });
+  }
+
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
-    const r = await fetch("/api/packages/" + btn.dataset.verqrPkg + "/pass");
-    const j = await r.json();
-    if (!(r.ok && j.ok)) { alert(j.detail || window.t("js.historial.no_abrir_codigo")); return; }
+    pkgPaseCard.classList.add("hidden");
+    limpiarReenvioPaseCorreo(pkgPaseCorreoEstado, pkgPaseCorreo);
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/packages/" + encodeURIComponent(btn.dataset.verqrPkg) + "/pass");
+      j = await leerJson(r);
+    } catch (error) {
+      console.error("abrir pase:", error);
+      alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
+      return;
+    }
+    if (!(r.ok && j.ok)) {
+      alert(j.detail || window.tSeguro("js.historial.no_abrir_codigo"));
+      return;
+    }
     const p = j.package;
-    const texto = window.t("js.historial.paquete_texto_titulo") +
-      window.t("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
-      window.t("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
+    const texto = window.tSeguro("js.historial.paquete_texto_titulo") +
+      window.tSeguro("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
+      window.tSeguro("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
       textoReclamoDocumento();
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;
@@ -1285,6 +1256,7 @@ if (pkgPaseCard) {
     document.getElementById("pkg-pase-descargar").download = "paquete-vie-" + p.short_code + ".png";
     const wa = document.getElementById("pkg-pase-wa");
     wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + p.short_code + ".png");
+    pintarCorreoPasePaquete(j.aviso, j.tiene_email, p.uuid || btn.dataset.verqrPkg);
     pkgPaseCard.classList.remove("hidden");
     irAlResultado(pkgPaseCard);
   }));

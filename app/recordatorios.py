@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import binascii
 import html
+import inspect
 import json
 import logging
 import smtplib
@@ -35,13 +37,14 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.orm.exc import DetachedInstanceError
 
-from app import i18n, integraciones, reclamo_paquete
+from app import codigos, i18n, integraciones, reclamo_paquete
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import texto_destino
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
-from app.models import Conjunto, NotificationLog, Package, User
-from app.paises import PerfilPais, perfil_seguro, zona_horaria_efectiva
+from app.models import Conjunto, NotificationLog, Package, User, Visit
+from app.paises import PerfilPais, perfil_seguro, zona_horaria_de, zona_horaria_efectiva
+from app.security import sign_visit
 from app.utils import BOGOTA, utcnow
 
 log = logging.getLogger("vie")
@@ -63,6 +66,7 @@ AVISO_SIN_CONTACTO = "sin_contacto"
 AVISO_DESACTIVADO = "desactivado"
 AVISO_SIN_CONFIGURAR = "sin_configurar"
 AVISO_PROGRAMADO = "programado"
+AVISO_LIMITADO = "limitado"
 
 
 class PlantillaNoConfigurada(RuntimeError):
@@ -132,12 +136,11 @@ class AdaptadorEmail:
         with self._abrir_smtp() as smtp:
             smtp.send_message(mensaje, to_addrs=[destinatario])
 
-    async def enviar_paquete(
+    async def enviar_aviso(
         self,
         destinatario: str,
         asunto: str,
         texto: str,
-        paquetes: list[Package],
         *,
         html: str | None = None,
         imagenes: list[dict] | None = None,
@@ -149,10 +152,27 @@ class AdaptadorEmail:
         El texto plano conserva códigos e instrucciones por sí solo.
         """
         await asyncio.to_thread(
-            self._enviar_paquete_sync, destinatario, asunto, texto, html, imagenes
+            self._enviar_aviso_sync, destinatario, asunto, texto, html, imagenes
         )
 
-    def _enviar_paquete_sync(
+    async def enviar_paquete(
+        self,
+        destinatario: str,
+        asunto: str,
+        texto: str,
+        paquetes: list[Package],
+        *,
+        html: str | None = None,
+        imagenes: list[dict] | None = None,
+    ) -> None:
+        # Alias heredado: la firma posicional se conserva, aunque el aviso ya no
+        # depende de la lista de paquetes.
+        del paquetes
+        await self.enviar_aviso(
+            destinatario, asunto, texto, html=html, imagenes=imagenes
+        )
+
+    def _enviar_aviso_sync(
         self,
         destinatario: str,
         asunto: str,
@@ -793,6 +813,146 @@ def construir_aviso_paquetes(
     }
 
 
+def _rol_legible_visita(visit: Visit, idioma: str) -> str:
+    rol = (visit.visitor_role or "").strip()
+    if rol == "otro" and visit.visitor_role_otro:
+        return i18n.traducir(
+            idioma, "visitante.rol.otro_detalle", texto=visit.visitor_role_otro
+        )
+    clave = f"visitante.rol.{rol}"
+    if rol and i18n.clave_existe(clave, idioma):
+        return i18n.traducir(idioma, clave)
+    return rol
+
+
+def _fecha_pase_local(visit: Visit, conjunto: Conjunto | None) -> str:
+    valor = visit.expires_at
+    if valor is None:
+        return ""
+    zona = (
+        zona_horaria_efectiva(conjunto)
+        if conjunto is not None
+        else zona_horaria_de(perfil_seguro(None))
+    )
+    momento = valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+    return momento.astimezone(zona).strftime("%d/%m/%Y %H:%M")
+
+
+def construir_aviso_visita(
+    visit: Visit,
+    conjunto: Conjunto | None,
+    *,
+    incluir_imagenes: bool = True,
+    idioma: str | None = None,
+) -> dict:
+    """Aviso de pase de visita en texto, HTML e imagen PNG inline.
+
+    Incluye visitante, conjunto, destino, rol legible, código corto, vigencia
+    en la zona efectiva del conjunto e instrucciones distintas si la visita
+    está pendiente o ya ingresó. No incluye documento, foto ni datos de otros
+    residentes, y no usa recursos remotos.
+    """
+    codigo = _idioma_efectivo(idioma)
+    visitante = " ".join(str(visit.visitor_name or "").split())
+    rol = _rol_legible_visita(visit, codigo)
+    conjunto_nombre = (
+        " ".join(str(conjunto.name or "").split()) if conjunto is not None else ""
+    )
+    destino = (
+        texto_destino(conjunto, visit.tower, visit.apartment, mostrar_torre=True)
+        if conjunto is not None
+        else ""
+    )
+    vigencia = _fecha_pase_local(visit, conjunto)
+    asunto = i18n.traducir(codigo, "guarda.pase_ingreso_titulo")
+    if conjunto_nombre:
+        asunto = f"{asunto} — {conjunto_nombre}"
+    etiquetas = [
+        (i18n.traducir(codigo, "guarda.pase_visitante"), visitante),
+        (i18n.traducir(codigo, "base.conjunto"), conjunto_nombre),
+        (i18n.traducir(codigo, "guarda.destino"), destino),
+        (i18n.traducir(codigo, "comun.rol"), rol),
+        (i18n.traducir(codigo, "guarda.pase_codigo"), visit.short_code or ""),
+        (i18n.traducir(codigo, "residente.vigencia"), vigencia),
+    ]
+    if visit.status == "dentro":
+        instruccion = i18n.traducir(codigo, "guarda.visita_ya_ingreso")
+    else:
+        instruccion = " ".join(
+            (
+                i18n.traducir(codigo, "guarda.pase_instruccion_visitante"),
+                i18n.traducir(codigo, "guarda.pase_un_solo_uso"),
+            )
+        )
+    pie = i18n.traducir(codigo, "paquetes.aviso_pie")
+    seguridad = i18n.traducir(codigo, "guarda.pase_no_reenviar")
+    lineas = [f"{etiqueta}: {valor}" for etiqueta, valor in etiquetas]
+    lineas += ["", instruccion, seguridad, pie]
+    texto = "\n".join(lineas)
+
+    imagenes: list[dict] = []
+    bloque_imagen = ""
+    if incluir_imagenes:
+        token = sign_visit(visit.uuid)
+        lineas_img = (
+            [f"{i18n.traducir(codigo, 'comun.codigo')}: {visit.short_code}"]
+            if visit.short_code
+            else []
+        )
+        if destino:
+            lineas_img.append(destino)
+        try:
+            data_uri, _formato = codigos.codigo_pase_data_uri(
+                conjunto,
+                token,
+                visit.short_code,
+                lineas_img,
+            )
+        except codigos.CodigoCortoRequerido:
+            data_uri = ""
+        if data_uri and "," in data_uri:
+            try:
+                datos = base64.b64decode(data_uri.split(",", 1)[1])
+            except (ValueError, binascii.Error):
+                datos = b""
+            if datos:
+                alt = i18n.traducir(codigo, "guarda.pase_visita_archivo")
+                imagen = {
+                    "bytes": datos,
+                    "mime": "image/png",
+                    "cid": "pase-visita@vie",
+                    "filename": "pase-visita.png",
+                    "alt": alt,
+                }
+                imagenes.append(imagen)
+                cid = html.escape(imagen["cid"], quote=True)
+                bloque_imagen = (
+                    '<p><img src="cid:' + cid + '" alt="'
+                    + html.escape(alt, quote=True) + '"></p>'
+                )
+
+    def esc(valor) -> str:
+        return html.escape(str(valor if valor is not None else ""), quote=True)
+
+    bloques = ["<ul>"]
+    for etiqueta, valor in etiquetas:
+        bloques.append(
+            f"<li><strong>{esc(etiqueta)}:</strong> {esc(valor)}</li>"
+        )
+    bloques.append("</ul>")
+    if bloque_imagen:
+        bloques.append(bloque_imagen)
+    bloques.append(f"<p>{esc(instruccion)}</p>")
+    bloques.append(f"<p>{esc(seguridad)}</p>")
+    bloques.append(f"<p>{esc(pie)}</p>")
+    return {
+        "asunto": asunto,
+        "texto": texto,
+        "html": "".join(bloques),
+        "imagenes": imagenes,
+    }
+
+
 def texto_paquetes(
     paquetes: list[Package], idioma: str | None = None
 ) -> tuple[str, str]:
@@ -1092,6 +1252,83 @@ def estado_avisos(
             else AVISO_SIN_CONFIGURAR
         )
     return resultado
+
+
+def estado_correo(
+    conjunto: Conjunto | None,
+    email: str | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+    db: Session | None = None,
+) -> str:
+    """Estado sin red del canal de correo para un destinatario.
+
+    Orden: sin correo válido → `sin_contacto`; interruptor del conjunto o
+    maestro global apagado → `desactivado`; encendido sin credenciales →
+    `sin_configurar`; resto → `programado` (encolado, nunca entregado). No
+    devuelve estado de WhatsApp: las visitas no envían WhatsApp automático.
+    """
+    try:
+        correo = normalizar_email(email)
+    except ContactoInvalido:
+        correo = None
+    if not correo:
+        return AVISO_SIN_CONTACTO
+    canales = (
+        adaptadores
+        if adaptadores is not None
+        else adaptadores_actuales(db, crear=False)
+    )
+    adaptador = canales.get(CANAL_EMAIL)
+    if not _canal_habilitado(conjunto, CANAL_EMAIL, adaptador):
+        return AVISO_DESACTIVADO
+    return (
+        AVISO_PROGRAMADO
+        if _configurado_canal(adaptador, CANAL_EMAIL)
+        else AVISO_SIN_CONFIGURAR
+    )
+
+
+def estado_aviso_visita(
+    visit: Visit,
+    conjunto: Conjunto | None,
+    *,
+    adaptadores: dict[str, Adaptador] | None = None,
+    db: Session | None = None,
+) -> dict[str, str]:
+    """Estado del correo del pase de visita (solo clave `email`)."""
+    return {
+        "email": estado_correo(
+            conjunto,
+            email=visit.visitor_email,
+            adaptadores=adaptadores,
+            db=db,
+        )
+    }
+
+
+def estado_aviso_paquete(
+    pkg: Package,
+    conjunto: Conjunto | None,
+    residente: User | None = None,
+    *,
+    adaptadores: dict[str, Adaptador] | None = None,
+    db: Session | None = None,
+) -> dict[str, str]:
+    """Estado del correo del pase de paquete (tercero o cuenta del residente)."""
+    if pkg.tercero:
+        email = pkg.tercero_email
+    else:
+        if residente is None and db is not None:
+            residente = db.get(User, pkg.resident_id)
+        email = residente.email if residente is not None else None
+    return {
+        "email": estado_correo(
+            conjunto,
+            email=email,
+            adaptadores=adaptadores,
+            db=db,
+        )
+    }
 
 
 def _aviso_para_canal(
@@ -1448,6 +1685,250 @@ async def notificar_paquete_tercero(
                     )
     except Exception:
         log.exception("recordatorio_tercero_falló paquete=%s", package_id)
+
+
+async def _enviar_correo_aviso(
+    adaptador: Adaptador | None,
+    destinatario: str,
+    aviso: dict,
+    paquetes: list[Package] | None = None,
+) -> None:
+    """Envía un aviso por correo con `enviar_aviso` o los dobles heredados."""
+    if adaptador is None:
+        return
+    enviar_aviso = getattr(adaptador, "enviar_aviso", None)
+    if callable(enviar_aviso):
+        await enviar_aviso(
+            destinatario,
+            aviso["asunto"],
+            aviso["texto"],
+            html=aviso.get("html"),
+            imagenes=aviso.get("imagenes"),
+        )
+        return
+    if paquetes is not None:
+        await _enviar_aviso(adaptador, CANAL_EMAIL, destinatario, aviso, paquetes)
+        return
+    # Fallback para dobles heredados sin `enviar_aviso`: se prefiere
+    # `enviar_paquete` cuando acepta HTML/imágenes; si no, `enviar` de texto.
+    enviar_paquete = getattr(adaptador, "enviar_paquete", None)
+    enviar_simple = getattr(adaptador, "enviar", None)
+    if callable(enviar_paquete):
+        try:
+            parametros = inspect.signature(enviar_paquete).parameters
+        except (TypeError, ValueError):
+            parametros = {}
+        opciones = {}
+        if "html" in parametros:
+            opciones["html"] = aviso.get("html")
+        if "imagenes" in parametros:
+            opciones["imagenes"] = aviso.get("imagenes")
+        admite_paquetes = "paquetes" in parametros or any(
+            p.kind == inspect.Parameter.VAR_POSITIONAL
+            for p in parametros.values()
+        )
+        if opciones or not callable(enviar_simple):
+            argumentos = [destinatario, aviso["asunto"], aviso["texto"]]
+            if admite_paquetes:
+                argumentos.append(list(paquetes or []))
+            await enviar_paquete(*argumentos, **opciones)
+            return
+    if callable(enviar_simple):
+        await enviar_simple(destinatario, aviso["asunto"], aviso["texto"])
+        return
+    await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
+
+
+async def notificar_pase_visita(
+    visit_id: int,
+    *,
+    idioma: str | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+) -> None:
+    """Envía el pase de visita por correo, best effort y sin bloquear nada."""
+    visit_uuid = ""
+    adaptador_envio: Adaptador | None = None
+    correo_envio: str | None = None
+    aviso_envio: dict | None = None
+    try:
+        with SessionLocal() as db:
+            visit = db.get(Visit, visit_id)
+            if visit is None:
+                log.info(
+                    "pase_visita_correo_omitido visita_id=%s motivo=no_existe",
+                    visit_id,
+                )
+                return
+            visit_uuid = visit.uuid
+            if visit.status not in ("pendiente", "dentro") or (
+                visit.status == "pendiente" and visit.expires_at <= utcnow()
+            ):
+                log.info(
+                    "pase_visita_correo_omitido uuid=%s motivo=inactiva",
+                    visit_uuid,
+                )
+                return
+            try:
+                correo = normalizar_email(visit.visitor_email)
+            except ContactoInvalido:
+                correo = None
+            if not correo:
+                log.info(
+                    "pase_visita_correo_omitido uuid=%s motivo=sin_contacto",
+                    visit_uuid,
+                )
+                return
+            conjunto = db.get(Conjunto, visit.conjunto_id)
+            canales = (
+                adaptadores
+                if adaptadores is not None
+                else adaptadores_actuales(db)
+            )
+            adaptador = canales.get(CANAL_EMAIL)
+            estado = estado_correo(
+                conjunto, email=correo, adaptadores=canales
+            )
+            if estado == AVISO_SIN_CONFIGURAR:
+                log.info(
+                    "pase_visita_correo_seco uuid=%s modo=%s",
+                    visit_uuid,
+                    getattr(adaptador, "modo", ""),
+                )
+                return
+            if estado != AVISO_PROGRAMADO:
+                log.info(
+                    "pase_visita_correo_omitido uuid=%s estado=%s",
+                    visit_uuid,
+                    estado,
+                )
+                return
+            idioma_efectivo = i18n.idioma_de_destinatario(
+                None,
+                idioma if idioma is not None else i18n.idioma_contexto_bruto(),
+            )
+            aviso_envio = construir_aviso_visita(
+                visit,
+                conjunto,
+                incluir_imagenes=True,
+                idioma=idioma_efectivo,
+            )
+            adaptador_envio = adaptador
+            correo_envio = correo
+        if (
+            adaptador_envio is None
+            or not correo_envio
+            or aviso_envio is None
+        ):
+            return
+        await _enviar_correo_aviso(adaptador_envio, correo_envio, aviso_envio)
+        log.info("pase_visita_correo_enviado uuid=%s", visit_uuid)
+    except Exception as exc:
+        log.warning(
+            "pase_visita_correo_error uuid=%s tipo=%s detalle=%s",
+            visit_uuid,
+            type(exc).__name__,
+            detalle_error(exc),
+        )
+
+
+async def notificar_paquete_correo_manual(
+    package_id: int,
+    *,
+    idioma: str | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+) -> None:
+    """Reenvío manual del pase de paquete por correo, sin NotificationLog."""
+    adaptador_envio: Adaptador | None = None
+    correo_envio: str | None = None
+    aviso_envio: dict | None = None
+    paquete_envio: Package | None = None
+    try:
+        with SessionLocal() as db:
+            paquete = db.get(Package, package_id)
+            if paquete is None or paquete.status != "en_porteria":
+                log.info(
+                    "paquete_correo_manual_omitido paquete=%s motivo=inactivo",
+                    package_id,
+                )
+                return
+            conjunto = db.get(Conjunto, paquete.conjunto_id)
+            residente = None
+            if paquete.tercero:
+                email_bruto = paquete.tercero_email
+            else:
+                residente = db.get(User, paquete.resident_id)
+                if residente is None:
+                    log.info(
+                        "paquete_correo_manual_omitido paquete=%s motivo=sin_residente",
+                        package_id,
+                    )
+                    return
+                email_bruto = residente.email
+            try:
+                correo = normalizar_email(email_bruto)
+            except ContactoInvalido:
+                correo = None
+            if not correo:
+                log.info(
+                    "paquete_correo_manual_omitido paquete=%s motivo=sin_contacto",
+                    package_id,
+                )
+                return
+            canales = (
+                adaptadores
+                if adaptadores is not None
+                else adaptadores_actuales(db)
+            )
+            adaptador = canales.get(CANAL_EMAIL)
+            estado = estado_correo(
+                conjunto, email=correo, adaptadores=canales
+            )
+            if estado == AVISO_SIN_CONFIGURAR:
+                log.info(
+                    "paquete_correo_manual_seco paquete=%s modo=%s",
+                    package_id,
+                    getattr(adaptador, "modo", ""),
+                )
+                return
+            if estado != AVISO_PROGRAMADO:
+                log.info(
+                    "paquete_correo_manual_omitido paquete=%s estado=%s",
+                    package_id,
+                    estado,
+                )
+                return
+            idioma_efectivo = _idioma_efectivo(idioma)
+            aviso_envio = construir_aviso_paquetes(
+                [paquete],
+                conjunto=conjunto,
+                base_publica=_base_publica(db),
+                para_tercero=bool(paquete.tercero),
+                incluir_imagenes=True,
+                idioma=idioma_efectivo,
+            )
+            adaptador_envio = adaptador
+            correo_envio = correo
+            paquete_envio = paquete
+        if (
+            adaptador_envio is None
+            or not correo_envio
+            or aviso_envio is None
+        ):
+            return
+        await _enviar_correo_aviso(
+            adaptador_envio,
+            correo_envio,
+            aviso_envio,
+            [paquete_envio] if paquete_envio is not None else None,
+        )
+        log.info("paquete_correo_manual_enviado paquete=%s", package_id)
+    except Exception as exc:
+        log.warning(
+            "paquete_correo_manual_error paquete=%s tipo=%s detalle=%s",
+            package_id,
+            type(exc).__name__,
+            detalle_error(exc),
+        )
 
 
 async def enviar_recordatorios(

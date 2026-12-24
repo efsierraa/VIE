@@ -74,6 +74,8 @@ _VENTANA_MAX_INTENTOS = 3600
 
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
+_cupos_correo: OrderedDict[str, deque[float]] = OrderedDict()
+_ultimo_correo: OrderedDict[str, float] = OrderedDict()
 _lock = threading.Lock()
 _aviso_lock = threading.Lock()
 _operaciones = 0
@@ -122,6 +124,8 @@ def reiniciar() -> None:
     with _lock:
         _intentos.clear()
         _cubos.clear()
+        _cupos_correo.clear()
+        _ultimo_correo.clear()
         _operaciones = 0
     with _aviso_lock:
         _aviso_sin_redes_emitido = False
@@ -303,15 +307,36 @@ def _limpiar_cubos(ahora: float) -> None:
             del _cubos[ip]
 
 
+def _limpiar_cupos_correo(ahora: float) -> None:
+    """Poda acotada de cupos de correo y cooldowns vencidos (cola LRU)."""
+    limite = ahora - _VENTANA_MAX_INTENTOS
+    for clave, dq in list(islice(_cupos_correo.items(), _MAX_LIMPIEZA_POR_PASO)):
+        while dq and dq[0] < limite:
+            dq.popleft()
+        if not dq:
+            del _cupos_correo[clave]
+    for clave, inicio in list(
+        islice(_ultimo_correo.items(), _MAX_LIMPIEZA_POR_PASO)
+    ):
+        if ahora - inicio >= _VENTANA_MAX_INTENTOS:
+            del _ultimo_correo[clave]
+
+
 def _podar_si_toca(ahora: float) -> None:
     global _operaciones
     _operaciones += 1
     umbral = int(MAX_CLAVES * _UMBRAL_PRESION)
-    presion = len(_intentos) >= umbral or len(_cubos) >= umbral
+    presion = (
+        len(_intentos) >= umbral
+        or len(_cubos) >= umbral
+        or len(_cupos_correo) >= umbral
+        or len(_ultimo_correo) >= umbral
+    )
     intervalo = _INTERVALO_PODA_PRESION if presion else _INTERVALO_PODA
     if _operaciones % intervalo == 0:
         _limpiar_intentos(ahora)
         _limpiar_cubos(ahora)
+        _limpiar_cupos_correo(ahora)
 
 
 def limpiar_expirados(ahora: float | None = None) -> None:
@@ -320,6 +345,7 @@ def limpiar_expirados(ahora: float | None = None) -> None:
     with _lock:
         _limpiar_intentos(momento)
         _limpiar_cubos(momento)
+        _limpiar_cupos_correo(momento)
 
 
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
@@ -383,6 +409,138 @@ def registrar_intento(request: Request, nombre: str) -> None:
             dq.popleft()
         while len(_intentos) > MAX_CLAVES:
             _intentos.popitem(last=False)
+
+
+def reservar_envio_correo(
+    claves: list[tuple[str, int, int]],
+    *,
+    cooldown_clave: str | None = None,
+    cooldown_seg: int = 0,
+    ahora: float | None = None,
+) -> int | None:
+    """Reserva cupos de envío de correo o devuelve los segundos de espera.
+
+    `claves` contiene `(clave, máximo, ventana_seg)` y se evalúan todas antes
+    de registrar el envío: si una está llena no se consume ninguna. Con
+    `cooldown_clave` y `cooldown_seg`, exige además que haya pasado ese tiempo
+    desde el envío reservado anteriormente para esa clave. Devuelve `None` si
+    reservó o un entero >= 1 con el `Retry-After` sugerido si debe esperar.
+    Respeta `VIE_RATE_LIMIT=0` (`HABILITADO=False`): no limita ni guarda estado.
+    """
+    if not HABILITADO:
+        return None
+    if not claves and not (cooldown_clave and cooldown_seg > 0):
+        return None
+    # Deduplica por clave y acota ventanas al máximo que poda el limpiador.
+    acotadas: dict[str, tuple[int, int]] = {}
+    for clave, maximo, ventana_seg in claves:
+        if maximo <= 0:
+            continue
+        ventana = min(max(1, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
+        actual = acotadas.get(clave)
+        if (
+            actual is None
+            or maximo < actual[0]
+            or (maximo == actual[0] and ventana > actual[1])
+        ):
+            acotadas[clave] = (maximo, ventana)
+    claves = [
+        (clave, maximo, ventana)
+        for clave, (maximo, ventana) in acotadas.items()
+    ]
+    if cooldown_seg > 0:
+        cooldown_seg = min(cooldown_seg, _VENTANA_MAX_INTENTOS)
+    momento = _ahora() if ahora is None else float(ahora)
+    with _lock:
+        espera = 0.0
+        if cooldown_clave and cooldown_seg > 0:
+            inicio = _ultimo_correo.get(cooldown_clave)
+            if inicio is not None:
+                _ultimo_correo.move_to_end(cooldown_clave)
+                transcurrido = momento - inicio
+                if transcurrido < cooldown_seg:
+                    espera = max(espera, cooldown_seg - transcurrido)
+        for clave, maximo, ventana_seg in claves:
+            if maximo <= 0:
+                continue
+            dq = _cupos_correo.get(clave)
+            if dq is None:
+                continue
+            _cupos_correo.move_to_end(clave)
+            limite = momento - ventana_seg
+            while dq and dq[0] < limite:
+                dq.popleft()
+            if not dq:
+                _cupos_correo.pop(clave, None)
+                continue
+            if len(dq) >= maximo:
+                espera = max(espera, dq[0] + ventana_seg - momento)
+        if espera > 0:
+            return max(1, int(ceil(espera)))
+        necesita_cupo = len(_cupos_correo) >= MAX_CLAVES and any(
+            maximo > 0 and clave not in _cupos_correo
+            for clave, maximo, _ in claves
+        )
+        necesita_cooldown = (
+            bool(cooldown_clave and cooldown_seg > 0)
+            and cooldown_clave not in _ultimo_correo
+            and len(_ultimo_correo) >= MAX_CLAVES
+        )
+        if necesita_cupo or necesita_cooldown:
+            # Una sola poda acotada por reserva cuando algún mapa está lleno.
+            _limpiar_cupos_correo(momento)
+        for clave, maximo, ventana_seg in claves:
+            if maximo <= 0:
+                continue
+            dq = _cupos_correo.get(clave)
+            if dq is None:
+                while len(_cupos_correo) >= MAX_CLAVES:
+                    _cupos_correo.popitem(last=False)
+                dq = deque()
+                _cupos_correo[clave] = dq
+            else:
+                _cupos_correo.move_to_end(clave)
+            dq.append(momento)
+            while len(dq) > MAX_EVENTOS_POR_CLAVE:
+                dq.popleft()
+        if cooldown_clave and cooldown_seg > 0:
+            if cooldown_clave not in _ultimo_correo:
+                while len(_ultimo_correo) >= MAX_CLAVES:
+                    _ultimo_correo.popitem(last=False)
+            _ultimo_correo[cooldown_clave] = momento
+            _ultimo_correo.move_to_end(cooldown_clave)
+        return None
+
+
+def reservar_cupo(
+    clave: str,
+    maximo: int,
+    ventana_seg: int,
+    *,
+    ahora: float | None = None,
+) -> int | None:
+    """Reserva un evento en una sola clave; ver `reservar_envio_correo`."""
+    return reservar_envio_correo(
+        [(clave, maximo, ventana_seg)], ahora=ahora
+    )
+
+
+def limpiar_cupos_correo(
+    ahora: float | None = None, *, max_ventana: int = _VENTANA_MAX_INTENTOS
+) -> None:
+    """Poda cupos de correo vencidos; útil para pruebas y mantenimiento."""
+    momento = _ahora() if ahora is None else float(ahora)
+    with _lock:
+        for clave in list(_cupos_correo):
+            dq = _cupos_correo[clave]
+            limite = momento - max_ventana
+            while dq and dq[0] < limite:
+                dq.popleft()
+            if not dq:
+                del _cupos_correo[clave]
+        for clave, inicio in list(_ultimo_correo.items()):
+            if momento - inicio >= max_ventana:
+                del _ultimo_correo[clave]
 
 
 def consumir_global(request: Request) -> int | None:

@@ -70,6 +70,11 @@ enregistré est scannée.
   toujours le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court ;
   la réclamation exige une pièce d’identité : ce QR est une solution de rechange et ne
   dégage pas.
+- **Renvoi manuel.** La carte du laissez-passer du colis permet de renvoyer par courriel
+  uniquement au contact enregistré (le courriel du non-enregistré ou celui du compte du
+  résident) ; elle n’accepte pas une adresse libre dans la requête. Le renvoi ne change pas
+  la preuve : la livraison reste enregistrée seulement au scan à la guérite et ne
+  transforme pas une livraison alternative en `qr`.
 
 ## Où la méthode est affichée
 

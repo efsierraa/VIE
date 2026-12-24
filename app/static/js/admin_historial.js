@@ -68,7 +68,9 @@ function llenarVisita(btn) {
   }
   const editCel = document.getElementById("edit-v-cel");
   editCel.value = btn.dataset.cel || "";
-  editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
+  const editEmail = document.getElementById("edit-v-email");
+  if (editEmail) editEmail.value = btn.dataset.email || "";
+  form.dataset.emailOriginal = btn.dataset.email || "";
   const rol = document.getElementById("edit-v-rol");
   const rolOtro = document.getElementById("edit-v-rol-otro");
   rol.value = btn.dataset.rol || "visitante";
@@ -125,6 +127,12 @@ if (editVForm) {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
+    const celularEdit = document.getElementById("edit-v-cel").value.trim();
+    const emailInputEdit = document.getElementById("edit-v-email");
+    const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
+    if (emailEdit === null) return;
+    if (!exigirContactoVisita(celularEdit, emailEdit)) return;
+    const emailOriginal = (editVForm.dataset.emailOriginal || "").toLowerCase();
     const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
@@ -132,14 +140,15 @@ if (editVForm) {
       ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
         ? datosDocumentoVisita(docEdit)
         : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
-      visitor_celular: document.getElementById("edit-v-cel").value,
+      visitor_celular: celularEdit,
+      ...(emailEdit.toLowerCase() !== emailOriginal ? {visitor_email: emailEdit} : {}),
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
       apartment: document.getElementById("edit-v-apto").value,
     }, "edit-v-torre");
     let r;
     try {
-      r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+      r = await fetch("/api/visits/" + encodeURIComponent(editVForm.dataset.uuid) + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
     } catch (error) {
       console.error("editar visita:", error);
       alert(window.t("js.historial.error_editar_visita") + " " + AVISO_SIN_CONEXION);
@@ -206,6 +215,8 @@ if (paseHistorialCard) {
   const paseHistorialTercero = document.getElementById("pase-historial-tercero");
   const paseHistorialWa = document.getElementById("pase-historial-wa");
   const paseHistorialDescargar = document.getElementById("pase-historial-descargar");
+  const paseHistorialCorreoEstado = document.getElementById("pase-historial-correo-estado");
+  const paseHistorialCorreo = document.getElementById("pase-historial-correo");
   let paseHistorialPedido = 0;
 
   // La tarjeta nunca comparte un pase viejo: se oculta y se limpia antes de pedir otro.
@@ -220,6 +231,7 @@ if (paseHistorialCard) {
     paseHistorialCodigo.textContent = "";
     paseHistorialNota.textContent = "";
     paseHistorialTercero.classList.add("hidden");
+    limpiarReenvioPaseCorreo(paseHistorialCorreoEstado, paseHistorialCorreo);
   }
 
   async function pedirPaseHistorial(url) {
@@ -237,6 +249,14 @@ if (paseHistorialCard) {
   function mostrarPaseHistorial(pase, pedido) {
     // El contenido va primero y la tarjeta se muestra al final, para que aria-live
     // anuncie el pase completo.
+    configurarReenvioPaseCorreo({
+      aviso: pase.aviso,
+      tieneEmail: pase.tieneEmail === true,
+      estadoEl: paseHistorialCorreoEstado,
+      boton: paseHistorialCorreo,
+      tipo: pase.tipo,
+      uuid: pase.uuid,
+    });
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
@@ -274,7 +294,7 @@ if (paseHistorialCard) {
   }
 
   document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", () => {
-    abrirPaseHistorial("/api/visits/" + btn.dataset.verqrHistVisita + "/pass", j => {
+    abrirPaseHistorial("/api/visits/" + encodeURIComponent(btn.dataset.verqrHistVisita) + "/pass", j => {
       const v = j.visit;
       if (!v) throw new Error(window.t("js.historial.sin_visita_servidor"));
       const codigo = v.short_code || "";
@@ -294,12 +314,16 @@ if (paseHistorialCard) {
           : window.t("guarda.muestra_reenvia"),
         nombreArchivo: "pase-vie-" + (codigo || window.t("js.historial.archivo_pase")) + ".png",
         texto: texto,
+        aviso: j.aviso,
+        tieneEmail: j.tiene_email,
+        tipo: "visita",
+        uuid: v.uuid || btn.dataset.verqrHistVisita || "",
       };
     });
   }));
 
   document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", () => {
-    abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
+    abrirPaseHistorial("/api/packages/" + encodeURIComponent(btn.dataset.verqrHistPaquete) + "/pass", j => {
       const p = j.package;
       if (!p) throw new Error(window.t("js.historial.sin_paquete_servidor"));
       const codigo = p.short_code || "";
@@ -333,6 +357,10 @@ if (paseHistorialCard) {
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || window.t("js.historial.archivo_paquete")) + ".png",
         texto: texto,
+        aviso: j.aviso,
+        tieneEmail: j.tiene_email,
+        tipo: "paquete",
+        uuid: p.uuid || btn.dataset.verqrHistPaquete || "",
       };
     });
   }));

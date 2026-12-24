@@ -13,7 +13,7 @@ sequenceDiagram
   participant G as Garde
   participant A as Administration
   R->>R: Crée la visite et choisit la validité
-  R-->>V: Partage le laissez-passer par WhatsApp (QR ou code à barres et code court)
+  R-->>V: Partage le laissez-passer par WhatsApp (navigateur) ou le reçoit par courriel SMTP
   V->>G: Arrive à la guérite
   G->>G: Scanne avec le lecteur USB ou la caméra, ou saisit le code court (Entrée)
   G->>G: Deuxième scan en mode Sortie (facultatif)
@@ -35,12 +35,35 @@ Une visite qui est `dentro` quand son laissez-passer expire passe automatiquemen
 
 Le résident crée la visite dans `/residente` avec ces exigences :
 
-- Prénoms et nom de famille du visiteur séparément, objet et **cellulaire du visiteur obligatoire** : il doit être un cellulaire compatible WhatsApp, car c’est le canal du laissez-passer.
+- Prénoms et nom de famille du visiteur séparément, objet et **au moins un contact valide** : un cellulaire mobile compatible WhatsApp ou un **courriel valide**. Les visites actives exigent l’un des deux; le cellulaire est facultatif s’il y a un courriel et le courriel est facultatif s’il y a un cellulaire compatible WhatsApp.
 - Rôle du visiteur : Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux ou **Autre**. Avec « Autre », le champ **Précisez le rôle** est obligatoire, accepte jusqu’à 60 caractères et est enregistré comme détail.
 - Pièce d’identité facultative : type et numéro. Dans une nouvelle visite d’un résident, le numéro peut rester comme référence manuelle (`manual`) sans demander de code ni de photo. Voir [Pièces d’identité](documentos-de-identidad-fr).
 - Validité : 1, 2, 4, 8, 12 ou 24 heures; visites prolongées de 2, 7, 15 ou 30 jours pour de la famille en visite ou des rénovations.
+- Courriel du visiteur : facultatif, enregistré **chiffré comme PII** avec son hachage. Le résident propriétaire le voit et le corrige sur ses visites actives; le garde ou l’administration selon les règles de modification des entrées manuelles.
 
-Le laissez-passer est partagé par WhatsApp avec une image et du texte, et inclut un **code court de 6 caractères** et un code QR ou un code à barres selon le format de l’immeuble. Il peut être montré de nouveau tant que la visite est `pendiente` (valide) ou `dentro`; une visite `pendiente` expirée répond « Laissez-passer expiré ».
+Le laissez-passer inclut un **code court de 6 caractères**, le rôle du visiteur, sa validité et un code QR ou un code à barres selon le format de l’immeuble. Il peut être montré de nouveau tant que la visite est `pendiente` (valide) ou `dentro`; une visite `pendiente` expirée répond « Laissez-passer expiré ».
+
+**WhatsApp et courriel sont des canaux distincts.** Le bouton **Partager par WhatsApp** ouvre la feuille de partage du navigateur (image et texte) ; le serveur n’envoie pas de WhatsApp pour les visites et il n’y a pas de modèle Twilio de laissez-passer de visite. Le courriel est envoyé par le serveur via SMTP : à la création de la visite ou de l’entrée manuelle, s’il y a un courriel enregistré et que le canal courriel est actif, le laissez-passer est mis en file en arrière-plan après l’enregistrement de la visite ; un échec SMTP ni ne bloque ni n’annule l’enregistrement. **Renvoyer par courriel** sur la carte répète l’envoi uniquement au courriel enregistré.
+
+Le courriel du laissez-passer porte du texte brut et du HTML avec l’image PNG inline du QR ou du code à barres, le nom du visiteur, l’immeuble, la destination, le rôle, le code court, la validité dans le fuseau horaire effectif de l’immeuble et les instructions selon que la visite est en attente ou déjà entrée. Il n’inclut ni la pièce d’identité ni la photo.
+
+### État du courriel
+
+| État | Signification |
+|---|---|
+| `programado` | Mis en file pour un envoi en arrière-plan ; ne confirme pas la livraison. |
+| `desactivado` | L’interrupteur courriel de l’immeuble ou le maître de la plateforme est éteint. |
+| `sin_configurar` | Le canal est allumé mais les identifiants SMTP manquent. |
+| `sin_contacto` | La visite n’a pas de courriel enregistré. |
+| `limitado` | La limite d’envoi a été atteinte à la création de la visite ; le courriel n’a pas été mis en file. |
+
+### Renvoi par courriel et limites
+
+- Le résident propriétaire, le garde et l’administration de l’immeuble peuvent renvoyer le laissez-passer d’une visite `pendiente` (valide) ou `dentro` depuis la carte du laissez-passer. Le serveur envoie **uniquement au courriel enregistré** ; il n’accepte pas une autre adresse dans la requête.
+- Le garde ne voit pas l’adresse d’une visite créée par un résident : il voit s’il y a un courriel et l’état de l’avis, et peut renvoyer à la valeur enregistrée. Il la voit dans son entrée manuelle modifiable pendant l’heure de grâce. L’administration voit et renvoie au courriel enregistré, mais ne modifie pas le courriel d’une visite créée par un résident : seul son propriétaire le fait avec **Corriger le contact**. Pour les entrées manuelles, les règles de modification du garde et de l’administration s’appliquent.
+- Une visite annulée, expirée ou déjà terminée n’est pas renvoyée. Si le canal est désactivé ou non configuré, le renvoi répond une erreur claire.
+- Les limites vivent dans la mémoire du processus : 10 envois toutes les 10 minutes par route et IP, 20 toutes les 10 minutes par compte, 120 toutes les 10 minutes par immeuble, au plus 3 envois par heure par visite en comptant l’automatique et une attente de 60 secondes entre les envois de la même visite. Si le quota est atteint à la création, la visite est enregistrée et l’avis devient `limitado` ; un renvoi explicite répond `429` avec `Retry-After`.
+- Il n’y a pas de nouvelle tentative automatique si le processus redémarre, et les quotas se réinitialisent avec lui ; le renvoi manuel reste disponible. Les quotas ne sont pas partagés entre instances : passer à plusieurs instances exige un stockage partagé.
 
 ### Format des codes
 
@@ -64,19 +87,21 @@ Les visites actives (`pendiente` et `dentro`) sont listées dans `/guarda` avec 
 
 Le garde enregistre les entrées manuelles depuis `/guarda` :
 
-- Prénoms et nom de famille, objet, cellulaire du visiteur obligatoire (compatible WhatsApp), rôle du visiteur, et tour et appartement de destination.
-- Pièce d’identité avec son type. Sans code lisible de la pièce, la photo justificative est obligatoire; le numéro saisi seul ne suffit pas. La correspondance de signature s’applique à la preuve capturée à la guérite ou par l’administration.
-- Le garde peut modifier ses propres entrées manuelles tant qu’elles sont `pendiente` ou `dentro` et pendant la première heure. Une visite manuelle avec une sortie enregistrée ou annulée est figée et ne peut pas être modifiée.
-- Dans les visites historiques sans cellulaire, le numéro peut encore être recherché et complété lors de la modification d’une visite active.
+- Prénoms et nom de famille, objet, **au moins un contact valide** (cellulaire mobile compatible WhatsApp ou courriel), rôle du visiteur, et tour et appartement de destination. Le courriel est facultatif s’il y a un cellulaire compatible WhatsApp ; le cellulaire est facultatif s’il y a un courriel.
+- Pièce d’identité avec son type. Sans code lisible de la pièce, la photo justificative est obligatoire; le numéro saisi seul ne suffit pas. La correspondance de signature s’applique à la preuve capturée à la guérite ou par l’administration. La preuve documentaire obligatoire de l’entrée manuelle reste inchangée.
+- S’il y a un courriel et que le canal est actif, l’envoi du laissez-passer par courriel est mis en file en arrière-plan à l’enregistrement de l’entrée ; le garde voit l’état de l’avis.
+- Le garde peut modifier ses propres entrées manuelles tant qu’elles sont `pendiente` ou `dentro` et pendant la première heure, y compris le courriel du visiteur ; il voit l’adresse sur cette carte modifiable. Une visite manuelle avec une sortie enregistrée ou annulée est figée et ne peut pas être modifiée.
+- Dans les visites historiques sans cellulaire, le numéro peut encore être recherché et le contact précédent est conservé ; lors de la modification d’une visite active, un cellulaire hérité qui ne change pas est maintenu et le contact peut être complété.
 
 ## Administration et historique
 
 Dans `/admin/historial` → **Entrées**, l’administration filtre par date, statut, texte ou tour et exporte vers Excel. Elle peut :
 
-- Réémettre le laissez-passer des visites `pendiente` ou `dentro` avec envoi par WhatsApp et téléchargement depuis une seule carte.
-- Modifier les entrées manuelles avec les mêmes règles d’identité; le contrôle des modifications consigne ce qui a changé, qui l’a changé et quand.
+- Réémettre ou montrer le laissez-passer des visites `pendiente` ou `dentro` et le partager par WhatsApp, le télécharger ou le renvoyer par courriel au contact enregistré depuis une seule carte.
+- Modifier les entrées manuelles avec les mêmes règles d’identité; le contrôle des modifications consigne ce qui a changé, qui l’a changé et quand, avec « courriel mis à jour » ou « courriel supprimé » sans enregistrer l’adresse.
+- Voir et renvoyer le courriel des visites actives ; l’administration ne modifie pas le courriel d’une visite créée par un résident, que seul son propriétaire corrige.
 - Voir le rôle lisible du visiteur dans les tableaux et Excel.
 
 Les formulaires de visite, laissez-passer, filtres et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires cachent le champ tour et les nouvelles visites sont enregistrées avec l’appartement seulement; les visites historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Détails techniques pour le développement : [`docs/roles-visitante-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-fr.md), [`docs/codigos-generados-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-fr.md) et [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).
+Détails techniques pour le développement : [`docs/roles-visitante-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-fr.md), [`docs/codigos-generados-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-fr.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) et [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

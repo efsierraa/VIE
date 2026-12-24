@@ -5,7 +5,33 @@ if (typeof esc !== "function" || typeof textoPaseVisita !== "function") {
 const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 
-function mostrarPase(j) {
+function pintarCorreoResidente(aviso, tieneEmail, puedeReenviar) {
+  configurarReenvioPaseCorreo({
+    aviso,
+    tieneEmail: tieneEmail === true,
+    estadoEl: document.getElementById("result-correo-estado"),
+    boton: document.getElementById("btn-correo"),
+    tipo: "visita",
+    uuid: result && result.dataset ? result.dataset.visitUuid : "",
+    permitirReenvio: Boolean(puedeReenviar),
+  });
+}
+
+function rellenarContactoResidente(v) {
+  if (!v) return;
+  const email = document.getElementById("visit-contacto-email");
+  const celular = document.getElementById("visit-contacto-celular");
+  if (email && Object.prototype.hasOwnProperty.call(v, "visitor_email")) {
+    email.value = String(v.visitor_email || "").trim();
+    email.dataset.original = email.value.toLowerCase();
+  }
+  if (celular && Object.prototype.hasOwnProperty.call(v, "visitor_celular")) {
+    celular.value = String(v.visitor_celular || "").trim();
+    celular.dataset.original = celular.value;
+  }
+}
+
+function mostrarPase(j, {puedeReenviar = false} = {}) {
   if (!result) {
     alert(window.tSeguro("js.residente.no_mostrar_pase_actualiza"));
     return;
@@ -15,6 +41,10 @@ function mostrarPase(j) {
     return;
   }
   const v = j.visit;
+  result.dataset.visitUuid = v.uuid || "";
+  result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
+  if (contactoForm) contactoForm.hidden = !v.uuid;
+  if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
   const archivoCodigo = codigoBase || "pase";
@@ -59,12 +89,21 @@ function mostrarPase(j) {
     dl.href = j.qr_data_uri;
     dl.download = "pase-vie-" + archivoCodigo + ".png";
   }
+  pintarCorreoResidente(j.aviso, j.tiene_email, puedeReenviar);
+  rellenarContactoResidente(v);
   irAlResultado(result);
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
+  const emailInputAlta = form.querySelector('[name="visitor_email"]');
+  if (emailInputAlta) {
+    const emailAlta = validarEmailOpcional(emailInputAlta);
+    if (emailAlta === null) return;
+    data.visitor_email = emailAlta;
+  }
+  if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docVisita = null;
   try {
     docVisita = window.Identificacion ? Identificacion.leer(form) : null;
@@ -102,7 +141,7 @@ form.addEventListener("submit", async (e) => {
     return;
   }
   if (!r.ok || !j.ok) { alert(j.detail || window.tSeguro("js.residente.error_crear_visita")); return; }
-  mostrarPase(j);
+  mostrarPase(j, {puedeReenviar: false});
   form.reset();
   if (window.Identificacion) Identificacion.reiniciar(form);
   sincronizarRolVisitante(document.getElementById("rol-visita"), document.getElementById("rol-visita-otro-campo"));
@@ -112,16 +151,78 @@ document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("c
   let r;
   let j;
   try {
-    r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+    r = await fetch("/api/visits/" + encodeURIComponent(btn.dataset.verqr) + "/pass");
     j = await leerJson(r);
   } catch (error) {
     console.error("abrir pase:", error);
     alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
     return;
   }
-  if (r.ok && j.ok) mostrarPase(j);
+  if (r.ok && j.ok) mostrarPase(j, {puedeReenviar: true});
   else alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
 }));
+
+const contactoForm = document.getElementById("visit-contacto-form");
+if (contactoForm) {
+  contactoForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const uuid = result && result.dataset ? result.dataset.visitUuid : "";
+    if (!uuid) {
+      alert(window.tSeguro("js.residente.no_mostrar_pase"));
+      return;
+    }
+    const emailInput = document.getElementById("visit-contacto-email");
+    const celularInput = document.getElementById("visit-contacto-celular");
+    const email = emailInput ? validarEmailOpcional(emailInput) : "";
+    if (email === null) return;
+    const celular = celularInput ? celularInput.value.trim() : "";
+    if (!exigirContactoVisita(celular, email)) return;
+    const datos = {};
+    if (emailInput && email.toLowerCase() !== (emailInput.dataset.original || "")) {
+      datos.visitor_email = email;
+    }
+    if (celularInput && celular !== (celularInput.dataset.original || "")) {
+      datos.visitor_celular = celular;
+    }
+    if (!Object.keys(datos).length) {
+      alert(window.tSeguro("error.api.sin_cambios"));
+      return;
+    }
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/visits/" + encodeURIComponent(uuid) + "/contacto", {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(datos),
+      });
+      j = await leerJson(r);
+    } catch (error) {
+      console.error("guardar contacto:", error);
+      alert(window.tSeguro("js.comun.error_guardar_contacto") + " " + AVISO_SIN_CONEXION);
+      return;
+    }
+    if (!(r.ok && j.ok)) {
+      alert(j.detail || window.tSeguro("js.comun.error_guardar_contacto"));
+      return;
+    }
+    if (j.visit) {
+      if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
+      rellenarContactoResidente(j.visit);
+    }
+    pintarCorreoResidente(
+      j.aviso,
+      j.tiene_email,
+      j.tiene_email === true && result.dataset.puedeReenviar === "1"
+    );
+    const aviso = document.getElementById("result-aviso");
+    if (aviso) {
+      aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");
+      aviso.hidden = false;
+      if (typeof enfocarResultado === "function") enfocarResultado(aviso);
+    }
+  });
+}
 
 document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("click", () => {
   const img = document.getElementById("pkgqr-" + btn.dataset.pkgqr);

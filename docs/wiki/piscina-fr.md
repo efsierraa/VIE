@@ -4,6 +4,8 @@
 
 Le compte avec le rôle `piscina` (ou l’administration) enregistre qui se trouve dans l’aire de la piscine. La règle centrale : **un adulte résident entre seul; les enfants n’entrent ni ne sortent jamais seuls**, toujours liés à leur accompagnateur.
 
+**La piscine n’utilise ni laissez-passer de visite ni avis par canal :** elle ne génère aucun laissez-passer, ne demande ni courriel ni cellulaire au visiteur et n’envoie aucune notification par courriel ou WhatsApp. Les registres se consultent à l’écran et dans l’historique de l’administration, sans carte de laissez-passer ni état d’avis.
+
 ## Flux
 
 ```mermaid

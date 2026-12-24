@@ -13,7 +13,7 @@ sequenceDiagram
   participant G as Guarda
   participant A as Administración
   R->>R: Crea la visita y elige vigencia
-  R-->>V: Comparte pase por WhatsApp (QR o código de barras y código corto)
+  R-->>V: Comparte pase por WhatsApp (navegador) o recibe el pase por correo SMTP
   V->>G: Llega a portería
   G->>G: Escanea con lector USB o cámara, o digita el código corto (Entrada)
   G->>G: Segundo escaneo en modo Salida (opcional)
@@ -35,12 +35,35 @@ Una visita `dentro` cuyo pase vence pasa a `finalizada` automáticamente, con ho
 
 El residente crea la visita en `/residente` con estos requisitos:
 
-- Nombres y apellidos del visitante separados, asunto y **celular del visitante obligatorio**: debe ser un móvil con WhatsApp, porque es el canal del pase.
+- Nombres y apellidos del visitante separados, asunto y **al menos un contacto válido**: un celular móvil con WhatsApp o un **correo electrónico válido**. En visitas activas se exige uno de los dos; el celular es opcional si hay correo y el correo es opcional si hay móvil con WhatsApp.
 - Rol del visitante: Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u **Otro**. Con «Otro» el campo **Especifica el rol** es obligatorio, acepta hasta 60 caracteres y se guarda como detalle.
 - Identificación opcional: tipo de documento y número. En la nueva visita del residente el número puede quedar como referencia manual (`manual`) sin pedir código ni foto. Ver [Documentos de identidad](documentos-de-identidad).
 - Vigencia: 1, 2, 4, 8, 12 o 24 horas; visitas extendidas de 2, 7, 15 o 30 días para familia de visita o remodelaciones.
+- Correo del visitante: opcional, se guarda **cifrado como PII** junto con su hash. Lo ve y lo corrige el residente dueño en sus visitas activas; el guarda o la administración según las reglas de edición de ingresos manuales.
 
-El pase se comparte por WhatsApp con imagen y texto, e incluye un **código corto de 6 caracteres** y un QR o código de barras según el formato del conjunto. El pase se puede re-mostrar mientras la visita esté `pendiente` (vigente) o `dentro`; una visita `pendiente` vencida responde «Pase expirado».
+El pase incluye un **código corto de 6 caracteres**, el rol del visitante, su vigencia y un QR o código de barras según el formato del conjunto. Se puede re-mostrar mientras la visita esté `pendiente` (vigente) o `dentro`; una visita `pendiente` vencida responde «Pase expirado».
+
+**WhatsApp y correo son canales distintos.** El botón **Compartir por WhatsApp** abre la hoja de compartir del navegador (imagen y texto); el servidor no envía WhatsApp para visitas y no hay plantilla Twilio de pase de visita. El correo sí lo envía el servidor por SMTP: al crear la visita o el ingreso manual, si hay correo guardado y el canal de correo está activo, el pase se encola en segundo plano después de guardar la visita; un fallo de SMTP no bloquea ni revierte el registro. **Reenviar por correo** en la tarjeta repite el envío únicamente al correo guardado.
+
+El correo del pase lleva texto plano y HTML con la imagen PNG inline del QR o código de barras, el nombre del visitante, el conjunto, el destino, el rol, el código corto, la vigencia en la zona horaria efectiva del conjunto y las instrucciones según la visita esté pendiente o ya haya ingresado. No incluye el documento ni la foto.
+
+### Estado del correo
+
+| Estado | Significado |
+|---|---|
+| `programado` | Encolado para enviar en segundo plano; no confirma entrega. |
+| `desactivado` | El interruptor de correo del conjunto o el maestro de plataforma está apagado. |
+| `sin_configurar` | El canal está encendido pero faltan credenciales SMTP. |
+| `sin_contacto` | La visita no tiene correo guardado. |
+| `limitado` | Al crear la visita se alcanzó el límite de envíos; no se encoló el correo. |
+
+### Reenvío por correo y límites
+
+- El residente dueño, el guarda y la administración del conjunto pueden reenviar el pase de una visita `pendiente` (vigente) o `dentro` desde la tarjeta del pase. El servidor envía **solo al correo guardado**; no acepta otra dirección en la solicitud.
+- El guarda no ve la dirección de una visita creada por un residente: ve si hay correo y el estado del aviso, y puede reenviar al valor guardado. La ve en su ingreso manual editable dentro de la hora de gracia. Administración ve y reenvía al correo guardado, pero no cambia el correo de una visita creada por un residente: eso lo hace su dueño con **Corregir contacto**. En ingresos manuales rige la edición de guarda y administración.
+- Una visita cancelada, vencida o ya terminada no se reenvía. Si el canal está desactivado o sin configurar, el reenvío responde un error claro.
+- Los límites viven en memoria del proceso: 10 envíos cada 10 minutos por ruta e IP, 20 cada 10 minutos por cuenta, 120 cada 10 minutos por conjunto, máximo 3 envíos por hora por visita contando el automático y espera de 60 segundos entre envíos de la misma visita. Si el cupo se llena al crear, la visita se guarda y el aviso queda `limitado`; en un reenvío explícito responde `429` con `Retry-After`.
+- No hay reintento automático si el proceso se reinicia y los cupos se reinician con él; el reenvío manual sigue disponible. Los cupos no se comparten entre instancias: para escalar a varias instancias hace falta un almacén compartido.
 
 ### Formato del código
 
@@ -64,19 +87,21 @@ Las visitas activas (`pendiente` y `dentro`) se consultan en `/guarda` con busca
 
 El guarda registra ingresos manuales desde `/guarda`:
 
-- Nombres y apellidos, asunto, celular del visitante obligatorio (móvil con WhatsApp), rol del visitante y torre y apartamento de destino.
-- Identificación con tipo de documento. Sin código legible del documento, la foto de soporte es obligatoria; el número digitado solo no basta. El cotejo con firma aplica a evidencias capturadas en portería o administración.
-- El guarda puede editar sus propios ingresos manuales mientras estén `pendiente` o `dentro` y dentro de la primera hora. Una visita manual con salida registrada o cancelada queda congelada y no se puede editar.
-- En visitas históricas sin celular, el número sigue consultable y se puede completar al editar una visita activa.
+- Nombres y apellidos, asunto, **al menos un contacto válido** (celular móvil con WhatsApp o correo electrónico), rol del visitante y torre y apartamento de destino. El correo es opcional si hay móvil con WhatsApp; el móvil es opcional si hay correo.
+- Identificación con tipo de documento. Sin código legible del documento, la foto de soporte es obligatoria; el número digitado solo no basta. El cotejo con firma aplica a evidencias capturadas en portería o administración. La evidencia documental obligatoria del ingreso manual no cambia.
+- Si hay correo y el canal está activo, al registrar la entrada se encola el envío del pase por correo en segundo plano; el guarda ve el estado del aviso.
+- El guarda puede editar sus propios ingresos manuales mientras estén `pendiente` o `dentro` y dentro de la primera hora, incluido el correo del visitante; ve la dirección en esa tarjeta editable. Una visita manual con salida registrada o cancelada queda congelada y no se puede editar.
+- En visitas históricas sin celular, el número sigue consultable y se conserva el contacto previo; al editar una visita activa se mantiene un celular legado que no cambie y se puede completar el contacto.
 
 ## Administración e historial
 
 En `/admin/historial` → **Ingresos**, administración filtra por fecha, estado, texto o torre y exporta a Excel. Puede:
 
-- Reemitir el pase de visitas `pendiente` o `dentro` con envío por WhatsApp y descarga desde una sola tarjeta.
-- Editar ingresos manuales con las mismas reglas de identidad; el control de ediciones registra qué cambió, quién y cuándo.
+- Reemitir o re-mostrar el pase de visitas `pendiente` o `dentro` y compartirlo por WhatsApp, descargarlo o reenviarlo por correo al contacto guardado desde una sola tarjeta.
+- Editar ingresos manuales con las mismas reglas de identidad; el control de ediciones registra qué cambió, quién y cuándo, con «correo actualizado» o «correo eliminado» sin guardar la dirección.
+- Ver y reenviar el correo de visitas activas; no cambiar el correo de una visita creada por un residente, que solo corrige su dueño.
 - Consultar el rol legible del visitante en tablas y Excel.
 
 Los formularios, pases, filtros y exportación de visitas usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios ocultan el campo de torre y las visitas nuevas se registran solo con apartamento; las visitas históricas conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md) y [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).
+Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) y [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

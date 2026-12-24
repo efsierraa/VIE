@@ -168,7 +168,7 @@ def test_tarjeta_de_pase_es_una_sola_y_sin_depender_del_celular(client):
     page = client.get(f"/admin/historial?tipo=ambos&q={MARCA}").text
     assert page.count('id="pase-historial-card"') == 1
     assert page.count('id="pase-historial-wa"') == 1
-    assert '<button id="pase-historial-wa" type="button">Enviar por WhatsApp</button>' in page
+    assert '<button id="pase-historial-wa" type="button">Compartir por WhatsApp</button>' in page
     assert 'id="pase-historial-tercero"' in page
 
     js = open("app/static/js/admin_historial.js", encoding="utf-8").read()

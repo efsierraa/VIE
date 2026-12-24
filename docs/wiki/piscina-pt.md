@@ -4,6 +4,8 @@
 
 A conta com papel `piscina` (ou a administração) registra quem está dentro da área da piscina. A regra central: **um adulto morador entra sozinho; as crianças nunca entram nem saem sozinhas**, sempre vinculadas ao seu acompanhante.
 
+**Piscina não usa passe de visita nem avisos por canal:** não gera passes, não pede e-mail ou celular ao visitante e não envia notificações por e-mail nem por WhatsApp. Os registros são consultados na tela e no histórico da administração, sem ficha de passe nem estado de aviso.
+
 ## Fluxo
 
 ```mermaid

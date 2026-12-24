@@ -234,6 +234,13 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
+  const emailInputManual = e.target.querySelector('[name="visitor_email"]');
+  if (emailInputManual) {
+    const emailManual = validarEmailOpcional(emailInputManual);
+    if (emailManual === null) return;
+    data.visitor_email = emailManual;
+  }
+  if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docManual = null;
   try {
     docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
@@ -284,7 +291,14 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     });
     const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
     const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
+    const avisos = parrafoAvisos(lineasAvisos(j.aviso, {
+      correoIndicado: Boolean(String(data.visitor_email || "").trim()),
+    }));
+    const correoVisitante = j.tiene_email === true && v.visitor_email
+      ? '<p class="hint">' + esc(window.tSeguro("comun.correo_visitante")) + ': ' + esc(v.visitor_email) + '</p>'
+      : "";
     show('<p class="alert ok">' + esc(j.message) + '. ' + esc(window.tSeguro("js.guarda.entrega_el_pase")) + '</p>' +
+      avisos + correoVisitante +
       '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.tSeguro("js.guarda.codigo_pase_alt")) + '"' + claseFormato + '></div>' +
       '<p class="short-code">' + esc(window.tSeguro("comun.codigo_porteria")) + ' <strong>' + esc(v.short_code) + '</strong></p>' +
       '<p class="hint">' + esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) + '</p>' +
@@ -302,6 +316,20 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
 // Ver y reenviar el pase de una visita activa (pendiente o dentro)
 const paseCard = document.getElementById("pase-card");
 if (paseCard) {
+  const paseCorreoEstado = document.getElementById("pase-correo-estado");
+  const paseCorreoBtn = document.getElementById("pase-correo");
+
+  function pintarCorreoPaseVisita(aviso, tieneEmail, uuid) {
+    configurarReenvioPaseCorreo({
+      aviso,
+      tieneEmail: tieneEmail === true,
+      estadoEl: paseCorreoEstado,
+      boton: paseCorreoBtn,
+      tipo: "visita",
+      uuid,
+    });
+  }
+
   document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
     let r;
     let j;
@@ -330,6 +358,7 @@ if (paseCard) {
     });
     const wa = document.getElementById("pase-wa");
     wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
+    pintarCorreoPaseVisita(j.aviso, j.tiene_email, v.uuid || btn.dataset.verqr);
     paseCard.classList.remove("hidden");
     irAlResultado(paseCard);
   }));
@@ -374,7 +403,9 @@ if (editCard && editForm) {
     }
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
-    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
+    const editEmail = document.getElementById("edit-v-email");
+    if (editEmail) editEmail.value = btn.dataset.email || "";
+    editForm.dataset.emailOriginal = btn.dataset.email || "";
     const rol = document.getElementById("edit-v-rol");
     const rolOtro = document.getElementById("edit-v-rol-otro");
     rol.value = btn.dataset.rol || "visitante";
@@ -407,6 +438,12 @@ if (editCard && editForm) {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
+    const celularEdit = document.getElementById("edit-v-cel").value.trim();
+    const emailInputEdit = document.getElementById("edit-v-email");
+    const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
+    if (emailEdit === null) return;
+    if (!exigirContactoVisita(celularEdit, emailEdit)) return;
+    const emailOriginal = (editForm.dataset.emailOriginal || "").toLowerCase();
     let r;
     let j;
     try {
@@ -417,7 +454,8 @@ if (editCard && editForm) {
         ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
           ? datosDocumentoVisita(docEdit)
           : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
-        visitor_celular: document.getElementById("edit-v-cel").value,
+        visitor_celular: celularEdit,
+        ...(emailEdit.toLowerCase() !== emailOriginal ? {visitor_email: emailEdit} : {}),
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
         apartment: document.getElementById("edit-v-apto").value,

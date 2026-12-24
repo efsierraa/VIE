@@ -98,6 +98,7 @@ non-reversible hash, **Exception** documented below.
 | `invitations` | `token_hash` | C | `hmac:v1:` + HMAC or legacy SHA-256 | New HMAC / legacy verified | Lookup by candidates; unique |
 | `visits` | `visitor_name`, `visitor_nombres`, `visitor_apellidos` | P | Encrypted text | Encrypted + HMAC (`visitor_name`) | Partial search in memory |
 | `visits` | `visitor_celular` | P | Encrypted text | Encrypted + HMAC | Equality by hash; partial search in memory |
+| `visits` | `visitor_email` | P | Encrypted text | Encrypted + HMAC (`visitor_email_hash`) | Equality by hash; only owning resident, guard on their editable manual entry, and administration; never in logs or edit control |
 | `visits` | `id_number` | S | Encrypted text | Encrypted + HMAC | Equality by hash; visible only to authorized roles |
 | `visits` | `subject`, `visitor_role_otro` | P | Encrypted text | Encrypted | Partial search in memory (`subject`) |
 | `visits` | `tower`, `apartment` | P | Encrypted text | Encrypted | Filter/order in memory |
@@ -140,7 +141,10 @@ non-reversible hash, **Exception** documented below.
 - **Notifications.** Recipient and error detail are stored encrypted in
   `notification_logs`. The message body is built in memory from the authorized
   resident's or visitor's data and is not written to logs. `detalle_error()` removes
-  the recipient before persisting an error.
+  the recipient before persisting an error. In the visit pass email, the visitor address
+  (`visits.visitor_email`, encrypted with `PiiVisitanteEmail` and its `visitor_email_hash`)
+  is used only to send; it is not included in the subject, body, HTML, logs, SMTP errors,
+  or `edit_logs` (which records only "email updated" or "email removed").
 - **Logs.** The `vie` logger applies `redactar_pii()` before any handler: it masks
   emails, phones/ID numbers, and labelled values (`usuario=`, `residente=`,
   `invitado=`, `nombre=`, `cambios=`, etc.), replacing them with a short HMAC
@@ -200,7 +204,9 @@ community operates. For a community with an expired or canceled subscription, op
 and PII data (including `edit_logs`) is purged automatically 6 calendar months after
 effective access ends; counts and assistant usage/audit are retained. The optional email of an
 unregistered recipient (`packages.tercero_email`) is deleted with the package after 12
-months. Encryption does not change retention or deletion; deleting a row deletes its
+months. The visitor email (`visits.visitor_email`) is deleted with the visit when the
+terminal 12-month purge removes the row; active visits and visit data keep the existing
+retention. Encryption does not change retention or deletion; deleting a row deletes its
 tokens and hashes.
 
 ## SOC 2 and Law 1581 fit

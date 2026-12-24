@@ -100,6 +100,7 @@ reversible existente, **Excepción** documentada abajo.
 | `invitations` | `token_hash` | C | `hmac:v1:` + HMAC o SHA-256 legado | HMAC nuevo / legacy verificado | Búsqueda por candidatos; único |
 | `visits` | `visitor_name`, `visitor_nombres`, `visitor_apellidos` | P | Texto cifrado | Cifrado + HMAC (`visitor_name`) | Búsqueda parcial en memoria |
 | `visits` | `visitor_celular` | P | Texto cifrado | Cifrado + HMAC | Igualdad por hash; búsqueda parcial en memoria |
+| `visits` | `visitor_email` | P | Texto cifrado | Cifrado + HMAC (`visitor_email_hash`) | Igualdad por hash; solo residente dueño, guarda en su ingreso manual editable y administración; nunca en logs ni en el control de ediciones |
 | `visits` | `id_number` | S | Texto cifrado | Cifrado + HMAC | Igualdad por hash; visible solo a roles autorizados |
 | `visits` | `subject`, `visitor_role_otro` | P | Texto cifrado | Cifrado | Búsqueda parcial en memoria (`subject`) |
 | `visits` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/orden en memoria |
@@ -142,7 +143,11 @@ reversible existente, **Excepción** documentada abajo.
 - **Notificaciones.** El destinatario y el detalle de error se guardan cifrados en
   `notification_logs`. El texto del aviso se arma en memoria con los datos del
   residente o visitante autorizado y no se escribe en logs. `detalle_error()` elimina
-  el destinatario antes de persistir el error.
+  el destinatario antes de persistir el error. En el pase de visita por correo, la
+  dirección del visitante (`visits.visitor_email`, cifrada con `PiiVisitanteEmail` y
+  su `visitor_email_hash`) se usa solo para enviar; no se incluye en el asunto, el
+  cuerpo, el HTML, los logs, los errores SMTP ni en `edit_logs` (que registra solo
+  «correo actualizado» o «correo eliminado»).
 - **Logs.** El logger `vie` aplica `redactar_pii()` antes de cualquier handler:
   enmascara correos, teléfonos/documentos y valores etiquetados (`usuario=`,
   `residente=`, `invitado=`, `nombre=`, `cambios=`, etc.), reemplazándolos por un
@@ -206,7 +211,9 @@ cancelada, sus datos operativos y PII (incluidos los `edit_logs`) se purgan
 automáticamente a los 6 meses calendario del fin efectivo del acceso; los conteos y el
 uso/auditoría del asistente se conservan.
 El correo opcional de un no registrado (`packages.tercero_email`) se borra con el paquete a
-los 12 meses.
+los 12 meses. El correo del visitante (`visits.visitor_email`) se borra con la visita
+cuando la purga de terminales a los 12 meses elimina la fila; las visitas activas y los
+datos de la visita conservan la retención existente.
 El cifrado no cambia los plazos ni el borrado; al borrar una fila se borran sus tokens
 y hashes.
 

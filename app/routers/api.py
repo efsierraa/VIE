@@ -76,7 +76,13 @@ from app.github_issues import (
     truncar_error,
 )
 from app.integraciones import IntegracionInvalida
-from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.limitador import (
+    ip_cliente,
+    ip_socket,
+    registrar_intento,
+    reservar_envio_correo,
+    verificar_limite,
+)
 from app.paquetes_csv import (
     CSV_MAX_BYTES as CSV_PAQUETES_MAX_BYTES,
     CSV_MAX_MB as CSV_PAQUETES_MAX_MB,
@@ -466,8 +472,8 @@ def _documento_de_visita(
     return tipo, numero, metodo, firma
 
 
-def visit_dict(v: Visit) -> dict:
-    return {
+def visit_dict(v: Visit, *, incluir_email: bool = False) -> dict:
+    d = {
         "id": v.id,
         "uuid": v.uuid,
         "short_code": v.short_code,
@@ -491,6 +497,9 @@ def visit_dict(v: Visit) -> dict:
         "entry_at": v.entry_at.isoformat() if v.entry_at else None,
         "exit_at": v.exit_at.isoformat() if v.exit_at else None,
     }
+    if incluir_email:
+        d["visitor_email"] = v.visitor_email
+    return d
 
 
 def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | None = None) -> tuple[str, str | None, str | None]:
@@ -531,35 +540,161 @@ def _rol_visitante(rol: str | None, rol_otro: str | None) -> tuple[str, str | No
 def _celular_visitante(
     celular: str | None,
     *,
-    obligatorio: bool,
     pais: str | None = None,
     original: str | None = None,
     es_edicion: bool = False,
 ) -> str | None:
-    """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
+    """Normaliza el celular del visitante conservando el valor histórico igual.
 
-    `normalizar_celular` conserva fijos e indicativos incompletos para no
-    romper registros históricos; aquí solo pasan los números que WhatsApp
-    puede usar. El formato inválido sigue saliendo como `ContactoInvalido`,
-    que el handler global traduce a 400.
+    El formato inválido sigue saliendo como `ContactoInvalido` (400). La
+    exigencia de un contacto válido (móvil con WhatsApp o correo) se aplica
+    aparte con `_exigir_contacto_visita`, para permitir solo correo.
     """
-    # Un registro histórico editado sin tocar el celular conserva su valor
-    # guardado, aunque no sea móvil, para permitir editar otros campos; si se
-    # cambia, se valida con el país actual del conjunto.
     coincide, conservado = _conservar_si_igual(celular, original)
     if coincide and (conservado or (es_edicion and (celular or "") == (original or ""))):
         return conservado
-    normalizado = normalizar_celular(celular, pais)
-    if obligatorio and celular_para_whatsapp(normalizado, pais) is None:
-        raise HTTPException(400, "error.api.celular_visitante_obligatorio")
-    return normalizado
+    return normalizar_celular(celular, pais)
+
+
+def _detalle_contacto_visita_obligatorio() -> str:
+    return "error.api.contacto_visita_obligatorio"
+
+
+def _exigir_contacto_visita(
+    celular: str | None,
+    email: str | None,
+    *,
+    conservar_celular: bool = False,
+    pais: str | None = None,
+) -> None:
+    """Exige al menos un contacto válido: móvil con WhatsApp o correo.
+
+    Un celular histórico que no cambia se conserva aunque no sea móvil
+    (`conservar_celular=True`); en creación o si se modifica, un celular sin
+    WhatsApp solo se acepta si hay un correo válido.
+    """
+    try:
+        movil = celular_para_whatsapp(celular, pais) if celular else None
+    except ContactoInvalido:
+        movil = None
+    if movil or email or (celular and conservar_celular):
+        return
+    raise HTTPException(400, _detalle_contacto_visita_obligatorio())
+
+
+def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
+    """Matriz única de lectura del correo del visitante."""
+    if user.role == "admin":
+        return True
+    if user.role == "residente":
+        return visit.resident_id == user.id
+    if user.role == "guarda":
+        if not visit.manual or visit.entry_guard_id is None:
+            return False
+        if visit.conjunto_id != getattr(user, "conjunto_id", None):
+            return False
+        return _puede_editar(
+            visit.entry_guard_id,
+            visit.entry_at or visit.created_at,
+            user,
+        )
+    return False
+
+
+def _puede_ver_email_paquete(pkg: Package, user: User) -> bool:
+    """Correo del tercero solo para admin o guarda dentro de su gracia de edición.
+
+    Solo aplica a paquetes `tercero` sin asignar: mientras no se asigna un
+    residente, `resident_id` es el guarda que registró el paquete (placeholder
+    del modelo). Si ya hay `delivered_by`, ese guarda es el actor de registro.
+    """
+    if not pkg.tercero:
+        return False
+    if user.role == "admin":
+        return True
+    if user.role != "guarda":
+        return False
+    registrador = (
+        pkg.delivered_by if pkg.delivered_by is not None else pkg.resident_id
+    )
+    return _puede_editar(registrador, pkg.created_at, user)
+
+
+def _idioma_actor(user: User) -> str:
+    return i18n.idioma_de_destinatario(
+        getattr(user, "idioma", None), i18n.idioma_contexto_bruto()
+    )
+
+
+def _reservar_cupo_correo(
+    actor: User, conjunto_id: int, entidad: str
+) -> int | None:
+    """Cupo por cuenta, conjunto y entidad con cooldown de 60 s por pase."""
+    return reservar_envio_correo(
+        [
+            (f"correo:usuario:{actor.id}", 20, 600),
+            (f"correo:conjunto:{conjunto_id}", 120, 600),
+            (f"correo:{entidad}", 3, 3600),
+        ],
+        cooldown_clave=f"correo-cd:{entidad}",
+        cooldown_seg=60,
+    )
+
+
+def _programar_aviso_visita(
+    background: BackgroundTasks,
+    visit: Visit,
+    actor: User,
+    db: Session,
+    *,
+    idioma: str | None = None,
+) -> str:
+    """Calcula el estado y, si procede, reserva cupo y encola el correo."""
+    try:
+        conjunto = db.get(Conjunto, visit.conjunto_id)
+        estado = recordatorios.estado_correo(
+            conjunto, email=visit.visitor_email, db=db
+        )
+    except Exception:
+        log.exception("aviso_pase_visita_estado_falló uuid=%s", visit.uuid)
+        return (
+            recordatorios.AVISO_SIN_CONFIGURAR
+            if visit.visitor_email
+            else recordatorios.AVISO_SIN_CONTACTO
+        )
+    if estado != recordatorios.AVISO_PROGRAMADO:
+        return estado
+    try:
+        espera = _reservar_cupo_correo(actor, visit.conjunto_id, f"visita:{visit.id}")
+    except Exception:
+        log.exception("aviso_pase_visita_limite_falló uuid=%s", visit.uuid)
+        return recordatorios.AVISO_LIMITADO
+    if espera is not None:
+        return recordatorios.AVISO_LIMITADO
+    background.add_task(
+        recordatorios.notificar_pase_visita,
+        visit.id,
+        idioma=idioma if idioma is not None else _idioma_actor(actor),
+    )
+    return recordatorios.AVISO_PROGRAMADO
+
+
+def _error_canal_correo(estado: str) -> HTTPException:
+    if estado == recordatorios.AVISO_DESACTIVADO:
+        detalle = "error.api.correo_desactivado"
+    elif estado == recordatorios.AVISO_SIN_CONFIGURAR:
+        detalle = "error.api.correo_sin_configurar"
+    else:
+        detalle = "error.api.correo_sin_destinatario"
+    return HTTPException(400, detalle)
 
 
 class VisitIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
+    visitor_celular: str | None = None  # opcional si hay correo válido; móvil con WhatsApp
+    visitor_email: str | None = None  # opcional; alternativa al celular con WhatsApp
     subject: str
     id_number: str | None = None
     id_tipo: str | None = None  # CC (por defecto), CE o PAS
@@ -599,7 +734,8 @@ class ManualIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
+    visitor_celular: str | None = None  # opcional si hay correo válido; móvil con WhatsApp
+    visitor_email: str | None = None  # opcional; alternativa al celular con WhatsApp
     subject: str
     id_number: str | None = None
     id_tipo: str | None = None
@@ -766,6 +902,7 @@ def _crear_usuario(
 @router.post("/visits")
 def create_visit(
     data: VisitIn,
+    background: BackgroundTasks,
     user: User = Depends(require_api("residente")),
     db: Session = Depends(get_db),
 ):
@@ -786,7 +923,9 @@ def create_visit(
             mensaje_ubicacion_faltante(user, contexto="cuenta"),
         )
     pais = _pais_de_usuario(user)
-    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True, pais=pais)
+    visitor_celular = _celular_visitante(data.visitor_celular, pais=pais)
+    visitor_email = normalizar_email(data.visitor_email)
+    _exigir_contacto_visita(visitor_celular, visitor_email, pais=pais)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         # El residente normalmente solo conoce el número del visitante, no tiene
@@ -809,6 +948,7 @@ def create_visit(
         visitor_nombres=v_nombres,
         visitor_apellidos=v_apellidos,
         visitor_celular=visitor_celular,
+        visitor_email=visitor_email,
         subject=subject,
         id_number=id_number,
         id_tipo=id_tipo,
@@ -836,6 +976,7 @@ def create_visit(
         )
     db.commit()
     db.refresh(visit)
+    aviso_email = _programar_aviso_visita(background, visit, user, db)
 
     token = sign_visit(visit.uuid)
     lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
@@ -848,7 +989,9 @@ def create_visit(
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": codigo_uri,
-        "visit": visit_dict(visit),
+        "aviso": {"email": aviso_email},
+        "tiene_email": bool(visit.visitor_email),
+        "visit": visit_dict(visit, incluir_email=True),
     }
 
 
@@ -861,7 +1004,10 @@ def my_visits(user: User = Depends(require_api("residente")), db: Session = Depe
         .limit(20)
         .all()
     )
-    return {"ok": True, "visits": [visit_dict(v) for v in visits]}
+    return {
+        "ok": True,
+        "visits": [visit_dict(v, incluir_email=True) for v in visits],
+    }
 
 
 @router.post("/visits/{visit_uuid}/cancel")
@@ -877,7 +1023,7 @@ def cancel_visit(
         raise HTTPException(400, "Solo se puede cancelar una visita pendiente")
     visit.status = "cancelada"
     db.commit()
-    return {"ok": True, "visit": visit_dict(visit)}
+    return {"ok": True, "visit": visit_dict(visit, incluir_email=True)}
 
 
 @router.get("/visits/{visit_uuid}/pass")
@@ -909,13 +1055,129 @@ def visit_pass(
     if destino:
         lineas.append(destino)
     codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
+    conjunto = db.get(Conjunto, visit.conjunto_id)
     return {
         "ok": True,
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": codigo_uri,
-        "visit": visit_dict(visit),
+        "aviso": recordatorios.estado_aviso_visita(visit, conjunto, db=db),
+        "tiene_email": bool(visit.visitor_email),
+        "visit": visit_dict(
+            visit, incluir_email=_puede_ver_email_visita(visit, user)
+        ),
     }
+
+
+class ContactoVisitaIn(BaseModel):
+    visitor_email: str | None = None
+    visitor_celular: str | None = None
+
+
+@router.patch("/visits/{visit_uuid}/contacto")
+def actualizar_contacto_visita(
+    visit_uuid: str,
+    data: ContactoVisitaIn,
+    user: User = Depends(require_api("residente")),
+    db: Session = Depends(get_db),
+):
+    """El residente dueño corrige el correo o celular de una visita activa."""
+    visit = db.query(Visit).filter(Visit.uuid == visit_uuid).first()
+    if (
+        visit is None
+        or visit.conjunto_id != exigir_conjunto(user)
+        or visit.resident_id != user.id
+    ):
+        raise HTTPException(404, "Visita no encontrada")
+    if visit.status not in ("pendiente", "dentro"):
+        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
+    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+        raise HTTPException(400, "error.api.qr_expirado")
+    pais = _pais_de_usuario(user)
+    cambios: list[str] = []
+    celular = visit.visitor_celular
+    celular_conservado = True
+    if "visitor_celular" in data.model_fields_set:
+        celular = _celular_visitante(
+            (data.visitor_celular or "").strip(), pais=pais
+        )
+        celular_conservado = False
+        if (celular or "") != (visit.visitor_celular or ""):
+            cambios.append(
+                "celular actualizado" if celular else "celular eliminado"
+            )
+    email = visit.visitor_email
+    if "visitor_email" in data.model_fields_set:
+        email = normalizar_email(data.visitor_email)
+        if (email or "") != (visit.visitor_email or ""):
+            cambios.append("correo actualizado" if email else "correo eliminado")
+    _exigir_contacto_visita(
+        celular,
+        email,
+        conservar_celular=celular_conservado,
+        pais=pais,
+    )
+    visit.visitor_celular = celular
+    visit.visitor_email = email
+    _registrar_edicion(db, "visita", visit.uuid, user, cambios)
+    db.commit()
+    db.refresh(visit)
+    conjunto = db.get(Conjunto, visit.conjunto_id)
+    return {
+        "ok": True,
+        "message": i18n.t("api.msg.visita_actualizada"),
+        "visit": visit_dict(visit, incluir_email=True),
+        "aviso": recordatorios.estado_aviso_visita(visit, conjunto, db=db),
+        "tiene_email": bool(visit.visitor_email),
+    }
+
+
+@router.post("/visits/{visit_uuid}/enviar-correo")
+def enviar_correo_visita(
+    visit_uuid: str,
+    request: Request,
+    background: BackgroundTasks,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Reenvía el pase al correo guardado de una visita activa."""
+    verificar_limite(request, "pase-visita-correo", 10, 600)
+    registrar_intento(request, "pase-visita-correo")
+    visit = db.query(Visit).filter(Visit.uuid == visit_uuid).first()
+    if visit is None or visit.conjunto_id != exigir_conjunto(user):
+        raise HTTPException(404, "Visita no encontrada")
+    if user.role == "residente" and visit.resident_id != user.id:
+        raise HTTPException(404, "Visita no encontrada")
+    if visit.status not in ("pendiente", "dentro"):
+        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
+    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+        raise HTTPException(400, "error.api.qr_expirado")
+    try:
+        correo = normalizar_email(visit.visitor_email)
+    except ContactoInvalido:
+        correo = None
+    if not correo:
+        raise HTTPException(400, "error.api.correo_sin_destinatario")
+    conjunto = db.get(Conjunto, visit.conjunto_id)
+    estado = recordatorios.estado_correo(conjunto, email=correo, db=db)
+    if estado != recordatorios.AVISO_PROGRAMADO:
+        raise _error_canal_correo(estado)
+    asignado = asegurar_codigo_visita(db, visit)
+    if asignado:
+        db.commit()
+    espera = _reservar_cupo_correo(user, visit.conjunto_id, f"visita:{visit.id}")
+    if espera is not None:
+        raise HTTPException(
+            429,
+            "error.api.demasiados_intentos",
+            headers={"Retry-After": str(max(1, espera))},
+        )
+    background.add_task(
+        recordatorios.notificar_pase_visita,
+        visit.id,
+        idioma=_idioma_actor(user),
+    )
+    return {"ok": True, "aviso": {"email": recordatorios.AVISO_PROGRAMADO}}
 
 
 # --- Guarda ---------------------------------------------------------------
@@ -1291,7 +1553,13 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
         visit.entry_at = now
         visit.entry_guard_id = guard.id
         db.commit()
-        return {"ok": True, "message": i18n.t("api.msg.entrada_registrada"), "visit": visit_dict(visit)}
+        return {
+            "ok": True,
+            "message": i18n.t("api.msg.entrada_registrada"),
+            "visit": visit_dict(
+                visit, incluir_email=_puede_ver_email_visita(visit, guard)
+            ),
+        }
 
     if visit.status == "dentro":
         if action != "salida":
@@ -1301,7 +1569,13 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
         visit.exit_guard_id = guard.id
         db.commit()
         duration = format_duration(visit.exit_at - visit.entry_at) if visit.entry_at else "—"
-        return {"ok": True, "message": i18n.t("api.msg.salida_registrada", duracion=duration), "visit": visit_dict(visit)}
+        return {
+            "ok": True,
+            "message": i18n.t("api.msg.salida_registrada", duracion=duration),
+            "visit": visit_dict(
+                visit, incluir_email=_puede_ver_email_visita(visit, guard)
+            ),
+        }
 
     if visit.status == "finalizada":
         raise HTTPException(400, i18n.t("error.api.visita_finalizada"))
@@ -1347,7 +1621,7 @@ def escanear_qr(
             raise HTTPException(400, "Código de barras inválido o vencido")
         if pkg.status != "en_porteria":
             raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
-        return _respuesta_paquete_escaneo(db, pkg)
+        return _respuesta_paquete_escaneo(db, pkg, guard)
     if not data.token:
         raise HTTPException(400, "Falta el QR")
     visit_token = decode_visit_token(data.token)
@@ -1377,15 +1651,29 @@ def escanear_qr(
             raise HTTPException(400, "QR de paquete fuera de vigencia")
         if pkg.status != "en_porteria":
             raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
-        return _respuesta_paquete_escaneo(db, pkg)
+        return _respuesta_paquete_escaneo(db, pkg, guard)
 
     raise HTTPException(400, "QR inválido o alterado")
 
 
-def _respuesta_paquete_escaneo(db: Session, pkg: Package) -> dict:
+def _respuesta_paquete_escaneo(
+    db: Session, pkg: Package, guard: User | None = None
+) -> dict:
     if pkg.tercero:
         # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
-        return {"tipo": "paquete", "ok": True, "package": package_dict(pkg, include_photo=True)}
+        return {
+            "tipo": "paquete",
+            "ok": True,
+            "package": package_dict(
+                pkg,
+                include_photo=True,
+                incluir_email_tercero=(
+                    _puede_ver_email_paquete(pkg, guard)
+                    if guard is not None
+                    else False
+                ),
+            ),
+        }
     cid = pkg.conjunto_id
     residente = (
         db.query(User)
@@ -1410,6 +1698,7 @@ def _respuesta_paquete_escaneo(db: Session, pkg: Package) -> dict:
 @router.post("/visits/manual")
 def manual_entry(
     data: ManualIn,
+    background: BackgroundTasks,
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
@@ -1436,7 +1725,9 @@ def manual_entry(
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     pais = _pais_de_usuario(guard)
-    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True, pais=pais)
+    visitor_celular = _celular_visitante(data.visitor_celular, pais=pais)
+    visitor_email = normalizar_email(data.visitor_email)
+    _exigir_contacto_visita(visitor_celular, visitor_email, pais=pais)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
@@ -1453,6 +1744,7 @@ def manual_entry(
         visitor_nombres=v_nombres,
         visitor_apellidos=v_apellidos,
         visitor_celular=visitor_celular,
+        visitor_email=visitor_email,
         subject=subject,
         id_number=id_number,
         id_tipo=id_tipo,
@@ -1482,6 +1774,13 @@ def manual_entry(
         )
     db.commit()
     db.refresh(visit)
+    aviso_email = _programar_aviso_visita(
+        background,
+        visit,
+        guard,
+        db,
+        idioma=i18n.idioma_de_destinatario(guard.idioma, None),
+    )
     token = sign_visit(visit.uuid)
     lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
     destino = texto_destino(guard, visit.tower, visit.apartment)
@@ -1495,7 +1794,11 @@ def manual_entry(
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": codigo_uri,
-        "visit": visit_dict(visit),
+        "aviso": {"email": aviso_email},
+        "tiene_email": bool(visit.visitor_email),
+        "visit": visit_dict(
+            visit, incluir_email=_puede_ver_email_visita(visit, guard)
+        ),
     }
 
 
@@ -2378,7 +2681,12 @@ def decodificar_foto(data_uri: str, max_lado: int = 1200) -> tuple[bytes, str]:
     return salida.getvalue(), "image/jpeg"
 
 
-def package_dict(p: Package, include_photo: bool = False, para_residente: bool = False) -> dict:
+def package_dict(
+    p: Package,
+    include_photo: bool = False,
+    para_residente: bool = False,
+    incluir_email_tercero: bool = False,
+) -> dict:
     d = {
         "id": p.id,
         "uuid": p.uuid,
@@ -2391,7 +2699,6 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
         "tercero_nombres": p.tercero_nombres,
         "tercero_apellidos": p.tercero_apellidos,
         "tercero_celular": p.tercero_celular,
-        "tercero_email": p.tercero_email,
         "cedula_tercero": p.cedula_tercero,
         "tipo_doc_tercero": p.tipo_doc_tercero,
         "metodo_doc_tercero": p.metodo_doc_tercero,
@@ -2409,6 +2716,8 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
     }
     if include_photo and p.photo:
         d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+    if incluir_email_tercero and not para_residente:
+        d["tercero_email"] = p.tercero_email
     if para_residente:
         d.pop("tercero_email", None)
         d.pop("cedula_tercero", None)
@@ -3085,14 +3394,25 @@ def escanear_paquete(
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
     if pkg.tercero:
         # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
-        return {"ok": True, "package": package_dict(pkg, include_photo=True)}
+        return {
+            "ok": True,
+            "package": package_dict(
+                pkg,
+                include_photo=True,
+                incluir_email_tercero=_puede_ver_email_paquete(pkg, guard),
+            ),
+        }
     residente = db.query(User).filter(User.id == pkg.resident_id, User.conjunto_id == cid).first()
     if residente is None:
         log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
         raise HTTPException(404, "Paquete no encontrado")
     return {
         "ok": True,
-        "package": package_dict(pkg, include_photo=True),
+        "package": package_dict(
+            pkg,
+            include_photo=True,
+            incluir_email_tercero=_puede_ver_email_paquete(pkg, guard),
+        ),
         "residente": {
             "nombre": residente.nombre_completo,
             "tower": residente.tower,
@@ -3129,6 +3449,7 @@ class EditarVisitaIn(BaseModel):
     tower: str | None = None
     apartment: str
     visitor_celular: str | None = None  # obligatorio si la visita está pendiente o dentro; vacío en finalizada/cancelada
+    visitor_email: str | None = None  # ausente: conserva; ""/null: borra; valor: normaliza
 
 
 class EditarPaqueteIn(BaseModel):
@@ -3324,15 +3645,28 @@ def editar_visita(
                 raise DocumentoInvalido("error.api.documento_cambiar_o_registrar")
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc)) from exc
+    celular_conservado = _conservar_si_igual(
+        data.visitor_celular, visit.visitor_celular
+    )[0]
     celular = _celular_visitante(
         data.visitor_celular,
-        obligatorio=visit.status in ("pendiente", "dentro"),
         pais=pais,
         original=visit.visitor_celular,
         es_edicion=True,
     )
+    cambio_email = "visitor_email" in data.model_fields_set
+    email = normalizar_email(data.visitor_email) if cambio_email else visit.visitor_email
+    if visit.status in ("pendiente", "dentro"):
+        _exigir_contacto_visita(
+            celular,
+            email,
+            conservar_celular=celular_conservado,
+            pais=pais,
+        )
 
     cambios = []
+    if cambio_email and (email or "") != (visit.visitor_email or ""):
+        cambios.append("correo actualizado" if email else "correo eliminado")
     pares = (
         ("nombres", visit.visitor_nombres, nombres),
         ("apellidos", visit.visitor_apellidos, apellidos),
@@ -3362,6 +3696,8 @@ def editar_visita(
     visit.tower = tower
     visit.apartment = apartment
     visit.visitor_celular = celular
+    if cambio_email:
+        visit.visitor_email = email
     if foto_info:
         _guardar_foto_documento(
             db,
@@ -3380,7 +3716,13 @@ def editar_visita(
     _registrar_edicion(db, "visita", visit.uuid, user, cambios)
     db.commit()
     log.info("visita_editada uuid=%s por=%s campos=%s", visit.uuid, user.username, len(cambios))
-    return {"ok": True, "message": i18n.t("api.msg.visita_actualizada"), "visit": visit_dict(visit)}
+    return {
+        "ok": True,
+        "message": i18n.t("api.msg.visita_actualizada"),
+        "visit": visit_dict(
+            visit, incluir_email=_puede_ver_email_visita(visit, user)
+        ),
+    }
 
 
 @router.patch("/packages/{package_uuid}/editar")
@@ -3463,7 +3805,7 @@ def editar_paquete(
     return {
         "ok": True,
         "message": i18n.t("api.msg.paquete_actualizado"),
-        "package": package_dict(pkg),
+        "package": package_dict(pkg, incluir_email_tercero=True),
     }
 
 
@@ -3550,7 +3892,7 @@ def registrar_paquete_tercero(
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": qr,
-        "package": package_dict(pkg),
+        "package": package_dict(pkg, incluir_email_tercero=True),
         "aviso": aviso,
     }
 
@@ -3650,7 +3992,14 @@ def buscar_paquetes_terceros(
     pkgs = encontrados[:10]
     return {
         "ok": True,
-        "paquetes": [package_dict(p, include_photo=True) for p in pkgs],
+        "paquetes": [
+            package_dict(
+                p,
+                include_photo=True,
+                incluir_email_tercero=_puede_ver_email_paquete(p, guard),
+            )
+            for p in pkgs
+        ],
         "hay_mas": hay_mas,
     }
 
@@ -4107,13 +4456,92 @@ def paquete_pass(
     if destino:
         lineas.append(destino)
     codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
+    conjunto = db.get(Conjunto, pkg.conjunto_id)
+    residente = None
+    if not pkg.tercero:
+        residente = db.get(User, pkg.resident_id)
+    puede_reenviar = not (
+        user.role == "guarda" and not _puede_ver_email_paquete(pkg, user)
+    )
     return {
         "ok": True,
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": codigo_uri,
-        "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
+        "aviso": recordatorios.estado_aviso_paquete(
+            pkg, conjunto, residente=residente, db=db
+        ),
+        "tiene_email": puede_reenviar and (
+            bool(pkg.tercero_email)
+            if pkg.tercero
+            else bool(getattr(residente, "email", None))
+        ),
+        "package": package_dict(
+            pkg,
+            include_photo=True,
+            para_residente=user.role == "residente",
+            incluir_email_tercero=_puede_ver_email_paquete(pkg, user),
+        ),
     }
+
+
+@router.post("/packages/{package_uuid}/enviar-correo")
+def enviar_correo_paquete(
+    package_uuid: str,
+    request: Request,
+    background: BackgroundTasks,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Reenvía el pase o código de reclamo al contacto guardado del paquete."""
+    verificar_limite(request, "pase-paquete-correo", 10, 600)
+    registrar_intento(request, "pase-paquete-correo")
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if user.role == "residente" and pkg.resident_id != user.id:
+        raise HTTPException(404, "Paquete no encontrado")
+    if user.role == "guarda" and not pkg.tercero:
+        raise HTTPException(403, "error.api.qr_solo_residente_admin")
+    if user.role == "guarda" and not _puede_ver_email_paquete(pkg, user):
+        raise HTTPException(403, "error.api.sin_permiso")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
+    if pkg.tercero:
+        email_bruto = pkg.tercero_email
+    else:
+        residente = db.get(User, pkg.resident_id)
+        if residente is None or residente.conjunto_id != pkg.conjunto_id:
+            raise HTTPException(404, "Paquete no encontrado")
+        email_bruto = residente.email
+    try:
+        correo = normalizar_email(email_bruto)
+    except ContactoInvalido:
+        correo = None
+    if not correo:
+        raise HTTPException(400, "error.api.correo_sin_destinatario")
+    conjunto = db.get(Conjunto, pkg.conjunto_id)
+    estado = recordatorios.estado_correo(conjunto, email=correo, db=db)
+    if estado != recordatorios.AVISO_PROGRAMADO:
+        raise _error_canal_correo(estado)
+    asignado = asegurar_codigo_paquete(db, pkg)
+    if asignado:
+        db.commit()
+    espera = _reservar_cupo_correo(
+        user, pkg.conjunto_id, f"paquete:{pkg.id}"
+    )
+    if espera is not None:
+        raise HTTPException(
+            429,
+            "error.api.demasiados_intentos",
+            headers={"Retry-After": str(max(1, espera))},
+        )
+    background.add_task(
+        recordatorios.notificar_paquete_correo_manual,
+        pkg.id,
+        idioma=_idioma_actor(user),
+    )
+    return {"ok": True, "aviso": {"email": recordatorios.AVISO_PROGRAMADO}}
 
 
 @router.post("/packages/{package_uuid}/confirmar")
