@@ -112,7 +112,7 @@ A superadministração assina vários condomínios de uma **organização existe
 2. Baixe o modelo em `GET /plataforma/suscripciones/plantilla.csv`. O cabeçalho exato é `conjunto,codigo,pais,precio,email_pago`.
 3. Preencha uma linha por condomínio. O arquivo é UTF-8 (BOM tolerado), separado por vírgulas, de até 1 MB e 1000 linhas.
 4. Envie o arquivo e use **Pré-visualização**. Nada é salvo: você vê erros por linha e quais condomínios seriam criados, relatados como duplicados, omitidos ou convertidos.
-5. Marque **Converter condomínios isentos** (`convertir_exentos`) só se quiser converter em assinatura pendente um condomínio existente que hoje está isento. A tela avisa que ele perde o acesso até o pagamento. Sem a marcação, os isentos são omitidos.
+5. Marque **Converter condomínios isentos em assinatura pendente** (`convertir_exentos`) só se quiser converter em assinatura pendente um condomínio existente que hoje está isento. A tela avisa que ele perde o acesso até o pagamento. Sem a marcação, os isentos são omitidos.
 6. Confirme a importação. Se alguma linha tiver erro, nada é criado nem modificado. Reimportar o mesmo CSV é seguro: os condomínios existentes com assinatura são relatados como duplicados sem alterar dados nem girar tokens.
 7. Copie ou baixe a tabela completa `conjunto → enlace`. O botão **Links de cobrança** de cada organização volta a mostrar e baixar essa tabela, sem o corte em 100 da lista de assinaturas.
 8. Se faltar a administração de um condomínio, convide-a depois com o fluxo atual de `/plataforma`; o CSV não cria usuários. Envie a cada responsável o link público do seu condomínio.

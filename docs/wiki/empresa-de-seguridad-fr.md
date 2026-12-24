@@ -112,7 +112,7 @@ La superadministration abonne plusieurs immeubles d’une **organisation existan
 2. Téléchargez le modèle depuis `GET /plataforma/suscripciones/plantilla.csv`. L’en-tête exact est `conjunto,codigo,pais,precio,email_pago`.
 3. Remplissez une ligne par immeuble. Le fichier est en UTF-8 (BOM toléré), séparé par des virgules, jusqu’à 1 Mo et 1000 lignes.
 4. Téléversez le fichier et utilisez **Aperçu**. Rien n’est enregistré : vous voyez les erreurs par ligne et quels immeubles seraient créés, signalés comme doublons, omis ou convertis.
-5. Cochez **Convertir les immeubles exemptés** (`convertir_exentos`) seulement si vous voulez convertir en abonnement en attente un immeuble existant actuellement exempté. L’écran avertit qu’il perd l’accès jusqu’au paiement. Sans cette case, les exemptés sont omis.
+5. Cochez **Convertir les immeubles exempts en abonnement en attente** (`convertir_exentos`) seulement si vous voulez convertir en abonnement en attente un immeuble existant actuellement exempté. L’écran avertit qu’il perd l’accès jusqu’au paiement. Sans cette case, les exemptés sont omis.
 6. Confirmez l’importation. Si une ligne contient une erreur, rien n’est créé ni modifié. Réimporter le même CSV est sûr : les immeubles existants avec abonnement sont signalés comme doublons sans modifier les données ni faire tourner les jetons.
 7. Copiez ou téléchargez le tableau complet `conjunto → enlace`. Le bouton **Liens de paiement** de chaque organisation réaffiche et télécharge ce tableau, sans la coupure à 100 de la liste des abonnements.
 8. S’il manque l’administration d’un immeuble, invitez-la ensuite avec le parcours actuel de `/plataforma` ; le CSV ne crée pas d’utilisateurs. Envoyez à chaque responsable le lien public de son immeuble.
