@@ -92,8 +92,12 @@
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('guarda.identificacion'), obligatorio=True, nombres_id="manual-nombres", apellidos_id="manual-apellidos") }}
     <p class="hint">{{ t('guarda.identificacion_obligatoria_ayuda') }}</p>
     <label>{{ t('comun.celular_whatsapp') }}
-      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}" aria-describedby="guarda-celular-ayuda">
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="guarda-celular-ayuda">
       <span class="campo-ayuda" id="guarda-celular-ayuda">{{ t('guarda.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
+    </label>
+    <label>{{ t('comun.correo_visitante') }}
+      <input name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="guarda-email-ayuda">
+      <span class="campo-ayuda" id="guarda-email-ayuda">{{ t('comun.correo_visitante_ayuda') }}</span>
     </label>
     {{ campo_rol_visitante("rol-manual", "rol-manual-otro") }}
     <div class="row">
@@ -124,7 +128,7 @@
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">{{ t('guarda.salida_automatica') }}</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or '' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or '' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-email="{{ v.visitor_email or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -153,8 +157,12 @@
     <label>{{ t('comun.asunto') }} <input id="edit-v-asunto" required maxlength="120"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('guarda.identificacion'), numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
     <label>{{ t('comun.celular_whatsapp') }}
-      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}" aria-describedby="edit-v-cel-ayuda">
+      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="edit-v-cel-ayuda">
       <span class="campo-ayuda" id="edit-v-cel-ayuda">{{ t('guarda.celular_visita_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
+    </label>
+    <label>{{ t('comun.correo_visitante') }}
+      <input id="edit-v-email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="edit-v-email-ayuda">
+      <span class="campo-ayuda" id="edit-v-email-ayuda">{{ t('comun.correo_visitante_ayuda') }}</span>
     </label>
     {{ campo_rol_visitante("edit-v-rol", "edit-v-rol-otro") }}
     <div class="row">
@@ -173,9 +181,11 @@
   <h2>{{ t('guarda.pase_visita') }}</h2>
   <div class="qr-box"><img id="pase-img" alt="{{ t('comun.codigo_visita') }}"></div>
   <p class="short-code">{{ t('comun.codigo_porteria') }} <strong id="pase-codigo"></strong></p>
+  <p class="hint" id="pase-correo-estado" hidden></p>
   <p class="hint">{{ t('guarda.pase_ayuda') }}</p>
   <div class="row">
     <button id="pase-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <button id="pase-correo" type="button" hidden>{{ t('comun.reenviar_correo') }}</button>
     <a id="pase-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
 </section>

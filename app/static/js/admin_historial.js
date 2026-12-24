@@ -68,7 +68,8 @@ function llenarVisita(btn) {
   }
   const editCel = document.getElementById("edit-v-cel");
   editCel.value = btn.dataset.cel || "";
-  editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
+  const editEmail = document.getElementById("edit-v-email");
+  if (editEmail) editEmail.value = btn.dataset.email || "";
   const rol = document.getElementById("edit-v-rol");
   const rolOtro = document.getElementById("edit-v-rol-otro");
   rol.value = btn.dataset.rol || "visitante";
@@ -133,6 +134,7 @@ if (editVForm) {
         ? datosDocumentoVisita(docEdit)
         : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
       visitor_celular: document.getElementById("edit-v-cel").value,
+      visitor_email: document.getElementById("edit-v-email").value.trim(),
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
       apartment: document.getElementById("edit-v-apto").value,
@@ -206,6 +208,8 @@ if (paseHistorialCard) {
   const paseHistorialTercero = document.getElementById("pase-historial-tercero");
   const paseHistorialWa = document.getElementById("pase-historial-wa");
   const paseHistorialDescargar = document.getElementById("pase-historial-descargar");
+  const paseHistorialCorreoEstado = document.getElementById("pase-historial-correo-estado");
+  const paseHistorialCorreo = document.getElementById("pase-historial-correo");
   let paseHistorialPedido = 0;
 
   // La tarjeta nunca comparte un pase viejo: se oculta y se limpia antes de pedir otro.
@@ -220,6 +224,15 @@ if (paseHistorialCard) {
     paseHistorialCodigo.textContent = "";
     paseHistorialNota.textContent = "";
     paseHistorialTercero.classList.add("hidden");
+    if (paseHistorialCorreoEstado) {
+      paseHistorialCorreoEstado.textContent = "";
+      paseHistorialCorreoEstado.hidden = true;
+    }
+    if (paseHistorialCorreo) {
+      paseHistorialCorreo.hidden = true;
+      paseHistorialCorreo.disabled = false;
+      paseHistorialCorreo.onclick = null;
+    }
   }
 
   async function pedirPaseHistorial(url) {
@@ -237,6 +250,54 @@ if (paseHistorialCard) {
   function mostrarPaseHistorial(pase, pedido) {
     // El contenido va primero y la tarjeta se muestra al final, para que aria-live
     // anuncie el pase completo.
+    const aviso = pase.aviso && typeof pase.aviso === "object" ? pase.aviso : null;
+    if (aviso || pase.tieneEmail !== undefined) {
+      pase.correo = {
+        endpoint: pase.correoEndpoint || "",
+        puedeReenviar: Boolean(pase.tieneEmail && aviso && aviso.email === "programado"),
+      };
+    } else {
+      pase.correo = null;
+    }
+    if (paseHistorialCorreoEstado) {
+      const emailEstado = aviso && typeof aviso.email === "string" ? aviso.email : "";
+      const mostrarEstado = Boolean(aviso && (pase.tieneEmail || (emailEstado && emailEstado !== "sin_contacto")));
+      const lineasCorreo = mostrarEstado ? lineasAvisos(aviso) : [];
+      paseHistorialCorreoEstado.textContent = lineasCorreo.join(" ");
+      paseHistorialCorreoEstado.hidden = lineasCorreo.length === 0;
+    }
+    if (paseHistorialCorreo) {
+      const puede = Boolean(pase.correo && pase.correo.endpoint && pase.correo.puedeReenviar);
+      paseHistorialCorreo.hidden = !puede;
+      paseHistorialCorreo.disabled = false;
+      if (puede) {
+        paseHistorialCorreo.onclick = async () => {
+          if (paseHistorialCorreo.disabled) return;
+          paseHistorialCorreo.disabled = true;
+          try {
+            const r = await fetch(pase.correo.endpoint, {method: "POST"});
+            const j = await leerJson(r);
+            if (!(r.ok && j.ok)) {
+              alert(j.detail || window.t("js.comun.error_reenviar_correo"));
+              return;
+            }
+            const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
+            if (paseHistorialCorreoEstado) {
+              const lineas = lineasAvisos(avisoNuevo);
+              paseHistorialCorreoEstado.textContent = lineas.join(" ");
+              paseHistorialCorreoEstado.hidden = lineas.length === 0;
+            }
+          } catch (error) {
+            console.error("reenviar correo:", error);
+            alert(window.t("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
+          } finally {
+            paseHistorialCorreo.disabled = false;
+          }
+        };
+      } else {
+        paseHistorialCorreo.onclick = null;
+      }
+    }
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
@@ -294,6 +355,9 @@ if (paseHistorialCard) {
           : window.t("guarda.muestra_reenvia"),
         nombreArchivo: "pase-vie-" + (codigo || window.t("js.historial.archivo_pase")) + ".png",
         texto: texto,
+        aviso: j.aviso,
+        tieneEmail: j.tiene_email,
+        correoEndpoint: "/api/visits/" + v.uuid + "/enviar-correo",
       };
     });
   }));
@@ -333,6 +397,9 @@ if (paseHistorialCard) {
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || window.t("js.historial.archivo_paquete")) + ".png",
         texto: texto,
+        aviso: j.aviso,
+        tieneEmail: j.tiene_email,
+        correoEndpoint: "/api/packages/" + p.uuid + "/enviar-correo",
       };
     });
   }));

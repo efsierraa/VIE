@@ -234,6 +234,10 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
+  if (!String(data.visitor_celular || "").trim() && !String(data.visitor_email || "").trim()) {
+    alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
+    return;
+  }
   let docManual = null;
   try {
     docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
@@ -284,7 +288,12 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     });
     const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
     const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
+    const avisos = parrafoAvisos(lineasAvisos(j.aviso));
+    const correoVisitante = j.tiene_email && v.visitor_email
+      ? '<p class="hint">' + esc(window.tSeguro("comun.correo_visitante")) + ': ' + esc(v.visitor_email) + '</p>'
+      : "";
     show('<p class="alert ok">' + esc(j.message) + '. ' + esc(window.tSeguro("js.guarda.entrega_el_pase")) + '</p>' +
+      avisos + correoVisitante +
       '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.tSeguro("js.guarda.codigo_pase_alt")) + '"' + claseFormato + '></div>' +
       '<p class="short-code">' + esc(window.tSeguro("comun.codigo_porteria")) + ' <strong>' + esc(v.short_code) + '</strong></p>' +
       '<p class="hint">' + esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) + '</p>' +
@@ -302,6 +311,46 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
 // Ver y reenviar el pase de una visita activa (pendiente o dentro)
 const paseCard = document.getElementById("pase-card");
 if (paseCard) {
+  const paseCorreoEstado = document.getElementById("pase-correo-estado");
+  const paseCorreoBtn = document.getElementById("pase-correo");
+
+  function pintarCorreoPaseVisita(aviso, tieneEmail, uuid) {
+    const datos = aviso && typeof aviso === "object" ? aviso : {};
+    const emailEstado = typeof datos.email === "string" ? datos.email : "";
+    const mostrarEstado = Boolean(tieneEmail) || (emailEstado && emailEstado !== "sin_contacto");
+    const lineas = mostrarEstado ? lineasAvisos(datos) : [];
+    if (paseCorreoEstado) {
+      paseCorreoEstado.textContent = lineas.join(" ");
+      paseCorreoEstado.hidden = lineas.length === 0;
+    }
+    if (!paseCorreoBtn) return;
+    const puede = Boolean(uuid && tieneEmail && emailEstado === "programado");
+    paseCorreoBtn.hidden = !puede;
+    if (!puede) {
+      paseCorreoBtn.onclick = null;
+      return;
+    }
+    paseCorreoBtn.onclick = async () => {
+      if (paseCorreoBtn.disabled) return;
+      paseCorreoBtn.disabled = true;
+      try {
+        const r = await fetch("/api/visits/" + encodeURIComponent(uuid) + "/enviar-correo", {method: "POST"});
+        const j = await leerJson(r);
+        if (r.ok && j.ok) {
+          const avisoNuevo = j.aviso && typeof j.aviso === "object" ? j.aviso : {email: "programado"};
+          pintarCorreoPaseVisita(avisoNuevo, true, uuid);
+        } else {
+          alert(j.detail || window.tSeguro("js.comun.error_reenviar_correo"));
+        }
+      } catch (error) {
+        console.error("reenviar correo:", error);
+        alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
+      } finally {
+        paseCorreoBtn.disabled = false;
+      }
+    };
+  }
+
   document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
     let r;
     let j;
@@ -330,6 +379,7 @@ if (paseCard) {
     });
     const wa = document.getElementById("pase-wa");
     wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
+    pintarCorreoPaseVisita(j.aviso, j.tiene_email, v.uuid || btn.dataset.verqr);
     paseCard.classList.remove("hidden");
     irAlResultado(paseCard);
   }));
@@ -374,7 +424,8 @@ if (editCard && editForm) {
     }
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
-    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
+    const editEmail = document.getElementById("edit-v-email");
+    if (editEmail) editEmail.value = btn.dataset.email || "";
     const rol = document.getElementById("edit-v-rol");
     const rolOtro = document.getElementById("edit-v-rol-otro");
     rol.value = btn.dataset.rol || "visitante";
@@ -418,6 +469,7 @@ if (editCard && editForm) {
           ? datosDocumentoVisita(docEdit)
           : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
         visitor_celular: document.getElementById("edit-v-cel").value,
+        visitor_email: document.getElementById("edit-v-email").value.trim(),
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
         apartment: document.getElementById("edit-v-apto").value,

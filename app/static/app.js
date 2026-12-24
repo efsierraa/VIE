@@ -521,6 +521,17 @@ function formatearFechaHora(iso) {
   }
 }
 
+// Fecha segura para el texto del pase: usa el mismo formateo localizado que la
+// página y nunca lanza con un valor ausente o inválido.
+function formatearFechaHoraPase(iso) {
+  if (!iso) return "";
+  try {
+    return formatearFechaHora(iso) || "";
+  } catch (err) {
+    return "";
+  }
+}
+
 // --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
 function sincronizarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;
@@ -916,6 +927,63 @@ document.addEventListener("click", (e) => {
 const OJO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const OJO_TACHADO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
+// Estados de los avisos que devuelve el servidor por canal. "programado" no
+// se anuncia como enviado: el envío ocurre en el backend.
+function traducirAviso(clave, parametros) {
+  if (typeof window.t === "function") return window.t(clave, parametros);
+  if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+  return clave;
+}
+
+function textoAvisoCanal(canal, estado) {
+  const estadoSeguro = typeof estado === "string" ? estado : "";
+  const claveEstado = {
+    programado: "paquetes.aviso_estado_programado",
+    desactivado: "paquetes.aviso_estado_desactivado",
+    sin_configurar: "paquetes.aviso_estado_sin_configurar",
+    sin_contacto: "paquetes.aviso_estado_sin_contacto",
+    limitado: "paquetes.aviso_estado_limitado",
+  }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
+  const clavesCanal = {
+    email: "paquetes.aviso_canal_correo",
+    whatsapp: "paquetes.aviso_canal_whatsapp",
+  };
+  const claveCanal = clavesCanal[canal];
+  if (!claveCanal) return "";
+  return traducirAviso(claveCanal, {estado: traducirAviso(claveEstado)});
+}
+
+// `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
+// presentes. `correoIndicado` solo describe el campo opcional del tercero.
+function lineasAvisos(aviso, {correoIndicado} = {}) {
+  const datos = aviso && typeof aviso === "object" ? aviso : {};
+  const lineas = [];
+  if (correoIndicado === false) lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
+  if (!Object.keys(datos).length) return lineas;
+  const tieneEmail = "email" in datos;
+  if (correoIndicado === true && !tieneEmail) {
+    lineas.push(traducirAviso("js.paquetes.aviso_correo_sin_confirmar"));
+  } else if (tieneEmail) {
+    const linea = textoAvisoCanal("email", datos.email);
+    if (linea) lineas.push(linea);
+  }
+  if ("whatsapp" in datos) {
+    const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
+    if (linea) lineas.push(linea);
+  }
+  for (const canal of Object.keys(datos)) {
+    if (canal !== "email" && canal !== "whatsapp") {
+      console.warn("aviso de paquete con canal desconocido:", canal);
+    }
+  }
+  return lineas;
+}
+
+function parrafoAvisos(lineas) {
+  if (!lineas.length) return "";
+  return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
+}
+
 // --- Envío del pase por WhatsApp: imagen (pase con leyenda) y texto juntos ---
 // Usa la hoja de compartir del celular: imagen + texto van en un solo envío y
 // el usuario elige el chat. Sin soporte: descarga + texto copiado, jamás a medias.
@@ -939,11 +1007,18 @@ function textoPaseVisita(v, {codigo = "", pie = ""} = {}) {
   if (lineaPase(v.visitor_name)) {
     lineas.push(window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name));
   }
+  if (lineaPase(v.visitor_role_label)) {
+    lineas.push(window.t("guarda.pase_rol") + ": " + lineaPase(v.visitor_role_label));
+  }
   if (lineaPase(v.subject)) {
     lineas.push(window.t("guarda.pase_asunto") + ": " + lineaPase(v.subject));
   }
   const destino = textoDestino(v.tower, v.apartment, {conEtiquetas: true});
   if (destino) lineas.push(destino);
+  const vigencia = formatearFechaHoraPase(v.expires_at);
+  if (vigencia) {
+    lineas.push(window.t("guarda.pase_vigencia") + ": " + vigencia);
+  }
   if (codigo) lineas.push(window.t("guarda.pase_codigo") + ": " + codigo);
   if (pie) lineas.push(pie);
   return lineas.join("\n");

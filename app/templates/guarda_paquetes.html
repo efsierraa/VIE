@@ -302,9 +302,11 @@
   <h2>{{ t('paquetes.pase_titulo') }}</h2>
   <div class="qr-box"><img id="pkg-pase-img" alt="{{ t('comun.codigo_paquete') }}"></div>
   <p class="short-code">{{ t('comun.codigo') }}: <strong id="pkg-pase-codigo"></strong></p>
+  <p class="hint" id="pkg-pase-correo-estado" hidden></p>
   <p class="hint">{{ t('paquetes.pase_ayuda', documento=perfil.documento_principal) }}</p>
   <div class="row">
     <button id="pkg-pase-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <button id="pkg-pase-correo" type="button" hidden>{{ t('comun.reenviar_correo') }}</button>
     <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
 </section>

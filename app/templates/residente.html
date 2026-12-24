@@ -49,8 +49,12 @@
     <label>{{ t('comun.asunto') }} <input name="subject" required maxlength="120" placeholder="{{ t('residente.asunto_placeholder') }}"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
     <label>{{ t('comun.celular_whatsapp') }}
-      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda">
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda">
       <span class="campo-ayuda" id="residente-celular-ayuda">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
+    </label>
+    <label>{{ t('comun.correo_visitante') }}
+      <input name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="residente-email-ayuda">
+      <span class="campo-ayuda" id="residente-email-ayuda">{{ t('comun.correo_visitante_ayuda') }}</span>
     </label>
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
     <label>{{ t('residente.vigencia') }}
@@ -75,6 +79,7 @@
   <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h3>{{ t('residente.pase_listo') }}</h3>
   <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <p class="hint" id="result-correo-estado" hidden></p>
   <div class="qr-box"><img id="qr-img" alt="{{ t('comun.codigo_ingreso') }}"></div>
   <p class="hint" id="pase-nota"></p>
   <p class="hint">{{ t('residente.pase_ayuda') }}</p>
@@ -85,8 +90,21 @@
   </details>
   <div class="row">
     <button id="btn-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <button id="btn-correo" type="button" class="button" hidden>{{ t('comun.reenviar_correo') }}</button>
     <a id="btn-download" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
+  <details>
+    <summary>{{ t('residente.corregir_contacto') }}</summary>
+    <form id="visit-contacto-form" class="form">
+      <label>{{ t('comun.correo_visitante') }}
+        <input id="visit-contacto-email" type="email" inputmode="email" autocomplete="off" maxlength="120">
+      </label>
+      <label>{{ t('comun.celular_whatsapp') }}
+        <input id="visit-contacto-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
+      </label>
+      <button type="submit">{{ t('comun.guardar_cambios') }}</button>
+    </form>
+  </details>
 </section>
 
 <h2>{{ t('residente.mis_visitas') }}</h2>
@@ -98,7 +116,7 @@
     <tbody>
     {% for v in visits %}
       <tr>
-        <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
+        <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.visitor_email %}<br><small class="contacto-email">{{ v.visitor_email }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
         <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
         <td><strong>{{ v.short_code or "—" }}</strong></td>
         <td><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
