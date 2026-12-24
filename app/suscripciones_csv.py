@@ -308,12 +308,12 @@ def _evaluar_filas(
             # Bloquea solo filas de `conjuntos`; PostgreSQL rechaza FOR SHARE
             # sobre el lado nullable de los LEFT JOIN que agrega el eager load.
             db.query(Conjunto.id).filter(
-                func.lower(Conjunto.code).in_(lote)
+                func.trim(func.lower(Conjunto.code)).in_(lote)
             ).with_for_update(read=True).all()
         consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
-            .filter(func.lower(Conjunto.code).in_(lote))
+            .filter(func.trim(func.lower(Conjunto.code)).in_(lote))
         )
         for conjunto in consulta.all():
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto
@@ -792,6 +792,25 @@ def importar_suscripciones_csv(
                     fila["enlace"] = _url_enlace(base_url, suscripcion)
                 duplicados += 1
 
+        if creados:
+            total_actual = (
+                db.query(func.count(Conjunto.id))
+                .filter(Conjunto.organization_id == org.id)
+                .scalar()
+                or 0
+            )
+            if total_actual > suscripciones.MAX_CONJUNTOS_ORG:
+                raise ErrorLote(
+                    "error.api.suscripciones_csv_limite_org",
+                    errores=[
+                        i18n.t(
+                            "error.api.suscripciones_csv_limite_org",
+                            max=suscripciones.MAX_CONJUNTOS_ORG,
+                        )
+                    ],
+                    filas=[_fila_publica(fila) for fila in filas],
+                    max=suscripciones.MAX_CONJUNTOS_ORG,
+                )
         db.commit()
     except IntegrityError as exc:
         db.rollback()

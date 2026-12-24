@@ -1106,6 +1106,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   object-fit: contain;
   cursor: default;
 }
+.visor-foto.permite-zoom .visor-foto-imagen { cursor: zoom-in; }
 .visor-foto.zoom .visor-foto-imagen {
   max-width: none;
   max-height: none;

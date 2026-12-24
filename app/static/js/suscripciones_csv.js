@@ -25,13 +25,20 @@
       ? `/api/plataforma/organizaciones/${id}/suscripciones${sufijo}`
       : "";
   };
+  const origenValido = valor => {
+    try {
+      const url = new URL(String(valor || ""));
+      return url.protocol === "http:" || url.protocol === "https:" ? url.origin : "";
+    } catch {
+      return "";
+    }
+  };
   const urlSegura = (valor, origenPermitido) => {
     if (!valor) return "";
     try {
-      const permitido = new URL(origenPermitido || window.location.origin,
-        window.location.origin);
+      const permitido = origenValido(origenPermitido) || window.location.origin;
       const url = new URL(valor, permitido);
-      if (url.origin !== permitido.origin) return "";
+      if (url.origin !== permitido) return "";
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
     } catch {
       return "";
@@ -54,7 +61,11 @@
   }
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
-      location.reload();
+      try {
+        location.reload();
+      } catch {
+        location.assign(location.href);
+      }
       return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
@@ -134,7 +145,7 @@
   let enviandoPreview = false;
   let enviandoImportacion = false;
   let peticionEnlaces = 0;
-  const temporizadoresCopiado = new Set();
+  const temporizadoresCopiado = new Map();
 
   const texto = (clave, parametros) => traducir(clave, parametros);
   const firmaArchivo = async archivo => {
@@ -159,7 +170,8 @@
     if (valor === null || valor === undefined || valor === "") return "—";
     const numero = Number(valor);
     if (!Number.isFinite(numero)) return String(valor);
-    return `${numero.toLocaleString("es-CO")} COP`;
+    const idioma = window.VIE_IDIOMA || document.documentElement.lang || "es-CO";
+    return `${numero.toLocaleString(idioma, {maximumFractionDigits: 0})} COP`;
   };
   const etiquetaEstado = estado =>
     texto(ETIQUETAS_ESTADO[estado] || "plataforma.suscripciones_csv_estado_error");
@@ -298,7 +310,13 @@
   }
 
   function limpiarTemporizadoresCopiado() {
-    for (const temporizador of temporizadoresCopiado) clearTimeout(temporizador);
+    for (const [boton, temporizador] of temporizadoresCopiado) {
+      clearTimeout(temporizador);
+      if (boton && boton.isConnected) {
+        boton.textContent = boton.dataset.etiquetaOriginal
+          || texto("plataforma.suscripciones_csv_copiar");
+      }
+    }
     temporizadoresCopiado.clear();
   }
 
@@ -308,14 +326,16 @@
       boton.dataset.etiquetaOriginal = boton.textContent;
     }
     boton.textContent = texto("plataforma.suscripciones_csv_copiado");
+    const previo = temporizadoresCopiado.get(boton);
+    clearTimeout(previo);
     const temporizador = setTimeout(() => {
-      temporizadoresCopiado.delete(temporizador);
+      temporizadoresCopiado.delete(boton);
       if (boton.isConnected) {
         boton.textContent = boton.dataset.etiquetaOriginal
           || texto("plataforma.suscripciones_csv_copiar");
       }
     }, 2000);
-    temporizadoresCopiado.add(temporizador);
+    temporizadoresCopiado.set(boton, temporizador);
   }
 
   async function copiarEnlace(valor, boton, errorId) {
@@ -494,18 +514,6 @@
         return;
       }
       const convertirExentos = Boolean(checkExentos && checkExentos.checked);
-      const firmaActual = await firmaArchivo(archivo);
-      if (
-        !vistaValida
-        || !vistaPrevia
-        || vistaPrevia.orgId !== orgId
-        || vistaPrevia.convertir !== convertirExentos
-        || vistaPrevia.archivo !== firmaActual
-      ) {
-        invalidarVistaPrevia();
-        mostrarError(texto("plataforma.suscripciones_csv_revisar_primero"));
-        return;
-      }
       enviandoImportacion = true;
       bloquear(btnConfirm, true);
       bloquear(btnPreview, true);
@@ -513,6 +521,18 @@
       mostrarError("");
       mostrarEstado(estadoNodo, texto("plataforma.suscripciones_csv_importando"));
       try {
+        const firmaActual = await firmaArchivo(archivo);
+        if (
+          !vistaValida
+          || !vistaPrevia
+          || vistaPrevia.orgId !== orgId
+          || vistaPrevia.convertir !== convertirExentos
+          || vistaPrevia.archivo !== firmaActual
+        ) {
+          invalidarVistaPrevia();
+          mostrarError(texto("plataforma.suscripciones_csv_revisar_primero"));
+          return;
+        }
         const respuesta = await enviarCsv(
           urlOrg(orgId, "/csv/importar"),
           archivo,
@@ -579,7 +599,10 @@
       "suscripciones_csv_enlaces_red"
     );
     if (peticion !== peticionEnlaces || !dialogoAbierto()) return;
-    if (lectura.recargando) return;
+    if (lectura.recargando) {
+      mostrarEstado(dialogoEstado, "");
+      return;
+    }
     if (!lectura.ok) {
       mostrarEstado(dialogoEstado, "");
       mostrarError(lectura.detail, dialogoError);

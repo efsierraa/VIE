@@ -922,6 +922,7 @@ if (visorImagen && visorImagenImg) {
     e.preventDefault();
     disparadorImagen = disparador;
     visorPermiteZoomImagen = disparador.dataset.imagenZoom === "1";
+    visorImagen.classList.toggle("permite-zoom", visorPermiteZoomImagen);
     visorImagenImg.src = origen;
     visorImagenImg.alt = disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
     if (zoomVisorImagen) zoomVisorImagen.hidden = !visorPermiteZoomImagen;
@@ -959,7 +960,7 @@ if (visorImagen && visorImagenImg) {
         },
       };
       const mover = movimientos[e.key];
-      if (!mover) return;
+      if (!mover || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       mover();
     });
@@ -981,6 +982,7 @@ if (visorImagen && visorImagenImg) {
       lienzoVisorImagen.scrollTop = 0;
     }
     if (zoomVisorImagen) zoomVisorImagen.hidden = false;
+    visorImagen.classList.remove("permite-zoom");
     visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;
     disparadorImagen = null;

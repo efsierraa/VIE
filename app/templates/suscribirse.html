@@ -76,9 +76,6 @@
       <a href="{{ alta_pagada_url|default('/suscribirse?pago=1')|e }}">{{ t('suscribirse.pago_ya_usada_enlace') }}</a>
       {% endif %}
     </div>
-    {% if aviso_ventas_error|default(false) %}
-    {% include "_aviso_ventas.html" %}
-    {% endif %}
     {% endif %}
     <form method="post" action="/suscribirse" class="form suscripcion-form" id="form-suscripcion" data-plan-form>
       {% if pago_forzado %}<input type="hidden" name="pago" value="1">{% endif %}

@@ -1083,16 +1083,22 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
         candidata = entrada_wiki.resolve()
         if candidata.parent != base:
             return None
-        banderas = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        if os.name != "nt" and os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY"):
-            fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY)
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        banderas = os.O_RDONLY | getattr(os, "O_BINARY", 0) | nofollow
+        if os.name != "nt" and hasattr(os, "O_DIRECTORY"):
+            fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY | nofollow)
             try:
                 fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
             finally:
                 os.close(fd_dir)
         else:
             fd = os.open(str(candidata), banderas)
-        with os.fdopen(fd, "rb") as abierto:
+        try:
+            abierto = os.fdopen(fd, "rb")
+        except Exception:
+            os.close(fd)
+            raise
+        with abierto:
             if not stat.S_ISREG(os.fstat(abierto.fileno()).st_mode):
                 return None
             datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)

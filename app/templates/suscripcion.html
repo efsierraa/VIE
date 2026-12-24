@@ -2,7 +2,8 @@
 {% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set config = config|default({}) %}
-{% set maximo_ventas = tope_ventas_aviso(resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else none, config) %}
+{% set org = resumen_organizacion|default({}) %}
+{% set maximo_ventas = tope_ventas_aviso(org.max_conjuntos if org.max_conjuntos is defined else none, config) %}
 <h1>{{ t('suscripcion.titulo') }}</h1>
 <p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
 {% if not config.pagos_habilitados %}
@@ -138,7 +139,6 @@
   {% endif %}
 </section>
 
-  {% set org = resumen_organizacion|default({}) %}
   {% set org_disponibles = org.disponibles|default(0, true)|int %}
   {% if org %}
 <section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
