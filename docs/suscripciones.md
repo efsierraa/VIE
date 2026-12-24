@@ -633,4 +633,6 @@ SMTP de captura:
 | Aviso de ventas | Muestra el tope vigente y un enlace `mailto:` en `/suscribirse`, `/suscripcion`, errores de límite, `/condiciones`, landing, wiki y READMEs en los cuatro idiomas; `VIE_VENTAS_EMAIL` cambia el contacto sin depender de SMTP ni de Mercado Pago. |
 
 La QA visual, las 36 capturas de escritorio y móvil y sus medidas se registran
-en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md).
+en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md). Las
+capturas y medidas de la suscripción por CSV y del aviso de ventas de #346 están
+en [`docs/qa/suscripciones-csv-346/README.md`](qa/suscripciones-csv-346/README.md).

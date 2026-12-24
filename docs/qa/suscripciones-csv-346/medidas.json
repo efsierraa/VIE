@@ -1,0 +1,155 @@
+{
+  "metadata": {
+    "fecha": "2026-12-24T19:30:29Z",
+    "rama": "feat/suscripciones-csv-plataforma-346",
+    "commit_codigo_verificado": "9f046848d9",
+    "servidor": "http://127.0.0.1:8796 (uvicorn local, SQLite aislada ignored/qa-346/qa.db)",
+    "navegador": "Chrome/159.0.0.0 headless (Chromium compartido)"
+  },
+  "escenarios": [
+    {
+      "captura": "plataforma-preview-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "estado": "Vista previa con 12 por crear, 1 duplicado, 1 exento, 0 errores"
+    },
+    {
+      "captura": "plataforma-formulario-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Tarjeta Suscripciones por CSV y formulario"
+    },
+    {
+      "captura": "plataforma-preview-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Vista previa en tarjetas (reimportación idempotente)"
+    },
+    {
+      "captura": "plataforma-resultado-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "tabla_resultado_scroll_width": 694,
+      "tabla_resultado_client_width": 694,
+      "boton_copiar_derecha_px": 881,
+      "estado": "Resultado de reimportación con 13 enlaces visibles"
+    },
+    {
+      "captura": "plataforma-resultado-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Resultado en tarjetas"
+    },
+    {
+      "captura": "dialogo-enlaces-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "dialogo_ancho_px": 896,
+      "dialogo_izquierda_px": 102,
+      "tabla_scroll_width": 862,
+      "tabla_client_width": 862,
+      "boton_copiar_derecha_px": 965,
+      "estado": "Diálogo con 14 conjuntos y acción de copiar visible"
+    },
+    {
+      "captura": "dialogo-enlaces-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "dialogo_ancho_px": 358,
+      "dialogo_izquierda_px": 16,
+      "tabla_scroll_width": 324,
+      "tabla_client_width": 324,
+      "boton_copiar_derecha_px": 148,
+      "estado": "Diálogo en tarjetas con enlaces partidos"
+    },
+    {
+      "captura": "suscribirse-avisos-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "estado": "Aviso de ventas en plan Organización y enlace mailto"
+    },
+    {
+      "captura": "suscribirse-avisos-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Aviso de ventas en móvil"
+    },
+    {
+      "captura": "suscripcion-avisos-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "estado": "Organización con 10 de 10 conjuntos: límite y aviso de ventas"
+    },
+    {
+      "captura": "suscripcion-avisos-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Organización con 10 de 10 conjuntos en móvil"
+    },
+    {
+      "captura": "condiciones-aviso-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "estado": "Aviso de ventas en condiciones"
+    },
+    {
+      "captura": "landing-avisos-escritorio-1100.png",
+      "ancho_px": 1100,
+      "alto_px": 900,
+      "scroll_width": 1100,
+      "client_width": 1100,
+      "desborde_horizontal": false,
+      "estado": "Aviso de ventas en portada"
+    },
+    {
+      "captura": "landing-avisos-movil-390.png",
+      "ancho_px": 390,
+      "alto_px": 844,
+      "scroll_width": 390,
+      "client_width": 390,
+      "desborde_horizontal": false,
+      "estado": "Aviso de ventas en portada móvil"
+    }
+  ],
+  "enlace_publico_generado": {
+    "http_status": 200,
+    "muestra_pendiente_de_pago": true,
+    "expone_nombre_conjunto_sin_sesion": false
+  }
+}
