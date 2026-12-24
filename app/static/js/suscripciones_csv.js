@@ -7,6 +7,7 @@
     if (typeof window.t === "function") return window.t(clave, parametros);
     return clave;
   };
+  const texto = (clave, parametros) => traducir(clave, parametros);
   // base.html carga app.js antes que este archivo; si cambia el orden, este
   // fallback mantiene el manejo de respuestas no JSON.
   const leerJsonRespuesta =
@@ -36,7 +37,8 @@
   const urlSegura = (valor, origenPermitido) => {
     if (!valor) return "";
     try {
-      const permitido = origenValido(origenPermitido) || window.location.origin;
+      const permitido = origenValido(origenPermitido);
+      if (!permitido) return "";
       const url = new URL(valor, permitido);
       if (url.origin !== permitido) return "";
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
@@ -146,9 +148,8 @@
   let enviandoImportacion = false;
   let peticionEnlaces = 0;
   let botonEnlaces = null;
+  let cierreProcesado = false;
   const temporizadoresCopiado = new Map();
-
-  const texto = (clave, parametros) => traducir(clave, parametros);
   const firmaArchivo = async archivo => {
     if (!archivo) return "";
     if (
@@ -342,9 +343,12 @@
   async function copiarEnlace(valor, boton, errorId) {
     const errorNodoDestino = document.getElementById(errorId);
     try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+          throw new Error("sin-clipboard");
+        }
         await navigator.clipboard.writeText(valor);
-      } else {
+      } catch {
         await copiarConSeleccion(valor);
       }
       marcarCopiado(boton);
@@ -627,6 +631,8 @@
   }
 
   function alCerrarDialogo() {
+    if (cierreProcesado) return;
+    cierreProcesado = true;
     peticionEnlaces += 1;
     limpiarTemporizadoresCopiado();
     const destino = botonEnlaces;
@@ -657,6 +663,7 @@
     const orgId = Number(boton.dataset.orgId);
     if (!Number.isInteger(orgId) || orgId <= 0) return;
     botonEnlaces = boton;
+    cierreProcesado = false;
     if (typeof dialogo.showModal === "function") {
       if (!dialogoAbierto()) dialogo.showModal();
     } else {

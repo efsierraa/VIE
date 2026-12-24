@@ -308,12 +308,12 @@ def _evaluar_filas(
             # Bloquea solo filas de `conjuntos`; PostgreSQL rechaza FOR SHARE
             # sobre el lado nullable de los LEFT JOIN que agrega el eager load.
             db.query(Conjunto.id).filter(
-                func.trim(func.lower(Conjunto.code)).in_(lote)
+                func.lower(Conjunto.code).in_(lote)
             ).with_for_update().all()
         consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
-            .filter(func.trim(func.lower(Conjunto.code)).in_(lote))
+            .filter(func.lower(Conjunto.code).in_(lote))
         )
         for conjunto in consulta.all():
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto

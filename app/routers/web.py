@@ -55,7 +55,6 @@ from app.auth import (
     read_pre2fa,
     recordar_conjunto,
     recordar_plataforma,
-    require_api,
     require_page,
     verify_password,
 )
@@ -254,6 +253,7 @@ templates.env.globals["EMAIL_SOPORTE_DEFECTO"] = suscripciones.EMAIL_SOPORTE_DEF
 templates.env.globals["EMAIL_VENTAS_DEFECTO"] = suscripciones.EMAIL_VENTAS_DEFECTO
 templates.env.globals["MAX_CONJUNTOS_ORG_DEFECTO"] = suscripciones.MAX_CONJUNTOS_ORG_DEFECTO
 templates.env.globals["tope_ventas_aviso"] = suscripciones.tope_ventas_aviso
+templates.env.globals["email_ventas_actual"] = suscripciones.email_ventas
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 

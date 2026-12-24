@@ -28,14 +28,12 @@ def registrar_edicion(
         return
     destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
     if destino is None:
-        if log.isEnabledFor(logging.WARNING):
-            log.warning(
-                "edicion_sin_conjunto entity=%s uuid=%s editor=%s cambios=%s",
-                entity_type,
-                entity_uuid,
-                editor.username,
-                " · ".join(cambios),
-            )
+        log.warning(
+            "edicion_sin_conjunto entity=%s editor=%s cambios=%d",
+            entity_type,
+            editor.username,
+            len(cambios),
+        )
         return
     db.add(
         EditLog(

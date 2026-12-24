@@ -62,7 +62,7 @@
   <p><a class="github" href="https://github.com/efsierraa/VIE" target="_blank" rel="noopener">github.com/efsierraa/VIE</a></p>
   <p>{{ t('acerca.codigo_clonar') }}</p>
   <p>{{ t('acerca.parrafo_suscripcion')|html_catalogo }}</p>
-  {% include "_aviso_ventas.html" %}
+  {% with maximo_ventas=config.max_conjuntos_organizacion if config is defined else none %}{% include "_aviso_ventas.html" %}{% endwith %}
 </section>
 
 <section class="card">

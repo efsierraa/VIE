@@ -1096,6 +1096,22 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             informacion = os.fstat(abierto.fileno())
             if not stat.S_ISREG(informacion.st_mode):
                 return None
+            if os.name == "nt":
+                estado_ruta = os.stat(candidata, follow_symlinks=False)
+                if not stat.S_ISREG(estado_ruta.st_mode):
+                    return None
+                if (
+                    estado_ruta.st_ino
+                    and informacion.st_ino
+                    and estado_ruta.st_ino != informacion.st_ino
+                ):
+                    return None
+                if (
+                    estado_ruta.st_dev
+                    and informacion.st_dev
+                    and estado_ruta.st_dev != informacion.st_dev
+                ):
+                    return None
             if informacion.st_size > MAX_BYTES_IMAGEN_WIKI:
                 return None
             datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
