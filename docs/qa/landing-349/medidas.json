@@ -28,21 +28,17 @@
   },
   "comprobaciones": {
     "overflow_px": {
-      "1280_es": 0,
-      "390_es": 0,
-      "320_es": 0,
-      "1280_fr": 0,
-      "390_fr": 0,
-      "320_fr": 0
+      "es": {"1280": 0, "390": 0, "320": 0},
+      "fr": {"1280": 0, "390": 0, "320": 0}
     },
     "demo_top_overflow_px": {
-      "1280_es": 0,
-      "320_es": 0,
-      "320_fr": 0
+      "es": {"1280": 0, "320": 0},
+      "fr": {"320": 0}
     },
     "demo_320_px": {
       "es": {
-        "pantalla": [259, 256],
+        "pantalla_ancho": 259,
+        "pantalla_alto": 256,
         "pantalla_derecha": -1,
         "overflow_y": 0,
         "fuera": 0,
@@ -50,7 +46,8 @@
         "fuera_izquierda": 0
       },
       "fr": {
-        "pantalla": [259, 256],
+        "pantalla_ancho": 259,
+        "pantalla_alto": 256,
         "pantalla_derecha": -1,
         "overflow_y": 0,
         "fuera": 0,
@@ -81,7 +78,7 @@
       "pasos_visibles": 3
     }
   },
-  "limites": [
+  "limitaciones": [
     "Sin QA en dispositivos Android/iOS reales ni en Safari, Firefox o Edge reales.",
     "La compatibilidad por navegador actualizado es soporte de producto; el límite se declara en la captura de QA y en README."
   ]

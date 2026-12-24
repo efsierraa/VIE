@@ -818,7 +818,13 @@ def test_landing_dispositivos_y_demo_en_cuatro_idiomas(
         assert landing.status_code == 200
         html = landing.text
         assert 'id="dispositivos"' in html
+        assert 'id="landing-demo"' in html
         assert "data-demo" in html
+        assert "data-demo-control hidden" in html
+        assert 'data-escena="pase"' in html
+        assert 'data-escena="paquete" hidden' in html
+        assert 'data-paso="paquete"' in html
+        assert '<dl class="landing-dispositivo-lista">' in html
         assert titulo_porteria in html
         assert etiqueta_requerido in html
         assert datos_ejemplo in html

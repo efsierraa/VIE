@@ -4120,7 +4120,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   flex-direction: column;
   gap: 0.55rem;
   padding: 1rem;
-  border: 1px solid #dcebdd;
+  border: 1px solid var(--verde-borde);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.9);
 }
@@ -4170,23 +4170,24 @@ button.foto-paquete-ampliar:hover { background: none; }
   gap: 0.45rem;
   margin: 0.35rem 0 0;
   padding: 0;
-  list-style: none;
 }
-.landing-dispositivo-lista li {
+.landing-dispositivo-lista > div {
   padding-top: 0.45rem;
-  border-top: 1px dashed #d7e5d9;
-  color: var(--gris-oscuro);
-  font-size: 0.84rem;
-  line-height: 1.45;
+  border-top: 1px dashed var(--verde-borde);
 }
-.landing-dispositivo-lista strong {
-  display: block;
-  margin-bottom: 0.05rem;
+.landing-dispositivo-lista dt {
+  margin: 0;
   color: var(--verde-oscuro);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+.landing-dispositivo-lista dd {
+  margin: 0.05rem 0 0;
+  color: var(--gris-oscuro);
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 .landing-dispositivos-aviso {
   margin: 0.85rem 0 0;

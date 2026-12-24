@@ -24,6 +24,8 @@
   let pausaUsuario = false;
   let enPantalla = false;
   let observador = null;
+  let respaldoObservador = null;
+  let observadorReporto = false;
 
   function mostrar(i) {
     indice = ((i % escenas.length) + escenas.length) % escenas.length;
@@ -96,11 +98,18 @@
   if ("IntersectionObserver" in window) {
     try {
       observador = new IntersectionObserver((entradas) => {
+        observadorReporto = true;
         enPantalla = entradas.some((entrada) => entrada.isIntersecting);
         if (enPantalla) programar();
         else detener();
       }, { threshold: 0.4 });
       observador.observe(demo);
+      respaldoObservador = window.setTimeout(() => {
+        if (!observadorReporto) {
+          enPantalla = true;
+          programar();
+        }
+      }, 600);
     } catch (error) {
       observador = null;
       enPantalla = true;
@@ -111,13 +120,19 @@
 
   function alSalirPagina() {
     detener();
+    if (respaldoObservador !== null) {
+      window.clearTimeout(respaldoObservador);
+      respaldoObservador = null;
+    }
     if (observador) observador.disconnect();
     document.removeEventListener("visibilitychange", alCambiarVisible);
     window.removeEventListener("pagehide", alSalirPagina);
-    if (typeof reduce.removeEventListener === "function") {
-      reduce.removeEventListener("change", alCambiarReduce);
-    } else if (typeof reduce.removeListener === "function") {
-      reduce.removeListener(alCambiarReduce);
+    if (mediaReduce) {
+      if (typeof mediaReduce.removeEventListener === "function") {
+        mediaReduce.removeEventListener("change", alCambiarReduce);
+      } else if (typeof mediaReduce.removeListener === "function") {
+        mediaReduce.removeListener(alCambiarReduce);
+      }
     }
   }
   window.addEventListener("pagehide", alSalirPagina);
@@ -128,10 +143,12 @@
     if (reduce.matches) detener();
     else programar();
   }
-  if (typeof reduce.addEventListener === "function") {
-    reduce.addEventListener("change", alCambiarReduce);
-  } else if (typeof reduce.addListener === "function") {
-    reduce.addListener(alCambiarReduce);
+  if (mediaReduce) {
+    if (typeof mediaReduce.addEventListener === "function") {
+      mediaReduce.addEventListener("change", alCambiarReduce);
+    } else if (typeof mediaReduce.addListener === "function") {
+      mediaReduce.addListener(alCambiarReduce);
+    }
   }
 
   pintarControl();
