@@ -98,6 +98,10 @@
   if ("IntersectionObserver" in window) {
     try {
       observador = new IntersectionObserver((entradas) => {
+        if (respaldoObservador !== null) {
+          window.clearTimeout(respaldoObservador);
+          respaldoObservador = null;
+        }
         observadorReporto = true;
         enPantalla = entradas.some((entrada) => entrada.isIntersecting);
         if (enPantalla) programar();
@@ -113,6 +117,7 @@
     } catch (error) {
       observador = null;
       enPantalla = true;
+      programar();
     }
   } else {
     enPantalla = true;
