@@ -774,11 +774,13 @@ function configurarAsistente(dialogo) {
     imagenes.forEach((imagen) => {
       if (!imagen || typeof imagen !== "object") return;
       const url = typeof imagen.url === "string" ? imagen.url.trim() : "";
-      if (!patronImagen.test(url) || url.includes("..") || url.includes("%")) return;
+      if (!patronImagen.test(url) || url.includes("..") || url.includes("%")) {
+        console.warn("asistente_imagen_url_invalida", url);
+        return;
+      }
       const alt = typeof imagen.alt === "string" && imagen.alt.trim()
         ? imagen.alt.trim()
-        : "";
-      if (!alt) return;
+        : window.tSeguro("base.imagen_ampliada");
       validas.push({url, alt});
     });
     if (!validas.length) return;

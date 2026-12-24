@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import calendar
 import hashlib
-from functools import lru_cache
 import logging
 import os
 import re
@@ -185,23 +184,24 @@ def _email_soporte_entorno() -> str:
     return correo or EMAIL_SOPORTE_DEFECTO
 
 
-@lru_cache(maxsize=8)
 def _normalizar_email_ventas(valor: str) -> str:
     try:
         correo = normalizar_email(valor)
     except ContactoInvalido:
-        correo = EMAIL_VENTAS_DEFECTO
-    return correo or EMAIL_VENTAS_DEFECTO
+        log.warning("ventas_email_invalido")
+        return EMAIL_VENTAS_DEFECTO
+    if not correo:
+        log.warning("ventas_email_invalido")
+        return EMAIL_VENTAS_DEFECTO
+    return correo
 
 
 def email_ventas() -> str:
     """Correo de ventas para organizaciones que superan el plan público.
 
     Es constante de servidor (la columna legada `email_ventas` se elimina al
-    arrancar). `VIE_VENTAS_EMAIL` se lee del entorno en cada llamada, así que un
-    cambio de valor se refleja en la siguiente llamada; solo la validación se
-    cachea por valor normalizado, por lo que repetir un valor ya validado no
-    vuelve a ejecutar la comprobación.
+    arrancar). `VIE_VENTAS_EMAIL` se lee del entorno en cada llamada y un valor
+    inválido registra una advertencia y cae al buzón por defecto.
     """
     return _normalizar_email_ventas(
         os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO
@@ -613,6 +613,7 @@ def resumen_organizacion(
 ) -> dict:
     """Datos del plan Organización: conjuntos actuales de la organización y tope."""
     maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
+    correo_ventas = email_ventas()
     if conjunto is None or not conjunto.organization_id:
         return {
             "organizacion": None,
@@ -620,7 +621,7 @@ def resumen_organizacion(
             "max_conjuntos": maximo,
             "puede_agregar": False,
             "disponibles": 0,
-            "email_ventas": email_ventas(),
+            "email_ventas": correo_ventas,
             "lista": [],
         }
     filas = (
@@ -649,7 +650,7 @@ def resumen_organizacion(
         "max_conjuntos": maximo,
         "puede_agregar": total < maximo,
         "disponibles": max(0, maximo - total),
-        "email_ventas": email_ventas(),
+        "email_ventas": correo_ventas,
         "lista": lista,
     }
 

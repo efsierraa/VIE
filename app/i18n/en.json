@@ -516,7 +516,7 @@
   "base.imagen_ampliada": "Enlarged image",
   "base.ampliar_imagen": "Enlarge image",
   "base.reducir_imagen": "Reduce image",
-  "base.arrastrar_imagen": "Drag to pan the image",
+  "base.arrastrar_imagen": "Use the arrow keys or scroll to pan the image",
   "nav.paquetes": "Packages",
   "nav.ingresos": "Entries",
   "nav.piscina": "Pool",

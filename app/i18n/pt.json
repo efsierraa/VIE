@@ -1522,7 +1522,7 @@
   "base.imagen_ampliada": "Imagem ampliada",
   "base.ampliar_imagen": "Ampliar imagem",
   "base.reducir_imagen": "Reduzir imagem",
-  "base.arrastrar_imagen": "Deslize para percorrer a imagem",
+  "base.arrastrar_imagen": "Use as setas ou role para percorrer a imagem",
   "chip.cotejar_documento": "Conferir documento",
   "chip.cotejar_documento_alt": "Conferir documento do pacote {referencia}",
   "chip.doc_foto_title": "Foto de suporte cifrada (12 meses); sem conferência automática por código.",

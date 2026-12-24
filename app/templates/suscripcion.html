@@ -2,7 +2,7 @@
 {% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set config = config|default({}) %}
-{% set maximo_ventas = resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else (config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true)) %}
+{% set maximo_ventas = tope_ventas_aviso(resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else none, config) %}
 <h1>{{ t('suscripcion.titulo') }}</h1>
 <p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
 {% if not config.pagos_habilitados %}
@@ -202,11 +202,10 @@
       <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
     </div>
   </form>
-  {% include "_aviso_ventas.html" %}
   {% else %}
   <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
-  {% include "_aviso_ventas.html" %}
   {% endif %}
+  {% include "_aviso_ventas.html" %}
   {% if org.lista|length > 1 %}
   <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>
   <ul class="suscripcion-organizacion-lista">

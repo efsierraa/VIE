@@ -2641,9 +2641,7 @@ def plataforma_page(
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
             "email_ventas": suscripciones.email_ventas(),
-            "plantilla_suscripciones_csv_url": str(
-                request.url_for("descargar_plantilla_suscripciones_csv")
-            ),
+            "plantilla_suscripciones_csv_url": "/plataforma/suscripciones/plantilla.csv",
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
             "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
@@ -2681,7 +2679,7 @@ def plataforma_page(
     name="descargar_plantilla_suscripciones_csv",
 )
 def descargar_plantilla_suscripciones_csv(
-    user: User = Depends(require_api(ROLE_SUPERADMIN)),
+    user: User = Depends(require_page(ROLE_SUPERADMIN)),
 ):
     """Plantilla CSV descargable desde la tarjeta de suscripciones por CSV."""
     return Response(

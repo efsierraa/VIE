@@ -7,6 +7,8 @@
     if (typeof window.t === "function") return window.t(clave, parametros);
     return clave;
   };
+  // base.html carga app.js antes que este archivo; si cambia el orden, este
+  // fallback mantiene el manejo de respuestas no JSON.
   const leerJsonRespuesta =
     typeof leerJson === "function"
       ? leerJson
@@ -17,17 +19,39 @@
           return {};
         }
       };
-  const urlOrg = (orgId, sufijo = "") =>
-    `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones${sufijo}`;
-  const urlSegura = valor => {
+  const urlOrg = (orgId, sufijo = "") => {
+    const id = Number(orgId);
+    return Number.isInteger(id) && id > 0
+      ? `/api/plataforma/organizaciones/${id}/suscripciones${sufijo}`
+      : "";
+  };
+  const urlSegura = (valor, origenPermitido) => {
     if (!valor) return "";
     try {
-      const url = new URL(valor, window.location.origin);
+      const permitido = new URL(origenPermitido || window.location.origin,
+        window.location.origin);
+      const url = new URL(valor, permitido);
+      if (url.origin !== permitido.origin) return "";
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
     } catch {
       return "";
     }
   };
+  async function peticionJson(url, opciones, claveError, mensajeLog) {
+    let respuesta;
+    try {
+      respuesta = await fetch(url, opciones);
+    } catch (error) {
+      console.warn(mensajeLog, error);
+      return {ok: false, status: 0, detail: texto("plataforma.suscripciones_csv_error_red")};
+    }
+    try {
+      return await leerRespuestaSesion(respuesta, claveError);
+    } catch (error) {
+      console.warn(`${mensajeLog}_respuesta`, error);
+      return {ok: false, status: respuesta.status, detail: texto(claveError)};
+    }
+  }
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
       location.reload();
@@ -109,12 +133,28 @@
   let vistaPrevia = null;
   let enviandoPreview = false;
   let enviandoImportacion = false;
-  let enviandoEnlaces = false;
   let peticionEnlaces = 0;
+  const temporizadoresCopiado = new Set();
 
   const texto = (clave, parametros) => traducir(clave, parametros);
-  const firmaArchivo = archivo =>
-    archivo ? `${archivo.name}:${archivo.size}:${archivo.lastModified}` : "";
+  const firmaArchivo = async archivo => {
+    if (!archivo) return "";
+    if (
+      window.crypto
+      && window.crypto.subtle
+      && typeof archivo.arrayBuffer === "function"
+    ) {
+      try {
+        const resumen = await window.crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
+        return Array.from(new Uint8Array(resumen))
+          .map(byte => byte.toString(16).padStart(2, "0"))
+          .join("");
+      } catch {
+        // Si el navegador no permite digest, cae a la firma básica.
+      }
+    }
+    return `${archivo.name}:${archivo.size}:${archivo.lastModified}`;
+  };
   const precioTexto = valor => {
     if (valor === null || valor === undefined || valor === "") return "—";
     const numero = Number(valor);
@@ -193,24 +233,17 @@
     const cuerpo = new FormData();
     cuerpo.append("file", archivo, archivo.name);
     cuerpo.append("convertir_exentos", convertirExentos ? "true" : "false");
-    let respuesta;
-    try {
-      respuesta = await fetch(url, {
+    return peticionJson(
+      url,
+      {
         method: "POST",
         body: cuerpo,
         headers: {"Accept": "application/json"},
         credentials: "same-origin",
-      });
-    } catch (error) {
-      console.warn("suscripciones_csv_red", error);
-      return {ok: false, status: 0, detail: texto("plataforma.suscripciones_csv_error_red")};
-    }
-    try {
-      return await leerRespuestaSesion(respuesta, claveError);
-    } catch (error) {
-      console.warn("suscripciones_csv_respuesta", error);
-      return {ok: false, status: respuesta.status, detail: texto(claveError)};
-    }
+      },
+      claveError,
+      "suscripciones_csv_red"
+    );
   }
 
   function pintarFilaPreview(fila) {
@@ -264,16 +297,25 @@
     if (!copiado) throw new Error("copy");
   }
 
+  function limpiarTemporizadoresCopiado() {
+    for (const temporizador of temporizadoresCopiado) clearTimeout(temporizador);
+    temporizadoresCopiado.clear();
+  }
+
   function marcarCopiado(boton) {
     if (!boton) return;
     if (!boton.dataset.etiquetaOriginal) {
       boton.dataset.etiquetaOriginal = boton.textContent;
     }
     boton.textContent = texto("plataforma.suscripciones_csv_copiado");
-    clearTimeout(boton._temporizadorCopiado);
-    boton._temporizadorCopiado = setTimeout(() => {
-      boton.textContent = boton.dataset.etiquetaOriginal || texto("plataforma.suscripciones_csv_copiar");
+    const temporizador = setTimeout(() => {
+      temporizadoresCopiado.delete(temporizador);
+      if (boton.isConnected) {
+        boton.textContent = boton.dataset.etiquetaOriginal
+          || texto("plataforma.suscripciones_csv_copiar");
+      }
     }, 2000);
+    temporizadoresCopiado.add(temporizador);
   }
 
   async function copiarEnlace(valor, boton, errorId) {
@@ -311,7 +353,7 @@
     if (opciones.conPrecio) {
       tr.appendChild(crearCelda(fila.precio || "—", texto("plataforma.suscripciones_csv_col_precio")));
     }
-    const destino = urlSegura(fila.enlace);
+    const destino = urlSegura(fila.enlace, opciones.origenPublico);
     const celdaEnlace = document.createElement("td");
     celdaEnlace.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_enlace");
     if (destino) {
@@ -336,13 +378,20 @@
 
   function renderResultado(datos) {
     if (!resultado || !enlacesFilas || !resultadoResumen) return;
+    limpiarTemporizadoresCopiado();
     enlacesFilas.replaceChildren();
     const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
+    const origenPublico = datos.origen_publico || "";
     for (const item of enlaces) {
       enlacesFilas.appendChild(
         pintarFilaEnlace(
           {conjunto: item.conjunto, codigo: item.codigo, estado: item.estado, enlace: item.enlace},
-          {tipoEstado: "csv", conPrecio: false, errorId: "suscripciones-csv-error"}
+          {
+            tipoEstado: "csv",
+            conPrecio: false,
+            errorId: "suscripciones-csv-copia-error",
+            origenPublico,
+          }
         )
       );
     }
@@ -357,9 +406,10 @@
       errores: resumen.errores ?? 0,
     });
     const org = datos.organizacion || {};
+    const orgId = Number(org.id);
     if (descargarEnlaces) {
-      if (org.id && enlaces.length > 0) {
-        descargarEnlaces.href = urlOrg(org.id, "/enlaces.csv");
+      if (Number.isInteger(orgId) && orgId > 0 && enlaces.length > 0) {
+        descargarEnlaces.href = urlOrg(orgId, "/enlaces.csv");
         descargarEnlaces.hidden = false;
       } else {
         descargarEnlaces.removeAttribute("href");
@@ -418,7 +468,11 @@
         }
         const datos = respuesta.data || {};
         renderPreview(datos);
-        vistaPrevia = {orgId, convertir: convertirExentos, archivo: firmaArchivo(archivo)};
+        vistaPrevia = {
+          orgId,
+          convertir: convertirExentos,
+          archivo: await firmaArchivo(archivo),
+        };
         vistaValida = Boolean(datos.puede_importar);
         btnConfirm.disabled = !vistaValida;
         mostrarEstado(estadoNodo, "");
@@ -440,7 +494,7 @@
         return;
       }
       const convertirExentos = Boolean(checkExentos && checkExentos.checked);
-      const firmaActual = firmaArchivo(archivo);
+      const firmaActual = await firmaArchivo(archivo);
       if (
         !vistaValida
         || !vistaPrevia
@@ -492,44 +546,39 @@
     });
   }
 
+  const dialogoAbierto = () =>
+    Boolean(dialogo && (typeof dialogo.open === "boolean"
+      ? dialogo.open
+      : dialogo.hasAttribute("open")));
+
+  function actualizarDescargaDialogo(orgId, enlaces) {
+    if (!dialogoDescargar) return;
+    if (Number.isInteger(orgId) && orgId > 0 && enlaces.length > 0) {
+      dialogoDescargar.href = urlOrg(orgId, "/enlaces.csv");
+      dialogoDescargar.hidden = false;
+    } else {
+      dialogoDescargar.removeAttribute("href");
+      dialogoDescargar.hidden = true;
+    }
+  }
+
   async function cargarEnlacesOrganizacion(orgId, orgNombre) {
     if (!dialogo) return;
     const peticion = ++peticionEnlaces;
+    limpiarTemporizadoresCopiado();
     if (dialogoResumen) dialogoResumen.textContent = orgNombre || "";
     mostrarError("", dialogoError);
     if (dialogoVacio) dialogoVacio.hidden = true;
     if (dialogoFilas) dialogoFilas.replaceChildren();
-    if (dialogoDescargar) {
-      dialogoDescargar.href = urlOrg(orgId, "/enlaces.csv");
-    }
+    actualizarDescargaDialogo(orgId, []);
     mostrarEstado(dialogoEstado, texto("plataforma.suscripciones_csv_enlaces_cargando"));
-    let respuesta;
-    try {
-      respuesta = await fetch(
-        urlOrg(orgId, "/enlaces"),
-        {headers: {"Accept": "application/json"}, credentials: "same-origin"}
-      );
-    } catch (error) {
-      console.warn("suscripciones_csv_enlaces_red", error);
-      if (peticion !== peticionEnlaces || !dialogo.open) return;
-      mostrarEstado(dialogoEstado, "");
-      mostrarError(texto("plataforma.suscripciones_csv_enlaces_error"), dialogoError);
-      return;
-    }
-    let lectura;
-    try {
-      lectura = await leerRespuestaSesion(
-        respuesta,
-        "plataforma.suscripciones_csv_enlaces_error"
-      );
-    } catch (error) {
-      console.warn("suscripciones_csv_enlaces_respuesta", error);
-      if (peticion !== peticionEnlaces || !dialogo.open) return;
-      mostrarEstado(dialogoEstado, "");
-      mostrarError(texto("plataforma.suscripciones_csv_enlaces_error"), dialogoError);
-      return;
-    }
-    if (peticion !== peticionEnlaces || !dialogo.open) return;
+    const lectura = await peticionJson(
+      urlOrg(orgId, "/enlaces"),
+      {headers: {"Accept": "application/json"}, credentials: "same-origin"},
+      "plataforma.suscripciones_csv_enlaces_error",
+      "suscripciones_csv_enlaces_red"
+    );
+    if (peticion !== peticionEnlaces || !dialogoAbierto()) return;
     if (lectura.recargando) return;
     if (!lectura.ok) {
       mostrarEstado(dialogoEstado, "");
@@ -539,6 +588,7 @@
     const datos = lectura.data || {};
     mostrarEstado(dialogoEstado, "");
     const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
+    const origenPublico = datos.origen_publico || "";
     if (dialogoFilas) {
       for (const item of enlaces) {
         dialogoFilas.appendChild(
@@ -546,17 +596,20 @@
             tipoEstado: "suscripcion",
             conPrecio: true,
             errorId: "dialogo-enlaces-organizacion-error",
+            origenPublico,
           })
         );
       }
     }
+    actualizarDescargaDialogo(Number(orgId), enlaces);
     if (dialogoVacio) dialogoVacio.hidden = enlaces.length > 0;
   }
 
   function cerrarDialogo() {
     if (!dialogo) return;
     peticionEnlaces += 1;
-    if (typeof dialogo.close === "function" && dialogo.open) dialogo.close();
+    limpiarTemporizadoresCopiado();
+    if (typeof dialogo.close === "function" && dialogoAbierto()) dialogo.close();
     else dialogo.removeAttribute("open");
   }
 
@@ -568,20 +621,15 @@
     const boton = origenEvento
       ? origenEvento.closest('button[data-suscripcion-csv-accion="enlaces-organizacion"]')
       : null;
-    if (!boton || !dialogo || enviandoEnlaces) return;
+    if (!boton || !dialogo) return;
     const orgId = Number(boton.dataset.orgId);
     if (!Number.isInteger(orgId) || orgId <= 0) return;
     if (typeof dialogo.showModal === "function") {
-      if (!dialogo.open) dialogo.showModal();
+      if (!dialogoAbierto()) dialogo.showModal();
     } else {
       dialogo.setAttribute("open", "");
     }
     if (dialogoCerrar) dialogoCerrar.focus();
-    enviandoEnlaces = true;
-    try {
-      await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "");
-    } finally {
-      enviandoEnlaces = false;
-    }
+    await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "");
   });
 })();

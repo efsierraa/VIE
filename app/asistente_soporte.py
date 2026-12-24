@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -522,6 +523,24 @@ def _directorio_cache_remoto() -> Path:
     return Path(tempfile.gettempdir()) / f"vie-wiki-cache-{sufijo}"
 
 
+def _directorio_wiki_activo() -> Path:
+    """Directorio que respalda `obtener_paginas()` en la configuración actual."""
+    configurado = (os.environ.get("VIE_WIKI_DIR") or "").strip()
+    if configurado:
+        return Path(configurado)
+    return _directorio_cache_remoto()
+
+
+def _mime_imagen_por_firma(datos: bytes) -> str | None:
+    if datos.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if datos.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(datos) >= 12 and datos[:4] == b"RIFF" and datos[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
 @contextmanager
 def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = None):
     """Lock de archivo entre procesos, con espera acotada opcional.
@@ -811,7 +830,7 @@ def obtener_paginas(*, forzar: bool = False) -> list[Pagina]:
 
 
 def _obtener_paginas_directorio(*, forzar: bool = False) -> list[Pagina]:
-    directorio = Path((os.environ.get("VIE_WIKI_DIR") or "").strip())
+    directorio = _directorio_wiki_activo()
     if not directorio.is_dir():
         raise WikiNoDisponible("El directorio de la wiki no está disponible")
     clave = f"dir:{directorio.resolve()}"
@@ -1041,7 +1060,7 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
         return None
     try:
         paginas = obtener_paginas()
-    except WikiNoDisponible:
+    except (WikiNoDisponible, OSError):
         return None
     permitidos = {
         imagen.archivo
@@ -1050,20 +1069,29 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
     }
     if archivo not in permitidos:
         return None
-    configurado = (os.environ.get("VIE_WIKI_DIR") or "").strip()
-    directorio = Path(configurado) if configurado else _directorio_cache_remoto()
+    directorio = _directorio_wiki_activo()
     try:
         base = directorio.resolve()
-        resuelta = None
+        entrada_wiki = None
         for entrada in directorio.iterdir():
-            if entrada.name == archivo and not entrada.is_symlink() and entrada.is_file():
-                candidata = entrada.resolve()
-                if candidata.parent == base:
-                    resuelta = candidata
+            if entrada.name == archivo:
+                if not entrada.is_symlink() and entrada.is_file():
+                    entrada_wiki = entrada
                 break
-        if resuelta is None or resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
+        if entrada_wiki is None:
             return None
-        with resuelta.open("rb") as abierto:
+        banderas = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        if os.name != "nt" and os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY"):
+            fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                fd = os.open(archivo, banderas, dir_fd=fd_dir)
+            finally:
+                os.close(fd_dir)
+        else:
+            fd = os.open(str(base / archivo), banderas)
+        with os.fdopen(fd, "rb") as abierto:
+            if not stat.S_ISREG(os.fstat(abierto.fileno()).st_mode):
+                return None
             datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
         if len(datos) > MAX_BYTES_IMAGEN_WIKI:
             return None
@@ -1074,7 +1102,7 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             type(exc).__name__,
         )
         return None
-    mime = MIMES_IMAGEN_WIKI.get(resuelta.suffix.lower())
+    mime = _mime_imagen_por_firma(datos)
     if mime is None:
         return None
     return datos, mime
@@ -1408,20 +1436,18 @@ def validar_respuesta_modelo(
         for item in imagenes_crudas:
             if isinstance(item, dict):
                 archivo = item.get("archivo") or ""
-                alt = item.get("alt")
             elif isinstance(item, str):
                 archivo = item
-                alt = None
             else:
                 continue
             archivo = str(archivo).strip()
             if archivo not in imagenes_permitidas or archivo in vistas_imagenes:
                 continue
             vistas_imagenes.add(archivo)
-            if isinstance(alt, str) and alt.strip():
-                alt_limpio = " ".join(alt.split())[:160]
-            else:
-                alt_limpio = archivo
+            alt_limpio = (
+                " ".join((imagenes_permitidas.get(archivo) or "").split())[:160]
+                or archivo
+            )
             imagenes.append(
                 {
                     "archivo": archivo,

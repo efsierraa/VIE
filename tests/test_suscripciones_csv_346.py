@@ -349,8 +349,8 @@ def test_permisos_origen_y_plantilla(client):
     anon_plantilla = client.get(
         "/plataforma/suscripciones/plantilla.csv", follow_redirects=False
     )
-    assert anon_plantilla.status_code == 401
-    assert anon_plantilla.headers["content-type"].startswith("application/json")
+    assert anon_plantilla.status_code == 303
+    assert anon_plantilla.headers["location"].startswith("/login")
 
     for usuario in ("admin1", "guarda1"):
         login(client, usuario)

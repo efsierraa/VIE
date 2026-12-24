@@ -888,9 +888,13 @@ function fijarZoomVisor(activo) {
   if (!visorImagen || !marcoVisorImagen) return;
   visorImagen.classList.toggle("zoom", activo);
   marcoVisorImagen.classList.toggle("zoom", activo);
+  if (lienzoVisorImagen) {
+    lienzoVisorImagen.scrollLeft = 0;
+    lienzoVisorImagen.scrollTop = 0;
+  }
   if (ayudaVisorImagen) ayudaVisorImagen.hidden = !activo;
   if (!zoomVisorImagen) return;
-  const etiqueta = activo ? window.t("base.reducir_imagen") : window.t("base.ampliar_imagen");
+  const etiqueta = activo ? traducirAviso("base.reducir_imagen") : traducirAviso("base.ampliar_imagen");
   zoomVisorImagen.textContent = activo ? "−" : "＋";
   zoomVisorImagen.setAttribute("aria-pressed", activo ? "true" : "false");
   zoomVisorImagen.setAttribute("aria-label", etiqueta);
@@ -898,7 +902,7 @@ function fijarZoomVisor(activo) {
 }
 
 function alternarZoomVisor() {
-  if (!visorImagen || !visorImagen.open) return;
+  if (!visorImagen || !visorImagen.open || !visorPermiteZoomImagen) return;
   fijarZoomVisor(!visorImagen.classList.contains("zoom"));
 }
 
@@ -919,7 +923,8 @@ if (visorImagen && visorImagenImg) {
     disparadorImagen = disparador;
     visorPermiteZoomImagen = disparador.dataset.imagenZoom === "1";
     visorImagenImg.src = origen;
-    visorImagenImg.alt = disparador.dataset.imagenAlt || window.t("base.imagen_ampliada");
+    visorImagenImg.alt = disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
+    if (zoomVisorImagen) zoomVisorImagen.hidden = !visorPermiteZoomImagen;
     fijarZoomVisor(visorPermiteZoomImagen);
     if (!visorImagen.open) visorImagen.showModal();
     if (cerrarVisorImagen) cerrarVisorImagen.focus();
@@ -943,8 +948,14 @@ if (visorImagen && visorImagenImg) {
         PageUp: () => { lienzoVisorImagen.scrollTop -= pagina; },
         Home: () => { lienzoVisorImagen.scrollLeft = 0; lienzoVisorImagen.scrollTop = 0; },
         End: () => {
-          lienzoVisorImagen.scrollLeft = lienzoVisorImagen.scrollWidth;
-          lienzoVisorImagen.scrollTop = lienzoVisorImagen.scrollHeight;
+          lienzoVisorImagen.scrollLeft = Math.max(
+            lienzoVisorImagen.scrollWidth - lienzoVisorImagen.clientWidth,
+            0
+          );
+          lienzoVisorImagen.scrollTop = Math.max(
+            lienzoVisorImagen.scrollHeight - lienzoVisorImagen.clientHeight,
+            0
+          );
         },
       };
       const mover = movimientos[e.key];
@@ -957,7 +968,7 @@ if (visorImagen && visorImagenImg) {
   visorImagenImg.addEventListener("error", () => {
     if (!visorImagen.open) return;
     visorImagen.close();
-    alert(window.t("app.imagen_no_carga"));
+    alert(traducirAviso("app.imagen_no_carga"));
   });
   // El fondo del diálogo cierra; el marco y la foto no.
   visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
@@ -965,6 +976,11 @@ if (visorImagen && visorImagenImg) {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";
     fijarZoomVisor(false);
+    if (lienzoVisorImagen) {
+      lienzoVisorImagen.scrollLeft = 0;
+      lienzoVisorImagen.scrollTop = 0;
+    }
+    if (zoomVisorImagen) zoomVisorImagen.hidden = false;
     visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;
     disparadorImagen = null;

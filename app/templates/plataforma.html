@@ -3,7 +3,7 @@
 {% macro encabezados_suscripciones(claves) %}
         <tr>
           {% for clave in claves %}
-          <th>{{ t(clave) }}</th>
+          <th scope="col">{{ t(clave) }}</th>
           {% endfor %}
         </tr>
 {% endmacro %}
@@ -758,7 +758,9 @@
         {% endfor %}
       </select>
     </label>
+    {% if plantilla_suscripciones_csv_url %}
     <p><a href="{{ plantilla_suscripciones_csv_url|e }}" download>{{ t('plataforma.suscripciones_csv_plantilla') }}</a></p>
+    {% endif %}
     <label>{{ t('plataforma.suscripciones_csv_archivo') }}
       <input type="file" name="file" accept=".csv,text/csv" required>
     </label>
@@ -816,6 +818,7 @@
         <tbody id="suscripciones-csv-enlaces-filas"></tbody>
       </table>
     </div>
+    <p id="suscripciones-csv-copia-error" class="alert error" role="alert" hidden></p>
     <p id="suscripciones-csv-enlaces-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_sin_resultados') }}</p>
     <p class="row"><a id="suscripciones-csv-descargar-enlaces" class="button secundario" href="#" download hidden>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a></p>
   </section>
@@ -849,7 +852,7 @@
   </div>
   <p id="dialogo-enlaces-organizacion-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_enlaces_vacio') }}</p>
   <div class="row">
-    <a id="dialogo-enlaces-organizacion-descargar" class="button secundario" href="#" download>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a>
+    <a id="dialogo-enlaces-organizacion-descargar" class="button secundario" href="#" download hidden>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a>
     <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>
   </div>
 </dialog>
@@ -989,7 +992,7 @@
   </form>
   {% set _nombre_org_enlaces = item.o.name %}
   <div class="row">
-    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ _nombre_org_enlaces }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=_nombre_org_enlaces) }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ _nombre_org_enlaces|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=_nombre_org_enlaces)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
   </div>
 
   {{ tarjeta_marca(

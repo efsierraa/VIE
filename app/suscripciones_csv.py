@@ -25,7 +25,7 @@ import io
 import logging
 import re
 import secrets
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import HTTPException
 from sqlalchemy import func
@@ -221,6 +221,16 @@ def _url_enlace(base_url: str | None, suscripcion: Suscripcion | None) -> str | 
     ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
     base = (base_url or "").rstrip("/")
     return f"{base}{ruta}" if base else ruta
+
+
+def _origen_publico(base_url: str | None) -> str:
+    base = (base_url or "").strip()
+    if not base:
+        return ""
+    partes = urlparse(base)
+    if partes.scheme in ("http", "https") and partes.netloc:
+        return f"{partes.scheme}://{partes.netloc}"
+    return ""
 
 
 def _fila_publica(fila: dict) -> dict:
@@ -708,9 +718,14 @@ def importar_suscripciones_csv(
                     )
                     omitidos += 1
                     continue
-                conjunto = db.get(Conjunto, datos["existente_id"])
+                conjunto = (
+                    db.query(Conjunto)
+                    .filter(Conjunto.id == datos["existente_id"])
+                    .with_for_update()
+                    .populate_existing()
+                    .first()
+                )
                 if conjunto is None:
-                    db.rollback()
                     raise ErrorLote(
                         "error.api.suscripciones_csv_con_errores",
                         errores=[
@@ -718,6 +733,17 @@ def importar_suscripciones_csv(
                                 "error.api.suscripciones_csv_conjunto_inexistente"
                             )
                         ],
+                        filas=[_fila_publica(f) for f in filas],
+                    )
+                if (
+                    db.query(Suscripcion)
+                    .filter(Suscripcion.conjunto_id == conjunto.id)
+                    .first()
+                    is not None
+                ):
+                    raise ErrorLote(
+                        "error.api.suscripciones_csv_con_errores",
+                        errores=[i18n.t("error.api.suscripciones_csv_duplicado")],
                         filas=[_fila_publica(f) for f in filas],
                     )
                 suscripcion = Suscripcion(
@@ -840,6 +866,7 @@ def importar_suscripciones_csv(
         "organizacion": {"id": org.id, "name": org.name},
         "convertir_exentos": bool(convertir_exentos),
         "archivo": archivo,
+        "origen_publico": _origen_publico(base_url),
         "resumen": resumen,
         "errores": [],
         "filas": publicas,
@@ -880,6 +907,7 @@ def listar_enlaces_organizacion(
         "ok": True,
         "organizacion": {"id": org.id, "name": org.name},
         "total": len(enlaces),
+        "origen_publico": _origen_publico(base_url),
         "enlaces": enlaces,
     }
 

@@ -5505,7 +5505,7 @@ def _error_bd_plataforma_asistente(
 def imagen_asistente(
     request: Request,
     archivo: str,
-    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN, permitir_vencida=True)),
 ):
     """Sirve una imagen plana de la wiki activa al diálogo de soporte."""
     try:

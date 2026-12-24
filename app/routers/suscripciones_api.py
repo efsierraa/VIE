@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -316,18 +317,22 @@ async def _leer_csv_suscripciones(file: UploadFile) -> tuple[bytes, str]:
     if not nombre.lower().endswith(".csv") and not content_type.startswith("text/csv"):
         raise _http_error(400, "error.api.suscripciones_csv_tipo")
     buffer = bytearray()
-    while len(buffer) <= suscripciones_csv.CSV_MAX_BYTES:
-        restante = suscripciones_csv.CSV_MAX_BYTES + 1 - len(buffer)
-        trozo = await file.read(min(65536, restante))
-        if not trozo:
-            break
-        buffer.extend(trozo)
-        if len(buffer) > suscripciones_csv.CSV_MAX_BYTES:
-            raise _http_error(
-                400,
-                "error.api.suscripciones_csv_grande",
-                max=suscripciones_csv.CSV_MAX_MB,
-            )
+    try:
+        while True:
+            restante = suscripciones_csv.CSV_MAX_BYTES + 1 - len(buffer)
+            trozo = await file.read(min(65536, restante))
+            if not trozo:
+                break
+            buffer.extend(trozo)
+            if len(buffer) > suscripciones_csv.CSV_MAX_BYTES:
+                raise _http_error(
+                    400,
+                    "error.api.suscripciones_csv_grande",
+                    max=suscripciones_csv.CSV_MAX_MB,
+                )
+    except (ValueError, OSError) as exc:
+        log.warning("suscripciones_csv_lectura_fallida tipo=%s", type(exc).__name__)
+        raise _http_error(400, "error.api.suscripciones_csv_tipo") from exc
     return bytes(buffer), nombre
 
 
@@ -342,6 +347,20 @@ def _respuesta_error_csv(exc: HTTPException) -> JSONResponse:
         status_code=exc.status_code,
         content={"ok": False, "detail": detalle, "errores": [detalle]},
         headers=dict(exc.headers or {}),
+    )
+
+
+def _respuesta_error_db(accion: str, organization_id: int, actor: str) -> JSONResponse:
+    log.exception(
+        "suscripciones_csv_error_db accion=%s org=%s actor=%s",
+        accion,
+        organization_id,
+        actor,
+    )
+    detalle = i18n.t("error.interno_del_servidor")
+    return JSONResponse(
+        status_code=500,
+        content={"ok": False, "detail": detalle, "errores": [detalle]},
     )
 
 
@@ -428,11 +447,19 @@ async def preview_suscripciones_csv(
             str(request.base_url),
         )
     except suscripciones_csv.ErrorLote as exc:
+        log.warning(
+            "suscripciones_csv_error_lote accion=preview org=%s actor=%s clave=%s",
+            organization_id,
+            admin.username,
+            exc.clave,
+        )
         return JSONResponse(
             status_code=400,
             content=exc.payload(),
             headers={"X-Vie-Error": exc.clave},
         )
+    except SQLAlchemyError:
+        return _respuesta_error_db("preview", organization_id, admin.username)
     except HTTPException as exc:
         return _respuesta_error_csv(exc)
 
@@ -460,11 +487,19 @@ async def importar_suscripciones_csv(
             str(request.base_url),
         )
     except suscripciones_csv.ErrorLote as exc:
+        log.warning(
+            "suscripciones_csv_error_lote accion=importar org=%s actor=%s clave=%s",
+            organization_id,
+            admin.username,
+            exc.clave,
+        )
         return JSONResponse(
             status_code=400,
             content=exc.payload(),
             headers={"X-Vie-Error": exc.clave},
         )
+    except SQLAlchemyError:
+        return _respuesta_error_db("importar", organization_id, admin.username)
     except HTTPException as exc:
         return _respuesta_error_csv(exc)
 
@@ -478,7 +513,7 @@ def enlaces_suscripciones_organizacion(
 ):
     """Todos los conjuntos de la organización con su enlace público, sin corte."""
     origen.exigir_origen(
-        request, db, requerido=True, clave_error="error.origen_no_permitido"
+        request, db, requerido=False, clave_error="error.origen_no_permitido"
     )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
@@ -487,6 +522,8 @@ def enlaces_suscripciones_organizacion(
         return suscripciones_csv.listar_enlaces_organizacion(
             db, organization_id, base_url=base_url
         )
+    except SQLAlchemyError:
+        return _respuesta_error_db("enlaces", organization_id, admin.username)
     except HTTPException as exc:
         return _respuesta_error_csv(exc)
 
@@ -502,7 +539,7 @@ def enlaces_suscripciones_organizacion_csv(
 ):
     """Descarga CSV con BOM de los enlaces de cobro de la organización."""
     origen.exigir_origen(
-        request, db, requerido=True, clave_error="error.origen_no_permitido"
+        request, db, requerido=False, clave_error="error.origen_no_permitido"
     )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
@@ -511,6 +548,8 @@ def enlaces_suscripciones_organizacion_csv(
         contenido = suscripciones_csv.csv_enlaces_organizacion(
             db, organization_id, base_url=base_url
         )
+    except SQLAlchemyError:
+        return _respuesta_error_db("enlaces_csv", organization_id, admin.username)
     except HTTPException as exc:
         return _respuesta_error_csv(exc)
     return Response(

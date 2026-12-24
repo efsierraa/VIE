@@ -53,8 +53,8 @@
       <li>{{ t('suscribirse.plan_org_punto_2', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</li>
       <li>{{ t('suscribirse.plan_org_punto_3', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
     </ul>
-    {% include "_aviso_ventas.html" %}
   </label>
+  {% include "_aviso_ventas.html" %}
   {% if mostrar_prueba %}
   <p class="alert alerta" data-plan-prueba-aviso{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>{{ t('suscribirse.plan_prueba_aviso', dias=prueba_dias) }}</p>
   {% endif %}
