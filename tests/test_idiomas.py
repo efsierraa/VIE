@@ -505,6 +505,22 @@ def test_bandera_co_sigue_en_el_pie_y_en_acerca_como_pais(client):
     assert 'src="/static/bandera-co.svg"' in acerca
 
 
+@pytest.mark.parametrize(
+    ("idioma", "texto"),
+    [
+        ("es", "VIE — software libre (MIT)"),
+        ("en", "VIE — free software (MIT)"),
+        ("pt", "VIE — software livre (MIT)"),
+        ("fr", "VIE — logiciel libre (MIT)"),
+    ],
+)
+def test_pie_traduce_software_libre(client, idioma, texto):
+    client.cookies.set("vie_idioma", idioma)
+    pie = re.search(r'<footer class="foot">.*?</footer>', client.get("/login").text, re.S)
+    assert pie and texto in pie.group(0)
+    client.cookies.clear()
+
+
 def test_ingles_sirve_bandera_us_y_conserva_cookie_y_catalogo_js(client):
     client.cookies.clear()
     r = client.post(
