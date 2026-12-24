@@ -3112,7 +3112,7 @@
   "guarda.pase_rol": "Função",
   "guarda.pase_vigencia": "Válido até",
   "residente.corregir_contacto": "Corrigir contato",
-  "error.api.contacto_visita_obligatorio": "Informe um celular com WhatsApp ou um e-mail para o visitante",
+  "error.api.contacto_visita_obligatorio": "É obrigatório informar um celular com WhatsApp ou um e-mail para o visitante",
   "error.api.correo_sin_destinatario": "A visita não tem um e-mail para enviar o passe",
   "error.api.correo_desactivado": "O envio de e-mail está desativado no condomínio",
   "error.api.correo_sin_configurar": "O envio de e-mail não está configurado",

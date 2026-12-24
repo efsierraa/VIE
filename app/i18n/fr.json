@@ -3112,7 +3112,7 @@
   "guarda.pase_rol": "Rôle",
   "guarda.pase_vigencia": "Valide jusqu’à",
   "residente.corregir_contacto": "Modifier le contact",
-  "error.api.contacto_visita_obligatorio": "Indiquez un téléphone mobile avec WhatsApp ou un courriel pour le visiteur",
+  "error.api.contacto_visita_obligatorio": "Il est obligatoire d'indiquer un téléphone mobile avec WhatsApp ou un courriel pour le visiteur",
   "error.api.correo_sin_destinatario": "La visite n’a pas de courriel pour envoyer le laissez-passer",
   "error.api.correo_desactivado": "L’envoi de courriels est désactivé dans l’immeuble",
   "error.api.correo_sin_configurar": "L’envoi de courriels n’est pas configuré",

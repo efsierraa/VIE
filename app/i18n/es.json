@@ -3112,7 +3112,7 @@
   "guarda.pase_rol": "Rol",
   "guarda.pase_vigencia": "Vigente hasta",
   "residente.corregir_contacto": "Corregir contacto",
-  "error.api.contacto_visita_obligatorio": "Indica un celular móvil con WhatsApp o un correo para el visitante",
+  "error.api.contacto_visita_obligatorio": "Es obligatorio indicar un celular móvil con WhatsApp o un correo para el visitante",
   "error.api.correo_sin_destinatario": "La visita no tiene un correo al cual enviar el pase",
   "error.api.correo_desactivado": "El envío de correo está desactivado en el conjunto",
   "error.api.correo_sin_configurar": "El envío de correo no está configurado",

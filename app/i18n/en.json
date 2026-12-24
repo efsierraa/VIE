@@ -3112,7 +3112,7 @@
   "guarda.pase_rol": "Role",
   "guarda.pase_vigencia": "Valid until",
   "residente.corregir_contacto": "Edit contact",
-  "error.api.contacto_visita_obligatorio": "Provide a mobile phone with WhatsApp or an email for the visitor",
+  "error.api.contacto_visita_obligatorio": "A mobile phone with WhatsApp or an email is required for the visitor",
   "error.api.correo_sin_destinatario": "The visit has no email address to send the pass to",
   "error.api.correo_desactivado": "Email sending is disabled in the building",
   "error.api.correo_sin_configurar": "Email sending is not configured",
