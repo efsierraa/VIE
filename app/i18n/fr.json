@@ -3109,6 +3109,7 @@
   "comun.correo_visitante": "Courriel du visiteur",
   "comun.correo_visitante_ayuda": "Facultatif; si vous l’indiquez, nous enverrons le laissez-passer par courriel. Vous pouvez aussi le partager sur WhatsApp ou le montrer.",
   "paquetes.aviso_estado_limitado": "non envoyé : limite de courriels atteint",
+  "guarda.pase_instruccion_visitante": "Présentez ce laissez-passer à la guérite lors de votre entrée.",
   "guarda.pase_rol": "Rôle",
   "guarda.pase_vigencia": "Valide jusqu’à",
   "residente.corregir_contacto": "Modifier le contact",

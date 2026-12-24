@@ -875,7 +875,7 @@ def test_contenido_aviso_visita_texto_html_imagen_escape_y_vigencia(estado_conju
     assert "101" in texto
     assert "PASS12" in texto
     assert "Otro: <b>Guía</b>" in texto
-    assert i18n.traducir("es", "residente.pase_ayuda") in texto
+    assert i18n.traducir("es", "guarda.pase_instruccion_visitante") in texto
     assert i18n.traducir("es", "guarda.pase_un_solo_uso") in texto
     zona = zona_horaria_efectiva(conjunto)
     vigencia = expira.astimezone(zona).strftime("%d/%m/%Y %H:%M")
@@ -1030,7 +1030,7 @@ def test_idioma_del_aviso_en_manual_y_creacion(client, control, correo):
         assert r.status_code == 200, r.text
         envio = correo.aviso_envios[-1]
         assert i18n.traducir("pt", "guarda.pase_ingreso_titulo") in envio["asunto"]
-        assert i18n.traducir("pt", "residente.pase_ayuda") in envio["texto"]
+        assert i18n.traducir("pt", "guarda.pase_instruccion_visitante") in envio["texto"]
     finally:
         with SessionLocal() as db:
             db.query(User).filter(User.username == "guarda1").one().idioma = original_guarda

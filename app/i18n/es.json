@@ -3109,6 +3109,7 @@
   "comun.correo_visitante": "Correo del visitante",
   "comun.correo_visitante_ayuda": "Opcional; si lo indicas, enviaremos el pase por correo. También puedes compartirlo por WhatsApp o mostrarlo.",
   "paquetes.aviso_estado_limitado": "no enviado: límite de correos alcanzado",
+  "guarda.pase_instruccion_visitante": "Presenta este pase en portería al ingresar.",
   "guarda.pase_rol": "Rol",
   "guarda.pase_vigencia": "Vigente hasta",
   "residente.corregir_contacto": "Corregir contacto",

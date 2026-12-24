@@ -877,7 +877,7 @@ def construir_aviso_visita(
     else:
         instruccion = " ".join(
             (
-                i18n.traducir(codigo, "residente.pase_ayuda"),
+                i18n.traducir(codigo, "guarda.pase_instruccion_visitante"),
                 i18n.traducir(codigo, "guarda.pase_un_solo_uso"),
             )
         )

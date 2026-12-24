@@ -3109,6 +3109,7 @@
   "comun.correo_visitante": "Visitor email",
   "comun.correo_visitante_ayuda": "Optional; if provided, we will email the pass. You can also share it via WhatsApp or show it.",
   "paquetes.aviso_estado_limitado": "not sent: email limit reached",
+  "guarda.pase_instruccion_visitante": "Show this pass at the gate on entry.",
   "guarda.pase_rol": "Role",
   "guarda.pase_vigencia": "Valid until",
   "residente.corregir_contacto": "Edit contact",
