@@ -65,7 +65,10 @@ conjunto: precio inicial de **50.000 COP/mes**, hasta 10.000 cuentas por conjunt
 gracia tras vencer el periodo pagado y pago con Mercado Pago Suscripciones en COP. El
 **plan Organización** permite a una organización con más de un conjunto comprar varios
 conjuntos desde `/suscribirse` o agregar conjuntos adicionales desde `/suscripcion`, hasta
-10 por defecto (configurable en `/plataforma`). Si Mercado Pago falla o no está configurado,
+10 por defecto (configurable en `/plataforma`). Las organizaciones que necesitan más
+conjuntos que ese tope se atienden por ventas en `mariana.vazquez@vie-app.co`;
+superadministración las suscribe desde `/plataforma` con un CSV (detalle en
+[docs/suscripciones.md](docs/suscripciones.md)). Si Mercado Pago falla o no está configurado,
 la compra se gestiona por correo a `soporte@vie-app.co` y superadministración la activa
 desde `/plataforma → Pagos manuales`. La superadministración también puede deshabilitar los pagos en línea
 desde `/plataforma → Suscripciones`; el pago manual sigue disponible. Los conjuntos pagados
@@ -828,6 +831,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_VERIFICACION_HORAS` | Horas de vigencia del enlace de confirmación del alta en prueba | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Clave HMAC opcional dedicada a los hashes de elegibilidad de la prueba; si falta, se usa la clave HMAC de PII (`VIE_PII_KEY` o `VIE_SECRET`); rotarla impide detectar reuso de pruebas ya usadas | vacío |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones | `soporte@vie-app.co` |
+| `VIE_VENTAS_EMAIL` | Correo visible de ventas para organizaciones que superan el tope de conjuntos; el aviso es un enlace `mailto:` | `mariana.vazquez@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Suscripciones para pruebas; se usa fuera de producción | vacío |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Firma secreta de Webhooks para pruebas; valida `x-signature` | vacío |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Suscripciones para producción | vacío |

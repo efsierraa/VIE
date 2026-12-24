@@ -59,8 +59,11 @@ community: initial price **50,000 COP/month**, up to 10,000 accounts per communi
 days after the paid period ends, and payment through Mercado Pago Suscripciones in COP. The
 **Organization plan** lets an organization with more than one community buy several
 communities from `/suscribirse` or add additional communities from `/suscripcion`, up to 10
-by default (configurable in `/plataforma`). If Mercado Pago fails or is not configured, the
-purchase is handled by email at `soporte@vie-app.co`, and superadministration activates it
+by default (configurable in `/plataforma`). Organizations that need more communities than
+that limit are handled by sales at `mariana.vazquez@vie-app.co`; platform
+superadministration subscribes them from `/plataforma` with a CSV (details in
+[docs/suscripciones.md](docs/suscripciones.md)). If Mercado Pago fails or is not configured,
+the purchase is handled by email at `soporte@vie-app.co`, and superadministration activates it
 from `/plataforma → Manual payments`. Superadministration can also disable online payments from
 `/plataforma → Suscripciones`; manual payment remains available. Expired paid communities
 keep their data for 6 months; existing communities without a registered subscription remain
@@ -382,6 +385,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_VERIFICACION_HORAS` | Validity in hours of the trial signup confirmation link | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Optional dedicated HMAC key for trial eligibility hashes; if missing, the PII HMAC key (`VIE_PII_KEY` or `VIE_SECRET`) is used; rotating it breaks reuse detection for existing trials | empty |
 | `VIE_SOPORTE_EMAIL` | Visible support email in manual fallback and terms | `soporte@vie-app.co` |
+| `VIE_VENTAS_EMAIL` | Visible sales email for organizations above the community limit; the notice is a `mailto:` link | `mariana.vazquez@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Mercado Pago Suscripciones Access Token for tests; used outside production | empty |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Test Webhooks secret signature; validates `x-signature` | empty |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Mercado Pago Suscripciones Access Token for production | empty |

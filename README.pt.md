@@ -65,7 +65,10 @@ por condomínio: preço inicial de **50.000 COP/mês**, até 10.000 contas por c
 dias de carência após o fim do período pago e pagamento com Mercado Pago Assinaturas em
 COP. O **plano Organização** permite que uma organização com mais de um condomínio compre
 vários condomínios em `/suscribirse` ou adicione condomínios em `/suscripcion`, até 10 por
-padrão (configurável em `/plataforma`). Se o Mercado Pago falhar ou não estiver
+padrão (configurável em `/plataforma`). Organizações que precisam de mais condomínios que
+esse limite são atendidas por vendas em `mariana.vazquez@vie-app.co`; a superadministração
+as assina em `/plataforma` com um CSV (detalhes em
+[docs/suscripciones.md](docs/suscripciones.md)). Se o Mercado Pago falhar ou não estiver
 configurado, a compra é tratada por e-mail em `soporte@vie-app.co`, e a superadministração
 a ativa em `/plataforma → Pagamentos manuais`. A superadministração também pode desativar os pagamentos online
 em `/plataforma → Suscripciones`; o pagamento manual continua disponível. Condomínios pagos
@@ -822,6 +825,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_VERIFICACION_HORAS` | Horas de validade do link de confirmação do cadastro no teste | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Chave HMAC opcional dedicada aos hashes de elegibilidade do teste; se faltar, usa-se a chave HMAC de PII (`VIE_PII_KEY` ou `VIE_SECRET`); girá-la impede detectar a reutilização de testes já usados | vazio |
 | `VIE_SOPORTE_EMAIL` | E-mail visível de suporte no fallback manual e nos termos | `soporte@vie-app.co` |
+| `VIE_VENTAS_EMAIL` | E-mail visível de vendas para organizações acima do limite de condomínios; o aviso é um link `mailto:` | `mariana.vazquez@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token de Mercado Pago Assinaturas para testes; usado fora de produção | vazio |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Assinatura secreta de Webhooks para testes; valida `x-signature` | vazio |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token de Mercado Pago Assinaturas para produção | vazio |

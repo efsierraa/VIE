@@ -66,7 +66,10 @@ gratuitement. L’instance officielle sur `vie-app.co` est financée par un abon
 immeuble, 5 jours de grâce après la fin de la période payée et paiement avec Mercado Pago
 Abonnements en COP. Le **forfait Organisation** permet à une organisation de plus d’un
 immeuble d’acheter plusieurs immeubles depuis `/suscribirse` ou d’en ajouter depuis
-`/suscripcion`, jusqu’à 10 par défaut (configurable dans `/plataforma`). Si Mercado Pago
+`/suscripcion`, jusqu’à 10 par défaut (configurable dans `/plataforma`). Les organisations
+qui ont besoin de plus d’immeubles que ce plafond sont prises en charge par les ventes à
+`mariana.vazquez@vie-app.co` ; la superadministration les abonne depuis `/plataforma` avec
+un CSV (détails dans [docs/suscripciones.md](docs/suscripciones.md)). Si Mercado Pago
 échoue ou n’est pas configuré, l’achat est traité par courriel à `soporte@vie-app.co`, et
 la superadministration l’active depuis `/plataforma → Paiements manuels`. La superadministration peut aussi
 désactiver les paiements en ligne depuis `/plataforma → Suscripciones` ; le paiement manuel
@@ -800,6 +803,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PRUEBA_VERIFICACION_HORAS` | Heures de validité du lien de confirmation de l’inscription à l’essai | `24` |
 | `VIE_PRUEBA_HMAC_KEY` | Clé HMAC facultative dédiée aux hachages d’éligibilité de l’essai ; si elle manque, la clé HMAC de PII (`VIE_PII_KEY` ou `VIE_SECRET`) est utilisée ; la faire tourner empêche de détecter la réutilisation d’essais déjà effectués | vide |
 | `VIE_SOPORTE_EMAIL` | Courriel visible d’assistance dans le repli manuel et les conditions | `soporte@vie-app.co` |
+| `VIE_VENTAS_EMAIL` | Courriel visible des ventes pour les organisations au-delà du plafond d’immeubles ; l’avis est un lien `mailto:` | `mariana.vazquez@vie-app.co` |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_TEST` | Access Token Mercado Pago Abonnements pour les tests ; utilisé hors production | vide |
 | `VIE_MERCADOPAGO_WEBHOOK_SECRET_TEST` | Signature secrète Webhooks pour les tests ; valide `x-signature` | vide |
 | `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD` | Access Token Mercado Pago Abonnements pour la production | vide |
