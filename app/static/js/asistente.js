@@ -767,6 +767,51 @@ function configurarAsistente(dialogo) {
     aplicarEstado(datos);
   }
 
+  function agregarImagenesRespuesta(nodo, datos) {
+    const imagenes = Array.isArray(datos.imagenes) ? datos.imagenes : [];
+    const validas = [];
+    const patronImagen = /^\/api\/asistente\/imagen\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|webp)$/i;
+    imagenes.forEach((imagen) => {
+      if (!imagen || typeof imagen !== "object") return;
+      const url = typeof imagen.url === "string" ? imagen.url.trim() : "";
+      if (!patronImagen.test(url)) {
+        console.warn("asistente_imagen_url_invalida", url);
+        return;
+      }
+      const alt = typeof imagen.alt === "string" && imagen.alt.trim()
+        ? imagen.alt.trim()
+        : window.tSeguro("base.imagen_ampliada");
+      validas.push({url, alt});
+    });
+    if (!validas.length) return;
+    const galeria = document.createElement("div");
+    galeria.className = "asistente-imagenes";
+    validas.forEach(({url, alt}) => {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "asistente-imagen-ampliar";
+      boton.dataset.ampliarImagen = "";
+      boton.dataset.imagenAlt = alt;
+      boton.dataset.imagenZoom = "1";
+      boton.setAttribute(
+        "aria-label",
+        window.tSeguro("js.asistente.ampliar_imagen", {alt})
+      );
+      const imagen = document.createElement("img");
+      imagen.src = url;
+      imagen.alt = alt;
+      imagen.loading = "lazy";
+      boton.appendChild(imagen);
+      const pista = document.createElement("span");
+      pista.className = "asistente-imagen-ampliar-texto";
+      pista.setAttribute("aria-hidden", "true");
+      pista.textContent = `⤢ ${window.tSeguro("base.ampliar_imagen")}`;
+      boton.appendChild(pista);
+      galeria.appendChild(boton);
+    });
+    nodo.appendChild(galeria);
+  }
+
   function agregarAvisoFotos(nodo, datos) {
     if (typeof datos.aviso_fotos !== "string" || !datos.aviso_fotos.trim()) return;
     const aviso = document.createElement("p");
@@ -809,6 +854,7 @@ function configurarAsistente(dialogo) {
       return nodo;
     }
     agregarAvisoFotos(nodo, datos);
+    agregarImagenesRespuesta(nodo, datos);
     if (!validas.length) return nodo;
     const ul = document.createElement("ul");
     ul.className = "asistente-referencias";

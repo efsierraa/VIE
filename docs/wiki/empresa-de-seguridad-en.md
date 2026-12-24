@@ -63,7 +63,7 @@ The operating guide for public URL, SMTP, Twilio, templates, costs, and diagnost
 
 The public landing page is `/` and links to the current sign-in (`/login`) and to sales (`/suscribirse`). It explains that VIE's code is free (MIT), that anyone can copy, fork, adapt, and self-host it for free, and that the hosted-service subscription funds maintenance and continuous development. `/suscripcion` is the community administrator's management page, and `/condiciones` publishes the terms of service.
 
-Each **community** has its own monthly subscription and its own administration account. The **Organization plan** lets an organization with more than one community buy additional communities from `/suscripcion` up to the configurable limit (10 by default). The initial price is 50,000 COP/month per community and each community supports up to 10,000 accounts. Expired paid communities keep their data for 6 months and are then purged automatically if not renewed; existing communities without a registered subscription and those created directly by the platform remain exempt.
+Each **community** has its own monthly subscription and its own administration account. The **Organization plan** lets an organization with more than one community buy additional communities from `/suscripcion` up to the configurable limit (10 by default); if it needs more communities, it writes to sales at `mariana.vazquez@vie-app.co` and platform superadministration subscribes it from `/plataforma` with a CSV. The initial price is 50,000 COP/month per community and each community supports up to 10,000 accounts. Expired paid communities keep their data for 6 months and are then purged automatically if not renewed; existing communities without a registered subscription and those created directly by the platform remain exempt. New communities from the platform CSV are not exempt: they are born with a pending subscription.
 
 The **30-day free trial** is off by default and is enabled in `/plataforma → Suscripciones`. With the trial on and SMTP configured, a new public signup whose canonical email has not used a trial sends a confirmation link valid for 24 hours; confirming it activates the first community and its administration, while additional communities from the Organization plan remain pending payment and inactive. Without SMTP or if sending fails, the signup creates no account, organization, or community. The trial allows up to 25 total accounts and blocks community data exports. On day 30 access stops with no grace and the daily sweep deletes the trial's operational data, accounts, community and organization, requests, and reports with local attachments if there is no approved payment or manual activation before the purge; only an eligibility record with HMAC hashes remains. Paid, grace, exempt, or legacy communities are untouched. Payment approved or manually activated before the purge converts the community and the paid month starts at `max(hoy, fin_en)` if trial days remain. Notices appear in the app (`/suscripcion`, `/admin`, and public status) and are sent by SMTP at the configured warning days and on the last day. The same canonical email cannot start two trials but can start a paid signup. External backups and attachments already published in GitHub issues are not deleted automatically; the scope of that exception is still pending the maintainer's decision.
 
@@ -78,6 +78,16 @@ Manual payment requests and their activation or discard are in `/plataforma → 
 Turning the trial switch off prevents new trials; active trials continue their cycle until `fin_en`. Rollback is additive: no tables or data are deleted when it is disabled.
 
 Automatic payment uses Mercado Pago Suscripciones in COP and a signed webhook at `/webhooks/mercadopago`. If Mercado Pago is not configured or fails, the purchase shows `soporte@vie-app.co` and is recorded for manual activation. Mercado Pago credentials are loaded from local `.env` or Railway environment variables; they are never stored in the database or shown in the panel. The technical procedure and tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Buying more communities than the limit
+
+The self-service Organization plan allows purchases up to the current limit (10 by default), which appears with its current value on screen. If an organization needs more communities than that limit, it must write to sales at `mariana.vazquez@vie-app.co`. The notice appears in `/suscribirse` (Organization plan), in `/suscripcion` (Organization plan card and when the limit is reached), in limit errors, in `/condiciones`, on the landing page, in this wiki, and in the READMEs. The contact is a `mailto:` link that does not depend on SMTP or Mercado Pago; the operator can change it with `VIE_VENTAS_EMAIL` (default `mariana.vazquez@vie-app.co`). Platform superadministration handles these cases with the platform CSV; self-service does not change.
+
+**What to explain in support.** If an organization needs more than 10 communities, self-service is not enough: the person must write to sales at `mariana.vazquez@vie-app.co`. Sales or superadministration imports the CSV in `/plataforma → Subscriptions by CSV`, sends each contact their community's payment link, and the person pays with Mercado Pago or requests manual payment; superadministration activates the payment in `/plataforma → Manual payments`. The notice inside the app and the reached limit look like this:
+
+![Organization plan sales notice](suscripciones-mas-10-aviso.png)
+
+![Community limit reached in subscription management](suscripciones-tope-alcanzado.png)
 
 ### Manual payments for support
 
@@ -97,6 +107,60 @@ Superadministration signs in at `/login` with code `plataforma` and 2FA. The pat
 **Duplicate reference and common errors.** A reference is used once per payment within the same subscription. If it already exists, the API adds no extra month, returns an error, and leaves the request pending; do not tell the user the payment was applied. Other frequent responses: expired session (sign in again), no permission (the account is not superadministration), request already handled or nonexistent (reload the panel), invalid amount (must be a positive whole amount in COP), reference longer than 500 characters, and different amount (accepted and recorded). A community deactivated by the platform is not reactivated by a manual payment. A pending request does not stop the purge of an expired free trial.
 
 Technical detail and the API contract are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### CSV subscriptions from the platform
+
+Platform superadministration subscribes several communities of an **existing organization** from `/plataforma → Subscriptions by CSV` (anchor `#suscripciones-csv`). The card is always visible after **Manual payments** and before the **Subscriptions** settings. The CSV does not create the organization or administrations, does not start a free trial, and does not change the public limit of 10 communities by default, retention, cancellation, or Mercado Pago.
+
+**Superadministration steps.**
+
+1. Sign in to `/plataforma` with a `superadmin` account and 2FA and choose the **existing organization**.
+2. Download the template from `GET /plataforma/suscripciones/plantilla.csv`. The exact header is `conjunto,codigo,pais,precio,email_pago`.
+3. Fill in one row per community. The file is UTF-8 (BOM tolerated), comma-separated, up to 1 MB and 1000 rows.
+4. Upload the file and use **Preview**. Nothing is saved: you see per-row errors and which communities would be created, reported as duplicates, omitted, or converted.
+5. Check **Convert exempt communities** (`convertir_exentos`) only if you want to convert an existing community that is currently exempt into a pending subscription. The screen warns that it loses access until payment. Without that checkbox, exempt communities are omitted.
+6. Confirm the import. If any row has an error, nothing is created or changed. Reimporting the same CSV is safe: existing communities with a subscription are reported as duplicates without changing data or rotating tokens.
+7. Copy or download the complete `conjunto → enlace` table. Each organization's **Payment links** button shows and downloads that table again, without the 100-item cutoff of the subscriptions list.
+8. If a community has no administration yet, invite it later with the current `/plataforma` flow; the CSV does not create users. Send each contact the public link for their community.
+
+![Subscription CSV preview](suscripciones-csv-vista-previa.png)
+
+![Result with payment links](suscripciones-csv-resultado.png)
+
+![Organization payment links dialog](suscripciones-csv-enlaces.png)
+
+**Template columns.**
+
+| Column | Required | What it must contain |
+|---|---|---|
+| `conjunto` | yes | Community name, 2 to 120 characters; unique in the organization and in the CSV. |
+| `codigo` | yes | Community access code under VIE's code rule; unique globally and in the CSV. |
+| `pais` | no | Community country; if missing, `CO`. |
+| `precio` | no | Monthly price in COP, positive integer; if missing, the current global price. |
+| `email_pago` | no | Payer email; if missing, the email of an organization administration. If no administration has an email, the row is an error. |
+
+**What each result means.**
+
+- **New community:** born active with a pending `Suscripcion`, historical price, `payer_email`, and its own payment link. Access stays blocked until payment or manual activation; it is not an exempt community and has no free trial.
+- **Duplicate community:** an existing community that already has a `Suscripcion`. It is reported as a duplicate, not modified, and its token is not rotated.
+- **Omitted exempt community:** an existing community without a `Suscripcion` (usually active). It is omitted by default and does not lose access.
+- **Explicit conversion:** with `convertir_exentos`, that exempt community becomes a pending subscription and **loses access until payment or activation**. The warning appears in the preview.
+- **Row with an error:** blocks the whole import until the file is fixed.
+
+**Links, payment, and activation.**
+
+Each imported community gets its own public link `/suscripcion/estado/<checkout_token>`; the page shows status, validity, and price and shows no personal data without a session. The contact opens the link and pays with Mercado Pago or requests manual payment; if the community has no administration yet, the link allows requesting manual payment. Platform superadministration activates the payment in `/plataforma → Manual payments`: it records the manual payment, extends one month, and activates the community and its administration if they were pending. A pending request does not stop the purge of an expired free trial.
+
+**Common errors.**
+
+- File over 1 MB or over 1000 rows, header different from `conjunto,codigo,pais,precio,email_pago`, encoding other than UTF-8, or rows without commas.
+- Community name repeated in the organization or in the CSV, code repeated globally or in the CSV, invalid code format, or price that is not a positive integer in COP.
+- `email_pago` empty and an organization with no administration email.
+- The import exceeds the hard cap of 1000 communities for the organization.
+- Expired session or account without superadministration permission: sign in again with the right account; the operation is not applied.
+- After an error, fix the file and go back to the preview; the import creates nothing until every row is valid.
+
+The operation is audited in `EditLog` and available only to superadministration. Removing the card or endpoints does not affect subscriptions already created; cleaning an imported batch is a manual, destructive operation that requires prior approval. Technical detail is in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Staff accounts
 

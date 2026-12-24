@@ -9,13 +9,20 @@ guía técnica y operativa de esa suscripción.
 
 - La unidad de cobro es el **conjunto residencial**. Cada conjunto tiene su propia
   fila en `suscripciones` y su propia cuenta de administración.
-- Un conjunto de una misma organización se compra desde `/suscripcion`; el precio
-  inicial es de **50.000 COP/mes** por conjunto.
+- Un conjunto de una misma organización se compra desde `/suscribirse` o
+  `/suscripcion` hasta el tope vigente; el precio inicial es de
+  **50.000 COP/mes** por conjunto. Una organización que necesita más conjuntos
+  que el tope vigente (10 por defecto) se atiende por ventas en
+  `mariana.vazquez@vie-app.co` y superadministración la suscribe con CSV desde
+  `/plataforma` (ver **Suscripción por CSV desde plataforma**, más abajo).
 - El **plan Organización** es para organizaciones con más de un conjunto. La
   administración compra conjuntos adicionales desde `/suscripcion` hasta el tope
   configurable `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` (10 por defecto,
   editable entre 2 y 1000 en `/plataforma`). Cada conjunto adicional tiene su
-  propia fila en `suscripciones`, su propio pago mensual y su propio código.
+  propia fila en `suscripciones`, su propio pago mensual y su propio código. El
+  tope de autoservicio no cambia: las organizaciones que necesitan más
+  conjuntos que el tope vigente se atienden por ventas y CSV desde
+  `/plataforma`.
 - Al crear un conjunto adicional se crea una cuenta de administración propia para
   ese conjunto con el mismo usuario, nombres, correo y clave de quien compra; el
   nuevo conjunto y la cuenta nacen inactivos hasta confirmar el pago. Cada cuenta
@@ -27,7 +34,9 @@ guía técnica y operativa de esa suscripción.
 - Los conjuntos sin fila de suscripción son legados o creados por plataforma y
   quedan **exentos**. Los conjuntos vendidos desde la landing nacen pendientes y
   se activan con el pago aprobado, la activación manual o una prueba gratuita
-  habilitada.
+  habilitada. Los conjuntos nuevos creados por el CSV de plataforma no son
+  exentos: nacen con su fila de `Suscripcion` pendiente, como una suscripción
+  pagada normal.
 - **Estados guardados:** `pendiente`, `activa`, `cancelada`. El estado efectivo
   se deriva de las fechas: `pendiente`, `prueba`, `prueba_vencida`, `activa`,
   `cancelada_al_final`, `gracia`, `vencida` o `exenta`. La prueba gratuita usa
@@ -48,6 +57,16 @@ guía técnica y operativa de esa suscripción.
   del periodo ya pagado y no genera reembolsos automáticos.
 - **Precio:** las suscripciones existentes conservan el precio con el que se
   crearon; los cambios de `/plataforma` aplican a las nuevas.
+- **Aviso de ventas:** la interfaz avisa que una organización puede comprar más
+  conjuntos que el tope vigente y que para ese caso debe escribir a ventas en
+  `mariana.vazquez@vie-app.co`. El contacto es una constante de servidor con
+  override opcional `VIE_VENTAS_EMAIL` (defecto
+  `mariana.vazquez@vie-app.co`); no tiene columna ni campo editable en
+  `/plataforma`. El aviso es un enlace `mailto:` y no depende de SMTP ni de
+  Mercado Pago. Aparece en `/suscribirse` (plan Organización), `/suscripcion`
+  (tarjeta Plan Organización y al alcanzar el tope), los errores de límite,
+  `/condiciones`, la landing, la wiki y los READMEs. El tope se muestra con su
+  valor vigente, no con un 10 fijo.
 
 ## Prueba gratuita de 30 días
 
@@ -184,16 +203,21 @@ stateDiagram-v2
 | Ruta | Uso |
 |---|---|
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
-| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible crea una solicitud pendiente y envía el enlace de verificación. |
+| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible crea una solicitud pendiente y envía el enlace de verificación. En el plan Organización muestra el tope vigente y el aviso de ventas con enlace `mailto:`. |
 | `/suscribirse/verificar/<token>` | Enlace de un solo uso que confirma el correo, crea la Organización, el primer Conjunto y la administración en prueba, y muestra el código y el usuario para iniciar sesión. |
 | `/suscribirse/verificar-correo` | Aviso tras el alta con la hora de vencimiento del enlace y los pasos siguientes. |
-| `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización. |
+| `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización; muestra el tope vigente y el aviso de ventas al alcanzarlo. |
 | `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
 | `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia y referencia manual. El token no es una credencial de acceso. |
-| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; advierte que la prueba no tiene gracia y que una solicitud manual pendiente no detiene la baja. |
+| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; advierte que la prueba no tiene gracia, que una solicitud manual pendiente no detiene la baja y muestra el aviso de ventas con enlace `mailto:`. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
 | `/api/suscripcion/estado/<token>` | Estado mínimo sin datos personales para el sondeo de la página pública. |
 | `/api/plataforma/suscripciones/...` | Configuración (incluido el interruptor y los parámetros de prueba) y activación manual para superadministración. |
+| `GET /plataforma/suscripciones/plantilla.csv` | Plantilla CSV con cabecera `conjunto,codigo,pais,precio,email_pago`; solo superadministración. |
+| `POST /api/plataforma/organizaciones/{id}/suscripciones/csv/preview` | Vista previa del CSV de una Organización existente sin escritura y con errores por fila. |
+| `POST /api/plataforma/organizaciones/{id}/suscripciones/csv/importar` | Importación atómica del CSV (multipart `file` y `convertir_exentos`). |
+| `GET /api/plataforma/organizaciones/{id}/suscripciones/enlaces` | Tabla completa `conjunto → enlace` de la Organización. |
+| `GET /api/plataforma/organizaciones/{id}/suscripciones/enlaces.csv` | Descarga de la tabla completa `conjunto → enlace` en CSV. |
 
 ## Flujo de compra
 
@@ -214,7 +238,9 @@ stateDiagram-v2
    adicionales desde el formulario del **plan Organización** en `/suscripcion`;
    cada conjunto queda pendiente y su pago se sigue en
    `/suscripcion/estado/<token>` o desde la lista de conjuntos de la
-   organización.
+   organización. Si la organización necesita más conjuntos que el tope vigente,
+   el autoservicio no se usa: la persona escribe a ventas y superadministración
+   importa el CSV.
 4. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
    comprador autoriza el medio de pago en el checkout y vuelve a
    `/suscripcion/estado/<token>`. El `POST` a `/suscripcion/pagar` responde con un
@@ -238,6 +264,131 @@ stateDiagram-v2
    Conjunto y el mes empieza en `max(hoy, fin_en)`; una solicitud pendiente no
    detiene la purga al llegar `fin_en`.
 
+## Suscripción por CSV desde plataforma
+
+El CSV de `/plataforma` suscribe una **Organización existente** con varios
+conjuntos desde la administración de plataforma. Es la vía para organizaciones
+que superan el tope de autoservicio del plan Organización (10 por defecto) o que
+ventas decide atender de forma administrativa. No crea la Organización ni su
+administración, no inicia prueba gratuita, no sube el tope público de
+`/suscribirse` y `/suscripcion`, y no cambia la retención, la cancelación ni el
+cobro con Mercado Pago.
+
+La tarjeta **Suscripciones por CSV** está siempre visible en `/plataforma`,
+después de **Pagos manuales** y antes de la configuración de **Suscripciones**,
+con el ancla `#suscripciones-csv`.
+
+### Pasos de superadministración
+
+1. Entra a `/plataforma` con una cuenta `superadmin` y 2FA. En la tarjeta
+   **Suscripciones por CSV**, elige una **Organización existente**.
+2. Descarga la plantilla con `GET /plataforma/suscripciones/plantilla.csv`
+   (solo superadministración). La cabecera exacta es
+   `conjunto,codigo,pais,precio,email_pago`.
+3. Completa una fila por Conjunto. El archivo debe ser UTF-8 (se tolera BOM),
+   separado por comas, de hasta 1 MB y 1000 filas de datos.
+4. Sube el archivo y usa la **Vista previa**. La vista previa no escribe en la
+   base: muestra los errores por fila y qué Conjuntos se crearían, cuáles se
+   reportarían como duplicados, cuáles exentos se omitirían y cuáles se
+   convertirían.
+5. Si necesitas convertir Conjuntos existentes exentos, marca **Convertir
+   conjuntos exentos** (`convertir_exentos`). La interfaz advierte que esos
+   Conjuntos pierden su acceso hasta que se pague o se active manualmente. Sin
+   esa marca, los exentos se omiten.
+6. Confirma la importación. Es atómica: si alguna fila tiene error no se crea ni
+   se modifica nada. Reimportar el mismo CSV es idempotente; los existentes con
+   suscripción se reportan como duplicados sin modificar datos ni rotar tokens.
+7. La respuesta muestra la tabla completa `conjunto → enlace` para copiar o
+   descargar. La tabla permanece disponible en el botón **Enlaces de cobro** de
+   cada Organización (`GET .../enlaces` y `GET .../enlaces.csv`), sin el corte a
+   100 de la lista de suscripciones.
+8. Si los Conjuntos importados aún no tienen administración, invítala después
+   con el flujo actual de `/plataforma`; el CSV no crea usuarios. Envía a cada
+   responsable el enlace público de su Conjunto.
+
+### Columnas de la plantilla
+
+| Columna | Obligatoria | Regla |
+|---|---|---|
+| `conjunto` | sí | Nombre del Conjunto, de 2 a 120 caracteres; único en la Organización y dentro del CSV. |
+| `codigo` | sí | Código de acceso del Conjunto según la regla de códigos de VIE; único global y dentro del CSV. |
+| `pais` | no | País del Conjunto; si falta, `CO`. |
+| `precio` | no | Precio mensual en COP, entero positivo; si falta, se usa el precio global vigente. |
+| `email_pago` | no | Correo del pagador; si falta, se usa el correo de una administración de la Organización. Si la Organización no tiene ninguna administración con correo, la fila es un error. |
+
+### Qué hace cada fila
+
+| Fila | Resultado |
+|---|---|
+| Conjunto nuevo | Crea el Conjunto con `active=True` y una `Suscripcion` pendiente con el precio histórico (`precio_cop`), `payer_email` y su `checkout_token` propio. El acceso sigue bloqueado por el estado pendiente hasta el pago o la activación manual. |
+| Conjunto existente con `Suscripcion` | Se reporta como duplicado: no se modifica el Conjunto ni la suscripción y no se rota el token. |
+| Conjunto existente sin `Suscripcion` (exento) | Por defecto se omite. Con `convertir_exentos` se convierte a una `Suscripcion` pendiente y **pierde el acceso hasta pagar**. |
+| Fila con error | Impide la importación completa; se muestra la fila y el motivo en la vista previa y en la respuesta. |
+
+Los Conjuntos nuevos no pueden superar el tope duro de 1000 Conjuntos de la
+Organización (`MAX_CONJUNTOS_ORG`). Un Conjunto nuevo creado por CSV nace con
+su suscripción pendiente: no queda exento ni hereda la prueba gratuita.
+
+```mermaid
+stateDiagram-v2
+  [*] --> fila: CSV en vista previa
+  fila --> nuevo: Conjunto nuevo
+  fila --> duplicado: Conjunto existente con Suscripcion
+  fila --> omitido: Conjunto existente exento sin convertir_exentos
+  fila --> convertido: Conjunto existente exento con convertir_exentos
+  nuevo --> pendiente: Importación confirmada
+  convertido --> pendiente: Importación confirmada (pierde acceso hasta pagar)
+  pendiente --> activa: Pago aprobado o activación manual
+```
+
+### Endpoints
+
+| Método y ruta | Uso |
+|---|---|
+| `GET /plataforma/suscripciones/plantilla.csv` | Descarga la plantilla CSV con la cabecera exacta; solo superadministración. |
+| `POST /api/plataforma/organizaciones/{id}/suscripciones/csv/preview` | Vista previa sin escritura, con errores por fila y resultados por fila. |
+| `POST /api/plataforma/organizaciones/{id}/suscripciones/csv/importar` | Importación atómica; multipart con `file` y `convertir_exentos`. |
+| `GET /api/plataforma/organizaciones/{id}/suscripciones/enlaces` | Tabla completa `conjunto → enlace` de la Organización. |
+| `GET /api/plataforma/organizaciones/{id}/suscripciones/enlaces.csv` | Descarga la misma tabla en CSV. |
+
+### Enlaces de cobro y activación
+
+Cada suscripción importada tiene un enlace público
+`https://<host>/suscripcion/estado/<checkout_token>` por Conjunto, el mismo
+mecanismo que las suscripciones creadas en `/suscribirse` o `/suscripcion`. La
+página pública no muestra Organización, Conjunto ni datos personales sin sesión;
+el token no es una credencial de acceso. El CSV de enlaces contiene el Conjunto y
+su enlace; la tabla completa se sirve sin el corte a 100 de la lista de
+suscripciones.
+
+El pago sigue el flujo existente:
+
+- Con Mercado Pago configurado, el responsable abre el enlace de su Conjunto y
+  autoriza el `preapproval` mensual en COP.
+- Si Mercado Pago no está configurado o falla, o la persona elige pago manual,
+  el enlace permite solicitar pago manual. Esto funciona aunque el Conjunto
+  todavía no tenga administración.
+- Superadministración activa el pago en `/plataforma → Pagos manuales`; la
+  activación registra el pago manual, extiende un mes y activa el Conjunto y su
+  administración si estaban pendientes. Una solicitud manual pendiente no
+  detiene la purga de una prueba gratuita vencida.
+
+### Seguridad, auditoría y reversión
+
+- Solo `superadmin` puede descargar la plantilla, previsualizar, importar y
+  consultar enlaces. Otros roles no tienen acceso a estas rutas.
+- La importación multipart valida el encabezado `Origin`, respeta el límite de
+  tasa y registra la operación en `EditLog`; no expone correos ni tokens
+  completos en logs.
+- La vista previa no modifica datos. La importación es atómica e idempotente:
+  los duplicados se reportan sin rotar tokens.
+- No hay migración de esquema: `email_ventas` no es una columna ni un campo de
+  `/plataforma`, y se resuelve con la constante de servidor y el override
+  `VIE_VENTAS_EMAIL`.
+- La reversión es aditiva: quitar la tarjeta y los endpoints no afecta las
+  suscripciones creadas. Limpiar un lote importado es una operación manual y
+  destructiva que requiere aprobación previa del mantenedor.
+
 ## Variables de entorno
 
 | Variable | Uso | Defecto |
@@ -251,6 +402,7 @@ stateDiagram-v2
 | `VIE_SUSCRIPCION_MAX_CONJUNTOS_ORGANIZACION` | Tope inicial de conjuntos por organización para el plan Organización (2 a 1000). | `10` |
 | `VIE_SUSCRIPCION_DIAS_GRACIA` | Días de gracia iniciales de las suscripciones pagadas. | `5` |
 | `VIE_SOPORTE_EMAIL` | Correo visible de soporte en el fallback manual y condiciones. | `soporte@vie-app.co` |
+| `VIE_VENTAS_EMAIL` | Override opcional del correo visible de ventas para organizaciones que superan el tope de conjuntos; el aviso es un enlace `mailto:`. | `mariana.vazquez@vie-app.co` |
 | `VIE_RETENCION_VENCIDA_MESES` | Meses de conservación de datos operativos tras vencer o cancelarse una suscripción pagada (no aplica a la prueba gratuita). | `6` |
 | `VIE_PRUEBA_HABILITADA` | `1` enciende la prueba gratuita de 30 días al crear la configuración; después se edita con el interruptor de `/plataforma → Suscripciones`. | `0` |
 | `VIE_PRUEBA_DIAS` | Duración inicial de la prueba gratuita en días. | `30` |
@@ -279,6 +431,8 @@ de checkout, las rutas de pago automático responden con el aviso de pagos
 deshabilitados y la solicitud de pago manual sigue disponible.
 El tope del plan Organización se valida al comprar conjuntos adicionales desde
 `/suscripcion`; las altas directas de superadministración son administrativas.
+El correo de ventas no se edita en `/plataforma`: es la constante de servidor
+`mariana.vazquez@vie-app.co` con override `VIE_VENTAS_EMAIL`.
 
 ## Configurar Mercado Pago
 
@@ -475,6 +629,10 @@ SMTP de captura:
 | No regresión | No toca Conjuntos pagados, en gracia, exentos o legados; la retención de 6 meses y la gracia de suscripciones pagadas siguen igual. |
 | Persistencia | Migración aditiva en SQLite y PostgreSQL; reinicio y ejecución repetida del barrido no duplican ni borran de más. |
 | Interfaces | i18n en español, inglés, portugués y francés; verificación de correo, recordatorios por SMTP, avisos en `/suscripcion`, `/admin` y estado público; advertencias en `/condiciones`. |
+| CSV de plataforma | Plantilla exacta, UTF-8 con BOM tolerado, coma, límites de 1 MB y 1000 filas; vista previa sin escritura y errores por fila; importación atómica e idempotente; duplicados reportados sin rotar tokens; exentos omitidos salvo `convertir_exentos`; tope duro de 1000 Conjuntos; conjunto nuevo `active=True` con suscripción pendiente, precio histórico, `payer_email` y enlace; solo superadmin, validación de `Origin`, límite de tasa y auditoría en `EditLog` sin correos ni tokens completos. |
+| Aviso de ventas | Muestra el tope vigente y un enlace `mailto:` en `/suscribirse`, `/suscripcion`, errores de límite, `/condiciones`, landing, wiki y READMEs en los cuatro idiomas; `VIE_VENTAS_EMAIL` cambia el contacto sin depender de SMTP ni de Mercado Pago. |
 
 La QA visual, las 36 capturas de escritorio y móvil y sus medidas se registran
-en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md).
+en [`docs/qa/prueba-gratuita/README.md`](qa/prueba-gratuita/README.md). Las
+capturas y medidas de la suscripción por CSV y del aviso de ventas de #346 están
+en [`docs/qa/suscripciones-csv-346/README.md`](qa/suscripciones-csv-346/README.md).

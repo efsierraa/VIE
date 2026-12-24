@@ -178,6 +178,8 @@ def test_enlaces_internos_de_la_wiki_resuelven():
             if destino.startswith(("http://", "https://", "#")):
                 continue
             nombre = destino.split("#", 1)[0]
+            if not nombre.endswith(".md") and (WIKI_DIR / nombre).is_file():
+                continue
             if not nombre.endswith(".md"):
                 nombre += ".md"
             if not (WIKI_DIR / nombre).is_file():

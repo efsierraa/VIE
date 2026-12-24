@@ -40,6 +40,10 @@ A única fonte permitida é a wiki do GitHub do VIE (`https://github.com/efsierr
 
 O assistente prefere as páginas da wiki no idioma ativo da interface (`*-en.md`, `*-pt.md`, `*-fr.md` ou as páginas-base em espanhol); se o idioma ativo não tiver páginas correspondentes, recorre às páginas em espanhol e, se elas também não existirem, às disponíveis como reserva. O modelo recebe a instrução de responder no idioma ativo. As referências devolvidas são validadas no servidor contra as páginas reais da wiki; qualquer página inexistente é descartada e, se a resposta não ficar sustentada por nenhuma página real, mostra-se o aviso de não cobertura com link para `/soporte`.
 
+## Imagens do app
+
+Quando a página da wiki que sustenta a resposta inclui capturas reais, o assistente pode mostrar até três imagens do app no diálogo, além dos links das páginas. As imagens são servidas pela mesma instância (`/api/asistente/imagen/<archivo>`) após validar que o arquivo existe em uma página citada; não se inventam imagens nem se usam caminhos externos. Ao clicar em uma imagem, ela abre em tamanho real no visualizador ampliado do app; o botão «+»/«−» ou um clique na imagem alterna o zoom, é possível rolar ou usar as setas para percorrê-la e fecha com o botão de fechar, o fundo ou Escape. Por exemplo, para mais de 10 condomínios a wiki mostra o aviso de vendas, a pré-visualização do CSV, o resultado com links e o diálogo de links de cobrança.
+
 ## Chave própria do conjunto (administração)
 
 A administração de cada conjunto pode abrir `/admin/asistente` pelo menu de administração ou pelo cartão **Uso e custos do assistente** em `/admin`. Enquanto não guardar uma chave própria, o conjunto herda a chave, o orçamento e os limites da plataforma, e a página mostra o estado de herança.

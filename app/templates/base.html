@@ -137,8 +137,14 @@
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
-    <button type="button" class="visor-foto-cerrar" data-cerrar-imagen aria-label="{{ t('comun.cerrar') }}">✕</button>
-    <img id="visor-imagen-img" class="visor-foto-imagen" alt="">
+    <div class="visor-foto-controles">
+      <button type="button" class="visor-foto-zoom" id="visor-imagen-zoom" aria-pressed="false" aria-label="{{ t('base.ampliar_imagen') }}" title="{{ t('base.ampliar_imagen') }}" hidden>＋</button>
+      <span id="visor-imagen-ayuda" class="visor-foto-ayuda" hidden>{{ t('base.arrastrar_imagen') }}</span>
+      <button type="button" class="visor-foto-cerrar" data-cerrar-imagen aria-label="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <div class="visor-foto-lienzo" id="visor-imagen-lienzo" role="group" tabindex="0" aria-label="{{ t('base.imagen_ampliada') }}">
+      <img id="visor-imagen-img" class="visor-foto-imagen" alt="">
+    </div>
   </div>
 </dialog>
 <script src="{{ estatico('/static/js/i18n_base.js') }}"></script>

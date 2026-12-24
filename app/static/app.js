@@ -877,7 +877,58 @@ document.addEventListener("keydown", (e) => {
 const visorImagen = document.getElementById("visor-imagen");
 const visorImagenImg = document.getElementById("visor-imagen-img");
 const cerrarVisorImagen = visorImagen ? visorImagen.querySelector("[data-cerrar-imagen]") : null;
+const zoomVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-zoom") : null;
+const marcoVisorImagen = visorImagen ? visorImagen.querySelector(".visor-foto-marco") : null;
+const ayudaVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-ayuda") : null;
+const lienzoVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-lienzo") : null;
+const VALOR_IMAGEN_ZOOM = "1";
 let disparadorImagen = null;
+let visorPermiteZoomImagen = false;
+
+function fijarZoomVisor(activo) {
+  if (!visorImagen || !marcoVisorImagen) return;
+  visorImagen.classList.toggle("zoom", activo);
+  marcoVisorImagen.classList.toggle("zoom", activo);
+  if (lienzoVisorImagen) {
+    lienzoVisorImagen.scrollLeft = 0;
+    lienzoVisorImagen.scrollTop = 0;
+    if (activo) lienzoVisorImagen.setAttribute("aria-describedby", "visor-imagen-ayuda");
+    else lienzoVisorImagen.removeAttribute("aria-describedby");
+  }
+  if (ayudaVisorImagen) ayudaVisorImagen.hidden = !activo;
+  if (!zoomVisorImagen) return;
+  const etiqueta = activo ? traducirAviso("base.reducir_imagen") : traducirAviso("base.ampliar_imagen");
+  zoomVisorImagen.textContent = activo ? "−" : "＋";
+  zoomVisorImagen.setAttribute("aria-pressed", activo ? "true" : "false");
+  zoomVisorImagen.setAttribute("aria-label", etiqueta);
+  zoomVisorImagen.setAttribute("title", etiqueta);
+}
+
+function alternarZoomVisor() {
+  if (!visorImagen || !visorImagen.open || !visorPermiteZoomImagen) return;
+  fijarZoomVisor(!visorImagen.classList.contains("zoom"));
+}
+
+function desplazarVisorImagen(lienzo, tecla) {
+  const paso = 60;
+  const pagina = Math.max(lienzo.clientHeight * 0.8, paso);
+  if (tecla === "ArrowRight") lienzo.scrollLeft += paso;
+  else if (tecla === "ArrowLeft") lienzo.scrollLeft -= paso;
+  else if (tecla === "ArrowDown") lienzo.scrollTop += paso;
+  else if (tecla === "ArrowUp") lienzo.scrollTop -= paso;
+  else if (tecla === "PageDown") lienzo.scrollTop += pagina;
+  else if (tecla === "PageUp") lienzo.scrollTop -= pagina;
+  else if (tecla === "Home") {
+    lienzo.scrollLeft = 0;
+    lienzo.scrollTop = 0;
+  } else if (tecla === "End") {
+    lienzo.scrollLeft = Math.max(lienzo.scrollWidth - lienzo.clientWidth, 0);
+    lienzo.scrollTop = Math.max(lienzo.scrollHeight - lienzo.clientHeight, 0);
+  } else {
+    return false;
+  }
+  return true;
+}
 
 function urlDeImagen(disparador) {
   const href = disparador.getAttribute("href");
@@ -894,23 +945,43 @@ if (visorImagen && visorImagenImg) {
     if (!origen) return;
     e.preventDefault();
     disparadorImagen = disparador;
+    visorPermiteZoomImagen = disparador.dataset.imagenZoom === VALOR_IMAGEN_ZOOM;
+    visorImagen.classList.toggle("permite-zoom", visorPermiteZoomImagen);
     visorImagenImg.src = origen;
-    visorImagenImg.alt = disparador.dataset.imagenAlt || window.t("base.imagen_ampliada");
+    visorImagenImg.alt = disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
+    if (zoomVisorImagen) zoomVisorImagen.hidden = !visorPermiteZoomImagen;
+    fijarZoomVisor(visorPermiteZoomImagen);
     if (!visorImagen.open) visorImagen.showModal();
-    if (cerrarVisorImagen) cerrarVisorImagen.focus();
+    if (visorPermiteZoomImagen && lienzoVisorImagen) lienzoVisorImagen.focus();
+    else if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
   if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
+  if (zoomVisorImagen) zoomVisorImagen.addEventListener("click", alternarZoomVisor);
+  visorImagenImg.addEventListener("click", () => {
+    if (visorPermiteZoomImagen) alternarZoomVisor();
+  });
+  if (lienzoVisorImagen) {
+    lienzoVisorImagen.addEventListener("keydown", (e) => {
+      if (!visorImagen.classList.contains("zoom")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!desplazarVisorImagen(lienzoVisorImagen, e.key)) return;
+      e.preventDefault();
+    });
+  }
   // Una foto borrada o inaccesible no deja un modal vacío.
   visorImagenImg.addEventListener("error", () => {
     if (!visorImagen.open) return;
     visorImagen.close();
-    alert(window.t("app.imagen_no_carga"));
+    alert(traducirAviso("app.imagen_no_carga"));
   });
   // El fondo del diálogo cierra; el marco y la foto no.
   visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
   visorImagen.addEventListener("close", () => {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";
+    fijarZoomVisor(false);
+    visorImagen.classList.remove("permite-zoom");
+    visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;
     disparadorImagen = null;
     if (disparador && disparador.isConnected) disparador.focus({preventScroll: true});

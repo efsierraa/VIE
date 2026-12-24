@@ -40,6 +40,10 @@ La seule source permise est la wiki GitHub de VIE (`https://github.com/efsierraa
 
 L’assistant privilégie les pages de la wiki dans la langue active de l’interface (`*-fr.md`, `*-en.md`, `*-pt.md` ou les pages de base en espagnol) ; si la langue active n’a pas de pages correspondantes, il recourt aux pages en espagnol et, si elles n’existent pas non plus, à celles disponibles comme solution de rechange. Le modèle reçoit l’instruction de répondre dans la langue active. Les références qu’il retourne sont validées sur le serveur contre les pages réelles de la wiki; toute page inexistante est écartée et, si la réponse ne reste appuyée par aucune page réelle, l’avis d’absence de couverture avec lien vers `/soporte` est affiché.
 
+## Images de l’application
+
+Lorsque la page de la wiki qui appuie la réponse contient de vraies captures, l’assistant peut afficher jusqu’à trois images de l’application dans le dialogue, en plus des liens vers les pages. Les images sont servies par la même instance (`/api/asistente/imagen/<archivo>`) après vérification que le fichier existe dans une page citée ; aucune image n’est inventée et aucune route externe n’est utilisée. Un clic sur une image l’ouvre à taille réelle dans le visualiseur agrandi de l’application ; le bouton « + »/« − » ou un clic sur l’image bascule le zoom, on peut défiler ou utiliser les flèches pour la parcourir, et elle se ferme avec le bouton de fermeture, l’arrière-plan ou Échap. Par exemple, pour plus de 10 immeubles, la wiki montre l’avis des ventes, l’aperçu du CSV, le résultat avec les liens et le dialogue des liens de paiement.
+
 ## Clé propre de la copropriété (administration)
 
 L’administration de chaque copropriété peut ouvrir `/admin/asistente` depuis le menu d’administration ou la carte **Utilisation et coûts de l’assistant** de `/admin`. Tant qu’elle n’enregistre pas de clé propre, la copropriété hérite de la clé, du budget et des limites de la plateforme, et la page affiche l’état d’héritage.

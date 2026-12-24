@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
 from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, marca, origen, pii, recordatorios, suscripciones
+from app.auditoria import registrar_edicion as _registrar_edicion
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -3515,41 +3516,6 @@ class EditarPaqueteIn(BaseModel):
     numero_guia: str | None = None  # None = no tocar; "" = borrar
 
 
-def _registrar_edicion(
-    db: Session,
-    entity_type: str,
-    entity_uuid: str,
-    editor: User,
-    cambios: list[str],
-    conjunto_id: int | None = None,
-) -> None:
-    """Guarda en el control de ediciones qué cambió, quién y cuándo.
-
-    El conjunto es el del editor; la plataforma no tiene conjunto propio, así que
-    indica el de destino. Sin conjunto no hay dónde registrar: queda el log
-    estructurado."""
-    if not cambios:
-        return
-    destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
-    if destino is None:
-        log.warning(
-            "edicion_sin_conjunto entity=%s editor=%s cambios=%s",
-            entity_type,
-            editor.username,
-            " · ".join(cambios),
-        )
-        return
-    db.add(
-        EditLog(
-            conjunto_id=destino,
-            entity_type=entity_type,
-            entity_uuid=entity_uuid,
-            editor_id=editor.id,
-            cambios=" · ".join(cambios),
-        )
-    )
-
-
 def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
     """El guarda edita solo lo suyo dentro del periodo de gracia; el admin, a voluntad."""
     if user.role == "admin":
@@ -5532,6 +5498,38 @@ def _error_bd_plataforma_asistente(
         503,
         "almacenamiento_no_disponible",
         "asistente.config_almacenamiento_no_disponible",
+    )
+
+
+@router.get("/asistente/imagen/{archivo}")
+def imagen_asistente(
+    request: Request,
+    archivo: str,
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN, permitir_vencida=True)),
+):
+    """Sirve una imagen plana de la wiki activa al diálogo de soporte."""
+    try:
+        verificar_limite(request, "asistente-imagen", 240, 60)
+    except HTTPException as exc:
+        raise HTTPException(
+            429,
+            i18n.tr(request, "error.api.demasiados_intentos"),
+            headers=dict(exc.headers or {}),
+        ) from exc
+    registrar_intento(request, "asistente-imagen")
+    resultado = asistente_soporte.leer_imagen_wiki(archivo)
+    if resultado is None:
+        raise HTTPException(
+            404, i18n.tr(request, "asistente.imagen_no_encontrada")
+        )
+    datos, media_type = resultado
+    return Response(
+        content=datos,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

@@ -65,6 +65,7 @@ MAX_CONJUNTOS_ORG_DEFECTO = 10
 MIN_CONJUNTOS_ORG = 2
 MAX_CONJUNTOS_ORG = 1000
 EMAIL_SOPORTE_DEFECTO = "soporte@vie-app.co"
+EMAIL_VENTAS_DEFECTO = "mariana.vazquez@vie-app.co"
 MAX_PRECIO = 100_000_000
 MIN_PRECIO = 1000
 MAX_LIMITE_USUARIOS = 1_000_000
@@ -181,6 +182,51 @@ def _email_soporte_entorno() -> str:
     except ContactoInvalido:
         correo = EMAIL_SOPORTE_DEFECTO
     return correo or EMAIL_SOPORTE_DEFECTO
+
+
+def _normalizar_email_ventas(valor: str) -> str:
+    try:
+        correo = normalizar_email(valor)
+    except ContactoInvalido:
+        log.warning("ventas_email_invalido")
+        return EMAIL_VENTAS_DEFECTO
+    if not correo:
+        log.warning("ventas_email_invalido")
+        return EMAIL_VENTAS_DEFECTO
+    return correo
+
+
+def email_ventas() -> str:
+    """Correo de ventas para organizaciones que superan el plan público.
+
+    Es constante de servidor (la columna legada `email_ventas` se elimina al
+    arrancar). `VIE_VENTAS_EMAIL` se lee del entorno en cada llamada y un valor
+    inválido registra una advertencia y cae al buzón por defecto.
+    """
+    return _normalizar_email_ventas(
+        os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO
+    )
+
+
+def tope_ventas_aviso(maximo=None, config=None) -> int:
+    """Máximo de conjuntos que muestra el aviso de ventas.
+
+    Precedencia: `maximo` explícito; si es None, `config.max_conjuntos_organizacion`
+    (o la clave homónima si `config` es un dict); si tampoco existe o no es
+    entero, `MAX_CONJUNTOS_ORG_DEFECTO`. Un objeto no dict sin el atributo cae
+    directamente al valor por defecto.
+    """
+    valor = maximo
+    if valor is None and config is not None:
+        valor = getattr(config, "max_conjuntos_organizacion", None)
+        if valor is None and isinstance(config, dict):
+            valor = config.get("max_conjuntos_organizacion")
+    if valor is None:
+        return MAX_CONJUNTOS_ORG_DEFECTO
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return MAX_CONJUNTOS_ORG_DEFECTO
 
 
 def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:
@@ -569,6 +615,7 @@ def resumen_organizacion(
 ) -> dict:
     """Datos del plan Organización: conjuntos actuales de la organización y tope."""
     maximo = int((config or config_lectura(db)).max_conjuntos_organizacion)
+    correo_ventas = email_ventas()
     if conjunto is None or not conjunto.organization_id:
         return {
             "organizacion": None,
@@ -576,6 +623,7 @@ def resumen_organizacion(
             "max_conjuntos": maximo,
             "puede_agregar": False,
             "disponibles": 0,
+            "email_ventas": correo_ventas,
             "lista": [],
         }
     filas = (
@@ -604,6 +652,7 @@ def resumen_organizacion(
         "max_conjuntos": maximo,
         "puede_agregar": total < maximo,
         "disponibles": max(0, maximo - total),
+        "email_ventas": correo_ventas,
         "lista": lista,
     }
 

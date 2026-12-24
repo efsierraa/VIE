@@ -528,6 +528,21 @@ def test_gracia_mantiene_acceso_y_cancelacion_conserva_periodo(client, monkeypat
         _limpiar_por_codigo(datos["codigo"])
 
 
+def test_tope_ventas_aviso_prioriza_maximo_y_lee_config():
+    from types import SimpleNamespace
+
+    assert suscripciones.tope_ventas_aviso(4, {"max_conjuntos_organizacion": 7}) == 4
+    assert suscripciones.tope_ventas_aviso(None, {"max_conjuntos_organizacion": 7}) == 7
+    assert (
+        suscripciones.tope_ventas_aviso(
+            None, SimpleNamespace(max_conjuntos_organizacion=9)
+        )
+        == 9
+    )
+    assert suscripciones.tope_ventas_aviso(None, {}) == suscripciones.MAX_CONJUNTOS_ORG_DEFECTO
+    assert suscripciones.tope_ventas_aviso(None, None) == suscripciones.MAX_CONJUNTOS_ORG_DEFECTO
+
+
 def test_limite_de_cuentas_aplica_a_api_y_csv(client):
     from app.models import User as Usuario
 

@@ -63,7 +63,7 @@ Le guide d’exploitation de l’URL publique, SMTP, Twilio, modèles, coûts et
 
 La page d’accueil publique est `/` et mène à la connexion actuelle (`/login`) et à la vente (`/suscribirse`). Elle explique que le code de VIE est libre (MIT), que chacun peut le copier, le forker, l’adapter et l’auto-héberger gratuitement, et que l’abonnement du service hébergé finance la maintenance et le développement continu. `/suscripcion` est la gestion de l’administrateur de l’immeuble et `/condiciones` publie les conditions du service.
 
-Chaque **immeuble** a son propre abonnement mensuel et son propre compte d’administration. Le **forfait Organisation** permet à une organisation de plus d’un immeuble d’acheter des immeubles supplémentaires depuis `/suscripcion` jusqu’à la limite configurable (10 par défaut). Le prix initial est de 50 000 COP/mois par immeuble et chaque immeuble admet jusqu’à 10 000 comptes. Les immeubles payés expirés conservent leurs données pendant 6 mois, puis sont purgés automatiquement s’ils ne sont pas renouvelés ; les immeubles existants sans abonnement enregistré et ceux créés directement par la plateforme restent exemptés.
+Chaque **immeuble** a son propre abonnement mensuel et son propre compte d’administration. Le **forfait Organisation** permet à une organisation de plus d’un immeuble d’acheter des immeubles supplémentaires depuis `/suscripcion` jusqu’à la limite configurable (10 par défaut) ; si elle en a besoin de plus, elle écrit aux ventes à `mariana.vazquez@vie-app.co` et la superadministration la souscrit depuis `/plataforma` avec un CSV. Le prix initial est de 50 000 COP/mois par immeuble et chaque immeuble admet jusqu’à 10 000 comptes. Les immeubles payés expirés conservent leurs données pendant 6 mois, puis sont purgés automatiquement s’ils ne sont pas renouvelés ; les immeubles existants sans abonnement enregistré et ceux créés directement par la plateforme restent exemptés. Les nouveaux immeubles du CSV de la plateforme ne sont pas exemptés : ils naissent avec un abonnement en attente.
 
 L’**essai gratuit de 30 jours** est désactivé par défaut et s’active dans `/plataforma → Suscripciones`. Avec l’essai actif et SMTP configuré, une nouvelle inscription publique dont le courriel canonique n’a pas déjà utilisé un essai envoie un lien de confirmation valable 24 heures ; une fois le lien confirmé, le premier immeuble et son administration démarrent actifs, et les immeubles supplémentaires du forfait Organisation restent en attente de paiement et inactifs. Sans SMTP ou si l’envoi échoue, l’inscription ne crée ni compte, ni organisation, ni immeuble. L’essai admet jusqu’à 25 comptes au total et bloque les exports de données de l’immeuble. Au 30e jour, l’accès est coupé sans période de grâce et le balayage quotidien supprime les données opérationnelles, les comptes, l’immeuble et l’organisation de l’inscription, les demandes et les signalements avec leurs pièces jointes locales s’il n’y a pas de paiement approuvé ni d’activation manuelle avant la purge ; il ne reste qu’un registre d’éligibilité avec des hachages HMAC. Les immeubles payés, en grâce, exemptés ou hérités ne sont pas touchés. Un paiement approuvé ou activé manuellement avant la purge convertit l’immeuble et le mois payé commence à `max(hoy, fin_en)` s’il reste des jours d’essai. Les avis apparaissent dans l’application (`/suscripcion`, `/admin` et l’état public) et sont envoyés par SMTP aux jours d’avertissement configurés et le dernier jour. Un même courriel canonique ne peut pas commencer deux essais, mais peut commencer une inscription payante. Les sauvegardes externes et les pièces jointes déjà publiées dans des issues GitHub ne sont pas supprimées automatiquement ; la portée de cette exception reste en attente de la décision du mainteneur.
 
@@ -78,6 +78,16 @@ Les demandes de paiement manuel et leur activation ou écartement se trouvent da
 Couper l’interrupteur de l’essai empêche les nouveaux essais ; ceux déjà actifs suivent leur cycle jusqu’à `fin_en`. La réversion est additive : aucune table ni donnée n’est supprimée lorsqu’il est désactivé.
 
 Le paiement automatique utilise Mercado Pago Abonnements en COP et un webhook signé sur `/webhooks/mercadopago`. Si Mercado Pago n’est pas configuré ou échoue, l’achat affiche `soporte@vie-app.co` et est enregistré pour activation manuelle. Les identifiants Mercado Pago sont chargés depuis le `.env` local ou les variables Railway ; ils ne sont jamais enregistrés dans la base ni affichés dans le panneau. La procédure technique et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Acheter plus d’immeubles que la limite
+
+Le forfait Organisation en libre-service permet d’acheter jusqu’à la limite en vigueur (10 par défaut), affichée avec sa valeur actuelle à l’écran. Si une organisation a besoin de plus d’immeubles que cette limite, elle doit écrire aux ventes à `mariana.vazquez@vie-app.co`. L’avis apparaît dans `/suscribirse` (forfait Organisation), dans `/suscripcion` (carte Forfait Organisation et lorsque la limite est atteinte), dans les erreurs de limite, dans `/condiciones`, sur la page d’accueil, dans cette wiki et dans les README. Le contact est un lien `mailto:` qui ne dépend ni de SMTP ni de Mercado Pago ; l’opérateur peut le modifier avec `VIE_VENTAS_EMAIL` (par défaut `mariana.vazquez@vie-app.co`). La superadministration traite ces cas avec le CSV de la plateforme ; le libre-service ne change pas.
+
+**À expliquer pour l’assistance.** Si une organisation a besoin de plus de 10 immeubles, le libre-service ne suffit pas : la personne doit écrire aux ventes à `mariana.vazquez@vie-app.co`. Les ventes ou la superadministration importent le CSV dans `/plataforma → Abonnements par CSV`, envoient à chaque responsable le lien de paiement de son immeuble et la personne paie avec Mercado Pago ou demande un paiement manuel ; la superadministration active le paiement dans `/plataforma → Paiements manuels`. L’avis dans l’application et la limite atteinte ressemblent à ceci :
+
+![Avis des ventes du forfait Organisation](suscripciones-mas-10-aviso.png)
+
+![Limite d’immeubles atteinte dans la gestion de l’abonnement](suscripciones-tope-alcanzado.png)
 
 ### Paiements manuels pour l’assistance
 
@@ -97,6 +107,60 @@ La superadministration se connecte à `/login` avec le code `plataforma` et la 2
 **Référence en double et erreurs fréquentes.** Une référence s’utilise une fois par paiement dans le même abonnement. Si elle existe déjà, l’API n’ajoute aucun mois, renvoie une erreur et laisse la demande en attente ; ne dites pas à la personne que le paiement a été appliqué. Autres réponses fréquentes : session expirée (reconnectez-vous), sans permission (le compte n’est pas de superadministration), demande déjà traitée ou inexistante (rechargez le panneau), montant invalide (doit être un entier positif en COP), référence de plus de 500 caractères et montant différent (accepté et enregistré). Un immeuble désactivé par la plateforme n’est pas réactivé par un paiement manuel. Une demande en attente n’empêche pas la purge d’un essai gratuit expiré.
 
 Le détail technique et le contrat de l’API sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Abonnement par CSV depuis la plateforme
+
+La superadministration abonne plusieurs immeubles d’une **organisation existante** depuis `/plataforma → Abonnements par CSV` (ancre `#suscripciones-csv`). La carte est toujours visible après **Paiements manuels** et avant la configuration **Abonnements**. Le CSV ne crée pas l’organisation ni les administrations, ne démarre pas d’essai gratuit et ne change ni la limite publique de 10 immeubles par défaut, ni la conservation, ni l’annulation, ni Mercado Pago.
+
+**Étapes de la superadministration.**
+
+1. Connectez-vous à `/plataforma` avec un compte `superadmin` et la 2FA, puis choisissez l’**organisation existante**.
+2. Téléchargez le modèle depuis `GET /plataforma/suscripciones/plantilla.csv`. L’en-tête exact est `conjunto,codigo,pais,precio,email_pago`.
+3. Remplissez une ligne par immeuble. Le fichier est en UTF-8 (BOM toléré), séparé par des virgules, jusqu’à 1 Mo et 1000 lignes.
+4. Téléversez le fichier et utilisez **Aperçu**. Rien n’est enregistré : vous voyez les erreurs par ligne et quels immeubles seraient créés, signalés comme doublons, omis ou convertis.
+5. Cochez **Convertir les immeubles exempts en abonnement en attente** (`convertir_exentos`) seulement si vous voulez convertir en abonnement en attente un immeuble existant actuellement exempté. L’écran avertit qu’il perd l’accès jusqu’au paiement. Sans cette case, les exemptés sont omis.
+6. Confirmez l’importation. Si une ligne contient une erreur, rien n’est créé ni modifié. Réimporter le même CSV est sûr : les immeubles existants avec abonnement sont signalés comme doublons sans modifier les données ni faire tourner les jetons.
+7. Copiez ou téléchargez le tableau complet `conjunto → enlace`. Le bouton **Liens de paiement** de chaque organisation réaffiche et télécharge ce tableau, sans la coupure à 100 de la liste des abonnements.
+8. S’il manque l’administration d’un immeuble, invitez-la ensuite avec le parcours actuel de `/plataforma` ; le CSV ne crée pas d’utilisateurs. Envoyez à chaque responsable le lien public de son immeuble.
+
+![Aperçu du CSV des abonnements](suscripciones-csv-vista-previa.png)
+
+![Résultat avec les liens de paiement](suscripciones-csv-resultado.png)
+
+![Dialogue des liens de paiement de l’organisation](suscripciones-csv-enlaces.png)
+
+**Colonnes du modèle.**
+
+| Colonne | Obligatoire | Ce qu’elle doit contenir |
+|---|---|---|
+| `conjunto` | oui | Nom de l’immeuble, de 2 à 120 caractères ; unique dans l’organisation et dans le CSV. |
+| `codigo` | oui | Code d’accès de l’immeuble selon la règle des codes de VIE ; unique globalement et dans le CSV. |
+| `pais` | non | Pays de l’immeuble ; s’il manque, `CO`. |
+| `precio` | non | Prix mensuel en COP, entier positif ; s’il manque, le prix global en vigueur. |
+| `email_pago` | non | Courriel du payeur ; s’il manque, le courriel d’une administration de l’organisation. S’il n’y a aucune administration avec courriel, la ligne est une erreur. |
+
+**Ce que signifie chaque résultat.**
+
+- **Nouvel immeuble :** naît actif avec un `Suscripcion` en attente, prix historique, `payer_email` et son propre lien de paiement. L’accès reste bloqué jusqu’au paiement ou à l’activation manuelle ; il n’est pas exempté et n’a pas d’essai gratuit.
+- **Immeuble en doublon :** immeuble existant qui a déjà un `Suscripcion`. Signalé comme doublon, non modifié, jeton non renouvelé.
+- **Immeuble exempté omis :** immeuble existant sans `Suscripcion` (normalement actif). Omis par défaut ; ne perd pas l’accès.
+- **Conversion explicite :** avec `convertir_exentos`, cet immeuble exempté passe en abonnement en attente et **perd l’accès jusqu’au paiement ou à l’activation**. L’avertissement apparaît dans l’aperçu.
+- **Ligne en erreur :** bloque l’importation complète jusqu’à correction du fichier.
+
+**Liens, paiement et activation.**
+
+Chaque immeuble importé reçoit son propre lien public `/suscripcion/estado/<checkout_token>` ; la page montre l’état, la validité et le prix et n’affiche pas de données personnelles sans session. Le responsable ouvre le lien et paie avec Mercado Pago ou demande un paiement manuel ; si l’immeuble n’a pas encore d’administration, le lien permet de demander un paiement manuel. La superadministration active le paiement dans `/plataforma → Paiements manuels` : enregistre le paiement manuel, prolonge d’un mois et active l’immeuble et son administration s’ils étaient en attente. Une demande en attente n’arrête pas la purge d’un essai gratuit expiré.
+
+**Erreurs fréquentes.**
+
+- Fichier de plus de 1 Mo ou plus de 1000 lignes, en-tête différent de `conjunto,codigo,pais,precio,email_pago`, encodage autre que UTF-8 ou lignes sans virgule.
+- Nom d’immeuble répété dans l’organisation ou dans le CSV, code répété globalement ou dans le CSV, code mal formé, prix qui n’est pas un entier positif en COP.
+- `email_pago` vide et organisation sans administration avec courriel.
+- L’importation dépasse le plafond dur de 1000 immeubles de l’organisation.
+- Session expirée ou compte sans permission de superadministration : reconnectez-vous avec le bon compte ; l’opération n’est pas appliquée.
+- Après une erreur, corrigez le fichier et revenez à l’aperçu ; l’importation ne crée rien tant que toutes les lignes ne sont pas valides.
+
+L’opération est auditée dans `EditLog` et réservée à la superadministration. Retirer la carte ou les points de terminaison n’affecte pas les abonnements déjà créés ; nettoyer un lot importé est une opération manuelle et destructive qui exige l’approbation préalable. Le détail technique est dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Comptes du personnel
 

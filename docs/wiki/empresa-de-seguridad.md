@@ -63,7 +63,7 @@ La guía operativa de URL pública, SMTP, Twilio, plantillas, costos y diagnóst
 
 La portada pública está en `/` y enlaza al login actual (`/login`) y a la venta (`/suscribirse`). Explica que el código de VIE es libre (MIT), que se puede copiar, forkear, adaptar y autoalojar gratis, y que la suscripción del servicio alojado financia el mantenimiento y el desarrollo continuo. `/suscripcion` es la gestión del administrador del conjunto y `/condiciones` publica las condiciones del servicio.
 
-Cada **conjunto** tiene su propia suscripción mensual y su propia cuenta de administración. El **plan Organización** permite a una organización con más de un conjunto comprar conjuntos adicionales desde `/suscripcion` hasta el tope configurable (10 por defecto). El precio inicial es de 50.000 COP/mes por conjunto y cada conjunto admite hasta 10.000 cuentas. Los conjuntos pagados vencidos conservan sus datos por 6 meses y luego se purgan automáticamente si no se renuevan; los existentes sin suscripción registrada y los creados directamente por plataforma quedan exentos.
+Cada **conjunto** tiene su propia suscripción mensual y su propia cuenta de administración. El **plan Organización** permite a una organización con más de un conjunto comprar conjuntos adicionales desde `/suscripcion` hasta el tope configurable (10 por defecto); si necesita más conjuntos, escribe a ventas en `mariana.vazquez@vie-app.co` y la superadministración la suscribe desde `/plataforma` con un CSV. El precio inicial es de 50.000 COP/mes por conjunto y cada conjunto admite hasta 10.000 cuentas. Los conjuntos pagados vencidos conservan sus datos por 6 meses y luego se purgan automáticamente si no se renuevan; los existentes sin suscripción registrada y los creados directamente por plataforma quedan exentos. Los conjuntos nuevos del CSV de plataforma no son exentos: nacen con una suscripción pendiente.
 
 La **prueba gratuita de 30 días** está apagada por defecto y se activa en `/plataforma → Suscripciones`. Con la prueba activa y SMTP configurado, un alta pública nueva con un correo canónico que no haya usado una prueba envía un enlace de confirmación válido por 24 horas; al confirmarlo nacen activos el primer Conjunto y su administración, y los Conjuntos adicionales del plan Organización quedan pendientes de pago e inactivos. Sin SMTP o si falla el envío, el alta no crea cuenta, Organización ni Conjunto. La prueba admite hasta 25 cuentas totales y bloquea las exportaciones de datos del Conjunto. Al llegar el día 30 el acceso se corta sin gracia y el barrido diario borra los datos operativos, las cuentas, el Conjunto y la Organización del alta, las solicitudes y los reportes con adjuntos locales si no hay pago aprobado ni activación manual antes de la purga; solo queda un registro de elegibilidad con hashes HMAC. Los Conjuntos pagados, en gracia, exentos o legados no se tocan. El pago aprobado o activado manualmente antes de la purga convierte el Conjunto y el mes pagado empieza en `max(hoy, fin_en)` si quedan días de prueba. Los avisos aparecen en la app (`/suscripcion`, `/admin` y estado público) y se envían por SMTP a los días de aviso configurados y el último día. Un mismo correo canónico no puede iniciar dos pruebas, pero puede iniciar un alta pagada. Los respaldos externos y los adjuntos ya publicados en issues de GitHub no se borran automáticamente; el alcance de esa excepción sigue pendiente de decisión del mantenedor.
 
@@ -78,6 +78,16 @@ Las solicitudes de pago manual y su activación o descarte están en `/plataform
 Apagar el interruptor de la prueba impide pruebas nuevas; las que ya están activas siguen su ciclo hasta `fin_en`. La reversión es aditiva: no se eliminan tablas ni datos al desactivarla.
 
 El pago automático usa Mercado Pago Suscripciones en COP y un webhook firmado en `/webhooks/mercadopago`. Si Mercado Pago no está configurado o falla, la compra muestra el correo `soporte@vie-app.co` y queda registrada para activación manual. Las credenciales de Mercado Pago se cargan en `.env` local o en las variables de Railway; nunca se guardan en la base ni se muestran en el panel. El procedimiento técnico y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Comprar más conjuntos que el tope
+
+El plan Organización de autoservicio permite comprar hasta el tope vigente (10 por defecto), que se muestra con su valor actual en la pantalla. Si una organización necesita más conjuntos que ese tope, debe escribir a ventas en `mariana.vazquez@vie-app.co`. El aviso aparece en `/suscribirse` (plan Organización), en `/suscripcion` (tarjeta Plan Organización y al alcanzar el tope), en los errores de límite, en `/condiciones`, en la portada, en esta wiki y en los README. El contacto es un enlace `mailto:` que no depende de SMTP ni de Mercado Pago; el operador puede cambiarlo con `VIE_VENTAS_EMAIL` (por defecto `mariana.vazquez@vie-app.co`). La superadministración atiende estos casos con el CSV de plataforma; el autoservicio no cambia.
+
+**Qué explicar en soporte.** Si una organización necesita más de 10 conjuntos, el autoservicio no alcanza: la persona debe escribir a ventas a `mariana.vazquez@vie-app.co`. Ventas o superadministración importa el CSV en `/plataforma → Suscripciones por CSV`, envía a cada responsable el enlace de cobro de su Conjunto y la persona paga con Mercado Pago o solicita pago manual; superadministración activa el pago en `/plataforma → Pagos manuales`. El aviso dentro de la app y el tope alcanzado se ven así:
+
+![Aviso de ventas del plan Organización](suscripciones-mas-10-aviso.png)
+
+![Tope de conjuntos alcanzado en la gestión de suscripción](suscripciones-tope-alcanzado.png)
 
 ### Pagos manuales para el asistente de soporte
 
@@ -97,6 +107,60 @@ La persona de superadministración entra por `/login` con el código `plataforma
 **Referencia duplicada y errores frecuentes.** Una referencia se usa una vez por pago dentro de la misma suscripción. Si ya existe, la API no extiende otro mes, devuelve un error y deja la solicitud pendiente; no le digas a la persona que el pago quedó aplicado. Otras respuestas frecuentes: sesión vencida (vuelve a entrar), sin permisos (la cuenta no es de superadministración), solicitud ya atendida o inexistente (recarga el panel), monto inválido (debe ser entero positivo en COP), referencia mayor a 500 caracteres y monto distinto (se acepta y queda anotado). Un conjunto desactivado por la plataforma no se reactiva con un pago manual. Una solicitud pendiente no frena la purga de una prueba gratuita vencida.
 
 El detalle técnico y el contrato de la API están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+### Suscripción por CSV desde plataforma
+
+La superadministración suscribe varios conjuntos de una **Organización existente** desde `/plataforma → Suscripciones por CSV` (ancla `#suscripciones-csv`). La tarjeta está siempre visible después de **Pagos manuales** y antes de la configuración de **Suscripciones**. El CSV no crea la Organización ni administraciones, no inicia prueba gratuita y no cambia el tope público de 10 conjuntos por defecto, la retención, la cancelación ni Mercado Pago.
+
+**Pasos de superadministración.**
+
+1. Entra a `/plataforma` con una cuenta `superadmin` y 2FA y elige la **Organización existente**.
+2. Descarga la plantilla de `GET /plataforma/suscripciones/plantilla.csv`. La cabecera exacta es `conjunto,codigo,pais,precio,email_pago`.
+3. Completa una fila por Conjunto. El archivo es UTF-8 (se tolera BOM), separado por comas, de hasta 1 MB y 1000 filas.
+4. Sube el archivo y usa **Vista previa**. No se guarda nada: ves errores por fila y qué conjuntos se crearían, se reportarían como duplicados, se omitirían o se convertirían.
+5. Marca **Convertir conjuntos exentos** (`convertir_exentos`) solo si quieres convertir a suscripción pendiente un Conjunto existente que hoy está exento. La pantalla advierte que pierde el acceso hasta pagar. Sin la marca, los exentos se omiten.
+6. Confirma la importación. Si alguna fila tiene error, no se crea ni se modifica nada. Volver a importar el mismo CSV es seguro: los conjuntos existentes con suscripción se reportan como duplicados sin modificar datos ni rotar tokens.
+7. Copia o descarga la tabla completa `conjunto → enlace`. El botón **Enlaces de cobro** de cada Organización vuelve a mostrar y descargar esa tabla, sin el corte a 100 de la lista de suscripciones.
+8. Si falta la administración de un Conjunto, invítala después con el flujo actual de `/plataforma`; el CSV no crea usuarios. Envía a cada responsable el enlace público de su Conjunto.
+
+![Vista previa del CSV de suscripciones](suscripciones-csv-vista-previa.png)
+
+![Resultado con los enlaces de cobro](suscripciones-csv-resultado.png)
+
+![Diálogo de enlaces de cobro de la organización](suscripciones-csv-enlaces.png)
+
+**Columnas de la plantilla.**
+
+| Columna | Obligatoria | Qué debe llevar |
+|---|---|---|
+| `conjunto` | sí | Nombre del Conjunto, de 2 a 120 caracteres; único en la Organización y en el CSV. |
+| `codigo` | sí | Código de acceso del Conjunto según la regla de códigos de VIE; único global y en el CSV. |
+| `pais` | no | País del Conjunto; si falta, `CO`. |
+| `precio` | no | Precio mensual en COP, entero positivo; si falta, el precio global vigente. |
+| `email_pago` | no | Correo del pagador; si falta, el correo de una administración de la Organización. Si no hay ninguna administración con correo, la fila es un error. |
+
+**Qué significa cada resultado.**
+
+- **Conjunto nuevo:** nace activo y con una `Suscripcion` pendiente, precio histórico, `payer_email` y su propio enlace de cobro. El acceso sigue bloqueado hasta el pago o la activación manual; no es un Conjunto exento ni tiene prueba gratuita.
+- **Conjunto duplicado:** es un Conjunto existente que ya tiene `Suscripcion`. Se reporta como duplicado, no se modifica y no se rota su token.
+- **Conjunto exento omitido:** es un Conjunto existente sin `Suscripcion` (normalmente activo). Se omite por defecto; no pierde acceso.
+- **Conversión explícita:** con `convertir_exentos`, ese Conjunto exento pasa a suscripción pendiente y **pierde el acceso hasta pagar o activar el pago**. El aviso aparece en la vista previa.
+- **Fila con error:** bloquea la importación completa hasta corregir el archivo.
+
+**Enlaces, pago y activación.**
+
+Cada Conjunto importado recibe un enlace público `/suscripcion/estado/<checkout_token>` propio; la página muestra estado, vigencia y precio y no muestra datos personales sin sesión. El responsable abre el enlace y paga con Mercado Pago o solicita pago manual; si el Conjunto aún no tiene administración, el enlace permite solicitar pago manual. Superadministración activa el pago en `/plataforma → Pagos manuales`: registra el pago manual, extiende un mes y activa el Conjunto y su administración si estaban pendientes. Una solicitud pendiente no frena la purga de una prueba gratuita vencida.
+
+**Errores frecuentes.**
+
+- Archivo de más de 1 MB o más de 1000 filas, cabecera distinta de `conjunto,codigo,pais,precio,email_pago`, codificación que no es UTF-8 o filas sin coma.
+- Nombre de Conjunto repetido en la Organización o en el CSV, código repetido globalmente o en el CSV, código con formato inválido, precio que no es entero positivo en COP.
+- `email_pago` vacío y Organización sin administración con correo.
+- La importación supera el tope duro de 1000 Conjuntos de la Organización.
+- Sesión vencida o cuenta sin permiso de superadministración: vuelve a entrar con la cuenta correcta; la operación no queda aplicada.
+- Después de un error, corrige el archivo y vuelve a la vista previa; la importación no crea nada hasta que todas las filas sean válidas.
+
+La operación queda auditada en `EditLog` y solo está disponible para superadministración. Quitar la tarjeta o los endpoints no afecta las suscripciones ya creadas; limpiar un lote importado es una operación manual y destructiva que requiere aprobación previa. El detalle técnico está en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
 ## Cuentas del personal
 

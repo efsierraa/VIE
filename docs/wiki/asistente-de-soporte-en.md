@@ -40,6 +40,10 @@ The only allowed source is VIE's GitHub wiki (`https://github.com/efsierraa/VIE/
 
 The assistant prefers the wiki pages in the active interface language (`*-en.md`, `*-pt.md`, `*-fr.md`, or the base pages in Spanish); if the active language has no matching pages, it falls back to the Spanish pages and, if those do not exist either, to the available ones. The model is instructed to answer in the active language, and the references it returns are validated on the server against the real wiki pages. Any nonexistent page is discarded; if no real page supports the answer, the no-coverage notice with a `/soporte` link is shown.
 
+## App images
+
+When the wiki page supporting the answer includes real screenshots, the assistant can show up to three app images in the dialog, in addition to page links. Images are served from the same instance (`/api/asistente/imagen/<archivo>`) after validating that the file exists on a cited page; images are never invented and external paths are not used. Clicking an image opens it at natural size in the app's enlarged viewer; the “+”/“−” button or a click on the image toggles zoom, you can scroll or use the arrow keys to pan, and you close it with the close button, the backdrop, or Escape. For example, for more than 10 communities the wiki shows the sales notice, the CSV preview, the result with links, and the payment links dialog.
+
 ## Building-owned key (administration)
 
 Each building's administration can open `/admin/asistente` from the administration menu or from the **Assistant usage and costs** card on `/admin`. Until it saves its own key, the building inherits the platform key, budget, and limits, and the page shows the inherited state.

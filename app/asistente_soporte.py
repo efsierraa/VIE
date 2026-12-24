@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -89,6 +90,13 @@ _URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
 _URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
 _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(((?:[^()]|\([^)]*\))*)\)")
 _MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
+_MD_IMAGEN_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_ARCHIVO_IMAGEN_RE = re.compile(
+    r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$",
+    re.IGNORECASE,
+)
+MAX_IMAGENES_RESPUESTA = 3
+MAX_BYTES_IMAGEN_WIKI = 4 * 1024 * 1024
 
 
 def _limpiar_destino_url(destino: str) -> str:
@@ -377,6 +385,26 @@ class LimiteAsistente(RuntimeError):
 
 
 @dataclass(frozen=True)
+class ImagenWiki:
+    archivo: str
+    alt: str
+
+
+def _imagenes_de_contenido(contenido: str) -> tuple[ImagenWiki, ...]:
+    """Imágenes planas referenciadas por una página, sin rutas externas."""
+    imagenes = []
+    vistos = set()
+    for alt, destino in _MD_IMAGEN_RE.findall(contenido or ""):
+        archivo = destino.strip().strip("<>").split("#", 1)[0]
+        if not _ARCHIVO_IMAGEN_RE.fullmatch(archivo) or archivo in vistos:
+            continue
+        vistos.add(archivo)
+        alt_limpio = " ".join((alt or "").split())[:160] or archivo
+        imagenes.append(ImagenWiki(archivo=archivo, alt=alt_limpio))
+    return tuple(imagenes)
+
+
+@dataclass(frozen=True)
 class Pagina:
     slug: str
     titulo: str
@@ -385,12 +413,14 @@ class Pagina:
     normalizado: str = field(init=False, repr=False, compare=False)
     titulo_normalizado: str = field(init=False, repr=False, compare=False)
     bloques: tuple[tuple[str, str], ...] = field(init=False, repr=False, compare=False)
+    imagenes: tuple[ImagenWiki, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
         object.__setattr__(self, "normalizado", _normalizar(self.contenido))
         object.__setattr__(
             self, "titulo_normalizado", _normalizar(f"{self.titulo} {self.slug}")
         )
+        object.__setattr__(self, "imagenes", _imagenes_de_contenido(self.contenido))
         bloques = tuple(
             (bloque.strip(), _normalizar(bloque))
             for bloque in re.split(r"\n\s*\n", self.contenido.strip())
@@ -485,6 +515,24 @@ def _directorio_cache_remoto() -> Path:
     usuario = getpass.getuser() or str(os.getpid())
     sufijo = hashlib.sha256(usuario.encode("utf-8")).hexdigest()[:10]
     return Path(tempfile.gettempdir()) / f"vie-wiki-cache-{sufijo}"
+
+
+def _directorio_wiki_activo() -> Path:
+    """Directorio que respalda `obtener_paginas()` en la configuración actual."""
+    configurado = (os.environ.get("VIE_WIKI_DIR") or "").strip()
+    if configurado:
+        return Path(configurado)
+    return _directorio_cache_remoto()
+
+
+def _mime_imagen_por_firma(datos: bytes) -> str | None:
+    if datos.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if datos.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(datos) >= 12 and datos[:4] == b"RIFF" and datos[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 @contextmanager
@@ -776,7 +824,7 @@ def obtener_paginas(*, forzar: bool = False) -> list[Pagina]:
 
 
 def _obtener_paginas_directorio(*, forzar: bool = False) -> list[Pagina]:
-    directorio = Path((os.environ.get("VIE_WIKI_DIR") or "").strip())
+    directorio = _directorio_wiki_activo()
     if not directorio.is_dir():
         raise WikiNoDisponible("El directorio de la wiki no está disponible")
     clave = f"dir:{directorio.resolve()}"
@@ -995,6 +1043,104 @@ def instrucciones_sistema(idioma: str | None = None) -> str:
     )
 
 
+def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
+    """Lee una imagen plana de la wiki activa; rechaza rutas y formatos no permitidos.
+
+    El archivo se resuelve recorriendo entradas reales del directorio y solo
+    se sirve si coincide con una imagen referenciada por una página; el nombre
+    recibido nunca se concatena como ruta.
+    """
+    if not isinstance(archivo, str) or not _ARCHIVO_IMAGEN_RE.fullmatch(archivo):
+        return None
+    try:
+        paginas = obtener_paginas()
+    except (WikiNoDisponible, OSError):
+        return None
+    permitidos = {
+        imagen.archivo.casefold()
+        for pagina in paginas
+        for imagen in pagina.imagenes
+    }
+    clave_archivo = archivo.casefold()
+    if clave_archivo not in permitidos:
+        return None
+    directorio = _directorio_wiki_activo()
+    try:
+        base = directorio.resolve()
+        entrada_wiki = None
+        for entrada in directorio.iterdir():
+            if entrada.name.casefold() == clave_archivo:
+                if not entrada.is_symlink() and entrada.is_file():
+                    entrada_wiki = entrada
+                break
+        if entrada_wiki is None:
+            return None
+        candidata = entrada_wiki.resolve()
+        if candidata.parent != base:
+            return None
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        banderas = os.O_RDONLY | getattr(os, "O_BINARY", 0) | nofollow
+        soporta_dir_fd = (
+            os.name != "nt"
+            and hasattr(os, "O_DIRECTORY")
+            and os.open in getattr(os, "supports_dir_fd", set())
+        )
+        if os.name != "nt" and not soporta_dir_fd:
+            return None
+        if soporta_dir_fd:
+            fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY | nofollow)
+            try:
+                fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
+            finally:
+                os.close(fd_dir)
+        else:
+            fd = os.open(str(candidata), banderas)
+        try:
+            abierto = os.fdopen(fd, "rb")
+        except Exception:
+            os.close(fd)
+            raise
+        with abierto:
+            informacion = os.fstat(abierto.fileno())
+            if not stat.S_ISREG(informacion.st_mode):
+                return None
+            if os.name == "nt":
+                try:
+                    estado_ruta = os.stat(candidata, follow_symlinks=False)
+                except OSError:
+                    return None
+                if not stat.S_ISREG(estado_ruta.st_mode):
+                    return None
+                if (
+                    estado_ruta.st_ino
+                    and informacion.st_ino
+                    and estado_ruta.st_ino != informacion.st_ino
+                ):
+                    return None
+                if (
+                    estado_ruta.st_dev
+                    and informacion.st_dev
+                    and estado_ruta.st_dev != informacion.st_dev
+                ):
+                    return None
+            if informacion.st_size > MAX_BYTES_IMAGEN_WIKI:
+                return None
+            datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
+        if len(datos) > MAX_BYTES_IMAGEN_WIKI:
+            return None
+    except OSError as exc:
+        log.warning(
+            "asistente_imagen_wiki_lectura_fallida archivo=%s tipo=%s",
+            archivo,
+            type(exc).__name__,
+        )
+        return None
+    mime = _mime_imagen_por_firma(datos)
+    if mime is None:
+        return None
+    return datos, mime
+
+
 def construir_mensajes(
     pregunta: str,
     resultados: list[tuple[Pagina, str]],
@@ -1010,10 +1156,19 @@ def construir_mensajes(
     soporte de visión; nunca se escriben a disco ni se registran.
     """
     idioma_actual = _idioma(idioma)
-    paginas = [
-        {"slug": pagina.slug, "titulo": pagina.titulo, "extracto": extracto}
-        for pagina, extracto in resultados
-    ]
+    paginas = []
+    for pagina, extracto in resultados:
+        entrada = {
+            "slug": pagina.slug,
+            "titulo": pagina.titulo,
+            "extracto": extracto,
+        }
+        if pagina.imagenes:
+            entrada["imagenes"] = [
+                {"archivo": imagen.archivo, "alt": imagen.alt}
+                for imagen in pagina.imagenes
+            ]
+        paginas.append(entrada)
     datos_usuario = {
         "pregunta": pregunta,
         "paginas": paginas,
@@ -1026,6 +1181,8 @@ def construir_mensajes(
         datos_usuario["fotos_adjuntas"] = len(fotos)
     contenido_usuario = json.dumps(datos_usuario, ensure_ascii=False)
     sistema = instrucciones_sistema(idioma_actual)
+    if any(pagina.imagenes for pagina, _ in resultados):
+        sistema += "\n- " + i18n.traducir(idioma_actual, "asistente.regla_imagenes")
     if incluir_fotos:
         sistema += "\n- " + i18n.traducir(idioma_actual, "asistente.regla_fotos")
         contenido: str | list[dict] = [
@@ -1296,11 +1453,49 @@ def validar_respuesta_modelo(
             "texto": texto_sin_cobertura(idioma),
             "referencias": [],
             "sin_cobertura": True,
+            "imagenes": [],
         }
+    imagenes_permitidas = {}
+    for referencia in referencias:
+        pagina = paginas_por_slug.get(referencia["slug"])
+        if pagina is None:
+            continue
+        for imagen in pagina.imagenes:
+            imagenes_permitidas.setdefault(imagen.archivo.casefold(), imagen.alt)
+    imagenes = []
+    vistas_imagenes = set()
+    imagenes_crudas = datos.get("imagenes")
+    if isinstance(imagenes_crudas, list):
+        for item in imagenes_crudas:
+            if isinstance(item, dict):
+                archivo = item.get("archivo") or ""
+            elif isinstance(item, str):
+                archivo = item
+            else:
+                continue
+            archivo = str(archivo).strip()
+            clave_imagen = archivo.casefold()
+            if clave_imagen not in imagenes_permitidas or clave_imagen in vistas_imagenes:
+                continue
+            vistas_imagenes.add(clave_imagen)
+            alt_limpio = (
+                " ".join((imagenes_permitidas.get(clave_imagen) or "").split())[:160]
+                or archivo
+            )
+            imagenes.append(
+                {
+                    "archivo": archivo,
+                    "alt": alt_limpio,
+                    "url": f"/api/asistente/imagen/{quote(archivo, safe='')}",
+                }
+            )
+            if len(imagenes) >= MAX_IMAGENES_RESPUESTA:
+                break
     return {
         "texto": texto,
         "referencias": referencias,
         "sin_cobertura": False,
+        "imagenes": imagenes,
     }
 
 
@@ -2050,6 +2245,7 @@ def responder_pregunta(
             "texto": texto_sin_cobertura(idioma_actual),
             "referencias": [],
             "sin_cobertura": True,
+            "imagenes": [],
             **_fotos_de_respuesta(fotos_actuales, vision, idioma_actual),
         }
         return {

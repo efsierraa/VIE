@@ -54,6 +54,7 @@
       <li>{{ t('suscribirse.plan_org_punto_3', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
     </ul>
   </label>
+  {% with maximo_ventas=config.max_conjuntos_organizacion if config is defined else none %}{% include "_aviso_ventas.html" %}{% endwith %}
   {% if mostrar_prueba %}
   <p class="alert alerta" data-plan-prueba-aviso{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>{{ t('suscribirse.plan_prueba_aviso', dias=prueba_dias) }}</p>
   {% endif %}
