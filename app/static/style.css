@@ -4226,7 +4226,6 @@ button.foto-paquete-ampliar:hover { background: none; }
   box-shadow: 0 10px 26px rgba(27, 94, 32, 0.08);
 }
 .landing-captura-grande { grid-column: 1 / -1; }
-.landing-captura-grande img { aspect-ratio: 16 / 10; }
 .landing-captura img {
   display: block;
   width: 100%;
@@ -4236,6 +4235,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   object-position: top center;
   background: #f4f6f5;
 }
+.landing-captura.landing-captura-grande img { aspect-ratio: 16 / 10; }
 .landing-captura:not(.landing-captura-grande) img { aspect-ratio: 1 / 1; }
 .landing-captura figcaption {
   display: flex;

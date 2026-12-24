@@ -55,7 +55,7 @@
     "sin_js_barrido_activo": false,
     "sin_js_pasos_visibles": 3
   },
-  "límites": [
+  "limites": [
     "Sin QA en dispositivos Android/iOS reales ni en Safari, Firefox o Edge reales.",
     "La compatibilidad por navegador actualizado es soporte de producto; el límite se declara en la captura de QA y en README."
   ]

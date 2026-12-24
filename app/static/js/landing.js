@@ -19,19 +19,22 @@
   let indice = 0;
   let temporizador = null;
   let pausaUsuario = false;
-  let enPantalla = true;
+  let enPantalla = false;
+  let observador = null;
 
   function mostrar(i) {
     indice = i;
-    escenas.forEach((escena, n) => {
-      const activa = n === i;
-      escena.hidden = !activa;
-      escena.classList.toggle("activa", activa);
+    const escenaActiva = escenas[i];
+    const pasoActivo = escenaActiva ? escenaActiva.dataset.escena : null;
+    escenas.forEach((escena) => {
+      const esActiva = escena === escenaActiva;
+      escena.hidden = !esActiva;
+      escena.classList.toggle("activa", esActiva);
     });
-    pasos.forEach((paso, n) => {
-      const activo = n === i;
-      paso.classList.toggle("activo", activo);
-      if (activo) paso.setAttribute("aria-current", "step");
+    pasos.forEach((paso) => {
+      const esActivo = paso.dataset.paso === pasoActivo;
+      paso.classList.toggle("activo", esActivo);
+      if (esActivo) paso.setAttribute("aria-current", "step");
       else paso.removeAttribute("aria-current");
     });
   }
@@ -43,21 +46,25 @@
     }
   }
 
+  function detenida() {
+    return reduce.matches || pausaUsuario || document.hidden || !enPantalla;
+  }
+
   function programar() {
     detener();
-    if (reduce.matches || pausaUsuario || !enPantalla || document.hidden) return;
+    if (detenida()) return;
     temporizador = window.setInterval(() => {
       mostrar((indice + 1) % escenas.length);
     }, intervalo);
   }
 
   function pintarControl() {
-    const pausado = pausaUsuario;
-    const texto = pausado ? demo.dataset.reanudar : demo.dataset.pausar;
+    const etiqueta = pausaUsuario ? demo.dataset.reanudar : demo.dataset.pausar;
     control.hidden = reduce.matches;
-    demo.classList.toggle("pausada", pausado);
-    control.textContent = texto || "";
-    control.setAttribute("aria-label", texto || "");
+    demo.classList.toggle("pausada", pausaUsuario || reduce.matches);
+    control.textContent = etiqueta || "";
+    if (etiqueta) control.setAttribute("aria-label", etiqueta);
+    else control.removeAttribute("aria-label");
   }
 
   function anunciar(texto) {
@@ -81,15 +88,21 @@
     else programar();
   });
 
-  let observador = null;
   if ("IntersectionObserver" in window) {
     observador = new IntersectionObserver((entradas) => {
       enPantalla = entradas.some((entrada) => entrada.isIntersecting);
       if (enPantalla) programar();
       else detener();
     }, { threshold: 0.4 });
-    observador.observe(demo);
+    try {
+      observador.observe(demo);
+    } catch (error) {
+      enPantalla = true;
+    }
+  } else {
+    enPantalla = true;
   }
+
   window.addEventListener("pagehide", () => {
     detener();
     if (observador) observador.disconnect();
@@ -97,8 +110,13 @@
 
   function alCambiarReduce() {
     pintarControl();
-    if (reduce.matches) detener();
-    else programar();
+    if (reduce.matches) {
+      detener();
+      anunciar(demo.dataset.estadoPausada);
+    } else {
+      programar();
+      anunciar(pausaUsuario ? demo.dataset.estadoPausada : demo.dataset.estadoReanudada);
+    }
   }
   if (typeof reduce.addEventListener === "function") {
     reduce.addEventListener("change", alCambiarReduce);
