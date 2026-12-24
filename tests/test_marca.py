@@ -556,6 +556,18 @@ def test_retencion_pagada_conserva_logo_y_desvincula_creador(client, entorno_mar
     assert r.status_code == 200, r.text
     sha = r.json()["logo_sha256"]
     with SessionLocal() as db:
+        admin = db.query(User).filter(User.username == entorno_marca["admin1"]).one()
+        auditoria = AuditoriaMarcaOrganizacion(
+            organization_id=entorno_marca["org_id"],
+            actor_id=admin.id,
+            actor_username=admin.username,
+            accion="tema",
+            tema_nuevo="azul",
+            detalle="tema: 'vie' → 'azul'",
+        )
+        db.add(auditoria)
+        db.flush()
+        auditoria_id = auditoria.id
         from app.retencion_suscripciones import _purgar_conjunto
 
         _purgar_conjunto(db, entorno_marca["c1_id"])
@@ -568,6 +580,11 @@ def test_retencion_pagada_conserva_logo_y_desvincula_creador(client, entorno_mar
         assert logo.sha256 == sha
         assert logo.creado_por_id is None
         assert db.get(Conjunto, entorno_marca["c1_id"]).logo_sha256 == sha
+        auditoria = db.get(AuditoriaMarcaOrganizacion, auditoria_id)
+        assert auditoria is not None
+        assert auditoria.organization_id == entorno_marca["org_id"]
+        assert auditoria.actor_id is None
+        assert auditoria.actor_username == ""
 
 
 def test_invitacion_publica_conserva_marca_vie_sin_logo_de_tenant():

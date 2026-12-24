@@ -32,6 +32,7 @@
       return;
     }
     if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
+    if (!/^marca-[a-z0-9-]+$/.test(dato.id)) return;
     if (!document.getElementById(`${dato.id}-aviso`)) return;
     if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);
     else mensaje(dato.id, dato.texto);
@@ -106,14 +107,17 @@
     const archivo = form.querySelector("input[name=archivo]");
     const quitar = form.querySelector("input[name=quitar_logo]");
     const boton = form.querySelector("button[type=submit]");
-    if (!id || !previa || !select || !archivo) return;
+    if (!id || !previa || !select || !archivo || !form.dataset.endpoint) return;
 
     let urlArchivo = null;
     let enviando = false;
     let sondaId = 0;
     let archivoValido = true;
+    let temporizadorSonda = null;
 
     const liberarArchivo = () => {
+      clearTimeout(temporizadorSonda);
+      temporizadorSonda = null;
       if (urlArchivo) {
         URL.revokeObjectURL(urlArchivo);
         urlArchivo = null;
@@ -174,7 +178,7 @@
       archivoValido = false;
       urlArchivo = URL.createObjectURL(file);
       const sonda = new Image();
-      const temporizadorSonda = setTimeout(() => {
+      temporizadorSonda = setTimeout(() => {
         if (miSonda !== sondaId) return;
         sondaId += 1;
         archivo.value = "";
@@ -186,6 +190,7 @@
       sonda.onload = () => {
         if (miSonda !== sondaId) return;
         clearTimeout(temporizadorSonda);
+        temporizadorSonda = null;
         if (sonda.naturalWidth * sonda.naturalHeight > MAX_PIXELES) {
           archivo.value = "";
           archivoValido = true;
@@ -208,6 +213,7 @@
       sonda.onerror = () => {
         if (miSonda !== sondaId) return;
         clearTimeout(temporizadorSonda);
+        temporizadorSonda = null;
         archivo.value = "";
         archivoValido = true;
         liberarArchivo();

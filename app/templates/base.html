@@ -19,8 +19,8 @@
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
   <a class="brand{% if marca_vie.logo_url %} con-logo{% endif %}" href="/">
-    {% if marca_vie.logo_url %}<img class="brand-logo" src="{{ marca_vie.logo_url|e }}" alt="" width="176" height="38">{% endif %}
-    <span{% if marca_vie.logo_url %} class="solo-lector"{% endif %}>VIE</span>
+    {% if marca_vie.logo_url %}<img class="brand-logo" src="{{ marca_vie.logo_url|e }}" alt="VIE" width="176" height="38">{% endif %}
+    <span{% if marca_vie.logo_url %} class="solo-lector" aria-hidden="true"{% endif %}>VIE</span>
   </a>
   <nav>
     {% if user %}

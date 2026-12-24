@@ -21,6 +21,7 @@ from app.models import (
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
     AsistenteUsuarioPolitica,
+    AuditoriaMarcaOrganizacion,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
@@ -301,6 +302,15 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         # usuario purgeado también en SQLite (donde foreign_keys está inactivo).
         db.query(MarcaLogo).filter(MarcaLogo.creado_por_id.in_(lote)).update(
             {MarcaLogo.creado_por_id: None},
+            synchronize_session=False,
+        )
+        db.query(AuditoriaMarcaOrganizacion).filter(
+            AuditoriaMarcaOrganizacion.actor_id.in_(lote)
+        ).update(
+            {
+                AuditoriaMarcaOrganizacion.actor_id: None,
+                AuditoriaMarcaOrganizacion.actor_username: "",
+            },
             synchronize_session=False,
         )
         conteo["politicas_asistente"] += (

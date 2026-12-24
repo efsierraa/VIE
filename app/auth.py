@@ -179,9 +179,8 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     user = (
         db.query(User)
         .options(
-            joinedload(User.conjunto).options(
-                joinedload(Conjunto.organization),
-                joinedload(Conjunto.suscripcion).joinedload(Suscripcion.prueba),
+            joinedload(User.conjunto).joinedload(Conjunto.suscripcion).joinedload(
+                Suscripcion.prueba
             )
         )
         .filter(User.id == data.get("uid"))

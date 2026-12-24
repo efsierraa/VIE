@@ -411,6 +411,7 @@ def actualizar_marca_conjunto(
             )
     elif quitar_logo and conjunto.logo_sha256:
         _borrar_logos(db, conjunto_id=conjunto.id)
+        db.flush()
         conjunto.logo_sha256 = None
         despues = _efectivo(conjunto)
         cambios.append(
@@ -451,6 +452,7 @@ def actualizar_marca_organizacion(
             )
     elif quitar_logo and org.logo_sha256:
         _borrar_logos(db, organization_id=org.id)
+        db.flush()
         org.logo_sha256 = None
         cambios.append(
             f"logo: '{_texto_hash(logo_anterior)}' → '{_texto_hash(None)}'"

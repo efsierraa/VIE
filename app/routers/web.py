@@ -2921,9 +2921,9 @@ def reclamo_publico_barras(request: Request, token: str, db: Session = Depends(g
     return _imagen_publica_reclamo(request, token, db, 1)
 
 
-_CABECERA_LOGO_PRIVADO = "private, max-age=31536000, immutable"
-# El logo público de reclamo vive menos en caché privada porque el token es
-# portador y puede dejar de resolver antes que el logo autenticado.
+_CABECERA_LOGO_PRIVADO = "private, max-age=86400, immutable"
+# El logo de reclamo usa la misma ventana privada corta: el token es portador
+# y puede dejar de resolver antes que el logo autenticado.
 _CABECERA_LOGO_RECLAMO = "private, max-age=86400, immutable"
 
 

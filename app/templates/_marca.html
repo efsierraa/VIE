@@ -36,7 +36,7 @@
         </select>
       </label>
       <label for="{{ id }}-logo">{{ t('marca.logo_etiqueta') }}
-        <input id="{{ id }}-logo" name="archivo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="{{ id }}-logo-ayuda">
+        <input id="{{ id }}-logo" name="archivo" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" aria-describedby="{{ id }}-logo-ayuda">
       </label>
       <p class="hint" id="{{ id }}-logo-ayuda">{{ t('marca.logo_ayuda') }}</p>
       {% if estado.logo_propio %}
