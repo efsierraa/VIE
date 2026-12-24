@@ -22,8 +22,6 @@
       ? window.RecursoEstatico.urlMeta(nombreMeta)
       : "";
   }
-  const URL_HTML5_QRCODE = urlRecursoQr("vie-html5-qrcode");
-  const URL_JSQR = urlRecursoQr("vie-jsqr");
   const INTERVALO_DOCUMENTO_MS = 160;
   // Métodos de código que entiende el analizador del servidor; cada perfil
   // declara cuáles acepta por tipo en `metodos_codigo`.
@@ -383,7 +381,8 @@
   function cargarHtml5Qrcode() {
     if (typeof window.Html5Qrcode === "function") return Promise.resolve();
     if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
-    if (!URL_HTML5_QRCODE) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+    const url = urlRecursoQr("vie-html5-qrcode");
+    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;
@@ -392,6 +391,8 @@
         if (terminado) return;
         terminado = true;
         clearTimeout(temporizador);
+        script.onload = null;
+        script.onerror = null;
         if (error) {
           script.remove();
           reject(error);
@@ -399,7 +400,7 @@
           resolve();
         }
       };
-      script.src = URL_HTML5_QRCODE;
+      script.src = url;
       script.async = true;
       script.onload = () => {
         if (typeof window.Html5Qrcode === "function") terminar();
@@ -421,7 +422,8 @@
   function cargarJsQR() {
     if (typeof window.jsQR === "function") return Promise.resolve();
     if (promesaJsQR) return promesaJsQR;
-    if (!URL_JSQR) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
+    const url = urlRecursoQr("vie-jsqr");
+    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
     promesaJsQR = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;
@@ -430,6 +432,8 @@
         if (terminado) return;
         terminado = true;
         clearTimeout(temporizador);
+        script.onload = null;
+        script.onerror = null;
         if (error) {
           script.remove();
           reject(error);
@@ -437,7 +441,7 @@
           resolve();
         }
       };
-      script.src = URL_JSQR;
+      script.src = url;
       script.async = true;
       script.onload = () => {
         if (typeof window.jsQR === "function") terminar();

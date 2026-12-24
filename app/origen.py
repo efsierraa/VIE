@@ -43,11 +43,13 @@ def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, in
         return cacheados
     permitidos: set[tuple[str, str, int]] = set()
     en_prod = en_produccion(os.environ)
+    completo = True
     reg = None
     try:
         reg = integraciones.obtener(db, crear=False)
     except Exception:
         log.exception("origen_integraciones_error")
+        completo = False
     publica = ""
     try:
         # En producción solo vale la URL pública guardada o la de Railway; el
@@ -58,16 +60,20 @@ def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, in
         )
     except Exception:
         log.exception("origen_url_publica_error")
+        completo = False
     tupla_publica = tupla_origen(publica) if publica else None
     if tupla_publica:
         permitidos.add(tupla_publica)
+    elif en_prod:
+        log.error("origen_publico_no_configurado")
     if not en_prod:
         # En desarrollo/pruebas el origen real de la petición también es
         # válido, aunque Railway haya dejado una URL pública configurada.
         tupla_base = tupla_origen(str(request.base_url))
         if tupla_base:
             permitidos.add(tupla_base)
-    request.state.origenes_permitidos = permitidos
+    if completo:
+        request.state.origenes_permitidos = permitidos
     return permitidos
 
 

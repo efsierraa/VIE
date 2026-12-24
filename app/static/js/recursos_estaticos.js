@@ -15,6 +15,7 @@
       if (!origen) return "";
       const destino = new URL(valor, origen);
       if (destino.origin !== origen) return "";
+      if (!destino.pathname.startsWith("/static/")) return "";
       return destino.pathname + destino.search;
     } catch (err) {
       return "";

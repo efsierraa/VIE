@@ -753,23 +753,27 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
-const HTML5_QRCODE_URL = window.RecursoEstatico
-  && typeof window.RecursoEstatico.urlMeta === "function"
-  ? window.RecursoEstatico.urlMeta("vie-html5-qrcode")
-  : "";
+function urlHtml5Qrcode() {
+  return window.RecursoEstatico
+    && typeof window.RecursoEstatico.urlMeta === "function"
+    ? window.RecursoEstatico.urlMeta("vie-html5-qrcode")
+    : "";
+}
 let promesaHtml5Qrcode = null;
 
-// La librería QR pesa más que el resto de la página: se carga desde /static al
-// abrir la cámara, no al cargar portería. Un fallo deja reintentar en el próximo clic.
+// La librería QR pesa más que el resto de la página: se carga como recurso local
+// versionado desde <meta> al abrir la cámara, no al cargar portería. Un fallo deja
+// reintentar en el próximo clic.
 function cargarHtml5Qrcode() {
   if (typeof Html5Qrcode === "function") return Promise.resolve();
   if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
-  if (!HTML5_QRCODE_URL) {
+  const url = urlHtml5Qrcode();
+  if (!url) {
     const error = new Error(window.tSeguro("js.porteria.lector_qr_no_cargar"));
     error.name = "LectorQrError";
     return Promise.reject(error);
   }
-  promesaHtml5Qrcode = cargarScript(HTML5_QRCODE_URL, {
+  promesaHtml5Qrcode = cargarScript(url, {
     validar: () => typeof Html5Qrcode === "function",
     errorInvalido: window.tSeguro("js.porteria.lector_qr_no_disponible"),
   }).catch((err) => {
