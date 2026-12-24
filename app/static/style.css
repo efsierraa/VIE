@@ -3912,6 +3912,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 .landing-hero-visual { min-height: 0; }
 .landing-demo {
+  position: relative;
   width: 100%;
   max-width: 34rem;
   margin: 0 auto;
@@ -4646,9 +4647,6 @@ button.foto-paquete-ampliar:hover { background: none; }
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: none; }
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .landing-demo-barrido { display: none; }
 }
 @media (max-width: 900px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); }

@@ -8,7 +8,8 @@
     "servidor": "uvicorn local en http://127.0.0.1:8791",
     "navegador": "Chrome headless vía Chrome DevTools Protocol",
     "anchos": [1280, 390, 320],
-    "idiomas": ["es", "fr"]
+    "idiomas": ["es", "fr"],
+    "fuente_assets": "Dimensiones intrínsecas de los WebP en app/static/img/landing; bytes del commit de capturas."
   },
   "assets": {
     "landing-demo-admin.webp": {"ancho": 900, "alto": 900, "bytes": 37504},
@@ -18,7 +19,7 @@
     "landing-demo-porteria.webp": {"ancho": 1120, "alto": 298, "bytes": 12006},
     "landing-demo-visita.webp": {"ancho": 900, "alto": 900, "bytes": 40874}
   },
-  "peso_total_kb": 167.4,
+  "peso_total_kib": 167.4,
   "capturas": {
     "landing-escritorio-top.png": [1280, 900],
     "landing-demo-escena-2.png": [1280, 900],
@@ -64,7 +65,7 @@
     },
     "demo": {
       "intervalo_ms": 6500,
-      "umbral_interseccion": 0.4,
+      "umbral_interseccion": 0.15,
       "avance_escena_2_s": 6.9,
       "avance_escena_3_s": 13.6,
       "pausa_estable_s": 7.2

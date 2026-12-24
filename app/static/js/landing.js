@@ -28,6 +28,7 @@
   let observador = null;
   let respaldoObservador = null;
   let observadorReporto = false;
+  const RESPALDO_OBSERVADOR_MS = 600;
 
   function mostrar(i) {
     indice = ((i % escenas.length) + escenas.length) % escenas.length;
@@ -108,15 +109,19 @@
         enPantalla = entradas.some((entrada) => entrada.isIntersecting);
         if (enPantalla) programar();
         else detener();
-      }, { threshold: 0.4 });
+      }, { threshold: 0.15 });
       observador.observe(demo);
       respaldoObservador = window.setTimeout(() => {
         if (!observadorReporto) {
           enPantalla = true;
           if (!document.hidden) programar();
         }
-      }, 600);
+      }, RESPALDO_OBSERVADOR_MS);
     } catch (error) {
+      if (respaldoObservador !== null) {
+        window.clearTimeout(respaldoObservador);
+        respaldoObservador = null;
+      }
       observador = null;
       enPantalla = true;
       programar();
@@ -160,5 +165,7 @@
 
   pintarControl();
   mostrar(0);
+  // En el caso normal el observer iniciará el ciclo al informar; esta llamada
+  // cubre la rama sin IntersectionObserver o con error al crearlo.
   programar();
 })();

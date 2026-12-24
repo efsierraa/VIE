@@ -50,7 +50,7 @@ desde la app real sobre esa misma base sintética; las cuatro capturas antiguas 
 - Consola y red: 0 errores, 0 excepciones, 0 solicitudes fuera de `http://127.0.0.1:8791`
   y 0 violaciones de CSP en la carga de la landing.
 - Demo: avanza de la escena 1 a la 2 a los 6,5 s y a la 3 a los 13 s cuando está en
-  pantalla (`IntersectionObserver`, umbral 0,4); al pulsar **Pausar demo** no cambia de
+  pantalla (`IntersectionObserver`, umbral 0,15); al pulsar **Pausar demo** no cambia de
   escena durante 7,2 s, el botón pasa a **Reanudar demo** con nombre accesible cambiante
   y el lector de pantalla anuncia «Demo pausada.» por `role="status"`; al reanudar vuelve
   a avanzar. Se detiene cuando sale del viewport y cuando se oculta la pestaña
@@ -59,10 +59,11 @@ desde la app real sobre esa misma base sintética; las cuatro capturas antiguas 
   la clase `landing-demo-dinamico`; sin JavaScript no hay animación continua. Con
   `prefers-reduced-motion: reduce` no hay barrido, no hay temporizador, el control queda
   oculto y sólo se muestra la primera escena junto con los pasos.
-- Peso de las imágenes nuevas de la landing: **167,4 KB** en seis WebP, por debajo de los
-  ~180 KB que sumaban las cuatro PNG anteriores. Todas se sirven con `estatico()` y
-  tienen `width`/`height`; la primera escena lleva `fetchpriority="high"` y las demás
-  `loading="lazy"`.
+- Peso de las imágenes nuevas de la landing: **167,4 KiB** (171,4 kB) en seis WebP, por
+  debajo de los ~180 KiB que sumaban las cuatro PNG anteriores. Todas se sirven con
+  `estatico()` y tienen `width`/`height`; la primera escena lleva `fetchpriority="high"`,
+  las escenas 2 y 3 se cargan sin `loading="lazy"` para evitar huecos en la rotación y
+  las capturas bajo el pliegue conservan `loading="lazy"`.
 - El lector de referencia se mantiene como ejemplo secundario y se aclara que el lector
   USB/Bluetooth debe enviar el código como teclado (modo teclado); la cámara y el código
   corto manual quedan como respaldo.
