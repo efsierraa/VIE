@@ -581,6 +581,8 @@ function inicioSemanaIso(fecha) {
   return fechaIsoUtc(valor);
 }
 
+// Separación mínima de 58 u: «22 de dez.» en pt-BR a 11 u ocupa 51,7 u y deja
+// 6,3 u de aire. En escritorio, 7,5 u cabe sobrado.
 function indicesEjeSerieUso(total, hueco) {
   if (total <= 0) return [];
   if (total === 1) return [0];
@@ -700,6 +702,7 @@ function pintarSerieUso(serie, periodo) {
   svg.appendChild(titulo);
   svg.appendChild(descripcion);
 
+  // Margen de 29 u = 25,85 u de media etiqueta + 3,15 u de aire.
   const margenEje = 29;
   const techo = 10;
   const piso = 24;

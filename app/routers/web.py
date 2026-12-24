@@ -3464,7 +3464,10 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
     total = sum(valores)
     n = len(serie)
     ancho_total = 720.0
+    # Rótulo MM-DD de 5 caracteres a 7,5 u: 20,625 = 7,5 × 5 × 0,55.
     ancho_etiqueta = 7.5 * 5 * 0.55
+    # Separación mínima 26,625 = 20,625 + 6; margen 14,3125 =
+    # max(8, 20,625 / 2 + 4).
     separacion_min = ancho_etiqueta + 6.0
     margen = max(8.0, ancho_etiqueta / 2 + 4.0)
     base_y = 150.0
