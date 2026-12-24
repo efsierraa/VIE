@@ -3165,6 +3165,8 @@
   "error.marca.logo_vacio": "The logo file is empty.",
   "error.marca.logo_lectura": "Could not read the logo file.",
   "error.marca.ambos_logo": "You cannot upload and remove the logo in the same action.",
+  "error.marca.guardar_conjunto": "Could not save the building brand",
+  "error.marca.guardar_organizacion": "Could not save the organization brand",
   "js.marca.guardada": "Brand saved.",
   "js.marca.error_guardar": "Could not save the brand.",
   "js.marca.sin_confirmar": "The server did not confirm the brand was saved.",

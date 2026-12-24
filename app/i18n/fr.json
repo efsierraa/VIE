@@ -3165,6 +3165,8 @@
   "error.marca.logo_vacio": "Le fichier du logo est vide.",
   "error.marca.logo_lectura": "Impossible de lire le fichier du logo.",
   "error.marca.ambos_logo": "Vous ne pouvez pas téléverser et retirer le logo dans la même action.",
+  "error.marca.guardar_conjunto": "Impossible d’enregistrer la marque de l’immeuble",
+  "error.marca.guardar_organizacion": "Impossible d’enregistrer la marque de l’organisation",
   "js.marca.guardada": "Marque enregistrée.",
   "js.marca.error_guardar": "Impossible d’enregistrer la marque.",
   "js.marca.sin_confirmar": "Le serveur n’a pas confirmé l’enregistrement de la marque.",

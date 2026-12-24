@@ -1114,6 +1114,14 @@ def _purgar_una_prueba(
         return {"pospuesta": True}
 
     suscripcion_ids = [int(s.id) for s in suscripciones_finales]
+    organizaciones_afectadas = sorted(
+        {
+            int(fila[0])
+            for fila in db.query(Conjunto.organization_id)
+            .filter(Conjunto.id.in_(ids_finales))
+            .all()
+        }
+    ) if ids_finales else []
     user_ids = [
         fila[0]
         for fila in db.query(User.id).filter(User.conjunto_id.in_(ids_finales)).all()
@@ -1175,26 +1183,28 @@ def _purgar_una_prueba(
         ids_finales,
     )
     db.expire_all()
-    if (
-        db.query(Conjunto.id)
-        .filter(Conjunto.organization_id == organization_id)
-        .first()
-        is None
-    ):
+    for organizacion_id in organizaciones_afectadas:
+        if (
+            db.query(Conjunto.id)
+            .filter(Conjunto.organization_id == organizacion_id)
+            .first()
+            is not None
+        ):
+            continue
         conteo["marca_logos"] += (
             db.query(MarcaLogo)
-            .filter(MarcaLogo.organization_id == organization_id)
+            .filter(MarcaLogo.organization_id == organizacion_id)
             .delete(synchronize_session=False)
         )
         # La auditoría de Organización no es PII operativa y sobrevive a la
         # baja: la FK queda en NULL (equivalente a ON DELETE SET NULL, que
         # SQLite de esta app no aplica por no activar foreign_keys).
         db.query(AuditoriaMarcaOrganizacion).filter(
-            AuditoriaMarcaOrganizacion.organization_id == organization_id
+            AuditoriaMarcaOrganizacion.organization_id == organizacion_id
         ).update({AuditoriaMarcaOrganizacion.organization_id: None}, synchronize_session=False)
         conteo["organizaciones"] += (
             db.query(Organization)
-            .filter(Organization.id == organization_id)
+            .filter(Organization.id == organizacion_id)
             .delete(synchronize_session=False)
         )
 

@@ -2515,7 +2515,7 @@ def actualizar_marca_conjunto(
         except SQLAlchemyError:
             db.rollback()
             log.exception("marca_conjunto_guardar_error conjunto=%s", conjunto.id)
-            raise HTTPException(500, "No se pudo guardar la marca del conjunto")
+            raise HTTPException(500, i18n.t("error.marca.guardar_conjunto"))
         log.info(
             "marca_conjunto_actualizada conjunto=%s por=%s cambios=%s",
             conjunto.id,
@@ -4990,7 +4990,7 @@ def actualizar_marca_organizacion(
         except SQLAlchemyError:
             db.rollback()
             log.exception("marca_organizacion_guardar_error org=%s", org.id)
-            raise HTTPException(500, "No se pudo guardar la marca de la organización")
+            raise HTTPException(500, i18n.t("error.marca.guardar_organizacion"))
     return {"ok": True, **estado}
 
 

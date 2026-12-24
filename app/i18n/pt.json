@@ -3165,6 +3165,8 @@
   "error.marca.logo_vacio": "O arquivo do logo está vazio.",
   "error.marca.logo_lectura": "Não foi possível ler o arquivo do logo.",
   "error.marca.ambos_logo": "Você não pode enviar e remover o logo na mesma ação.",
+  "error.marca.guardar_conjunto": "Não foi possível salvar a marca do condomínio",
+  "error.marca.guardar_organizacion": "Não foi possível salvar a marca da organização",
   "js.marca.guardada": "Marca salva.",
   "js.marca.error_guardar": "Não foi possível salvar a marca.",
   "js.marca.sin_confirmar": "O servidor não confirmou o salvamento da marca.",

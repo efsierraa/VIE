@@ -3165,6 +3165,8 @@
   "error.marca.logo_vacio": "El archivo del logo está vacío.",
   "error.marca.logo_lectura": "No se pudo leer el archivo del logo.",
   "error.marca.ambos_logo": "No puedes subir y quitar el logo en la misma acción.",
+  "error.marca.guardar_conjunto": "No se pudo guardar la marca del conjunto",
+  "error.marca.guardar_organizacion": "No se pudo guardar la marca de la organización",
   "js.marca.guardada": "Marca guardada.",
   "js.marca.error_guardar": "No se pudo guardar la marca.",
   "js.marca.sin_confirmar": "El servidor no confirmó el guardado de la marca.",
