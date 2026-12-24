@@ -805,7 +805,7 @@ function configurarAsistente(dialogo) {
       const pista = document.createElement("span");
       pista.className = "asistente-imagen-ampliar-texto";
       pista.setAttribute("aria-hidden", "true");
-      pista.textContent = `⤢ ${window.tSeguro("js.asistente.ampliar_imagen_visible")}`;
+      pista.textContent = `⤢ ${window.tSeguro("base.ampliar_imagen")}`;
       boton.appendChild(pista);
       galeria.appendChild(boton);
     });

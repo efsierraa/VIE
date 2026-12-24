@@ -2228,7 +2228,6 @@
   "js.asistente.no_cobertura": "Não tenho essa informação na wiki do VIE.",
   "js.asistente.referencias_aria": "Páginas da wiki usadas",
   "js.asistente.ampliar_imagen": "Ampliar imagem: {alt}",
-  "js.asistente.ampliar_imagen_visible": "Ampliar imagem",
   "js.asistente.sesion_expirada": "Sua sessão expirou. Entre novamente.",
   "js.config.etiquetas_largas": "Os rótulos não podem ultrapassar {maximo} caracteres.",
   "js.cuenta.2fa_activar": "Ativar segundo fator",

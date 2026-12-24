@@ -2225,7 +2225,6 @@
   "js.asistente.estado_error": "Could not check the assistant status.",
   "js.asistente.referencias_aria": "Wiki pages used",
   "js.asistente.ampliar_imagen": "Enlarge image: {alt}",
-  "js.asistente.ampliar_imagen_visible": "Enlarge image",
   "js.asistente.pregunta_larga": "The question cannot exceed {max} characters.",
   "js.asistente.envio_error": "Could not send the question.",
   "js.asistente.modelo_error": "The assistant could not answer right now. Try again or write to Support at /soporte.",

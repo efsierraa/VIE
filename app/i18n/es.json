@@ -2225,7 +2225,6 @@
   "js.asistente.estado_error": "No se pudo consultar el estado del asistente.",
   "js.asistente.referencias_aria": "Páginas de la wiki usadas",
   "js.asistente.ampliar_imagen": "Ampliar imagen: {alt}",
-  "js.asistente.ampliar_imagen_visible": "Ampliar imagen",
   "js.asistente.pregunta_larga": "La pregunta no puede superar {max} caracteres.",
   "js.asistente.envio_error": "No se pudo enviar la pregunta.",
   "js.asistente.modelo_error": "El asistente no pudo responder en este momento. Inténtalo de nuevo o escribe a Soporte en /soporte.",

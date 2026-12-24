@@ -891,6 +891,8 @@ function fijarZoomVisor(activo) {
   if (lienzoVisorImagen) {
     lienzoVisorImagen.scrollLeft = 0;
     lienzoVisorImagen.scrollTop = 0;
+    if (activo) lienzoVisorImagen.setAttribute("aria-describedby", "visor-imagen-ayuda");
+    else lienzoVisorImagen.removeAttribute("aria-describedby");
   }
   if (ayudaVisorImagen) ayudaVisorImagen.hidden = !activo;
   if (!zoomVisorImagen) return;
@@ -976,7 +978,6 @@ if (visorImagen && visorImagenImg) {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";
     fijarZoomVisor(false);
-    if (zoomVisorImagen) zoomVisorImagen.hidden = false;
     visorImagen.classList.remove("permite-zoom");
     visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;

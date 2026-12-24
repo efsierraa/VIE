@@ -209,10 +209,12 @@ def email_ventas() -> str:
 
 
 def tope_ventas_aviso(maximo=None, config=None) -> int:
-    """Máximo de conjuntos que muestra el aviso de ventas del asistente.
+    """Máximo de conjuntos que muestra el aviso de ventas.
 
-    Prioriza un `maximo_ventas` ya calculado; si no viene, lee la configuración
-    (objeto o diccionario) y cae al tope público por defecto.
+    Precedencia: `maximo` explícito; si es None, `config.max_conjuntos_organizacion`
+    (o la clave homónima si `config` es un dict); si tampoco existe o no es
+    entero, `MAX_CONJUNTOS_ORG_DEFECTO`. Un objeto no dict sin el atributo cae
+    directamente al valor por defecto.
     """
     valor = maximo
     if valor is None and config is not None:

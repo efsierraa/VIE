@@ -309,7 +309,7 @@ def _evaluar_filas(
             # sobre el lado nullable de los LEFT JOIN que agrega el eager load.
             db.query(Conjunto.id).filter(
                 func.trim(func.lower(Conjunto.code)).in_(lote)
-            ).with_for_update(read=True).all()
+            ).with_for_update().all()
         consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
@@ -783,13 +783,10 @@ def importar_suscripciones_csv(
                 continue
 
             if fila["estado"] == "duplicado":
-                suscripcion = (
-                    db.get(Suscripcion, fila["suscripcion_id"])
-                    if fila.get("suscripcion_id")
-                    else None
-                )
                 if fila["enlace"] is None:
-                    fila["enlace"] = _url_enlace(base_url, suscripcion)
+                    token = datos.get("checkout_token")
+                    if token:
+                        fila["enlace"] = f"/suscripcion/estado/{quote(token, safe='')}"
                 duplicados += 1
 
         if creados:

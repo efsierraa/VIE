@@ -2227,7 +2227,6 @@
   "js.asistente.estado_error": "Impossible de vérifier le statut de l’assistant.",
   "js.asistente.referencias_aria": "Pages de la wiki utilisées",
   "js.asistente.ampliar_imagen": "Agrandir l’image : {alt}",
-  "js.asistente.ampliar_imagen_visible": "Agrandir l’image",
   "js.asistente.pregunta_larga": "La question ne peut pas dépasser {max} caractères.",
   "js.asistente.envio_error": "Impossible d’envoyer la question.",
   "js.asistente.modelo_error": "L’assistant n’a pas pu répondre pour l’instant. Réessayez ou écrivez à l’Assistance à /soporte.",
