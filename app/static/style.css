@@ -4094,6 +4094,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   cursor: pointer;
 }
 .landing-demo-control:hover { background: rgba(255, 255, 255, 0.14); }
+.landing-demo-control:active { background: rgba(255, 255, 255, 0.22); }
 .landing-demo-control:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .landing-dispositivos {
   scroll-margin-top: 1rem;
@@ -4679,6 +4680,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   .landing-final { border-radius: 16px; }
   .landing-acciones { align-items: stretch; }
   .landing-acciones > * { flex: 1 1 100%; }
+  .landing-demo-pie { flex-direction: column; align-items: stretch; }
   .landing-demo-control { width: 100%; }
   .suscripcion-acciones { align-items: stretch; flex-direction: column; }
   .suscripcion-acciones > * { width: 100%; }

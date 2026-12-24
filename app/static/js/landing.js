@@ -14,9 +14,10 @@
   if (escenas.length < 2 || !control) return;
   demo.classList.add("landing-demo-dinamico");
 
-  const reduce = typeof window.matchMedia === "function"
+  const mediaReduce = typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : { matches: false };
+    : null;
+  const reduce = mediaReduce || { matches: false };
   const intervalo = Number(demo.dataset.intervalo) || 6500;
   let indice = 0;
   let temporizador = null;
@@ -25,9 +26,10 @@
   let observador = null;
 
   function mostrar(i) {
-    indice = i;
-    const escenaActiva = escenas[i];
+    indice = ((i % escenas.length) + escenas.length) % escenas.length;
+    const escenaActiva = escenas[indice];
     const pasoActivo = escenaActiva ? escenaActiva.dataset.escena : null;
+    const marcarPaso = !reduce.matches;
     escenas.forEach((escena) => {
       const esActiva = escena === escenaActiva;
       escena.hidden = !esActiva;
@@ -36,7 +38,7 @@
     pasos.forEach((paso) => {
       const esActivo = paso.dataset.paso === pasoActivo;
       paso.classList.toggle("activo", esActivo);
-      if (esActivo) paso.setAttribute("aria-current", "step");
+      if (esActivo && marcarPaso) paso.setAttribute("aria-current", "step");
       else paso.removeAttribute("aria-current");
     });
   }
@@ -85,10 +87,11 @@
     }
   });
 
-  document.addEventListener("visibilitychange", () => {
+  function alCambiarVisible() {
     if (document.hidden) detener();
     else programar();
-  });
+  }
+  document.addEventListener("visibilitychange", alCambiarVisible);
 
   if ("IntersectionObserver" in window) {
     try {
@@ -106,13 +109,22 @@
     enPantalla = true;
   }
 
-  window.addEventListener("pagehide", () => {
+  function alSalirPagina() {
     detener();
     if (observador) observador.disconnect();
-  });
+    document.removeEventListener("visibilitychange", alCambiarVisible);
+    window.removeEventListener("pagehide", alSalirPagina);
+    if (typeof reduce.removeEventListener === "function") {
+      reduce.removeEventListener("change", alCambiarReduce);
+    } else if (typeof reduce.removeListener === "function") {
+      reduce.removeListener(alCambiarReduce);
+    }
+  }
+  window.addEventListener("pagehide", alSalirPagina);
 
   function alCambiarReduce() {
     pintarControl();
+    mostrar(indice);
     if (reduce.matches) detener();
     else programar();
   }
