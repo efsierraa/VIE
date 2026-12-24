@@ -44,35 +44,28 @@
     nodo.hidden = false;
   }
 
-  function srcLogoSeguro(src) {
-    if (typeof src !== "string" || !src) return "";
-    try {
-      const url = new URL(src, location.href);
-      if (url.protocol === "blob:") return url.href;
-      if (url.origin !== location.origin) return "";
-      if (!/^\/(?:marca\/logo|plataforma\/organizaciones\/\d+\/logo|reclamo\/[^/]+\/logo)$/.test(url.pathname)) {
-        return "";
-      }
-      return `${url.pathname}${url.search}`;
-    } catch (error) {
-      return "";
-    }
+  function logoInicialVisible(previa, quitar) {
+    const base = previa.querySelector("[data-marca-previa-logo]");
+    const nueva = previa.querySelector("[data-marca-previa-nueva]");
+    const texto = previa.querySelector("[data-marca-previa-texto]");
+    if (!base || !nueva || !texto) return;
+    nueva.hidden = true;
+    nueva.removeAttribute("src");
+    const tiene = previa.dataset.tieneLogo === "1";
+    const ocultar = Boolean(quitar && quitar.checked) || !tiene;
+    base.hidden = ocultar;
+    texto.classList.toggle("solo-lector", !ocultar);
   }
 
-  function mostrarLogo(previa, src) {
-    const img = previa.querySelector("[data-marca-previa-logo]");
+  function mostrarLogoArchivo(previa, url) {
+    const base = previa.querySelector("[data-marca-previa-logo]");
+    const nueva = previa.querySelector("[data-marca-previa-nueva]");
     const texto = previa.querySelector("[data-marca-previa-texto]");
-    if (!img || !texto) return;
-    const seguro = srcLogoSeguro(src);
-    if (seguro) {
-      img.setAttribute("src", seguro);
-      img.hidden = false;
-      texto.classList.add("solo-lector");
-    } else {
-      img.hidden = true;
-      img.removeAttribute("src");
-      texto.classList.remove("solo-lector");
-    }
+    if (!base || !nueva || !texto) return;
+    base.hidden = true;
+    nueva.src = url;
+    nueva.hidden = false;
+    texto.classList.add("solo-lector");
   }
 
   function temaPrevia(previa, select) {
@@ -106,12 +99,7 @@
       }
     };
 
-    const logoInicial = () => previa.dataset.logoUrl || "";
-
-    const restaurarLogo = () => {
-      if (quitar && quitar.checked) mostrarLogo(previa, "");
-      else mostrarLogo(previa, logoInicial());
-    };
+    const restaurarLogo = () => logoInicialVisible(previa, quitar);
 
     select.addEventListener("change", () => temaPrevia(previa, select));
     temaPrevia(previa, select);
@@ -124,7 +112,7 @@
         if (quitar.checked) {
           archivo.value = "";
           liberarArchivo();
-          mostrarLogo(previa, "");
+          logoInicialVisible(previa, quitar);
         } else {
           liberarArchivo();
           restaurarLogo();
@@ -160,7 +148,7 @@
       archivoValido = false;
       if (boton) boton.disabled = true;
       urlArchivo = URL.createObjectURL(file);
-      mostrarLogo(previa, urlArchivo);
+      mostrarLogoArchivo(previa, urlArchivo);
       const sonda = new Image();
       sonda.onload = () => {
         if (miSonda !== sondaId) return;
