@@ -581,6 +581,19 @@ function inicioSemanaIso(fecha) {
   return fechaIsoUtc(valor);
 }
 
+function indicesEjeSerieUso(total, hueco) {
+  if (total <= 0) return [];
+  if (total === 1) return [0];
+  const paso = Math.max(1, Math.ceil(58 / hueco));
+  const tramos = Math.max(1, Math.min(total - 1, Math.floor((total - 1) / paso)));
+  const indices = [];
+  for (let j = 0; j <= tramos; j += 1) {
+    const indice = Math.round((j * (total - 1)) / tramos);
+    if (!indices.length || indice > indices[indices.length - 1]) indices.push(indice);
+  }
+  return indices;
+}
+
 function pintarSerieUso(serie, periodo) {
   const contenedor = document.getElementById("asistente-uso-serie");
   const vacio = document.getElementById("asistente-uso-serie-vacio");
@@ -687,26 +700,22 @@ function pintarSerieUso(serie, periodo) {
   svg.appendChild(titulo);
   svg.appendChild(descripcion);
 
-  const margenIzquierdo = 8;
-  const margenDerecho = 8;
+  const margenEje = 29;
   const techo = 10;
   const piso = 24;
-  const anchoTrazado = 320 - margenIzquierdo - margenDerecho;
+  const anchoTrazado = 320 - margenEje * 2;
   const altoTrazado = 140 - techo - piso;
   const base = techo + altoTrazado;
   const total = datos.length;
   const hueco = anchoTrazado / total;
   const anchoBarra = Math.max(1, Math.min(18, hueco * 0.72));
-  const indiceMedio = Math.floor((total - 1) / 2);
-  const indicesMovil = new Set([0, total - 1, indiceMedio]);
-  const indicesEscritorio = new Set([total - 1]);
-  for (let indice = 0; indice < total; indice += 7) indicesEscritorio.add(indice);
+  const indicesEje = new Set(indicesEjeSerieUso(total, hueco));
 
   datos.forEach((dia, indice) => {
     const valor = usarCosto ? dia.costo : dia.solicitudes;
     let alto = maxValor > 0 ? (valor / maxValor) * altoTrazado : 0;
     if (valor > 0 && alto < 1) alto = 1;
-    const x = margenIzquierdo + hueco * indice + (hueco - anchoBarra) / 2;
+    const x = margenEje + hueco * indice + (hueco - anchoBarra) / 2;
     const y = base - alto;
     const barra = crearSvgUso("rect", {
       x: x.toFixed(2),
@@ -725,12 +734,12 @@ function pintarSerieUso(serie, periodo) {
       barra.appendChild(rotulo);
     }
     svg.appendChild(barra);
-    if (indicesMovil.has(indice) || indicesEscritorio.has(indice)) {
+    if (indicesEje.has(indice)) {
       const etiqueta = crearSvgUso("text", {
-        x: (margenIzquierdo + hueco * indice + hueco / 2).toFixed(2),
+        x: (margenEje + hueco * indice + hueco / 2).toFixed(2),
         y: "136",
         "text-anchor": "middle",
-        class: indicesMovil.has(indice) ? "uso-eje-fecha" : "uso-eje-fecha uso-eje-escritorio",
+        class: "uso-eje-fecha",
       });
       etiqueta.textContent = formatearFechaCortaUso(dia.fecha);
       svg.appendChild(etiqueta);
@@ -2414,4 +2423,8 @@ if (tarjetaUso) {
   if (location.hash === "#asistente-uso") tarjetaUso.open = true;
   if (tarjetaUso.open) cargarUsoCompleto();
   else cargarResumenUso();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {indicesEjeSerieUso};
 }

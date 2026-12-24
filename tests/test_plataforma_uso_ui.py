@@ -204,6 +204,47 @@ def test_sintaxis_js_del_dashboard():
     assert r.returncode == 0, f"Error de sintaxis en {JS_USO}:\n{r.stderr}"
 
 
+def _indices_eje_serie_uso(totales):
+    script = """
+global.window = {};
+global.document = {getElementById: () => null};
+const {indicesEjeSerieUso} = require("./app/static/js/asistente_uso.js");
+const totales = %s;
+const salida = {};
+for (const total of totales) {
+  salida[total] = indicesEjeSerieUso(total, 262 / total);
+}
+process.stdout.write(JSON.stringify(salida));
+""" % json.dumps(totales)
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=RAIZ,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(r.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_eje_serie_uso_selecciona_ticks_sin_solape():
+    totales = [1, 2, 7, 9, 10, 13, 14, 24, 30, 52, 53, 60, 61, 90, 365]
+    datos = _indices_eje_serie_uso(totales)
+    for total in totales:
+        indices = datos[str(total)]
+        assert indices == sorted(set(indices)), (total, indices)
+        assert indices[0] == 0 and indices[-1] == total - 1
+        hueco = 262 / total
+        centros = [29 + hueco * indice + hueco / 2 for indice in indices]
+        for izquierdo, derecho in zip(centros, centros[1:]):
+            assert derecho - izquierdo >= 58 - 1e-9, (total, indices)
+        for centro in centros:
+            assert centro - 25.85 >= 0, (total, centro)
+            assert centro + 25.85 <= 320, (total, centro)
+    # El patrón anterior de 24 días dejaba etiquetas a menos de 58 unidades.
+    assert len(datos["24"]) < 24
+
+
 def test_panel_pagos_manuales_accesible_y_sin_prompt_ni_confirm(cliente_superadmin):
     panel = cliente_superadmin.get("/plataforma").text
     assert 'id="pagos-manuales"' in panel

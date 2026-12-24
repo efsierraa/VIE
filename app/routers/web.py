@@ -4,6 +4,7 @@ import hashlib
 from collections.abc import Mapping
 import io
 import logging
+import math
 import os
 import secrets
 import unicodedata
@@ -3463,7 +3464,9 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
     total = sum(valores)
     n = len(serie)
     ancho_total = 720.0
-    margen = 8.0
+    ancho_etiqueta = 7.5 * 5 * 0.55
+    separacion_min = ancho_etiqueta + 6.0
+    margen = max(8.0, ancho_etiqueta / 2 + 4.0)
     base_y = 150.0
     alto = 120.0
     util = ancho_total - margen * 2
@@ -3486,12 +3489,18 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
                 "tokens_total": fila.get("tokens_total", 0),
             }
         )
-    paso_etiqueta = max(1, n // 6)
-    indices_etiqueta = (
-        set(range(0, n, paso_etiqueta)) | {n - 1}
-        if n > 0
-        else set()
-    )
+    if n <= 0:
+        indices_etiqueta: list[int] = []
+    elif n == 1:
+        indices_etiqueta = [0]
+    else:
+        paso_etiqueta = max(1, math.ceil(separacion_min / espacio))
+        tramos = max(1, min(n - 1, (n - 1) // paso_etiqueta))
+        indices_etiqueta = []
+        for j in range(tramos + 1):
+            indice = round(j * (n - 1) / tramos)
+            if not indices_etiqueta or indice > indices_etiqueta[-1]:
+                indices_etiqueta.append(indice)
     etiquetas = [
         {
             "x": round(margen + indice * espacio + espacio / 2, 2),
@@ -3499,7 +3508,7 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
                 fecha[5:] if len(fecha) >= 10 else fecha
             ),
         }
-        for indice in sorted(indices_etiqueta)
+        for indice in indices_etiqueta
         for fecha in [str(serie[indice].get("fecha") or "")]
     ]
     return {
