@@ -386,7 +386,7 @@ def _zona_de_contexto(context):
 @pass_context
 def marca_actual(context):
     """Marca efectiva para `base.html`; un contexto puede fijar `marca`."""
-    if context.get("marca") is not None:
+    if context.get("marca"):
         return context.get("marca")
     user = context.get("user")
     conjunto = context.get("conjunto")
@@ -2918,6 +2918,9 @@ def reclamo_publico_barras(request: Request, token: str, db: Session = Depends(g
 
 
 _CABECERA_LOGO_PRIVADO = "private, max-age=31536000, immutable"
+# El logo público de reclamo vive menos en caché privada porque el token es
+# portador y puede dejar de resolver antes que el logo autenticado.
+_CABECERA_LOGO_RECLAMO = "private, max-age=86400, immutable"
 
 
 def _logo_no_encontrado() -> Response:
@@ -2958,6 +2961,8 @@ def _respuesta_logo(
         )
     else:
         cabeceras["Vary"] = "Cookie"
+    # `procesar_logo` siempre re-codifica a PNG; el media_type fijo evita que
+    # una fila histórica con otro MIME se sirva con cabecera engañosa.
     return Response(content=contenido, media_type="image/png", headers=cabeceras)
 
 
@@ -3010,7 +3015,10 @@ def marca_logo_reclamo(
     except HTTPException as exc:
         if exc.status_code != 429:
             raise
-        return Response(status_code=429, headers={"Cache-Control": "no-store"})
+        return Response(
+            status_code=429,
+            headers={**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})},
+        )
     paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
     if paquete is None:
         return _logo_no_encontrado()
@@ -3023,7 +3031,7 @@ def marca_logo_reclamo(
     return _respuesta_logo(
         db,
         sha256=sha,
-        cache_control="private, max-age=86400, immutable",
+        cache_control=_CABECERA_LOGO_RECLAMO,
         publico=True,
         **ambito,
     )

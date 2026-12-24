@@ -85,7 +85,6 @@ _CLAVES_RESUMEN = (
     "piscina",
     "ediciones",
     "marca_logos",
-    "auditoria_marca_organizacion",
     "config_asistente_conjunto",
     "precios_asistente_conjunto",
     "politicas_asistente",
@@ -1187,11 +1186,12 @@ def _purgar_una_prueba(
             .filter(MarcaLogo.organization_id == organization_id)
             .delete(synchronize_session=False)
         )
-        conteo["auditoria_marca_organizacion"] += (
-            db.query(AuditoriaMarcaOrganizacion)
-            .filter(AuditoriaMarcaOrganizacion.organization_id == organization_id)
-            .delete(synchronize_session=False)
-        )
+        # La auditoría de Organización no es PII operativa y sobrevive a la
+        # baja: la FK queda en NULL (equivalente a ON DELETE SET NULL, que
+        # SQLite de esta app no aplica por no activar foreign_keys).
+        db.query(AuditoriaMarcaOrganizacion).filter(
+            AuditoriaMarcaOrganizacion.organization_id == organization_id
+        ).update({AuditoriaMarcaOrganizacion.organization_id: None}, synchronize_session=False)
         conteo["organizaciones"] += (
             db.query(Organization)
             .filter(Organization.id == organization_id)

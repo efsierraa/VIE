@@ -96,10 +96,6 @@ def _tema_seguro(valor: str | None) -> str | None:
     return valor if valor in TEMAS else None
 
 
-def _datos_logo_de(puntero: str | None) -> str | None:
-    return puntero or None
-
-
 @dataclass(frozen=True)
 class _Efectivo:
     tema: str
@@ -121,8 +117,8 @@ def _efectivo(conjunto: Conjunto | None) -> _Efectivo:
     else:
         tema = TEMA_DEFECTO
         tema_origen = "vie"
-    logo_propio = _datos_logo_de(getattr(conjunto, "logo_sha256", None)) if conjunto is not None else None
-    logo_base = _datos_logo_de(getattr(org, "logo_sha256", None)) if org is not None else None
+    logo_propio = (getattr(conjunto, "logo_sha256", None) or None) if conjunto is not None else None
+    logo_base = (getattr(org, "logo_sha256", None) or None) if org is not None else None
     if logo_propio:
         logo, logo_origen = logo_propio, "conjunto"
     elif logo_base:
@@ -167,13 +163,13 @@ def marca_publica(conjunto: Conjunto | None, *, logo_url_base: str | None = None
     }
 
 
-def estado_conjunto(conjunto: Conjunto) -> dict:
+def estado_conjunto(conjunto: Conjunto | None) -> dict:
     """Estado completo de la marca para la tarjeta de administración."""
     org = getattr(conjunto, "organization", None)
     efectivo = _efectivo(conjunto)
     tema_propio = _tema_seguro(getattr(conjunto, "tema", None))
     tema_org = _tema_seguro(getattr(org, "tema", None)) if org is not None else None
-    logo_propio = bool(getattr(conjunto, "logo_sha256", None))
+    logo_propio = bool(getattr(conjunto, "logo_sha256", None)) if conjunto is not None else False
     logo_org = bool(getattr(org, "logo_sha256", None)) if org is not None else False
     return {
         "tema": efectivo.tema,
@@ -202,10 +198,14 @@ def estado_organizacion(org: Organization) -> dict:
         "tema_nombre": nombre_tema(tema),
         "color": color_tema(tema),
         "tema_propio": tema_propio or "",
+        "tema_organizacion": tema_propio or TEMA_DEFECTO,
+        "tema_organizacion_nombre": nombre_tema(tema_propio or TEMA_DEFECTO),
         "tema_origen": "organizacion" if tema_propio else "vie",
         "logo_url": url_logo_organizacion(org.id, sha),
         "logo_sha256": sha or "",
         "logo_propio": bool(sha),
+        "logo_organizacion": bool(sha),
+        "logo_origen": "organizacion" if sha else None,
         "temas": opciones_tema(),
     }
 
@@ -248,18 +248,21 @@ def procesar_logo(archivo: UploadFile) -> dict:
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
         raise LogoInvalido(i18n.t("error.marca.logo_tipo")) from exc
 
-    ancho, alto = convertida.size
-    if max(ancho, alto) > MAX_LOGO_LADO:
-        proporcion = MAX_LOGO_LADO / max(ancho, alto)
-        nuevo = (
-            max(1, round(ancho * proporcion)),
-            max(1, round(alto * proporcion)),
-        )
-        convertida = convertida.resize(nuevo, Image.Resampling.LANCZOS)
-        ancho, alto = nuevo
-    salida = io.BytesIO()
-    convertida.save(salida, format="PNG", optimize=True)
-    bytes_salida = salida.getvalue()
+    try:
+        ancho, alto = convertida.size
+        if max(ancho, alto) > MAX_LOGO_LADO:
+            proporcion = MAX_LOGO_LADO / max(ancho, alto)
+            nuevo = (
+                max(1, round(ancho * proporcion)),
+                max(1, round(alto * proporcion)),
+            )
+            convertida = convertida.resize(nuevo, Image.Resampling.LANCZOS)
+            ancho, alto = nuevo
+        salida = io.BytesIO()
+        convertida.save(salida, format="PNG", optimize=True)
+        bytes_salida = salida.getvalue()
+    except (Image.DecompressionBombError, OSError, ValueError) as exc:
+        raise LogoInvalido(i18n.t("error.marca.logo_tipo")) from exc
     if len(bytes_salida) > MAX_LOGO_SALIDA_BYTES:
         raise LogoInvalido(i18n.t("error.marca.logo_salida"))
     return {
@@ -273,12 +276,14 @@ def procesar_logo(archivo: UploadFile) -> dict:
 
 
 def _borrar_logos(db: Session, *, organization_id: int | None = None, conjunto_id: int | None = None) -> int:
+    if (organization_id is None) == (conjunto_id is None):
+        raise ValueError("Ámbito de logo no definido")
     consulta = db.query(MarcaLogo)
     if organization_id is not None:
         consulta = consulta.filter(MarcaLogo.organization_id == organization_id)
     else:
         consulta = consulta.filter(MarcaLogo.conjunto_id == conjunto_id)
-    return consulta.delete(synchronize_session=False)
+    return consulta.delete(synchronize_session="fetch")
 
 
 def _guardar_logo(
@@ -331,6 +336,8 @@ def obtener_logo_bytes(
     sha256: str,
 ) -> bytes | None:
     """Bytes PNG del logo; la consulta no une columnas de página."""
+    if (organization_id is None) == (conjunto_id is None):
+        raise ValueError("Ámbito de logo no definido")
     consulta = db.query(MarcaLogo.imagen)
     if organization_id is not None:
         consulta = consulta.filter(
@@ -364,8 +371,10 @@ def actualizar_marca_conjunto(
         if conjunto.tema != nuevo_tema:
             conjunto.tema = nuevo_tema
             despues = _efectivo(conjunto)
-            if antes.tema != despues.tema or (antes.tema_origen != despues.tema_origen):
-                cambios.append(f"tema: '{antes.tema}' → '{despues.tema}'")
+            cambios.append(
+                f"tema: '{antes.tema} ({antes.tema_origen})' → "
+                f"'{despues.tema} ({despues.tema_origen})'"
+            )
     if logo is not None:
         sha_anterior = conjunto.logo_sha256
         if sha_anterior != logo["sha256"]:
@@ -459,8 +468,8 @@ def validar_origen(request: Request) -> None:
 
 def _validar_host(url: str, request: Request) -> None:
     partes = urlparse(url)
-    host_actual = (
-        request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
-    ).split(",")[0].strip().lower()
+    # No confiar en X-Forwarded-Host: sin proxy confiable un cliente puede
+    # falsificarla y acompañarla con su propio Origin. Host es el de la conexión.
+    host_actual = (request.headers.get("host") or "").split(",")[0].strip().lower()
     if not partes.netloc or not host_actual or partes.netloc.lower() != host_actual:
         raise HTTPException(403, i18n.t("error.origen_no_permitido"))

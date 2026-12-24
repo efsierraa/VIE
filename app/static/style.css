@@ -42,7 +42,10 @@
 
 /* Temas curados de marca. El tema afecta tokens de marca; los semánticos
    (--error, --alerta, --ok, --info) y los indicadores de cámara quedan fijos.
-   Las paletas se aplican con data-tema en html o en el contenedor de vista previa. */
+   Las paletas se aplican con data-tema en html o en el contenedor de vista previa.
+   Contraste WCAG 2.x medido con blanco sobre --verde: vie 5,13:1, azul 5,75:1,
+   petroleo 6,61:1, granate 8,87:1; y --verde-oscuro sobre --verde-suave:
+   vie 7,00:1, azul 9,73:1, petroleo 9,47:1, granate 11,20:1. */
 [data-tema="azul"] {
   --verde: #1565c0;
   --verde-oscuro: #0d3c6e;

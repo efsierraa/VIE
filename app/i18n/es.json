@@ -3171,5 +3171,6 @@
   "js.marca.archivo_tipo": "Elige una imagen PNG, JPG o WebP.",
   "js.marca.archivo_grande": "El logo no puede superar 2 MB.",
   "js.marca.archivo_pixeles": "El logo no puede superar 4 megapíxeles.",
+  "js.marca.archivo_procesando": "La imagen se está revisando; espera un momento antes de guardar.",
   "acerca.parrafo_marca": "Cada organización define la marca base (tema de color y logo) de sus conjuntos, y cada conjunto puede personalizar la suya; el cambio se ve en la interfaz y en el reclamo público, con vista previa antes de guardar."
 }

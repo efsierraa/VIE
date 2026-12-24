@@ -28,7 +28,10 @@
       return;
     }
     if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
-    if (!document.getElementById(dato.id)) return;
+    if (!document.getElementById(dato.id)) {
+      if (typeof recordarAviso === "function") recordarAviso(dato.texto);
+      return;
+    }
     if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);
     else mensaje(dato.id, dato.texto);
   }
@@ -41,12 +44,28 @@
     nodo.hidden = false;
   }
 
+  function srcLogoSeguro(src) {
+    if (typeof src !== "string" || !src) return "";
+    try {
+      const url = new URL(src, location.href);
+      if (url.protocol === "blob:") return url.href;
+      if (url.origin !== location.origin) return "";
+      if (!/^\/(?:marca\/logo|plataforma\/organizaciones\/\d+\/logo|reclamo\/[^/]+\/logo)$/.test(url.pathname)) {
+        return "";
+      }
+      return `${url.pathname}${url.search}`;
+    } catch (error) {
+      return "";
+    }
+  }
+
   function mostrarLogo(previa, src) {
     const img = previa.querySelector("[data-marca-previa-logo]");
     const texto = previa.querySelector("[data-marca-previa-texto]");
     if (!img || !texto) return;
-    if (src) {
-      img.src = src;
+    const seguro = srcLogoSeguro(src);
+    if (seguro) {
+      img.setAttribute("src", seguro);
       img.hidden = false;
       texto.classList.add("solo-lector");
     } else {
@@ -62,7 +81,7 @@
   }
 
   function tipoAceptado(archivo) {
-    if (TIPOS.has(archivo.type)) return true;
+    if (archivo.type) return TIPOS.has(archivo.type);
     return /\.(png|jpe?g|webp)$/i.test(archivo.name || "");
   }
 
@@ -77,6 +96,8 @@
 
     let urlArchivo = null;
     let enviando = false;
+    let sondaId = 0;
+    let archivoValido = true;
 
     const liberarArchivo = () => {
       if (urlArchivo) {
@@ -97,6 +118,9 @@
 
     if (quitar) {
       quitar.addEventListener("change", () => {
+        sondaId += 1;
+        archivoValido = true;
+        if (boton) boton.disabled = false;
         if (quitar.checked) {
           archivo.value = "";
           liberarArchivo();
@@ -111,13 +135,16 @@
 
     archivo.addEventListener("change", () => {
       if (typeof ocultarAviso === "function") ocultarAviso(`${id}-aviso`);
+      sondaId += 1;
+      const miSonda = sondaId;
       liberarArchivo();
+      archivoValido = true;
+      if (boton) boton.disabled = false;
       const file = archivo.files && archivo.files[0];
       if (!file) {
         restaurarLogo();
         return;
       }
-      if (quitar) quitar.checked = false;
       if (!tipoAceptado(file)) {
         archivo.value = "";
         restaurarLogo();
@@ -130,21 +157,33 @@
         mensaje(id, window.t("js.marca.archivo_grande"), true);
         return;
       }
+      archivoValido = false;
+      if (boton) boton.disabled = true;
       urlArchivo = URL.createObjectURL(file);
       mostrarLogo(previa, urlArchivo);
       const sonda = new Image();
       sonda.onload = () => {
+        if (miSonda !== sondaId) return;
         if (sonda.naturalWidth * sonda.naturalHeight > MAX_PIXELES) {
           archivo.value = "";
+          archivoValido = true;
           liberarArchivo();
           restaurarLogo();
+          if (boton) boton.disabled = false;
           mensaje(id, window.t("js.marca.archivo_pixeles"), true);
+          return;
         }
+        if (quitar) quitar.checked = false;
+        archivoValido = true;
+        if (boton) boton.disabled = false;
       };
       sonda.onerror = () => {
+        if (miSonda !== sondaId) return;
         archivo.value = "";
+        archivoValido = true;
         liberarArchivo();
         restaurarLogo();
+        if (boton) boton.disabled = false;
         mensaje(id, window.t("js.marca.archivo_tipo"), true);
       };
       sonda.src = urlArchivo;
@@ -156,6 +195,11 @@
       enviando = true;
       if (typeof ocultarAviso === "function") ocultarAviso(`${id}-aviso`);
       const file = archivo.files && archivo.files[0];
+      if (file && !archivoValido) {
+        mensaje(id, window.t("js.marca.archivo_procesando"), true);
+        enviando = false;
+        return;
+      }
       if (file && (!tipoAceptado(file) || file.size > MAX_BYTES)) {
         const texto = !tipoAceptado(file)
           ? window.t("js.marca.archivo_tipo")
@@ -177,11 +221,11 @@
           method: "POST",
           body: datos,
         });
-        const j = await leerJson(r);
+        const j = (await leerJson(r)) || {};
         if (r.ok && j.ok) {
           const texto = window.t("js.marca.guardada");
-          if (typeof recordarDestino === "function") recordarDestino(`#${id}`);
           if (recordarAvisoMarca(id, texto)) {
+            if (typeof recordarDestino === "function") recordarDestino(`#${id}`);
             location.reload();
             return;
           }

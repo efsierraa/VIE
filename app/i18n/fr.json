@@ -3171,5 +3171,6 @@
   "js.marca.archivo_tipo": "Choisissez une image PNG, JPG ou WebP.",
   "js.marca.archivo_grande": "Le logo ne peut pas dépasser 2 Mo.",
   "js.marca.archivo_pixeles": "Le logo ne peut pas dépasser 4 mégapixels.",
+  "js.marca.archivo_procesando": "L’image est en cours de vérification ; attendez un instant avant d’enregistrer.",
   "acerca.parrafo_marca": "Chaque organisation définit la marque de base (thème de couleur et logo) de ses immeubles, et chaque immeuble peut personnaliser la sienne; le changement apparaît dans l’interface et la page publique de réclamation, avec un aperçu avant l’enregistrement."
 }

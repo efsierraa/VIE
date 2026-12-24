@@ -538,28 +538,46 @@ def _agregar_marca_organizacion_conjunto() -> None:
     """Agrega tema y logo_sha256 a organizations y conjuntos (idempotente).
 
     Columnas nullable: NULL significa marca VIE o heredar del nivel superior.
-    `Base.metadata.create_all` crea las tablas nuevas (`marca_logos`,
-    `auditoria_marca_organizacion`), pero no toca tablas existentes; va antes
-    de cualquier lectura ORM del arranque.
+    `_ensure_schema` ejecuta `Base.metadata.create_all` antes de esta función:
+    crea las tablas nuevas (`marca_logos`, `auditoria_marca_organizacion`), pero
+    no toca tablas existentes. Va antes de cualquier lectura ORM del arranque.
     """
-    insp = inspect(engine)
-    tablas = set(insp.get_table_names())
     for tabla, columnas in (
         ("organizations", ("tema", "logo_sha256")),
         ("conjuntos", ("tema", "logo_sha256")),
     ):
-        if tabla not in tablas:
+        if tabla not in set(inspect(engine).get_table_names()):
             continue
-        actuales = {c["name"] for c in insp.get_columns(tabla)}
-        faltantes = [columna for columna in columnas if columna not in actuales]
-        if not faltantes:
-            continue
-        with engine.begin() as conn:
-            for columna in faltantes:
-                existe = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
-                definicion = "VARCHAR(32)" if columna == "tema" else "VARCHAR(64)"
-                conn.exec_driver_sql(
-                    f"ALTER TABLE {tabla} ADD COLUMN {existe}{columna} {definicion}"
+        for columna in columnas:
+            actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
+            if columna in actuales:
+                continue
+            try:
+                with engine.begin() as conn:
+                    existe = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+                    definicion = "VARCHAR(32)" if columna == "tema" else "VARCHAR(64)"
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} ADD COLUMN {existe}{columna} {definicion}"
+                    )
+            except SQLAlchemyError as exc:
+                if _error_de_conexion(exc):
+                    raise
+                actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
+                if not _error_columna_existente(exc, columna) or columna not in actuales:
+                    _vie_log.exception(
+                        "agregar_marca_columna_fallo tabla=%s columna=%s error=%s",
+                        tabla,
+                        columna,
+                        type(exc).__name__,
+                    )
+                    raise RuntimeError(
+                        f"No se pudo agregar {tabla}.{columna} de marca"
+                    ) from exc
+                _vie_log.warning(
+                    "agregar_marca_columna_carrera tabla=%s columna=%s error=%s",
+                    tabla,
+                    columna,
+                    type(exc).__name__,
                 )
 
 

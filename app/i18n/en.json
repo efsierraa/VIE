@@ -3171,5 +3171,6 @@
   "js.marca.archivo_tipo": "Choose a PNG, JPG, or WebP image.",
   "js.marca.archivo_grande": "The logo cannot exceed 2 MB.",
   "js.marca.archivo_pixeles": "The logo cannot exceed 4 megapixels.",
+  "js.marca.archivo_procesando": "The image is still being checked; wait a moment before saving.",
   "acerca.parrafo_marca": "Each organization defines the base brand (color theme and logo) for its buildings, and each building can customize its own; the change appears in the interface and the public claim page, with a preview before saving."
 }
