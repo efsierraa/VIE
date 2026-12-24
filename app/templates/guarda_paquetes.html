@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_zoom_camara.html" import zoom_camara with context %}
 {% from "_vista_camara.html" import vista_camara, ayuda_indicador with context %}

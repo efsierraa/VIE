@@ -7,14 +7,12 @@ selector de idioma.
 from __future__ import annotations
 
 import logging
-import os
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app import i18n, integraciones
-from app.utils import en_produccion
 
 log = logging.getLogger("vie")
 
@@ -36,24 +34,15 @@ def tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
     return esquema, host, puerto
 
 
-def host_local_o_prueba(host: str) -> bool:
-    if host in ("localhost", "testserver", "::1") or host.startswith("127."):
-        return True
-    if host.startswith(("192.168.", "10.", "169.254.")):
-        return True
-    if host.startswith("172."):
-        try:
-            return 16 <= int(host.split(".")[1]) <= 31
-        except (IndexError, ValueError):
-            return False
-    return host.startswith(("fc", "fd"))
-
-
 def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, int]]:
     permitidos: set[tuple[str, str, int]] = set()
-    publica = ""
+    reg = None
     try:
         reg = integraciones.obtener(db, crear=False)
+    except Exception:
+        log.exception("origen_integraciones_error")
+    publica = ""
+    try:
         publica = integraciones.url_publica_efectiva(
             reg, base_peticion=str(request.base_url)
         )
@@ -62,10 +51,12 @@ def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, in
     tupla_publica = tupla_origen(publica) if publica else None
     if tupla_publica:
         permitidos.add(tupla_publica)
-    elif not en_produccion(os.environ):
-        tupla = tupla_origen(str(request.base_url))
-        if tupla and host_local_o_prueba(tupla[1]):
-            permitidos.add(tupla)
+        return permitidos
+    # Sin URL pública configurada o con error de lectura no se deniega todo:
+    # se permite el host propio de la petición (mismo criterio que usaba /idioma).
+    tupla_peticion = tupla_origen(str(request.base_url))
+    if tupla_peticion:
+        permitidos.add(tupla_peticion)
     return permitidos
 
 

@@ -68,12 +68,27 @@ def test_paginas_exponen_qr_locales_versionados_sin_cdn(client):
             page,
         )
         assert "cdn.jsdelivr.net" not in page
+        assert "/static/js/recursos_estaticos.js?v=" in page
+    login(client, "residente1")
+    assert 'name="vie-jsqr"' in client.get("/residente").text
+    client.cookies.clear()
+    publica = client.get("/login").text
+    assert 'name="vie-html5-qrcode"' not in publica
+    assert 'name="vie-jsqr"' not in publica
+    metas = open("app/templates/_recursos_qr.html", encoding="utf-8").read()
+    assert "/static/js/vendor/html5-qrcode.min.js" in metas
+    assert "/static/js/vendor/jsQR.js" in metas
     for archivo in (
         "app/static/js/identificacion.js",
         "app/static/js/porteria.js",
     ):
         fuente = open(archivo, encoding="utf-8").read()
         assert "cdn.jsdelivr.net" not in fuente
-        assert "/static/js/vendor/" in fuente
+        assert "/static/js/vendor/" not in fuente
+        assert "RecursoEstatico" in fuente
         assert "integrity" not in fuente
         assert "crossOrigin" not in fuente
+    comun = open("app/static/js/recursos_estaticos.js", encoding="utf-8").read()
+    assert "function urlMeta" in comun
+    assert "urlMeta" in comun
+    assert "getAttribute" in comun

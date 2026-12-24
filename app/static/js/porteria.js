@@ -753,30 +753,10 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
-// base.html expone la URL versionada con estatico() en <meta>; si falta la
-// etiqueta, se usa la ruta local sin versión.
-function urlRecursoEstatico(nombreMeta, rutaRespaldo) {
-  if (typeof document === "undefined" || typeof document.querySelector !== "function") {
-    return rutaRespaldo;
-  }
-  const meta = document.querySelector(`meta[name="${nombreMeta}"]`);
-  const valor = meta ? (meta.getAttribute("content") || "") : "";
-  if (!valor) return rutaRespaldo;
-  try {
-    const base = typeof window !== "undefined" && window.location ? window.location.origin : "";
-    if (!base) return rutaRespaldo;
-    const destino = new URL(valor, base);
-    if (destino.origin === base) return destino.pathname + destino.search;
-  } catch (err) {
-    // continúa con la ruta local de respaldo
-  }
-  return rutaRespaldo;
-}
-
-const HTML5_QRCODE_URL = urlRecursoEstatico(
-  "vie-html5-qrcode",
-  "/static/js/vendor/html5-qrcode.min.js"
-);
+const HTML5_QRCODE_URL = window.RecursoEstatico
+  && typeof window.RecursoEstatico.urlMeta === "function"
+  ? window.RecursoEstatico.urlMeta("vie-html5-qrcode")
+  : "";
 let promesaHtml5Qrcode = null;
 
 // La librería QR pesa más que el resto de la página: se carga desde /static al
@@ -784,6 +764,11 @@ let promesaHtml5Qrcode = null;
 function cargarHtml5Qrcode() {
   if (typeof Html5Qrcode === "function") return Promise.resolve();
   if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
+  if (!HTML5_QRCODE_URL) {
+    const error = new Error(window.tSeguro("js.porteria.lector_qr_no_cargar"));
+    error.name = "LectorQrError";
+    return Promise.reject(error);
+  }
   promesaHtml5Qrcode = cargarScript(HTML5_QRCODE_URL, {
     validar: () => typeof Html5Qrcode === "function",
     errorInvalido: window.tSeguro("js.porteria.lector_qr_no_disponible"),

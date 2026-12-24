@@ -15,31 +15,15 @@
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
   }
-  const RUTA_HTML5_QRCODE = "/static/js/vendor/html5-qrcode.min.js";
-  const RUTA_JSQR = "/static/js/vendor/jsQR.js";
-
-  // base.html expone las URLs versionadas con estatico() en <meta>; si falta
-  // la etiqueta, se usa la ruta local sin versión.
-  function urlRecursoEstatico(nombreMeta, rutaRespaldo) {
-    if (typeof document === "undefined" || typeof document.querySelector !== "function") {
-      return rutaRespaldo;
-    }
-    const meta = document.querySelector(`meta[name="${nombreMeta}"]`);
-    const valor = meta ? (meta.getAttribute("content") || "") : "";
-    if (!valor) return rutaRespaldo;
-    try {
-      const base = typeof window !== "undefined" && window.location ? window.location.origin : "";
-      if (!base) return rutaRespaldo;
-      const destino = new URL(valor, base);
-      if (destino.origin === base) return destino.pathname + destino.search;
-    } catch (err) {
-      // continúa con la ruta local de respaldo
-    }
-    return rutaRespaldo;
+  // Las URLs versionadas con estatico() vienen de <meta> en la plantilla; si
+  // falta el recurso compartido o la etiqueta, el cargador falla con su aviso.
+  function urlRecursoQr(nombreMeta) {
+    return window.RecursoEstatico && typeof window.RecursoEstatico.urlMeta === "function"
+      ? window.RecursoEstatico.urlMeta(nombreMeta)
+      : "";
   }
-
-  const URL_HTML5_QRCODE = urlRecursoEstatico("vie-html5-qrcode", RUTA_HTML5_QRCODE);
-  const URL_JSQR = urlRecursoEstatico("vie-jsqr", RUTA_JSQR);
+  const URL_HTML5_QRCODE = urlRecursoQr("vie-html5-qrcode");
+  const URL_JSQR = urlRecursoQr("vie-jsqr");
   const INTERVALO_DOCUMENTO_MS = 160;
   // Métodos de código que entiende el analizador del servidor; cada perfil
   // declara cuáles acepta por tipo en `metodos_codigo`.
@@ -399,6 +383,7 @@
   function cargarHtml5Qrcode() {
     if (typeof window.Html5Qrcode === "function") return Promise.resolve();
     if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
+    if (!URL_HTML5_QRCODE) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = URL_HTML5_QRCODE;
@@ -425,6 +410,7 @@
   function cargarJsQR() {
     if (typeof window.jsQR === "function") return Promise.resolve();
     if (promesaJsQR) return promesaJsQR;
+    if (!URL_JSQR) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
     promesaJsQR = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;

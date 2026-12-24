@@ -307,6 +307,36 @@ def test_selector_rechaza_origen_externo(client):
     client.cookies.clear()
 
 
+def test_selector_permite_host_propio_si_falla_lectura_integraciones(client, monkeypatch):
+    from app import integraciones
+
+    def falla(*args, **kwargs):
+        raise RuntimeError("lectura fallida")
+
+    monkeypatch.setattr(integraciones, "obtener", falla)
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        headers={"origin": "http://testserver"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=en" in r.headers["set-cookie"]
+
+    monkeypatch.setattr(integraciones, "url_publica_efectiva", falla)
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "pt", "siguiente": "/login"},
+        headers={"origin": "http://testserver"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=pt" in r.headers["set-cookie"]
+    client.cookies.clear()
+
+
 def test_error_de_api_usa_el_idioma_activo(client):
     client.cookies.clear()
     client.cookies.set("vie_idioma", "en")
