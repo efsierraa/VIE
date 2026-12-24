@@ -234,10 +234,7 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
-  if (!String(data.visitor_celular || "").trim() && !String(data.visitor_email || "").trim()) {
-    alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
-    return;
-  }
+  if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docManual = null;
   try {
     docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
@@ -435,11 +432,9 @@ if (editCard && editForm) {
     }
     const celularEdit = document.getElementById("edit-v-cel").value.trim();
     const emailInputEdit = document.getElementById("edit-v-email");
-    const emailEdit = emailInputEdit ? emailInputEdit.value.trim() : "";
-    if (!celularEdit && !emailEdit) {
-      alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
-      return;
-    }
+    const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
+    if (emailEdit === null) return;
+    if (!exigirContactoVisita(celularEdit, emailEdit)) return;
     const emailOriginal = editForm.dataset.emailOriginal || "";
     let r;
     let j;

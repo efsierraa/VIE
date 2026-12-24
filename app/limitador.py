@@ -75,7 +75,7 @@ _VENTANA_MAX_INTENTOS = 3600
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
 _cupos_correo: OrderedDict[str, deque[float]] = OrderedDict()
-_ultimo_correo: OrderedDict[str, tuple[float, int]] = OrderedDict()
+_ultimo_correo: OrderedDict[str, float] = OrderedDict()
 _lock = threading.Lock()
 _aviso_lock = threading.Lock()
 _operaciones = 0
@@ -315,20 +315,20 @@ def _limpiar_cupos_correo(ahora: float) -> None:
             dq.popleft()
         if not dq:
             del _cupos_correo[clave]
-    for clave, (inicio, duracion) in list(
+    for clave, inicio in list(
         islice(_ultimo_correo.items(), _MAX_LIMPIEZA_POR_PASO)
     ):
-        if ahora - inicio >= duracion:
+        if ahora - inicio >= _VENTANA_MAX_INTENTOS:
             del _ultimo_correo[clave]
 
 
-def _hacer_espacio_correo(ahora: float) -> None:
-    """Expira vencidos antes de evictar por capacidad; la evicción es el último recurso."""
+def _asegurar_espacio_correo(mapa: OrderedDict, ahora: float) -> None:
+    """Garantiza un hueco en el mapa indicado; expira vencidos antes de evictar."""
+    if len(mapa) < MAX_CLAVES:
+        return
     _limpiar_cupos_correo(ahora)
-    while len(_cupos_correo) >= MAX_CLAVES:
-        _cupos_correo.popitem(last=False)
-    while len(_ultimo_correo) >= MAX_CLAVES:
-        _ultimo_correo.popitem(last=False)
+    while len(mapa) >= MAX_CLAVES:
+        mapa.popitem(last=False)
 
 
 def _podar_si_toca(ahora: float) -> None:
@@ -444,13 +444,12 @@ def reservar_envio_correo(
     with _lock:
         espera = 0.0
         if cooldown_clave and cooldown_seg > 0:
-            previo = _ultimo_correo.get(cooldown_clave)
-            if previo is not None:
+            inicio = _ultimo_correo.get(cooldown_clave)
+            if inicio is not None:
                 _ultimo_correo.move_to_end(cooldown_clave)
-                inicio, duracion = previo
                 transcurrido = momento - inicio
-                if transcurrido < duracion:
-                    espera = max(espera, duracion - transcurrido)
+                if transcurrido < cooldown_seg:
+                    espera = max(espera, cooldown_seg - transcurrido)
         for clave, maximo, ventana_seg in claves:
             if maximo <= 0:
                 continue
@@ -473,8 +472,7 @@ def reservar_envio_correo(
                 continue
             dq = _cupos_correo.get(clave)
             if dq is None:
-                if len(_cupos_correo) >= MAX_CLAVES:
-                    _hacer_espacio_correo(momento)
+                _asegurar_espacio_correo(_cupos_correo, momento)
                 dq = deque()
                 _cupos_correo[clave] = dq
             else:
@@ -483,12 +481,9 @@ def reservar_envio_correo(
             while len(dq) > MAX_EVENTOS_POR_CLAVE:
                 dq.popleft()
         if cooldown_clave and cooldown_seg > 0:
-            if (
-                cooldown_clave not in _ultimo_correo
-                and len(_ultimo_correo) >= MAX_CLAVES
-            ):
-                _hacer_espacio_correo(momento)
-            _ultimo_correo[cooldown_clave] = (momento, cooldown_seg)
+            if cooldown_clave not in _ultimo_correo:
+                _asegurar_espacio_correo(_ultimo_correo, momento)
+            _ultimo_correo[cooldown_clave] = momento
             _ultimo_correo.move_to_end(cooldown_clave)
         return None
 
@@ -519,8 +514,8 @@ def limpiar_cupos_correo(
                 dq.popleft()
             if not dq:
                 del _cupos_correo[clave]
-        for clave, (inicio, duracion) in list(_ultimo_correo.items()):
-            if momento - inicio >= duracion:
+        for clave, inicio in list(_ultimo_correo.items()):
+            if momento - inicio >= max_ventana:
                 del _ultimo_correo[clave]
 
 

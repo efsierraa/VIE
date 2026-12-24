@@ -129,11 +129,9 @@ if (editVForm) {
     }
     const celularEdit = document.getElementById("edit-v-cel").value.trim();
     const emailInputEdit = document.getElementById("edit-v-email");
-    const emailEdit = emailInputEdit ? emailInputEdit.value.trim() : "";
-    if (!celularEdit && !emailEdit) {
-      alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
-      return;
-    }
+    const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
+    if (emailEdit === null) return;
+    if (!exigirContactoVisita(celularEdit, emailEdit)) return;
     const emailOriginal = editVForm.dataset.emailOriginal || "";
     const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),

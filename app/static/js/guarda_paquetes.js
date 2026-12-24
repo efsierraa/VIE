@@ -1234,14 +1234,17 @@ if (pkgPaseCard) {
       j = await leerJson(r);
     } catch (error) {
       console.error("abrir pase:", error);
-      alert(window.tSeguro("js.historial.no_abrir_codigo") + " " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
       return;
     }
-    if (!(r.ok && j.ok)) { alert(j.detail || window.tSeguro("js.historial.no_abrir_codigo")); return; }
+    if (!(r.ok && j.ok)) {
+      alert(j.detail || window.tSeguro("js.historial.no_abrir_codigo"));
+      return;
+    }
     const p = j.package;
-    const texto = window.t("js.historial.paquete_texto_titulo") +
-      window.t("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
-      window.t("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
+    const texto = window.tSeguro("js.historial.paquete_texto_titulo") +
+      window.tSeguro("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
+      window.tSeguro("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
       textoReclamoDocumento();
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;

@@ -23,9 +23,11 @@ function rellenarContactoResidente(v) {
   const celular = document.getElementById("visit-contacto-celular");
   if (email && Object.prototype.hasOwnProperty.call(v, "visitor_email")) {
     email.value = v.visitor_email || "";
+    email.dataset.original = email.value;
   }
   if (celular && Object.prototype.hasOwnProperty.call(v, "visitor_celular")) {
     celular.value = v.visitor_celular || "";
+    celular.dataset.original = celular.value;
   }
 }
 
@@ -93,10 +95,7 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
-  if (!String(data.visitor_celular || "").trim() && !String(data.visitor_email || "").trim()) {
-    alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
-    return;
-  }
+  if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docVisita = null;
   try {
     docVisita = window.Identificacion ? Identificacion.leer(form) : null;
@@ -160,16 +159,22 @@ if (contactoForm) {
   contactoForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const uuid = result && result.dataset ? result.dataset.visitUuid : "";
-    if (!uuid) return;
+    if (!uuid) {
+      alert(window.tSeguro("js.residente.no_mostrar_pase"));
+      return;
+    }
     const emailInput = document.getElementById("visit-contacto-email");
     const celularInput = document.getElementById("visit-contacto-celular");
-    const datos = {
-      visitor_email: emailInput ? emailInput.value.trim() : "",
-      visitor_celular: celularInput ? celularInput.value.trim() : "",
-    };
-    if (!datos.visitor_email && !datos.visitor_celular) {
-      alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
-      return;
+    const email = emailInput ? validarEmailOpcional(emailInput) : "";
+    if (email === null) return;
+    const celular = celularInput ? celularInput.value.trim() : "";
+    if (!exigirContactoVisita(celular, email)) return;
+    const datos = {};
+    if (emailInput && email !== (emailInput.dataset.original || "")) {
+      datos.visitor_email = email;
+    }
+    if (celularInput && celular !== (celularInput.dataset.original || "")) {
+      datos.visitor_celular = celular;
     }
     let r;
     let j;
@@ -193,7 +198,8 @@ if (contactoForm) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
       rellenarContactoResidente(j.visit);
     }
-    pintarCorreoResidente(j.aviso, j.tiene_email, result.dataset.puedeReenviar === "1");
+    result.dataset.puedeReenviar = "1";
+    pintarCorreoResidente(j.aviso, j.tiene_email, true);
     const aviso = document.getElementById("result-aviso");
     if (aviso) {
       aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");

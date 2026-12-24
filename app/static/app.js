@@ -954,7 +954,8 @@ function textoAvisoCanal(canal, estado) {
 }
 
 // `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
-// presentes. `correoIndicado` solo describe el campo opcional del tercero.
+// presentes. `correoIndicado` es tri-estado: false = no se indicó correo,
+// true = se indicó pero falta confirmación, undefined = no aplica.
 function lineasAvisos(aviso, {correoIndicado} = {}) {
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const lineas = [];
@@ -971,11 +972,6 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
     const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
     if (linea) lineas.push(linea);
   }
-  for (const canal of Object.keys(datos)) {
-    if (canal !== "email" && canal !== "whatsapp") {
-      console.warn("aviso de paquete con canal desconocido:", canal);
-    }
-  }
   return lineas;
 }
 
@@ -984,10 +980,20 @@ function parrafoAvisos(lineas) {
   return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Valida que quede al menos un contacto de visita y avisa con el texto del
+// backend; devuelve true si el formulario puede enviarse.
+function exigirContactoVisita(celular, email) {
+  if (String(celular || "").trim() || String(email || "").trim()) return true;
+  alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
+  return false;
+}
+
 // URL única para reenviar el pase de una visita o un paquete al contacto guardado.
 function urlReenvioPaseCorreo(tipo, uuid) {
   const recurso = {visita: "visits", paquete: "packages"}[tipo];
-  if (!recurso || !uuid) return "";
+  if (!recurso || !UUID_RE.test(String(uuid || ""))) return "";
   return "/api/" + recurso + "/" + encodeURIComponent(uuid) + "/enviar-correo";
 }
 
@@ -1023,7 +1029,7 @@ function configurarReenvioPaseCorreo({
   tipo,
   uuid,
   permitirReenvio = true,
-  mostrarSinContacto = false,
+  mostrarSinContacto = true,
 }) {
   pintarEstadoAvisoCorreo(estadoEl, aviso, {
     tieneEmail: tieneEmail === true,
@@ -1043,10 +1049,14 @@ function configurarReenvioPaseCorreo({
     boton.dataset.correoToken = String((Number(boton.dataset.correoToken) || 0) + 1);
     return;
   }
+  // El token cambia al volver a pintar u ocultar la tarjeta: una respuesta
+  // vieja no puede tocar el botón del pase que ahora ocupa la tarjeta.
   const token = String((Number(boton.dataset.correoToken) || 0) + 1);
   boton.dataset.correoToken = token;
+  let enviando = false;
   boton.onclick = async () => {
-    if (boton.disabled || boton.dataset.correoToken !== token) return;
+    if (enviando || boton.disabled || boton.dataset.correoToken !== token) return;
+    enviando = true;
     boton.disabled = true;
     try {
       const r = await fetch(endpoint, {method: "POST"});
@@ -1067,6 +1077,7 @@ function configurarReenvioPaseCorreo({
       console.error("reenviar correo:", error);
       alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
     } finally {
+      enviando = false;
       if (boton.dataset.correoToken === token) boton.disabled = false;
     }
   };

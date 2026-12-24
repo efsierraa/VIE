@@ -1319,7 +1319,7 @@ def estado_aviso_paquete(
     else:
         if residente is None and db is not None:
             residente = db.get(User, pkg.resident_id)
-        email = getattr(residente, "email", None) if residente is not None else None
+        email = residente.email if residente is not None else None
     return {
         "email": estado_correo(
             conjunto,
@@ -1687,12 +1687,14 @@ async def notificar_paquete_tercero(
 
 
 async def _enviar_correo_aviso(
-    adaptador: Adaptador,
+    adaptador: Adaptador | None,
     destinatario: str,
     aviso: dict,
     paquetes: list[Package] | None = None,
 ) -> None:
     """Envía un aviso por correo con `enviar_aviso` o los dobles heredados."""
+    if adaptador is None:
+        return
     enviar_aviso = getattr(adaptador, "enviar_aviso", None)
     if callable(enviar_aviso):
         await enviar_aviso(
@@ -1705,6 +1707,9 @@ async def _enviar_correo_aviso(
         return
     if paquetes is not None:
         await _enviar_aviso(adaptador, CANAL_EMAIL, destinatario, aviso, paquetes)
+        return
+    if callable(getattr(adaptador, "enviar", None)):
+        await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
         return
     # Fallback para dobles heredados sin `enviar_aviso`. Si su firma admite
     # HTML/imágenes se envían; si es el doble posicional antiguo, solo texto.
