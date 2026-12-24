@@ -27,12 +27,14 @@ from app.models import (
     AsistentePrecioConjunto,
     AsistenteUsoEvento,
     AsistenteUsuarioPolitica,
+    AuditoriaMarcaOrganizacion,
     Conjunto,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
     FeedbackAttachment,
     Invitation,
+    MarcaLogo,
     NotificationLog,
     Organization,
     Package,
@@ -1563,6 +1565,27 @@ def test_purga_completa_conserva_elegibilidad_y_no_toca_otras_cuentas(
 
             ids = _poblar_conjunto_prueba(db, datos, ahora, feedback_dir)
             datos["ids"] = ids
+            logo_org = MarcaLogo(
+                organization_id=datos["org_id"],
+                sha256="a" * 64,
+                mime="image/png",
+                ancho=16,
+                alto=16,
+                tamano=3,
+                imagen=b"png",
+                creado_por_id=datos["admin_id"],
+            )
+            auditoria_org = AuditoriaMarcaOrganizacion(
+                organization_id=datos["org_id"],
+                actor_id=datos["admin_id"],
+                actor_username=datos["admin_user"],
+                accion="tema",
+                tema_nuevo="azul",
+                detalle="tema: 'vie' → 'azul'",
+            )
+            db.add_all([logo_org, auditoria_org])
+            db.flush()
+            datos["auditoria_org_id"] = auditoria_org.id
             db.commit()
 
         # Candidato de retención de 6 meses: pagado vencido reciente no debe
@@ -1634,6 +1657,19 @@ def test_purga_completa_conserva_elegibilidad_y_no_toca_otras_cuentas(
 
             # Todo el alta de prueba desapareció.
             assert db.get(Organization, datos["org_id"]) is None
+            assert (
+                db.query(MarcaLogo)
+                .filter(MarcaLogo.organization_id == datos["org_id"])
+                .count()
+                == 0
+            )
+            auditoria_org = db.get(
+                AuditoriaMarcaOrganizacion, datos["auditoria_org_id"]
+            )
+            assert auditoria_org is not None
+            assert auditoria_org.organization_id is None
+            assert auditoria_org.actor_id is None
+            assert auditoria_org.actor_username == ""
             assert db.get(Conjunto, datos["conjunto_id"]) is None
             assert db.get(Conjunto, datos["extra_conjunto_id"]) is None
             assert db.get(Suscripcion, datos["suscripcion_id"]) is None

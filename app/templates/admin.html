@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_marca.html" import tarjeta_marca with context %}
 {% block title %}{{ t('admin.titulo_pagina') }}{% endblock %}
 {% block content %}
 <h1>{{ t('admin.titulo') }}</h1>
@@ -163,6 +164,17 @@
   <p id="configuracion-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 </section>
 
+{{ tarjeta_marca(
+  "marca-conjunto",
+  "/api/admin/marca",
+  marca_estado,
+  es_organizacion=false,
+  titulo=t('marca.titulo_admin'),
+  intro=t('marca.intro_admin'),
+  nombre_org=(user.conjunto.organization.name if user.conjunto and user.conjunto.organization else '—'),
+  nombre_conj=(user.conjunto.name if user.conjunto else '')
+) }}
+
 <section class="card">
   <h2>{{ t('admin.recordatorios_titulo') }}</h2>
   <label class="switch" for="whatsapp-toggle">
@@ -194,5 +206,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ estatico('/static/js/marca.js') }}" defer></script>
 <script src="{{ estatico('/static/js/admin.js') }}" defer></script>
 {% endblock %}

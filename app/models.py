@@ -1,7 +1,7 @@
 import re
 
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import deferred, relationship
 
 from app import i18n, pii
 from app.contactos import MENSAJE_EMAIL_INVALIDO
@@ -103,9 +103,20 @@ class Organization(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String(120), unique=True, nullable=False)
+    # Marca base de la organización: aplica a todos sus Conjuntos (pasados,
+    # presentes y futuros) mientras el Conjunto no tenga override propio.
+    # NULL es la marca VIE por defecto; los slugs válidos se validan en la API.
+    tema = Column(String(32), nullable=True)
+    logo_sha256 = Column(String(64), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     conjuntos = relationship("Conjunto", back_populates="organization")
+    marca_logos = relationship(
+        "MarcaLogo",
+        back_populates="organization",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class Conjunto(Base):
@@ -162,11 +173,21 @@ class Conjunto(Base):
     formato_codigo = Column(
         String(10), default="barras", server_default="barras", nullable=False
     )
+    # Override opcional de la marca de Organización: NULL hereda la base de
+    # Organización (y si tampoco hay base, la marca VIE por defecto).
+    tema = Column(String(32), nullable=True)
+    logo_sha256 = Column(String(64), nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     # lazy="joined": el header y el login leen siempre nombre y organización;
     # sin esto cada request pagaba una consulta extra para pintar el conjunto.
     organization = relationship("Organization", back_populates="conjuntos", lazy="joined")
+    marca_logos = relationship(
+        "MarcaLogo",
+        back_populates="conjunto",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     # La ausencia de suscripción significa conjunto legado o creado por
     # plataforma: queda exento. Los conjuntos del flujo de venta siempre tienen
     # una fila y solo operan con el periodo vigente o dentro de la gracia.
@@ -183,6 +204,82 @@ class Conjunto(Base):
 # toca la tabla; lo asegura `_ensure_schema`, que retira el índice anterior y
 # crea el funcional en una sola transacción.
 Index("uq_conjuntos_code_lower", func.lower(Conjunto.code), unique=True)
+
+
+class MarcaLogo(Base):
+    """Logo binario de una Organización o de un Conjunto.
+
+    El blob vive fuera de las filas que se leen en cada render: Organización y
+    Conjunto solo guardan `logo_sha256`, la versión que se usa para construir la
+    URL. `imagen` es diferida para no arrastrarla en consultas de página.
+    El servidor siempre re-codifica a PNG y sirve `image/png` con `nosniff`.
+    """
+
+    __tablename__ = "marca_logos"
+    __table_args__ = (
+        CheckConstraint(
+            "(organization_id IS NOT NULL) <> (conjunto_id IS NOT NULL)",
+            name="ck_marca_logos_un_ambito",
+        ),
+        # El CheckConstraint garantiza que cada fila tiene un solo ámbito:
+        # en filas de Organización aplica uq_marca_logos_org_sha y en las de
+        # Conjunto aplica uq_marca_logos_conjunto_sha; el NULL de la otra
+        # columna no pertenece a este ámbito. `_guardar_logo` también elimina
+        # el logo anterior del ámbito antes de insertar.
+        UniqueConstraint("organization_id", "sha256", name="uq_marca_logos_org_sha"),
+        UniqueConstraint("conjunto_id", "sha256", name="uq_marca_logos_conjunto_sha"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(
+        Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    conjunto_id = Column(
+        Integer, ForeignKey("conjuntos.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    sha256 = Column(String(64), nullable=False)
+    mime = Column(String(20), nullable=False, default="image/png")
+    ancho = Column(Integer, nullable=False)
+    alto = Column(Integer, nullable=False)
+    tamano = Column(Integer, nullable=False)
+    imagen = deferred(Column(LargeBinary, nullable=False))
+    creado_por_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    creado_at = Column(DateTime, default=utcnow, nullable=False)
+
+    organization = relationship("Organization", back_populates="marca_logos")
+    conjunto = relationship("Conjunto", back_populates="marca_logos")
+
+
+class AuditoriaMarcaOrganizacion(Base):
+    """Historial persistente de cambios de marca en Organización.
+
+    `EditLog` exige un `conjunto_id` y se purga con el Conjunto; la marca base
+    de Organización puede cambiar sin Conjuntos y debe sobrevivir a la
+    retención pagada. Nunca guarda bytes de imagen, solo hashes y slugs.
+    """
+
+    __tablename__ = "auditoria_marca_organizacion"
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    actor_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_username = Column(pii.PiiText, nullable=False)
+    accion = Column(String(20), nullable=False)  # tema | logo | tema_y_logo
+    tema_anterior = Column(String(32), nullable=True)
+    tema_nuevo = Column(String(32), nullable=True)
+    logo_anterior_sha = Column(String(64), nullable=True)
+    logo_nuevo_sha = Column(String(64), nullable=True)
+    detalle = Column(Text, nullable=False, default="")
+    creado_at = Column(DateTime, default=utcnow, nullable=False)
 
 
 class User(Base):

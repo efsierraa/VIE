@@ -717,6 +717,10 @@ ignorado). Torre e apartamento são strings e aceitam valores alfanuméricos com
 Detalhes, migração e valores padrão em
 [docs/configuracion-conjunto-pt.md](docs/configuracion-conjunto-pt.md).
 
+### Marca visual da organização e do condomínio
+
+A superadministração define em `/plataforma` o cartão **Marca da organização** (tema base e logo) e a administração do condomínio edita apenas seu override em `/admin` → **Marca do condomínio**; ambos têm **Pré-visualização** antes de salvar. A marca base da Organização se aplica a todos os seus condomínios, passados, presentes e futuros, enquanto não tiverem personalização própria. Os temas são predefinições curadas (VIE, azul corporativo, petróleo e vinho) sem estilos inline; os logos aceitam PNG/JPG/WebP estáticos até 2 MB e 4 MP, são convertidos para PNG de até 512 px e 256 KB e são servidos versionados. `/login` mantém a marca VIE e `/reclamo/<token>` usa a marca do condomínio.
+
 ### Fuso horário do condomínio
 
 Cada condomínio pode escolher um fuso horário IANA em **Administração → Configuração do

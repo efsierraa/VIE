@@ -21,10 +21,12 @@ from app.models import (
     AsistenteConfigConjunto,
     AsistentePrecioConjunto,
     AsistenteUsuarioPolitica,
+    AuditoriaMarcaOrganizacion,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
     Invitation,
+    MarcaLogo,
     NotificationLog,
     Package,
     PackageDocumentCheck,
@@ -294,31 +296,47 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
         .delete(synchronize_session=False)
     )
 
-    for inicio in range(0, len(usuario_ids), _LOTE_IDS):
-        lote = usuario_ids[inicio : inicio + _LOTE_IDS]
-        conteo["politicas_asistente"] += (
-            db.query(AsistenteUsuarioPolitica)
-            .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
-            .delete(synchronize_session=False)
-        )
-        conteo["invitaciones"] += (
-            db.query(Invitation)
-            .filter(Invitation.user_id.in_(lote))
-            .delete(synchronize_session=False)
-        )
-        conteo["suscripciones_desvinculadas"] += (
-            db.query(Suscripcion)
-            .filter(Suscripcion.admin_id.in_(lote))
-            .update({Suscripcion.admin_id: None}, synchronize_session=False)
-        )
-        conteo["feedback_desvinculado"] += (
-            db.query(Feedback)
-            .filter(
-                Feedback.user_id.in_(lote),
-                Feedback.conjunto_id == conjunto_id,
+    if usuario_ids:
+        for inicio in range(0, len(usuario_ids), _LOTE_IDS):
+            lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+            # El logo de marca se conserva en la retención, pero se desvincula
+            # del usuario purgeado también en SQLite (foreign_keys inactivo).
+            db.query(MarcaLogo).filter(MarcaLogo.creado_por_id.in_(lote)).update(
+                {MarcaLogo.creado_por_id: None},
+                synchronize_session=False,
             )
-            .update({Feedback.user_id: None}, synchronize_session=False)
-        )
+            db.query(AuditoriaMarcaOrganizacion).filter(
+                AuditoriaMarcaOrganizacion.actor_id.in_(lote)
+            ).update(
+                {
+                    AuditoriaMarcaOrganizacion.actor_id: None,
+                    AuditoriaMarcaOrganizacion.actor_username: "",
+                },
+                synchronize_session=False,
+            )
+            conteo["politicas_asistente"] += (
+                db.query(AsistenteUsuarioPolitica)
+                .filter(AsistenteUsuarioPolitica.user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["invitaciones"] += (
+                db.query(Invitation)
+                .filter(Invitation.user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+            conteo["suscripciones_desvinculadas"] += (
+                db.query(Suscripcion)
+                .filter(Suscripcion.admin_id.in_(lote))
+                .update({Suscripcion.admin_id: None}, synchronize_session=False)
+            )
+            conteo["feedback_desvinculado"] += (
+                db.query(Feedback)
+                .filter(
+                    Feedback.user_id.in_(lote),
+                    Feedback.conjunto_id == conjunto_id,
+                )
+                .update({Feedback.user_id: None}, synchronize_session=False)
+            )
     if usuario_ids:
         conteo["usuarios"] = (
             db.query(User)

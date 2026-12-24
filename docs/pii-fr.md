@@ -131,6 +131,8 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet avec `VIE_CREDENTIALS_KEY` | Chiffrement existant | Jamais exposés |
 | `integration_settings` | `actualizado_por` | P | Texte chiffré | Chiffré | Affiché déchiffré dans le panneau |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sans identité | Exclusion | Comptage quotidien global seulement |
+| `marca_logos` | `imagen` | — | Binaire PNG | Sans PII ; `creado_por_id` est dissocié lors de la purge des utilisateurs | Logo servi avec session ou jeton de réclamation ; la rétention payante le conserve ; la purge d’essai le supprime selon la portée |
+| `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texte chiffré / entier | Nom chiffré ; anonymisé lors de la suppression de l’Organisation par la purge d’essai | BD uniquement ; `detalle` contient thèmes et hashes ; sans binaires |
 
 ### Exports, notifications et journaux
 

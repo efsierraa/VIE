@@ -294,6 +294,10 @@ When the building does not use towers, the field disappears from forms, filters 
 
 Details, migration and default values in [docs/configuracion-conjunto-en.md](docs/configuracion-conjunto-en.md).
 
+### Organization and building visual brand
+
+Platform superadministration sets the **Organization brand** card in `/plataforma` (base theme and logo), and building administration edits only its override in `/admin` → **Building brand**; both show a **Preview** before saving. The organization base brand applies to all its buildings, past, present, and future, unless they have their own customization. Themes are curated presets (VIE, corporate blue, teal, and burgundy) without inline styles; logos accept static PNG/JPG/WebP up to 2 MB and 4 MP, are converted to PNG at up to 512 px and 256 KB, and are served versioned. `/login` keeps the VIE brand and `/reclamo/<token>` uses the building brand.
+
 ### Building time zone
 
 Each building can choose an IANA time zone in **Administration → Building configuration**

@@ -36,6 +36,10 @@ flowchart TD
 
 The first superadministrator is created from the console with `seed_platform.py`. If the phone and backup codes are lost, recovery is also done from the console (`seed_platform.py --reset-2fa`). Deployment steps are in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md).
 
+## Organization brand
+
+In `/plataforma`, each organization has an **Organization brand** card where platform superadministration sets its base color theme and logo, with a **Preview** before saving. That brand applies to every building in the organization — past, present, and future — unless the building has its own customization; the building's `admin` only edits that building's override in `/admin` and can inherit again. Organization changes are kept in their own audit log and building changes in the edit log. The logo is validated and converted to PNG on the server; static PNG, JPG, or WebP files up to 2 MB and 4 MP are accepted (at most 512 px and 256 KB of output), without SVG, HTML, or animations. `/login` keeps the VIE brand; `/reclamo/<token>` uses the building's brand.
+
 ## Isolation and login
 
 - **Login:** community code + username. The username is unique per community; the same username can exist in two communities. The browser remembers the code after you enter it once.

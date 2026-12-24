@@ -210,6 +210,14 @@ cambio de flujo, estado, requisito, pantalla o texto visible actualice `docs/wik
 la misma PR y que la wiki se sincronice desde `docs/wiki/`, nunca editando directo en
 GitHub.
 
+## QA visual obligatoria
+
+Toda QA de un cambio de interfaz, interacción, texto visible o presentación se hace con
+inspección visual cuando sea posible: abre la superficie real en el navegador o la app y
+guarda o adjunta capturas de escritorio y móvil cuando apliquen. Las pruebas automatizadas
+y la lectura de código no sustituyen esa inspección. Si el entorno impide capturar la
+superficie, la PR registra el límite y el motivo.
+
 ## Estado de sesión
 
 `ignored/estado-sesion.md` es el traspaso entre sesiones. Se actualiza cuando cambian
