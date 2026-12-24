@@ -406,12 +406,11 @@ def _ejecutar_csv_suscripciones(
 
 async def _preparar_csv_suscripciones(
     request: Request,
-    db: Session,
     file: UploadFile,
 ) -> tuple[bytes, str]:
     origen.exigir_origen(
         request,
-        db,
+        None,
         requerido=True,
         clave_error="error.origen_no_permitido",
     )
@@ -431,11 +430,10 @@ async def preview_suscripciones_csv(
     file: UploadFile = File(...),
     convertir_exentos: str = Form("false"),
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
-    db: Session = Depends(get_db),
 ):
     """Valida el CSV de suscripciones sin escribir en la base."""
     try:
-        raw, nombre = await _preparar_csv_suscripciones(request, db, file)
+        raw, nombre = await _preparar_csv_suscripciones(request, file)
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "preview",
@@ -471,11 +469,10 @@ async def importar_suscripciones_csv(
     file: UploadFile = File(...),
     convertir_exentos: str = Form("false"),
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
-    db: Session = Depends(get_db),
 ):
     """Importa el lote de conjuntos y suscripciones de forma atómica."""
     try:
-        raw, nombre = await _preparar_csv_suscripciones(request, db, file)
+        raw, nombre = await _preparar_csv_suscripciones(request, file)
         return await run_in_threadpool(
             _ejecutar_csv_suscripciones,
             "importar",

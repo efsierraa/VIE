@@ -1105,7 +1105,10 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             if not stat.S_ISREG(informacion.st_mode):
                 return None
             if os.name == "nt":
-                estado_ruta = os.stat(candidata, follow_symlinks=False)
+                try:
+                    estado_ruta = os.stat(candidata, follow_symlinks=False)
+                except OSError:
+                    return None
                 if not stat.S_ISREG(estado_ruta.st_mode):
                     return None
                 if (

@@ -881,6 +881,7 @@ const zoomVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-z
 const marcoVisorImagen = visorImagen ? visorImagen.querySelector(".visor-foto-marco") : null;
 const ayudaVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-ayuda") : null;
 const lienzoVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-lienzo") : null;
+const VALOR_IMAGEN_ZOOM = "1";
 let disparadorImagen = null;
 let visorPermiteZoomImagen = false;
 
@@ -944,14 +945,15 @@ if (visorImagen && visorImagenImg) {
     if (!origen) return;
     e.preventDefault();
     disparadorImagen = disparador;
-    visorPermiteZoomImagen = disparador.dataset.imagenZoom === "1";
+    visorPermiteZoomImagen = disparador.dataset.imagenZoom === VALOR_IMAGEN_ZOOM;
     visorImagen.classList.toggle("permite-zoom", visorPermiteZoomImagen);
     visorImagenImg.src = origen;
     visorImagenImg.alt = disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
     if (zoomVisorImagen) zoomVisorImagen.hidden = !visorPermiteZoomImagen;
     fijarZoomVisor(visorPermiteZoomImagen);
     if (!visorImagen.open) visorImagen.showModal();
-    if (cerrarVisorImagen) cerrarVisorImagen.focus();
+    if (visorPermiteZoomImagen && lienzoVisorImagen) lienzoVisorImagen.focus();
+    else if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
   if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
   if (zoomVisorImagen) zoomVisorImagen.addEventListener("click", alternarZoomVisor);
