@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set config = config|default({}) %}
+{% set maximo_organizacion = resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else (config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true)) %}
 <h1>{{ t('suscripcion.titulo') }}</h1>
 <p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
 {% if not config.pagos_habilitados %}
@@ -10,10 +12,9 @@
 {% if aviso %}<p class="alert ok" role="status">{{ aviso }}</p>{% endif %}
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 {% if aviso_ventas_error|default(false) %}
-<p class="aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion else (config.max_conjuntos_organizacion|default(10, true)), idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
+{% include "_aviso_ventas.html" %}
 {% endif %}
 
-{% set config = config|default({}) %}
 {% set resumen = resumen|default({}) %}
 {% set estados_validos = estados_validos|default(['exenta', 'pendiente', 'activa', 'cancelada_al_final', 'gracia', 'vencida', 'cancelada', 'desconocido'], true) %}
 {% set estados_conocidos = (estados_validos|list) + ['prueba', 'prueba_vencida'] %}
@@ -201,10 +202,11 @@
       <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
     </div>
   </form>
-  <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(org.max_conjuntos, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
+  {% set maximo_ventas = org.max_conjuntos %}
+  {% include "_aviso_ventas.html" %}
   {% else %}
   <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
-  <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(org.max_conjuntos, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
+  {% include "_aviso_ventas.html" %}
   {% endif %}
   {% if org.lista|length > 1 %}
   <h3>{{ t('suscripcion.organizacion.lista_titulo') }}</h3>

@@ -23,7 +23,7 @@
   {# Los importes y días son números formateados; el correo editable se escapa con |e. #}
   <h2>{{ t('condiciones.precio_titulo') }}</h2>
   <p>{{ t('condiciones.precio_texto', precio=formatear_cop(config.precio_cop, idioma), limite=formatear_entero(config.limite_usuarios, idioma))|html_catalogo }}</p>
-  <p class="hint aviso-ventas">{{ t('condiciones.ventas_organizacion', maximo=formatear_entero(config.max_conjuntos_organizacion|default(10, true), idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a>.</p>
+  {% include "_aviso_ventas.html" %}
 
   <h2>{{ t('condiciones.renovacion_titulo') }}</h2>
   <p>{{ t('condiciones.renovacion_texto')|html_catalogo }}</p>

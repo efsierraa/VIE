@@ -3176,7 +3176,6 @@
   "js.marca.archivo_pixeles": "The logo cannot exceed 4 megapixels.",
   "js.marca.archivo_procesando": "The image is still being checked; wait a moment before saving.",
   "acerca.parrafo_marca": "Each organization defines the base brand (color theme and logo) for its buildings, and each building can customize its own; the change appears in the interface and the public claim page, with a preview before saving.",
-  "condiciones.ventas_organizacion": "If the organization needs more than {maximo} communities, write to",
   "suscripcion.ventas.mas_conjuntos": "Need more than {maximo} communities? Write to us at",
   "suscripcion.ventas.fin": "and we will arrange the plan with you.",
   "error.api.suscripciones_csv_vacio": "The CSV is empty or has no data rows",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_revisar_primero": "Preview the CSV before confirming.",
   "plataforma.suscripciones_csv_error_sesion": "Your session expired or you do not have permission. Sign in again.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Preview the CSV first; you can confirm when there are no errors.",
-  "plataforma.suscripciones_csv_ver_enlaces_org": "View payment links for {organizacion}"
+  "plataforma.suscripciones_csv_ver_enlaces_org": "View payment links for {organizacion}",
+  "error.api.suscripciones_csv_fila_error": "line {linea}: {motivo}"
 }

@@ -331,6 +331,11 @@ async def _leer_csv_suscripciones(file: UploadFile) -> tuple[bytes, str]:
     return bytes(buffer), nombre
 
 
+def _form_bool(valor: str | None) -> bool:
+    """Interpreta el checkbox multipart sin depender de la coerción de bool."""
+    return (valor or "").strip().lower() in {"1", "true", "on", "si", "sí"}
+
+
 def _respuesta_error_csv(exc: HTTPException) -> JSONResponse:
     detalle = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
     return JSONResponse(
@@ -408,7 +413,7 @@ async def preview_suscripciones_csv(
     organization_id: int,
     request: Request,
     file: UploadFile = File(...),
-    convertir_exentos: bool = Form(False),
+    convertir_exentos: str = Form("false"),
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -424,7 +429,7 @@ async def preview_suscripciones_csv(
             organization_id,
             raw,
             nombre,
-            bool(convertir_exentos),
+            _form_bool(convertir_exentos),
             base_url,
         )
     except suscripciones_csv.ErrorLote as exc:
@@ -442,7 +447,7 @@ async def importar_suscripciones_csv(
     organization_id: int,
     request: Request,
     file: UploadFile = File(...),
-    convertir_exentos: bool = Form(False),
+    convertir_exentos: str = Form("false"),
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -458,7 +463,7 @@ async def importar_suscripciones_csv(
             organization_id,
             raw,
             nombre,
-            bool(convertir_exentos),
+            _form_bool(convertir_exentos),
             base_url,
         )
     except suscripciones_csv.ErrorLote as exc:
@@ -479,6 +484,8 @@ def enlaces_suscripciones_organizacion(
     db: Session = Depends(get_db),
 ):
     """Todos los conjuntos de la organización con su enlace público, sin corte."""
+    verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
+    registrar_intento(request, "suscripciones-csv-enlaces")
     base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
     return suscripciones_csv.listar_enlaces_organizacion(
         db, organization_id, base_url=base_url
@@ -495,6 +502,8 @@ def enlaces_suscripciones_organizacion_csv(
     db: Session = Depends(get_db),
 ):
     """Descarga CSV con BOM de los enlaces de cobro de la organización."""
+    verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
+    registrar_intento(request, "suscripciones-csv-enlaces")
     base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
     contenido = suscripciones_csv.csv_enlaces_organizacion(
         db, organization_id, base_url=base_url

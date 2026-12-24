@@ -1,0 +1,3 @@
+{% set _maximo_aviso = maximo_ventas if maximo_ventas is defined and maximo_ventas is not none else (config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true)) %}
+{% set _clase_aviso = clase_aviso_ventas|default('hint aviso-ventas') %}
+<p class="{{ _clase_aviso }}">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(_maximo_aviso, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>

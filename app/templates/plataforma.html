@@ -980,9 +980,9 @@
     <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
-  <p>
+  <div class="row">
     <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=item.o.name)|e }}">{{ t('plataforma.suscripciones_csv_ver_enlaces') }}</button>
-  </p>
+  </div>
 
   {{ tarjeta_marca(
     "marca-organizacion-" ~ item.o.id,

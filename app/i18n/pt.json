@@ -3176,7 +3176,6 @@
   "js.marca.archivo_pixeles": "O logo não pode exceder 4 megapixels.",
   "js.marca.archivo_procesando": "A imagem ainda está sendo verificada; aguarde um momento antes de salvar.",
   "acerca.parrafo_marca": "Cada organização define a marca base (tema de cor e logo) dos seus condomínios, e cada condomínio pode personalizar a sua; a mudança aparece na interface e na página pública de reclamação, com pré-visualização antes de salvar.",
-  "condiciones.ventas_organizacion": "Se a organização precisar de mais de {maximo} condomínios, escreva para",
   "suscripcion.ventas.mas_conjuntos": "Precisa de mais de {maximo} condomínios? Escreva para",
   "suscripcion.ventas.fin": "e cuidamos do plano com você.",
   "error.api.suscripciones_csv_vacio": "O CSV está vazio ou não tem linhas de dados",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_revisar_primero": "Pré-visualize o CSV antes de confirmar.",
   "plataforma.suscripciones_csv_error_sesion": "Sua sessão expirou ou você não tem permissão. Entre novamente.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Primeiro pré-visualize o CSV; você poderá confirmar quando não houver erros.",
-  "plataforma.suscripciones_csv_ver_enlaces_org": "Ver links de cobrança de {organizacion}"
+  "plataforma.suscripciones_csv_ver_enlaces_org": "Ver links de cobrança de {organizacion}",
+  "error.api.suscripciones_csv_fila_error": "linha {linea}: {motivo}"
 }

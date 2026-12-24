@@ -3176,7 +3176,6 @@
   "js.marca.archivo_pixeles": "Le logo ne peut pas dépasser 4 mégapixels.",
   "js.marca.archivo_procesando": "L’image est en cours de vérification ; attendez un instant avant d’enregistrer.",
   "acerca.parrafo_marca": "Chaque organisation définit la marque de base (thème de couleur et logo) de ses immeubles, et chaque immeuble peut personnaliser la sienne; le changement apparaît dans l’interface et la page publique de réclamation, avec un aperçu avant l’enregistrement.",
-  "condiciones.ventas_organizacion": "Si l’organisation a besoin de plus de {maximo} immeubles, écrivez à",
   "suscripcion.ventas.mas_conjuntos": "Vous avez besoin de plus de {maximo} immeubles ? Écrivez-nous à",
   "suscripcion.ventas.fin": "et nous mettons le forfait en place avec vous.",
   "error.api.suscripciones_csv_vacio": "Le CSV est vide ou ne contient aucune ligne de données",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_revisar_primero": "Prévisualisez le CSV avant de confirmer.",
   "plataforma.suscripciones_csv_error_sesion": "Votre session a expiré ou vous n’avez pas la permission. Reconnectez-vous.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Prévisualisez d’abord le CSV ; vous pourrez confirmer lorsqu’il n’y a pas d’erreurs.",
-  "plataforma.suscripciones_csv_ver_enlaces_org": "Voir les liens de paiement de {organizacion}"
+  "plataforma.suscripciones_csv_ver_enlaces_org": "Voir les liens de paiement de {organizacion}",
+  "error.api.suscripciones_csv_fila_error": "ligne {linea} : {motivo}"
 }

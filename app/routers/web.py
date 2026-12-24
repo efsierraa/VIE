@@ -250,6 +250,7 @@ templates.env.globals["WIKI_URL_BASE"] = asistente_soporte.WIKI_URL_BASE
 templates.env.globals["MAX_FOTOS_ASISTENTE"] = asistente_soporte.MAX_FOTOS
 templates.env.globals["MAX_API_KEY_ASISTENTE"] = asistente_soporte.MAX_API_KEY
 templates.env.globals["EMAIL_SOPORTE_DEFECTO"] = suscripciones.EMAIL_SOPORTE_DEFECTO
+templates.env.globals["MAX_CONJUNTOS_ORG_DEFECTO"] = suscripciones.MAX_CONJUNTOS_ORG_DEFECTO
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 

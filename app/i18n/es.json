@@ -3176,7 +3176,6 @@
   "js.marca.archivo_pixeles": "El logo no puede superar 4 megapíxeles.",
   "js.marca.archivo_procesando": "La imagen se está revisando; espera un momento antes de guardar.",
   "acerca.parrafo_marca": "Cada organización define la marca base (tema de color y logo) de sus conjuntos, y cada conjunto puede personalizar la suya; el cambio se ve en la interfaz y en el reclamo público, con vista previa antes de guardar.",
-  "condiciones.ventas_organizacion": "Si la organización necesita más de {maximo} conjuntos, escribe a",
   "suscripcion.ventas.mas_conjuntos": "¿Necesitas más de {maximo} conjuntos? Escríbenos a",
   "suscripcion.ventas.fin": "y te gestionamos el plan.",
   "error.api.suscripciones_csv_vacio": "El CSV está vacío o no tiene filas de datos",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_revisar_primero": "Previsualiza el CSV antes de confirmar.",
   "plataforma.suscripciones_csv_error_sesion": "Tu sesión expiró o no tienes permiso. Vuelve a iniciar sesión.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Primero previsualiza el CSV; podrás confirmar cuando no haya errores.",
-  "plataforma.suscripciones_csv_ver_enlaces_org": "Ver enlaces de cobro de {organizacion}"
+  "plataforma.suscripciones_csv_ver_enlaces_org": "Ver enlaces de cobro de {organizacion}",
+  "error.api.suscripciones_csv_fila_error": "línea {linea}: {motivo}"
 }

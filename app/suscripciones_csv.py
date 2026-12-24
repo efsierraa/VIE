@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app import i18n, suscripciones
+from app.auditoria import registrar_edicion
 from app.contactos import ContactoInvalido, normalizar_email
 from app.models import (
     ROLE_ADMIN,
@@ -510,7 +511,11 @@ def _evaluar_filas(
 
 def _errores_texto(filas: list[dict]) -> list[str]:
     return [
-        f"línea {fila['linea']}: {fila['motivo']}"
+        i18n.t(
+            "error.api.suscripciones_csv_fila_error",
+            linea=fila["linea"],
+            motivo=fila["motivo"],
+        )
         for fila in filas
         if fila["estado"] == "error"
     ]
@@ -617,8 +622,6 @@ def importar_suscripciones_csv(
     archivo, referencia = _contexto_archivo(raw, nombre_archivo)
     creados = convertidos = duplicados = omitidos = 0
     try:
-        from app.routers import api as api_mod
-
         for fila in filas:
             datos = fila["_datos"]
             nombre = datos["nombre"]
@@ -645,7 +648,7 @@ def importar_suscripciones_csv(
                 )
                 db.add(suscripcion)
                 db.flush()
-                api_mod._registrar_edicion(
+                registrar_edicion(
                     db,
                     "conjunto",
                     str(conjunto.id),
@@ -697,7 +700,7 @@ def importar_suscripciones_csv(
                 )
                 db.add(suscripcion)
                 db.flush()
-                api_mod._registrar_edicion(
+                registrar_edicion(
                     db,
                     "conjunto",
                     str(conjunto.id),
@@ -848,7 +851,11 @@ def listar_enlaces_organizacion(
 
 def _celda_segura(valor) -> str:
     texto = "" if valor is None else str(valor)
-    if texto.lstrip()[:1] in ("=", "+", "-", "@"):
+    if texto.lstrip().startswith(("=", "+", "-", "@", "|")) or texto[:1] in (
+        "\t",
+        "\r",
+        "\n",
+    ):
         return "'" + texto
     return texto
 

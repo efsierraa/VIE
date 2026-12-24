@@ -919,7 +919,7 @@ def test_enlaces_json_csv_sin_corte_y_celdas_seguras(client):
     assert f"/suscripcion/estado/token-{sufijo}-" in texto
     assert "61000" in texto
 
-    for valor in ("=1+1", "+SUM(A1)", "-2", "@cmd"):
+    for valor in ("=1+1", "+SUM(A1)", "-2", "@cmd", "  |cmd", "\t=1+1", "\r-2"):
         assert _celda_segura(valor) == "'" + valor
 
 
@@ -1054,6 +1054,6 @@ def test_aviso_ventas_en_paginas_y_errores(client, config_original, monkeypatch)
     client.cookies.set("vie_idioma", "en")
     english = client.get("/condiciones")
     assert english.status_code == 200
-    assert "If the organization needs more than 2 communities" in english.text
+    assert "Need more than 2 communities?" in english.text
     assert enlace in english.text
     client.cookies.set("vie_idioma", "es")
