@@ -132,6 +132,8 @@ reversible existente, **Excepción** documentada abajo.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet con `VIE_CREDENTIALS_KEY` | Cifrado existente | Nunca se exponen |
 | `integration_settings` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sin identidad | Exclusión | Solo conteo diario global |
+| `marca_logos` | `imagen` | — | Binario PNG | Sin PII; `creado_por_id` se desvincula al purgar usuarios | Logo servido con sesión o token de reclamo; retención pagada lo conserva; la purga de prueba lo elimina según el ámbito |
+| `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / entero | Nombre cifrado; se anonimiza al eliminar la Organización en la purga de prueba | Solo BD; `detalle` contiene temas y hashes; sin binarios |
 
 ### Exportaciones, notificaciones y logs
 

@@ -147,6 +147,10 @@ def url_logo_organizacion(org_id: int, sha: str | None) -> str:
     return f"/plataforma/organizaciones/{org_id}/logo?v={sha}" if sha else ""
 
 
+def url_logo_heredado(sha: str | None) -> str:
+    return f"/marca/logo/organizacion?v={sha}" if sha else ""
+
+
 def url_logo_reclamo(token: str, sha: str | None) -> str:
     return f"/reclamo/{quote(token, safe='')}/logo?v={sha}" if sha else ""
 
@@ -177,7 +181,8 @@ def estado_conjunto(conjunto: Conjunto | None) -> dict:
     tema_propio = _tema_seguro(getattr(conjunto, "tema", None))
     tema_org = _tema_seguro(getattr(org, "tema", None)) if org is not None else None
     logo_propio = bool(getattr(conjunto, "logo_sha256", None)) if conjunto is not None else False
-    logo_org = bool(getattr(org, "logo_sha256", None)) if org is not None else False
+    logo_org_sha = getattr(org, "logo_sha256", None) if org is not None else None
+    logo_org = bool(logo_org_sha)
     return {
         "tema": efectivo.tema,
         "tema_nombre": nombre_tema(efectivo.tema),
@@ -191,6 +196,7 @@ def estado_conjunto(conjunto: Conjunto | None) -> dict:
         "logo_propio": logo_propio,
         "logo_organizacion": logo_org,
         "logo_origen": efectivo.logo_origen,
+        "logo_heredado_url": url_logo_heredado(logo_org_sha),
         "temas": opciones_tema(),
     }
 
@@ -213,6 +219,7 @@ def estado_organizacion(org: Organization) -> dict:
         "logo_propio": bool(sha),
         "logo_organizacion": bool(sha),
         "logo_origen": "organizacion" if sha else None,
+        "logo_heredado_url": "",
         "temas": opciones_tema(),
     }
 

@@ -130,6 +130,8 @@ non-reversible hash, **Exception** documented below.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet with `VIE_CREDENTIALS_KEY` | Existing encryption | Never exposed |
 | `integration_settings` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | No identity | Exclusion | Global daily count only |
+| `marca_logos` | `imagen` | — | PNG binary | No PII; `creado_por_id` is cleared when purging users | Logo served with session or claim token; paid retention keeps it; trial purge deletes it by scope |
+| `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Encrypted text / integer | Encrypted name; anonymized when the Organization is deleted in trial purge | DB only; `detalle` holds themes and hashes; no binaries |
 
 ### Exports, notifications, and logs
 

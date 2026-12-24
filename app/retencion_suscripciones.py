@@ -25,6 +25,7 @@ from app.models import (
     EditLog,
     Feedback,
     Invitation,
+    MarcaLogo,
     NotificationLog,
     Package,
     PackageDocumentCheck,
@@ -296,6 +297,12 @@ def _purgar_conjunto(db: Session, conjunto_id: int) -> dict[str, int]:
 
     for inicio in range(0, len(usuario_ids), _LOTE_IDS):
         lote = usuario_ids[inicio : inicio + _LOTE_IDS]
+        # El logo de marca se conserva en la retención, pero se desvincula del
+        # usuario purgeado también en SQLite (donde foreign_keys está inactivo).
+        db.query(MarcaLogo).filter(MarcaLogo.creado_por_id.in_(lote)).update(
+            {MarcaLogo.creado_por_id: None},
+            synchronize_session=False,
+        )
         conteo["politicas_asistente"] += (
             db.query(AsistenteUsuarioPolitica)
             .filter(AsistenteUsuarioPolitica.user_id.in_(lote))

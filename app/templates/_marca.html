@@ -6,7 +6,7 @@
     {% if estado.tema_origen == 'conjunto' %}
     {{ t('marca.estado_actual', tema=estado.tema_nombre, origen=t('marca.origen_conjunto')) }}
     {% elif estado.tema_origen == 'organizacion' %}
-    {{ t('marca.estado_actual', tema=estado.tema_nombre, origen=t('marca.origen_organizacion')) }}
+    {{ t('marca.estado_actual', tema=estado.tema_nombre, origen=t('marca.origen_organizacion_propio' if es_organizacion else 'marca.origen_organizacion')) }}
     {% else %}
     {{ t('marca.estado_actual', tema=estado.tema_nombre, origen=t('marca.origen_vie')) }}
     {% endif %}
@@ -24,7 +24,7 @@
   <form class="form marca-form" id="{{ id }}-form" data-marca-form data-endpoint="{{ endpoint }}" data-id="{{ id }}" enctype="multipart/form-data">
     <div class="marca-campos">
       <label for="{{ id }}-tema">{{ t('marca.tema_etiqueta') }}
-        <select id="{{ id }}-tema" name="tema" aria-describedby="{{ id }}-tema-ayuda">
+        <select id="{{ id }}-tema" name="tema">
           {% if es_organizacion %}
           <option value="__heredar__"{% if not estado.tema_propio %} selected{% endif %}>{{ t('marca.tema_por_defecto_vie') }}</option>
           {% else %}
@@ -46,6 +46,7 @@
       </label>
       {% endif %}
     </div>
+    <p id="{{ id }}-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 
     <div class="marca-previa-bloque">
       <h3>{{ t('marca.previa_titulo') }}</h3>
@@ -54,6 +55,9 @@
         <div class="top marca-previa-top">
           <span class="brand">
             <img class="brand-logo" data-marca-previa-logo{% if estado.logo_url %} src="{{ estado.logo_url|e }}"{% endif %} alt="" width="128" height="38" decoding="async"{% if not estado.logo_url %} hidden{% endif %}>
+            {% if estado.logo_heredado_url|default('') %}
+            <img class="brand-logo" data-marca-previa-heredado src="{{ estado.logo_heredado_url|e }}" alt="" width="128" height="38" decoding="async" hidden>
+            {% endif %}
             <canvas class="brand-logo" data-marca-previa-nueva aria-hidden="true" hidden></canvas>
             <span data-marca-previa-texto{% if estado.logo_url %} class="solo-lector"{% endif %}>VIE</span>
           </span>
@@ -69,6 +73,5 @@
 
     <button type="submit">{{ t('marca.guardar') }}</button>
   </form>
-  <p id="{{ id }}-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 </section>
 {% endmacro %}

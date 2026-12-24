@@ -215,6 +215,9 @@ def test_base_organizacion_aplica_a_conjuntos_pasados_presentes_y_futuros(client
     )
     assert r.status_code == 200, r.text
     assert r.json()["tema"] == "petroleo"
+    html_plataforma = client.get("/plataforma").text
+    assert "personalizado de la organización" in html_plataforma
+    assert "Tema actual: Petróleo (heredado de la organización)" not in html_plataforma
     with SessionLocal() as db:
         org = db.get(Organization, entorno_marca["org_id"])
         assert org.tema == "petroleo"
@@ -355,6 +358,16 @@ def test_logo_organizacion_conjunto_previa_servido_y_quitado(client, entorno_mar
         assert img.mode == "RGB"
         assert img.size == (512, 128)
     assert client.get(f"/marca/logo?v={sha_org}").status_code == 404
+    html = client.get("/admin").text
+    assert f"/marca/logo/organizacion?v={sha_org}" in html
+    assert "data-marca-previa-heredado" in html
+    r = client.get(f"/marca/logo/organizacion?v={sha_org}")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+    with Image.open(io.BytesIO(r.content)) as img:
+        assert img.mode == "RGBA"
+        assert img.size == (64, 32)
+    assert client.__class__(app).get(f"/marca/logo/organizacion?v={sha_org}").status_code == 404
 
     # Quitar el override vuelve al logo de Organización.
     r = client.post("/api/admin/marca", data={"quitar_logo": "1"})
@@ -521,6 +534,37 @@ def test_purga_datos_conjunto_limpia_su_logo_y_conserva_el_de_organizacion(
             db.query(MarcaLogo).filter(MarcaLogo.organization_id == org_id).count()
             == 1
         )
+
+
+def test_retencion_pagada_conserva_logo_y_desvincula_creador(client, entorno_marca):
+    _login_admin(client, entorno_marca, "admin1")
+    r = client.post(
+        "/api/admin/marca",
+        files={"archivo": ("logo.png", _png_bytes(), "image/png")},
+    )
+    assert r.status_code == 200, r.text
+    sha = r.json()["logo_sha256"]
+    with SessionLocal() as db:
+        from app.retencion_suscripciones import _purgar_conjunto
+
+        _purgar_conjunto(db, entorno_marca["c1_id"])
+        db.commit()
+        logo = (
+            db.query(MarcaLogo)
+            .filter(MarcaLogo.conjunto_id == entorno_marca["c1_id"])
+            .one()
+        )
+        assert logo.sha256 == sha
+        assert logo.creado_por_id is None
+        assert db.get(Conjunto, entorno_marca["c1_id"]).logo_sha256 == sha
+
+
+def test_invitacion_publica_conserva_marca_vie_sin_logo_de_tenant():
+    from app.routers.web import _contexto_invitacion
+
+    contexto = _contexto_invitacion(None, "token-de-prueba")
+    assert contexto["marca"]["tema"] == "vie"
+    assert contexto["marca"]["logo_url"] == ""
 
 
 def test_migracion_idempotente_y_columnas_nuevas():

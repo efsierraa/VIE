@@ -2689,6 +2689,9 @@ def _contexto_invitacion(inv: Invitation | None, token: str, error: str | None =
         "username": inv.user.username if inv else "",
         "rol": inv.user.role if inv else "",
         "error": error,
+        # La invitación es pública y no tiene marca de tenant en v1: evita
+        # emitir la URL autenticada `/marca/logo` que devolvería 404.
+        "marca": marca.marca_publica(None),
     }
 
 
@@ -2978,6 +2981,20 @@ def _ambito_logo_efectivo(conjunto: Conjunto) -> tuple[dict[str, int] | None, st
     if org is not None and getattr(org, "logo_sha256", None):
         return {"organization_id": org.id}, org.logo_sha256
     return None, None
+
+
+@router.get("/marca/logo/organizacion")
+def marca_logo_heredado(request: Request, v: str = "", db: Session = Depends(get_db)):
+    """Logo base de la Organización del Conjunto de la sesión (para la vista previa)."""
+    if not _version_logo_valida(v):
+        return _logo_no_encontrado()
+    user = current_user_or_none(request, db)
+    if user is None or user.conjunto_id is None or user.conjunto is None:
+        return _logo_no_encontrado()
+    org = getattr(user.conjunto, "organization", None)
+    if org is None or not org.logo_sha256 or not hmac.compare_digest(v, org.logo_sha256):
+        return _logo_no_encontrado()
+    return _respuesta_logo(db, organization_id=org.id, sha256=org.logo_sha256)
 
 
 @router.get("/marca/logo")

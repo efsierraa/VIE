@@ -8,6 +8,8 @@
   const MAX_PIXELES = 4_000_000;
   const VALOR_HEREDAR = "__heredar__";
   const CLAVE_AVISO_MARCA = "vie_marca_aviso";
+  const MAX_ANCHO_PREVIA = 256;
+  const MAX_ALTO_PREVIA = 64;
 
   function recordarAvisoMarca(id, texto) {
     if (!texto) return false;
@@ -24,24 +26,13 @@
     try {
       const crudo = sessionStorage.getItem(CLAVE_AVISO_MARCA);
       if (!crudo) return;
+      sessionStorage.removeItem(CLAVE_AVISO_MARCA);
       dato = JSON.parse(crudo);
     } catch (error) {
       return;
     }
-    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") {
-      try {
-        sessionStorage.removeItem(CLAVE_AVISO_MARCA);
-      } catch (error) {
-        // Sin sessionStorage no hay aviso que limpiar.
-      }
-      return;
-    }
+    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
     if (!document.getElementById(`${dato.id}-aviso`)) return;
-    try {
-      sessionStorage.removeItem(CLAVE_AVISO_MARCA);
-    } catch (error) {
-      return;
-    }
     if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);
     else mensaje(dato.id, dato.texto);
   }
@@ -56,28 +47,40 @@
 
   function logoInicialVisible(previa, quitar) {
     const base = previa.querySelector("[data-marca-previa-logo]");
+    const heredado = previa.querySelector("[data-marca-previa-heredado]");
     const nueva = previa.querySelector("[data-marca-previa-nueva]");
     const texto = previa.querySelector("[data-marca-previa-texto]");
     if (!base || !nueva || !texto) return;
     nueva.hidden = true;
     const tiene = previa.dataset.tieneLogo === "1";
-    const ocultar = Boolean(quitar && quitar.checked) || !tiene;
-    base.hidden = ocultar;
-    texto.classList.toggle("solo-lector", !ocultar);
+    const quitarMarcado = Boolean(quitar && quitar.checked);
+    const ocultarBase = quitarMarcado || !tiene;
+    base.hidden = ocultarBase;
+    const mostrarHeredado = Boolean(quitarMarcado && heredado);
+    if (heredado) heredado.hidden = !mostrarHeredado;
+    const ocultarTexto = !ocultarBase || mostrarHeredado;
+    texto.classList.toggle("solo-lector", ocultarTexto);
   }
 
   function dibujarLogoArchivo(previa, sonda) {
     const base = previa.querySelector("[data-marca-previa-logo]");
+    const heredado = previa.querySelector("[data-marca-previa-heredado]");
     const nueva = previa.querySelector("[data-marca-previa-nueva]");
     const texto = previa.querySelector("[data-marca-previa-texto]");
     if (!base || !nueva || !texto) return false;
     try {
-      nueva.width = sonda.naturalWidth;
-      nueva.height = sonda.naturalHeight;
+      const escala = Math.min(
+        1,
+        MAX_ANCHO_PREVIA / sonda.naturalWidth,
+        MAX_ALTO_PREVIA / sonda.naturalHeight
+      );
+      nueva.width = Math.max(1, Math.round(sonda.naturalWidth * escala));
+      nueva.height = Math.max(1, Math.round(sonda.naturalHeight * escala));
       const ctx = nueva.getContext("2d");
       if (!ctx) return false;
-      ctx.drawImage(sonda, 0, 0);
+      ctx.drawImage(sonda, 0, 0, nueva.width, nueva.height);
       base.hidden = true;
+      if (heredado) heredado.hidden = true;
       nueva.hidden = false;
       texto.classList.add("solo-lector");
       return true;
@@ -169,17 +172,25 @@
         return;
       }
       archivoValido = false;
-      if (boton) boton.disabled = true;
       urlArchivo = URL.createObjectURL(file);
       const sonda = new Image();
+      const temporizadorSonda = setTimeout(() => {
+        if (miSonda !== sondaId) return;
+        sondaId += 1;
+        archivo.value = "";
+        archivoValido = true;
+        liberarArchivo();
+        restaurarLogo();
+        mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
+      }, 5000);
       sonda.onload = () => {
         if (miSonda !== sondaId) return;
+        clearTimeout(temporizadorSonda);
         if (sonda.naturalWidth * sonda.naturalHeight > MAX_PIXELES) {
           archivo.value = "";
           archivoValido = true;
           liberarArchivo();
           restaurarLogo();
-          if (boton) boton.disabled = false;
           mensaje(id, window.tSeguro("js.marca.archivo_pixeles"), true);
           return;
         }
@@ -188,21 +199,19 @@
           archivoValido = true;
           liberarArchivo();
           restaurarLogo();
-          if (boton) boton.disabled = false;
           mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
           return;
         }
         if (quitar) quitar.checked = false;
         archivoValido = true;
-        if (boton) boton.disabled = false;
       };
       sonda.onerror = () => {
         if (miSonda !== sondaId) return;
+        clearTimeout(temporizadorSonda);
         archivo.value = "";
         archivoValido = true;
         liberarArchivo();
         restaurarLogo();
-        if (boton) boton.disabled = false;
         mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
       };
       sonda.src = urlArchivo;
