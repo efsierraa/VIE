@@ -11,10 +11,10 @@
     const valor = meta.getAttribute("content") || "";
     if (!valor) return "";
     try {
-      const base = typeof window !== "undefined" && window.location ? window.location.origin : "";
-      if (!base) return "";
-      const destino = new URL(valor, base);
-      if (destino.origin !== base) return "";
+      const origen = typeof window !== "undefined" && window.location ? window.location.origin : "";
+      if (!origen) return "";
+      const destino = new URL(valor, origen);
+      if (destino.origin !== origen) return "";
       return destino.pathname + destino.search;
     } catch (err) {
       return "";

@@ -37,19 +37,6 @@ def tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
     return esquema, host, puerto
 
 
-def host_local_o_prueba(host: str) -> bool:
-    if host in ("localhost", "testserver", "::1") or host.startswith("127."):
-        return True
-    if host.startswith(("192.168.", "10.", "169.254.")):
-        return True
-    if host.startswith("172."):
-        try:
-            return 16 <= int(host.split(".")[1]) <= 31
-        except (IndexError, ValueError):
-            return False
-    return host.startswith(("fc", "fd"))
-
-
 def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, int]]:
     cacheados = getattr(request.state, "origenes_permitidos", None)
     if cacheados is not None:
@@ -74,10 +61,12 @@ def origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, in
     tupla_publica = tupla_origen(publica) if publica else None
     if tupla_publica:
         permitidos.add(tupla_publica)
-    elif not en_prod:
-        tupla = tupla_origen(str(request.base_url))
-        if tupla and host_local_o_prueba(tupla[1]):
-            permitidos.add(tupla)
+    if not en_prod:
+        # En desarrollo/pruebas el origen real de la petición también es
+        # válido, aunque Railway haya dejado una URL pública configurada.
+        tupla_base = tupla_origen(str(request.base_url))
+        if tupla_base:
+            permitidos.add(tupla_base)
     request.state.origenes_permitidos = permitidos
     return permitidos
 
