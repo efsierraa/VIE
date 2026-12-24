@@ -294,13 +294,17 @@ def _evaluar_filas(
     codigos_lista = sorted(codigos)
     for inicio in range(0, len(codigos_lista), 400):
         lote = codigos_lista[inicio : inicio + 400]
+        if bloquear:
+            # Bloquea solo filas de `conjuntos`; PostgreSQL rechaza FOR SHARE
+            # sobre el lado nullable de los LEFT JOIN que agrega el eager load.
+            db.query(Conjunto.id).filter(
+                func.lower(Conjunto.code).in_(lote)
+            ).with_for_update(read=True).all()
         consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
             .filter(func.lower(Conjunto.code).in_(lote))
         )
-        if bloquear:
-            consulta = consulta.with_for_update(read=True).populate_existing()
         for conjunto in consulta.all():
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto
 
