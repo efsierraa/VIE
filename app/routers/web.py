@@ -2674,7 +2674,10 @@ def plataforma_page(
     return response
 
 
-@router.get("/plataforma/suscripciones/plantilla.csv")
+@router.get(
+    "/plataforma/suscripciones/plantilla.csv",
+    name="descargar_plantilla_suscripciones_csv",
+)
 def descargar_plantilla_suscripciones_csv(
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
 ):

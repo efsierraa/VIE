@@ -1,4 +1,4 @@
-{% set _maximo_aviso = maximo_ventas if maximo_ventas is defined and maximo_ventas is not none else (config.max_conjuntos_organizacion if config is defined and config.max_conjuntos_organizacion is defined and config.max_conjuntos_organizacion is not none else MAX_CONJUNTOS_ORG_DEFECTO) %}
+{% set _maximo_aviso = maximo_ventas|default(config.max_conjuntos_organizacion if config is defined else none, true)|default(MAX_CONJUNTOS_ORG_DEFECTO, true) %}
 {% set _email_ventas = email_ventas if email_ventas is defined and email_ventas else EMAIL_VENTAS_DEFECTO %}
 {% set _clase_aviso = clase_aviso_ventas|default('hint aviso-ventas') %}
 <p class="{{ _clase_aviso }}">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(_maximo_aviso, idioma)) }} <a href="mailto:{{ _email_ventas|e }}">{{ _email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>

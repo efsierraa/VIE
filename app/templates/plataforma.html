@@ -817,7 +817,7 @@
   {% endif %}
 </section>
 
-<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-enlaces-organizacion-titulo">
+<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
   <div class="dialogo-uso-cabecera">
     <h2 id="dialogo-enlaces-organizacion-titulo">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -980,8 +980,9 @@
     <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
+  {% set _nombre_org_enlaces = item.o.name %}
   <div class="row">
-    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=item.o.name)|e }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ _nombre_org_enlaces }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces_org', organizacion=_nombre_org_enlaces) }}">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</button>
   </div>
 
   {{ tarjeta_marca(

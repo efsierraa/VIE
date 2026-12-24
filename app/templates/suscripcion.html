@@ -140,7 +140,6 @@
 
   {% set org = resumen_organizacion|default({}) %}
   {% set org_disponibles = org.disponibles|default(0, true)|int %}
-  {% set maximo_ventas = org.max_conjuntos|default(config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true), true) %}
   {% if org %}
 <section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
   <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>

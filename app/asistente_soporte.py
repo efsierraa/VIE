@@ -91,7 +91,8 @@ _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(((?:[^()]|\([^)]*\))*)\)")
 _MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
 _MD_IMAGEN_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _ARCHIVO_IMAGEN_RE = re.compile(
-    r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$", re.IGNORECASE
+    r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$",
+    re.IGNORECASE,
 )
 MIMES_IMAGEN_WIKI = {
     ".png": "image/png",
@@ -1030,27 +1031,38 @@ def instrucciones_sistema(idioma: str | None = None) -> str:
 
 
 def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
-    """Lee una imagen plana de la wiki activa; rechaza rutas y formatos no permitidos."""
+    """Lee una imagen plana de la wiki activa; rechaza rutas y formatos no permitidos.
+
+    El archivo se resuelve recorriendo entradas reales del directorio y solo
+    se sirve si coincide con una imagen referenciada por una página; el nombre
+    recibido nunca se concatena como ruta.
+    """
     if not isinstance(archivo, str) or not _ARCHIVO_IMAGEN_RE.fullmatch(archivo):
         return None
+    try:
+        paginas = obtener_paginas()
+    except WikiNoDisponible:
+        return None
+    permitidos = {
+        imagen.archivo
+        for pagina in paginas
+        for imagen in pagina.imagenes
+    }
+    if archivo not in permitidos:
+        return None
     configurado = (os.environ.get("VIE_WIKI_DIR") or "").strip()
-    if configurado:
-        directorio = Path(configurado)
-    else:
-        try:
-            obtener_paginas()
-        except WikiNoDisponible:
-            return None
-        directorio = _directorio_cache_remoto()
+    directorio = Path(configurado) if configurado else _directorio_cache_remoto()
     try:
         base = directorio.resolve()
-        ruta = directorio / archivo
-        if ruta.is_symlink():
-            return None
-        resuelta = ruta.resolve()
-        if resuelta.parent != base or not resuelta.is_file():
-            return None
-        if resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
+        resuelta = None
+        for entrada in directorio.iterdir():
+            if entrada.name != archivo or entrada.is_symlink() or not entrada.is_file():
+                continue
+            candidata = entrada.resolve()
+            if candidata.parent == base:
+                resuelta = candidata
+            break
+        if resuelta is None or resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
             return None
         datos = resuelta.read_bytes()
     except OSError:
@@ -1402,7 +1414,7 @@ def validar_respuesta_modelo(
             if isinstance(alt, str) and alt.strip():
                 alt_limpio = " ".join(alt.split())[:160]
             else:
-                alt_limpio = imagenes_permitidas[archivo]
+                alt_limpio = archivo
             imagenes.append(
                 {
                     "archivo": archivo,

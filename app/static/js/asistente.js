@@ -770,10 +770,11 @@ function configurarAsistente(dialogo) {
   function agregarImagenesRespuesta(nodo, datos) {
     const imagenes = Array.isArray(datos.imagenes) ? datos.imagenes : [];
     const validas = [];
+    const patronImagen = /^\/api\/asistente\/imagen\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|webp)$/i;
     imagenes.forEach((imagen) => {
       if (!imagen || typeof imagen !== "object") return;
       const url = typeof imagen.url === "string" ? imagen.url.trim() : "";
-      if (!url.startsWith("/api/asistente/imagen/") || url.includes("//")) return;
+      if (!patronImagen.test(url) || url.includes("..") || url.includes("%")) return;
       const alt = typeof imagen.alt === "string" && imagen.alt.trim()
         ? imagen.alt.trim()
         : "";

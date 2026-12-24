@@ -26,6 +26,18 @@ def registrar_edicion(
     estructurado."""
     if not cambios:
         return
+    if (
+        conjunto_id is not None
+        and editor.conjunto_id is not None
+        and conjunto_id != editor.conjunto_id
+    ):
+        log.info(
+            "edicion_conjunto_distinto_editor entity=%s uuid=%s editor=%s destino=%s",
+            entity_type,
+            entity_uuid,
+            editor.username,
+            conjunto_id,
+        )
     destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
     if destino is None:
         log.warning(

@@ -415,7 +415,8 @@
         vistaValida = Boolean(datos.puede_importar);
         btnConfirm.disabled = !vistaValida;
         mostrarEstado(estadoNodo, "");
-        if (typeof irAlResultado === "function") irAlResultado(vista, {enfocar: true});
+        const tituloVista = document.getElementById("suscripciones-csv-vista-titulo");
+        if (typeof irAlResultado === "function") irAlResultado(tituloVista || vista, {enfocar: true});
       } finally {
         enviandoPreview = false;
         bloquear(btnPreview, false);
@@ -477,7 +478,8 @@
         btnConfirm.disabled = true;
         if (vista) vista.hidden = true;
         mostrarEstado(estadoNodo, "");
-        if (typeof irAlResultado === "function") irAlResultado(resultado, {enfocar: true});
+        const tituloResultado = document.getElementById("suscripciones-csv-resultado-titulo");
+        if (typeof irAlResultado === "function") irAlResultado(tituloResultado || resultado, {enfocar: true});
       } finally {
         enviandoImportacion = false;
         bloquear(btnPreview, false);
@@ -557,6 +559,7 @@
     } else {
       dialogo.setAttribute("open", "");
     }
+    if (dialogoCerrar) dialogoCerrar.focus();
     enviandoEnlaces = true;
     try {
       await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "");
