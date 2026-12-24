@@ -591,6 +591,13 @@ def test_invitacion_publica_conserva_marca_vie_sin_logo_de_tenant():
     assert contexto_valido["conjunto"] is inv.user.conjunto
 
 
+def test_auditoria_marca_organizacion_en_migracion_pii():
+    from app.main import _PII_TABLAS
+
+    assert "auditoria_marca_organizacion" in _PII_TABLAS
+    assert "actor_username" in _PII_TABLAS["auditoria_marca_organizacion"]["texto"]
+
+
 def test_migracion_idempotente_y_columnas_nuevas():
     _agregar_marca_organizacion_conjunto()
     _agregar_marca_organizacion_conjunto()

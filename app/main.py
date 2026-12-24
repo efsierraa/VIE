@@ -1370,6 +1370,7 @@ _PII_TABLAS = {
         "hashes": (("actor_hash", "actor", "username"),),
     },
     "integration_settings": {"texto": ("actualizado_por",)},
+    "auditoria_marca_organizacion": {"texto": ("actor_username",)},
 }
 
 
