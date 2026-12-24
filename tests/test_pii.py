@@ -437,8 +437,8 @@ def test_migracion_pii_legada_idempotente_y_base_vacia(tmp_path, monkeypatch):
         "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, nombres TEXT, apellidos TEXT, "
         "celular TEXT, email TEXT, tower TEXT, apartment TEXT, full_name TEXT, totp_secret TEXT)",
         "CREATE TABLE visits (id INTEGER PRIMARY KEY, visitor_name TEXT, visitor_nombres TEXT, "
-        "visitor_apellidos TEXT, visitor_celular TEXT, subject TEXT, id_number TEXT, "
-        "visitor_role_otro TEXT, tower TEXT, apartment TEXT)",
+        "visitor_apellidos TEXT, visitor_celular TEXT, visitor_email TEXT, subject TEXT, "
+        "id_number TEXT, visitor_role_otro TEXT, tower TEXT, apartment TEXT)",
         "CREATE TABLE packages (id INTEGER PRIMARY KEY, description TEXT, tower TEXT, apartment TEXT, "
         "nombre_tercero TEXT, tercero_nombres TEXT, tercero_apellidos TEXT, tercero_celular TEXT, "
         "tercero_email TEXT, cedula_tercero TEXT, recibido_por TEXT, photo BLOB)",

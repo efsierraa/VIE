@@ -74,6 +74,8 @@ _VENTANA_MAX_INTENTOS = 3600
 
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
+_cupos_correo: OrderedDict[str, deque[float]] = OrderedDict()
+_ultimo_correo: OrderedDict[str, float] = OrderedDict()
 _lock = threading.Lock()
 _aviso_lock = threading.Lock()
 _operaciones = 0
@@ -122,6 +124,8 @@ def reiniciar() -> None:
     with _lock:
         _intentos.clear()
         _cubos.clear()
+        _cupos_correo.clear()
+        _ultimo_correo.clear()
         _operaciones = 0
     with _aviso_lock:
         _aviso_sin_redes_emitido = False
@@ -383,6 +387,104 @@ def registrar_intento(request: Request, nombre: str) -> None:
             dq.popleft()
         while len(_intentos) > MAX_CLAVES:
             _intentos.popitem(last=False)
+
+
+def reservar_envio_correo(
+    claves: list[tuple[str, int, int]],
+    *,
+    cooldown_clave: str | None = None,
+    cooldown_seg: int = 0,
+    ahora: float | None = None,
+) -> int | None:
+    """Reserva cupos de envío de correo o devuelve los segundos de espera.
+
+    `claves` contiene `(clave, máximo, ventana_seg)` y se evalúan todas antes
+    de registrar el envío: si una está llena no se consume ninguna. Con
+    `cooldown_clave` y `cooldown_seg`, exige además que haya pasado ese tiempo
+    desde el envío reservado anteriormente para esa clave. Devuelve `None` si
+    reservó o un entero >= 1 con el `Retry-After` sugerido si debe esperar.
+    Respeta `VIE_RATE_LIMIT=0` (`HABILITADO=False`): no limita ni guarda estado.
+    """
+    if not HABILITADO:
+        return None
+    if not claves and not (cooldown_clave and cooldown_seg > 0):
+        return None
+    momento = _ahora() if ahora is None else float(ahora)
+    with _lock:
+        if cooldown_clave and cooldown_seg > 0:
+            ultimo = _ultimo_correo.get(cooldown_clave)
+            if ultimo is not None:
+                transcurrido = momento - ultimo
+                if transcurrido < cooldown_seg:
+                    return max(1, int(ceil(cooldown_seg - transcurrido)))
+        for clave, maximo, ventana_seg in claves:
+            if maximo <= 0:
+                continue
+            dq = _cupos_correo.get(clave)
+            if dq is None:
+                continue
+            limite = momento - ventana_seg
+            while dq and dq[0] < limite:
+                dq.popleft()
+            if not dq:
+                _cupos_correo.pop(clave, None)
+                continue
+            if len(dq) >= maximo:
+                return max(1, int(ceil(dq[0] + ventana_seg - momento)))
+        for clave, maximo, ventana_seg in claves:
+            if maximo <= 0:
+                continue
+            dq = _cupos_correo.get(clave)
+            if dq is None:
+                if len(_cupos_correo) >= MAX_CLAVES:
+                    _cupos_correo.popitem(last=False)
+                dq = deque()
+                _cupos_correo[clave] = dq
+            else:
+                _cupos_correo.move_to_end(clave)
+            dq.append(momento)
+            while len(dq) > MAX_EVENTOS_POR_CLAVE:
+                dq.popleft()
+        if cooldown_clave and cooldown_seg > 0:
+            if (
+                cooldown_clave not in _ultimo_correo
+                and len(_ultimo_correo) >= MAX_CLAVES
+            ):
+                _ultimo_correo.popitem(last=False)
+            _ultimo_correo[cooldown_clave] = momento
+            _ultimo_correo.move_to_end(cooldown_clave)
+        return None
+
+
+def reservar_cupo(
+    clave: str,
+    maximo: int,
+    ventana_seg: int,
+    *,
+    ahora: float | None = None,
+) -> int | None:
+    """Reserva un evento en una sola clave; ver `reservar_envio_correo`."""
+    return reservar_envio_correo(
+        [(clave, maximo, ventana_seg)], ahora=ahora
+    )
+
+
+def limpiar_cupos_correo(
+    ahora: float | None = None, *, max_ventana: int = 3600
+) -> None:
+    """Poda cupos de correo vencidos; útil para pruebas y mantenimiento."""
+    momento = _ahora() if ahora is None else float(ahora)
+    with _lock:
+        for clave in list(_cupos_correo):
+            dq = _cupos_correo[clave]
+            limite = momento - max_ventana
+            while dq and dq[0] < limite:
+                dq.popleft()
+            if not dq:
+                del _cupos_correo[clave]
+        for clave in list(_ultimo_correo):
+            if momento - _ultimo_correo[clave] > max_ventana:
+                del _ultimo_correo[clave]
 
 
 def consumir_global(request: Request) -> int | None:

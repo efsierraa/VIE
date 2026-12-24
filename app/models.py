@@ -274,6 +274,8 @@ class Visit(Base):
     visitor_apellidos = Column(pii.PiiText)
     visitor_celular = Column(pii.PiiVisitanteCelular)  # obligatorio para crear/editar visitas activas; nullable por las históricas
     visitor_celular_hash = Column(String(64), index=True)
+    visitor_email = Column(pii.PiiVisitanteEmail)  # PII cifrada; opcional con celular como alternativa de contacto
+    visitor_email_hash = Column(String(64), index=True)
     subject = Column(pii.PiiText, nullable=False)
     id_number = Column(pii.PiiDocumento)
     id_number_hash = Column(String(64), index=True)
@@ -643,6 +645,7 @@ _HASH_PII = {
     Visit: (
         ("visitor_name", "visitor_name_hash", "nombre"),
         ("visitor_celular", "visitor_celular_hash", "celular"),
+        ("visitor_email", "visitor_email_hash", "email"),
         ("id_number", "id_number_hash", "documento"),
     ),
     Package: (

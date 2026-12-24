@@ -1260,6 +1260,7 @@ _PII_TABLAS = {
             "visitor_nombres",
             "visitor_apellidos",
             "visitor_celular",
+            "visitor_email",
             "subject",
             "id_number",
             "visitor_role_otro",
@@ -1269,6 +1270,7 @@ _PII_TABLAS = {
         "hashes": (
             ("visitor_name_hash", "visitor_name", "nombre"),
             ("visitor_celular_hash", "visitor_celular", "celular"),
+            ("visitor_email_hash", "visitor_email", "email"),
             ("id_number_hash", "id_number", "documento"),
         ),
     },
@@ -1947,6 +1949,23 @@ def _agregar_indices_pagos_manuales() -> None:
             )
 
 
+def _agregar_columnas_visita_pii() -> None:
+    """Agrega las columnas PII del correo del visitante si faltan (idempotente)."""
+    insp = inspect(engine)
+    if "visits" not in set(insp.get_table_names()):
+        return
+    existentes = {c["name"] for c in insp.get_columns("visits")}
+    faltantes = []
+    if "visitor_email" not in existentes:
+        faltantes.append("ALTER TABLE visits ADD COLUMN visitor_email VARCHAR(120)")
+    if "visitor_email_hash" not in existentes:
+        faltantes.append("ALTER TABLE visits ADD COLUMN visitor_email_hash VARCHAR(64)")
+    if faltantes:
+        with engine.begin() as conn:
+            for sentencia in faltantes:
+                conn.exec_driver_sql(sentencia)
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
@@ -2060,6 +2079,7 @@ def _ensure_schema():
     if "visitor_celular" not in vis_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN visitor_celular VARCHAR(20)")
+    _agregar_columnas_visita_pii()
     if "visitor_role_otro" not in vis_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN visitor_role_otro VARCHAR(60)")
