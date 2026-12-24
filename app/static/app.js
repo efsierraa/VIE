@@ -528,6 +528,7 @@ function formatearFechaHoraPase(iso) {
   try {
     return formatearFechaHora(iso) || "";
   } catch (err) {
+    console.warn("fecha de vigencia inválida para el pase:", iso, err);
     return "";
   }
 }
@@ -992,7 +993,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // backend; devuelve true si el formulario puede enviarse.
 function exigirContactoVisita(celular, email) {
   if (String(celular || "").trim() || String(email || "").trim()) return true;
-  alert(window.tSeguro("error.api.contacto_visita_obligatorio"));
+  alert(traducirAviso("error.api.contacto_visita_obligatorio"));
   return false;
 }
 
@@ -1084,6 +1085,7 @@ function configurarReenvioPaseCorreo({
         estadoEl.textContent += " " + window.tSeguro("js.comun.reenvio_solicitado");
         estadoEl.hidden = false;
       }
+      if (boton.dataset.correoToken === token) boton.hidden = true;
     } catch (error) {
       console.error("reenviar correo:", error);
       alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);

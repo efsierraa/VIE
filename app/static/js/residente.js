@@ -42,6 +42,8 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
   }
   const v = j.visit;
   result.dataset.visitUuid = v.uuid || "";
+  result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
+  if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
   const archivoCodigo = codigoBase || "pase";
@@ -201,7 +203,11 @@ if (contactoForm) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
       rellenarContactoResidente(j.visit);
     }
-    pintarCorreoResidente(j.aviso, j.tiene_email, j.tiene_email === true);
+    pintarCorreoResidente(
+      j.aviso,
+      j.tiene_email,
+      j.tiene_email === true && result.dataset.puedeReenviar === "1"
+    );
     const aviso = document.getElementById("result-aviso");
     if (aviso) {
       aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");

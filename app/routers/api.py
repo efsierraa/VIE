@@ -589,10 +589,10 @@ def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
     if user.role == "residente":
         return visit.resident_id == user.id
     if user.role == "guarda":
-        if not visit.manual:
+        if not visit.manual or visit.entry_guard_id is None:
             return False
         return _puede_editar(
-            visit.entry_guard_id or visit.resident_id,
+            visit.entry_guard_id,
             visit.entry_at or visit.created_at,
             user,
         )
@@ -600,16 +600,22 @@ def _puede_ver_email_visita(visit: Visit, user: User) -> bool:
 
 
 def _puede_ver_email_paquete(pkg: Package, user: User) -> bool:
-    """Correo del tercero solo para admin o guarda dentro de su gracia de edición."""
+    """Correo del tercero solo para admin o guarda dentro de su gracia de edición.
+
+    Solo aplica a paquetes `tercero` sin asignar: mientras no se asigna un
+    residente, `resident_id` es el guarda que registró el paquete (placeholder
+    del modelo). Si ya hay `delivered_by`, ese guarda es el actor de registro.
+    """
     if not pkg.tercero:
         return False
     if user.role == "admin":
         return True
-    if user.role == "guarda":
-        return _puede_editar(
-            pkg.delivered_by or pkg.resident_id, pkg.created_at, user
-        )
-    return False
+    if user.role != "guarda":
+        return False
+    registrador = (
+        pkg.delivered_by if pkg.delivered_by is not None else pkg.resident_id
+    )
+    return _puede_editar(registrador, pkg.created_at, user)
 
 
 def _idioma_actor(user: User) -> str:
@@ -649,16 +655,20 @@ def _programar_aviso_visita(
         )
     except Exception:
         log.exception("aviso_pase_visita_estado_falló uuid=%s", visit.uuid)
-        return "sin_configurar" if visit.visitor_email else "sin_contacto"
+        return (
+            recordatorios.AVISO_SIN_CONFIGURAR
+            if visit.visitor_email
+            else recordatorios.AVISO_SIN_CONTACTO
+        )
     if estado != recordatorios.AVISO_PROGRAMADO:
         return estado
     try:
         espera = _reservar_cupo_correo(actor, visit.conjunto_id, f"visita:{visit.id}")
     except Exception:
         log.exception("aviso_pase_visita_limite_falló uuid=%s", visit.uuid)
-        return "limitado"
+        return recordatorios.AVISO_LIMITADO
     if espera is not None:
-        return "limitado"
+        return recordatorios.AVISO_LIMITADO
     background.add_task(
         recordatorios.notificar_pase_visita,
         visit.id,

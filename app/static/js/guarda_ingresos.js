@@ -285,7 +285,9 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     });
     const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
     const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
-    const avisos = parrafoAvisos(lineasAvisos(j.aviso));
+    const avisos = parrafoAvisos(lineasAvisos(j.aviso, {
+      correoIndicado: Boolean(String(data.visitor_email || "").trim()),
+    }));
     const correoVisitante = j.tiene_email === true && v.visitor_email
       ? '<p class="hint">' + esc(window.tSeguro("comun.correo_visitante")) + ': ' + esc(v.visitor_email) + '</p>'
       : "";

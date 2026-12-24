@@ -842,7 +842,6 @@ def construir_aviso_visita(
     visit: Visit,
     conjunto: Conjunto | None,
     *,
-    base_publica: str = "",
     incluir_imagenes: bool = True,
     idioma: str | None = None,
 ) -> dict:
@@ -1724,13 +1723,23 @@ async def _enviar_correo_aviso(
             opciones["html"] = aviso.get("html")
         if "imagenes" in parametros:
             opciones["imagenes"] = aviso.get("imagenes")
-        await enviar_paquete(
-            destinatario,
-            aviso["asunto"],
-            aviso["texto"],
-            list(paquetes or []),
-            **opciones,
+        posicionales = [
+            p
+            for p in parametros.values()
+            if p.kind
+            in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+        ]
+        admite_varargs = any(
+            p.kind == inspect.Parameter.VAR_POSITIONAL
+            for p in parametros.values()
         )
+        argumentos = [destinatario, aviso["asunto"], aviso["texto"]]
+        if admite_varargs or len(posicionales) >= 4:
+            argumentos.append(list(paquetes or []))
+        await enviar_paquete(*argumentos, **opciones)
         return
     await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
 
@@ -1743,6 +1752,9 @@ async def notificar_pase_visita(
 ) -> None:
     """Envía el pase de visita por correo, best effort y sin bloquear nada."""
     visit_uuid = ""
+    adaptador_envio: Adaptador | None = None
+    correo_envio: str | None = None
+    aviso_envio: dict | None = None
     try:
         with SessionLocal() as db:
             visit = db.get(Visit, visit_id)
@@ -1799,15 +1811,22 @@ async def notificar_pase_visita(
                 None,
                 idioma if idioma is not None else i18n.idioma_contexto_bruto(),
             )
-            aviso = construir_aviso_visita(
+            aviso_envio = construir_aviso_visita(
                 visit,
                 conjunto,
-                base_publica=_base_publica(db),
                 incluir_imagenes=True,
                 idioma=idioma_efectivo,
             )
-            await _enviar_correo_aviso(adaptador, correo, aviso)
-            log.info("pase_visita_correo_enviado uuid=%s", visit_uuid)
+            adaptador_envio = adaptador
+            correo_envio = correo
+        if (
+            adaptador_envio is None
+            or not correo_envio
+            or aviso_envio is None
+        ):
+            return
+        await _enviar_correo_aviso(adaptador_envio, correo_envio, aviso_envio)
+        log.info("pase_visita_correo_enviado uuid=%s", visit_uuid)
     except Exception as exc:
         log.warning(
             "pase_visita_correo_error uuid=%s tipo=%s detalle=%s",
@@ -1824,6 +1843,10 @@ async def notificar_paquete_correo_manual(
     adaptadores: dict[str, Adaptador] | None = None,
 ) -> None:
     """Reenvío manual del pase de paquete por correo, sin NotificationLog."""
+    adaptador_envio: Adaptador | None = None
+    correo_envio: str | None = None
+    aviso_envio: dict | None = None
+    paquete_envio: Package | None = None
     try:
         with SessionLocal() as db:
             paquete = db.get(Package, package_id)
@@ -1880,7 +1903,7 @@ async def notificar_paquete_correo_manual(
                 )
                 return
             idioma_efectivo = _idioma_efectivo(idioma)
-            aviso = construir_aviso_paquetes(
+            aviso_envio = construir_aviso_paquetes(
                 [paquete],
                 conjunto=conjunto,
                 base_publica=_base_publica(db),
@@ -1888,8 +1911,22 @@ async def notificar_paquete_correo_manual(
                 incluir_imagenes=True,
                 idioma=idioma_efectivo,
             )
-            await _enviar_correo_aviso(adaptador, correo, aviso, [paquete])
-            log.info("paquete_correo_manual_enviado paquete=%s", package_id)
+            adaptador_envio = adaptador
+            correo_envio = correo
+            paquete_envio = paquete
+        if (
+            adaptador_envio is None
+            or not correo_envio
+            or aviso_envio is None
+        ):
+            return
+        await _enviar_correo_aviso(
+            adaptador_envio,
+            correo_envio,
+            aviso_envio,
+            [paquete_envio] if paquete_envio is not None else None,
+        )
+        log.info("paquete_correo_manual_enviado paquete=%s", package_id)
     except Exception as exc:
         log.warning(
             "paquete_correo_manual_error paquete=%s tipo=%s detalle=%s",
