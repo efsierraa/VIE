@@ -1255,6 +1255,12 @@ AVISOS_SUSCRIPCION = {
     "manual_solicitada": "suscripcion.aviso.manual_solicitada",
     "pago_activo": "suscripcion.aviso.pago_activo",
 }
+_CLAVES_AVISO_VENTAS = frozenset(
+    {
+        "suscripcion.error.max_conjuntos_organizacion",
+        "suscripcion.error.cantidad_invalida",
+    }
+)
 ERRORES_SUSCRIPCION = {
     "cancelar_fallo": "suscripcion.error.cancelar_fallo",
     "mp_no_disponible": "suscripcion.error.mercadopago",
@@ -1632,11 +1638,7 @@ def suscribirse_post(
                 status_code=400,
                 modo_pago=modo_pago,
                 prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
-                aviso_ventas_error=exc.clave
-                in (
-                    "suscripcion.error.max_conjuntos_organizacion",
-                    "suscripcion.error.cantidad_invalida",
-                ),
+                aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
             )
         except prueba_correo.CorreoNoDisponible:
             if solicitud_id is not None:
@@ -1681,11 +1683,7 @@ def suscribirse_post(
             status_code=400,
             modo_pago=modo_pago,
             prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
-            aviso_ventas_error=exc.clave
-            in (
-                "suscripcion.error.max_conjuntos_organizacion",
-                "suscripcion.error.cantidad_invalida",
-            ),
+            aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
         )
     except Exception:
         db.rollback()
@@ -2249,11 +2247,7 @@ def suscripcion_organizacion_conjuntos(
                 user,
                 error_texto=i18n.t(exc.clave, **exc.parametros),
                 formulario_org=formulario,
-                aviso_ventas_error=exc.clave
-                in (
-                    "suscripcion.error.max_conjuntos_organizacion",
-                    "suscripcion.error.cantidad_invalida",
-                ),
+                aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
             ),
             status_code=400,
         )

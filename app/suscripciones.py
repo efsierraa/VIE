@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import calendar
 import hashlib
+from functools import lru_cache
 import logging
 import os
 import re
@@ -184,19 +185,24 @@ def _email_soporte_entorno() -> str:
     return correo or EMAIL_SOPORTE_DEFECTO
 
 
+@lru_cache(maxsize=8)
+def _normalizar_email_ventas(valor: str) -> str:
+    try:
+        correo = normalizar_email(valor)
+    except ContactoInvalido:
+        correo = EMAIL_VENTAS_DEFECTO
+    return correo or EMAIL_VENTAS_DEFECTO
+
+
 def email_ventas() -> str:
     """Correo de ventas para organizaciones que superan el plan público.
 
     Es constante de servidor (la columna legada `email_ventas` se elimina al
     arrancar); `VIE_VENTAS_EMAIL` permite cambiarlo sin migrar el esquema.
     """
-    try:
-        correo = normalizar_email(
-            os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO
-        )
-    except ContactoInvalido:
-        correo = EMAIL_VENTAS_DEFECTO
-    return correo or EMAIL_VENTAS_DEFECTO
+    return _normalizar_email_ventas(
+        os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO
+    )
 
 
 def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:

@@ -230,7 +230,8 @@
     area.value = valor;
     area.className = "copia-temporaria";
     area.setAttribute("readonly", "");
-    area.setAttribute("aria-hidden", "true");
+    area.setAttribute("aria-label", texto("plataforma.suscripciones_csv_copiar"));
+    area.tabIndex = -1;
     document.body.appendChild(area);
     area.focus();
     area.select();
@@ -384,7 +385,10 @@
           convertirExentos,
           "plataforma.suscripciones_csv_error_revision"
         );
-        if (respuesta.recargando) return;
+        if (respuesta.recargando) {
+          invalidarVistaPrevia();
+          return;
+        }
         if (!respuesta.ok) {
           invalidarVistaPrevia();
           mostrarError(respuesta.detail);
@@ -443,7 +447,10 @@
           convertirExentos,
           "plataforma.suscripciones_csv_error_importar"
         );
-        if (respuesta.recargando) return;
+        if (respuesta.recargando) {
+          invalidarVistaPrevia();
+          return;
+        }
         if (!respuesta.ok) {
           invalidarVistaPrevia();
           mostrarError(respuesta.detail);

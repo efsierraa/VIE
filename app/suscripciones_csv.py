@@ -296,11 +296,14 @@ def _evaluar_filas(
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
             .filter(func.lower(Conjunto.code).in_(lote))
+            .with_for_update(read=True)
+            .populate_existing()
             .all()
         ):
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto
 
-    correo_fallback: str | None | bool = False
+    correo_fallback: str | None = None
+    correo_fallback_calculado = False
     codigos_vistos: set[str] = set()
     nombres_vistos: set[str] = set()
     filas: list[dict] = []
@@ -395,8 +398,9 @@ def _evaluar_filas(
                 filas.append(base)
                 continue
         else:
-            if correo_fallback is False:
+            if not correo_fallback_calculado:
                 correo_fallback = _correo_admin_organizacion(db, org.id)
+                correo_fallback_calculado = True
             if not correo_fallback:
                 base["motivo"] = i18n.t(
                     "error.api.suscripciones_csv_email_pago_obligatorio"
@@ -609,6 +613,11 @@ def importar_suscripciones_csv(
         raise
     except Exception:
         db.rollback()
+        log.exception(
+            "suscripciones_csv_error_evaluar org=%s actor=%s",
+            org.id,
+            admin.username,
+        )
         raise
     errores = _errores_texto(filas)
     if errores:

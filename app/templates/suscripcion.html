@@ -2,7 +2,7 @@
 {% block title %}{{ t('suscripcion.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set config = config|default({}) %}
-{% set maximo_organizacion = resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else (config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true)) %}
+{% set maximo_ventas = resumen_organizacion.max_conjuntos if resumen_organizacion is defined and resumen_organizacion and resumen_organizacion.max_conjuntos is defined else (config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true)) %}
 <h1>{{ t('suscripcion.titulo') }}</h1>
 <p class="hint">{{ t('suscripcion.intro')|html_catalogo }}</p>
 {% if not config.pagos_habilitados %}
@@ -140,6 +140,7 @@
 
   {% set org = resumen_organizacion|default({}) %}
   {% set org_disponibles = org.disponibles|default(0, true)|int %}
+  {% set maximo_ventas = org.max_conjuntos|default(config.max_conjuntos_organizacion|default(MAX_CONJUNTOS_ORG_DEFECTO, true), true) %}
   {% if org %}
 <section class="card" id="plan-organizacion" aria-labelledby="organizacion-plan-titulo">
   <p class="landing-eyebrow">{{ t('suscripcion.organizacion.eyebrow') }}</p>
@@ -202,10 +203,9 @@
       <button type="submit" name="accion" value="manual" class="secundario">{{ t('suscripcion.organizacion.pago_manual') }}</button>
     </div>
   </form>
-  {% set maximo_ventas = org.max_conjuntos %}
   {% include "_aviso_ventas.html" %}
   {% else %}
-  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(org.max_conjuntos, idioma)) }}</p>
+  <p class="alert alerta" role="status">{{ t('suscripcion.organizacion.limite', maximo=formatear_entero(maximo_ventas, idioma)) }}</p>
   {% include "_aviso_ventas.html" %}
   {% endif %}
   {% if org.lista|length > 1 %}

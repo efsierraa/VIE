@@ -519,6 +519,8 @@ def enlaces_suscripciones_organizacion_csv(
             "Cache-Control": "private, no-store",
         },
     )
+
+
 @api_router.post("/plataforma/suscripciones/{suscripcion_id}/activar")
 def activar_suscripcion_manual(
     suscripcion_id: int,
