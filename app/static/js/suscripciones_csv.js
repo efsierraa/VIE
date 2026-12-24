@@ -263,6 +263,7 @@
     celdaEnlace.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_enlace");
     if (fila.enlace) {
       const enlace = document.createElement("a");
+      enlace.className = "enlace-cobro";
       enlace.href = fila.enlace;
       enlace.target = "_blank";
       enlace.rel = "noopener";

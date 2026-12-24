@@ -2524,6 +2524,17 @@ small.nota-manual { color: var(--gris-texto); }
 .chip.estado-csv-exento { background: var(--info-suave); color: var(--info-texto); }
 .chip.estado-csv-omitido { background: var(--gris-suave); color: var(--gris-texto); }
 .chip.estado-csv-error { background: var(--error-suave); color: var(--error); }
+#suscripciones-csv .enlace-cobro,
+#dialogo-enlaces-organizacion .enlace-cobro {
+  display: inline-block;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+#suscripciones-csv-resultado .table-wrap table,
+#dialogo-enlaces-organizacion .table-wrap table { min-width: 0; }
+dialog#dialogo-enlaces-organizacion { width: min(56rem, calc(100vw - 2rem)); }
+dialog#dialogo-enlaces-organizacion .table-wrap { max-height: 60vh; overflow: auto; }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
 .table-wrap #paquetes-csv-tabla { min-width: 0; }
 @media (min-width: 701px) {
