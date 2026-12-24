@@ -1067,7 +1067,12 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
         if len(datos) > MAX_BYTES_IMAGEN_WIKI:
             return None
-    except OSError:
+    except OSError as exc:
+        log.warning(
+            "asistente_imagen_wiki_lectura_fallida archivo=%s tipo=%s",
+            archivo,
+            type(exc).__name__,
+        )
         return None
     mime = MIMES_IMAGEN_WIKI.get(resuelta.suffix.lower())
     if mime is None:
@@ -1402,7 +1407,7 @@ def validar_respuesta_modelo(
     if isinstance(imagenes_crudas, list):
         for item in imagenes_crudas:
             if isinstance(item, dict):
-                archivo = item.get("archivo") or item.get("url") or ""
+                archivo = item.get("archivo") or ""
                 alt = item.get("alt")
             elif isinstance(item, str):
                 archivo = item
