@@ -28,8 +28,15 @@
       return;
     }
     if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
-    if (!document.getElementById(dato.id)) {
+    if (!document.getElementById(`${dato.id}-aviso`)) {
       if (typeof recordarAviso === "function") recordarAviso(dato.texto);
+      else {
+        try {
+          sessionStorage.setItem(CLAVE_AVISO_MARCA, JSON.stringify(dato));
+        } catch (error) {
+          // Sin sessionStorage ni helpers el aviso no tiene dónde persistir.
+        }
+      }
       return;
     }
     if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);

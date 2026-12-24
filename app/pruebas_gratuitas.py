@@ -1116,12 +1116,15 @@ def _purgar_una_prueba(
     suscripcion_ids = [int(s.id) for s in suscripciones_finales]
     organizaciones_afectadas = sorted(
         {
-            int(fila[0])
-            for fila in db.query(Conjunto.organization_id)
-            .filter(Conjunto.id.in_(ids_finales))
-            .all()
+            organization_id,
+            *(
+                int(fila[0])
+                for fila in db.query(Conjunto.organization_id)
+                .filter(Conjunto.id.in_(ids_finales))
+                .all()
+            ),
         }
-    ) if ids_finales else []
+    ) if ids_finales else [organization_id]
     user_ids = [
         fila[0]
         for fila in db.query(User.id).filter(User.conjunto_id.in_(ids_finales)).all()
@@ -1198,10 +1201,18 @@ def _purgar_una_prueba(
         )
         # La auditoría de Organización no es PII operativa y sobrevive a la
         # baja: la FK queda en NULL (equivalente a ON DELETE SET NULL, que
-        # SQLite de esta app no aplica por no activar foreign_keys).
+        # SQLite de esta app no aplica por no activar foreign_keys) y se
+        # anonimiza el actor para no conservar su nombre de usuario.
         db.query(AuditoriaMarcaOrganizacion).filter(
             AuditoriaMarcaOrganizacion.organization_id == organizacion_id
-        ).update({AuditoriaMarcaOrganizacion.organization_id: None}, synchronize_session=False)
+        ).update(
+            {
+                AuditoriaMarcaOrganizacion.organization_id: None,
+                AuditoriaMarcaOrganizacion.actor_id: None,
+                AuditoriaMarcaOrganizacion.actor_username: "",
+            },
+            synchronize_session=False,
+        )
         conteo["organizaciones"] += (
             db.query(Organization)
             .filter(Organization.id == organizacion_id)

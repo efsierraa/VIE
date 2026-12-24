@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+import warnings
 from dataclasses import dataclass
 from urllib.parse import quote, urlparse
 
@@ -226,25 +227,32 @@ def procesar_logo(archivo: UploadFile) -> dict:
     """Valida y re-codifica el logo a un PNG acotado, sin metadatos."""
     datos = _leer_bytes_logo(archivo)
     try:
-        with Image.open(io.BytesIO(datos)) as imagen:
-            if imagen.format not in ("JPEG", "PNG", "WEBP"):
-                raise LogoInvalido(i18n.t("error.marca.logo_tipo"))
-            if getattr(imagen, "n_frames", 1) != 1 or getattr(imagen, "is_animated", False):
-                raise LogoInvalido(i18n.t("error.marca.logo_animado"))
-            ancho, alto = imagen.size
-            if ancho < 1 or alto < 1:
-                raise LogoInvalido(i18n.t("error.marca.logo_tipo"))
-            if ancho * alto > MAX_LOGO_PIXELES:
-                raise LogoInvalido(i18n.t("error.marca.logo_pixeles"))
-            # La conversión crea una imagen nueva: no arrastra EXIF/ICC/texto.
-            con_alfa = (
-                imagen.mode in ("RGBA", "LA", "PA")
-                or "transparency" in getattr(imagen, "info", {})
-            )
-            imagen.load()
-            convertida = imagen.convert("RGBA" if con_alfa else "RGB")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(datos)) as imagen:
+                if imagen.format not in ("JPEG", "PNG", "WEBP"):
+                    raise LogoInvalido(i18n.t("error.marca.logo_tipo"))
+                if getattr(imagen, "n_frames", 1) != 1 or getattr(imagen, "is_animated", False):
+                    raise LogoInvalido(i18n.t("error.marca.logo_animado"))
+                ancho, alto = imagen.size
+                if ancho < 1 or alto < 1:
+                    raise LogoInvalido(i18n.t("error.marca.logo_tipo"))
+                if ancho * alto > MAX_LOGO_PIXELES:
+                    raise LogoInvalido(i18n.t("error.marca.logo_pixeles"))
+                # La conversión crea una imagen nueva: no arrastra EXIF/ICC/texto.
+                con_alfa = (
+                    imagen.mode in ("RGBA", "LA", "PA")
+                    or "transparency" in getattr(imagen, "info", {})
+                )
+                imagen.load()
+                ancho, alto = imagen.size
+                if ancho * alto > MAX_LOGO_PIXELES:
+                    raise LogoInvalido(i18n.t("error.marca.logo_pixeles"))
+                convertida = imagen.convert("RGBA" if con_alfa else "RGB")
     except LogoInvalido:
         raise
+    except Image.DecompressionBombWarning as exc:
+        raise LogoInvalido(i18n.t("error.marca.logo_pixeles")) from exc
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
         raise LogoInvalido(i18n.t("error.marca.logo_tipo")) from exc
 
@@ -367,7 +375,9 @@ def actualizar_marca_conjunto(
     antes = _efectivo(conjunto)
     cambios: list[str] = []
     if tema is not SIN_CAMBIO:
-        nuevo_tema = normalizar_tema(tema if isinstance(tema, str) else None, permitir_vacio=True)
+        if tema is not None and not isinstance(tema, str):
+            raise ValueError(i18n.t("error.marca.tema_invalido"))
+        nuevo_tema = normalizar_tema(tema, permitir_vacio=True)
         if conjunto.tema != nuevo_tema:
             conjunto.tema = nuevo_tema
             despues = _efectivo(conjunto)
@@ -410,7 +420,9 @@ def actualizar_marca_organizacion(
     logo_anterior = org.logo_sha256
     cambios: list[str] = []
     if tema is not SIN_CAMBIO:
-        nuevo_tema = normalizar_tema(tema if isinstance(tema, str) else None, permitir_vacio=True)
+        if tema is not None and not isinstance(tema, str):
+            raise ValueError(i18n.t("error.marca.tema_invalido"))
+        nuevo_tema = normalizar_tema(tema, permitir_vacio=True)
         if org.tema != nuevo_tema:
             org.tema = nuevo_tema
             cambios.append(

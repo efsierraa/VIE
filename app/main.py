@@ -563,7 +563,7 @@ def _agregar_marca_organizacion_conjunto() -> None:
                 if _error_de_conexion(exc):
                     raise
                 actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
-                if not _error_columna_existente(exc, columna) or columna not in actuales:
+                if columna not in actuales:
                     _vie_log.exception(
                         "agregar_marca_columna_fallo tabla=%s columna=%s error=%s",
                         tabla,

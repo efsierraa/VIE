@@ -1,6 +1,7 @@
 import base64
 import dataclasses
 import hashlib
+import hmac
 from collections.abc import Mapping
 import io
 import logging
@@ -2930,6 +2931,10 @@ def _logo_no_encontrado() -> Response:
     )
 
 
+def _version_logo_valida(valor: str) -> bool:
+    return len(valor) == 64 and all(c in "0123456789abcdef" for c in valor)
+
+
 def _respuesta_logo(
     db: Session,
     *,
@@ -2978,11 +2983,13 @@ def _ambito_logo_efectivo(conjunto: Conjunto) -> tuple[dict[str, int] | None, st
 @router.get("/marca/logo")
 def marca_logo_actual(request: Request, v: str = "", db: Session = Depends(get_db)):
     """Logo efectivo del Conjunto de la sesión (override o base de Organización)."""
+    if not _version_logo_valida(v):
+        return _logo_no_encontrado()
     user = current_user_or_none(request, db)
     if user is None or user.conjunto_id is None or user.conjunto is None:
         return _logo_no_encontrado()
     ambito, sha = _ambito_logo_efectivo(user.conjunto)
-    if not sha or not ambito or v != sha:
+    if not sha or not ambito or not hmac.compare_digest(v, sha):
         return _logo_no_encontrado()
     return _respuesta_logo(db, sha256=sha, **ambito)
 
@@ -2995,11 +3002,13 @@ def marca_logo_organizacion(
     db: Session = Depends(get_db),
 ):
     """Logo base de una Organización para la tarjeta de /plataforma."""
+    if not _version_logo_valida(v):
+        return _logo_no_encontrado()
     user = current_user_or_none(request, db)
     if user is None or user.role != ROLE_SUPERADMIN:
         return _logo_no_encontrado()
     org = db.get(Organization, organization_id)
-    if org is None or not org.logo_sha256 or v != org.logo_sha256:
+    if org is None or not org.logo_sha256 or not hmac.compare_digest(v, org.logo_sha256):
         return _logo_no_encontrado()
     return _respuesta_logo(db, organization_id=org.id, sha256=org.logo_sha256)
 
@@ -3019,6 +3028,8 @@ def marca_logo_reclamo(
             status_code=429,
             headers={**_CABECERAS_RECLAMO_PUBLICO, **(exc.headers or {})},
         )
+    if not _version_logo_valida(v):
+        return _logo_no_encontrado()
     paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
     if paquete is None:
         return _logo_no_encontrado()
@@ -3026,7 +3037,7 @@ def marca_logo_reclamo(
     if conjunto is None:
         return _logo_no_encontrado()
     ambito, sha = _ambito_logo_efectivo(conjunto)
-    if not sha or not ambito or v != sha:
+    if not sha or not ambito or not hmac.compare_digest(v, sha):
         return _logo_no_encontrado()
     return _respuesta_logo(
         db,

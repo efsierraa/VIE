@@ -46,6 +46,15 @@
    Contraste WCAG 2.x medido con blanco sobre --verde: vie 5,13:1, azul 5,75:1,
    petroleo 6,61:1, granate 8,87:1; y --verde-oscuro sobre --verde-suave:
    vie 7,00:1, azul 9,73:1, petroleo 9,47:1, granate 11,20:1. */
+[data-tema="vie"] {
+  --verde: #2e7d32;
+  --verde-oscuro: #1b5e20;
+  --verde-suave: #e8f5e9;
+  --verde-profundo: #1b3a23;
+  --verde-secundario: #4b6b53;
+  --verde-borde: #d7ead9;
+  --verde-fondo-suave: #f0f8f1;
+}
 [data-tema="azul"] {
   --verde: #1565c0;
   --verde-oscuro: #0d3c6e;
@@ -3993,7 +4002,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .landing-pasos li {
   position: relative;
   padding: 1rem;
-  border: 1px solid var(--verde-borde);
+  border: 1px solid #dcebdd;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.82);
 }

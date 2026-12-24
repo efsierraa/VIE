@@ -53,7 +53,7 @@
       <div class="marca-previa" data-marca-previa data-tema="{{ estado.tema }}" data-tema-heredado="{{ 'vie' if es_organizacion else estado.tema_organizacion }}" data-tiene-logo="{{ '1' if estado.logo_url else '0' }}">
         <div class="top marca-previa-top">
           <span class="brand">
-            <img class="brand-logo" data-marca-previa-logo src="{{ estado.logo_url|e }}" alt=""{% if not estado.logo_url %} hidden{% endif %}>
+            <img class="brand-logo" data-marca-previa-logo{% if estado.logo_url %} src="{{ estado.logo_url|e }}"{% endif %} alt=""{% if not estado.logo_url %} hidden{% endif %}>
             <canvas class="brand-logo" data-marca-previa-nueva aria-hidden="true" hidden></canvas>
             <span data-marca-previa-texto{% if estado.logo_url %} class="solo-lector"{% endif %}>VIE</span>
           </span>
@@ -72,4 +72,3 @@
   <p id="{{ id }}-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
 </section>
 {% endmacro %}
-*** End Patch

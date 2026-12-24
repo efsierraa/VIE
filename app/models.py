@@ -221,6 +221,11 @@ class MarcaLogo(Base):
             "(organization_id IS NOT NULL) <> (conjunto_id IS NOT NULL)",
             name="ck_marca_logos_un_ambito",
         ),
+        # El CheckConstraint garantiza que cada fila tiene un solo ámbito:
+        # en filas de Organización aplica uq_marca_logos_org_sha y en las de
+        # Conjunto aplica uq_marca_logos_conjunto_sha; el NULL de la otra
+        # columna no pertenece a este ámbito. `_guardar_logo` también elimina
+        # el logo anterior del ámbito antes de insertar.
         UniqueConstraint("organization_id", "sha256", name="uq_marca_logos_org_sha"),
         UniqueConstraint("conjunto_id", "sha256", name="uq_marca_logos_conjunto_sha"),
     )
