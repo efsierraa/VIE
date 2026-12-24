@@ -4031,6 +4031,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   justify-self: stretch;
 }
 .landing-demo-captura-ancha { justify-self: stretch; }
+/* Oculto por defecto: solo lo muestra JS con movimiento aceptado (ver @media no-preference). */
 .landing-demo-barrido {
   position: absolute;
   top: 4%;

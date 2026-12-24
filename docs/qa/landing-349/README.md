@@ -62,8 +62,8 @@ desde la app real sobre esa misma base sintética; las cuatro capturas antiguas 
 - Peso de las imágenes nuevas de la landing: **167,4 KiB** (171,4 kB) en seis WebP, por
   debajo de los ~180 KiB que sumaban las cuatro PNG anteriores. Todas se sirven con
   `estatico()` y tienen `width`/`height`; la primera escena lleva `fetchpriority="high"`,
-  las escenas 2 y 3 se cargan sin `loading="lazy"` para evitar huecos en la rotación y
-  las capturas bajo el pliegue conservan `loading="lazy"`.
+  las escenas 2 y 3 usan `loading="lazy"` y el script las precarga tras `load` para
+  evitar huecos en la rotación; las capturas bajo el pliegue conservan `loading="lazy"`.
 - El lector de referencia se mantiene como ejemplo secundario y se aclara que el lector
   USB/Bluetooth debe enviar el código como teclado (modo teclado); la cámara y el código
   corto manual quedan como respaldo.

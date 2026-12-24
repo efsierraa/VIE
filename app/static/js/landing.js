@@ -34,7 +34,6 @@
     indice = ((i % escenas.length) + escenas.length) % escenas.length;
     const escenaActiva = escenas[indice];
     const pasoActivo = escenaActiva ? escenaActiva.dataset.escena : null;
-    const marcarPaso = !reduce.matches;
     escenas.forEach((escena) => {
       const esActiva = escena === escenaActiva;
       escena.hidden = !esActiva;
@@ -43,7 +42,7 @@
     pasos.forEach((paso) => {
       const esActivo = paso.dataset.paso === pasoActivo;
       paso.classList.toggle("activo", esActivo);
-      if (esActivo && marcarPaso) paso.setAttribute("aria-current", "step");
+      if (esActivo) paso.setAttribute("aria-current", "step");
       else paso.removeAttribute("aria-current");
     });
   }
@@ -71,9 +70,10 @@
     const etiqueta = pausaUsuario ? demo.dataset.reanudar : demo.dataset.pausar;
     control.hidden = reduce.matches;
     demo.classList.toggle("pausada", pausaUsuario || reduce.matches);
-    control.textContent = etiqueta || "";
-    if (etiqueta) control.setAttribute("aria-label", etiqueta);
-    else control.removeAttribute("aria-label");
+    if (etiqueta) {
+      control.textContent = etiqueta;
+      control.setAttribute("aria-label", etiqueta);
+    }
   }
 
   function anunciar(texto) {
@@ -96,47 +96,20 @@
     if (document.hidden) detener();
     else programar();
   }
-  document.addEventListener("visibilitychange", alCambiarVisible);
 
-  if ("IntersectionObserver" in window) {
-    try {
-      observador = new IntersectionObserver((entradas) => {
-        if (respaldoObservador !== null) {
-          window.clearTimeout(respaldoObservador);
-          respaldoObservador = null;
-        }
-        observadorReporto = true;
-        enPantalla = entradas.some((entrada) => entrada.isIntersecting);
-        if (enPantalla) programar();
-        else detener();
-      }, { threshold: 0.15 });
-      observador.observe(demo);
-      respaldoObservador = window.setTimeout(() => {
-        if (!observadorReporto) {
-          enPantalla = true;
-          if (!document.hidden) programar();
-        }
-      }, RESPALDO_OBSERVADOR_MS);
-    } catch (error) {
-      if (respaldoObservador !== null) {
-        window.clearTimeout(respaldoObservador);
-        respaldoObservador = null;
+  function conectarEventos() {
+    document.addEventListener("visibilitychange", alCambiarVisible);
+    window.addEventListener("pagehide", alSalirPagina);
+    if (mediaReduce) {
+      if (typeof mediaReduce.addEventListener === "function") {
+        mediaReduce.addEventListener("change", alCambiarReduce);
+      } else if (typeof mediaReduce.addListener === "function") {
+        mediaReduce.addListener(alCambiarReduce);
       }
-      observador = null;
-      enPantalla = true;
-      programar();
     }
-  } else {
-    enPantalla = true;
   }
 
-  function alSalirPagina() {
-    detener();
-    if (respaldoObservador !== null) {
-      window.clearTimeout(respaldoObservador);
-      respaldoObservador = null;
-    }
-    if (observador) observador.disconnect();
+  function desconectarEventos() {
     document.removeEventListener("visibilitychange", alCambiarVisible);
     window.removeEventListener("pagehide", alSalirPagina);
     if (mediaReduce) {
@@ -147,7 +120,48 @@
       }
     }
   }
-  window.addEventListener("pagehide", alSalirPagina);
+
+  function iniciarObservador() {
+    if ("IntersectionObserver" in window) {
+      try {
+        observador = new IntersectionObserver((entradas) => {
+          if (respaldoObservador !== null) {
+            window.clearTimeout(respaldoObservador);
+            respaldoObservador = null;
+          }
+          observadorReporto = true;
+          enPantalla = entradas.some((entrada) => entrada.isIntersecting);
+          if (enPantalla) programar();
+          else detener();
+        }, { threshold: 0.15 });
+        observador.observe(demo);
+        respaldoObservador = window.setTimeout(() => {
+          if (!observadorReporto) {
+            enPantalla = true;
+            if (!document.hidden) programar();
+          }
+        }, RESPALDO_OBSERVADOR_MS);
+        return;
+      } catch (error) {
+        if (respaldoObservador !== null) {
+          window.clearTimeout(respaldoObservador);
+          respaldoObservador = null;
+        }
+        observador = null;
+      }
+    }
+    enPantalla = true;
+    programar();
+  }
+
+  function precargarEscenas() {
+    escenas.slice(1).forEach((escena) => {
+      escena.querySelectorAll("img[src]").forEach((img) => {
+        const precarga = new Image();
+        precarga.src = img.currentSrc || img.src;
+      });
+    });
+  }
 
   function alCambiarReduce() {
     pintarControl();
@@ -155,17 +169,35 @@
     if (reduce.matches) detener();
     else programar();
   }
-  if (mediaReduce) {
-    if (typeof mediaReduce.addEventListener === "function") {
-      mediaReduce.addEventListener("change", alCambiarReduce);
-    } else if (typeof mediaReduce.addListener === "function") {
-      mediaReduce.addListener(alCambiarReduce);
+
+  function alSalirPagina() {
+    detener();
+    if (respaldoObservador !== null) {
+      window.clearTimeout(respaldoObservador);
+      respaldoObservador = null;
     }
+    if (observador) {
+      observador.disconnect();
+      observador = null;
+    }
+    desconectarEventos();
   }
 
+  function alRestaurarPagina(evento) {
+    if (!evento.persisted) return;
+    observadorReporto = false;
+    enPantalla = false;
+    pintarControl();
+    mostrar(indice);
+    conectarEventos();
+    iniciarObservador();
+  }
+
+  window.addEventListener("pageshow", alRestaurarPagina);
+  if (document.readyState === "complete") precargarEscenas();
+  else window.addEventListener("load", precargarEscenas, { once: true });
+  conectarEventos();
   pintarControl();
   mostrar(0);
-  // En el caso normal el observer iniciará el ciclo al informar; esta llamada
-  // cubre la rama sin IntersectionObserver o con error al crearlo.
-  programar();
+  iniciarObservador();
 })();
