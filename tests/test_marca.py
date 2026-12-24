@@ -547,6 +547,35 @@ def test_purga_datos_conjunto_limpia_su_logo_y_conserva_el_de_organizacion(
         )
 
 
+def test_logo_mismo_hash_regenera_blob_si_falta(client, entorno_marca):
+    _login_admin(client, entorno_marca, "admin1")
+    contenido = _png_bytes()
+    r = client.post(
+        "/api/admin/marca",
+        files={"archivo": ("logo.png", contenido, "image/png")},
+    )
+    assert r.status_code == 200, r.text
+    sha = r.json()["logo_sha256"]
+    with SessionLocal() as db:
+        db.query(MarcaLogo).filter(MarcaLogo.conjunto_id == entorno_marca["c1_id"]).delete(
+            synchronize_session=False
+        )
+        db.commit()
+    r = client.post(
+        "/api/admin/marca",
+        files={"archivo": ("logo.png", contenido, "image/png")},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["logo_sha256"] == sha
+    with SessionLocal() as db:
+        assert (
+            db.query(MarcaLogo)
+            .filter(MarcaLogo.conjunto_id == entorno_marca["c1_id"], MarcaLogo.sha256 == sha)
+            .count()
+            == 1
+        )
+
+
 def test_retencion_pagada_conserva_logo_y_desvincula_creador(client, entorno_marca):
     _login_admin(client, entorno_marca, "admin1")
     r = client.post(

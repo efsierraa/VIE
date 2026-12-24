@@ -2506,7 +2506,7 @@ def actualizar_marca_conjunto(
             logo=datos_logo,
             quitar_logo=bool(quitar_logo),
         )
-    except ValueError as exc:
+    except marca.MarcaInvalida as exc:
         db.rollback()
         raise HTTPException(400, str(exc))
     if cambios:
@@ -4983,7 +4983,7 @@ def actualizar_marca_organizacion(
             logo=datos_logo,
             quitar_logo=bool(quitar_logo),
         )
-    except ValueError as exc:
+    except marca.MarcaInvalida as exc:
         db.rollback()
         raise HTTPException(400, str(exc))
     if cambios:

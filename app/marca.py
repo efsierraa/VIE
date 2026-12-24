@@ -54,13 +54,17 @@ MAX_LOGO_SALIDA_BYTES = 256 * 1024
 SIN_CAMBIO = object()
 
 
+class MarcaInvalida(ValueError):
+    """Error de validación de marca con mensaje traducido."""
+
+
 def validar_conflicto_logo(tiene_logo: bool, quitar_logo: bool) -> None:
     """Rechaza reemplazar y quitar el logo en la misma petición."""
     if tiene_logo and quitar_logo:
-        raise ValueError(i18n.t("error.marca.ambos_logo"))
+        raise MarcaInvalida(i18n.t("error.marca.ambos_logo"))
 
 
-class LogoInvalido(ValueError):
+class LogoInvalido(MarcaInvalida):
     """Error de validación de logo con mensaje ya traducido."""
 
 
@@ -93,9 +97,9 @@ def normalizar_tema(valor: str | None, *, permitir_vacio: bool = True) -> str | 
     if slug in ("", TEMA_HEREDAR):
         if permitir_vacio:
             return None
-        raise ValueError(i18n.t("error.marca.tema_invalido"))
+        raise MarcaInvalida(i18n.t("error.marca.tema_invalido"))
     if slug not in TEMAS:
-        raise ValueError(i18n.t("error.marca.tema_invalido"))
+        raise MarcaInvalida(i18n.t("error.marca.tema_invalido"))
     return slug
 
 
@@ -353,6 +357,21 @@ def _guardar_logo(
         raise ValueError("Ámbito de logo no definido")
 
 
+def _existe_logo(
+    db: Session,
+    *,
+    organization_id: int | None = None,
+    conjunto_id: int | None = None,
+    sha256: str,
+) -> bool:
+    consulta = db.query(MarcaLogo.id)
+    if organization_id is not None:
+        consulta = consulta.filter(MarcaLogo.organization_id == organization_id)
+    else:
+        consulta = consulta.filter(MarcaLogo.conjunto_id == conjunto_id)
+    return consulta.filter(MarcaLogo.sha256 == sha256).first() is not None
+
+
 def obtener_logo_bytes(
     db: Session,
     *,
@@ -392,7 +411,7 @@ def actualizar_marca_conjunto(
     cambios: list[str] = []
     if tema is not SIN_CAMBIO:
         if tema is not None and not isinstance(tema, str):
-            raise ValueError(i18n.t("error.marca.tema_invalido"))
+            raise MarcaInvalida(i18n.t("error.marca.tema_invalido"))
         nuevo_tema = normalizar_tema(tema, permitir_vacio=True)
         if conjunto.tema != nuevo_tema:
             conjunto.tema = nuevo_tema
@@ -403,7 +422,9 @@ def actualizar_marca_conjunto(
             )
     if logo is not None:
         sha_anterior = conjunto.logo_sha256
-        if sha_anterior != logo["sha256"]:
+        if sha_anterior != logo["sha256"] or not _existe_logo(
+            db, conjunto_id=conjunto.id, sha256=logo["sha256"]
+        ):
             _guardar_logo(db, conjunto=conjunto, datos=logo, actor=actor)
             despues = _efectivo(conjunto)
             cambios.append(
@@ -437,7 +458,7 @@ def actualizar_marca_organizacion(
     cambios: list[str] = []
     if tema is not SIN_CAMBIO:
         if tema is not None and not isinstance(tema, str):
-            raise ValueError(i18n.t("error.marca.tema_invalido"))
+            raise MarcaInvalida(i18n.t("error.marca.tema_invalido"))
         nuevo_tema = normalizar_tema(tema, permitir_vacio=True)
         if org.tema != nuevo_tema:
             org.tema = nuevo_tema
@@ -445,7 +466,9 @@ def actualizar_marca_organizacion(
                 f"tema: '{tema_anterior or TEMA_DEFECTO}' → '{org.tema or TEMA_DEFECTO}'"
             )
     if logo is not None:
-        if org.logo_sha256 != logo["sha256"]:
+        if org.logo_sha256 != logo["sha256"] or not _existe_logo(
+            db, organization_id=org.id, sha256=logo["sha256"]
+        ):
             _guardar_logo(db, organization=org, datos=logo, actor=actor)
             cambios.append(
                 f"logo: '{_texto_hash(logo_anterior)}' → '{_texto_hash(org.logo_sha256)}'"
