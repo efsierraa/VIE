@@ -17,8 +17,8 @@ No uso diário você digita o código atual (ou um backup). São 5 tentativas a 
 
 `/admin` mostra as métricas do dia, os avisos de **encomendas sem morador** e **entregues sem confirmar**, e os interruptores de canais do condomínio:
 
-- **Avisos e convites por e-mail**: ligado por padrão quando o mestre e o SMTP estão configurados.
-- **Lembretes por WhatsApp (Twilio)**: desligado por padrão.
+- **Avisos e convites por e-mail**: ligado por padrão quando o mestre e o SMTP estão configurados. Também habilita o envio automático do passe de visita por e-mail e os reenvios manuais de passes de visita e de encomenda ao contato guardado.
+- **Lembretes por WhatsApp (Twilio)**: desligado por padrão. O passe de visita não usa modelo Twilio: **Compartilhar por WhatsApp** abre o menu do sistema e não depende deste interruptor.
 - **Configuração do condomínio:** define se o condomínio usa torre e como se chamam os campos de torre e apartamento, e o fuso horário do condomínio; ver as seções seguintes.
 
 Os interruptores ficam desabilitados se faltar a configuração ou o mestre global da plataforma estiver desligado. Cada mudança fica no controle de edições.
@@ -66,10 +66,12 @@ Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo
 - Em `/admin/historial` você pode filtrar **Entradas**, **Encomendas** e **Piscina** por tipo, data, estado, texto ou torre (quando o condomínio usa torre), e exportar as linhas filtradas para Excel com **Exportar para Excel**. A exportação conserva a torre histórica de cada registro quando existe.
 - **Foto de suporte do documento:** em `/admin/historial`, o campo de identificação usa a mesma captura de câmera da portaria (diálogo com pré-visualização no desktop, câmera nativa no celular e escolha de arquivo). No desktop o diálogo pede a câmera escolhida em **Configuração de câmera** (o diálogo só existe em `/guarda` e `/guarda/paquetes`; a preferência é compartilhada neste navegador) e, se não estiver disponível, usa a automática com aviso e conserva a preferência; no celular o seletor nativo não aceita `deviceId`.
 
-- **Reemitir passes:** para visitas em estado `pendiente` ou `dentro` e encomendas em `en_porteria`, o cartão permite reemitir o código (QR ou código de barras conforme o formato do condomínio), enviá-lo por WhatsApp e baixá-lo.
+- **Reemitir passes:** para visitas em estado `pendiente` ou `dentro` e encomendas em `en_porteria`, o cartão permite reemitir ou mostrar o código (QR ou código de barras conforme o formato do condomínio), compartilhá-lo por WhatsApp, baixá-lo e reenviá-lo por e-mail ao contato guardado. O reenvio por e-mail não aceita um endereço diferente do guardado e mostra o estado do aviso (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, ao criar uma visita, `limitado`); **programado** é enfileirado em segundo plano, não entrega confirmada.
+- **E-mail do visitante:** a administração o vê em tabelas e fichas e pode reenviar o passe ao e-mail guardado, mas não altera o e-mail de uma visita criada por morador: só o dono o faz. Em entradas manuais valem as regras de edição da administração. O controle de edições registra «e-mail atualizado» ou «e-mail excluído» sem guardar o endereço. O vigilante não vê o endereço de visitas criadas por moradores.
 - **Atribuir encomendas:** você pode atribuir uma encomenda a um morador mesmo depois de entregue. As encomendas de não cadastrados aparecem como alerta até serem atribuídas.
 - **Controle de edições:** mostra o que mudou, quem e quando, incluindo as edições da portaria, as mudanças de formato de código, os reinícios de 2FA e as resoluções de disputa.
-- **Editar entrada manual e encomenda de não cadastrado:** do histórico você pode corrigir dados com as mesmas conferências de identidade; uma visita que já saiu ou foi cancelada não é editada.
+- **Editar entrada manual e encomenda de não cadastrado:** do histórico você pode corrigir dados com as mesmas conferências de identidade, incluindo o celular e o e-mail do visitante da entrada manual; uma visita que já saiu ou foi cancelada não é editada.
+- **Reenvio de passes e limites:** os reenvios de visita e encomenda compartilham limites em memória da instância (10 envios a cada 10 minutos por rota e IP, 20 a cada 10 minutos por conta, 120 a cada 10 minutos por condomínio, 3 envios por hora por visita contando o automático e 3 reenvios por hora por encomenda, com espera de 60 segundos). Ao superar o limite de um reenvio responde `429` com `Retry-After`; os cupos não são compartilhados entre instâncias e reiniciam ao reiniciar o processo.
 - **Conferência de documentos em disputas:** administração e portaria podem analisar de novo o documento com a evidência guardada; cada tentativa fica no histórico append-only.
 - **Piscina:** a administração vê as linhas da piscina com pessoa, tipo, vínculo, destino, entrada, saída e duração, e as exporta para Excel.
 

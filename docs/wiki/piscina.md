@@ -4,6 +4,8 @@
 
 La cuenta con rol `piscina` (o la administración) registra quién está dentro del área de piscina. La regla central: **un adulto residente entra solo; los niños nunca entran ni salen solos**, siempre ligados a su acompañante.
 
+**Piscina no aplica al pase de visita ni a los avisos por canal:** no genera pases, no pide correo o celular al visitante y no envía notificaciones por correo ni por WhatsApp. El registro se consulta en la pantalla y en el historial de administración, sin tarjeta de pase ni estado de aviso.
+
 ## Flujo
 
 ```mermaid

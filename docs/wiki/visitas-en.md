@@ -13,7 +13,7 @@ sequenceDiagram
   participant G as Guard
   participant A as Administration
   R->>R: Creates the visit and chooses validity
-  R-->>V: Shares pass by WhatsApp (QR or barcode and short code)
+  R-->>V: Shares pass by WhatsApp (browser) or receives it by SMTP email
   V->>G: Arrives at the gate
   G->>G: Scans with USB reader or camera, or types the short code (Entry)
   G->>G: Second scan in Exit mode (optional)
@@ -35,12 +35,35 @@ A visit that is `dentro` when its pass expires becomes `finalizada` automaticall
 
 The resident creates the visit in `/residente` with these requirements:
 
-- Visitor first and last names separately, subject, and **required visitor mobile phone**: it must be a WhatsApp-enabled mobile phone because it is the pass channel.
+- Visitor first and last names separately, subject, and **at least one valid contact**: a WhatsApp-enabled mobile phone or a **valid email address**. Active visits require one of the two; the phone is optional when there is an email and the email is optional when there is a WhatsApp-enabled mobile phone.
 - Visitor role: Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other**. With "Other", the **Specify the role** field is required, accepts up to 60 characters, and is stored as a detail.
 - Optional identification: document type and number. In a resident's new visit, the number may remain as a manual reference (`manual`) without asking for a code or photo. See [Identity documents](documentos-de-identidad-en).
 - Validity: 1, 2, 4, 8, 12, or 24 hours; extended visits of 2, 7, 15, or 30 days for visiting family or renovations.
+- Visitor email: optional, stored **encrypted as PII** with its hash. The owning resident sees and corrects it on their active visits; the guard or administration does so under the manual-entry editing rules.
 
-The pass is shared by WhatsApp with an image and text, and includes a **6-character short code** and a QR code or barcode according to the building format. The pass can be shown again while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit responds "Pass expired".
+The pass includes a **6-character short code**, the visitor role, its validity, and a QR code or barcode according to the building format. It can be shown again while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit responds "Pass expired".
+
+**WhatsApp and email are separate channels.** The **Share by WhatsApp** button opens the browser share sheet (image and text); the server does not send WhatsApp for visits and there is no Twilio visit-pass template. Email is sent by the server through SMTP: when creating the visit or the manual entry, if a saved email exists and the email channel is active, the pass is queued in the background after saving the visit; an SMTP failure neither blocks nor reverts the record. **Resend by email** on the card repeats the send only to the saved email.
+
+The pass email carries plain text and HTML with the inline PNG image of the QR code or barcode, the visitor name, building, destination, role, short code, validity in the building's effective time zone, and instructions according to whether the visit is pending or already entered. It does not include the document or the photo.
+
+### Email status
+
+| Status | Meaning |
+|---|---|
+| `programado` | Queued to send in the background; it does not confirm delivery. |
+| `desactivado` | The building email switch or the platform master switch is off. |
+| `sin_configurar` | The channel is on but SMTP credentials are missing. |
+| `sin_contacto` | The visit has no saved email. |
+| `limitado` | The send limit was reached when creating the visit; the email was not queued. |
+
+### Resend by email and limits
+
+- The owning resident, the guard, and building administration can resend the pass for a `pendiente` (valid) or `dentro` visit from the pass card. The server sends **only to the saved email**; it does not accept another address in the request.
+- The guard does not see the address of a visit created by a resident: they see whether it has email and the notice status, and can resend to the saved value. They see it in their own editable manual entry during the one-hour grace period. Administration sees and resends to the saved email, but does not change the email of a visit created by a resident: only its owner does so with **Correct contact**. Manual entries follow guard and administration editing rules.
+- A cancelled, expired, or already finished visit is not resent. If the channel is disabled or not configured, resending returns a clear error.
+- Limits live in process memory: 10 sends every 10 minutes per route and IP, 20 every 10 minutes per account, 120 every 10 minutes per building, at most 3 sends per hour per visit counting the automatic one, and a 60-second wait between sends for the same visit. If the quota is full on creation, the visit is saved and the notice becomes `limitado`; an explicit resend returns `429` with `Retry-After`.
+- There is no automatic retry if the process restarts, and quotas reset with it; manual resend remains available. Quotas are not shared across instances: scaling to multiple instances requires a shared store.
 
 ### Code format
 
@@ -64,19 +87,21 @@ Active visits (`pendiente` and `dentro`) are listed in `/guarda` with search and
 
 The guard records manual entries from `/guarda`:
 
-- First and last names, subject, required visitor mobile phone (WhatsApp-enabled), visitor role, and destination tower and apartment.
-- Identification with document type. Without a readable document code, the supporting photo is required; the typed number alone is not enough. Signature matching applies to evidence captured at the gate or by administration.
-- The guard can edit their own manual entries while they are `pendiente` or `dentro` and within the first hour. A manual visit with an exit recorded or cancelled is frozen and cannot be edited.
-- In historical visits without a mobile phone, the number can still be looked up and completed when editing an active visit.
+- First and last names, subject, **at least one valid contact** (WhatsApp-enabled mobile phone or email address), visitor role, and destination tower and apartment. Email is optional if there is a WhatsApp-enabled mobile phone; the phone is optional if there is an email.
+- Identification with document type. Without a readable document code, the supporting photo is required; the typed number alone is not enough. Signature matching applies to evidence captured at the gate or by administration. The mandatory documentary evidence for manual entry is unchanged.
+- If there is an email and the channel is active, registering the entry queues the pass email in the background; the guard sees the notice status.
+- The guard can edit their own manual entries while they are `pendiente` or `dentro` and within the first hour, including the visitor email; they see the address on that editable card. A manual visit with an exit recorded or cancelled is frozen and cannot be edited.
+- In historical visits without a mobile phone, the number can still be looked up and the previous contact is preserved; when editing an active visit, a legacy phone that does not change is kept and the contact can be completed.
 
 ## Administration and history
 
 In `/admin/historial` → **Entries**, administration filters by date, status, text, or tower and exports to Excel. It can:
 
-- Reissue the pass for `pendiente` or `dentro` visits with WhatsApp delivery and download from a single card.
-- Edit manual entries with the same identity rules; edit control records what changed, who changed it, and when.
+- Reissue or show the pass for `pendiente` or `dentro` visits and share it by WhatsApp, download it, or resend it by email to the saved contact from a single card.
+- Edit manual entries with the same identity rules; edit control records what changed, who changed it, and when, with "email updated" or "email removed" without storing the address.
+- View and resend the email for active visits; administration does not change the email of a visit created by a resident, which only its owner corrects.
 - View the readable visitor role in tables and Excel.
 
 Visit forms, passes, filters, and exports use the configured tower and apartment labels. If the building does not use towers, forms hide the tower field and new visits are recorded with apartment only; historical visits keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
-Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-en.md), and [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).
+Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-en.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md), and [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

@@ -17,8 +17,8 @@ For daily use, enter the current code (or a backup code). There are 5 attempts e
 
 `/admin` shows the day's metrics, alerts for **packages without a resident** and **delivered without confirmation**, and the community's channel switches:
 
-- **Email notices and invitations**: on by default when the platform master switch and SMTP are configured.
-- **WhatsApp reminders (Twilio)**: off by default.
+- **Email notices and invitations**: on by default when the platform master switch and SMTP are configured. It also enables the automatic visit pass email and manual resends of visit and package passes to the saved contact.
+- **WhatsApp reminders (Twilio)**: off by default. Visit passes do not use a Twilio template: **Share by WhatsApp** opens the system share sheet and does not depend on this switch.
 - **Building configuration:** defines whether the building uses towers, what the tower and apartment fields are called, and the building's time zone; see the following sections.
 
 The switches are disabled if configuration is missing or the platform global master switch is off. Every change is recorded in the edit log.
@@ -66,10 +66,12 @@ Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again do
 - In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower (when the building uses towers), and export filtered rows to Excel with **Export to Excel**. Exports keep each record's historical tower when present.
 - **Document supporting photo:** in `/admin/historial`, the identification field uses the same camera capture as the gate (preview dialog on desktop, native camera on mobile, and file choice). On desktop the dialog requests the camera chosen in **Camera settings** (the dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser) and, if it is not available, uses the automatic camera with a warning and keeps the preference; on mobile the native picker does not accept `deviceId`.
 
-- **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue the code (QR or barcode according to the building format), send it by WhatsApp, and download it.
+- **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue or show the code (QR or barcode according to the building format), share it by WhatsApp, download it, and resend it by email to the saved contact. Email resending does not accept an address other than the saved one and shows the notice status (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` or, when creating a visit, `limitado`); **programado** is queued in the background, not confirmed delivery.
+- **Visitor email:** administration sees it in tables and cards and can resend the pass to the saved email, but does not change the email of a visit created by a resident: only its owner does so. For manual entries, administration editing rules apply. Edit control records "email updated" or "email removed" without storing the address. The guard does not see the address of visits created by residents.
 - **Assign packages:** you can assign a package to a resident even after delivery. Packages from unregistered recipients appear as alerts until assigned.
 - **Edit control:** shows what changed, who changed it, and when, including gate edits, code format changes, 2FA resets, and dispute resolutions.
-- **Edit manual entry and unregistered package:** from history you can correct data with the same identity checks; a visit already exited or cancelled cannot be edited.
+- **Edit manual entry and unregistered package:** from history you can correct data with the same identity checks, including the visitor phone and email on manual entries; a visit already exited or cancelled cannot be edited.
+- **Pass resending and limits:** visit and package resends share in-memory limits of the instance (10 sends every 10 minutes per route and IP, 20 every 10 minutes per account, 120 every 10 minutes per community, 3 sends per hour per visit counting the automatic one, and 3 resends per hour per package, with a 60-second wait). When a resend exceeds the limit it returns `429` with `Retry-After`; quotas are not shared across instances and reset when the process restarts.
 - **Document checks in disputes:** administration and gate staff can re-analyze the document against the saved evidence; every attempt is recorded in the append-only history.
 - **Pool:** administration sees pool rows with person, type, relationship, destination, entry, exit, and duration, and exports them to Excel.
 

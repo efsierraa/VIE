@@ -112,7 +112,9 @@ stateDiagram-v2
   importado una vez desde `VIE_SMTP_*`. Si SMTP no está configurado o falla el
   envío, el alta responde con un error visible y no deja solicitud, cuenta ni
   Organización. El alta pagada no cambia: sigue creando la cuenta pendiente de
-  pago sin verificación previa.
+  pago sin verificación previa. La verificación de la prueba gratuita sigue siendo
+  solo SMTP y queda fuera del pase de visita por correo de #334; no se le agrega
+  WhatsApp ni estado de reenvío en este cambio.
 - El enlace de confirmación es de un solo uso, vence a las
   `VIE_PRUEBA_VERIFICACION_HORAS` (24 por defecto) y apunta a la URL pública
   HTTPS configurada. Si el enlace vence, la solicitud se borra, no se crea la

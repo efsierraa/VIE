@@ -6,13 +6,16 @@ The resident account signs in through `/login` with the community code and its u
 
 ## Visits
 
-1. In **New visit**, enter the visitor's first and last names separately, the subject, the visitor's mobile phone (required, WhatsApp-enabled), the visitor role, and identification if you have it.
+1. In **New visit**, enter the visitor's first and last names separately, the subject, **at least one valid contact**: the visitor's mobile phone (WhatsApp-enabled) or an **email address**; the visitor role, and identification if you have it. The phone is optional if you enter an email and the email is optional if you enter a WhatsApp-enabled mobile phone.
 2. Choose the validity period: from 1 to 24 hours, or an extended visit of 2 to 30 days for visiting family or renovations.
-3. On save, you receive the pass to share by WhatsApp (image and text) with a QR code or barcode and a 6-character short code.
-4. While the visit is `pendiente`, you can cancel it. If the visitor loses the pass, you can show it again in **My visits** while it is still `pendiente` or `dentro`.
-5. The pass is single-use for entry. A second scan marks the exit; if no one marks it, the app closes the visit automatically when the validity period ends.
+3. On save, you receive the pass with a QR code or barcode, a 6-character short code, the role, and the validity. If you entered an email and the building's email channel is active, the app queues the SMTP email in the background; you will see the status (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` or, if the quota was reached on creation, `limitado`). **Programado** means queued, not confirmed delivery.
+4. You can **Share by WhatsApp** (opens the system share sheet with image and text; the browser does it, not the server), download the pass, or **Resend by email** to the saved email while it is `programado`. Email is sent by the server and does not accept another address than the saved one.
+5. While the visit is `pendiente`, you can cancel it. If the visitor loses the pass, you can show it again in **My visits** while it is still `pendiente` or `dentro`. With **Correct contact** on the pass card you change the email or phone of an active visit without cancelling it; the correction does not send the pass automatically, and you must use **Resend by email** afterwards.
+6. The pass is single-use for entry. A second scan marks the exit; if no one marks it, the app closes the visit automatically when the validity period ends.
 
 The visitor role is chosen from Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, and **Other** (with a detail of up to 60 characters). The role only classifies the visit; it does not change permissions or the pass flow. Details in [Visits](visitas-en).
+
+The visitor email is stored encrypted as PII with its hash. Only you see and correct it on your active visits; the guard does not see the address of visits you create as a resident (they see whether there is email and the status), and the guard or administration can edit the email on manual entries under their rules. Automatic sending and email resending share an in-memory quota of the instance: if the process restarts, there is no automatic retry and quotas reset; you can resend manually while the visit remains active.
 
 In a new visit, the document number is optional and, if typed, is stored as a manual reference: residents usually do not have the visitor's physical document. If you have a camera, you can also scan the document code. See [Identity documents](documentos-de-identidad-en).
 
@@ -27,11 +30,11 @@ In a new visit, the document number is optional and, if typed, is stored as a ma
 - If you do not confirm or dispute within 30 days, the package auto-confirms. While packages are pending confirmation, the app shows a reminder with the remaining days; you can close it with ✕, but it appears again on the next load while packages remain pending.
 - In a dispute you see the outcome, but not the document number or signature of the person who claimed the package.
 
-The full process is in [Packages](paquetes-en).
+In **My packages** you see package statuses and confirm or dispute delivery. Package registration and notices still use your account's active channels; manual resending of a package pass by email goes to the saved contact, never to a free address. The full process is in [Packages](paquetes-en).
 
 ## Profile and codes
 
-In **My profile** (`/cuenta`) you update your details, mobile phone, and email, change your password, and enable two-step verification (optional for residents). The mobile phone (WhatsApp-enabled) and email are optional; if you register them, you receive package notices on your account's active channels.
+In **My profile** (`/cuenta`) you update your details, mobile phone, and email, change your password, and enable two-step verification (optional for residents). The mobile phone (WhatsApp-enabled) and email are optional; if you register them, you receive package notices on your account's active channels. Your account email is not used as the visitor email: the visitor email is entered on each visit and lives on the visit.
 
 Administration decides the format of codes in the building: it applies to every visit pass and package claim in the building, including those you create, share, or download, and is the same for residents, guards, and administration. In `/cuenta` you see the current format without a control to change it. Gate scanners accept both barcode and QR.
 

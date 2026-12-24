@@ -99,6 +99,7 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `invitations` | `token_hash` | C | `hmac:v1:` + HMAC ou SHA-256 hérité | HMAC nouveau / hérité vérifié | Recherche par candidats ; unique |
 | `visits` | `visitor_name`, `visitor_nombres`, `visitor_apellidos` | P | Texte chiffré | Chiffré + HMAC (`visitor_name`) | Recherche partielle en mémoire |
 | `visits` | `visitor_celular` | P | Texte chiffré | Chiffré + HMAC | Égalité par hash ; recherche partielle en mémoire |
+| `visits` | `visitor_email` | P | Texte chiffré | Chiffré + HMAC (`visitor_email_hash`) | Égalité par hash ; seulement le résident propriétaire, le garde sur son entrée manuelle modifiable et l’administration ; jamais dans les journaux ni le contrôle des modifications |
 | `visits` | `id_number` | S | Texte chiffré | Chiffré + HMAC | Égalité par hash ; visible seulement aux rôles autorisés |
 | `visits` | `subject`, `visitor_role_otro` | P | Texte chiffré | Chiffré | Recherche partielle en mémoire (`subject`) |
 | `visits` | `tower`, `apartment` | P | Texte chiffré | Chiffré | Filtre/tri en mémoire |
@@ -141,7 +142,12 @@ existant non réversible, **Exception** documentée ci-dessous.
 - **Notifications.** Le destinataire et le détail d’erreur sont stockés chiffrés dans
   `notification_logs`. Le texte de l’avis est construit en mémoire avec les données du
   résident ou visiteur autorisé et n’est pas écrit dans les journaux. `detalle_error()`
-  retire le destinataire avant de persister une erreur.
+  retire le destinataire avant de persister une erreur. Dans le courriel du laissez-passer
+  de visite, l’adresse du visiteur (`visits.visitor_email`, chiffrée avec
+  `PiiVisitanteEmail` et son `visitor_email_hash`) ne sert qu’à l’envoi ; elle n’entre ni
+  dans l’objet, ni dans le corps, ni dans le HTML, ni dans les journaux, ni dans les
+  erreurs SMTP, ni dans `edit_logs` (qui consigne seulement « courriel mis à jour » ou
+  « courriel supprimé »).
 - **Journaux.** Le logger `vie` applique `redactar_pii()` avant tout handler : il masque
   les courriels, téléphones/documents et valeurs étiquetées (`usuario=`, `residente=`,
   `invitado=`, `nombre=`, `cambios=`, etc.), remplacés par un pseudonyme HMAC court pour
@@ -204,6 +210,9 @@ expiré ou annulé, les données opérationnelles et les PII (y compris les `edi
 sont purgées automatiquement 6 mois calendaires après la fin effective de l’accès ; les
 comptages et l’usage/audit de l’assistant sont conservés. Le courriel facultatif d’un
 non-enregistré (`packages.tercero_email`) est supprimé avec le colis après 12 mois. Le
+courriel du visiteur (`visits.visitor_email`) est supprimé avec la visite lorsque la purge
+des terminaux à 12 mois supprime la ligne ; les visites actives et les données de la visite
+conservent la rétention existante. Le
 chiffrement ne modifie ni les délais ni la suppression ; supprimer une ligne supprime ses
 jetons et ses hash.
 

@@ -17,8 +17,8 @@ En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 
 
 `/admin` muestra las métricas del día, los avisos de **paquetes sin residente** y **entregados sin confirmar**, y los interruptores de canales del conjunto:
 
-- **Avisos e invitaciones por correo**: encendido por defecto cuando el maestro y SMTP están configurados.
-- **Recordatorios por WhatsApp (Twilio)**: apagado por defecto.
+- **Avisos e invitaciones por correo**: encendido por defecto cuando el maestro y SMTP están configurados. También habilita el envío automático del pase de visita por correo y los reenvíos manuales de pases de visita y de paquete al contacto guardado.
+- **Recordatorios por WhatsApp (Twilio)**: apagado por defecto. El pase de visita no usa plantilla Twilio: **Compartir por WhatsApp** abre la hoja del sistema y no depende de este interruptor.
 - **Configuración del conjunto:** define si el conjunto usa torre y cómo se llaman los campos de torre y apartamento, y la zona horaria del conjunto; ver las secciones siguientes.
 
 Los interruptores se deshabilitan si falta la configuración o el maestro global de la plataforma está apagado. Cada cambio queda en el control de ediciones.
@@ -66,10 +66,12 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 - En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. La exportación conserva la torre histórica de cada registro cuando existe.
 - **Foto de soporte del documento:** en `/admin/historial`, el campo de identificación usa la misma captura de cámara que portería (diálogo con vista previa en escritorio, cámara nativa en móvil y elección de archivo). En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo solo está en `/guarda` y `/guarda/paquetes`; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`.
 
-- **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el código (QR o código de barras según el formato del conjunto), enviarlo por WhatsApp y descargarlo.
+- **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir o mostrar el código (QR o código de barras según el formato del conjunto), compartirlo por WhatsApp, descargarlo y reenviarlo por correo al contacto guardado. El reenvío por correo no acepta una dirección distinta de la guardada y muestra el estado del aviso (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` o, al crear una visita, `limitado`); **programado** es encolado en segundo plano, no entrega confirmada.
+- **Correo del visitante:** administración lo ve en tablas y tarjetas y puede reenviar el pase al correo guardado, pero no cambiar el correo de una visita creada por un residente: eso solo lo hace su dueño. En ingresos manuales rige la edición de administración. El control de ediciones registra «correo actualizado» o «correo eliminado» sin guardar la dirección. El guarda no ve la dirección de visitas creadas por residentes.
 - **Asignar paquetes:** puedes asignar un paquete a un residente incluso después de entregado. Los paquetes de no registrados aparecen como alerta hasta que se asignan.
 - **Control de ediciones:** muestra qué cambió, quién y cuándo, incluidas las ediciones de portería, los cambios de formato de código, los reinicios de 2FA y las resoluciones de disputa.
-- **Editar ingreso manual y paquete de no registrado:** desde el historial puedes corregir datos con los mismos cotejos de identidad; una visita ya salida o cancelada no se edita.
+- **Editar ingreso manual y paquete de no registrado:** desde el historial puedes corregir datos con los mismos cotejos de identidad, incluidos el celular y el correo del visitante del ingreso manual; una visita ya salida o cancelada no se edita.
+- **Reenvío de pases y límites:** los reenvíos de visita y paquete comparten límites en memoria de la instancia (10 envíos cada 10 minutos por ruta e IP, 20 cada 10 minutos por cuenta, 120 cada 10 minutos por conjunto, 3 envíos por hora por visita contando el automático y 3 reenvíos por hora por paquete, con 60 segundos de espera). Al superar el límite de un reenvío responde `429` con `Retry-After`; los cupos no se comparten entre instancias y se reinician al reiniciar el proceso.
 - **Cotejo de documentos en disputas:** administración y portería pueden volver a analizar el documento con la evidencia guardada; cada intento queda en el historial append-only.
 - **Piscina:** administración ve las filas de piscina con persona, tipo, vínculo, destino, entrada, salida y duración, y las exporta a Excel.
 

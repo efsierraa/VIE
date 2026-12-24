@@ -113,6 +113,11 @@ residente registrado.
   WhatsApp activo y celular guardado, también por WhatsApp. El aviso incluye siempre el
   QR firmado y, si el conjunto usa `barras`, además el Code128 del código corto; al
   reclamar se exige documento de identidad: ese QR es una alternativa y no exonera.
+- **Reenvío manual.** La tarjeta del pase del paquete permite reenviar por correo solo al
+  contacto guardado (el correo del no registrado o el de la cuenta del residente); no
+  acepta una dirección libre en la solicitud. El reenvío no cambia la evidencia: la
+  entrega sigue registrándose solo al escanear en portería y no convierte una entrega
+  alternativa en `qr`.
 
 ## Dónde se ve el método
 

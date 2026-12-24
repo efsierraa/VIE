@@ -4,6 +4,8 @@
 
 The account with the `piscina` role (or administration) records who is inside the pool area. The central rule: **an adult resident enters alone; children never enter or leave alone**, always linked to their companion.
 
+**Pool does not use visit passes or channel notices:** it generates no passes, asks the visitor for no email or phone, and sends no email or WhatsApp notifications. Records are viewed on the screen and in administration history, with no pass card or notice status.
+
 ## Flow
 
 ```mermaid

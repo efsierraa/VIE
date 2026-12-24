@@ -6,13 +6,16 @@ Le compte résident se connecte par `/login` avec le code de l’immeuble et son
 
 ## Visites
 
-1. Dans **Nouvelle visite**, saisissez les prénoms et le nom de famille du visiteur séparément, l’objet, le cellulaire du visiteur (obligatoire, compatible WhatsApp), le rôle du visiteur et la pièce d’identité si vous l’avez.
+1. Dans **Nouvelle visite**, saisissez les prénoms et le nom de famille du visiteur séparément, l’objet, **au moins un contact valide** : le cellulaire du visiteur (compatible WhatsApp) ou un **courriel** ; le rôle du visiteur et la pièce d’identité si vous l’avez. Le cellulaire est facultatif si vous saisissez un courriel et le courriel est facultatif si vous saisissez un cellulaire compatible WhatsApp.
 2. Choisissez la période de validité : de 1 à 24 heures, ou une visite prolongée de 2 à 30 jours pour de la famille en visite ou des rénovations.
-3. À l’enregistrement, vous recevez le laissez-passer à partager par WhatsApp (image et texte) avec un code QR ou un code à barres et un code court de 6 caractères.
-4. Tant que la visite est `pendiente`, vous pouvez l’annuler. Si le visiteur perd le laissez-passer, vous pouvez le montrer de nouveau dans **Mes visites** tant qu’elle est encore `pendiente` ou `dentro`.
-5. Le laissez-passer est à usage unique pour l’entrée. Un deuxième scan marque la sortie; si personne ne la marque, l’application ferme la visite automatiquement à la fin de la période de validité.
+3. À l’enregistrement, vous recevez le laissez-passer avec un code QR ou un code à barres, un code court de 6 caractères, le rôle et la validité. Si vous avez saisi un courriel et que le canal courriel de l’immeuble est actif, l’application met l’envoi SMTP en file en arrière-plan ; vous verrez l’état (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, si le quota est atteint à la création, `limitado`). **Programado** signifie mis en file, pas livré.
+4. Vous pouvez **Partager par WhatsApp** (ouvre la feuille du système avec image et texte ; c’est le navigateur, pas le serveur), télécharger le laissez-passer ou **Renvoyer par courriel** au courriel enregistré tant qu’il est `programado`. L’envoi par courriel est fait par le serveur et n’accepte pas d’autre adresse que l’enregistrée.
+5. Tant que la visite est `pendiente`, vous pouvez l’annuler. Si le visiteur perd le laissez-passer, vous pouvez le montrer de nouveau dans **Mes visites** tant qu’elle est encore `pendiente` ou `dentro`. Avec **Corriger le contact** sur la carte du laissez-passer, vous modifiez le courriel ou le cellulaire d’une visite active sans l’annuler ; la correction n’envoie pas le laissez-passer automatiquement, et vous devez utiliser **Renvoyer par courriel** ensuite.
+6. Le laissez-passer est à usage unique pour l’entrée. Un deuxième scan marque la sortie; si personne ne la marque, l’application ferme la visite automatiquement à la fin de la période de validité.
 
 Le rôle du visiteur se choisit parmi Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux et **Autre** (avec un détail jusqu’à 60 caractères). Le rôle ne fait que classer la visite; il ne change pas les permissions ni le flux du laissez-passer. Détails dans [Visites](visitas-fr).
+
+Le courriel du visiteur est enregistré chiffré comme PII avec son hachage. Vous seul le voyez et le corrigez sur vos visites actives ; le garde ne voit pas l’adresse des visites que vous créez comme résident (il voit s’il y a un courriel et l’état), et le garde ou l’administration peut modifier le courriel des entrées manuelles selon ses règles. L’envoi automatique et le renvoi par courriel partagent un quota en mémoire de l’instance : si le processus redémarre, il n’y a pas de nouvelle tentative automatique et les quotas se réinitialisent ; vous pouvez renvoyer manuellement tant que la visite reste active.
 
 Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, s’il est saisi, est enregistré comme référence manuelle : les résidents n’ont normalement pas la pièce physique du visiteur. Si vous avez une caméra, vous pouvez aussi scanner le code de la pièce. Voir [Pièces d’identité](documentos-de-identidad-fr).
 
@@ -27,11 +30,11 @@ Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, 
 - Si vous ne confirmez ni ne contestez pendant 30 jours, le colis se confirme automatiquement. Tant que des colis attendent confirmation, l’application montre un rappel avec les jours restants; vous pouvez le fermer avec ✕, mais il réapparaît au chargement suivant tant que des colis restent en attente.
 - Dans un litige vous voyez le résultat, mais pas le numéro de pièce ni la signature de la personne qui a réclamé le colis.
 
-Le processus complet est dans [Colis](paquetes-fr).
+Dans **Mes colis** vous voyez les états du colis et confirmez ou contestez la livraison. L’enregistrement et les avis de colis continuent d’utiliser les canaux actifs de votre compte ; le renvoi manuel du laissez-passer d’un colis par courriel va au contact enregistré, jamais à une adresse libre. Le processus complet est dans [Colis](paquetes-fr).
 
 ## Profil et codes
 
-Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents). Le cellulaire (mobile compatible WhatsApp) et le courriel sont facultatifs ; si vous les enregistrez, vous recevez les avis de colis sur les canaux actifs de votre compte.
+Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents). Le cellulaire (mobile compatible WhatsApp) et le courriel sont facultatifs ; si vous les enregistrez, vous recevez les avis de colis sur les canaux actifs de votre compte. Le courriel de votre compte n’est pas utilisé comme courriel du visiteur : celui du visiteur est saisi sur chaque visite et vit dans la visite.
 
 L’administration décide du format des codes dans l’immeuble : il s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, y compris ceux que vous créez, partagez ou téléchargez, et il est le même pour les résidents, les gardes et l’administration. Dans `/cuenta` vous voyez le format actuel sans contrôle pour le changer. Les scanners de la guérite acceptent à la fois le code à barres et le QR.
 

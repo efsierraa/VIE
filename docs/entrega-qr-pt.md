@@ -112,6 +112,10 @@ registrado.
   WhatsApp ativo e celular salvo, também por WhatsApp. O aviso inclui sempre o QR assinado
   e, se o condomínio usa `barras`, também o Code128 do código curto; na retirada exige-se
   documento de identidade: esse QR é uma alternativa e não isenta.
+- **Reenvio manual.** A ficha do passe da encomenda permite reenviar por e-mail somente ao
+  contato guardado (o e-mail do não cadastrado ou o da conta do morador); não aceita um
+  endereço livre na solicitação. O reenvio não altera a evidência: a entrega continua sendo
+  registrada só ao escanear na portaria e não transforma uma entrega alternativa em `qr`.
 
 ## Onde o método é visto
 

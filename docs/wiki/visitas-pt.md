@@ -13,7 +13,7 @@ sequenceDiagram
   participant G as Guarda
   participant A as Administração
   R->>R: Cria a visita e escolhe a vigência
-  R-->>V: Compartilha o passe por WhatsApp (QR ou código de barras e código curto)
+  R-->>V: Compartilha o passe por WhatsApp (navegador) ou recebe o passe por e-mail SMTP
   V->>G: Chega à portaria
   G->>G: Escaneia com leitor USB ou câmera, ou digita o código curto (Entrada)
   G->>G: Segunda leitura no modo Saída (opcional)
@@ -35,12 +35,35 @@ Uma visita `dentro` cujo passe vence passa para `finalizada` automaticamente, co
 
 O morador cria a visita em `/residente` com estes requisitos:
 
-- Nomes e sobrenomes do visitante separados, assunto e **celular do visitante obrigatório**: deve ser um móvel com WhatsApp, porque é o canal do passe.
+- Nomes e sobrenomes do visitante separados, assunto e **ao menos um contato válido**: celular móvel com WhatsApp ou **e-mail válido**. Em visitas ativas exige-se um dos dois; o celular é opcional se houver e-mail e o e-mail é opcional se houver móvel com WhatsApp.
 - Papel do visitante: Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou **Outro**. Com «Outro» o campo **Especifique o papel** é obrigatório, aceita até 60 caracteres e é guardado como detalhe.
 - Identificação opcional: tipo de documento e número. Na nova visita do morador o número pode ficar como referência manual (`manual`) sem pedir código nem foto. Ver [Documentos de identidade](documentos-de-identidad-pt).
 - Vigência: 1, 2, 4, 8, 12 ou 24 horas; visitas estendidas de 2, 7, 15 ou 30 dias para família de visita ou reformas.
+- E-mail do visitante: opcional, guardado **cifrado como PII** junto com seu hash. O morador dono o vê e o corrige em suas visitas ativas; o vigilante ou a administração conforme as regras de edição de entradas manuais.
 
-O passe é compartilhado por WhatsApp com imagem e texto, e inclui um **código curto de 6 caracteres** e um QR ou código de barras conforme o formato do condomínio. O passe pode ser mostrado de novo enquanto a visita estiver `pendiente` (vigente) ou `dentro`; uma visita `pendiente` vencida responde «Pase expirado».
+O passe inclui um **código curto de 6 caracteres**, o papel do visitante, sua vigência e um QR ou código de barras conforme o formato do condomínio. Pode ser mostrado de novo enquanto a visita estiver `pendiente` (vigente) ou `dentro`; uma visita `pendiente` vencida responde «Pase expirado».
+
+**WhatsApp e e-mail são canais distintos.** O botão **Compartilhar por WhatsApp** abre o menu de compartilhamento do navegador (imagem e texto); o servidor não envia WhatsApp para visitas e não há modelo Twilio de passe de visita. O e-mail é enviado pelo servidor via SMTP: ao criar a visita ou a entrada manual, se houver e-mail guardado e o canal de e-mail estiver ativo, o passe é enfileirado em segundo plano após guardar a visita; uma falha SMTP não bloqueia nem reverte o registro. **Reenviar por e-mail** na ficha repete o envio apenas ao e-mail guardado.
+
+O e-mail do passe leva texto simples e HTML com a imagem PNG inline do QR ou código de barras, nome do visitante, condomínio, destino, papel, código curto, vigência no fuso horário efetivo do condomínio e instruções conforme a visita esteja pendente ou já tenha entrado. Não inclui documento nem foto.
+
+### Estado do e-mail
+
+| Estado | Significado |
+|---|---|
+| `programado` | Enfileirado para envio em segundo plano; não confirma entrega. |
+| `desactivado` | O interruptor de e-mail do condomínio ou o mestre da plataforma está desligado. |
+| `sin_configurar` | O canal está ligado mas faltam credenciais SMTP. |
+| `sin_contacto` | A visita não tem e-mail guardado. |
+| `limitado` | Ao criar a visita foi atingido o limite de envios; o e-mail não foi enfileirado. |
+
+### Reenvio por e-mail e limites
+
+- O morador dono, o vigilante e a administração do condomínio podem reenviar o passe de uma visita `pendiente` (vigente) ou `dentro` pela ficha do passe. O servidor envia **somente ao e-mail guardado**; não aceita outro endereço na solicitação.
+- O vigilante não vê o endereço de uma visita criada por morador: vê se há e-mail e o estado do aviso, e pode reenviar ao valor guardado. Vê-o na sua entrada manual editável dentro da primeira hora. A administração vê e reenvia ao e-mail guardado, mas não altera o e-mail de uma visita criada por morador: isso só o dono faz com **Corrigir contato**. Em entradas manuais valem as regras de edição do vigilante e da administração.
+- Uma visita cancelada, vencida ou já encerrada não é reenviada. Se o canal estiver desligado ou sem configuração, o reenvio responde erro claro.
+- Os limites vivem na memória do processo: 10 envios a cada 10 minutos por rota e IP, 20 a cada 10 minutos por conta, 120 a cada 10 minutos por condomínio, no máximo 3 envios por hora por visita contando o automático e espera de 60 segundos entre envios da mesma visita. Se o cupo encher ao criar, a visita é guardada e o aviso fica `limitado`; num reenvio explícito responde `429` com `Retry-After`.
+- Não há nova tentativa automática se o processo reiniciar, e os cupos reiniciam com ele; o reenvio manual continua disponível. Os cupos não são compartilhados entre instâncias: escalar para várias instâncias exige um armazenamento compartilhado.
 
 ### Formato do código
 
@@ -64,19 +87,21 @@ As visitas ativas (`pendiente` e `dentro`) são consultadas em `/guarda` com bus
 
 O guarda registra entradas manuais em `/guarda`:
 
-- Nomes e sobrenomes, assunto, celular do visitante obrigatório (móvel com WhatsApp), papel do visitante e torre e apartamento de destino.
-- Identificação com tipo de documento. Sem código legível do documento, a foto de suporte é obrigatória; o número digitado sozinho não basta. A conferência com assinatura se aplica a evidências capturadas na portaria ou na administração.
-- O guarda pode editar suas próprias entradas manuais enquanto estiverem `pendiente` ou `dentro` e dentro da primeira hora. Uma visita manual com saída registrada ou cancelada fica congelada e não pode ser editada.
-- Em visitas históricas sem celular, o número continua consultável e pode ser completado ao editar uma visita ativa.
+- Nomes e sobrenomes, assunto, **ao menos um contato válido** (celular móvel com WhatsApp ou e-mail), papel do visitante e torre e apartamento de destino. O e-mail é opcional se houver móvel com WhatsApp; o celular é opcional se houver e-mail.
+- Identificação com tipo de documento. Sem código legível do documento, a foto de suporte é obrigatória; o número digitado sozinho não basta. A conferência com assinatura se aplica a evidências capturadas na portaria ou na administração. A evidência documental obrigatória da entrada manual não muda.
+- Se houver e-mail e o canal estiver ativo, ao registrar a entrada o envio do passe por e-mail é enfileirado em segundo plano; o vigilante vê o estado do aviso.
+- O vigilante pode editar suas próprias entradas manuais enquanto estiverem `pendiente` ou `dentro` e dentro da primeira hora, incluindo o e-mail do visitante; vê o endereço nessa ficha editável. Uma visita manual com saída registrada ou cancelada fica congelada e não pode ser editada.
+- Em visitas históricas sem celular, o número continua consultável e o contato anterior é preservado; ao editar uma visita ativa, mantém-se um celular legado que não mude e o contato pode ser completado.
 
 ## Administração e histórico
 
 Em `/admin/historial` → **Entradas**, a administração filtra por data, estado, texto ou torre e exporta para Excel. Pode:
 
-- Reemitir o passe de visitas `pendiente` ou `dentro` com envio por WhatsApp e download a partir de um único cartão.
-- Editar entradas manuais com as mesmas regras de identidade; o controle de edições registra o que mudou, quem e quando.
+- Reemitir ou mostrar o passe de visitas `pendiente` ou `dentro` e compartilhá-lo por WhatsApp, baixá-lo ou reenviá-lo por e-mail ao contato guardado a partir de um único cartão.
+- Editar entradas manuais com as mesmas regras de identidade; o controle de edições registra o que mudou, quem e quando, com «e-mail atualizado» ou «e-mail excluído» sem guardar o endereço.
+- Ver e reenviar o e-mail de visitas ativas; a administração não altera o e-mail de uma visita criada por morador, que só o dono corrige.
 - Consultar o papel legível do visitante em tabelas e Excel.
 
 Os formulários, passes, filtros e exportação de visitas usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários ocultam o campo de torre e as visitas novas são registradas apenas com apartamento; as visitas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalhes técnicos para desenvolvimento: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md) e [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).
+Detalhes técnicos para desenvolvimento: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

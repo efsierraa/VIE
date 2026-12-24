@@ -98,6 +98,7 @@ existente não reversível, **Exceção** documentada abaixo.
 | `invitations` | `token_hash` | C | `hmac:v1:` + HMAC ou SHA-256 legado | HMAC novo / legado verificado | Busca por candidatos; único |
 | `visits` | `visitor_name`, `visitor_nombres`, `visitor_apellidos` | P | Texto cifrado | Cifrado + HMAC (`visitor_name`) | Busca parcial em memória |
 | `visits` | `visitor_celular` | P | Texto cifrado | Cifrado + HMAC | Igualdade por hash; busca parcial em memória |
+| `visits` | `visitor_email` | P | Texto cifrado | Cifrado + HMAC (`visitor_email_hash`) | Igualdade por hash; só morador dono, vigilante na sua entrada manual editável e administração; nunca em logs nem no controle de edições |
 | `visits` | `id_number` | S | Texto cifrado | Cifrado + HMAC | Igualdade por hash; visível só a papéis autorizados |
 | `visits` | `subject`, `visitor_role_otro` | P | Texto cifrado | Cifrado | Busca parcial em memória (`subject`) |
 | `visits` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/ordem em memória |
@@ -140,7 +141,10 @@ existente não reversível, **Exceção** documentada abaixo.
 - **Notificações.** Destinatário e detalhe de erro são guardados cifrados em
   `notification_logs`. O texto do aviso é montado em memória com os dados do morador
   ou visitante autorizado e não vai para logs. `detalle_error()` remove o destinatário
-  antes de persistir o erro.
+  antes de persistir o erro. No e-mail do passe de visita, o endereço do visitante
+  (`visits.visitor_email`, cifrado com `PiiVisitanteEmail` e seu `visitor_email_hash`)
+  serve só para o envio; não entra no assunto, no corpo, no HTML, nos logs, nos erros
+  SMTP nem em `edit_logs` (que registra apenas «e-mail atualizado» ou «e-mail excluído»).
 - **Logs.** O logger `vie` aplica `redactar_pii()` antes de qualquer handler:
   mascara e-mails, telefones/documentos e valores rotulados (`usuario=`,
   `residente=`, `invitado=`, `nombre=`, `cambios=`, etc.), substituindo-os por um
@@ -201,7 +205,9 @@ enquanto o condomínio opera. Para um condomínio com assinatura vencida ou canc
 dados operacionais e a PII (incluindo `edit_logs`) são purgados automaticamente 6 meses
 calendário após o fim efetivo do acesso; contagens e uso/auditoria do assistente são
 conservados. O e-mail opcional de um não registrado (`packages.tercero_email`) é apagado
-com o pacote aos 12 meses. A cifra não altera prazos nem exclusão; ao apagar uma linha
+com o pacote aos 12 meses. O e-mail do visitante (`visits.visitor_email`) é apagado com a
+visita quando a limpeza de terminais aos 12 meses remove a linha; as visitas ativas e os
+dados da visita conservam a retenção existente. A cifra não altera prazos nem exclusão; ao apagar uma linha
 apagam-se seus tokens e hashes.
 
 ## Encaixe com SOC 2 e Lei 1581

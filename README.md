@@ -143,15 +143,18 @@ están en [docs/idiomas.md](docs/idiomas.md).
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional (documento de identidad del país del conjunto),
-   **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
+   opcional (documento de identidad del país del conjunto), **rol** y **al menos un
+   contacto válido: celular móvil con WhatsApp o correo electrónico**. El correo es
+   opcional si hay celular y el celular es opcional si hay correo. El rol se
    elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
    técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
    **Otro** (con un campo de texto editable); detalle en
    [docs/roles-visitante.md](docs/roles-visitante.md). Recibe un **QR de un solo uso**
-   para compartir por WhatsApp —imagen y texto— junto con un **código corto de 6
-   caracteres**. La vigencia va de 1 a 24 horas; para familia de visita o remodelaciones
-   hay **visitas extendidas** de 2 a 30 días.
+   con un **código corto de 6 caracteres**, el rol y la vigencia. Se comparte por
+   WhatsApp manualmente desde el navegador (imagen y texto) y, si indicó correo y el
+   canal de correo está activo, la app envía el pase por SMTP en segundo plano. **Reenviar
+   por correo** solo usa el correo guardado. La vigencia va de 1 a 24 horas; para familia
+   de visita o remodelaciones hay **visitas extendidas** de 2 a 30 días.
 2. **Guarda**: escanea el pase con el **lector USB** (predeterminado) o con la cámara, o
    digita el código corto, y registra la **entrada**. El lector lee tanto el código de
    barras del pase cuando la administración eligió ese formato como el QR con la cámara.
@@ -161,6 +164,8 @@ están en [docs/idiomas.md](docs/idiomas.md).
 3. **Visitas activas**: el guarda consulta en cualquier momento qué visitas están
    **dentro del conjunto y vigentes**, con buscador por nombre y paginación.
 4. **Administración**: supervisa todo desde el historial con trazabilidad completa.
+
+**Correo del visitante y estado.** El correo del visitante es opcional, se guarda cifrado como PII con su hash y solo lo ve y corrige el residente dueño en sus visitas activas (y el guarda o la administración en ingresos manuales según las reglas de edición). El guarda no ve la dirección de visitas creadas por residentes: ve si hay correo y el estado del aviso, y puede reenviar solo al valor guardado. El estado visible es `programado` (encolado en segundo plano, no entrega confirmada), `desactivado`, `sin_configurar`, `sin_contacto` o `limitado` al crear porque se alcanzó el cupo. El envío y el reenvío comparten límites en memoria por ruta, cuenta, conjunto y visita (3 envíos por hora por visita contando el automático y 60 s de espera); se reinician al reiniciar el proceso, no se comparten entre instancias y no hay reintento automático si el proceso se reinicia. El botón **Compartir por WhatsApp** abre la hoja del sistema: WhatsApp sigue siendo manual en visitas, sin plantilla Twilio; el correo sí lo envía el servidor. Una visita cancelada, vencida o terminada no se reenvía.
 
 Al leer un QR válido, la cámara se cierra y el resultado queda a la vista. Si el servidor
 rechaza el código con un 4xx (QR inválido, visita ya registrada), la cámara también se
@@ -291,9 +296,11 @@ de «conectado»; la cámara queda disponible como botón de respaldo. Detalle y
 en [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
-**Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
-ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
-siguen consultables y una visita legada activa se puede completar al editarla. Una visita
+**Celular y correo**: en una visita activa se exige al menos un contacto válido, celular
+móvil con WhatsApp o correo electrónico. El celular es opcional si hay correo y el correo es
+opcional si hay móvil con WhatsApp; un celular legado que no cambie se conserva al editar.
+Las visitas históricas sin celular siguen consultables y una visita legada activa se puede
+completar al editarla. Una visita
 manual con salida registrada o cancelada queda congelada: ni portería ni administración
 pueden editar sus datos, para no alterar el historial después de que la persona salió.
 En paquetes
@@ -301,8 +308,8 @@ de no registrados el celular también es obligatorio para enviar el QR al destin
 correo es opcional y, si se indica, el aviso sale por SMTP. En perfiles es opcional. Los
 paquetes históricos sin número siguen reclamables y se completan al editarlos. El celular
 se muestra en tablas, historiales y Excel, y queda como contacto para recordatorios.
-**Enviar por WhatsApp** está siempre disponible y usa la hoja del sistema: el número
-guardado no decide si aparece.
+**Compartir por WhatsApp** está siempre disponible y usa la hoja del sistema: el número
+guardado no decide si aparece; en visitas no es un envío del servidor.
 
 ### Paquetes
 
@@ -436,7 +443,9 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
    código corto; incluye código corto, guía, descripción, destino e instrucciones; si el
    paquete se reclama, se exige documento de identidad. Con WhatsApp activo y celular, también se
    envía por WhatsApp. En cualquier caso puedes reenviarlo con **Ver QR** desde la lista de
-   pendientes; la imagen lleva el código impreso.
+   pendientes; la imagen lleva el código impreso. En la tarjeta del pase puedes ver el
+   estado del correo y **Reenviar por correo** al contacto guardado, sin indicar otra
+   dirección.
 3. Al reclamar, la persona presenta **su QR y su documento de identidad**. El guarda
    escanea el QR o el código del paquete, o lo busca en **Entregar paquete** por **código
    corto** (búsqueda principal), nombre del destinatario, torre y apartamento, número de
@@ -452,11 +461,20 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
 6. La foto se borra 30 días después de la entrega; el número de documento y la firma del
    código escaneado quedan en el registro como evidencia.
 
-El QR de un no registrado es una alternativa y no exonera. El formulario de guarda muestra
-el estado o motivo del aviso (`programado`, `desactivado`, `sin_configurar`,
-`sin_contacto`) y no afirma «enviado» en segundo plano. El guarda ve si una cuenta de
+El QR de un no registrado es una alternativa y no exonera. El formulario de guarda y la
+tarjeta del pase muestran el estado o motivo del aviso (`programado`, `desactivado`,
+`sin_configurar`, `sin_contacto`) y no afirman «enviado» en segundo plano: `programado` es
+encolado, no entrega confirmada. La tarjeta del pase de un paquete permite **Reenviar por
+correo** solo al contacto guardado, mientras el paquete siga `en_porteria` y el estado sea
+`programado`; no acepta una dirección libre. El guarda ve si una cuenta de
 residente tiene correo, sin la dirección, y el estado del aviso; no existe un campo para
-redirigir el QR firmado del residente a otro correo.
+redirigir el QR firmado del residente a otro correo. En el pase de un no registrado, el
+guarda ve la dirección del destinatario solo mientras el paquete es editable en su hora de
+gracia. El reenvío manual no crea un `notification_logs` nuevo y comparte límites en
+memoria por ruta, cuenta, conjunto y paquete (3 reenvíos por hora y 60 s de espera): al
+superarlos responde `429` con `Retry-After`, se reinician al reiniciar y no se comparten
+entre instancias. **Compartir por WhatsApp** en la tarjeta abre la hoja del sistema y no
+es un envío del servidor.
 
 El **celular del destinatario** es obligatorio para registrar y editar el paquete mientras
 siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin
@@ -542,7 +560,22 @@ técnica y los endpoints están en
 
 Los avisos de paquetes y las invitaciones se redactan en el idioma guardado en la cuenta
 del destinatario; sin preferencia guardada usan el idioma activo de la petición y, por
-defecto, español. Un tercero sin cuenta usa el idioma de la petición o español.
+defecto, español. Un tercero sin cuenta usa el idioma de la petición o español. El pase de
+visita por correo se redacta en el idioma de la cuenta que lo origina (residente o guarda),
+con el idioma de la petición y español como respaldo.
+
+**Pase de visita por correo.** Si la visita tiene correo y el canal de correo está activo,
+al crear la visita del residente o el ingreso manual la app encola el pase por SMTP en
+segundo plano, después de guardar la visita y sin bloquearla ni revertirla si SMTP falla.
+El correo es `multipart/alternative` con texto y HTML e imagen PNG inline del QR o código
+de barras; incluye visitante, destino, rol, código corto, vigencia en la zona horaria del
+conjunto e instrucciones, nunca documento ni foto. Se reenvía solo al correo guardado y no
+acepta otra dirección. Los estados son `programado`, `desactivado`, `sin_configurar`,
+`sin_contacto` o `limitado` al crear por cupo; no hay reintento automático si el proceso se
+reinicia. Los límites en memoria son 10 envíos cada 10 minutos por ruta, 20 por cuenta, 120
+por conjunto, 3 por hora por visita (contando el automático) y 60 s de espera entre envíos
+de la misma visita. **Compartir por WhatsApp** para visitas abre la hoja del sistema y no
+usa Twilio.
 
 Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde
 `/plataforma`— crean una cuenta **inactiva** con al menos un contacto (correo o celular
@@ -588,7 +621,11 @@ Cada mensaje de WhatsApp se cobra en la cuenta de Twilio y Meta puede cobrar por
 conversación o plantilla. En producción la app envía siempre plantillas aprobadas por Meta
 para invitaciones y avisos de paquete; si falta la plantilla, no abre la conexión con
 Twilio y usa el respaldo. El sandbox permite texto libre solo a números unidos al sandbox.
-Twilio exige además consentimiento del destinatario.
+Twilio exige además consentimiento del destinatario. El pase de visita no tiene plantilla
+Twilio: su WhatsApp es manual desde el navegador; su correo usa SMTP y el reenvío manual
+comparte los límites en memoria descritos arriba. Las invitaciones conservan su propio
+contrato de estados e intentos; piscina, soporte, disputas y la verificación de la prueba
+gratuita (solo SMTP) no cambian en este alcance.
 
 Un interruptor apagado por conjunto o maestro no envía ni registra; encendido sin
 credenciales o plantilla deja el intento en `seco` sin abrir red; un error SMTP o de

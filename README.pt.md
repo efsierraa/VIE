@@ -141,15 +141,18 @@ textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
 ### Visitas
 
 1. **Morador**: cria uma visita com nomes e sobrenomes separados, assunto, identificação
-   opcional (documento de identidade do país do condomínio),
-   **celular do visitante obrigatório — celular com WhatsApp** e papel. O papel é
+   opcional (documento de identidade do país do condomínio), **papel** e **ao menos um
+   contato válido: celular móvel com WhatsApp ou e-mail**. O e-mail é opcional se houver
+   celular e o celular é opcional se houver e-mail. O papel é
    escolhido entre Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou
    técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou
    **Outro** (com um campo de texto editável); detalhes em
    [docs/roles-visitante.md](docs/roles-visitante.md). Recebe um **QR de uso único**
-   para compartilhar pelo WhatsApp —imagem e texto— junto com um **código curto de 6
-   caracteres**. A validade vai de 1 a 24 horas; para família em visita ou reformas
-   há **visitas estendidas** de 2 a 30 dias.
+   com um **código curto de 6 caracteres**, o papel e a vigência. Compartilha-se por
+   WhatsApp manualmente desde o navegador (imagem e texto) e, se informou e-mail e o canal
+   de e-mail está ativo, o app envia o passe por SMTP em segundo plano. **Reenviar por
+   e-mail** usa somente o e-mail guardado. A validade vai de 1 a 24 horas; para família em
+   visita ou reformas há **visitas estendidas** de 2 a 30 dias.
 2. **Vigilante**: escaneia o passe com o **leitor USB** (padrão) ou com a câmera, ou
    digita o código curto, e registra a **entrada**. O leitor lê tanto o código de
    barras do passe quando a administração escolheu esse formato como o QR com a câmera.
@@ -159,6 +162,8 @@ textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
 3. **Visitas ativas**: o vigilante consulta a qualquer momento quais visitas estão
    **dentro do condomínio e vigentes**, com busca por nome e paginação.
 4. **Administração**: supervisiona tudo pelo histórico com rastreabilidade completa.
+
+**E-mail do visitante e estado.** O e-mail do visitante é opcional, guardado cifrado como PII com seu hash, e só o morador dono o vê e corrige em suas visitas ativas (o vigilante ou a administração em entradas manuais pelas regras de edição). O vigilante não vê o endereço de visitas criadas por moradores: vê se existe e-mail e o estado do aviso, e pode reenviar somente ao valor guardado. O estado visível é `programado` (enfileirado em segundo plano, não entrega confirmada), `desactivado`, `sin_configurar`, `sin_contacto` ou `limitado` ao criar porque o cupo foi atingido. O envio e o reenvio compartilham limites em memória por rota, conta, condomínio e visita (3 envios por hora por visita contando o automático e espera de 60 segundos); reiniciam ao reiniciar o processo, não são compartilhados entre instâncias e não há nova tentativa automática após reiniciar. **Compartilhar por WhatsApp** abre o menu do sistema: o WhatsApp continua manual nas visitas, sem modelo Twilio; o e-mail é enviado pelo servidor. Uma visita cancelada, vencida ou encerrada não é reenviada.
 
 Ao ler um QR válido, a câmera é fechada e o resultado fica à vista. Se o servidor
 rejeitar o código com um 4xx (QR inválido, visita já registrada), a câmera também é
@@ -289,9 +294,11 @@ de «conectado»; a câmera continua disponível como botão de backup. Detalhes
 em [docs/escaneo-barras.md](docs/escaneo-barras.md) e
 [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
-**Celular**: o do visitante é obrigatório ao criar ou editar uma visita ativa e deve
-ser um celular com WhatsApp, porque é o canal do passe. As visitas históricas sem celular
-continuam consultáveis e uma visita legada ativa pode ser completada ao editá-la. Uma visita
+**Celular e e-mail**: em uma visita ativa exige-se ao menos um contato válido, celular
+móvel com WhatsApp ou e-mail. O celular é opcional se houver e-mail e o e-mail é opcional
+se houver móvel com WhatsApp; um celular legado que não mude é mantido ao editar. As
+visitas históricas sem celular continuam consultáveis e uma visita legada ativa pode ser
+completada ao editá-la. Uma visita
 manual com saída registrada ou cancelada fica congelada: nem a portaria nem a administração
 podem editar seus dados, para não alterar o histórico depois que a pessoa saiu.
 Em pacotes
@@ -299,8 +306,8 @@ de não cadastrados o celular também é obrigatório para enviar o QR ao destin
 e-mail é opcional e, quando indicado, o aviso sai por SMTP. Em perfis é opcional. Os
 pacotes históricos sem número continuam retiráveis e são completados ao editá-los. O
 celular aparece em tabelas, históricos e Excel, e fica como contato para lembretes.
-**Enviar por WhatsApp** está sempre disponível e usa o menu de compartilhamento do
-sistema: o número salvo não decide se aparece.
+**Compartilhar por WhatsApp** está sempre disponível e usa o menu de compartilhamento do
+sistema: o número salvo não decide se aparece; nas visitas não é um envio do servidor.
 
 ### Pacotes
 
@@ -450,11 +457,20 @@ morador novo—, o vigilante marca **"O destinatário NÃO está cadastrado"**:
 6. A foto é apagada 30 dias depois da entrega; o número do documento e a assinatura do
    código escaneado ficam no registro como evidência.
 
-O QR de um não cadastrado é uma alternativa e não isenta. O formulário do vigilante
-mostra o estado ou motivo do aviso (`programado`, `desactivado`, `sin_configurar`,
-`sin_contacto`) e não afirma “enviado” em segundo plano. O vigilante vê se uma conta de
+O QR de um não cadastrado é uma alternativa e não isenta. O formulário do vigilante e a
+ficha do passe mostram o estado ou motivo do aviso (`programado`, `desactivado`,
+`sin_configurar`, `sin_contacto`) e não afirmam «enviado» em segundo plano: `programado` é
+enfileirado, não entrega confirmada. A ficha do passe de uma encomenda permite **Reenviar
+por e-mail** somente ao contato guardado, enquanto a encomenda estiver `en_porteria` e o
+estado for `programado`; não aceita um endereço livre. O vigilante vê se uma conta de
 morador tem e-mail, sem o endereço, e o estado do aviso; não existe campo para redirecionar
-o QR assinado do morador para outro e-mail.
+o QR assinado do morador para outro e-mail. Na ficha de um não cadastrado, o vigilante vê o
+endereço do destinatário somente enquanto a encomenda é editável na sua hora de graça. O
+reenvio manual não cria um `notification_logs` novo e compartilha limites em memória por
+rota, conta, condomínio e encomenda (3 reenvios por hora e espera de 60 segundos): ao
+superá-los responde `429` com `Retry-After`, reiniciam ao reiniciar e não são compartilhados
+entre instâncias. **Compartilhar por WhatsApp** na ficha abre o menu do sistema e não é um
+envio do servidor.
 
 O **celular do destinatário** é obrigatório para cadastrar e editar o pacote enquanto
 continuar na portaria; deve ser um celular com WhatsApp (a API rejeita fixos, números sem
@@ -586,7 +602,24 @@ Cada mensagem de WhatsApp é cobrada na conta da Twilio e a Meta pode cobrar por
 conversa ou modelo. Em produção o app envia sempre modelos aprovados pela Meta
 para convites e avisos de pacote; se faltar o modelo, não abre a conexão com a
 Twilio e usa o backup. O sandbox permite texto livre apenas a números vinculados ao sandbox.
-A Twilio exige ainda consentimento do destinatário.
+A Twilio exige ainda consentimento do destinatário. O passe de visita não tem modelo
+Twilio: seu WhatsApp é manual pelo navegador; seu e-mail usa SMTP e o reenvio manual
+compartilha os limites em memória descritos acima. Os convites mantêm seu próprio contrato
+de estados e tentativas; piscina, suporte, disputas e a verificação do teste gratuito (só
+SMTP) não mudam neste escopo.
+
+**E-mail do passe de visita.** Se a visita tiver e-mail e o canal de e-mail estiver ativo,
+ao criar a visita do morador ou a entrada manual o app enfileira o passe por SMTP em
+segundo plano, depois de guardar a visita e sem bloqueá-la nem revertê-la se o SMTP falhar.
+O e-mail é `multipart/alternative` com texto e HTML e imagem PNG inline do QR ou código de
+barras; inclui visitante, destino, papel, código curto, vigência no fuso horário do
+condomínio e instruções, nunca documento nem foto. É reenviado somente ao e-mail guardado
+e não aceita outro endereço. Os estados são `programado`, `desactivado`, `sin_configurar`,
+`sin_contacto` ou `limitado` ao criar por cupo; não há nova tentativa automática se o
+processo reiniciar. Os limites em memória são 10 envios a cada 10 minutos por rota, 20 por
+conta, 120 por condomínio, 3 por hora por visita (contando o automático) e 60 s de espera
+entre envios da mesma visita. **Compartilhar por WhatsApp** para visitas abre o menu do
+sistema e não usa Twilio.
 
 Um interruptor desligado no condomínio ou no mestre não envia nem registra; ligado sem
 credenciais ou modelo deixa a tentativa em `seco` sem abrir rede; um erro SMTP ou Twilio
