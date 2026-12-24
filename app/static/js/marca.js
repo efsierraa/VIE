@@ -50,22 +50,30 @@
     const texto = previa.querySelector("[data-marca-previa-texto]");
     if (!base || !nueva || !texto) return;
     nueva.hidden = true;
-    nueva.removeAttribute("src");
     const tiene = previa.dataset.tieneLogo === "1";
     const ocultar = Boolean(quitar && quitar.checked) || !tiene;
     base.hidden = ocultar;
     texto.classList.toggle("solo-lector", !ocultar);
   }
 
-  function mostrarLogoArchivo(previa, url) {
+  function dibujarLogoArchivo(previa, sonda) {
     const base = previa.querySelector("[data-marca-previa-logo]");
     const nueva = previa.querySelector("[data-marca-previa-nueva]");
     const texto = previa.querySelector("[data-marca-previa-texto]");
-    if (!base || !nueva || !texto) return;
-    base.hidden = true;
-    nueva.src = url;
-    nueva.hidden = false;
-    texto.classList.add("solo-lector");
+    if (!base || !nueva || !texto) return false;
+    try {
+      nueva.width = sonda.naturalWidth;
+      nueva.height = sonda.naturalHeight;
+      const ctx = nueva.getContext("2d");
+      if (!ctx) return false;
+      ctx.drawImage(sonda, 0, 0);
+      base.hidden = true;
+      nueva.hidden = false;
+      texto.classList.add("solo-lector");
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function temaPrevia(previa, select) {
@@ -148,7 +156,6 @@
       archivoValido = false;
       if (boton) boton.disabled = true;
       urlArchivo = URL.createObjectURL(file);
-      mostrarLogoArchivo(previa, urlArchivo);
       const sonda = new Image();
       sonda.onload = () => {
         if (miSonda !== sondaId) return;
@@ -159,6 +166,15 @@
           restaurarLogo();
           if (boton) boton.disabled = false;
           mensaje(id, window.t("js.marca.archivo_pixeles"), true);
+          return;
+        }
+        if (!dibujarLogoArchivo(previa, sonda)) {
+          archivo.value = "";
+          archivoValido = true;
+          liberarArchivo();
+          restaurarLogo();
+          if (boton) boton.disabled = false;
+          mensaje(id, window.t("js.marca.archivo_tipo"), true);
           return;
         }
         if (quitar) quitar.checked = false;
