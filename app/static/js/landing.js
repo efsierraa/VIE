@@ -14,7 +14,9 @@
   if (escenas.length < 2 || !control) return;
   demo.classList.add("landing-demo-dinamico");
 
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const reduce = typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
   const intervalo = Number(demo.dataset.intervalo) || 6500;
   let indice = 0;
   let temporizador = null;
@@ -89,14 +91,15 @@
   });
 
   if ("IntersectionObserver" in window) {
-    observador = new IntersectionObserver((entradas) => {
-      enPantalla = entradas.some((entrada) => entrada.isIntersecting);
-      if (enPantalla) programar();
-      else detener();
-    }, { threshold: 0.4 });
     try {
+      observador = new IntersectionObserver((entradas) => {
+        enPantalla = entradas.some((entrada) => entrada.isIntersecting);
+        if (enPantalla) programar();
+        else detener();
+      }, { threshold: 0.4 });
       observador.observe(demo);
     } catch (error) {
+      observador = null;
       enPantalla = true;
     }
   } else {
@@ -110,13 +113,8 @@
 
   function alCambiarReduce() {
     pintarControl();
-    if (reduce.matches) {
-      detener();
-      anunciar(demo.dataset.estadoPausada);
-    } else {
-      programar();
-      anunciar(pausaUsuario ? demo.dataset.estadoPausada : demo.dataset.estadoReanudada);
-    }
+    if (reduce.matches) detener();
+    else programar();
   }
   if (typeof reduce.addEventListener === "function") {
     reduce.addEventListener("change", alCambiarReduce);

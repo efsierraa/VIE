@@ -40,7 +40,7 @@
             <span class="landing-demo-ejemplo">{{ t('landing.demo_datos_ejemplo') }}</span>
           </div>
           <div class="landing-demo-pantalla" aria-describedby="landing-demo-descripcion">
-            <div class="landing-demo-escena landing-demo-escena-1 activa" data-escena="0">
+            <div class="landing-demo-escena landing-demo-escena-1 activa" data-escena="pase">
               <div class="landing-demo-texto">
                 <span class="landing-demo-numero" aria-hidden="true">01</span>
                 <p class="landing-demo-titulo">{{ t('landing.demo_escena_1_titulo') }}</p>
@@ -51,7 +51,7 @@
                 <span class="landing-demo-barrido" aria-hidden="true"></span>
               </div>
             </div>
-            <div class="landing-demo-escena landing-demo-escena-2" data-escena="1" hidden>
+            <div class="landing-demo-escena landing-demo-escena-2" data-escena="porteria" hidden>
               <div class="landing-demo-texto">
                 <span class="landing-demo-numero" aria-hidden="true">02</span>
                 <p class="landing-demo-titulo">{{ t('landing.demo_escena_2_titulo') }}</p>
@@ -61,7 +61,7 @@
                 <img src="{{ estatico('/static/img/landing/landing-demo-porteria.webp') }}" alt="{{ t('landing.demo_escena_2_alt') }}" width="1120" height="298" loading="lazy" decoding="async">
               </div>
             </div>
-            <div class="landing-demo-escena landing-demo-escena-3" data-escena="2" hidden>
+            <div class="landing-demo-escena landing-demo-escena-3" data-escena="paquete" hidden>
               <div class="landing-demo-texto">
                 <span class="landing-demo-numero" aria-hidden="true">03</span>
                 <p class="landing-demo-titulo">{{ t('landing.demo_escena_3_titulo') }}</p>
@@ -76,11 +76,11 @@
         </div>
         <figcaption class="landing-demo-pie">
           <ol class="landing-demo-pasos">
-            <li class="activo" data-paso="0" aria-current="step"><span class="landing-demo-paso-numero" aria-hidden="true">1</span>{{ t('landing.demo_paso_1') }}</li>
-            <li data-paso="1"><span class="landing-demo-paso-numero" aria-hidden="true">2</span>{{ t('landing.demo_paso_2') }}</li>
-            <li data-paso="2"><span class="landing-demo-paso-numero" aria-hidden="true">3</span>{{ t('landing.demo_paso_3') }}</li>
+            <li class="activo" data-paso="pase" aria-current="step"><span class="landing-demo-paso-numero" aria-hidden="true">1</span>{{ t('landing.demo_paso_1') }}</li>
+            <li data-paso="porteria"><span class="landing-demo-paso-numero" aria-hidden="true">2</span>{{ t('landing.demo_paso_2') }}</li>
+            <li data-paso="paquete"><span class="landing-demo-paso-numero" aria-hidden="true">3</span>{{ t('landing.demo_paso_3') }}</li>
           </ol>
-          <button type="button" class="landing-demo-control" data-demo-control hidden aria-label="{{ t('landing.demo_pausar') }}">{{ t('landing.demo_pausar') }}</button>
+          <button type="button" class="landing-demo-control" data-demo-control hidden>{{ t('landing.demo_pausar') }}</button>
           <span class="solo-lector" role="status" aria-live="polite" data-demo-estado></span>
         </figcaption>
       </figure>

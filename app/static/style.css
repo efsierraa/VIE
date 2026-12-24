@@ -3957,6 +3957,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
+  /* width:100% evita que aspect-ratio transfiera la min-height al ancho;
+     min-height:16rem mantiene visible el texto largo de la escena 3 a 320 px. */
   min-height: 16rem;
   background: radial-gradient(circle at 80% 12%, rgba(144, 238, 144, 0.14), transparent 45%);
 }
