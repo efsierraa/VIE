@@ -128,21 +128,23 @@ capturas y no mostró problemas.
 
 | Severidad | Hallazgo | Evidencia |
 |---|---|---|
-| Baja | **Ayuda del celular duplicada.** El texto nuevo repite «debe ser un móvil con WhatsApp» porque la clave ya lo incluye y además interpola `perfil.ayuda_whatsapp`, que en Colombia también dice «debe ser un móvil con WhatsApp». Se ve en residente y guarda, y en las cuatro traducciones. | `app/i18n/es.json:1095,1107,1255`; `app/i18n/en.json:1095,1107,1255`; `app/i18n/pt.json:643,1139,1953`; `app/i18n/fr.json:1097,1109,1257`; interpolación en `app/templates/residente.html:53`, `app/templates/guarda.html:96` y `app/templates/admin_historial.html:290`; captura [`residente-formulario-escritorio.png`](residente-formulario-escritorio.png). |
+| Baja — **Corregido (9ae408b3c3)** | **Ayuda del celular duplicada (corregida).** El texto anterior repetía «debe ser un móvil con WhatsApp» porque la clave ya lo incluía y además interpola `perfil.ayuda_whatsapp`, que en Colombia también dice «debe ser un móvil con WhatsApp». La recaptura posterior al cherry-pick `9ae408b3c3` muestra la ayuda sin repetición en residente, guarda y administración («Opcional si indicas un correo; si lo usas, debe ser un móvil con WhatsApp.» en español); las tres claves ya no repiten el texto en `es`, `en`, `pt` ni `fr` y `tests/test_idiomas.py` quedó en 69 pruebas aprobadas. | `app/i18n/es.json:1095,1107,1255`; `app/i18n/en.json:1095,1107,1255`; `app/i18n/pt.json:643,1139,1953`; `app/i18n/fr.json:1097,1109,1257`; interpolación en `app/templates/residente.html:53`, `app/templates/guarda.html:96` y `app/templates/admin_historial.html:290`; capturas actualizadas [`residente-formulario-escritorio.png`](residente-formulario-escritorio.png), [`guarda-formulario-manual-movil.png`](guarda-formulario-manual-movil.png) y [`admin-editar-manual-escritorio.png`](admin-editar-manual-escritorio.png). |
 | Baja | **El reenvío exitoso no confirma nada.** Al recibir 200 de `enviar-correo`, la tarjeta vuelve a pintar el mismo estado `programado` sin anuncio ni mensaje de éxito; el botón solo se deshabilita mientras dura la petición. El usuario no distingue un reenvío aceptado de un clic sin efecto, y el siguiente clic inmediato recibe 429. | `app/static/js/residente.js:49-50`; `app/static/js/guarda_ingresos.js:340-341`; `app/static/js/guarda_paquetes.js:1241-1242`; `app/static/js/admin_historial.js:284-286`. |
 | Baja | **«programado; se enviará» puede leerse como promesa de entrega.** El estado real es encolado y el envío SMTP ocurre después; si falla, no hay reintento automático. La frase no dice «enviado», pero tampoco «encolado» ni «no enviado». Se recomienda valorar «encolado; aún no enviado» si se quiere evitar cualquier promesa. | `app/i18n/es.json:1201`, `app/i18n/en.json:1201`, `app/i18n/pt.json:1859` y `app/i18n/fr.json:1203`; capturas [`residente-pase-movil.png`](residente-pase-movil.png) y [`guarda-pase-activo-escritorio.png`](guarda-pase-activo-escritorio.png). |
 | Baja | **Sin reenvío inmediato tras crear la visita.** Al crear una visita con correo, la tarjeta muestra el estado `programado` pero oculta «Reenviar por correo» (`puedeReenviar: false`). Solo aparece al reabrir el pase desde «Mis visitas». Si el envío automático falla, la persona no puede reintentarlo en esa misma tarjeta sin recargar o reabrir. Puede ser intencional para evitar el enfriamiento de 60 s, pero conviene confirmarlo. | `app/static/js/residente.js:31-37,169`; captura [`residente-pase-creado-movil.png`](residente-pase-creado-movil.png). |
 | Observación preexistente | En `/guarda`, una visita manual activa aparece a la vez en «Visitas activas» y en «Ingresos de hoy», con dos botones «Ver código» para el mismo pase. No proviene de este cambio; se registra por la revisión de controles duplicados. | `app/templates/guarda.html:66,131` (ambos botones ya existían en `origin/main`). |
 
-**Defectos bloqueantes:** ninguno. Las cuatro filas de hallazgos son mejoras de
-texto o de retroalimentación; no impiden crear visitas, registrar ingresos,
-mostrar pases ni reenviar por correo.
+**Defectos bloqueantes:** ninguno. El primer hallazgo quedó corregido en
+`9ae408b3c3`; los tres hallazgos bajos restantes son mejoras de texto o de
+retroalimentación y no impiden crear visitas, registrar ingresos, mostrar pases
+ni reenviar por correo.
 
 ## Confirmación de alcance
 
-No se tocó código de producto ni pruebas. No se leyeron `.env` ni secretos de
-producción; no se usaron credenciales reales ni se contactó ningún servicio
-externo. El servidor local se detuvo al terminar y la base temporal
-`ignored/qa-334/qa.db` y los archivos temporales de apoyo se borraron. Las
-únicas evidencias versionadas son las capturas y este README dentro de
-`docs/qa/pases-correo-334/`.
+Además del cherry-pick solicitado `9ae408b3c3` (solo catálogos
+`app/i18n/{es,en,pt,fr}.json`), no se tocó código de producto ni pruebas. No se
+leyeron `.env` ni secretos de producción; no se usaron credenciales reales ni se
+contactó ningún servicio externo. El servidor local se detuvo al terminar y la
+base temporal `ignored/qa-334/qa.db` y los archivos temporales de apoyo se
+borraron. Las únicas evidencias versionadas son las capturas y este README
+dentro de `docs/qa/pases-correo-334/`.
