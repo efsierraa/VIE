@@ -800,6 +800,38 @@ def test_landing_venta_y_condiciones_en_cuatro_idiomas(
         client.cookies.clear()
 
 
+@pytest.mark.parametrize(
+    ("idioma", "titulo_porteria", "etiqueta_requerido", "datos_ejemplo"),
+    [
+        ("es", "Mejor desempeño en portería", "Requerido", "Datos de ejemplo"),
+        ("en", "Best performance at the gate", "Required", "Sample data"),
+        ("pt", "Melhor desempenho na portaria", "Obrigatório", "Dados de exemplo"),
+        ("fr", "De meilleures performances à la guérite", "Requis", "Données d’exemple"),
+    ],
+)
+def test_landing_dispositivos_y_demo_en_cuatro_idiomas(
+    client, idioma, titulo_porteria, etiqueta_requerido, datos_ejemplo
+):
+    client.cookies.set("vie_idioma", idioma)
+    try:
+        landing = client.get("/")
+        assert landing.status_code == 200
+        html = landing.text
+        assert 'id="dispositivos"' in html
+        assert "data-demo" in html
+        assert titulo_porteria in html
+        assert etiqueta_requerido in html
+        assert datos_ejemplo in html
+        assert "landing-demo-pase.webp" in html
+        assert "landing-demo-paquetes.webp" in html
+        assert "landing-demo-porteria.webp" in html
+        assert "/static/js/landing.js?v=" in html
+        assert "landing-porteria.png" not in html
+        assert "landing-flotante" not in html
+    finally:
+        client.cookies.clear()
+
+
 def test_gracia_con_preapproval_no_ofrece_segundo_checkout(monkeypatch):
     sufijo = uuid4().hex[:8]
     ahora = utcnow()

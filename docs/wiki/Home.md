@@ -33,6 +33,15 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 - `429` con `Retry-After`: la app recibió demasiadas solicitudes en poco tiempo desde tu conexión o superaste los intentos permitidos en una ruta protegida (por ejemplo, el código 2FA). Espera los segundos que indica `Retry-After` y vuelve a intentar; no sigas enviando solicitudes.
 - `413`: el envío supera el tamaño máximo permitido. Si ocurre al enviar un reporte de soporte, revisa que los adjuntos no superen 25 MB en total.
 
+## Dispositivos y requisitos
+
+VIE se usa desde el navegador, sin instalar apps para residentes ni visitantes.
+
+- **Celular:** navegador actualizado; Android con Chrome, Edge o Firefox, e iPhone o iPad con Safari. La cámara exige HTTPS y permiso del navegador. En Android se puede instalar como app (PWA).
+- **Computador:** portería y administración funcionan en el navegador (Chrome, Edge, Firefox o Safari actualizado).
+- **Mejor desempeño en portería:** cámara web 1080p y lector USB o Bluetooth de códigos de barras en modo teclado (envía el código como teclado y termina con Enter o Tab). La cámara lee QR y códigos de barras; el código corto se puede digitar como respaldo.
+- Un lector que solo use USB-COM/serie o HID POS no se puede leer: necesita modo teclado o la cámara.
+
 ## Idioma de la interfaz
 
 La cabecera incluye un selector con banderas (una bandera híbrida de Colombia y México para español, Estados Unidos para inglés, Brasil para portugués y Canadá para francés) y las siglas **ES**, **EN**, **PT** y **FR**. La interfaz está disponible en español neutral de Latinoamérica (LATAM), inglés de Estados Unidos, portugués de Brasil y francés de Canadá. El español es neutral de Latinoamérica (LATAM), no de España. Al elegir una opción, la pantalla se recarga en el idioma elegido sin cambiar de ruta y la preferencia queda guardada en este navegador durante un año y, si la sesión está iniciada, también en la cuenta para los avisos de paquetes y las invitaciones; el español es el idioma por defecto. El selector funciona con teclado y lector de pantalla, y el idioma activo queda resaltado.

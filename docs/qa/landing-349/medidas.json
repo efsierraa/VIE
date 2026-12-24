@@ -1,0 +1,62 @@
+{
+  "issue": 349,
+  "fecha": "2026-12-24",
+  "entorno": "Chromium headless en Windows sobre SQLite local ignorada; servidor 127.0.0.1:8791; datos sinteticos",
+  "assets": {
+    "landing-demo-admin.webp": {"width": 900, "height": 900, "bytes": 37504},
+    "landing-demo-paquete.webp": {"width": 840, "height": 584, "bytes": 18490},
+    "landing-demo-paquetes.webp": {"width": 1200, "height": 750, "bytes": 35790},
+    "landing-demo-pase.webp": {"width": 560, "height": 653, "bytes": 26756},
+    "landing-demo-porteria.webp": {"width": 1120, "height": 298, "bytes": 12006},
+    "landing-demo-visita.webp": {"width": 900, "height": 900, "bytes": 40874}
+  },
+  "peso_total_assets_kb": 167.4,
+  "capturas": {
+    "landing-escritorio-top.png": [1280, 900],
+    "landing-demo-escena-2.png": [1280, 900],
+    "landing-demo-escena-3.png": [1280, 900],
+    "landing-dispositivos-escritorio.png": [1280, 900],
+    "landing-movil-390-top.png": [780, 1688],
+    "landing-dispositivos-movil-390.png": [780, 1688],
+    "landing-dispositivos-movil-320.png": [640, 1280],
+    "landing-movil-320-escena-3.png": [640, 1280],
+    "landing-fr-390-dispositivos.png": [780, 1688],
+    "landing-fr-320-dispositivos.png": [640, 1280],
+    "landing-fr-320-escena-3.png": [640, 1280],
+    "landing-reduce-demo.png": [1280, 900],
+    "landing-sin-js-top.png": [1280, 900]
+  },
+  "comprobaciones": {
+    "overflow_1280_es": 0,
+    "overflow_390_es": 0,
+    "overflow_320_es": 0,
+    "overflow_1280_fr": 0,
+    "overflow_390_fr": 0,
+    "overflow_320_fr": 0,
+    "demo_top_overflow_1280": 0,
+    "demo_top_overflow_320_es": 0,
+    "demo_top_overflow_320_fr": 0,
+    "demo_320_es_pantalla": [259, 256],
+    "demo_320_es_recorte": {"vertical": 0, "derecha": 0, "izquierda": 0},
+    "demo_320_fr_pantalla": [259, 256],
+    "demo_320_fr_recorte": {"vertical": 0, "derecha": 0, "izquierda": 0},
+    "errores_consola": 0,
+    "excepciones": 0,
+    "solicitudes_externas": 0,
+    "demo_auto_avance_escena_2_s": 6.9,
+    "demo_auto_avance_escena_3_s": 13.6,
+    "demo_pausa_estable_s": 7.2,
+    "demo_intervalo_ms": 6500,
+    "demo_umbral_intersection": 0.4,
+    "reduce_control_oculto": true,
+    "reduce_solo_primera_escena": true,
+    "reduce_barrido_display": "none",
+    "sin_js_solo_primera_escena": true,
+    "sin_js_barrido_activo": false,
+    "sin_js_pasos_visibles": 3
+  },
+  "limites": [
+    "Sin QA en dispositivos Android/iOS reales ni en Safari, Firefox o Edge reales.",
+    "La compatibilidad por navegador actualizado es soporte de producto; el limite se declara en la captura de QA y en README."
+  ]
+}

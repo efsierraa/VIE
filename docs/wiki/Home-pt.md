@@ -33,6 +33,15 @@ Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consu
 - `429` com `Retry-After`: o aplicativo recebeu solicitações demais em pouco tempo pela sua conexão ou você ultrapassou as tentativas permitidas em uma rota protegida (por exemplo, o código 2FA). Aguarde os segundos indicados em `Retry-After` e tente novamente; não continue enviando solicitações.
 - `413`: o envio ultrapassa o tamanho máximo permitido. Se ocorrer ao enviar um relato de suporte, verifique se os anexos não ultrapassam 25 MB no total.
 
+## Dispositivos e requisitos
+
+O VIE é usado pelo navegador, sem instalar aplicativos para moradores nem visitantes.
+
+- **Celular:** navegador atualizado; Android com Chrome, Edge ou Firefox, e iPhone ou iPad com Safari. A câmera exige HTTPS e permissão do navegador. No Android pode ser instalado como aplicativo (PWA).
+- **Computador:** portaria e administração funcionam no navegador (Chrome, Edge, Firefox ou Safari atualizado).
+- **Melhor desempenho na portaria:** câmera web 1080p e leitor USB ou Bluetooth de códigos de barras em modo teclado (envia o código como teclado e termina com Enter ou Tab). A câmera lê QR e códigos de barras; o código curto pode ser digitado como alternativa.
+- Um leitor que só use USB-COM/serial ou HID POS não pode ser lido: precisa de modo teclado ou da câmera.
+
 ## Idioma da interface
 
 O cabeçalho inclui um seletor com bandeiras (uma bandeira híbrida da Colômbia e do México para espanhol, Estados Unidos para inglês, Brasil para português e Canadá para francês) e as siglas **ES**, **EN**, **PT** e **FR**. A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados Unidos, português do Brasil e francês do Canadá. O espanhol é neutro da América Latina (LATAM), não da Espanha. Ao escolher uma opção, a tela recarrega no idioma escolhido sem mudar de rota e a preferência fica salva neste navegador por um ano e, com a sessão iniciada, também na conta para os avisos de pacotes e os convites; o espanhol é o idioma padrão. O seletor funciona com teclado e leitor de tela, e o idioma ativo fica destacado.
