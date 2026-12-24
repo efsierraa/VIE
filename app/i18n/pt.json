@@ -1222,6 +1222,7 @@
   "js.id.foto_guardada": "Foto de comprovação salva do documento",
   "js.id.franja_leida": "Faixa do documento lida",
   "js.id.lector_qr_doc_no_disponible": "O leitor QR de documentos não ficou disponível",
+  "js.id.lector_qr_timeout": "Tempo esgotado ao carregar o leitor QR",
   "js.id.lector_qr_doc_timeout": "Tempo esgotado ao carregar o leitor QR de documentos",
   "js.id.lector_qr_no_cargar": "Não foi possível carregar o leitor QR",
   "js.id.numero_editado_foto": "Número editado: a evidência do código foi descartada; resta a foto de comprovação.",

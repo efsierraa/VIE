@@ -1980,6 +1980,7 @@
   "js.id.lector_qr_no_cargar": "No se pudo cargar el lector QR",
   "js.id.lector_qr_doc_no_disponible": "El lector QR de documentos no quedó disponible",
   "js.id.lector_qr_doc_no_cargar": "No se pudo cargar el lector QR de documentos",
+  "js.id.lector_qr_timeout": "Tiempo de espera agotado al cargar el lector QR",
   "js.id.lector_qr_doc_timeout": "Tiempo de espera agotado al cargar el lector QR de documentos",
   "js.id.cotejo_error": "No se pudo actualizar el estado del cotejo. Inténtalo de nuevo.",
   "js.id.foto_cambiar_ayuda": "Puedes cambiar la foto o quitarla antes de guardar; se guardará cifrada 12 meses.",

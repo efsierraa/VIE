@@ -386,19 +386,30 @@
     if (!URL_HTML5_QRCODE) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
+      let terminado = false;
+      let temporizador = null;
+      const terminar = (error) => {
+        if (terminado) return;
+        terminado = true;
+        clearTimeout(temporizador);
+        if (error) {
+          script.remove();
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
       script.src = URL_HTML5_QRCODE;
       script.async = true;
       script.onload = () => {
-        if (typeof window.Html5Qrcode === "function") resolve();
-        else {
-          script.remove();
-          reject(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
-        }
+        if (typeof window.Html5Qrcode === "function") terminar();
+        else terminar(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
       };
-      script.onerror = () => {
-        script.remove();
-        reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
-      };
+      script.onerror = () => terminar(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+      temporizador = setTimeout(
+        () => terminar(new Error(window.tSeguro("js.id.lector_qr_timeout"))),
+        10000
+      );
       document.head.append(script);
     }).catch((err) => {
       promesaHtml5Qrcode = null;
@@ -418,7 +429,7 @@
       const terminar = (error) => {
         if (terminado) return;
         terminado = true;
-        if (temporizador) clearTimeout(temporizador);
+        clearTimeout(temporizador);
         if (error) {
           script.remove();
           reject(error);
