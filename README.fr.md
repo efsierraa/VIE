@@ -690,6 +690,10 @@ acceptent des valeurs alphanumériques comme `B`, `A1`, `PH` ou `101-A`.
 Détails, migration et valeurs par défaut dans
 [docs/configuracion-conjunto-fr.md](docs/configuracion-conjunto-fr.md).
 
+### Marque visuelle de l’organisation et de l’immeuble
+
+La superadministration définit dans `/plataforma` la carte **Marque de l’organisation** (thème de base et logo) et l’administration de l’immeuble modifie uniquement sa surcharge dans `/admin` → **Marque de l’immeuble**; les deux affichent un **Aperçu** avant l’enregistrement. La marque de base de l’Organisation s’applique à tous ses immeubles, passés, présents et futurs, tant qu’ils n’ont pas leur propre personnalisation. Les thèmes sont des préréglages sélectionnés (VIE, bleu corporatif, bleu pétrole et bordeaux) sans styles en ligne; les logos acceptent PNG/JPG/WebP statiques jusqu’à 2 Mo et 4 MP, sont convertis en PNG de 512 px maximum et 256 Ko et sont servis versionnés. `/login` conserve la marque VIE et `/reclamo/<token>` utilise la marque de l’immeuble.
+
 ### Zone horaire de l’immeuble
 
 Chaque immeuble peut choisir une zone horaire IANA dans **Administration → Configuration de

@@ -723,6 +723,10 @@ ignora). Torre y apartamento son cadenas y aceptan valores alfanuméricos como `
 Detalle, migración y valores por defecto en
 [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
 
+### Marca visual de la organización y del conjunto
+
+La superadministración define en `/plataforma` la tarjeta **Marca de la organización** (tema base y logo) y la administración del conjunto edita solo su override en `/admin` → **Marca del conjunto**; ambos tienen **Vista previa** antes de guardar. La marca base de Organización se aplica a todos sus Conjuntos, pasados, presentes y futuros, mientras no tengan personalización propia. Los temas son presets curados (VIE, azul corporativo, petróleo y granate) sin estilos inline; los logos aceptan PNG/JPG/WebP estáticos hasta 2 MB y 4 MP, se convierten a PNG de máximo 512 px y 256 KB y se sirven versionados. `/login` conserva la marca VIE y `/reclamo/<token>` usa la marca del Conjunto.
+
 ### Zona horaria del conjunto
 
 Cada conjunto puede elegir una zona horaria IANA en **Administración → Configuración del

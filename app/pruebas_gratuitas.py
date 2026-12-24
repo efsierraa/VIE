@@ -40,12 +40,14 @@ from app.models import (
     AsistentePrecioConjunto,
     AsistenteUsoEvento,
     AsistenteUsuarioPolitica,
+    AuditoriaMarcaOrganizacion,
     Conjunto,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
     FeedbackAttachment,
     Invitation,
+    MarcaLogo,
     NotificationLog,
     Organization,
     Package,
@@ -82,6 +84,8 @@ _CLAVES_RESUMEN = (
     "notificaciones",
     "piscina",
     "ediciones",
+    "marca_logos",
+    "auditoria_marca_organizacion",
     "config_asistente_conjunto",
     "precios_asistente_conjunto",
     "politicas_asistente",
@@ -889,6 +893,12 @@ def _purgar_datos_de_conjuntos(
         .filter(EditLog.conjunto_id.in_(conjunto_ids))
         .delete(synchronize_session=False)
     )
+    if conjunto_ids:
+        conteo["marca_logos"] += (
+            db.query(MarcaLogo)
+            .filter(MarcaLogo.conjunto_id.in_(conjunto_ids))
+            .delete(synchronize_session=False)
+        )
     if user_ids:
         for lote in _lotes(user_ids):
             conteo["ediciones"] += (
@@ -1172,6 +1182,16 @@ def _purgar_una_prueba(
         .first()
         is None
     ):
+        conteo["marca_logos"] += (
+            db.query(MarcaLogo)
+            .filter(MarcaLogo.organization_id == organization_id)
+            .delete(synchronize_session=False)
+        )
+        conteo["auditoria_marca_organizacion"] += (
+            db.query(AuditoriaMarcaOrganizacion)
+            .filter(AuditoriaMarcaOrganizacion.organization_id == organization_id)
+            .delete(synchronize_session=False)
+        )
         conteo["organizaciones"] += (
             db.query(Organization)
             .filter(Organization.id == organization_id)

@@ -36,6 +36,10 @@ La **superadministration de la plateforme** se connecte par `/login` avec le cod
 
 Le premier superadministrateur se crée depuis la console avec `seed_platform.py`. Si le téléphone et les codes de secours sont perdus, la récupération se fait aussi depuis la console (`seed_platform.py --reset-2fa`). Les étapes de déploiement sont dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md).
 
+## Marque de l’organisation
+
+Dans `/plataforma`, chaque organisation dispose d’une carte **Marque de l’organisation** où la superadministration de la plateforme définit son thème de couleur et son logo de base, avec un **Aperçu** avant l’enregistrement. Cette marque s’applique à tous les immeubles de l’organisation — passés, présents et futurs — tant que l’immeuble n’a pas sa propre personnalisation; l’`admin` de l’immeuble ne modifie que la surcharge de son immeuble dans `/admin` et peut revenir à l’héritage. Les changements de l’organisation sont conservés dans son propre journal d’audit et ceux de l’immeuble dans le journal des modifications. Le logo est validé et converti en PNG par le serveur; les fichiers PNG, JPG ou WebP statiques jusqu’à 2 Mo et 4 MP sont acceptés (au plus 512 px et 256 Ko en sortie), sans SVG, HTML ni animations. `/login` conserve la marque VIE; `/reclamo/<token>` utilise la marque de l’immeuble.
+
 ## Isolation et connexion
 
 - **Connexion :** code de l’immeuble + nom d’utilisateur. Le nom d’utilisateur est unique par immeuble; le même nom d’utilisateur peut exister dans deux immeubles. Le navigateur retient le code après l’avoir saisi une fois.

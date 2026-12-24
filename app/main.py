@@ -534,6 +534,35 @@ def _agregar_zona_horaria_conjunto() -> None:
         )
 
 
+def _agregar_marca_organizacion_conjunto() -> None:
+    """Agrega tema y logo_sha256 a organizations y conjuntos (idempotente).
+
+    Columnas nullable: NULL significa marca VIE o heredar del nivel superior.
+    `Base.metadata.create_all` crea las tablas nuevas (`marca_logos`,
+    `auditoria_marca_organizacion`), pero no toca tablas existentes; va antes
+    de cualquier lectura ORM del arranque.
+    """
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    for tabla, columnas in (
+        ("organizations", ("tema", "logo_sha256")),
+        ("conjuntos", ("tema", "logo_sha256")),
+    ):
+        if tabla not in tablas:
+            continue
+        actuales = {c["name"] for c in insp.get_columns(tabla)}
+        faltantes = [columna for columna in columnas if columna not in actuales]
+        if not faltantes:
+            continue
+        with engine.begin() as conn:
+            for columna in faltantes:
+                existe = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+                definicion = "VARCHAR(32)" if columna == "tema" else "VARCHAR(64)"
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {tabla} ADD COLUMN {existe}{columna} {definicion}"
+                )
+
+
 def _agregar_configuracion_ubicacion() -> None:
     """Agrega por conjunto el uso de torre y sus etiquetas (#227).
 
@@ -2033,6 +2062,7 @@ def _ensure_schema():
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
+    _agregar_marca_organizacion_conjunto()  # #341: tema y logo por Organización/Conjunto
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido

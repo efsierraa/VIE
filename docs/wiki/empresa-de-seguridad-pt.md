@@ -36,6 +36,10 @@ A **superadministração da plataforma** entra por `/login` com o código reserv
 
 O primeiro superadministrador é criado por console com `seed_platform.py`. Se perder o telefone e os códigos de backup, a recuperação também é por console (`seed_platform.py --reset-2fa`). Os passos de implantação estão no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md).
 
+## Marca da organização
+
+Em `/plataforma`, cada organização tem um cartão **Marca da organização** onde a superadministração define seu tema de cor e logo base, com **Pré-visualização** antes de salvar. Essa marca se aplica a todos os condomínios da organização — passados, presentes e futuros — enquanto o condomínio não tiver personalização própria; o `admin` do condomínio só edita o override do seu condomínio em `/admin` e pode voltar a herdar. As mudanças da organização ficam em uma auditoria própria e as do condomínio no controle de edições. O logo é validado e convertido para PNG no servidor; são aceitos PNG, JPG ou WebP estáticos de até 2 MB e 4 MP (máximo 512 px e 256 KB de saída), sem SVG, HTML nem animações. `/login` continua com a marca VIE; `/reclamo/<token>` usa a marca do condomínio.
+
 ## Isolamento e login
 
 - **Login:** código do condomínio + usuário. O nome de usuário é único por condomínio; o mesmo usuário pode existir em dois condomínios. O navegador lembra o código depois de digitá-lo uma vez.

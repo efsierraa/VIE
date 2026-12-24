@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_marca.html" import tarjeta_marca with context %}
 {% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set opciones_pais = paises_opciones() %}
@@ -873,6 +874,16 @@
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
 
+  {{ tarjeta_marca(
+    "marca-organizacion-" ~ item.o.id,
+    "/api/plataforma/organizaciones/" ~ item.o.id ~ "/marca",
+    item.marca,
+    es_organizacion=true,
+    titulo=t('marca.titulo_organizacion'),
+    intro=t('marca.intro_organizacion'),
+    nombre_org=item.o.name
+  ) }}
+
   {% if not item.conjuntos %}
   <p class="hint">{{ t('plataforma.org_sin_conjuntos') }}</p>
   {% endif %}
@@ -963,6 +974,7 @@
 
 {% block scripts %}
 <script src="{{ estatico('/static/js/invitacion_ui.js') }}" defer></script>
+<script src="{{ estatico('/static/js/marca.js') }}" defer></script>
 <script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
 <script src="{{ estatico('/static/js/suscripcion_plataforma.js') }}" defer></script>
 <script src="{{ estatico('/static/js/asistente_uso.js') }}" defer></script>

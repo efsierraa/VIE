@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, marca, pii, recordatorios, suscripciones
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -2474,6 +2474,57 @@ def actualizar_configuracion_conjunto(
     }
 
 
+@router.post("/admin/marca")
+def actualizar_marca_conjunto(
+    request: Request,
+    tema: str | None = Form(None),
+    quitar_logo: bool = Form(False),
+    archivo: UploadFile | None = File(None),
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Guarda el override de marca del Conjunto del admin de sesión.
+
+    Acepta multipart para validar y guardar tema y logo en la misma
+    transacción. El Conjunto siempre sale de la sesión (`exigir_conjunto`),
+    nunca de un id del cliente; un admin no puede tocar otro Conjunto ni la
+    Organización. La edición queda en `EditLog` del Conjunto.
+    """
+    marca.validar_origen(request)
+    conjunto = db.get(Conjunto, exigir_conjunto(admin))
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+    try:
+        datos_logo = marca.procesar_logo(archivo) if archivo is not None else None
+        tema_cambio = marca.SIN_CAMBIO if tema is None else tema
+        estado, cambios = marca.actualizar_marca_conjunto(
+            db,
+            conjunto,
+            actor=admin,
+            tema=tema_cambio,
+            logo=datos_logo,
+            quitar_logo=bool(quitar_logo),
+        )
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc))
+    if cambios:
+        _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios)
+        try:
+            db.commit()
+        except SQLAlchemyError:
+            db.rollback()
+            log.exception("marca_conjunto_guardar_error conjunto=%s", conjunto.id)
+            raise HTTPException(500, "No se pudo guardar la marca del conjunto")
+        log.info(
+            "marca_conjunto_actualizada conjunto=%s por=%s cambios=%s",
+            conjunto.id,
+            admin.username,
+            " · ".join(cambios),
+        )
+    return {"ok": True, **estado}
+
+
 @router.post("/me/password")
 def change_my_password(
     request: Request,
@@ -4897,6 +4948,50 @@ def editar_organizacion(
         admin.username,
     )
     return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+
+
+@router.post("/plataforma/organizaciones/{organization_id}/marca")
+def actualizar_marca_organizacion(
+    organization_id: int,
+    request: Request,
+    tema: str | None = Form(None),
+    quitar_logo: bool = Form(False),
+    archivo: UploadFile | None = File(None),
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Guarda la marca base de la Organización (solo superadministrador).
+
+    La base aplica a todos sus Conjuntos, pasados, presentes y futuros, salvo
+    los que tengan override propio. Acepta multipart para guardar tema y logo
+    en la misma transacción y deja auditoría propia de Organización.
+    """
+    marca.validar_origen(request)
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise HTTPException(404, "Organización no encontrada")
+    try:
+        datos_logo = marca.procesar_logo(archivo) if archivo is not None else None
+        tema_cambio = marca.SIN_CAMBIO if tema is None else tema
+        estado, cambios = marca.actualizar_marca_organizacion(
+            db,
+            org,
+            actor=admin,
+            tema=tema_cambio,
+            logo=datos_logo,
+            quitar_logo=bool(quitar_logo),
+        )
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc))
+    if cambios:
+        try:
+            db.commit()
+        except SQLAlchemyError:
+            db.rollback()
+            log.exception("marca_organizacion_guardar_error org=%s", org.id)
+            raise HTTPException(500, "No se pudo guardar la marca de la organización")
+    return {"ok": True, **estado}
 
 
 @router.post("/plataforma/conjuntos")

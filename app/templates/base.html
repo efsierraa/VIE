@@ -1,3 +1,4 @@
+{% set marca = marca_actual() %}
 <!doctype html>
 <html lang="{{ lang_html|default(idioma)|e }}" dir="ltr">
 <head>
@@ -5,19 +6,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="{% block meta_description %}{{ t('base.meta_descripcion') }}{% endblock %}">
 <title>{% block title %}VIE{% endblock %}</title>
-<meta name="theme-color" content="#2e7d32">
+<meta name="theme-color" content="{{ marca.color|e }}">
 {% block head_recursos_qr %}{% endblock %}
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}
-<body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
+<body data-tema="{{ marca.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
 {% set ruta_actual = request.url.path.rstrip('/') if request is defined and request.url else '' %}
 {% set muestra_asistente = user is defined and user and (tabs|default([], true) or user.role == 'residente') and ruta_actual not in ('/soporte', '/admin/soporte') %}
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
-  <a class="brand" href="/">VIE</a>
+  <a class="brand{% if marca.logo_url %} con-logo{% endif %}" href="/">
+    {% if marca.logo_url %}<img class="brand-logo" src="{{ marca.logo_url|e }}" alt="">{% endif %}
+    <span{% if marca.logo_url %} class="solo-lector"{% endif %}>VIE</span>
+  </a>
   <nav>
     {% if user %}
     {% if user.role == "superadmin" %}

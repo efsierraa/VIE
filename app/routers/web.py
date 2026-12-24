@@ -27,6 +27,7 @@ from app import (
     asistente_soporte,
     i18n,
     integraciones,
+    marca,
     mercadopago,
     pii,
     prueba_correo,
@@ -380,6 +381,21 @@ def _zona_de_contexto(context):
     except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
         log.warning("filtro_fecha_zona_invalida; se usa %s", PAIS_DEFECTO)
         return zona_horaria_de(perfil_seguro(None))
+
+
+@pass_context
+def marca_actual(context):
+    """Marca efectiva para `base.html`; un contexto puede fijar `marca`."""
+    if context.get("marca") is not None:
+        return context.get("marca")
+    user = context.get("user")
+    conjunto = context.get("conjunto")
+    if conjunto is None and user is not None:
+        conjunto = getattr(user, "conjunto", None)
+    return marca.marca_publica(conjunto)
+
+
+templates.env.globals["marca_actual"] = marca_actual
 
 
 @pass_context
@@ -2530,6 +2546,7 @@ def plataforma_page(
                 "n_admins": admins_org,
                 "n_pendientes": pendientes_org,
                 "buscar": _texto_busqueda(fila_org.name),
+                "marca": marca.estado_organizacion(fila_org),
             }
         )
         totales["organizaciones"] += 1
@@ -2610,6 +2627,7 @@ def plataforma_page(
             ],
             "max_referencia_manual": panel_suscripciones["max_referencia_manual"],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
+            "temas": marca.opciones_tema(),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
@@ -2797,6 +2815,12 @@ def _contexto_reclamo_publico(
         ),
         "descripcion": paquete.description if paquete is not None else None,
         "es_tercero": bool(paquete.tercero) if paquete is not None else False,
+        "marca": marca.marca_publica(
+            conjunto,
+            logo_url_base=(
+                f"/reclamo/{quote(token, safe='')}/logo" if conjunto is not None else None
+            ),
+        ),
     }
     return contexto
 
@@ -2891,6 +2915,118 @@ def reclamo_publico_codigo(request: Request, token: str, db: Session = Depends(g
 def reclamo_publico_barras(request: Request, token: str, db: Session = Depends(get_db)):
     """PNG del Code128 cuando el conjunto usa barras; si no aplica, 404."""
     return _imagen_publica_reclamo(request, token, db, 1)
+
+
+_CABECERA_LOGO_PRIVADO = "private, max-age=31536000, immutable"
+
+
+def _logo_no_encontrado() -> Response:
+    return Response(
+        status_code=404,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+def _respuesta_logo(
+    db: Session,
+    *,
+    organization_id: int | None = None,
+    conjunto_id: int | None = None,
+    sha256: str,
+    cache_control: str = _CABECERA_LOGO_PRIVADO,
+    publico: bool = False,
+) -> Response:
+    contenido = marca.obtener_logo_bytes(
+        db,
+        organization_id=organization_id,
+        conjunto_id=conjunto_id,
+        sha256=sha256,
+    )
+    if not contenido:
+        return _logo_no_encontrado()
+    cabeceras = {
+        "Cache-Control": cache_control,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline",
+    }
+    if publico:
+        cabeceras.update(
+            {
+                "Referrer-Policy": "no-referrer",
+                "X-Robots-Tag": "noindex, nofollow",
+            }
+        )
+    else:
+        cabeceras["Vary"] = "Cookie"
+    return Response(content=contenido, media_type="image/png", headers=cabeceras)
+
+
+def _ambito_logo_efectivo(conjunto: Conjunto) -> tuple[dict[str, int] | None, str | None]:
+    if getattr(conjunto, "logo_sha256", None):
+        return {"conjunto_id": conjunto.id}, conjunto.logo_sha256
+    org = getattr(conjunto, "organization", None)
+    if org is not None and getattr(org, "logo_sha256", None):
+        return {"organization_id": org.id}, org.logo_sha256
+    return None, None
+
+
+@router.get("/marca/logo")
+def marca_logo_actual(request: Request, v: str = "", db: Session = Depends(get_db)):
+    """Logo efectivo del Conjunto de la sesión (override o base de Organización)."""
+    user = current_user_or_none(request, db)
+    if user is None or user.conjunto_id is None or user.conjunto is None:
+        return _logo_no_encontrado()
+    ambito, sha = _ambito_logo_efectivo(user.conjunto)
+    if not sha or not ambito or v != sha:
+        return _logo_no_encontrado()
+    return _respuesta_logo(db, sha256=sha, **ambito)
+
+
+@router.get("/plataforma/organizaciones/{organization_id}/logo")
+def marca_logo_organizacion(
+    organization_id: int,
+    request: Request,
+    v: str = "",
+    db: Session = Depends(get_db),
+):
+    """Logo base de una Organización para la tarjeta de /plataforma."""
+    user = current_user_or_none(request, db)
+    if user is None or user.role != ROLE_SUPERADMIN:
+        return _logo_no_encontrado()
+    org = db.get(Organization, organization_id)
+    if org is None or not org.logo_sha256 or v != org.logo_sha256:
+        return _logo_no_encontrado()
+    return _respuesta_logo(db, organization_id=org.id, sha256=org.logo_sha256)
+
+
+@router.get("/reclamo/{token}/logo")
+def marca_logo_reclamo(
+    request: Request, token: str, v: str = "", db: Session = Depends(get_db)
+):
+    """Logo del Conjunto resuelto por el token público de reclamo."""
+    try:
+        verificar_limite(request, "reclamo-paquete-logo", 600, 600)
+        registrar_intento(request, "reclamo-paquete-logo")
+    except HTTPException as exc:
+        if exc.status_code != 429:
+            raise
+        return Response(status_code=429, headers={"Cache-Control": "no-store"})
+    paquete = reclamo_paquete.resolver_paquete_por_token(db, token)
+    if paquete is None:
+        return _logo_no_encontrado()
+    conjunto = db.get(Conjunto, paquete.conjunto_id)
+    if conjunto is None:
+        return _logo_no_encontrado()
+    ambito, sha = _ambito_logo_efectivo(conjunto)
+    if not sha or not ambito or v != sha:
+        return _logo_no_encontrado()
+    return _respuesta_logo(
+        db,
+        sha256=sha,
+        cache_control="private, max-age=86400, immutable",
+        publico=True,
+        **ambito,
+    )
 
 
 # --- Residente ---------------------------------------------------------------
@@ -3391,6 +3527,8 @@ def admin_page(
             "whatsapp_configurado": canales["whatsapp_configurado"],
             "whatsapp_maestro_habilitado": canales["whatsapp_maestro_habilitado"],
             "prueba_aviso": _prueba_aviso(db, user),
+            "marca_estado": marca.estado_conjunto(conjunto),
+            "temas": marca.opciones_tema(),
         },
     )
 
