@@ -1,10 +1,12 @@
 // Marca visual: vista previa local de tema y logo antes de guardar.
 // La validación del cliente es solo respuesta inmediata; el servidor revalida
-// tipo real, píxeles, tamaño y re-codifica a PNG.
+// tipo real, píxeles, tamaño y re-codifica a PNG. Requiere i18n_base.js
+// (tSeguro); los helpers de aviso de app.js se usan si están disponibles.
 (() => {
   const TIPOS = new Set(["image/png", "image/jpeg", "image/webp"]);
   const MAX_BYTES = 2 * 1024 * 1024;
   const MAX_PIXELES = 4_000_000;
+  const VALOR_HEREDAR = "__heredar__";
   const CLAVE_AVISO_MARCA = "vie_marca_aviso";
 
   function recordarAvisoMarca(id, texto) {
@@ -22,21 +24,22 @@
     try {
       const crudo = sessionStorage.getItem(CLAVE_AVISO_MARCA);
       if (!crudo) return;
-      sessionStorage.removeItem(CLAVE_AVISO_MARCA);
       dato = JSON.parse(crudo);
     } catch (error) {
       return;
     }
-    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
-    if (!document.getElementById(`${dato.id}-aviso`)) {
-      if (typeof recordarAviso === "function") recordarAviso(dato.texto);
-      else {
-        try {
-          sessionStorage.setItem(CLAVE_AVISO_MARCA, JSON.stringify(dato));
-        } catch (error) {
-          // Sin sessionStorage ni helpers el aviso no tiene dónde persistir.
-        }
+    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") {
+      try {
+        sessionStorage.removeItem(CLAVE_AVISO_MARCA);
+      } catch (error) {
+        // Sin sessionStorage no hay aviso que limpiar.
       }
+      return;
+    }
+    if (!document.getElementById(`${dato.id}-aviso`)) return;
+    try {
+      sessionStorage.removeItem(CLAVE_AVISO_MARCA);
+    } catch (error) {
       return;
     }
     if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);
@@ -84,7 +87,7 @@
   }
 
   function temaPrevia(previa, select) {
-    const elegido = select && select.value && select.value !== "__heredar__" ? select.value : "";
+    const elegido = select && select.value && select.value !== VALOR_HEREDAR ? select.value : "";
     previa.dataset.tema = elegido || previa.dataset.temaHeredado || "vie";
   }
 
@@ -116,11 +119,15 @@
 
     const restaurarLogo = () => logoInicialVisible(previa, quitar);
 
-    select.addEventListener("change", () => temaPrevia(previa, select));
+    select.addEventListener("change", () => {
+      if (enviando) return;
+      temaPrevia(previa, select);
+    });
     temaPrevia(previa, select);
 
     if (quitar) {
       quitar.addEventListener("change", () => {
+        if (enviando) return;
         sondaId += 1;
         archivoValido = true;
         if (boton) boton.disabled = false;
@@ -137,6 +144,7 @@
     }
 
     archivo.addEventListener("change", () => {
+      if (enviando) return;
       if (typeof ocultarAviso === "function") ocultarAviso(`${id}-aviso`);
       sondaId += 1;
       const miSonda = sondaId;
@@ -151,13 +159,13 @@
       if (!tipoAceptado(file)) {
         archivo.value = "";
         restaurarLogo();
-        mensaje(id, window.t("js.marca.archivo_tipo"), true);
+        mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
         return;
       }
       if (file.size > MAX_BYTES) {
         archivo.value = "";
         restaurarLogo();
-        mensaje(id, window.t("js.marca.archivo_grande"), true);
+        mensaje(id, window.tSeguro("js.marca.archivo_grande"), true);
         return;
       }
       archivoValido = false;
@@ -172,7 +180,7 @@
           liberarArchivo();
           restaurarLogo();
           if (boton) boton.disabled = false;
-          mensaje(id, window.t("js.marca.archivo_pixeles"), true);
+          mensaje(id, window.tSeguro("js.marca.archivo_pixeles"), true);
           return;
         }
         if (!dibujarLogoArchivo(previa, sonda)) {
@@ -181,7 +189,7 @@
           liberarArchivo();
           restaurarLogo();
           if (boton) boton.disabled = false;
-          mensaje(id, window.t("js.marca.archivo_tipo"), true);
+          mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
           return;
         }
         if (quitar) quitar.checked = false;
@@ -195,7 +203,7 @@
         liberarArchivo();
         restaurarLogo();
         if (boton) boton.disabled = false;
-        mensaje(id, window.t("js.marca.archivo_tipo"), true);
+        mensaje(id, window.tSeguro("js.marca.archivo_tipo"), true);
       };
       sonda.src = urlArchivo;
     });
@@ -207,14 +215,14 @@
       if (typeof ocultarAviso === "function") ocultarAviso(`${id}-aviso`);
       const file = archivo.files && archivo.files[0];
       if (file && !archivoValido) {
-        mensaje(id, window.t("js.marca.archivo_procesando"), true);
+        mensaje(id, window.tSeguro("js.marca.archivo_procesando"), true);
         enviando = false;
         return;
       }
       if (file && (!tipoAceptado(file) || file.size > MAX_BYTES)) {
         const texto = !tipoAceptado(file)
-          ? window.t("js.marca.archivo_tipo")
-          : window.t("js.marca.archivo_grande");
+          ? window.tSeguro("js.marca.archivo_tipo")
+          : window.tSeguro("js.marca.archivo_grande");
         mensaje(id, texto, true);
         enviando = false;
         return;
@@ -223,6 +231,11 @@
       datos.append("tema", select.value);
       if (quitar && quitar.checked) datos.append("quitar_logo", "1");
       if (file && !(quitar && quitar.checked)) datos.append("archivo", file);
+      const controles = [select, archivo];
+      if (quitar) controles.push(quitar);
+      controles.forEach((control) => {
+        control.disabled = true;
+      });
       if (boton) {
         boton.disabled = true;
         boton.setAttribute("aria-busy", "true");
@@ -234,7 +247,10 @@
         });
         const j = (await leerJson(r)) || {};
         if (r.ok && j.ok) {
-          const texto = window.t("js.marca.guardada");
+          const texto = window.tSeguro("js.marca.guardada");
+          archivo.value = "";
+          archivoValido = true;
+          liberarArchivo();
           if (recordarAvisoMarca(id, texto)) {
             if (typeof recordarDestino === "function") recordarDestino(`#${id}`);
             location.reload();
@@ -247,18 +263,25 @@
         const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
         mensaje(
           id,
-          detalle || window.t(r.ok ? "js.marca.sin_confirmar" : "js.marca.error_guardar"),
+          detalle || window.tSeguro(r.ok ? "js.marca.sin_confirmar" : "js.marca.error_guardar"),
           true
         );
       } catch (error) {
         console.error("guardar marca:", error);
+        const sinConexion =
+          typeof AVISO_SIN_CONEXION === "string"
+            ? AVISO_SIN_CONEXION
+            : window.tSeguro("app.sin_conexion");
         mensaje(
           id,
-          `${window.t("js.marca.error_guardar")} ${typeof AVISO_SIN_CONEXION === "string" ? AVISO_SIN_CONEXION : ""}`.trim(),
+          `${window.tSeguro("js.marca.error_guardar")} ${sinConexion}`.trim(),
           true
         );
       } finally {
         enviando = false;
+        controles.forEach((control) => {
+          control.disabled = false;
+        });
         if (boton) {
           boton.disabled = false;
           boton.removeAttribute("aria-busy");

@@ -54,6 +54,12 @@ MAX_LOGO_SALIDA_BYTES = 256 * 1024
 SIN_CAMBIO = object()
 
 
+def validar_conflicto_logo(tiene_logo: bool, quitar_logo: bool) -> None:
+    """Rechaza reemplazar y quitar el logo en la misma petición."""
+    if tiene_logo and quitar_logo:
+        raise ValueError(i18n.t("error.marca.ambos_logo"))
+
+
 class LogoInvalido(ValueError):
     """Error de validación de logo con mensaje ya traducido."""
 
@@ -304,6 +310,9 @@ def _guardar_logo(
 ) -> None:
     if organization is not None:
         _borrar_logos(db, organization_id=organization.id)
+        # El DELETE de SQLAlchemy se emite al ejecutarlo; el flush deja
+        # explícito el orden antes del INSERT del nuevo logo.
+        db.flush()
         organization.logo_sha256 = datos["sha256"]
         db.add(
             MarcaLogo(
@@ -319,6 +328,7 @@ def _guardar_logo(
         )
     elif conjunto is not None:
         _borrar_logos(db, conjunto_id=conjunto.id)
+        db.flush()
         conjunto.logo_sha256 = datos["sha256"]
         db.add(
             MarcaLogo(
@@ -370,8 +380,7 @@ def actualizar_marca_conjunto(
     quitar_logo: bool = False,
 ) -> tuple[dict, list[str]]:
     """Aplica tema/logo al override del Conjunto; devuelve estado y cambios."""
-    if logo is not None and quitar_logo:
-        raise ValueError(i18n.t("error.marca.ambos_logo"))
+    validar_conflicto_logo(logo is not None, quitar_logo)
     antes = _efectivo(conjunto)
     cambios: list[str] = []
     if tema is not SIN_CAMBIO:
@@ -414,8 +423,7 @@ def actualizar_marca_organizacion(
     quitar_logo: bool = False,
 ) -> tuple[dict, list[str]]:
     """Aplica tema/logo base de Organización y deja auditoría propia."""
-    if logo is not None and quitar_logo:
-        raise ValueError(i18n.t("error.marca.ambos_logo"))
+    validar_conflicto_logo(logo is not None, quitar_logo)
     tema_anterior = org.tema
     logo_anterior = org.logo_sha256
     cambios: list[str] = []

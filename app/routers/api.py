@@ -2494,9 +2494,8 @@ def actualizar_marca_conjunto(
     conjunto = db.get(Conjunto, exigir_conjunto(admin))
     if conjunto is None:
         raise HTTPException(404, "Conjunto no encontrado")
-    if archivo is not None and quitar_logo:
-        raise HTTPException(400, i18n.t("error.marca.ambos_logo"))
     try:
+        marca.validar_conflicto_logo(archivo is not None, bool(quitar_logo))
         datos_logo = marca.procesar_logo(archivo) if archivo is not None else None
         tema_cambio = marca.SIN_CAMBIO if tema is None else tema
         estado, cambios = marca.actualizar_marca_conjunto(
@@ -4972,9 +4971,8 @@ def actualizar_marca_organizacion(
     org = db.get(Organization, organization_id)
     if org is None:
         raise HTTPException(404, "Organización no encontrada")
-    if archivo is not None and quitar_logo:
-        raise HTTPException(400, i18n.t("error.marca.ambos_logo"))
     try:
+        marca.validar_conflicto_logo(archivo is not None, bool(quitar_logo))
         datos_logo = marca.procesar_logo(archivo) if archivo is not None else None
         tema_cambio = marca.SIN_CAMBIO if tema is None else tema
         estado, cambios = marca.actualizar_marca_organizacion(

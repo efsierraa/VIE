@@ -171,8 +171,8 @@
   es_organizacion=false,
   titulo=t('marca.titulo_admin'),
   intro=t('marca.intro_admin'),
-  nombre_org=(user.conjunto.organization.name if user.conjunto.organization else '—'),
-  nombre_conj=user.conjunto.name
+  nombre_org=(user.conjunto.organization.name if user.conjunto and user.conjunto.organization else '—'),
+  nombre_conj=(user.conjunto.name if user.conjunto else '')
 ) }}
 
 <section class="card">
