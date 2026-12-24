@@ -20,7 +20,7 @@
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : null;
   const reduce = mediaReduce || { matches: false };
-  const intervalo = Number(demo.dataset.intervalo) || 6500;
+  const intervalo = 6500;
   let indice = 0;
   let temporizador = null;
   let pausaUsuario = false;
@@ -62,7 +62,9 @@
     detener();
     if (detenida()) return;
     temporizador = window.setInterval(() => {
-      mostrar((indice + 1) % escenas.length);
+      const siguiente = (indice + 1) % escenas.length;
+      precargarEscena((siguiente + 1) % escenas.length);
+      mostrar(siguiente);
     }, intervalo);
   }
 
@@ -122,6 +124,10 @@
   }
 
   function iniciarObservador() {
+    if (observador) {
+      observador.disconnect();
+      observador = null;
+    }
     if ("IntersectionObserver" in window) {
       try {
         observador = new IntersectionObserver((entradas) => {
@@ -154,12 +160,12 @@
     programar();
   }
 
-  function precargarEscenas() {
-    escenas.slice(1).forEach((escena) => {
-      escena.querySelectorAll("img[src]").forEach((img) => {
-        const precarga = new Image();
-        precarga.src = img.currentSrc || img.src;
-      });
+  function precargarEscena(i) {
+    const escena = escenas[i];
+    if (!escena || escena === escenas[indice]) return;
+    escena.querySelectorAll("img[src]").forEach((img) => {
+      const precarga = new Image();
+      precarga.src = img.currentSrc || img.src;
     });
   }
 
@@ -189,13 +195,14 @@
     enPantalla = false;
     pintarControl();
     mostrar(indice);
+    desconectarEventos();
     conectarEventos();
     iniciarObservador();
   }
 
   window.addEventListener("pageshow", alRestaurarPagina);
-  if (document.readyState === "complete") precargarEscenas();
-  else window.addEventListener("load", precargarEscenas, { once: true });
+  if (document.readyState === "complete") precargarEscena(1);
+  else window.addEventListener("load", () => precargarEscena(1), { once: true });
   conectarEventos();
   pintarControl();
   mostrar(0);
