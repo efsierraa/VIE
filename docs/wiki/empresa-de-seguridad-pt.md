@@ -83,6 +83,12 @@ O pagamento automático usa Mercado Pago Assinaturas em COP e um webhook assinad
 
 O plano Organização de autoatendimento permite comprar até o limite vigente (10 por padrão), que aparece com seu valor atual na tela. Se uma organização precisar de mais condomínios do que esse limite, deve escrever para vendas em `mariana.vazquez@vie-app.co`. O aviso aparece em `/suscribirse` (plano Organização), em `/suscripcion` (cartão Plano Organização e ao atingir o limite), nos erros de limite, em `/condiciones`, na landing, nesta wiki e nos READMEs. O contato é um link `mailto:` que não depende de SMTP nem do Mercado Pago; o operador pode alterá-lo com `VIE_VENTAS_EMAIL` (padrão `mariana.vazquez@vie-app.co`). A superadministração atende esses casos com o CSV da plataforma; o autoatendimento não muda.
 
+**O que explicar no suporte.** Se uma organização precisar de mais de 10 condomínios, o autoatendimento não basta: a pessoa deve escrever para vendas em `mariana.vazquez@vie-app.co`. Vendas ou superadministração importa o CSV em `/plataforma → Assinaturas por CSV`, envia a cada responsável o link de cobrança do seu condomínio e a pessoa paga com Mercado Pago ou solicita pagamento manual; a superadministração ativa o pagamento em `/plataforma → Pagamentos manuais`. O aviso dentro do app e o limite atingido aparecem assim:
+
+![Aviso de vendas do plano Organização](suscripciones-mas-10-aviso.png)
+
+![Limite de condomínios atingido na gestão da assinatura](suscripciones-tope-alcanzado.png)
+
 ### Pagamentos manuais para o suporte
 
 A superadministração entra em `/login` com o código `plataforma` e 2FA. O caminho é `/plataforma → Pagamentos manuais`. O cartão fica sempre visível e reúne o **pagamento manual**, as **solicitações** pendentes e o histórico.
@@ -116,6 +122,12 @@ A superadministração assina vários condomínios de uma **organização existe
 6. Confirme a importação. Se alguma linha tiver erro, nada é criado nem modificado. Reimportar o mesmo CSV é seguro: os condomínios existentes com assinatura são relatados como duplicados sem alterar dados nem girar tokens.
 7. Copie ou baixe a tabela completa `conjunto → enlace`. O botão **Links de cobrança** de cada organização volta a mostrar e baixar essa tabela, sem o corte em 100 da lista de assinaturas.
 8. Se faltar a administração de um condomínio, convide-a depois com o fluxo atual de `/plataforma`; o CSV não cria usuários. Envie a cada responsável o link público do seu condomínio.
+
+![Pré-visualização do CSV de assinaturas](suscripciones-csv-vista-previa.png)
+
+![Resultado com os links de cobrança](suscripciones-csv-resultado.png)
+
+![Diálogo de links de cobrança da organização](suscripciones-csv-enlaces.png)
 
 **Colunas do modelo.**
 

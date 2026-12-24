@@ -5501,6 +5501,34 @@ def _error_bd_plataforma_asistente(
     )
 
 
+@router.get("/asistente/imagen/{archivo}")
+def imagen_asistente(
+    request: Request,
+    archivo: str,
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+):
+    """Sirve una imagen plana de la wiki activa al diálogo de soporte."""
+    try:
+        verificar_limite(request, "asistente-imagen", 120, 60)
+    except HTTPException as exc:
+        raise HTTPException(
+            429, i18n.tr(request, "error.api.demasiados_intentos")
+        ) from exc
+    registrar_intento(request, "asistente-imagen")
+    resultado = asistente_soporte.leer_imagen_wiki(archivo)
+    if resultado is None:
+        raise HTTPException(404, "Imagen no encontrada")
+    datos, media_type = resultado
+    return Response(
+        content=datos,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "private, max-age=60",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get("/asistente/estado")
 def estado_asistente(
     user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),

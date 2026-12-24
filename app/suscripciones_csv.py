@@ -231,6 +231,7 @@ def _fila_publica(fila: dict) -> dict:
     publica.setdefault("conjunto_id", None)
     publica.setdefault("suscripcion_id", None)
     publica.setdefault("convertido", False)
+    publica["origen_exento"] = bool(fila.get("_era_exento"))
     return publica
 
 
@@ -252,6 +253,7 @@ def _evaluar_filas(
     *,
     convertir_exentos: bool,
     base_url: str | None = None,
+    bloquear: bool = True,
 ) -> list[dict]:
     """Valida todas las filas contra la base y devuelve filas con estado."""
     cfg = suscripciones.config_lectura(db)
@@ -273,7 +275,7 @@ def _evaluar_filas(
     for linea, cruda in filas_crudas:
         valores = _valores_de_fila(cruda, mapa)
         error_estructura = None
-        if len(cruda) != len(mapa):
+        if len(cruda) > len(mapa):
             error_estructura = i18n.t(
                 "error.api.suscripciones_csv_fila_columnas",
                 esperadas=len(mapa),
@@ -292,14 +294,14 @@ def _evaluar_filas(
     codigos_lista = sorted(codigos)
     for inicio in range(0, len(codigos_lista), 400):
         lote = codigos_lista[inicio : inicio + 400]
-        for conjunto in (
+        consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
             .filter(func.lower(Conjunto.code).in_(lote))
-            .with_for_update(read=True)
-            .populate_existing()
-            .all()
-        ):
+        )
+        if bloquear:
+            consulta = consulta.with_for_update(read=True).populate_existing()
+        for conjunto in consulta.all():
             existentes_global[(conjunto.code or "").strip().lower()] = conjunto
 
     correo_fallback: str | None = None
@@ -513,6 +515,17 @@ def _evaluar_filas(
     return filas
 
 
+def _resetear_filas_revertidas(filas: list[dict]) -> None:
+    for fila in filas:
+        if fila["estado"] in ("creado", "convertido"):
+            fila["estado"] = "error"
+            fila["motivo"] = i18n.t("error.api.suscripciones_csv_con_errores")
+            fila["conjunto_id"] = None
+            fila["suscripcion_id"] = None
+            fila["enlace"] = None
+            fila["convertido"] = False
+
+
 def _errores_texto(filas: list[dict]) -> list[str]:
     return [
         i18n.t(
@@ -560,6 +573,7 @@ def previsualizar_suscripciones_csv(
         mapa,
         convertir_exentos=convertir_exentos,
         base_url=base_url,
+        bloquear=False,
     )
     archivo, _referencia = _contexto_archivo(raw, nombre_archivo)
     resumen = _resumen(filas)
@@ -586,7 +600,12 @@ def importar_suscripciones_csv(
     convertir_exentos: bool = False,
     base_url: str | None = None,
 ) -> dict:
-    """Importa el lote completo en una sola transacción o no crea nada."""
+    """Importa el lote completo en una sola transacción o no crea nada.
+
+    Bloquea la fila de Organization con FOR UPDATE cuando el motor lo soporta
+    para serializar importaciones de la misma organización; los índices únicos
+    de código y nombre de Conjunto son la última defensa ante concurrencia.
+    """
     filas_crudas, mapa = _parsear_csv(raw)
     org = (
         db.query(Organization)
@@ -744,6 +763,7 @@ def importar_suscripciones_csv(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        _resetear_filas_revertidas(filas)
         log.warning(
             "suscripciones_csv_integridad org=%s actor=%s tipo=%s",
             org.id,
@@ -755,8 +775,10 @@ def importar_suscripciones_csv(
             errores=[i18n.t("error.api.suscripciones_csv_datos_duplicados")],
             filas=[_fila_publica(fila) for fila in filas],
         ) from exc
-    except ErrorLote:
+    except ErrorLote as exc:
         db.rollback()
+        _resetear_filas_revertidas(filas)
+        exc.filas = [_fila_publica(fila) for fila in filas]
         raise
     except SQLAlchemyError as exc:
         db.rollback()

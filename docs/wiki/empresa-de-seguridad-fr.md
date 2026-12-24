@@ -83,6 +83,12 @@ Le paiement automatique utilise Mercado Pago Abonnements en COP et un webhook si
 
 Le forfait Organisation en libre-service permet d’acheter jusqu’à la limite en vigueur (10 par défaut), affichée avec sa valeur actuelle à l’écran. Si une organisation a besoin de plus d’immeubles que cette limite, elle doit écrire aux ventes à `mariana.vazquez@vie-app.co`. L’avis apparaît dans `/suscribirse` (forfait Organisation), dans `/suscripcion` (carte Forfait Organisation et lorsque la limite est atteinte), dans les erreurs de limite, dans `/condiciones`, sur la page d’accueil, dans cette wiki et dans les README. Le contact est un lien `mailto:` qui ne dépend ni de SMTP ni de Mercado Pago ; l’opérateur peut le modifier avec `VIE_VENTAS_EMAIL` (par défaut `mariana.vazquez@vie-app.co`). La superadministration traite ces cas avec le CSV de la plateforme ; le libre-service ne change pas.
 
+**À expliquer pour l’assistance.** Si une organisation a besoin de plus de 10 immeubles, le libre-service ne suffit pas : la personne doit écrire aux ventes à `mariana.vazquez@vie-app.co`. Les ventes ou la superadministration importent le CSV dans `/plataforma → Abonnements par CSV`, envoient à chaque responsable le lien de paiement de son immeuble et la personne paie avec Mercado Pago ou demande un paiement manuel ; la superadministration active le paiement dans `/plataforma → Paiements manuels`. L’avis dans l’application et la limite atteinte ressemblent à ceci :
+
+![Avis des ventes du forfait Organisation](suscripciones-mas-10-aviso.png)
+
+![Limite d’immeubles atteinte dans la gestion de l’abonnement](suscripciones-tope-alcanzado.png)
+
 ### Paiements manuels pour l’assistance
 
 La superadministration se connecte à `/login` avec le code `plataforma` et la 2FA. Le chemin est `/plataforma → Paiements manuels`. La carte reste toujours visible et regroupe le **paiement manuel**, les **demandes** en attente et leur historique.
@@ -116,6 +122,12 @@ La superadministration abonne plusieurs immeubles d’une **organisation existan
 6. Confirmez l’importation. Si une ligne contient une erreur, rien n’est créé ni modifié. Réimporter le même CSV est sûr : les immeubles existants avec abonnement sont signalés comme doublons sans modifier les données ni faire tourner les jetons.
 7. Copiez ou téléchargez le tableau complet `conjunto → enlace`. Le bouton **Liens de paiement** de chaque organisation réaffiche et télécharge ce tableau, sans la coupure à 100 de la liste des abonnements.
 8. S’il manque l’administration d’un immeuble, invitez-la ensuite avec le parcours actuel de `/plataforma` ; le CSV ne crée pas d’utilisateurs. Envoyez à chaque responsable le lien public de son immeuble.
+
+![Aperçu du CSV des abonnements](suscripciones-csv-vista-previa.png)
+
+![Résultat avec les liens de paiement](suscripciones-csv-resultado.png)
+
+![Dialogue des liens de paiement de l’organisation](suscripciones-csv-enlaces.png)
 
 **Colonnes du modèle.**
 

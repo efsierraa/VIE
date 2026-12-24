@@ -29,8 +29,9 @@ def registrar_edicion(
     destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
     if destino is None:
         log.warning(
-            "edicion_sin_conjunto entity=%s editor=%s cambios=%s",
+            "edicion_sin_conjunto entity=%s uuid=%s editor=%s cambios=%s",
             entity_type,
+            entity_uuid,
             editor.username,
             " · ".join(cambios),
         )

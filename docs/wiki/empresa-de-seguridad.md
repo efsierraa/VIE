@@ -83,6 +83,12 @@ El pago automático usa Mercado Pago Suscripciones en COP y un webhook firmado e
 
 El plan Organización de autoservicio permite comprar hasta el tope vigente (10 por defecto), que se muestra con su valor actual en la pantalla. Si una organización necesita más conjuntos que ese tope, debe escribir a ventas en `mariana.vazquez@vie-app.co`. El aviso aparece en `/suscribirse` (plan Organización), en `/suscripcion` (tarjeta Plan Organización y al alcanzar el tope), en los errores de límite, en `/condiciones`, en la portada, en esta wiki y en los README. El contacto es un enlace `mailto:` que no depende de SMTP ni de Mercado Pago; el operador puede cambiarlo con `VIE_VENTAS_EMAIL` (por defecto `mariana.vazquez@vie-app.co`). La superadministración atiende estos casos con el CSV de plataforma; el autoservicio no cambia.
 
+**Qué explicar en soporte.** Si una organización necesita más de 10 conjuntos, el autoservicio no alcanza: la persona debe escribir a ventas a `mariana.vazquez@vie-app.co`. Ventas o superadministración importa el CSV en `/plataforma → Suscripciones por CSV`, envía a cada responsable el enlace de cobro de su Conjunto y la persona paga con Mercado Pago o solicita pago manual; superadministración activa el pago en `/plataforma → Pagos manuales`. El aviso dentro de la app y el tope alcanzado se ven así:
+
+![Aviso de ventas del plan Organización](suscripciones-mas-10-aviso.png)
+
+![Tope de conjuntos alcanzado en la gestión de suscripción](suscripciones-tope-alcanzado.png)
+
 ### Pagos manuales para el asistente de soporte
 
 La persona de superadministración entra por `/login` con el código `plataforma` y su 2FA. La ruta es `/plataforma → Pagos manuales`. Esta tarjeta está siempre visible y agrupa el **pago manual**, las **solicitudes** pendientes y su historial.
@@ -116,6 +122,12 @@ La superadministración suscribe varios conjuntos de una **Organización existen
 6. Confirma la importación. Si alguna fila tiene error, no se crea ni se modifica nada. Volver a importar el mismo CSV es seguro: los conjuntos existentes con suscripción se reportan como duplicados sin modificar datos ni rotar tokens.
 7. Copia o descarga la tabla completa `conjunto → enlace`. El botón **Enlaces de cobro** de cada Organización vuelve a mostrar y descargar esa tabla, sin el corte a 100 de la lista de suscripciones.
 8. Si falta la administración de un Conjunto, invítala después con el flujo actual de `/plataforma`; el CSV no crea usuarios. Envía a cada responsable el enlace público de su Conjunto.
+
+![Vista previa del CSV de suscripciones](suscripciones-csv-vista-previa.png)
+
+![Resultado con los enlaces de cobro](suscripciones-csv-resultado.png)
+
+![Diálogo de enlaces de cobro de la organización](suscripciones-csv-enlaces.png)
 
 **Columnas de la plantilla.**
 

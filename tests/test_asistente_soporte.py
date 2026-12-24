@@ -85,14 +85,17 @@ def cliente_superadmin():
             db.commit()
 
 
-def _mock_modelo(monkeypatch, *, texto="Respuesta de prueba.", slugs=None):
+def _mock_modelo(monkeypatch, *, texto="Respuesta de prueba.", slugs=None, imagenes=None):
     llamadas = []
 
     def falso(mensajes, *, url, api_key, modelo):
         llamadas.append(
             {"mensajes": mensajes, "url": url, "api_key": api_key, "modelo": modelo}
         )
-        return json.dumps({"texto": texto, "slugs": slugs if slugs is not None else ["piscina"]})
+        datos = {"texto": texto, "slugs": slugs if slugs is not None else ["piscina"]}
+        if imagenes is not None:
+            datos["imagenes"] = imagenes
+        return json.dumps(datos)
 
     monkeypatch.setattr(asistente, "llamar_modelo", falso)
     return llamadas
@@ -364,6 +367,53 @@ def test_url_del_modelo_rechaza_esquemas_y_credenciales():
         "http://127.0.0.1"
     )
     assert asistente._validar_url_modelo("https://modelo.example/v1")
+
+
+def test_validar_respuesta_modelo_imagenes_y_prompt():
+    paginas = {p.slug: p for p in _paginas_docs_wiki()}
+    valida = asistente.validar_respuesta_modelo(
+        {
+            "texto": "Para más de 10 conjuntos escribe a ventas.",
+            "slugs": ["empresa-de-seguridad"],
+            "imagenes": [
+                {"archivo": "suscripciones-csv-vista-previa.png", "alt": "Vista previa"},
+                {"archivo": "no-existe.png", "alt": "Inventada"},
+                "suscripciones-mas-10-aviso.png",
+            ],
+        },
+        paginas,
+    )
+    assert valida["sin_cobertura"] is False
+    assert [img["archivo"] for img in valida["imagenes"]] == [
+        "suscripciones-csv-vista-previa.png",
+        "suscripciones-mas-10-aviso.png",
+    ]
+    assert valida["imagenes"][0]["url"] == (
+        "/api/asistente/imagen/suscripciones-csv-vista-previa.png"
+    )
+    resultados = asistente.recuperar(
+        "¿Cómo puedo contratar más de 10 conjuntos para una organización?", list(paginas.values())
+    )
+    mensajes = asistente.construir_mensajes(
+        "¿Cómo puedo contratar más de 10 conjuntos para una organización?", resultados
+    )
+    assert "imagenes" in mensajes[0]["content"]
+    contenido = json.loads(mensajes[1]["content"])
+    assert any(p.get("imagenes") for p in contenido["paginas"])
+
+
+def test_imagen_wiki_endpoint_protegido(client):
+    login(client, "guarda1")
+    r = client.get("/api/asistente/imagen/suscripciones-csv-vista-previa.png")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/png")
+    assert r.content.startswith(b"\x89PNG")
+    assert client.get("/api/asistente/imagen/no-existe.png").status_code == 404
+    assert client.get("/api/asistente/imagen/..%2Fqa.db").status_code == 404
+    anonimo = TestClient(app)
+    assert anonimo.get(
+        "/api/asistente/imagen/suscripciones-csv-vista-previa.png"
+    ).status_code == 401
 
 
 def test_validar_respuesta_modelo_rechaza_url_externa():

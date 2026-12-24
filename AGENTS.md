@@ -31,11 +31,9 @@ sin decir cuál, o porque empieza en el paso 3.
 
 ### Diagramas antes que párrafos
 
-Somos visuales. Para flujos, secuencias, estados, arquitectura, dependencias y decisiones
-usa Mermaid (bloque ` ```mermaid `), que GitHub y el chat renderizan. Para capturas,
-layouts o diagramas que Mermaid no puede dibujar, usa PNG o SVG versionados en `docs/` y
-enlázalos con texto alternativo. Un visual por idea; no repitas en prosa lo que el
-diagrama ya muestra. Si el diagrama no aclara una relación, no lo pongas.
+Somos visuales. Para flujos, secuencias, estados, arquitectura, dependencias y decisiones usa Mermaid (bloque ` ```mermaid `), que GitHub y el chat renderizan. Para capturas, layouts o diagramas que Mermaid no puede dibujar, usa PNG o SVG versionados en `docs/` y enlázalos con texto alternativo. Un visual por idea; no repitas en prosa lo que el diagrama ya muestra. Si el diagrama no aclara una relación, no lo pongas.
+
+En `docs/wiki/` las capturas reales de la app son archivos planos versionados en la misma carpeta que las páginas (`*.png`, `*.jpg` o `*.webp`), se enlazan con ruta relativa y texto alternativo, y se actualizan en la misma PR que el flujo que muestran. La sincronización de la wiki copia esos archivos y el agente de soporte puede devolverlos al usuario; la guía está en [`docs/wiki-publicacion.md`](docs/wiki-publicacion.md).
 
 ## Idiomas
 

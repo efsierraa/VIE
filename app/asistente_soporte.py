@@ -89,6 +89,18 @@ _URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
 _URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
 _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(((?:[^()]|\([^)]*\))*)\)")
 _MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
+_MD_IMAGEN_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_ARCHIVO_IMAGEN_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$", re.IGNORECASE
+)
+MIMES_IMAGEN_WIKI = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+MAX_IMAGENES_RESPUESTA = 3
+MAX_BYTES_IMAGEN_WIKI = 4 * 1024 * 1024
 
 
 def _limpiar_destino_url(destino: str) -> str:
@@ -377,6 +389,26 @@ class LimiteAsistente(RuntimeError):
 
 
 @dataclass(frozen=True)
+class ImagenWiki:
+    archivo: str
+    alt: str
+
+
+def _imagenes_de_contenido(contenido: str) -> tuple[ImagenWiki, ...]:
+    """Imágenes planas referenciadas por una página, sin rutas externas."""
+    imagenes = []
+    vistos = set()
+    for alt, destino in _MD_IMAGEN_RE.findall(contenido or ""):
+        archivo = destino.strip().strip("<>").split("#", 1)[0]
+        if not _ARCHIVO_IMAGEN_RE.fullmatch(archivo) or archivo in vistos:
+            continue
+        vistos.add(archivo)
+        alt_limpio = " ".join((alt or "").split())[:160] or archivo
+        imagenes.append(ImagenWiki(archivo=archivo, alt=alt_limpio))
+    return tuple(imagenes)
+
+
+@dataclass(frozen=True)
 class Pagina:
     slug: str
     titulo: str
@@ -385,12 +417,14 @@ class Pagina:
     normalizado: str = field(init=False, repr=False, compare=False)
     titulo_normalizado: str = field(init=False, repr=False, compare=False)
     bloques: tuple[tuple[str, str], ...] = field(init=False, repr=False, compare=False)
+    imagenes: tuple[ImagenWiki, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
         object.__setattr__(self, "normalizado", _normalizar(self.contenido))
         object.__setattr__(
             self, "titulo_normalizado", _normalizar(f"{self.titulo} {self.slug}")
         )
+        object.__setattr__(self, "imagenes", _imagenes_de_contenido(self.contenido))
         bloques = tuple(
             (bloque.strip(), _normalizar(bloque))
             for bloque in re.split(r"\n\s*\n", self.contenido.strip())
@@ -995,6 +1029,38 @@ def instrucciones_sistema(idioma: str | None = None) -> str:
     )
 
 
+def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
+    """Lee una imagen plana de la wiki activa; rechaza rutas y formatos no permitidos."""
+    if not isinstance(archivo, str) or not _ARCHIVO_IMAGEN_RE.fullmatch(archivo):
+        return None
+    configurado = (os.environ.get("VIE_WIKI_DIR") or "").strip()
+    if configurado:
+        directorio = Path(configurado)
+    else:
+        try:
+            obtener_paginas()
+        except WikiNoDisponible:
+            return None
+        directorio = _directorio_cache_remoto()
+    try:
+        base = directorio.resolve()
+        ruta = directorio / archivo
+        if ruta.is_symlink():
+            return None
+        resuelta = ruta.resolve()
+        if resuelta.parent != base or not resuelta.is_file():
+            return None
+        if resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
+            return None
+        datos = resuelta.read_bytes()
+    except OSError:
+        return None
+    mime = MIMES_IMAGEN_WIKI.get(resuelta.suffix.lower())
+    if mime is None:
+        return None
+    return datos, mime
+
+
 def construir_mensajes(
     pregunta: str,
     resultados: list[tuple[Pagina, str]],
@@ -1010,10 +1076,19 @@ def construir_mensajes(
     soporte de visión; nunca se escriben a disco ni se registran.
     """
     idioma_actual = _idioma(idioma)
-    paginas = [
-        {"slug": pagina.slug, "titulo": pagina.titulo, "extracto": extracto}
-        for pagina, extracto in resultados
-    ]
+    paginas = []
+    for pagina, extracto in resultados:
+        entrada = {
+            "slug": pagina.slug,
+            "titulo": pagina.titulo,
+            "extracto": extracto,
+        }
+        if pagina.imagenes:
+            entrada["imagenes"] = [
+                {"archivo": imagen.archivo, "alt": imagen.alt}
+                for imagen in pagina.imagenes
+            ]
+        paginas.append(entrada)
     datos_usuario = {
         "pregunta": pregunta,
         "paginas": paginas,
@@ -1026,6 +1101,8 @@ def construir_mensajes(
         datos_usuario["fotos_adjuntas"] = len(fotos)
     contenido_usuario = json.dumps(datos_usuario, ensure_ascii=False)
     sistema = instrucciones_sistema(idioma_actual)
+    if any(pagina.imagenes for pagina, _ in resultados):
+        sistema += "\n- " + i18n.traducir(idioma_actual, "asistente.regla_imagenes")
     if incluir_fotos:
         sistema += "\n- " + i18n.traducir(idioma_actual, "asistente.regla_fotos")
         contenido: str | list[dict] = [
@@ -1296,11 +1373,50 @@ def validar_respuesta_modelo(
             "texto": texto_sin_cobertura(idioma),
             "referencias": [],
             "sin_cobertura": True,
+            "imagenes": [],
         }
+    imagenes_permitidas = {}
+    for referencia in referencias:
+        pagina = paginas_por_slug.get(referencia["slug"])
+        if pagina is None:
+            continue
+        for imagen in pagina.imagenes:
+            imagenes_permitidas.setdefault(imagen.archivo, imagen.alt)
+    imagenes = []
+    vistas_imagenes = set()
+    crudas = datos.get("imagenes")
+    if isinstance(crudas, list):
+        for item in crudas:
+            if isinstance(item, dict):
+                archivo = item.get("archivo") or item.get("url") or ""
+                alt = item.get("alt")
+            elif isinstance(item, str):
+                archivo = item
+                alt = None
+            else:
+                continue
+            archivo = str(archivo).strip()
+            if archivo not in imagenes_permitidas or archivo in vistas_imagenes:
+                continue
+            vistas_imagenes.add(archivo)
+            if isinstance(alt, str) and alt.strip():
+                alt_limpio = " ".join(alt.split())[:160]
+            else:
+                alt_limpio = imagenes_permitidas[archivo]
+            imagenes.append(
+                {
+                    "archivo": archivo,
+                    "alt": alt_limpio,
+                    "url": f"/api/asistente/imagen/{quote(archivo, safe='')}",
+                }
+            )
+            if len(imagenes) >= MAX_IMAGENES_RESPUESTA:
+                break
     return {
         "texto": texto,
         "referencias": referencias,
         "sin_cobertura": False,
+        "imagenes": imagenes,
     }
 
 
@@ -2050,6 +2166,7 @@ def responder_pregunta(
             "texto": texto_sin_cobertura(idioma_actual),
             "referencias": [],
             "sin_cobertura": True,
+            "imagenes": [],
             **_fotos_de_respuesta(fotos_actuales, vision, idioma_actual),
         }
         return {

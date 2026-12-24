@@ -19,6 +19,34 @@
       };
   const urlOrg = (orgId, sufijo = "") =>
     `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones${sufijo}`;
+  const urlSegura = valor => {
+    if (!valor) return "";
+    try {
+      const url = new URL(valor, window.location.origin);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+  async function leerRespuestaSesion(respuesta, claveError) {
+    if (respuesta.status === 401) {
+      location.reload();
+      return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
+    }
+    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
+    const datos = await leerJsonRespuesta(respuesta);
+    if (respuesta.redirected || !tipo.includes("application/json")) {
+      return {ok: false, status: respuesta.status, detail: texto("plataforma.suscripciones_csv_error_sesion")};
+    }
+    if (!respuesta.ok) {
+      const detalle =
+        datos && typeof datos.detail === "string" && datos.detail.trim()
+          ? datos.detail.trim()
+          : texto(claveError);
+      return {ok: false, status: respuesta.status, detail: detalle, data: datos};
+    }
+    return {ok: true, data: datos};
+  }
 
   const ETIQUETAS_ESTADO = {
     crear: "plataforma.suscripciones_csv_estado_crear",
@@ -158,6 +186,7 @@
     if (resumenNodo) resumenNodo.textContent = "";
     if (inputFile) inputFile.disabled = false;
   }
+  // `leerRespuestaSesion` centraliza el contrato de error de ambos fetch.
 
   async function enviarCsv(url, archivo, convertirExentos, claveError) {
     const cuerpo = new FormData();
@@ -174,23 +203,7 @@
     } catch (error) {
       return {ok: false, status: 0, detail: texto("plataforma.suscripciones_csv_error_red")};
     }
-    if (respuesta.status === 401) {
-      location.reload();
-      return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
-    }
-    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
-    const datos = await leerJsonRespuesta(respuesta);
-    if (respuesta.redirected || !tipo.includes("application/json")) {
-      return {ok: false, status: respuesta.status, detail: texto("plataforma.suscripciones_csv_error_sesion")};
-    }
-    if (!respuesta.ok) {
-      const detalle =
-        datos && typeof datos.detail === "string" && datos.detail.trim()
-          ? datos.detail.trim()
-          : texto(claveError);
-      return {ok: false, status: respuesta.status, detail: detalle, data: datos};
-    }
-    return {ok: true, data: datos};
+    return leerRespuestaSesion(respuesta, claveError);
   }
 
   function pintarFilaPreview(fila) {
@@ -291,15 +304,16 @@
     if (opciones.conPrecio) {
       tr.appendChild(crearCelda(fila.precio || "—", texto("plataforma.suscripciones_csv_col_precio")));
     }
+    const destino = urlSegura(fila.enlace);
     const celdaEnlace = document.createElement("td");
     celdaEnlace.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_enlace");
-    if (fila.enlace) {
+    if (destino) {
       const enlace = document.createElement("a");
       enlace.className = "enlace-cobro";
-      enlace.href = fila.enlace;
+      enlace.href = destino;
       enlace.target = "_blank";
       enlace.rel = "noopener";
-      enlace.textContent = fila.enlace;
+      enlace.textContent = destino;
       celdaEnlace.appendChild(enlace);
     } else {
       celdaEnlace.textContent = texto("plataforma.suscripciones_csv_sin_enlace");
@@ -307,7 +321,7 @@
     tr.appendChild(celdaEnlace);
     const celdaAccion = document.createElement("td");
     celdaAccion.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_accion");
-    if (fila.enlace) celdaAccion.appendChild(crearBotonCopiar(fila.enlace, opciones.errorId));
+    if (destino) celdaAccion.appendChild(crearBotonCopiar(destino, opciones.errorId));
     else celdaAccion.textContent = "—";
     tr.appendChild(celdaAccion);
     return tr;
@@ -337,7 +351,7 @@
     });
     const org = datos.organizacion || {};
     if (descargarEnlaces) {
-      if (org.id) {
+      if (org.id && enlaces.length > 0) {
         descargarEnlaces.href = urlOrg(org.id, "/enlaces.csv");
         descargarEnlaces.hidden = false;
       } else {
@@ -494,27 +508,17 @@
       mostrarError(texto("plataforma.suscripciones_csv_enlaces_error"), dialogoError);
       return;
     }
-    if (respuesta.status === 401) {
-      location.reload();
-      return;
-    }
-    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
-    const datos = await leerJsonRespuesta(respuesta);
-    if (respuesta.redirected || !tipo.includes("application/json")) {
+    const lectura = await leerRespuestaSesion(
+      respuesta,
+      "plataforma.suscripciones_csv_enlaces_error"
+    );
+    if (lectura.recargando) return;
+    if (!lectura.ok) {
       mostrarEstado(dialogoEstado, "");
-      mostrarError(texto("plataforma.suscripciones_csv_error_sesion"), dialogoError);
+      mostrarError(lectura.detail, dialogoError);
       return;
     }
-    if (!respuesta.ok) {
-      mostrarEstado(dialogoEstado, "");
-      mostrarError(
-        datos && typeof datos.detail === "string" && datos.detail.trim()
-          ? datos.detail.trim()
-          : texto("plataforma.suscripciones_csv_enlaces_error"),
-        dialogoError
-      );
-      return;
-    }
+    const datos = lectura.data || {};
     mostrarEstado(dialogoEstado, "");
     const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
     if (dialogoFilas) {

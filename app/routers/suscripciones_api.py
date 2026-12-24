@@ -484,6 +484,9 @@ def enlaces_suscripciones_organizacion(
     db: Session = Depends(get_db),
 ):
     """Todos los conjuntos de la organización con su enlace público, sin corte."""
+    origen.exigir_origen(
+        request, db, requerido=True, clave_error="error.origen_no_permitido"
+    )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
     base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
@@ -502,6 +505,9 @@ def enlaces_suscripciones_organizacion_csv(
     db: Session = Depends(get_db),
 ):
     """Descarga CSV con BOM de los enlaces de cobro de la organización."""
+    origen.exigir_origen(
+        request, db, requerido=True, clave_error="error.origen_no_permitido"
+    )
     verificar_limite(request, "suscripciones-csv-enlaces", 60, 600)
     registrar_intento(request, "suscripciones-csv-enlaces")
     base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")

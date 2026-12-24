@@ -396,9 +396,21 @@ def test_permisos_origen_y_plantilla(client):
         == 403
     )
 
+    assert (
+        plataforma.get(
+            ruta_enlaces, headers={"Origin": "https://example.invalid"}
+        ).status_code
+        == 403
+    )
     assert _preview(plataforma, org["org_id"], contenido).status_code == 200
-    assert plataforma.get(ruta_enlaces).status_code == 200
-    assert plataforma.get(ruta_csv).status_code == 200
+    assert (
+        plataforma.get(ruta_enlaces, headers={"Origin": "http://testserver"}).status_code
+        == 200
+    )
+    assert (
+        plataforma.get(ruta_csv, headers={"Origin": "http://testserver"}).status_code
+        == 200
+    )
     r = _importar(plataforma, org["org_id"], contenido)
     assert r.status_code == 200, r.text
     assert r.json()["resumen"]["creados"] == 1
@@ -418,7 +430,7 @@ def test_preview_y_importacion_crean_conjuntos_activos_y_pendientes(client, conf
     cabecera = " Conjunto , CODIGO ,pais,precio,email_pago "
     contenido = _csv(
         [
-            _fila(f"Uno {sufijo}", f"u1{sufijo}"),
+            f"Uno {sufijo},u1{sufijo}",
             _fila(
                 f"Dos {sufijo}",
                 f"u2{sufijo}",
@@ -771,7 +783,7 @@ def test_validacion_csv_limites_y_fallo_guardar(client):
 
     # Filas con columnas estructurales incorrectas y campos inválidos.
     filas_invalidas = [
-        "solo,dos",
+        f"Demasiadas {sufijo},d{sufijo},CO,50000,,extra",
         f"Con nombre {sufijo},c1{sufijo},,,extra",
         f"A,c{sufijo},,,",
         f"Nombre Valido {sufijo},COD MAYUS,,,",
@@ -891,7 +903,7 @@ def test_enlaces_json_csv_sin_corte_y_celdas_seguras(client):
     login(plataforma, super_user, password=super_pass, conjunto=CODIGO_PLATAFORMA)
     ruta = f"/api/plataforma/organizaciones/{org['org_id']}/suscripciones/enlaces"
 
-    r = plataforma.get(ruta)
+    r = plataforma.get(ruta, headers={"Origin": "http://testserver"})
     assert r.status_code == 200, r.text
     datos = r.json()
     assert datos["total"] == 105
@@ -904,7 +916,7 @@ def test_enlaces_json_csv_sin_corte_y_celdas_seguras(client):
     assert exento["enlace"] is None
     assert "pagador346@example.com" not in r.text
 
-    r = plataforma.get(ruta + ".csv")
+    r = plataforma.get(ruta + ".csv", headers={"Origin": "http://testserver"})
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"]

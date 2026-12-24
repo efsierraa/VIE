@@ -3239,7 +3239,6 @@
   "plataforma.suscripciones_csv_sin_enlace": "Sem link",
   "plataforma.suscripciones_csv_sin_resultados": "A importação não gerou novos links.",
   "plataforma.suscripciones_csv_descargar_enlaces": "Baixar CSV de links",
-  "plataforma.suscripciones_csv_ver_enlaces": "Links de cobrança",
   "plataforma.suscripciones_csv_enlaces_titulo": "Links de cobrança",
   "plataforma.suscripciones_csv_enlaces_cargando": "Carregando links…",
   "plataforma.suscripciones_csv_enlaces_vacio": "Esta organização ainda não tem condomínios.",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_error_sesion": "Sua sessão expirou ou você não tem permissão. Entre novamente.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Primeiro pré-visualize o CSV; você poderá confirmar quando não houver erros.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "Ver links de cobrança de {organizacion}",
-  "error.api.suscripciones_csv_fila_error": "linha {linea}: {motivo}"
+  "error.api.suscripciones_csv_fila_error": "linha {linea}: {motivo}",
+  "asistente.regla_imagenes": "Além dos campos indicados acima, adicione ao mesmo objeto JSON o campo opcional `imagenes`: [{\"archivo\": \"arquivo.png\", \"alt\": \"descrição\"}] com até 2 imagens da lista `imagenes` das páginas que você citar em `slugs`. Use apenas arquivos dessa lista; não invente imagens, não coloque caminhos externos nem markdown de imagem dentro de `texto`."
 }

@@ -2123,6 +2123,19 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
 }
 .asistente-puntos span:nth-child(2) { animation-delay: 0.15s; }
 .asistente-puntos span:nth-child(3) { animation-delay: 0.3s; }
+.aviso-ventas { color: var(--gris-texto); }
+.asistente-imagenes {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.55rem;
+}
+.asistente-imagenes img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
 .asistente-referencias {
   margin: 0.45rem 0 0;
   padding-left: 1.1rem;

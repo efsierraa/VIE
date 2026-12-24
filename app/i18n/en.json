@@ -3239,7 +3239,6 @@
   "plataforma.suscripciones_csv_sin_enlace": "No link",
   "plataforma.suscripciones_csv_sin_resultados": "The import did not generate new links.",
   "plataforma.suscripciones_csv_descargar_enlaces": "Download links CSV",
-  "plataforma.suscripciones_csv_ver_enlaces": "Payment links",
   "plataforma.suscripciones_csv_enlaces_titulo": "Payment links",
   "plataforma.suscripciones_csv_enlaces_cargando": "Loading links…",
   "plataforma.suscripciones_csv_enlaces_vacio": "This organization has no communities yet.",
@@ -3264,5 +3263,6 @@
   "plataforma.suscripciones_csv_error_sesion": "Your session expired or you do not have permission. Sign in again.",
   "plataforma.suscripciones_csv_confirmar_ayuda": "Preview the CSV first; you can confirm when there are no errors.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "View payment links for {organizacion}",
-  "error.api.suscripciones_csv_fila_error": "line {linea}: {motivo}"
+  "error.api.suscripciones_csv_fila_error": "line {linea}: {motivo}",
+  "asistente.regla_imagenes": "In addition to the fields above, add the optional field `imagenes` to the same JSON object: [{\"archivo\": \"file.png\", \"alt\": \"description\"}] with up to 2 images from the `imagenes` list of the pages you cite in `slugs`. Use only files from that list; do not invent images, do not include external paths or image markdown inside `texto`."
 }

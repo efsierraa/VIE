@@ -57,6 +57,12 @@
       "fuera_de_wiki": false
     },
     {
+      "id": "suscripciones-mas-de-10",
+      "pregunta": "¿Cómo puedo contratar más de 10 conjuntos para una organización?",
+      "paginas_esperadas": ["empresa-de-seguridad", "administracion"],
+      "fuera_de_wiki": false
+    },
+    {
       "id": "visitas-vigencia-extendida",
       "pregunta": "¿Cuál es la vigencia de una visita extendida?",
       "paginas_esperadas": ["visitas", "residente"],

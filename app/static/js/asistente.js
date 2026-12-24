@@ -767,6 +767,32 @@ function configurarAsistente(dialogo) {
     aplicarEstado(datos);
   }
 
+  function agregarImagenesRespuesta(nodo, datos) {
+    const imagenes = Array.isArray(datos.imagenes) ? datos.imagenes : [];
+    const validas = [];
+    imagenes.forEach((imagen) => {
+      if (!imagen || typeof imagen !== "object") return;
+      const url = typeof imagen.url === "string" ? imagen.url.trim() : "";
+      if (!url.startsWith("/api/asistente/imagen/") || url.includes("//")) return;
+      const alt = typeof imagen.alt === "string" && imagen.alt.trim()
+        ? imagen.alt.trim()
+        : "";
+      if (!alt) return;
+      validas.push({url, alt});
+    });
+    if (!validas.length) return;
+    const galeria = document.createElement("div");
+    galeria.className = "asistente-imagenes";
+    validas.forEach(({url, alt}) => {
+      const imagen = document.createElement("img");
+      imagen.src = url;
+      imagen.alt = alt;
+      imagen.loading = "lazy";
+      galeria.appendChild(imagen);
+    });
+    nodo.appendChild(galeria);
+  }
+
   function agregarAvisoFotos(nodo, datos) {
     if (typeof datos.aviso_fotos !== "string" || !datos.aviso_fotos.trim()) return;
     const aviso = document.createElement("p");
@@ -809,6 +835,7 @@ function configurarAsistente(dialogo) {
       return nodo;
     }
     agregarAvisoFotos(nodo, datos);
+    agregarImagenesRespuesta(nodo, datos);
     if (!validas.length) return nodo;
     const ul = document.createElement("ul");
     ul.className = "asistente-referencias";

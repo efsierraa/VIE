@@ -83,6 +83,12 @@ Automatic payment uses Mercado Pago Suscripciones in COP and a signed webhook at
 
 The self-service Organization plan allows purchases up to the current limit (10 by default), which appears with its current value on screen. If an organization needs more communities than that limit, it must write to sales at `mariana.vazquez@vie-app.co`. The notice appears in `/suscribirse` (Organization plan), in `/suscripcion` (Organization plan card and when the limit is reached), in limit errors, in `/condiciones`, on the landing page, in this wiki, and in the READMEs. The contact is a `mailto:` link that does not depend on SMTP or Mercado Pago; the operator can change it with `VIE_VENTAS_EMAIL` (default `mariana.vazquez@vie-app.co`). Platform superadministration handles these cases with the platform CSV; self-service does not change.
 
+**What to explain in support.** If an organization needs more than 10 communities, self-service is not enough: the person must write to sales at `mariana.vazquez@vie-app.co`. Sales or superadministration imports the CSV in `/plataforma → Subscriptions by CSV`, sends each contact their community's payment link, and the person pays with Mercado Pago or requests manual payment; superadministration activates the payment in `/plataforma → Manual payments`. The notice inside the app and the reached limit look like this:
+
+![Organization plan sales notice](suscripciones-mas-10-aviso.png)
+
+![Community limit reached in subscription management](suscripciones-tope-alcanzado.png)
+
 ### Manual payments for support
 
 Superadministration signs in at `/login` with code `plataforma` and 2FA. The path is `/plataforma → Manual payments`. The card is always visible and groups **manual payments**, pending **requests**, and their history.
@@ -116,6 +122,12 @@ Platform superadministration subscribes several communities of an **existing org
 6. Confirm the import. If any row has an error, nothing is created or changed. Reimporting the same CSV is safe: existing communities with a subscription are reported as duplicates without changing data or rotating tokens.
 7. Copy or download the complete `conjunto → enlace` table. Each organization's **Payment links** button shows and downloads that table again, without the 100-item cutoff of the subscriptions list.
 8. If a community has no administration yet, invite it later with the current `/plataforma` flow; the CSV does not create users. Send each contact the public link for their community.
+
+![Subscription CSV preview](suscripciones-csv-vista-previa.png)
+
+![Result with payment links](suscripciones-csv-resultado.png)
+
+![Organization payment links dialog](suscripciones-csv-enlaces.png)
 
 **Template columns.**
 
