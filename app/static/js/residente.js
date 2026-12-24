@@ -43,6 +43,7 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
   const v = j.visit;
   result.dataset.visitUuid = v.uuid || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
+  if (contactoForm) contactoForm.hidden = !v.uuid;
   if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
@@ -96,6 +97,12 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
+  const emailInputAlta = form.querySelector('[name="visitor_email"]');
+  if (emailInputAlta) {
+    const emailAlta = validarEmailOpcional(emailInputAlta);
+    if (emailAlta === null) return;
+    data.visitor_email = emailAlta;
+  }
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docVisita = null;
   try {

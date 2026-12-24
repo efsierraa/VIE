@@ -1091,7 +1091,7 @@ def actualizar_contacto_visita(
         raise HTTPException(400, "error.api.pase_usado_o_cancelado")
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "error.api.qr_expirado")
-    pais = _pais_de_conjunto_id(db, visit.conjunto_id)
+    pais = _pais_de_usuario(user)
     cambios: list[str] = []
     celular = visit.visitor_celular
     celular_conservado = True

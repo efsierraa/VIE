@@ -885,8 +885,9 @@ def construir_aviso_visita(
             )
         )
     pie = i18n.traducir(codigo, "paquetes.aviso_pie")
+    seguridad = i18n.traducir(codigo, "guarda.pase_no_reenviar")
     lineas = [f"{etiqueta}: {valor}" for etiqueta, valor in etiquetas]
-    lineas += ["", instruccion, pie]
+    lineas += ["", instruccion, seguridad, pie]
     texto = "\n".join(lineas)
 
     imagenes: list[dict] = []
@@ -942,6 +943,7 @@ def construir_aviso_visita(
     if bloque_imagen:
         bloques.append(bloque_imagen)
     bloques.append(f"<p>{esc(instruccion)}</p>")
+    bloques.append(f"<p>{esc(seguridad)}</p>")
     bloques.append(f"<p>{esc(pie)}</p>")
     return {
         "asunto": asunto,
@@ -1707,12 +1709,10 @@ async def _enviar_correo_aviso(
     if paquetes is not None:
         await _enviar_aviso(adaptador, CANAL_EMAIL, destinatario, aviso, paquetes)
         return
-    if callable(getattr(adaptador, "enviar", None)):
-        await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
-        return
-    # Fallback para dobles heredados sin `enviar_aviso`. Si su firma admite
-    # HTML/imágenes se envían; si es el doble posicional antiguo, solo texto.
+    # Fallback para dobles heredados sin `enviar_aviso`: se prefiere
+    # `enviar_paquete` cuando acepta HTML/imágenes; si no, `enviar` de texto.
     enviar_paquete = getattr(adaptador, "enviar_paquete", None)
+    enviar_simple = getattr(adaptador, "enviar", None)
     if callable(enviar_paquete):
         try:
             parametros = inspect.signature(enviar_paquete).parameters
@@ -1736,10 +1736,14 @@ async def _enviar_correo_aviso(
             p.kind == inspect.Parameter.VAR_POSITIONAL
             for p in parametros.values()
         )
-        argumentos = [destinatario, aviso["asunto"], aviso["texto"]]
-        if admite_varargs or len(posicionales) >= 4:
-            argumentos.append(list(paquetes or []))
-        await enviar_paquete(*argumentos, **opciones)
+        if opciones or not callable(enviar_simple):
+            argumentos = [destinatario, aviso["asunto"], aviso["texto"]]
+            if admite_varargs or len(posicionales) >= 4:
+                argumentos.append(list(paquetes or []))
+            await enviar_paquete(*argumentos, **opciones)
+            return
+    if callable(enviar_simple):
+        await enviar_simple(destinatario, aviso["asunto"], aviso["texto"])
         return
     await adaptador.enviar(destinatario, aviso["asunto"], aviso["texto"])
 

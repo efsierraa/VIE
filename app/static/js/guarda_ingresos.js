@@ -234,6 +234,12 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
+  const emailInputManual = e.target.querySelector('[name="visitor_email"]');
+  if (emailInputManual) {
+    const emailManual = validarEmailOpcional(emailInputManual);
+    if (emailManual === null) return;
+    data.visitor_email = emailManual;
+  }
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docManual = null;
   try {
@@ -437,7 +443,7 @@ if (editCard && editForm) {
     const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
     if (emailEdit === null) return;
     if (!exigirContactoVisita(celularEdit, emailEdit)) return;
-    const emailOriginal = editForm.dataset.emailOriginal || "";
+    const emailOriginal = (editForm.dataset.emailOriginal || "").toLowerCase();
     let r;
     let j;
     try {
@@ -449,7 +455,7 @@ if (editCard && editForm) {
           ? datosDocumentoVisita(docEdit)
           : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
         visitor_celular: celularEdit,
-        ...(emailEdit !== emailOriginal ? {visitor_email: emailEdit} : {}),
+        ...(emailEdit.toLowerCase() !== emailOriginal ? {visitor_email: emailEdit} : {}),
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
         apartment: document.getElementById("edit-v-apto").value,

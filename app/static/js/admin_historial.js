@@ -132,7 +132,7 @@ if (editVForm) {
     const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
     if (emailEdit === null) return;
     if (!exigirContactoVisita(celularEdit, emailEdit)) return;
-    const emailOriginal = editVForm.dataset.emailOriginal || "";
+    const emailOriginal = (editVForm.dataset.emailOriginal || "").toLowerCase();
     const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
@@ -141,7 +141,7 @@ if (editVForm) {
         ? datosDocumentoVisita(docEdit)
         : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
       visitor_celular: celularEdit,
-      ...(emailEdit !== emailOriginal ? {visitor_email: emailEdit} : {}),
+      ...(emailEdit.toLowerCase() !== emailOriginal ? {visitor_email: emailEdit} : {}),
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
       apartment: document.getElementById("edit-v-apto").value,

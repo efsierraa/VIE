@@ -431,6 +431,25 @@ def reservar_envio_correo(
         return None
     if not claves and not (cooldown_clave and cooldown_seg > 0):
         return None
+    # Deduplica por clave y acota ventanas al máximo que poda el limpiador.
+    acotadas: dict[str, tuple[int, int]] = {}
+    for clave, maximo, ventana_seg in claves:
+        if maximo <= 0:
+            continue
+        ventana = min(max(0, int(ventana_seg)), _VENTANA_MAX_INTENTOS)
+        actual = acotadas.get(clave)
+        if (
+            actual is None
+            or maximo < actual[0]
+            or (maximo == actual[0] and ventana > actual[1])
+        ):
+            acotadas[clave] = (maximo, ventana)
+    claves = [
+        (clave, maximo, ventana)
+        for clave, (maximo, ventana) in acotadas.items()
+    ]
+    if cooldown_seg > 0:
+        cooldown_seg = min(cooldown_seg, _VENTANA_MAX_INTENTOS)
     momento = _ahora() if ahora is None else float(ahora)
     with _lock:
         espera = 0.0
