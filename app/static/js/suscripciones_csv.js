@@ -62,9 +62,9 @@
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
       try {
-        location.reload();
+        window.location.reload();
       } catch {
-        location.assign(location.href);
+        window.location.assign(window.location.href);
       }
       return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
     }
@@ -145,6 +145,7 @@
   let enviandoPreview = false;
   let enviandoImportacion = false;
   let peticionEnlaces = 0;
+  let botonEnlaces = null;
   const temporizadoresCopiado = new Map();
 
   const texto = (clave, parametros) => traducir(clave, parametros);
@@ -366,7 +367,8 @@
     const tr = document.createElement("tr");
     tr.appendChild(crearCelda(fila.conjunto || "—", texto("plataforma.suscripciones_csv_col_conjunto")));
     tr.appendChild(crearCelda(fila.codigo || "—", texto("plataforma.suscripciones_csv_col_codigo")));
-    const estado = opciones.tipoEstado === "suscripcion"
+    const estadoCsv = Object.prototype.hasOwnProperty.call(ETIQUETAS_ESTADO, fila.estado);
+    const estado = opciones.tipoEstado === "suscripcion" || !estadoCsv
       ? crearChipSuscripcion(fila.estado)
       : crearChipEstado(fila.estado);
     tr.appendChild(crearCelda(estado, texto("plataforma.suscripciones_csv_col_estado")));
@@ -394,6 +396,18 @@
     else celdaAccion.textContent = "—";
     tr.appendChild(celdaAccion);
     return tr;
+  }
+
+  function configurarDescargaEnlaces(nodo, orgId, enlaces) {
+    if (!nodo) return;
+    const id = Number(orgId);
+    if (Number.isInteger(id) && id > 0 && enlaces.length > 0) {
+      nodo.href = urlOrg(id, "/enlaces.csv");
+      nodo.hidden = false;
+    } else {
+      nodo.removeAttribute("href");
+      nodo.hidden = true;
+    }
   }
 
   function renderResultado(datos) {
@@ -426,16 +440,7 @@
       errores: resumen.errores ?? 0,
     });
     const org = datos.organizacion || {};
-    const orgId = Number(org.id);
-    if (descargarEnlaces) {
-      if (Number.isInteger(orgId) && orgId > 0 && enlaces.length > 0) {
-        descargarEnlaces.href = urlOrg(orgId, "/enlaces.csv");
-        descargarEnlaces.hidden = false;
-      } else {
-        descargarEnlaces.removeAttribute("href");
-        descargarEnlaces.hidden = true;
-      }
-    }
+    configurarDescargaEnlaces(descargarEnlaces, org.id, enlaces);
     resultado.hidden = false;
   }
 
@@ -572,14 +577,7 @@
       : dialogo.hasAttribute("open")));
 
   function actualizarDescargaDialogo(orgId, enlaces) {
-    if (!dialogoDescargar) return;
-    if (Number.isInteger(orgId) && orgId > 0 && enlaces.length > 0) {
-      dialogoDescargar.href = urlOrg(orgId, "/enlaces.csv");
-      dialogoDescargar.hidden = false;
-    } else {
-      dialogoDescargar.removeAttribute("href");
-      dialogoDescargar.hidden = true;
-    }
+    configurarDescargaEnlaces(dialogoDescargar, orgId, enlaces);
   }
 
   async function cargarEnlacesOrganizacion(orgId, orgNombre) {
@@ -628,14 +626,25 @@
     if (dialogoVacio) dialogoVacio.hidden = enlaces.length > 0;
   }
 
-  function cerrarDialogo() {
-    if (!dialogo) return;
+  function alCerrarDialogo() {
     peticionEnlaces += 1;
     limpiarTemporizadoresCopiado();
-    if (typeof dialogo.close === "function" && dialogoAbierto()) dialogo.close();
-    else dialogo.removeAttribute("open");
+    const destino = botonEnlaces;
+    botonEnlaces = null;
+    if (destino && destino.isConnected) destino.focus({preventScroll: true});
   }
 
+  function cerrarDialogo() {
+    if (!dialogo) return;
+    if (typeof dialogo.close === "function" && dialogoAbierto()) {
+      dialogo.close();
+    } else {
+      dialogo.removeAttribute("open");
+      alCerrarDialogo();
+    }
+  }
+
+  if (dialogo) dialogo.addEventListener("close", alCerrarDialogo);
   if (dialogoCerrar) dialogoCerrar.addEventListener("click", cerrarDialogo);
   if (dialogoCancelar) dialogoCancelar.addEventListener("click", cerrarDialogo);
 
@@ -647,6 +656,7 @@
     if (!boton || !dialogo) return;
     const orgId = Number(boton.dataset.orgId);
     if (!Number.isInteger(orgId) || orgId <= 0) return;
+    botonEnlaces = boton;
     if (typeof dialogo.showModal === "function") {
       if (!dialogoAbierto()) dialogo.showModal();
     } else {

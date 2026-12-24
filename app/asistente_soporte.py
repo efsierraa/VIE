@@ -95,12 +95,6 @@ _ARCHIVO_IMAGEN_RE = re.compile(
     r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$",
     re.IGNORECASE,
 )
-MIMES_IMAGEN_WIKI = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".webp": "image/webp",
-}
 MAX_IMAGENES_RESPUESTA = 3
 MAX_BYTES_IMAGEN_WIKI = 4 * 1024 * 1024
 
@@ -1099,7 +1093,10 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
             os.close(fd)
             raise
         with abierto:
-            if not stat.S_ISREG(os.fstat(abierto.fileno()).st_mode):
+            informacion = os.fstat(abierto.fileno())
+            if not stat.S_ISREG(informacion.st_mode):
+                return None
+            if informacion.st_size > MAX_BYTES_IMAGEN_WIKI:
                 return None
             datos = abierto.read(MAX_BYTES_IMAGEN_WIKI + 1)
         if len(datos) > MAX_BYTES_IMAGEN_WIKI:

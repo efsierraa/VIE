@@ -142,7 +142,7 @@ def _parsear_csv(raw: bytes) -> tuple[list[tuple[int, list[str]]], dict[int, str
             if cabecera is None:
                 cabecera = fila
                 continue
-            filas.append((lector.line_num, fila))
+            filas.append((len(filas) + 2, fila))
             if len(filas) > CSV_MAX_FILAS:
                 raise _error_archivo(
                     "error.api.suscripciones_csv_demasiadas_filas", max=CSV_MAX_FILAS

@@ -330,7 +330,7 @@ async def _leer_csv_suscripciones(file: UploadFile) -> tuple[bytes, str]:
                     "error.api.suscripciones_csv_grande",
                     max=suscripciones_csv.CSV_MAX_MB,
                 )
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, ClientDisconnect) as exc:
         log.warning("suscripciones_csv_lectura_fallida tipo=%s", type(exc).__name__)
         raise _http_error(400, "error.api.suscripciones_csv_tipo") from exc
     return bytes(buffer), nombre

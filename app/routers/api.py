@@ -5517,7 +5517,9 @@ def imagen_asistente(
     registrar_intento(request, "asistente-imagen")
     resultado = asistente_soporte.leer_imagen_wiki(archivo)
     if resultado is None:
-        raise HTTPException(404, "Imagen no encontrada")
+        raise HTTPException(
+            404, i18n.tr(request, "asistente.imagen_no_encontrada")
+        )
     datos, media_type = resultado
     return Response(
         content=datos,

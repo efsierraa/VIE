@@ -906,6 +906,27 @@ function alternarZoomVisor() {
   fijarZoomVisor(!visorImagen.classList.contains("zoom"));
 }
 
+function desplazarVisorImagen(lienzo, tecla) {
+  const paso = 60;
+  const pagina = Math.max(lienzo.clientHeight * 0.8, paso);
+  if (tecla === "ArrowRight") lienzo.scrollLeft += paso;
+  else if (tecla === "ArrowLeft") lienzo.scrollLeft -= paso;
+  else if (tecla === "ArrowDown") lienzo.scrollTop += paso;
+  else if (tecla === "ArrowUp") lienzo.scrollTop -= paso;
+  else if (tecla === "PageDown") lienzo.scrollTop += pagina;
+  else if (tecla === "PageUp") lienzo.scrollTop -= pagina;
+  else if (tecla === "Home") {
+    lienzo.scrollLeft = 0;
+    lienzo.scrollTop = 0;
+  } else if (tecla === "End") {
+    lienzo.scrollLeft = Math.max(lienzo.scrollWidth - lienzo.clientWidth, 0);
+    lienzo.scrollTop = Math.max(lienzo.scrollHeight - lienzo.clientHeight, 0);
+  } else {
+    return false;
+  }
+  return true;
+}
+
 function urlDeImagen(disparador) {
   const href = disparador.getAttribute("href");
   if (href) return href;
@@ -938,31 +959,9 @@ if (visorImagen && visorImagenImg) {
   if (lienzoVisorImagen) {
     lienzoVisorImagen.addEventListener("keydown", (e) => {
       if (!visorImagen.classList.contains("zoom")) return;
-      const paso = 60;
-      const pagina = Math.max(lienzoVisorImagen.clientHeight * 0.8, paso);
-      const movimientos = {
-        ArrowRight: () => { lienzoVisorImagen.scrollLeft += paso; },
-        ArrowLeft: () => { lienzoVisorImagen.scrollLeft -= paso; },
-        ArrowDown: () => { lienzoVisorImagen.scrollTop += paso; },
-        ArrowUp: () => { lienzoVisorImagen.scrollTop -= paso; },
-        PageDown: () => { lienzoVisorImagen.scrollTop += pagina; },
-        PageUp: () => { lienzoVisorImagen.scrollTop -= pagina; },
-        Home: () => { lienzoVisorImagen.scrollLeft = 0; lienzoVisorImagen.scrollTop = 0; },
-        End: () => {
-          lienzoVisorImagen.scrollLeft = Math.max(
-            lienzoVisorImagen.scrollWidth - lienzoVisorImagen.clientWidth,
-            0
-          );
-          lienzoVisorImagen.scrollTop = Math.max(
-            lienzoVisorImagen.scrollHeight - lienzoVisorImagen.clientHeight,
-            0
-          );
-        },
-      };
-      const mover = movimientos[e.key];
-      if (!mover || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!desplazarVisorImagen(lienzoVisorImagen, e.key)) return;
       e.preventDefault();
-      mover();
     });
   }
   // Una foto borrada o inaccesible no deja un modal vacío.
@@ -977,10 +976,6 @@ if (visorImagen && visorImagenImg) {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";
     fijarZoomVisor(false);
-    if (lienzoVisorImagen) {
-      lienzoVisorImagen.scrollLeft = 0;
-      lienzoVisorImagen.scrollTop = 0;
-    }
     if (zoomVisorImagen) zoomVisorImagen.hidden = false;
     visorImagen.classList.remove("permite-zoom");
     visorPermiteZoomImagen = false;

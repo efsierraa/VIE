@@ -3269,5 +3269,6 @@
   "plataforma.suscripciones_csv_confirmar_ayuda": "Preview the CSV first; you can confirm when there are no errors.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "View payment links for {organizacion}",
   "error.api.suscripciones_csv_fila_error": "line {linea}: {motivo}",
+  "asistente.imagen_no_encontrada": "Image not found",
   "asistente.regla_imagenes": "In addition to the fields above, add the optional field `imagenes` to the same JSON object: [{\"archivo\": \"file.png\", \"alt\": \"description\"}] with up to 3 images from the `imagenes` list of the pages you cite in `slugs`. Use only files from that list; do not invent images, do not include external paths or image markdown inside `texto`."
 }
