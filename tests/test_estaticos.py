@@ -1,5 +1,9 @@
 """Estáticos a prueba de cachés: URLs versionadas por contenido (?v=hash) y
 Cache-Control explícito, para que ningún navegador (ni celular) quede con JS viejo."""
+import base64
+import hashlib
+import re
+
 from conftest import login
 
 
@@ -32,3 +36,44 @@ def test_paginas_con_urls_versionadas(client):
     login(client, "admin1")
     page = client.get("/admin/cuentas").text
     assert "admin.js?v=" in page
+
+
+def test_librerias_qr_locales_se_sirven_con_la_version_fijada(client):
+    esperadas = {
+        "/static/js/vendor/html5-qrcode.min.js": (
+            "c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+"
+        ),
+        "/static/js/vendor/jsQR.js": (
+            "b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx"
+        ),
+    }
+    for ruta, sri in esperadas.items():
+        r = client.get(ruta)
+        assert r.status_code == 200
+        assert "javascript" in r.headers["content-type"]
+        digest = base64.b64encode(hashlib.sha384(r.content).digest()).decode()
+        assert digest == sri
+
+
+def test_paginas_exponen_qr_locales_versionados_sin_cdn(client):
+    login(client, "guarda1")
+    for ruta in ("/guarda", "/guarda/paquetes"):
+        page = client.get(ruta).text
+        assert re.search(
+            r'<meta name="vie-html5-qrcode" content="/static/js/vendor/html5-qrcode\.min\.js\?v=[0-9a-f]{10}">',
+            page,
+        )
+        assert re.search(
+            r'<meta name="vie-jsqr" content="/static/js/vendor/jsQR\.js\?v=[0-9a-f]{10}">',
+            page,
+        )
+        assert "cdn.jsdelivr.net" not in page
+    for archivo in (
+        "app/static/js/identificacion.js",
+        "app/static/js/porteria.js",
+    ):
+        fuente = open(archivo, encoding="utf-8").read()
+        assert "cdn.jsdelivr.net" not in fuente
+        assert "/static/js/vendor/" in fuente
+        assert "integrity" not in fuente
+        assert "crossOrigin" not in fuente

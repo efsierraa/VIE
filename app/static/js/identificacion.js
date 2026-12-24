@@ -15,10 +15,31 @@
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
   }
-  const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
-  const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
-  const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
-  const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
+  const RUTA_HTML5_QRCODE = "/static/js/vendor/html5-qrcode.min.js";
+  const RUTA_JSQR = "/static/js/vendor/jsQR.js";
+
+  // base.html expone las URLs versionadas con estatico() en <meta>; si falta
+  // la etiqueta, se usa la ruta local sin versión.
+  function urlRecursoEstatico(nombreMeta, rutaRespaldo) {
+    if (typeof document === "undefined" || typeof document.querySelector !== "function") {
+      return rutaRespaldo;
+    }
+    const meta = document.querySelector(`meta[name="${nombreMeta}"]`);
+    const valor = meta ? (meta.getAttribute("content") || "") : "";
+    if (!valor) return rutaRespaldo;
+    try {
+      const base = typeof window !== "undefined" && window.location ? window.location.origin : "";
+      if (!base) return rutaRespaldo;
+      const destino = new URL(valor, base);
+      if (destino.origin === base) return destino.pathname + destino.search;
+    } catch (err) {
+      // continúa con la ruta local de respaldo
+    }
+    return rutaRespaldo;
+  }
+
+  const URL_HTML5_QRCODE = urlRecursoEstatico("vie-html5-qrcode", RUTA_HTML5_QRCODE);
+  const URL_JSQR = urlRecursoEstatico("vie-jsqr", RUTA_JSQR);
   const INTERVALO_DOCUMENTO_MS = 160;
   // Métodos de código que entiende el analizador del servidor; cada perfil
   // declara cuáles acepta por tipo en `metodos_codigo`.
@@ -381,8 +402,6 @@
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = URL_HTML5_QRCODE;
-      script.integrity = INTEGRIDAD_HTML5_QRCODE;
-      script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => {
         if (typeof window.Html5Qrcode === "function") resolve();
@@ -422,8 +441,6 @@
         }
       };
       script.src = URL_JSQR;
-      script.integrity = INTEGRIDAD_JSQR;
-      script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => {
         if (typeof window.jsQR === "function") terminar();

@@ -435,11 +435,12 @@ modificado; no autoriza un refactor masivo del frontend existente.
   `consumirAviso()`; para ocultarlo, `ocultarAviso(id)`. No copies esta lógica en
   cada página.
 
-La CSP de `app/main.py` prohíbe scripts inline: el JavaScript propio va en un archivo
-servido desde `/static` y se enlaza con `estatico()`. La única excepción externa es el
-escáner QR, que carga `html5-qrcode` y `jsqr` desde `https://cdn.jsdelivr.net` con versión
-fijada, `integrity` y `crossOrigin="anonymous"` (`app/static/js/identificacion.js` y
-`app/static/js/porteria.js`); `script-src` permite ese origen.
+La CSP de `app/main.py` prohíbe scripts inline y no admite orígenes externos en
+`script-src`: el JavaScript propio va en un archivo servido desde `/static` y se enlaza
+con `estatico()`. Las librerías del escáner QR (`html5-qrcode` 2.3.8 y `jsqr` 1.4.0) se
+autoalojan en `app/static/js/vendor/` y se cargan desde el mismo origen
+(`app/static/js/identificacion.js` y `app/static/js/porteria.js`); su versión y avisos de
+licencia están en ese directorio.
 
 
 ## Retención automática de suscripciones vencidas

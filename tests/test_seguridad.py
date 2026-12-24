@@ -20,6 +20,9 @@ def test_cabeceras_de_seguridad(client):
     assert "'self'" in form_action
     assert "https://*.mercadopago.com.co" in form_action
     assert "https://*.mercadopago.com" in form_action
+    script_src = csp.split("script-src ", 1)[1].split(";", 1)[0]
+    assert script_src.strip() == "'self'"
+    assert "cdn.jsdelivr.net" not in csp
 
 
 def test_limitador_frena_login_fuerza_bruta(client, monkeypatch):

@@ -180,7 +180,7 @@ function urlModuloRestauracionValida(url) {
   }
 }
 
-function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, errorInvalido = TEXTO_SCRIPT_NO_DISPONIBLE } = {}) {
+function cargarScript(url, { validar = null, errorInvalido = TEXTO_SCRIPT_NO_DISPONIBLE } = {}) {
   return new Promise((resolver, rechazar) => {
     const script = document.createElement("script");
     let terminado = false;
@@ -198,8 +198,6 @@ function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, e
       rechazar(new Error(mensaje));
     };
     script.src = url;
-    if (integrity) script.integrity = integrity;
-    if (crossOrigin) script.crossOrigin = crossOrigin;
     script.onload = () => {
       if (terminado) return;
       if (validar && !validar()) {
@@ -755,18 +753,38 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
-const HTML5_QRCODE_URL = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
-const HTML5_QRCODE_INTEGRITY = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
+// base.html expone la URL versionada con estatico() en <meta>; si falta la
+// etiqueta, se usa la ruta local sin versión.
+function urlRecursoEstatico(nombreMeta, rutaRespaldo) {
+  if (typeof document === "undefined" || typeof document.querySelector !== "function") {
+    return rutaRespaldo;
+  }
+  const meta = document.querySelector(`meta[name="${nombreMeta}"]`);
+  const valor = meta ? (meta.getAttribute("content") || "") : "";
+  if (!valor) return rutaRespaldo;
+  try {
+    const base = typeof window !== "undefined" && window.location ? window.location.origin : "";
+    if (!base) return rutaRespaldo;
+    const destino = new URL(valor, base);
+    if (destino.origin === base) return destino.pathname + destino.search;
+  } catch (err) {
+    // continúa con la ruta local de respaldo
+  }
+  return rutaRespaldo;
+}
+
+const HTML5_QRCODE_URL = urlRecursoEstatico(
+  "vie-html5-qrcode",
+  "/static/js/vendor/html5-qrcode.min.js"
+);
 let promesaHtml5Qrcode = null;
 
-// La librería QR pesa más que el resto de la página: se descarga al abrir la
-// cámara, no al cargar portería. Un fallo de red deja reintentar en el próximo clic.
+// La librería QR pesa más que el resto de la página: se carga desde /static al
+// abrir la cámara, no al cargar portería. Un fallo deja reintentar en el próximo clic.
 function cargarHtml5Qrcode() {
   if (typeof Html5Qrcode === "function") return Promise.resolve();
   if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
   promesaHtml5Qrcode = cargarScript(HTML5_QRCODE_URL, {
-    integrity: HTML5_QRCODE_INTEGRITY,
-    crossOrigin: "anonymous",
     validar: () => typeof Html5Qrcode === "function",
     errorInvalido: window.tSeguro("js.porteria.lector_qr_no_disponible"),
   }).catch((err) => {

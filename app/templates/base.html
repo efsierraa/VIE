@@ -6,6 +6,8 @@
 <meta name="description" content="{% block meta_description %}{{ t('base.meta_descripcion') }}{% endblock %}">
 <title>{% block title %}VIE{% endblock %}</title>
 <meta name="theme-color" content="#2e7d32">
+<meta name="vie-html5-qrcode" content="{{ estatico('/static/js/vendor/html5-qrcode.min.js') }}">
+<meta name="vie-jsqr" content="{{ estatico('/static/js/vendor/jsQR.js') }}">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">

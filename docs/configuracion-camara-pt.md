@@ -89,9 +89,10 @@ opera o mesmo leitor `EscaneoBarras`:
 - **Fallback de QR sem `BarcodeDetector`**: em `#reader` e `#reader-pkg`, `html5-qrcode`
   é dono da câmera para o QR, e o mesmo laço de `EscaneoBarras` processa códigos de
   barras e atualiza o semáforo sobre o `<video>`. `#reader-guia` mantém a câmera
-  direta sem baixar `html5-qrcode` e lê QR só quando o navegador tem
-  `BarcodeDetector`. A biblioteca não é baixada ao entrar na página: `porteria.js` a
-  solicita ao abrir a câmera e verifica sua integridade com SRI.
+  direta sem carregar `html5-qrcode` e lê QR só quando o navegador tem
+  `BarcodeDetector`. O `porteria.js` carrega `html5-qrcode` de
+  `/static/js/vendor/html5-qrcode.min.js` (autoalojada, versão fixada) ao abrir a câmera,
+  não ao entrar na página; a CSP só permite scripts da mesma origem.
 - Nos três casos, o primeiro leitor que entrega texto o passa ao fluxo existente; se o
   texto for um código curto ou um código de barras com timestamp, é enviado como `code`;
   se for um token assinado, é enviado como `token`. O semáforo vermelho/amarelo/verde e o

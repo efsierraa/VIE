@@ -277,23 +277,33 @@ def test_selector_guarda_cookie_fr_y_declara_html_lang_fr_ca(client):
 
 def test_selector_rechaza_origen_externo(client):
     client.cookies.clear()
-    r = client.post(
-        "/idioma",
-        data={"idioma": "en", "siguiente": "/login"},
-        headers={"origin": "https://evil.example"},
-        follow_redirects=False,
-    )
-    assert r.status_code == 403
-    assert "set-cookie" not in r.headers
+    for cabeceras in (
+        {"origin": "https://evil.example"},
+        {"referer": "https://evil.example/login"},
+        {"sec-fetch-site": "cross-site"},
+    ):
+        r = client.post(
+            "/idioma",
+            data={"idioma": "en", "siguiente": "/login"},
+            headers=cabeceras,
+            follow_redirects=False,
+        )
+        assert r.status_code == 403, cabeceras
+        assert "set-cookie" not in r.headers
 
-    r = client.post(
-        "/idioma",
-        data={"idioma": "en", "siguiente": "/login"},
-        headers={"origin": "http://testserver"},
-        follow_redirects=False,
-    )
-    assert r.status_code == 303
-    assert "vie_idioma=en" in r.headers["set-cookie"]
+    for cabeceras in (
+        {"origin": "http://testserver"},
+        {"referer": "http://testserver/login"},
+        {"sec-fetch-site": "same-origin"},
+    ):
+        r = client.post(
+            "/idioma",
+            data={"idioma": "en", "siguiente": "/login"},
+            headers=cabeceras,
+            follow_redirects=False,
+        )
+        assert r.status_code == 303, cabeceras
+        assert "vie_idioma=en" in r.headers["set-cookie"]
     client.cookies.clear()
 
 
