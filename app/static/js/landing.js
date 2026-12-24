@@ -7,6 +7,8 @@
   "use strict";
   const demo = document.querySelector("[data-demo]");
   if (!demo) return;
+  if (demo.dataset.iniciado === "1") return;
+  demo.dataset.iniciado = "1";
   const escenas = Array.from(demo.querySelectorAll("[data-escena]"));
   const pasos = Array.from(demo.querySelectorAll("[data-paso]"));
   const control = demo.querySelector("[data-demo-control]");
@@ -111,7 +113,7 @@
       respaldoObservador = window.setTimeout(() => {
         if (!observadorReporto) {
           enPantalla = true;
-          programar();
+          if (!document.hidden) programar();
         }
       }, 600);
     } catch (error) {
