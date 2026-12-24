@@ -1057,18 +1057,19 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
     except (WikiNoDisponible, OSError):
         return None
     permitidos = {
-        imagen.archivo
+        imagen.archivo.casefold()
         for pagina in paginas
         for imagen in pagina.imagenes
     }
-    if archivo not in permitidos:
+    clave_archivo = archivo.casefold()
+    if clave_archivo not in permitidos:
         return None
     directorio = _directorio_wiki_activo()
     try:
         base = directorio.resolve()
         entrada_wiki = None
         for entrada in directorio.iterdir():
-            if entrada.name == archivo:
+            if entrada.name.casefold() == clave_archivo:
                 if not entrada.is_symlink() and entrada.is_file():
                     entrada_wiki = entrada
                 break
@@ -1082,7 +1083,10 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
         if os.name != "nt" and hasattr(os, "O_DIRECTORY"):
             fd_dir = os.open(str(base), os.O_RDONLY | os.O_DIRECTORY | nofollow)
             try:
-                fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
+                try:
+                    fd = os.open(entrada_wiki.name, banderas, dir_fd=fd_dir)
+                except TypeError:
+                    fd = os.open(str(candidata), banderas)
             finally:
                 os.close(fd_dir)
         else:

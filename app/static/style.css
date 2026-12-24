@@ -2618,13 +2618,9 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 .copia-temporaria {
   position: fixed;
   top: 0;
-  left: 0;
+  left: -9999px;
   width: 1px;
   height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  opacity: 0;
-  pointer-events: none;
 }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
 .table-wrap #paquetes-csv-tabla { min-width: 0; }

@@ -774,7 +774,7 @@ function configurarAsistente(dialogo) {
     imagenes.forEach((imagen) => {
       if (!imagen || typeof imagen !== "object") return;
       const url = typeof imagen.url === "string" ? imagen.url.trim() : "";
-      if (!patronImagen.test(url) || url.includes("..") || url.includes("%")) {
+      if (!patronImagen.test(url)) {
         console.warn("asistente_imagen_url_invalida", url);
         return;
       }

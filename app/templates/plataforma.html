@@ -750,7 +750,7 @@
   <h2 id="suscripciones-csv-titulo">{{ t('plataforma.suscripciones_csv_titulo') }}</h2>
   <p class="hint">{{ t('plataforma.suscripciones_csv_ayuda')|html_catalogo }}</p>
   {% if organizaciones %}
-  <form id="suscripciones-csv-form" class="form" novalidate>
+  <form id="suscripciones-csv-form" class="form" action="/plataforma" method="get" novalidate>
     <label>{{ t('plataforma.suscripciones_csv_organizacion') }}
       <select name="organization_id" required>
         {% for item in organizaciones %}
@@ -779,7 +779,7 @@
     <h3 id="suscripciones-csv-vista-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_vista_titulo') }}</h3>
     <p id="suscripciones-csv-resumen" class="hint" role="status" aria-live="polite"></p>
     <div class="table-wrap tabla-wrap-cartas">
-      <table id="suscripciones-csv-tabla" class="tabla-cartas">
+      <table id="suscripciones-csv-tabla" class="tabla-cartas" aria-labelledby="suscripciones-csv-vista-titulo">
         <thead>
           {{ encabezados_suscripciones([
             'plataforma.suscripciones_csv_col_linea',
@@ -805,7 +805,7 @@
     <p id="suscripciones-csv-resultado-resumen" class="hint" role="status" aria-live="polite"></p>
     <p class="hint">{{ t('plataforma.suscripciones_csv_resultado_ayuda') }}</p>
     <div class="table-wrap tabla-wrap-cartas">
-      <table id="suscripciones-csv-enlaces-tabla" class="tabla-cartas">
+      <table id="suscripciones-csv-enlaces-tabla" class="tabla-cartas" aria-labelledby="suscripciones-csv-resultado-titulo">
         <thead>
           {{ encabezados_suscripciones([
             'plataforma.suscripciones_csv_col_conjunto',

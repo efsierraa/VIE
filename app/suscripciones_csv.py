@@ -309,7 +309,7 @@ def _evaluar_filas(
             # sobre el lado nullable de los LEFT JOIN que agrega el eager load.
             db.query(Conjunto.id).filter(
                 func.lower(Conjunto.code).in_(lote)
-            ).with_for_update().all()
+            ).order_by(Conjunto.id).with_for_update().all()
         consulta = (
             db.query(Conjunto)
             .options(joinedload(Conjunto.suscripcion))
@@ -732,7 +732,11 @@ def importar_suscripciones_csv(
                         "error.api.suscripciones_csv_con_errores",
                         errores=[
                             i18n.t(
-                                "error.api.suscripciones_csv_conjunto_inexistente"
+                                "error.api.suscripciones_csv_fila_error",
+                                linea=fila["linea"],
+                                motivo=i18n.t(
+                                    "error.api.suscripciones_csv_conjunto_inexistente"
+                                ),
                             )
                         ],
                         filas=[_fila_publica(f) for f in filas],
@@ -745,7 +749,13 @@ def importar_suscripciones_csv(
                 ):
                     raise ErrorLote(
                         "error.api.suscripciones_csv_con_errores",
-                        errores=[i18n.t("error.api.suscripciones_csv_duplicado")],
+                        errores=[
+                            i18n.t(
+                                "error.api.suscripciones_csv_fila_error",
+                                linea=fila["linea"],
+                                motivo=i18n.t("error.api.suscripciones_csv_duplicado"),
+                            )
+                        ],
                         filas=[_fila_publica(f) for f in filas],
                     )
                 suscripcion = Suscripcion(

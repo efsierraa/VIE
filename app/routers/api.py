@@ -5509,7 +5509,7 @@ def imagen_asistente(
 ):
     """Sirve una imagen plana de la wiki activa al diálogo de soporte."""
     try:
-        verificar_limite(request, "asistente-imagen", 120, 60)
+        verificar_limite(request, "asistente-imagen", 600, 60)
     except HTTPException as exc:
         raise HTTPException(
             429, i18n.tr(request, "error.api.demasiados_intentos")
