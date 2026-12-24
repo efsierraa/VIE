@@ -10,21 +10,23 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from app import i18n, mercadopago, suscripciones
+from app import i18n, mercadopago, origen, suscripciones, suscripciones_csv
 from app.auth import require_api
 from app.database import SessionLocal, get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     ROLE_SUPERADMIN,
+    Organization,
     Suscripcion,
     SolicitudPagoManual,
+    User,
 )
 
 log = logging.getLogger("vie")
@@ -41,8 +43,12 @@ def _error_suscripcion(exc: suscripciones.SuscripcionInvalida) -> HTTPException:
     )
 
 
-def _http_error(codigo: int, clave: str) -> HTTPException:
-    return HTTPException(codigo, i18n.t(clave), headers={"X-Vie-Error": clave})
+def _http_error(codigo: int, clave: str, **parametros) -> HTTPException:
+    return HTTPException(
+        codigo,
+        i18n.t(clave, **parametros),
+        headers={"X-Vie-Error": clave},
+    )
 
 
 def _sincronizar_webhook(tipo: str, data_id: str) -> tuple[int, str] | None:
@@ -303,6 +309,194 @@ def descartar_solicitud_manual(
     return {"ok": True}
 
 
+async def _leer_csv_suscripciones(file: UploadFile) -> tuple[bytes, str]:
+    """Lee como máximo CSV_MAX_BYTES y rechaza extensiones o tamaños inválidos."""
+    nombre = file.filename or "suscripciones.csv"
+    content_type = (file.content_type or "").lower()
+    if not nombre.lower().endswith(".csv") and not content_type.startswith("text/csv"):
+        raise _http_error(400, "error.api.suscripciones_csv_tipo")
+    buffer = bytearray()
+    while len(buffer) <= suscripciones_csv.CSV_MAX_BYTES:
+        restante = suscripciones_csv.CSV_MAX_BYTES + 1 - len(buffer)
+        trozo = await file.read(min(65536, restante))
+        if not trozo:
+            break
+        buffer.extend(trozo)
+        if len(buffer) > suscripciones_csv.CSV_MAX_BYTES:
+            raise _http_error(
+                400,
+                "error.api.suscripciones_csv_grande",
+                max=suscripciones_csv.CSV_MAX_MB,
+            )
+    return bytes(buffer), nombre
+
+
+def _ejecutar_csv_suscripciones(
+    accion: str,
+    admin_id: int,
+    organization_id: int,
+    raw: bytes,
+    nombre: str,
+    convertir_exentos: bool,
+    base_url: str,
+) -> dict:
+    """Abre una sesión propia en el hilo para validar o importar el CSV."""
+    with SessionLocal() as db:
+        admin = db.get(User, admin_id)
+        if admin is None or not admin.active:
+            raise _http_error(401, "error.api.no_autenticado")
+        if admin.role != ROLE_SUPERADMIN:
+            raise _http_error(403, "error.no_autorizado")
+        if accion == "preview":
+            return suscripciones_csv.previsualizar_suscripciones_csv(
+                raw,
+                admin,
+                db,
+                organization_id,
+                nombre_archivo=nombre,
+                convertir_exentos=convertir_exentos,
+                base_url=base_url,
+            )
+        return suscripciones_csv.importar_suscripciones_csv(
+            raw,
+            admin,
+            db,
+            organization_id,
+            nombre_archivo=nombre,
+            convertir_exentos=convertir_exentos,
+            base_url=base_url,
+        )
+
+
+async def _preparar_csv_suscripciones(
+    request: Request,
+    db: Session,
+    organization_id: int,
+    file: UploadFile,
+) -> tuple[bytes, str, str]:
+    origen.exigir_origen(
+        request,
+        db,
+        requerido=True,
+        clave_error="error.origen_no_permitido",
+    )
+    verificar_limite(request, "suscripciones-csv", 30, 600)
+    registrar_intento(request, "suscripciones-csv")
+    if db.get(Organization, organization_id) is None:
+        raise _http_error(
+            404, "error.api.suscripciones_csv_organizacion_no_encontrada"
+        )
+    try:
+        raw, nombre = await _leer_csv_suscripciones(file)
+    finally:
+        await file.close()
+    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
+    return raw, nombre, base_url
+
+
+@api_router.post("/plataforma/organizaciones/{organization_id}/suscripciones/csv/preview")
+async def preview_suscripciones_csv(
+    organization_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    convertir_exentos: bool = Form(False),
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Valida el CSV de suscripciones sin escribir en la base."""
+    raw, nombre, base_url = await _preparar_csv_suscripciones(
+        request, db, organization_id, file
+    )
+    try:
+        return await run_in_threadpool(
+            _ejecutar_csv_suscripciones,
+            "preview",
+            admin.id,
+            organization_id,
+            raw,
+            nombre,
+            bool(convertir_exentos),
+            base_url,
+        )
+    except suscripciones_csv.ErrorLote as exc:
+        return JSONResponse(
+            status_code=400,
+            content=exc.payload(),
+            headers={"X-Vie-Error": exc.clave},
+        )
+
+
+@api_router.post("/plataforma/organizaciones/{organization_id}/suscripciones/csv/importar")
+async def importar_suscripciones_csv(
+    organization_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    convertir_exentos: bool = Form(False),
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Importa el lote de conjuntos y suscripciones de forma atómica."""
+    raw, nombre, base_url = await _preparar_csv_suscripciones(
+        request, db, organization_id, file
+    )
+    try:
+        return await run_in_threadpool(
+            _ejecutar_csv_suscripciones,
+            "importar",
+            admin.id,
+            organization_id,
+            raw,
+            nombre,
+            bool(convertir_exentos),
+            base_url,
+        )
+    except suscripciones_csv.ErrorLote as exc:
+        return JSONResponse(
+            status_code=400,
+            content=exc.payload(),
+            headers={"X-Vie-Error": exc.clave},
+        )
+
+
+@api_router.get("/plataforma/organizaciones/{organization_id}/suscripciones/enlaces")
+def enlaces_suscripciones_organizacion(
+    organization_id: int,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Todos los conjuntos de la organización con su enlace público, sin corte."""
+    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
+    return suscripciones_csv.listar_enlaces_organizacion(
+        db, organization_id, base_url=base_url
+    )
+
+
+@api_router.get(
+    "/plataforma/organizaciones/{organization_id}/suscripciones/enlaces.csv"
+)
+def enlaces_suscripciones_organizacion_csv(
+    organization_id: int,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Descarga CSV con BOM de los enlaces de cobro de la organización."""
+    base_url = suscripciones.resolver_base_publica(request, db).rstrip("/")
+    contenido = suscripciones_csv.csv_enlaces_organizacion(
+        db, organization_id, base_url=base_url
+    )
+    return Response(
+        content=contenido,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="suscripciones-organizacion-{organization_id}.csv"'
+            ),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 @api_router.post("/plataforma/suscripciones/{suscripcion_id}/activar")
 def activar_suscripcion_manual(
     suscripcion_id: int,

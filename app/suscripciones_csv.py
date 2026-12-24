@@ -1,0 +1,881 @@
+"""Importación CSV de suscripciones por Conjunto desde /plataforma (#346).
+
+La importación trabaja sobre una Organización existente elegida por
+superadministración. Cada fila describe un Conjunto y su suscripción mensual;
+no crea Organización, administración ni usuarios. La vista previa valida sin
+escribir y la importación crea todo el lote en una sola transacción.
+
+Contrato de estados:
+- En la vista previa cada fila queda en ``crear``, ``duplicado``, ``exento`` o
+  ``error``. ``convertir_exentos`` no cambia el estado de la vista previa; solo
+  marca ``convertira`` en las filas exentas.
+- En la importación las filas pasan a ``creado``, ``convertido``, ``duplicado``,
+  ``omitido`` o ``error`` (este último no llega a escribirse: cualquier error
+  rechaza el lote completo).
+- ``puede_importar`` es verdadero cuando no hay filas con error. Las filas
+  exentas no bloquean porque por defecto se omiten; solo se convierten si el
+  formulario envía explícitamente ``convertir_exentos=true``.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import logging
+import re
+import secrets
+from urllib.parse import quote
+
+from fastapi import HTTPException
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session, joinedload
+
+from app import i18n, suscripciones
+from app.contactos import ContactoInvalido, normalizar_email
+from app.models import (
+    ROLE_ADMIN,
+    Conjunto,
+    Organization,
+    Suscripcion,
+    User,
+)
+from app.paises import PAIS_DEFECTO, PaisInvalido, validar_codigo_pais
+from app.tenancy import validar_codigo
+
+log = logging.getLogger("vie")
+
+CSV_MAX_BYTES = 1_000_000
+CSV_MAX_FILAS = 1000
+CSV_MAX_MB = 1
+
+COLUMNAS = ("conjunto", "codigo", "pais", "precio", "email_pago")
+PLANTILLA_ENCABEZADO = ",".join(COLUMNAS)
+COLUMNAS_ENLACES = ("organizacion", "conjunto", "codigo", "estado", "precio", "enlace")
+
+_ENTERO_RE = re.compile(r"^\d+$")
+
+
+class ErrorLote(Exception):
+    """Error de lote con detalle de filas que el router convierte en 400."""
+
+    def __init__(
+        self,
+        clave: str,
+        *,
+        errores: list[str] | None = None,
+        filas: list[dict] | None = None,
+        **parametros,
+    ):
+        self.clave = clave
+        self.parametros = parametros
+        self.errores = errores
+        self.filas = filas
+        super().__init__(clave)
+
+    def payload(self) -> dict:
+        detalle = i18n.t(self.clave, **self.parametros)
+        errores = list(self.errores) if self.errores else [detalle]
+        contenido = {
+            "ok": False,
+            "detail": detalle,
+            "errores": errores,
+        }
+        if self.filas is not None:
+            contenido["filas"] = self.filas
+        return contenido
+
+
+def _error_archivo(clave: str, **parametros) -> HTTPException:
+    return HTTPException(
+        400,
+        i18n.t(clave, **parametros),
+        headers={"X-Vie-Error": clave},
+    )
+
+
+def _http_error(codigo: int, clave: str, **parametros) -> HTTPException:
+    return HTTPException(
+        codigo,
+        i18n.t(clave, **parametros),
+        headers={"X-Vie-Error": clave},
+    )
+
+
+def _limpiar(valor: str | None) -> str:
+    return " ".join((valor or "").split())
+
+
+def _clave_nombre(valor: str | None) -> str:
+    return _limpiar(valor).casefold()
+
+
+def _nombre_archivo(nombre: str | None) -> str:
+    base = (nombre or "suscripciones.csv").replace("\\", "/").split("/")[-1]
+    base = "".join(c for c in base if c.isprintable() and c not in "\r\n\t").strip()
+    return base[:80] or "suscripciones.csv"
+
+
+def _referencia_archivo(nombre: str | None, digest: str) -> str:
+    base = _nombre_archivo(nombre)[:40] or "suscripciones.csv"
+    return f"{base} [{digest[:12]}]"[:80]
+
+
+def _parsear_csv(raw: bytes) -> tuple[list[tuple[int, list[str]]], dict[int, str]]:
+    if not raw:
+        raise _error_archivo("error.api.suscripciones_csv_vacio")
+    if len(raw) > CSV_MAX_BYTES:
+        raise _error_archivo("error.api.suscripciones_csv_grande", max=CSV_MAX_MB)
+    try:
+        texto = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise _error_archivo("error.api.suscripciones_csv_utf8") from None
+    cabecera: list[str] | None = None
+    filas: list[tuple[int, list[str]]] = []
+    try:
+        lector = csv.reader(io.StringIO(texto))
+        for fila in lector:
+            if not any(celda.strip() for celda in fila):
+                continue
+            if cabecera is None:
+                cabecera = fila
+                continue
+            filas.append((lector.line_num, fila))
+            if len(filas) > CSV_MAX_FILAS:
+                raise _error_archivo(
+                    "error.api.suscripciones_csv_demasiadas_filas", max=CSV_MAX_FILAS
+                )
+    except csv.Error:
+        raise _error_archivo("error.api.suscripciones_csv_malformado") from None
+    if cabecera is None or not filas:
+        raise _error_archivo("error.api.suscripciones_csv_vacio")
+    mapa: dict[int, str] = {}
+    vistos: set[str] = set()
+    for indice, celda in enumerate(cabecera):
+        limpia = (celda or "").strip().lower()
+        if not limpia:
+            raise _error_archivo("error.api.suscripciones_csv_columna_vacia")
+        if limpia not in COLUMNAS:
+            raise _error_archivo(
+                "error.api.suscripciones_csv_columna_desconocida",
+                columna=(celda or "").strip(),
+            )
+        if limpia in vistos:
+            raise _error_archivo(
+                "error.api.suscripciones_csv_columna_repetida", columna=limpia
+            )
+        vistos.add(limpia)
+        mapa[indice] = limpia
+    faltan = [columna for columna in COLUMNAS if columna not in vistos]
+    if faltan:
+        raise _error_archivo(
+            "error.api.suscripciones_csv_faltan_columnas",
+            columnas=", ".join(faltan),
+        )
+    return filas, mapa
+
+
+def _valores_de_fila(fila: list[str], mapa: dict[int, str]) -> dict[str, str]:
+    valores = {columna: "" for columna in COLUMNAS}
+    for indice, nombre in mapa.items():
+        if indice < len(fila):
+            valores[nombre] = _limpiar(fila[indice])
+    return valores
+
+
+def _organizacion_o_404(db: Session, organization_id: int) -> Organization:
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise _http_error(
+            404, "error.api.suscripciones_csv_organizacion_no_encontrada"
+        )
+    return org
+
+
+def _correo_admin_organizacion(db: Session, organization_id: int) -> str | None:
+    filas = (
+        db.query(User.email)
+        .join(Conjunto, User.conjunto_id == Conjunto.id)
+        .filter(
+            Conjunto.organization_id == organization_id,
+            User.role == ROLE_ADMIN,
+        )
+        .order_by(User.active.desc(), User.id.asc())
+        .all()
+    )
+    for (correo_crudo,) in filas:
+        try:
+            correo = normalizar_email(correo_crudo)
+        except ContactoInvalido:
+            continue
+        if correo:
+            return correo
+    return None
+
+
+def _url_enlace(base_url: str | None, suscripcion: Suscripcion | None) -> str | None:
+    if suscripcion is None or not suscripcion.checkout_token:
+        return None
+    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
+    base = (base_url or "").rstrip("/")
+    return f"{base}{ruta}" if base else ruta
+
+
+def _fila_publica(fila: dict) -> dict:
+    publica = {
+        clave: valor for clave, valor in fila.items() if not clave.startswith("_")
+    }
+    publica.setdefault("enlace", None)
+    publica.setdefault("conjunto_id", None)
+    publica.setdefault("suscripcion_id", None)
+    publica.setdefault("convertido", False)
+    return publica
+
+
+def _resumen(filas: list[dict]) -> dict:
+    return {
+        "total": len(filas),
+        "crear": sum(1 for fila in filas if fila["estado"] == "crear"),
+        "duplicados": sum(1 for fila in filas if fila["estado"] == "duplicado"),
+        "exentos": sum(1 for fila in filas if fila.get("_era_exento")),
+        "errores": sum(1 for fila in filas if fila["estado"] == "error"),
+    }
+
+
+def _evaluar_filas(
+    db: Session,
+    org: Organization,
+    filas_crudas: list[tuple[int, list[str]]],
+    mapa: dict[int, str],
+    *,
+    convertir_exentos: bool,
+    base_url: str | None = None,
+) -> list[dict]:
+    """Valida todas las filas contra la base y devuelve filas con estado."""
+    cfg = suscripciones.config_lectura(db)
+    precio_defecto = int(cfg.precio_cop)
+    configurados = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion))
+        .filter(Conjunto.organization_id == org.id)
+        .all()
+    )
+    por_nombre_org: dict[str, Conjunto] = {}
+    for conjunto in configurados:
+        por_nombre_org.setdefault(_clave_nombre(conjunto.name), conjunto)
+
+    # Se leen primero los valores crudos para consultar en lote los códigos que
+    # ya existen globalmente, sin una consulta por fila.
+    preliminares: list[tuple[int, dict[str, str], tuple | None]] = []
+    codigos: set[str] = set()
+    for linea, cruda in filas_crudas:
+        valores = _valores_de_fila(cruda, mapa)
+        error_estructura = None
+        if len(cruda) != len(mapa):
+            error_estructura = i18n.t(
+                "error.api.suscripciones_csv_fila_columnas",
+                esperadas=len(mapa),
+                recibidas=len(cruda),
+            )
+        else:
+            codigo_crudo = valores["codigo"].strip().lower()
+            if codigo_crudo:
+                try:
+                    codigos.add(validar_codigo(codigo_crudo))
+                except ValueError:
+                    pass
+        preliminares.append((linea, valores, error_estructura))
+
+    existentes_global: dict[str, Conjunto] = {}
+    codigos_lista = sorted(codigos)
+    for inicio in range(0, len(codigos_lista), 400):
+        lote = codigos_lista[inicio : inicio + 400]
+        for conjunto in (
+            db.query(Conjunto)
+            .options(joinedload(Conjunto.suscripcion))
+            .filter(func.lower(Conjunto.code).in_(lote))
+            .all()
+        ):
+            existentes_global[(conjunto.code or "").strip().lower()] = conjunto
+
+    correo_fallback: str | None | bool = False
+    codigos_vistos: set[str] = set()
+    nombres_vistos: set[str] = set()
+    filas: list[dict] = []
+
+    for linea, valores, error_estructura in preliminares:
+        base = {
+            "linea": linea,
+            "conjunto": valores["conjunto"],
+            "codigo": valores["codigo"],
+            "pais": valores["pais"],
+            "precio": None,
+            "email_pago": valores["email_pago"] or None,
+            "estado": "error",
+            "motivo": None,
+            "enlace": None,
+            "conjunto_id": None,
+            "suscripcion_id": None,
+            "convertido": False,
+            "convertira": False,
+            "_datos": {},
+        }
+        if error_estructura is not None:
+            base["motivo"] = error_estructura
+            filas.append(base)
+            continue
+
+        nombre = valores["conjunto"]
+        if not 2 <= len(nombre) <= suscripciones.MAX_LARGO_NOMBRE:
+            base["motivo"] = i18n.t(
+                "error.api.suscripciones_csv_conjunto_invalido"
+            )
+            filas.append(base)
+            continue
+        clave_nombre = _clave_nombre(nombre)
+
+        codigo_crudo = valores["codigo"].strip().lower()
+        try:
+            codigo = validar_codigo(codigo_crudo)
+        except ValueError:
+            base["motivo"] = i18n.t("error.api.suscripciones_csv_codigo_invalido")
+            filas.append(base)
+            continue
+        base["codigo"] = codigo
+
+        pais_crudo = valores["pais"].strip()
+        if not pais_crudo:
+            pais = PAIS_DEFECTO
+        else:
+            try:
+                pais = validar_codigo_pais(pais_crudo)
+            except PaisInvalido:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_pais_invalido", pais=pais_crudo
+                )
+                filas.append(base)
+                continue
+        base["pais"] = pais
+
+        precio_crudo = valores["precio"].strip()
+        if not precio_crudo:
+            precio = precio_defecto
+        else:
+            if not _ENTERO_RE.fullmatch(precio_crudo):
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_precio_invalido",
+                    minimo=suscripciones.MIN_PRECIO,
+                    maximo=suscripciones.MAX_PRECIO,
+                )
+                filas.append(base)
+                continue
+            precio = int(precio_crudo)
+            if not suscripciones.MIN_PRECIO <= precio <= suscripciones.MAX_PRECIO:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_precio_invalido",
+                    minimo=suscripciones.MIN_PRECIO,
+                    maximo=suscripciones.MAX_PRECIO,
+                )
+                filas.append(base)
+                continue
+        base["precio"] = precio
+
+        email_crudo = valores["email_pago"].strip()
+        if email_crudo:
+            try:
+                email_pago = normalizar_email(email_crudo)
+            except ContactoInvalido:
+                email_pago = None
+            if not email_pago:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_email_pago_invalido"
+                )
+                filas.append(base)
+                continue
+        else:
+            if correo_fallback is False:
+                correo_fallback = _correo_admin_organizacion(db, org.id)
+            if not correo_fallback:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_email_pago_obligatorio"
+                )
+                filas.append(base)
+                continue
+            email_pago = correo_fallback
+        base["email_pago"] = email_pago
+
+        if codigo in codigos_vistos:
+            base["motivo"] = i18n.t(
+                "error.api.suscripciones_csv_codigo_duplicado_csv", codigo=codigo
+            )
+            filas.append(base)
+            continue
+        if clave_nombre in nombres_vistos:
+            base["motivo"] = i18n.t(
+                "error.api.suscripciones_csv_conjunto_duplicado_csv",
+                conjunto=nombre,
+            )
+            filas.append(base)
+            continue
+        codigos_vistos.add(codigo)
+        nombres_vistos.add(clave_nombre)
+
+        existente = existentes_global.get(codigo)
+        if existente is not None:
+            if existente.organization_id != org.id:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_codigo_otra_organizacion",
+                    codigo=codigo,
+                )
+                filas.append(base)
+                continue
+            if _clave_nombre(existente.name) != clave_nombre:
+                base["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_codigo_nombre_no_coincide",
+                    codigo=codigo,
+                    conjunto=existente.name,
+                )
+                filas.append(base)
+                continue
+            suscripcion = getattr(existente, "suscripcion", None)
+            base["conjunto_id"] = existente.id
+            if suscripcion is not None:
+                base["estado"] = "duplicado"
+                base["motivo"] = i18n.t("error.api.suscripciones_csv_duplicado")
+                base["suscripcion_id"] = suscripcion.id
+                base["enlace"] = _enlace_visible(base_url, suscripcion)
+                base["_datos"] = {
+                    "nombre": nombre,
+                    "codigo": codigo,
+                    "pais": pais,
+                    "precio": precio,
+                    "email_pago": email_pago,
+                    "existente_id": existente.id,
+                    "checkout_token": suscripcion.checkout_token,
+                }
+            else:
+                base["estado"] = "exento"
+                base["motivo"] = i18n.t("error.api.suscripciones_csv_exento_aviso")
+                base["convertira"] = bool(convertir_exentos)
+                base["_era_exento"] = True
+                base["_datos"] = {
+                    "nombre": nombre,
+                    "codigo": codigo,
+                    "pais": pais,
+                    "precio": precio,
+                    "email_pago": email_pago,
+                    "existente_id": existente.id,
+                    "checkout_token": None,
+                }
+            filas.append(base)
+            continue
+
+        mismo_nombre = por_nombre_org.get(clave_nombre)
+        if mismo_nombre is not None:
+            base["motivo"] = i18n.t(
+                "error.api.suscripciones_csv_nombre_codigo_no_coincide",
+                codigo=mismo_nombre.code,
+            )
+            filas.append(base)
+            continue
+
+        base["estado"] = "crear"
+        base["_datos"] = {
+            "nombre": nombre,
+            "codigo": codigo,
+            "pais": pais,
+            "precio": precio,
+            "email_pago": email_pago,
+            "existente_id": None,
+            "checkout_token": None,
+        }
+        filas.append(base)
+
+    nuevos = sum(1 for fila in filas if fila["estado"] == "crear")
+    if nuevos and len(configurados) + nuevos > suscripciones.MAX_CONJUNTOS_ORG:
+        raise ErrorLote(
+            "error.api.suscripciones_csv_limite_org",
+            errores=[
+                i18n.t(
+                    "error.api.suscripciones_csv_limite_org",
+                    max=suscripciones.MAX_CONJUNTOS_ORG,
+                )
+            ],
+            filas=[_fila_publica(fila) for fila in filas],
+            max=suscripciones.MAX_CONJUNTOS_ORG,
+        )
+    return filas
+
+
+def _errores_texto(filas: list[dict]) -> list[str]:
+    return [
+        f"línea {fila['linea']}: {fila['motivo']}"
+        for fila in filas
+        if fila["estado"] == "error"
+    ]
+
+
+def _contexto_archivo(raw: bytes, nombre_archivo: str | None) -> tuple[dict, str]:
+    digest = hashlib.sha256(raw).hexdigest()
+    nombre = _nombre_archivo(nombre_archivo)
+    referencia = _referencia_archivo(nombre, digest)
+    return (
+        {
+            "nombre": nombre,
+            "referencia": referencia,
+            "sha256": digest,
+            "bytes": len(raw),
+        },
+        referencia,
+    )
+
+
+def previsualizar_suscripciones_csv(
+    raw: bytes,
+    admin: User,
+    db: Session,
+    organization_id: int,
+    *,
+    nombre_archivo: str | None = None,
+    convertir_exentos: bool = False,
+    base_url: str | None = None,
+) -> dict:
+    """Valida el CSV sin escribir en la base."""
+    filas_crudas, mapa = _parsear_csv(raw)
+    org = _organizacion_o_404(db, organization_id)
+    filas = _evaluar_filas(
+        db,
+        org,
+        filas_crudas,
+        mapa,
+        convertir_exentos=convertir_exentos,
+        base_url=base_url,
+    )
+    archivo, _referencia = _contexto_archivo(raw, nombre_archivo)
+    resumen = _resumen(filas)
+    return {
+        "ok": True,
+        "accion": "preview",
+        "organizacion": {"id": org.id, "name": org.name},
+        "convertir_exentos": bool(convertir_exentos),
+        "archivo": archivo,
+        "resumen": resumen,
+        "puede_importar": resumen["errores"] == 0,
+        "errores": _errores_texto(filas),
+        "filas": [_fila_publica(fila) for fila in filas],
+    }
+
+
+def importar_suscripciones_csv(
+    raw: bytes,
+    admin: User,
+    db: Session,
+    organization_id: int,
+    *,
+    nombre_archivo: str | None = None,
+    convertir_exentos: bool = False,
+    base_url: str | None = None,
+) -> dict:
+    """Importa el lote completo en una sola transacción o no crea nada."""
+    filas_crudas, mapa = _parsear_csv(raw)
+    org = (
+        db.query(Organization)
+        .filter(Organization.id == organization_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if org is None:
+        raise _http_error(
+            404, "error.api.suscripciones_csv_organizacion_no_encontrada"
+        )
+    try:
+        filas = _evaluar_filas(
+            db,
+            org,
+            filas_crudas,
+            mapa,
+            convertir_exentos=convertir_exentos,
+            base_url=base_url,
+        )
+    except ErrorLote:
+        db.rollback()
+        raise
+    errores = _errores_texto(filas)
+    if errores:
+        db.rollback()
+        raise ErrorLote(
+            "error.api.suscripciones_csv_con_errores",
+            errores=errores,
+            filas=[_fila_publica(fila) for fila in filas],
+        )
+
+    archivo, referencia = _contexto_archivo(raw, nombre_archivo)
+    creados = convertidos = duplicados = omitidos = 0
+    try:
+        from app.routers import api as api_mod
+
+        for fila in filas:
+            datos = fila["_datos"]
+            nombre = datos["nombre"]
+            codigo = datos["codigo"]
+            if fila["estado"] == "crear":
+                conjunto = Conjunto(
+                    organization_id=org.id,
+                    name=nombre,
+                    code=codigo,
+                    pais=datos["pais"],
+                    active=True,
+                )
+                db.add(conjunto)
+                db.flush()
+                suscripcion = Suscripcion(
+                    conjunto_id=conjunto.id,
+                    admin_id=None,
+                    estado=suscripciones.ESTADO_PENDIENTE,
+                    proveedor=suscripciones.PROVEEDOR_MERCADOPAGO,
+                    precio_cop=datos["precio"],
+                    moneda="COP",
+                    payer_email=datos["email_pago"],
+                    checkout_token=secrets.token_urlsafe(32),
+                )
+                db.add(suscripcion)
+                db.flush()
+                api_mod._registrar_edicion(
+                    db,
+                    "conjunto",
+                    str(conjunto.id),
+                    admin,
+                    [
+                        f"conjunto creado por CSV: {nombre} ({codigo})",
+                        f"suscripción pendiente id={suscripcion.id}: {datos['precio']} COP",
+                        f"archivo: {referencia}",
+                    ],
+                    conjunto_id=conjunto.id,
+                )
+                fila["estado"] = "creado"
+                fila["motivo"] = None
+                fila["conjunto_id"] = conjunto.id
+                fila["suscripcion_id"] = suscripcion.id
+                fila["enlace"] = _url_enlace(base_url, suscripcion)
+                creados += 1
+                continue
+
+            if fila["estado"] == "exento":
+                if not convertir_exentos:
+                    fila["estado"] = "omitido"
+                    fila["motivo"] = i18n.t(
+                        "error.api.suscripciones_csv_omitido"
+                    )
+                    omitidos += 1
+                    continue
+                conjunto = db.get(Conjunto, datos["existente_id"])
+                if conjunto is None:
+                    db.rollback()
+                    raise ErrorLote(
+                        "error.api.suscripciones_csv_con_errores",
+                        errores=[
+                            i18n.t(
+                                "error.api.suscripciones_csv_conjunto_inexistente"
+                            )
+                        ],
+                        filas=[_fila_publica(f) for f in filas],
+                    )
+                suscripcion = Suscripcion(
+                    conjunto_id=conjunto.id,
+                    admin_id=None,
+                    estado=suscripciones.ESTADO_PENDIENTE,
+                    proveedor=suscripciones.PROVEEDOR_MERCADOPAGO,
+                    precio_cop=datos["precio"],
+                    moneda="COP",
+                    payer_email=datos["email_pago"],
+                    checkout_token=secrets.token_urlsafe(32),
+                )
+                db.add(suscripcion)
+                db.flush()
+                api_mod._registrar_edicion(
+                    db,
+                    "conjunto",
+                    str(conjunto.id),
+                    admin,
+                    [
+                        "conjunto exento convertido a suscripción pendiente por CSV: "
+                        f"{nombre} ({codigo})",
+                        f"suscripción pendiente id={suscripcion.id}: {datos['precio']} COP",
+                        f"archivo: {referencia}",
+                    ],
+                    conjunto_id=conjunto.id,
+                )
+                fila["estado"] = "convertido"
+                fila["motivo"] = i18n.t(
+                    "error.api.suscripciones_csv_convertido"
+                )
+                fila["suscripcion_id"] = suscripcion.id
+                fila["enlace"] = _url_enlace(base_url, suscripcion)
+                convertidos += 1
+                continue
+
+            if fila["estado"] == "duplicado":
+                suscripcion = (
+                    db.get(Suscripcion, fila["suscripcion_id"])
+                    if fila.get("suscripcion_id")
+                    else None
+                )
+                if fila["enlace"] is None:
+                    fila["enlace"] = _enlace_visible(base_url, suscripcion)
+                duplicados += 1
+
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        log.warning(
+            "suscripciones_csv_integridad org=%s actor=%s tipo=%s",
+            org.id,
+            admin.username,
+            type(exc).__name__,
+        )
+        raise ErrorLote(
+            "error.api.suscripciones_csv_datos_duplicados",
+            errores=[i18n.t("error.api.suscripciones_csv_datos_duplicados")],
+            filas=[_fila_publica(fila) for fila in filas],
+        ) from exc
+    except ErrorLote:
+        db.rollback()
+        raise
+    except SQLAlchemyError as exc:
+        db.rollback()
+        log.exception(
+            "suscripciones_csv_error_guardar org=%s actor=%s", org.id, admin.username
+        )
+        raise _http_error(500, "error.api.suscripciones_csv_guardar") from exc
+    except Exception:
+        db.rollback()
+        log.exception(
+            "suscripciones_csv_error_inesperado org=%s actor=%s",
+            org.id,
+            admin.username,
+        )
+        raise
+
+    resumen = {
+        "total": len(filas),
+        "creados": creados,
+        "convertidos": convertidos,
+        "duplicados": duplicados,
+        "omitidos": omitidos,
+        "exentos": sum(1 for fila in filas if fila.get("_era_exento")),
+        "errores": 0,
+    }
+    publicas = [_fila_publica(fila) for fila in filas]
+    enlaces = []
+    vistos: set[int] = set()
+    for fila in publicas:
+        if fila.get("enlace") and fila.get("conjunto_id") not in vistos:
+            vistos.add(fila["conjunto_id"])
+            enlaces.append(
+                {
+                    "conjunto_id": fila["conjunto_id"],
+                    "conjunto": fila["conjunto"],
+                    "codigo": fila["codigo"],
+                    "estado": fila["estado"],
+                    "enlace": fila["enlace"],
+                }
+            )
+    log.info(
+        "suscripciones_csv_importado org_id=%s org=%s actor=%s archivo=%s creados=%s convertidos=%s duplicados=%s omitidos=%s errores=0",
+        org.id,
+        org.name,
+        admin.username,
+        archivo["referencia"],
+        creados,
+        convertidos,
+        duplicados,
+        omitidos,
+    )
+    return {
+        "ok": True,
+        "accion": "importar",
+        "organizacion": {"id": org.id, "name": org.name},
+        "convertir_exentos": bool(convertir_exentos),
+        "archivo": archivo,
+        "resumen": resumen,
+        "errores": [],
+        "filas": publicas,
+        "enlaces": enlaces,
+    }
+
+
+def _enlace_visible(base_url: str | None, suscripcion: Suscripcion | None) -> str | None:
+    if suscripcion is None:
+        return None
+    ruta = f"/suscripcion/estado/{quote(suscripcion.checkout_token, safe='')}"
+    base = (base_url or "").rstrip("/")
+    return f"{base}{ruta}" if base else ruta
+
+
+def listar_enlaces_organizacion(
+    db: Session, organization_id: int, *, base_url: str | None = None
+) -> dict:
+    org = _organizacion_o_404(db, organization_id)
+    conjuntos = (
+        db.query(Conjunto)
+        .options(joinedload(Conjunto.suscripcion))
+        .filter(Conjunto.organization_id == org.id)
+        .order_by(Conjunto.name, Conjunto.id)
+        .all()
+    )
+    enlaces = []
+    for conjunto in conjuntos:
+        suscripcion = getattr(conjunto, "suscripcion", None)
+        estado = suscripciones.estado_efectivo(suscripcion)
+        precio_cop = int(suscripcion.precio_cop) if suscripcion is not None else None
+        enlaces.append(
+            {
+                "conjunto_id": conjunto.id,
+                "conjunto": conjunto.name,
+                "codigo": conjunto.code,
+                "estado": estado,
+                "precio_cop": precio_cop,
+                "precio": suscripciones.formatear_cop(precio_cop)
+                if precio_cop is not None
+                else "",
+                "enlace": _enlace_visible(base_url, suscripcion),
+            }
+        )
+    return {
+        "ok": True,
+        "organizacion": {"id": org.id, "name": org.name},
+        "total": len(enlaces),
+        "enlaces": enlaces,
+    }
+
+
+def _celda_segura(valor) -> str:
+    texto = "" if valor is None else str(valor)
+    if texto.lstrip()[:1] in ("=", "+", "-", "@"):
+        return "'" + texto
+    return texto
+
+
+def csv_enlaces_organizacion(
+    db: Session, organization_id: int, *, base_url: str | None = None
+) -> bytes:
+    """CSV con BOM y una fila por conjunto de la organización (sin corte)."""
+    datos = listar_enlaces_organizacion(db, organization_id, base_url=base_url)
+    nombre_org = datos["organizacion"]["name"]
+    salida = io.StringIO()
+    escritor = csv.writer(salida, lineterminator="\r\n")
+    escritor.writerow(COLUMNAS_ENLACES)
+    for item in datos["enlaces"]:
+        escritor.writerow(
+            [
+                _celda_segura(nombre_org),
+                _celda_segura(item["conjunto"]),
+                _celda_segura(item["codigo"]),
+                _celda_segura(item["estado"]),
+                item["precio_cop"] if item["precio_cop"] is not None else "",
+                _celda_segura(item["enlace"] or ""),
+            ]
+        )
+    return ("\ufeff" + salida.getvalue()).encode("utf-8")

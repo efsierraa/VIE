@@ -140,6 +140,7 @@
     <p class="landing-precio">{{ t('landing.precio', precio=formatear_cop(config.precio_cop, idioma)) }}</p>
     <p class="hint">{{ t('landing.precio_nota', limite=formatear_entero(config.limite_usuarios, idioma)) }}</p>
     <p class="hint">{{ t('landing.plan_organizacion', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</p>
+    <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
     <div class="landing-acciones landing-acciones-centradas">
       <a class="button landing-cta" href="/suscribirse">{{ t('landing.final_cta') }}</a>
       <a class="button secundario" href="/acerca">{{ t('landing.final_acerca') }}</a>

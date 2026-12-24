@@ -65,6 +65,7 @@ MAX_CONJUNTOS_ORG_DEFECTO = 10
 MIN_CONJUNTOS_ORG = 2
 MAX_CONJUNTOS_ORG = 1000
 EMAIL_SOPORTE_DEFECTO = "soporte@vie-app.co"
+EMAIL_VENTAS_DEFECTO = "mariana.vazquez@vie-app.co"
 MAX_PRECIO = 100_000_000
 MIN_PRECIO = 1000
 MAX_LIMITE_USUARIOS = 1_000_000
@@ -181,6 +182,21 @@ def _email_soporte_entorno() -> str:
     except ContactoInvalido:
         correo = EMAIL_SOPORTE_DEFECTO
     return correo or EMAIL_SOPORTE_DEFECTO
+
+
+def email_ventas() -> str:
+    """Correo de ventas para organizaciones que superan el plan público.
+
+    Es constante de servidor (la columna legada `email_ventas` se elimina al
+    arrancar); `VIE_VENTAS_EMAIL` permite cambiarlo sin migrar el esquema.
+    """
+    try:
+        correo = normalizar_email(
+            os.environ.get("VIE_VENTAS_EMAIL") or EMAIL_VENTAS_DEFECTO
+        )
+    except ContactoInvalido:
+        correo = EMAIL_VENTAS_DEFECTO
+    return correo or EMAIL_VENTAS_DEFECTO
 
 
 def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:
@@ -576,6 +592,7 @@ def resumen_organizacion(
             "max_conjuntos": maximo,
             "puede_agregar": False,
             "disponibles": 0,
+            "email_ventas": email_ventas(),
             "lista": [],
         }
     filas = (
@@ -604,6 +621,7 @@ def resumen_organizacion(
         "max_conjuntos": maximo,
         "puede_agregar": total < maximo,
         "disponibles": max(0, maximo - total),
+        "email_ventas": email_ventas(),
         "lista": lista,
     }
 

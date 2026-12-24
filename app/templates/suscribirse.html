@@ -53,6 +53,7 @@
       <li>{{ t('suscribirse.plan_org_punto_2', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }}</li>
       <li>{{ t('suscribirse.plan_org_punto_3', limite=formatear_entero(config.limite_usuarios, idioma)) }}</li>
     </ul>
+    <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
   </label>
   {% if mostrar_prueba %}
   <p class="alert alerta" data-plan-prueba-aviso{% if formulario.plan|default('conjunto') != 'organizacion' %} hidden{% endif %}>{{ t('suscribirse.plan_prueba_aviso', dias=prueba_dias) }}</p>
@@ -73,6 +74,9 @@
       <span>{{ error_actual }}</span>
       {% if error_prueba_ya_usada %}
       <a href="{{ alta_pagada_url|default('/suscribirse?pago=1')|e }}">{{ t('suscribirse.pago_ya_usada_enlace') }}</a>
+      {% endif %}
+      {% if aviso_ventas_error|default(false) %}
+      <p class="aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
       {% endif %}
     </div>
     {% endif %}

@@ -127,6 +127,9 @@ from app.paquetes_presentacion import (
     ultimas_verificaciones as obtener_ultimas_verificaciones,
 )
 from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
+from app.suscripciones_csv import (
+    PLANTILLA_ENCABEZADO as SUSCRIPCIONES_CSV_PLANTILLA_ENCABEZADO,
+)
 from app.tenancy import (
     CODIGO_RE,
     conjunto_por_codigo,
@@ -917,7 +920,12 @@ def home(request: Request, db: Session = Depends(get_db)):
         return templates.TemplateResponse(
             request,
             "landing.html",
-            {"user": None, "tabs": [], "config": config},
+            {
+                "user": None,
+                "tabs": [],
+                "config": config,
+                "email_ventas": suscripciones.email_ventas(),
+            },
         )
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
@@ -1228,7 +1236,12 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request,
         "acerca.html",
-        {"user": user, "tabs": _nav_con_disputas(db, user) if user else []},
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user) if user else [],
+            "config": suscripciones.config_lectura(db),
+            "email_ventas": suscripciones.email_ventas(),
+        },
     )
 
 
@@ -1359,6 +1372,7 @@ def _render_suscribirse(
     status_code: int = 200,
     modo_pago: bool = False,
     prueba_ya_usada: bool = False,
+    aviso_ventas_error: bool = False,
 ):
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
@@ -1374,10 +1388,12 @@ def _render_suscribirse(
             "pago_forzado": bool(modo_pago),
             "prueba_habilitada": bool(config.prueba_habilitada and not modo_pago),
             "prueba_ya_usada": bool(prueba_ya_usada),
+            "aviso_ventas_error": bool(aviso_ventas_error),
             "alta_pagada_url": "/suscribirse?pago=1",
             "enlace_manual": suscripciones.enlace_correo_contacto(
                 config.email_soporte
             ),
+            "email_ventas": suscripciones.email_ventas(),
         },
         status_code=status_code,
     )
@@ -1524,6 +1540,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
                 modo_pago=modo_pago,
+                aviso_ventas_error=True,
             )
         if (
             len(conjunto_extra) != cantidad - 1
@@ -1614,6 +1631,11 @@ def suscribirse_post(
                 status_code=400,
                 modo_pago=modo_pago,
                 prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
+                aviso_ventas_error=exc.clave
+                in (
+                    "suscripcion.error.max_conjuntos_organizacion",
+                    "suscripcion.error.cantidad_invalida",
+                ),
             )
         except prueba_correo.CorreoNoDisponible:
             if solicitud_id is not None:
@@ -1658,6 +1680,11 @@ def suscribirse_post(
             status_code=400,
             modo_pago=modo_pago,
             prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
+            aviso_ventas_error=exc.clave
+            in (
+                "suscripcion.error.max_conjuntos_organizacion",
+                "suscripcion.error.cantidad_invalida",
+            ),
         )
     except Exception:
         db.rollback()
@@ -1986,6 +2013,7 @@ def condiciones_page(request: Request, db: Session = Depends(get_db)):
             "user": current_user_or_none(request, db),
             "tabs": [],
             "config": suscripciones.config_lectura(db),
+            "email_ventas": suscripciones.email_ventas(),
         },
     )
 
@@ -2006,6 +2034,7 @@ def _contexto_pagina_suscripcion(
     error: str | None = None,
     error_texto: str | None = None,
     formulario_org: dict[str, str] | None = None,
+    aviso_ventas_error: bool = False,
 ) -> dict:
     """Contexto común de gestión de suscripción y plan Organización."""
     resumen = suscripciones.resumen_suscripcion(db, user.conjunto)
@@ -2028,11 +2057,13 @@ def _contexto_pagina_suscripcion(
         "error": error_texto
         if error_texto is not None
         else _mensaje_de_tabla(ERRORES_SUSCRIPCION, error),
+        "aviso_ventas_error": bool(aviso_ventas_error),
         "mostrar_manual": resumen["estado"]
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO,
         "estados_validos": suscripciones.ESTADOS_VISIBLES,
         "enlace_manual": enlace_manual,
         "email_soporte": resumen["email_soporte"],
+        "email_ventas": suscripciones.email_ventas(),
         "referencia_manual": f"VIE-{suscripcion.id}" if suscripcion is not None else "",
         "formulario_org": formulario_org
         or {"conjunto": "", "codigo": "", "pais": PAIS_DEFECTO, "cantidad": 1, "extras": []},
@@ -2217,6 +2248,11 @@ def suscripcion_organizacion_conjuntos(
                 user,
                 error_texto=i18n.t(exc.clave, **exc.parametros),
                 formulario_org=formulario,
+                aviso_ventas_error=exc.clave
+                in (
+                    "suscripcion.error.max_conjuntos_organizacion",
+                    "suscripcion.error.cantidad_invalida",
+                ),
             ),
             status_code=400,
         )
@@ -2606,6 +2642,7 @@ def plataforma_page(
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
+            "email_ventas": suscripciones.email_ventas(),
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],
             "solicitudes_manuales": panel_suscripciones["solicitudes"],
             "solicitudes_truncadas": panel_suscripciones["solicitudes_truncadas"],
@@ -2636,6 +2673,27 @@ def plataforma_page(
         org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
         recordar_plataforma(response, org_guardada, conjunto_valido_query)
     return response
+
+
+@router.get("/plataforma/suscripciones/plantilla.csv")
+def descargar_plantilla_suscripciones_csv(
+    user: User = Depends(require_page(ROLE_SUPERADMIN)),
+):
+    """Plantilla CSV descargable desde la tarjeta de suscripciones por CSV."""
+    return Response(
+        # BOM UTF-8 para que Excel reconozca la codificación al guardar la plantilla.
+        content=(
+            "\ufeff" + SUSCRIPCIONES_CSV_PLANTILLA_ENCABEZADO + "\n"
+        ).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="plantilla_suscripciones.csv"'
+            ),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 def _texto_busqueda(*partes: str) -> str:

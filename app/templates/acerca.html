@@ -62,6 +62,7 @@
   <p><a class="github" href="https://github.com/efsierraa/VIE" target="_blank" rel="noopener">github.com/efsierraa/VIE</a></p>
   <p>{{ t('acerca.codigo_clonar') }}</p>
   <p>{{ t('acerca.parrafo_suscripcion')|html_catalogo }}</p>
+  <p class="hint aviso-ventas">{{ t('suscripcion.ventas.mas_conjuntos', maximo=formatear_entero(config.max_conjuntos_organizacion, idioma)) }} <a href="mailto:{{ email_ventas|e }}">{{ email_ventas|e }}</a> {{ t('suscripcion.ventas.fin') }}</p>
 </section>
 
 <section class="card">

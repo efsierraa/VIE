@@ -739,6 +739,112 @@
     </div>
   </dialog>
 </section>
+<section class="card" id="suscripciones-csv" aria-labelledby="suscripciones-csv-titulo" tabindex="-1">
+  <h2 id="suscripciones-csv-titulo">{{ t('plataforma.suscripciones_csv_titulo') }}</h2>
+  <p class="hint">{{ t('plataforma.suscripciones_csv_ayuda')|html_catalogo }}</p>
+  {% if organizaciones %}
+  <form id="suscripciones-csv-form" class="form" novalidate>
+    <label>{{ t('plataforma.suscripciones_csv_organizacion') }}
+      <select name="organization_id" required>
+        {% for item in organizaciones %}
+        <option value="{{ item.o.id }}"{% if item.o.id == org_recomendada_id %} selected{% endif %}>{{ item.o.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p><a href="/plataforma/suscripciones/plantilla.csv" download>{{ t('plataforma.suscripciones_csv_plantilla') }}</a></p>
+    <label>{{ t('plataforma.suscripciones_csv_archivo') }}
+      <input type="file" name="file" accept=".csv,text/csv" required>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="convertir_exentos" value="1" aria-describedby="suscripciones-csv-exentos-aviso">
+      {{ t('plataforma.suscripciones_csv_convertir_exentos') }}
+    </label>
+    <p class="hint" id="suscripciones-csv-exentos-aviso">{{ t('plataforma.suscripciones_csv_convertir_exentos_aviso') }}</p>
+    <div class="row">
+      <button type="submit" id="suscripciones-csv-previsualizar">{{ t('plataforma.suscripciones_csv_previsualizar') }}</button>
+    </div>
+  </form>
+  <p id="suscripciones-csv-estado" class="hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <p id="suscripciones-csv-error" class="alert error" role="alert" hidden></p>
+  <section id="suscripciones-csv-vista" aria-labelledby="suscripciones-csv-vista-titulo" hidden>
+    <h3 id="suscripciones-csv-vista-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_vista_titulo') }}</h3>
+    <p id="suscripciones-csv-resumen" class="hint" role="status" aria-live="polite"></p>
+    <div class="table-wrap tabla-wrap-cartas">
+      <table id="suscripciones-csv-tabla" class="tabla-cartas">
+        <thead>
+          <tr>
+            <th>{{ t('plataforma.suscripciones_csv_col_linea') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_pais') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_precio') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_email_pago') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_motivo') }}</th>
+          </tr>
+        </thead>
+        <tbody id="suscripciones-csv-filas"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button type="button" id="suscripciones-csv-confirmar" disabled>{{ t('plataforma.suscripciones_csv_confirmar') }}</button>
+    </div>
+  </section>
+  <section id="suscripciones-csv-resultado" aria-labelledby="suscripciones-csv-resultado-titulo" hidden>
+    <h3 id="suscripciones-csv-resultado-titulo" tabindex="-1">{{ t('plataforma.suscripciones_csv_resultado_titulo') }}</h3>
+    <p id="suscripciones-csv-resultado-resumen" class="hint" role="status" aria-live="polite"></p>
+    <p class="hint">{{ t('plataforma.suscripciones_csv_resultado_ayuda') }}</p>
+    <div class="table-wrap tabla-wrap-cartas">
+      <table id="suscripciones-csv-enlaces-tabla" class="tabla-cartas">
+        <thead>
+          <tr>
+            <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_enlace') }}</th>
+            <th>{{ t('plataforma.suscripciones_csv_col_accion') }}</th>
+          </tr>
+        </thead>
+        <tbody id="suscripciones-csv-enlaces-filas"></tbody>
+      </table>
+    </div>
+    <p id="suscripciones-csv-enlaces-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_sin_resultados') }}</p>
+    <p class="row"><a id="suscripciones-csv-descargar-enlaces" class="button secundario" href="#" download>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a></p>
+  </section>
+  {% else %}
+  <p class="hint">{{ t('plataforma.suscripciones_csv_sin_organizacion') }}</p>
+  {% endif %}
+</section>
+
+<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-enlaces-organizacion-titulo">
+  <div class="dialogo-uso-cabecera">
+    <h2 id="dialogo-enlaces-organizacion-titulo">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <p id="dialogo-enlaces-organizacion-resumen" class="hint"></p>
+  <p id="dialogo-enlaces-organizacion-estado" class="hint" role="status" aria-live="polite" hidden></p>
+  <p id="dialogo-enlaces-organizacion-error" class="alert error" role="alert" hidden></p>
+  <div class="table-wrap tabla-wrap-cartas">
+    <table class="tabla-cartas" aria-labelledby="dialogo-enlaces-organizacion-titulo">
+      <thead>
+        <tr>
+          <th>{{ t('plataforma.suscripciones_csv_col_conjunto') }}</th>
+          <th>{{ t('plataforma.suscripciones_csv_col_codigo') }}</th>
+          <th>{{ t('plataforma.suscripciones_csv_col_estado') }}</th>
+          <th>{{ t('plataforma.suscripciones_csv_col_precio') }}</th>
+          <th>{{ t('plataforma.suscripciones_csv_col_enlace') }}</th>
+          <th>{{ t('plataforma.suscripciones_csv_col_accion') }}</th>
+        </tr>
+      </thead>
+      <tbody id="dialogo-enlaces-organizacion-filas"></tbody>
+    </table>
+  </div>
+  <p id="dialogo-enlaces-organizacion-vacio" class="hint" hidden>{{ t('plataforma.suscripciones_csv_enlaces_vacio') }}</p>
+  <div class="row">
+    <a id="dialogo-enlaces-organizacion-descargar" class="button secundario" href="#" download>{{ t('plataforma.suscripciones_csv_descargar_enlaces') }}</a>
+    <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>
+  </div>
+</dialog>
 <details class="card" id="suscripciones-config">
   <summary>
     <span class="integracion-linea">
@@ -873,6 +979,9 @@
     <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
     <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
+  <p>
+    <button type="button" class="small" data-suscripcion-csv-accion="enlaces-organizacion" data-org-id="{{ item.o.id }}" data-org-nombre="{{ item.o.name|e }}" aria-label="{{ t('plataforma.suscripciones_csv_ver_enlaces') }}: {{ item.o.name|e }}">{{ t('plataforma.suscripciones_csv_ver_enlaces') }}</button>
+  </p>
 
   {{ tarjeta_marca(
     "marca-organizacion-" ~ item.o.id,
@@ -977,5 +1086,6 @@
 <script src="{{ estatico('/static/js/marca.js') }}" defer></script>
 <script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
 <script src="{{ estatico('/static/js/suscripcion_plataforma.js') }}" defer></script>
+<script src="{{ estatico('/static/js/suscripciones_csv.js') }}" defer></script>
 <script src="{{ estatico('/static/js/asistente_uso.js') }}" defer></script>
 {% endblock %}

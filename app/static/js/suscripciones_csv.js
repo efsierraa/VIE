@@ -1,0 +1,496 @@
+// Suscripciones por CSV en /plataforma (#346): vista previa, importación
+// atómica y enlaces públicos de cobro. Sin diálogos nativos; el estado vive
+// en el DOM y las respuestas del servidor se pintan con createElement/textContent.
+(() => {
+  const traducir = (clave, parametros) => {
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+    if (typeof window.t === "function") return window.t(clave, parametros);
+    return clave;
+  };
+
+  const ETIQUETAS_ESTADO = {
+    crear: "plataforma.suscripciones_csv_estado_crear",
+    creado: "plataforma.suscripciones_csv_estado_creado",
+    convertido: "plataforma.suscripciones_csv_estado_convertido",
+    duplicado: "plataforma.suscripciones_csv_estado_duplicado",
+    exento: "plataforma.suscripciones_csv_estado_exento",
+    omitido: "plataforma.suscripciones_csv_estado_omitido",
+    error: "plataforma.suscripciones_csv_estado_error",
+  };
+  const CLASES_ESTADO = {
+    crear: "chip estado-csv-crear",
+    creado: "chip estado-csv-creado",
+    convertido: "chip estado-csv-convertido",
+    duplicado: "chip estado-csv-duplicado",
+    exento: "chip estado-csv-exento",
+    omitido: "chip estado-csv-omitido",
+    error: "chip estado-csv-error",
+  };
+
+  const form = document.getElementById("suscripciones-csv-form");
+  const selectOrg = form ? form.querySelector("select[name=organization_id]") : null;
+  const inputFile = form ? form.querySelector("input[name=file]") : null;
+  const checkExentos = form ? form.querySelector("input[name=convertir_exentos]") : null;
+  const btnPreview = document.getElementById("suscripciones-csv-previsualizar");
+  const btnConfirm = document.getElementById("suscripciones-csv-confirmar");
+  const estadoNodo = document.getElementById("suscripciones-csv-estado");
+  const errorNodo = document.getElementById("suscripciones-csv-error");
+  const vista = document.getElementById("suscripciones-csv-vista");
+  const resumenNodo = document.getElementById("suscripciones-csv-resumen");
+  const filasNodo = document.getElementById("suscripciones-csv-filas");
+  const resultado = document.getElementById("suscripciones-csv-resultado");
+  const resultadoResumen = document.getElementById("suscripciones-csv-resultado-resumen");
+  const enlacesFilas = document.getElementById("suscripciones-csv-enlaces-filas");
+  const enlacesVacio = document.getElementById("suscripciones-csv-enlaces-vacio");
+  const descargarEnlaces = document.getElementById("suscripciones-csv-descargar-enlaces");
+  const dialogo = document.getElementById("dialogo-enlaces-organizacion");
+  const dialogoResumen = document.getElementById("dialogo-enlaces-organizacion-resumen");
+  const dialogoEstado = document.getElementById("dialogo-enlaces-organizacion-estado");
+  const dialogoError = document.getElementById("dialogo-enlaces-organizacion-error");
+  const dialogoFilas = document.getElementById("dialogo-enlaces-organizacion-filas");
+  const dialogoVacio = document.getElementById("dialogo-enlaces-organizacion-vacio");
+  const dialogoDescargar = document.getElementById("dialogo-enlaces-organizacion-descargar");
+  const dialogoCerrar = document.getElementById("dialogo-enlaces-organizacion-cerrar");
+  const dialogoCancelar = document.getElementById("dialogo-enlaces-organizacion-cancelar");
+
+  let vistaValida = false;
+  let enviandoPreview = false;
+  let enviandoImportacion = false;
+
+  const texto = (clave, parametros) => traducir(clave, parametros);
+  const precioTexto = valor => {
+    if (valor === null || valor === undefined || valor === "") return "—";
+    const numero = Number(valor);
+    if (!Number.isFinite(numero)) return String(valor);
+    return `${numero.toLocaleString()} COP`;
+  };
+  const etiquetaEstado = estado =>
+    texto(ETIQUETAS_ESTADO[estado] || "plataforma.suscripciones_csv_estado_error");
+  const claseEstado = estado => CLASES_ESTADO[estado] || CLASES_ESTADO.error;
+  const estadoSuscripcion = estado => {
+    const clave = `suscripcion.estado.${estado}`;
+    const traducido = texto(clave);
+    return traducido && traducido !== clave ? traducido : estado || "—";
+  };
+
+  function crearCelda(contenido, etiqueta) {
+    const td = document.createElement("td");
+    if (etiqueta) td.dataset.etiqueta = etiqueta;
+    if (contenido instanceof Node) td.appendChild(contenido);
+    else if (contenido !== null && contenido !== undefined) td.textContent = String(contenido);
+    return td;
+  }
+
+  function crearChipEstado(estado) {
+    const chip = document.createElement("span");
+    chip.className = claseEstado(estado);
+    chip.textContent = etiquetaEstado(estado);
+    return chip;
+  }
+
+  function mostrarEstado(nodo, mensaje) {
+    if (!nodo) return;
+    nodo.textContent = mensaje || "";
+    nodo.hidden = !mensaje;
+  }
+
+  function mostrarError(mensaje) {
+    if (!errorNodo) return;
+    errorNodo.textContent = mensaje || "";
+    errorNodo.hidden = !mensaje;
+  }
+
+  function bloquear(boton, activo) {
+    if (!boton) return;
+    if (activo) {
+      boton.disabled = true;
+      boton.setAttribute("aria-busy", "true");
+    } else {
+      boton.disabled = false;
+      boton.removeAttribute("aria-busy");
+    }
+  }
+
+  function invalidarVistaPrevia() {
+    vistaValida = false;
+    if (btnConfirm) btnConfirm.disabled = true;
+    if (vista) vista.hidden = true;
+    if (filasNodo) filasNodo.replaceChildren();
+    if (resumenNodo) resumenNodo.textContent = "";
+    if (inputFile) inputFile.disabled = false;
+  }
+
+  async function enviarCsv(url, archivo, convertirExentos, claveError) {
+    const cuerpo = new FormData();
+    cuerpo.append("file", archivo, archivo.name);
+    cuerpo.append("convertir_exentos", convertirExentos ? "true" : "false");
+    let respuesta;
+    try {
+      respuesta = await fetch(url, {
+        method: "POST",
+        body: cuerpo,
+        headers: {"Accept": "application/json"},
+        credentials: "same-origin",
+      });
+    } catch (error) {
+      return {ok: false, status: 0, detail: texto("plataforma.suscripciones_csv_error_red")};
+    }
+    if (respuesta.status === 401) {
+      location.reload();
+      return {ok: false, status: 401, detail: texto("plataforma.suscripciones_csv_error_red")};
+    }
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) {
+      const detalle =
+        datos && typeof datos.detail === "string" && datos.detail.trim()
+          ? datos.detail.trim()
+          : texto(claveError);
+      return {ok: false, status: respuesta.status, detail: detalle, data: datos};
+    }
+    return {ok: true, data: datos};
+  }
+
+  function pintarFilaPreview(fila) {
+    const tr = document.createElement("tr");
+    tr.appendChild(crearCelda(fila.linea, texto("plataforma.suscripciones_csv_col_linea")));
+    tr.appendChild(crearCelda(fila.conjunto || "—", texto("plataforma.suscripciones_csv_col_conjunto")));
+    tr.appendChild(crearCelda(fila.codigo || "—", texto("plataforma.suscripciones_csv_col_codigo")));
+    tr.appendChild(crearCelda(fila.pais || "—", texto("plataforma.suscripciones_csv_col_pais")));
+    tr.appendChild(crearCelda(precioTexto(fila.precio), texto("plataforma.suscripciones_csv_col_precio")));
+    tr.appendChild(crearCelda(fila.email_pago || "—", texto("plataforma.suscripciones_csv_col_email_pago")));
+    tr.appendChild(crearCelda(crearChipEstado(fila.estado), texto("plataforma.suscripciones_csv_col_estado")));
+    tr.appendChild(crearCelda(fila.motivo || "—", texto("plataforma.suscripciones_csv_col_motivo")));
+    return tr;
+  }
+
+  function renderPreview(datos) {
+    if (!vista || !filasNodo || !resumenNodo) return;
+    filasNodo.replaceChildren();
+    const filas = Array.isArray(datos.filas) ? datos.filas : [];
+    for (const fila of filas) filasNodo.appendChild(pintarFilaPreview(fila));
+    const resumen = datos.resumen || {};
+    resumenNodo.textContent = texto("plataforma.suscripciones_csv_resumen_preview", {
+      total: resumen.total ?? filas.length,
+      crear: resumen.crear ?? 0,
+      duplicados: resumen.duplicados ?? 0,
+      exentos: resumen.exentos ?? 0,
+      errores: resumen.errores ?? 0,
+    });
+    vista.hidden = false;
+    const errores = Array.isArray(datos.errores) ? datos.errores : [];
+    if (errores.length) mostrarError(errores.join(" · "));
+    else mostrarError("");
+  }
+
+  async function copiarConSeleccion(valor) {
+    const area = document.createElement("textarea");
+    area.value = valor;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    let copiado = false;
+    try {
+      copiado = document.execCommand("copy");
+    } finally {
+      area.remove();
+    }
+    if (!copiado) throw new Error("copy");
+  }
+
+  function marcarCopiado(boton) {
+    if (!boton) return;
+    if (!boton.dataset.etiquetaOriginal) {
+      boton.dataset.etiquetaOriginal = boton.textContent;
+    }
+    boton.textContent = texto("plataforma.suscripciones_csv_copiado");
+    clearTimeout(boton._temporizadorCopiado);
+    boton._temporizadorCopiado = setTimeout(() => {
+      boton.textContent = boton.dataset.etiquetaOriginal || texto("plataforma.suscripciones_csv_copiar");
+    }, 2000);
+  }
+
+  async function copiarEnlace(valor, boton, errorId) {
+    const errorNodoDestino = document.getElementById(errorId);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(valor);
+      } else {
+        await copiarConSeleccion(valor);
+      }
+      marcarCopiado(boton);
+      if (errorNodoDestino) {
+        errorNodoDestino.textContent = "";
+        errorNodoDestino.hidden = true;
+      }
+    } catch (error) {
+      if (errorNodoDestino) {
+        errorNodoDestino.textContent = texto("plataforma.suscripciones_csv_copiar_error");
+        errorNodoDestino.hidden = false;
+      }
+    }
+  }
+
+  function crearBotonCopiar(enlace, errorId) {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "small";
+    boton.textContent = texto("plataforma.suscripciones_csv_copiar");
+    boton.addEventListener("click", () => copiarEnlace(enlace, boton, errorId));
+    return boton;
+  }
+
+  function pintarFilaEnlace(fila, opciones) {
+    const tr = document.createElement("tr");
+    tr.appendChild(crearCelda(fila.conjunto || "—", texto("plataforma.suscripciones_csv_col_conjunto")));
+    tr.appendChild(crearCelda(fila.codigo || "—", texto("plataforma.suscripciones_csv_col_codigo")));
+    const estado = opciones.esSuscripcion
+      ? crearChipEstado(fila.estado)
+      : (() => {
+        const chip = document.createElement("span");
+        chip.className = `chip chip-suscripcion-${fila.estado || "desconocido"}`;
+        chip.textContent = estadoSuscripcion(fila.estado);
+        return chip;
+      })();
+    tr.appendChild(crearCelda(estado, texto("plataforma.suscripciones_csv_col_estado")));
+    if (opciones.conPrecio) {
+      tr.appendChild(crearCelda(fila.precio || "—", texto("plataforma.suscripciones_csv_col_precio")));
+    }
+    const celdaEnlace = document.createElement("td");
+    celdaEnlace.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_enlace");
+    if (fila.enlace) {
+      const enlace = document.createElement("a");
+      enlace.href = fila.enlace;
+      enlace.target = "_blank";
+      enlace.rel = "noopener";
+      enlace.textContent = fila.enlace;
+      celdaEnlace.appendChild(enlace);
+    } else {
+      celdaEnlace.textContent = texto("plataforma.suscripciones_csv_sin_enlace");
+    }
+    tr.appendChild(celdaEnlace);
+    const celdaAccion = document.createElement("td");
+    celdaAccion.dataset.etiqueta = texto("plataforma.suscripciones_csv_col_accion");
+    if (fila.enlace) celdaAccion.appendChild(crearBotonCopiar(fila.enlace, opciones.errorId));
+    else celdaAccion.textContent = "—";
+    tr.appendChild(celdaAccion);
+    return tr;
+  }
+
+  function renderResultado(datos) {
+    if (!resultado || !enlacesFilas || !resultadoResumen) return;
+    enlacesFilas.replaceChildren();
+    const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
+    for (const item of enlaces) {
+      enlacesFilas.appendChild(
+        pintarFilaEnlace(
+          {conjunto: item.conjunto, codigo: item.codigo, estado: item.estado, enlace: item.enlace},
+          {esSuscripcion: true, conPrecio: false, errorId: "suscripciones-csv-error"}
+        )
+      );
+    }
+    if (enlacesVacio) enlacesVacio.hidden = enlaces.length > 0;
+    const resumen = datos.resumen || {};
+    resultadoResumen.textContent = texto("plataforma.suscripciones_csv_resumen_import", {
+      total: resumen.total ?? 0,
+      creados: resumen.creados ?? 0,
+      convertidos: resumen.convertidos ?? 0,
+      duplicados: resumen.duplicados ?? 0,
+      omitidos: resumen.omitidos ?? 0,
+      errores: resumen.errores ?? 0,
+    });
+    const org = datos.organizacion || {};
+    if (descargarEnlaces && org.id) {
+      descargarEnlaces.href = `/api/plataforma/organizaciones/${encodeURIComponent(org.id)}/suscripciones/enlaces.csv`;
+    }
+    resultado.hidden = false;
+  }
+
+  if (form && selectOrg && inputFile && btnPreview && btnConfirm) {
+    [selectOrg, inputFile, checkExentos].forEach(campo => {
+      if (!campo) return;
+      campo.addEventListener("change", () => {
+        invalidarVistaPrevia();
+        mostrarError("");
+        mostrarEstado(estadoNodo, "");
+      });
+    });
+
+    form.addEventListener("submit", async evento => {
+      evento.preventDefault();
+      if (enviandoPreview || enviandoImportacion) return;
+      const orgId = Number(selectOrg.value);
+      const archivo = inputFile.files && inputFile.files[0] ? inputFile.files[0] : null;
+      if (!Number.isInteger(orgId) || orgId <= 0) {
+        mostrarError(texto("plataforma.suscripciones_csv_elige_organizacion"));
+        selectOrg.focus();
+        return;
+      }
+      if (!archivo) {
+        mostrarError(texto("plataforma.suscripciones_csv_elige_archivo"));
+        inputFile.focus();
+        return;
+      }
+      enviandoPreview = true;
+      bloquear(btnPreview, true);
+      mostrarError("");
+      mostrarEstado(estadoNodo, texto("plataforma.suscripciones_csv_revisando"));
+      try {
+        const respuesta = await enviarCsv(
+          `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones/csv/preview`,
+          archivo,
+          Boolean(checkExentos && checkExentos.checked),
+          "plataforma.suscripciones_csv_error_revision"
+        );
+        if (!respuesta.ok) {
+          invalidarVistaPrevia();
+          mostrarError(respuesta.detail);
+          mostrarEstado(estadoNodo, "");
+          return;
+        }
+        const datos = respuesta.data || {};
+        renderPreview(datos);
+        vistaValida = Boolean(datos.puede_importar);
+        btnConfirm.disabled = !vistaValida;
+        mostrarEstado(estadoNodo, "");
+        if (typeof irAlResultado === "function") irAlResultado(vista, {enfocar: true});
+      } finally {
+        enviandoPreview = false;
+        bloquear(btnPreview, false);
+      }
+    });
+
+    btnConfirm.addEventListener("click", async () => {
+      if (enviandoPreview || enviandoImportacion) return;
+      if (!vistaValida) {
+        mostrarError(texto("plataforma.suscripciones_csv_revisar_primero"));
+        return;
+      }
+      const orgId = Number(selectOrg.value);
+      const archivo = inputFile.files && inputFile.files[0] ? inputFile.files[0] : null;
+      if (!Number.isInteger(orgId) || orgId <= 0 || !archivo) {
+        invalidarVistaPrevia();
+        mostrarError(texto("plataforma.suscripciones_csv_elige_archivo"));
+        return;
+      }
+      enviandoImportacion = true;
+      bloquear(btnConfirm, true);
+      bloquear(btnPreview, true);
+      inputFile.disabled = true;
+      mostrarError("");
+      mostrarEstado(estadoNodo, texto("plataforma.suscripciones_csv_importando"));
+      try {
+        const respuesta = await enviarCsv(
+          `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones/csv/importar`,
+          archivo,
+          Boolean(checkExentos && checkExentos.checked),
+          "plataforma.suscripciones_csv_error_importar"
+        );
+        if (!respuesta.ok) {
+          mostrarError(respuesta.detail);
+          mostrarEstado(estadoNodo, "");
+          return;
+        }
+        const datos = respuesta.data || {};
+        renderResultado(datos);
+        vistaValida = false;
+        btnConfirm.disabled = true;
+        if (vista) vista.hidden = true;
+        mostrarEstado(estadoNodo, "");
+        if (typeof irAlResultado === "function") irAlResultado(resultado, {enfocar: true});
+      } finally {
+        enviandoImportacion = false;
+        bloquear(btnPreview, false);
+        inputFile.disabled = false;
+        btnConfirm.disabled = !vistaValida;
+      }
+    });
+  }
+
+  async function cargarEnlacesOrganizacion(orgId, orgNombre) {
+    if (!dialogo) return;
+    if (dialogoResumen) dialogoResumen.textContent = orgNombre || "";
+    if (dialogoError) {
+      dialogoError.textContent = "";
+      dialogoError.hidden = true;
+    }
+    if (dialogoVacio) dialogoVacio.hidden = true;
+    if (dialogoFilas) dialogoFilas.replaceChildren();
+    if (dialogoDescargar) {
+      dialogoDescargar.href = `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones/enlaces.csv`;
+    }
+    mostrarEstado(dialogoEstado, texto("plataforma.suscripciones_csv_enlaces_cargando"));
+    let respuesta;
+    try {
+      respuesta = await fetch(
+        `/api/plataforma/organizaciones/${encodeURIComponent(orgId)}/suscripciones/enlaces`,
+        {headers: {"Accept": "application/json"}, credentials: "same-origin"}
+      );
+    } catch (error) {
+      mostrarEstado(dialogoEstado, "");
+      if (dialogoError) {
+        dialogoError.textContent = texto("plataforma.suscripciones_csv_enlaces_error");
+        dialogoError.hidden = false;
+      }
+      return;
+    }
+    if (respuesta.status === 401) {
+      location.reload();
+      return;
+    }
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) {
+      mostrarEstado(dialogoEstado, "");
+      if (dialogoError) {
+        dialogoError.textContent =
+          datos && typeof datos.detail === "string" && datos.detail.trim()
+            ? datos.detail.trim()
+            : texto("plataforma.suscripciones_csv_enlaces_error");
+        dialogoError.hidden = false;
+      }
+      return;
+    }
+    mostrarEstado(dialogoEstado, "");
+    const enlaces = Array.isArray(datos.enlaces) ? datos.enlaces : [];
+    if (dialogoFilas) {
+      for (const item of enlaces) {
+        dialogoFilas.appendChild(
+          pintarFilaEnlace(item, {
+            esSuscripcion: false,
+            conPrecio: true,
+            errorId: "dialogo-enlaces-organizacion-error",
+          })
+        );
+      }
+    }
+    if (dialogoVacio) dialogoVacio.hidden = enlaces.length > 0;
+  }
+
+  function cerrarDialogo() {
+    if (!dialogo) return;
+    if (typeof dialogo.close === "function" && dialogo.open) dialogo.close();
+    else dialogo.removeAttribute("open");
+  }
+
+  if (dialogoCerrar) dialogoCerrar.addEventListener("click", cerrarDialogo);
+  if (dialogoCancelar) dialogoCancelar.addEventListener("click", cerrarDialogo);
+
+  document.addEventListener("click", async evento => {
+    const origenEvento = evento.target instanceof Element ? evento.target : null;
+    const boton = origenEvento
+      ? origenEvento.closest('button[data-suscripcion-csv-accion="enlaces-organizacion"]')
+      : null;
+    if (!boton || !dialogo) return;
+    const orgId = Number(boton.dataset.orgId);
+    if (!Number.isInteger(orgId) || orgId <= 0) return;
+    if (typeof dialogo.showModal === "function") {
+      if (!dialogo.open) dialogo.showModal();
+    } else {
+      dialogo.setAttribute("open", "");
+    }
+    await cargarEnlacesOrganizacion(orgId, boton.dataset.orgNombre || "");
+  });
+})();
