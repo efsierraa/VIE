@@ -6,7 +6,7 @@ Rôle `piscina` (garde de piscine). Enregistre qui se trouve dans l’aire. Une 
 
 ## Règles d’affaires
 
-- **Un adulte résident entre.** Seulement les résidents actifs avec résidence enregistrée : appartement et, si l’immeuble utilise des tours, tour (voir [configuracion-conjunto.md](configuracion-conjunto.md); `_residente_piscina`, `app/routers/api.py`). L’invité est une ligne séparée liée à un résident *hôte*.
+- **Un adulte résident entre.** Seulement les résidents actifs avec résidence enregistrée : appartement et, si l’immeuble utilise des tours, tour (voir [configuracion-conjunto-fr.md](configuracion-conjunto-fr.md); `_residente_piscina`, `app/routers/api.py`). L’invité est une ligne séparée liée à un résident *hôte*.
 - **Les enfants entrent avec un adulte.** Chaque enfant est enregistré avec **prénoms et nom de famille** (âge facultatif, 0-17) et reste lié à la ligne de l’adulte par `acompanante_acceso_id`. Jusqu’à 10 enfants par enregistrement (`MAX_NINOS_PISCINA`).
 - **Invités.** Un invité adulte est lié à un résident **hôte** (`resident_id`). Il peut amener ses propres enfants et sa destination est la résidence de l’hôte. Que l’hôte soit à l’intérieur ou non, l’invité ne le représente pas.
 - **Une entrée par personne.** On ne fait pas entrer quelqu’un déjà à l’intérieur : adulte, enfant (même nom avec son accompagnateur) ou invité (même nom complet).

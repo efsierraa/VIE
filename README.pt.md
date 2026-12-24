@@ -715,7 +715,7 @@ ignorado). Torre e apartamento são strings e aceitam valores alfanuméricos com
 `PH` ou `101-A`.
 
 Detalhes, migração e valores padrão em
-[docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
+[docs/configuracion-conjunto-pt.md](docs/configuracion-conjunto-pt.md).
 
 ### Fuso horário do condomínio
 
@@ -1089,7 +1089,7 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - Um morador exige apartamento; se o condomínio usa torre, também a torre. Vigilante,
   piscina e admin deixam esses campos vazios. Se o condomínio desativou a torre, a coluna
   `torre` deve existir mas pode ir vazia (seu valor é ignorado; veja
-  [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md)).
+  [docs/configuracion-conjunto-pt.md](docs/configuracion-conjunto-pt.md)).
 - Se uma linha falhar (usuário repetido, papel inválido, senha curta, e-mail inválido...), o
   resto é importado igual e no final os erros são listados com seu número de linha.
 

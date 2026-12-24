@@ -1,4 +1,4 @@
-[Español](configuracion-conjunto.md) | English
+[Español](configuracion-conjunto.md) | English | [Português](configuracion-conjunto-pt.md) | [Français](configuracion-conjunto-fr.md)
 
 # Building tower and label configuration
 

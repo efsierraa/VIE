@@ -48,6 +48,7 @@ GUIA_USUARIO_BILINGUE = {
     "centro-disputas-admin",
     "codigos-generados",
     "configuracion-camara",
+    "configuracion-conjunto",
     "contingencia-paquetes-csv",
     "documentos-identidad",
     "entrega-qr",

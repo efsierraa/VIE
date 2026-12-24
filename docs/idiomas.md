@@ -192,6 +192,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | Roles del visitante | `docs/roles-visitante.md` | `docs/roles-visitante-en.md` | `docs/roles-visitante-pt.md` | `docs/roles-visitante-fr.md` |
 | Códigos generados | `docs/codigos-generados.md` | `docs/codigos-generados-en.md` | `docs/codigos-generados-pt.md` | `docs/codigos-generados-fr.md` |
 | Configuración de cámara | `docs/configuracion-camara.md` | `docs/configuracion-camara-en.md` | `docs/configuracion-camara-pt.md` | `docs/configuracion-camara-fr.md` |
+| Configuración de torre y etiquetas por conjunto | `docs/configuracion-conjunto.md` | `docs/configuracion-conjunto-en.md` | `docs/configuracion-conjunto-pt.md` | `docs/configuracion-conjunto-fr.md` |
 | Documentos de identidad | `docs/documentos-identidad.md` | `docs/documentos-identidad-en.md` | `docs/documentos-identidad-pt.md` | `docs/documentos-identidad-fr.md` |
 | Países y reglas locales | `docs/paises.md` | `docs/paises-en.md` | `docs/paises-pt.md` | `docs/paises-fr.md` |
 | Entrega verificada por QR | `docs/entrega-qr.md` | `docs/entrega-qr-en.md` | `docs/entrega-qr-pt.md` | `docs/entrega-qr-fr.md` |
@@ -208,9 +209,9 @@ francés se enlazan entre sí en la línea de idioma. Las páginas de la wiki en
 portugués y francés enlazan la guía en su idioma cuando existe; si la guía queda fuera del
 alcance traducido, enlazan el documento en español como detalle técnico.
 
-`docs/configuracion-conjunto.md` es una guía de administración con versiones en español e
-inglés; sus versiones en portugués y francés están pendientes en el issue #337. Mientras
-tanto, las páginas de la wiki en portugués y francés enlazan la versión española.
+`docs/configuracion-conjunto.md` es una guía de administración con versiones en español,
+inglés, portugués y francés; las páginas de la wiki en cada idioma enlazan la versión que
+corresponde.
 
 ### Lo que queda fuera inicialmente
 

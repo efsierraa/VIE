@@ -10,7 +10,7 @@ entram nem saem sozinhas**, sempre ligadas a seu acompanhante.
 
 - **Entra um adulto residente.** Só residentes ativos com residência registrada:
   apartamento e, se o condomínio usa torre, torre (ver
-  [configuracion-conjunto.md](configuracion-conjunto.md); `_residente_piscina`,
+  [configuracion-conjunto-pt.md](configuracion-conjunto-pt.md); `_residente_piscina`,
   `app/routers/api.py`). O convidado é uma linha à parte
   ligada a um residente *padrinho*.
 - **As crianças entram com um adulto.** Cada criança é registrada com **nomes e

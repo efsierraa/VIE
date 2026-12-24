@@ -1,6 +1,6 @@
 # Configuración de torre y etiquetas por conjunto
 
-[Español](configuracion-conjunto.md) | [English](configuracion-conjunto-en.md)
+[Español](configuracion-conjunto.md) | [English](configuracion-conjunto-en.md) | [Português](configuracion-conjunto-pt.md) | [Français](configuracion-conjunto-fr.md)
 
 Cada conjunto decide si sus residencias usan torre y cómo se llaman los campos de torre y
 apartamento. La configuración se guarda en el registro del conjunto y aplica a todas las
