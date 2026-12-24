@@ -718,10 +718,12 @@ def importar_suscripciones_csv(
                     )
                     omitidos += 1
                     continue
+                db.query(Conjunto.id).filter(
+                    Conjunto.id == datos["existente_id"]
+                ).with_for_update().all()
                 conjunto = (
                     db.query(Conjunto)
                     .filter(Conjunto.id == datos["existente_id"])
-                    .with_for_update()
                     .populate_existing()
                     .first()
                 )
