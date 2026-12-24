@@ -17,9 +17,9 @@ import io
 import logging
 import warnings
 from dataclasses import dataclass
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
-from fastapi import HTTPException, Request, UploadFile
+from fastapi import UploadFile
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy.orm import Session
 
@@ -467,21 +467,3 @@ def actualizar_marca_organizacion(
     return estado_organizacion(org), cambios
 
 
-def validar_origen(request: Request) -> None:
-    """Rechaza mutaciones con Origin/Referer de otro host (además de SameSite=Lax)."""
-    origen = request.headers.get("origin")
-    if origen:
-        _validar_host(origen, request)
-        return
-    referer = request.headers.get("referer")
-    if referer:
-        _validar_host(referer, request)
-
-
-def _validar_host(url: str, request: Request) -> None:
-    partes = urlparse(url)
-    # No confiar en X-Forwarded-Host: sin proxy confiable un cliente puede
-    # falsificarla y acompañarla con su propio Origin. Host es el de la conexión.
-    host_actual = (request.headers.get("host") or "").split(",")[0].strip().lower()
-    if not partes.netloc or not host_actual or partes.netloc.lower() != host_actual:
-        raise HTTPException(403, i18n.t("error.origen_no_permitido"))

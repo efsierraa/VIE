@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, marca, pii, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, marca, origen, pii, recordatorios, suscripciones
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -2490,7 +2490,7 @@ def actualizar_marca_conjunto(
     nunca de un id del cliente; un admin no puede tocar otro Conjunto ni la
     Organización. La edición queda en `EditLog` del Conjunto.
     """
-    marca.validar_origen(request)
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     conjunto = db.get(Conjunto, exigir_conjunto(admin))
     if conjunto is None:
         raise HTTPException(404, "Conjunto no encontrado")
@@ -4968,7 +4968,7 @@ def actualizar_marca_organizacion(
     los que tengan override propio. Acepta multipart para guardar tema y logo
     en la misma transacción y deja auditoría propia de Organización.
     """
-    marca.validar_origen(request)
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     org = db.get(Organization, organization_id)
     if org is None:
         raise HTTPException(404, "Organización no encontrada")
