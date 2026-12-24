@@ -58,7 +58,7 @@ Regras da importação:
 - As encomendas importadas **não enviam avisos nem lembretes** automáticos.
 - O arquivo admite até 1 MB e 1000 linhas; um arquivo maior ou vazio é rejeitado por completo. A importação fica no controle de edições com usuário, contagens e referência do arquivo.
 
-Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
 
 ## Avisos e lembretes
 
@@ -115,4 +115,4 @@ Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu do
 
 Os formulários, buscas, passes e exportação usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários de encomendas ocultam o campo de torre e o destino é capturado apenas com apartamento; as encomendas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalhes técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr.md), [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalhes técnicos: [`docs/paquetes-confirmacion-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-pt.md), [`docs/entrega-qr-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-pt.md), [`docs/documentos-identidad-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-pt.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

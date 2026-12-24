@@ -515,7 +515,9 @@ nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
 El botón flotante incluye **Asistente de soporte**, un diálogo que responde dudas de uso con la
 wiki de VIE como única fuente y enlaza las páginas que respaldan cada respuesta. Si la
 wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de la
-interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
+interfaz y prefiere las páginas de la wiki en ese idioma (`*-en.md`, `*-pt.md` o
+`*-fr.md`, y las páginas base en español); si no hay páginas coincidentes, recurre a las
+disponibles como respaldo. No consulta
 datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta acciones en la app.
 
 Incluye un compositor único con micrófono (**Dictar pregunta**, Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), adjuntar hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y enviar. Las respuestas se muestran con Markdown seguro (párrafos, negritas, listas, código y enlaces solo a la wiki), con estado **Pensando…** mientras se espera; en escritorio el diálogo se redimensiona con asa y recuerda el tamaño, y en móvil ocupa la pantalla. Incluye el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.

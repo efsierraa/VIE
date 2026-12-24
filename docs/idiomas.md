@@ -26,9 +26,11 @@ flowchart LR
   `app/static/` (`bandera-es.svg`, bandera híbrida en diagonal de Colombia y México para el
   español neutral LATAM, no la de España; `bandera-us.svg` para inglés de Estados Unidos;
   `bandera-br.svg` para portugués de Brasil; y `bandera-ca.svg` para francés de Canadá) y el
-  nombre accesible localizado con el nombre completo del idioma (por ejemplo «Español
-  (Latinoamérica)», «Inglés (Estados Unidos)», «English (United States)», «Português
-  (Brasil)» y «Français (Canada)»). El grupo lleva `aria-label` y `title` con
+  nombre accesible localizado con el nombre completo del idioma en el idioma activo (con
+  la interfaz en español: «Español (Latinoamérica)», «Inglés (Estados Unidos)»,
+  «Portugués (Brasil)» y «Francés (Canadá)»; en inglés: «Spanish (Latin America)»,
+  «English (United States)», «Portuguese (Brazil)» y «French (Canada)»). El grupo lleva
+  `aria-label` y `title` con
   `idioma.etiqueta` («Idioma»/«Language»/«Langue») como pista visual. Cada botón envía
   `POST /idioma` con el idioma elegido y el campo oculto `siguiente`. El idioma activo lleva
   `aria-current="true"` y es el único con ese estado; los botones no usan `aria-pressed`
@@ -185,6 +187,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | Páginas de la wiki por rol y módulo | `docs/wiki/<pagina>.md` | `docs/wiki/<pagina>-en.md` | `docs/wiki/<pagina>-pt.md` | `docs/wiki/<pagina>-fr.md` |
 | 2FA de administración y plataforma | `docs/2fa-admin.md` | `docs/2fa-admin-en.md` | `docs/2fa-admin-pt.md` | `docs/2fa-admin-fr.md` |
 | Confirmación de paquetes | `docs/paquetes-confirmacion.md` | `docs/paquetes-confirmacion-en.md` | `docs/paquetes-confirmacion-pt.md` | `docs/paquetes-confirmacion-fr.md` |
+| Centro de disputas (administración) | `docs/centro-disputas-admin.md` | `docs/centro-disputas-admin-en.md` | `docs/centro-disputas-admin-pt.md` | `docs/centro-disputas-admin-fr.md` |
 | Piscina | `docs/piscina.md` | `docs/piscina-en.md` | `docs/piscina-pt.md` | `docs/piscina-fr.md` |
 | Roles del visitante | `docs/roles-visitante.md` | `docs/roles-visitante-en.md` | `docs/roles-visitante-pt.md` | `docs/roles-visitante-fr.md` |
 | Códigos generados | `docs/codigos-generados.md` | `docs/codigos-generados-en.md` | `docs/codigos-generados-pt.md` | `docs/codigos-generados-fr.md` |
@@ -199,21 +202,28 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 
 Las páginas de usuario de la wiki llevan un enlace de idioma en la primera línea y enlazan
 las cuatro versiones: la página base en español, `<pagina>-en`, `<pagina>-pt` y
-`<pagina>-fr`. `_Sidebar.md` es global y enlaza `Home`, `Home-en`, `Home-pt` y `Home-fr`.
-En las guías de `docs/`, los archivos español, inglés, portugués y francés se enlazan entre
-sí en la línea de idioma. Las páginas de la wiki en inglés, portugués y francés enlazan la
-guía en su idioma cuando existe; si la guía queda fuera del alcance traducido, enlazan el
-documento en español como detalle técnico.
+`<pagina>-fr`. `_Sidebar.md` es global y enlaza cada página de usuario en español, inglés,
+portugués y francés. En las guías de `docs/`, los archivos español, inglés, portugués y
+francés se enlazan entre sí en la línea de idioma. Las páginas de la wiki en inglés,
+portugués y francés enlazan la guía en su idioma cuando existe; si la guía queda fuera del
+alcance traducido, enlazan el documento en español como detalle técnico.
+
+`docs/configuracion-conjunto.md` es una guía de administración con versiones en español e
+inglés; sus versiones en portugués y francés están pendientes en el issue #337. Mientras
+tanto, las páginas de la wiki en portugués y francés enlazan la versión española.
 
 ### Lo que queda fuera inicialmente
 
 La documentación interna de desarrollo, seguridad, SOC 2, runbooks, QA, experimentos y
-configuración técnica detallada de proveedores sigue solo en español. Son documentos de
-trabajo técnico, no guías de usuario:
+configuración técnica detallada de proveedores sigue solo en español, salvo las
+excepciones bilingües indicadas. Son documentos de trabajo técnico, no guías de usuario:
 
 - `docs/idiomas.md`, `docs/wiki-publicacion.md` y `docs/asistente-soporte.md` (guía técnica
   interna del asistente; la página de usuario sí mantiene los cuatro idiomas y
   `docs/asistente-soporte-en.md` se mantiene como guía técnica en inglés);
+- `docs/modo-asamblea.md` y `docs/modo-asamblea-en.md`: protocolo interno bilingüe
+  español-inglés por decisión del propio protocolo; no se traduce al portugués ni al
+  francés;
 - `docs/experimentos-*.md`, `docs/restauracion-barras.md`, `docs/escaneo-barras.md`,
   `docs/zoom-camara.md`;
 - `docs/integraciones.md`, `docs/suscripciones.md` y `docs/whatsapp-twilio.md`

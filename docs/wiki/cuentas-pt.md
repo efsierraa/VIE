@@ -47,7 +47,7 @@ stateDiagram-v2
 - A senha deve ter entre 8 e 72 caracteres; acentos e emojis contam como vários. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
 - Quando a conta já está ativa, a administração pode atribuir uma senha em **Contas**.
 - **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
-- Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+- Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
 
 ## Importar usuários por CSV
 
@@ -60,11 +60,11 @@ Administração → **Importar usuários a partir de CSV** cria contas **ativas*
 - `torre` e `apartamento`: para moradores, apartamento obrigatório e torre obrigatória apenas se o condomínio usa torre; vazios para os demais papéis. Com a torre desativada, a coluna `torre` deve existir mas pode ir vazia e seu valor é ignorado.
 - `celular`: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam por 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos e Canadá: 10 nacionais recebem 1; Brasil: 11 nacionais recebem 55). Estados Unidos e Canadá compartilham o indicativo `+1` e não se distinguem pelos dígitos. `email` é guardado em minúsculas.
 - Se uma linha falhar, o restante é importado igualmente e ao final os erros são listados com seu número de linha.
-- Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+- Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md#importar-usuários-por-csv).
 
 ## Contatos e perfil
 
-A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
 
 Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
 

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import hash_password
 from app.database import SessionLocal
+from app.i18n import IDIOMAS
 from app.main import app
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
 from conftest import login
@@ -28,7 +29,7 @@ PATRON_CLAVE_USO = re.compile(r"(plataforma\.uso_[A-Za-z0-9_]+)")
 def _catalogos() -> dict[str, dict[str, str]]:
     return {
         idioma: json.loads((RAIZ / "app" / "i18n" / f"{idioma}.json").read_text(encoding="utf-8"))
-        for idioma in ("es", "en", "pt")
+        for idioma in IDIOMAS
     }
 
 
@@ -119,7 +120,7 @@ def test_ids_del_dashboard_existen_en_la_plantilla(cliente_superadmin):
     assert not faltantes, "IDs usados por asistente_uso.js sin nodo en la plantilla: " + ", ".join(faltantes)
 
 
-def test_claves_de_uso_existen_en_los_tres_catalogos():
+def test_claves_de_uso_existen_en_los_cuatro_catalogos():
     catalogos = _catalogos()
     js = JS_USO.read_text(encoding="utf-8")
     plantilla = PLANTILLA.read_text(encoding="utf-8")
@@ -151,11 +152,12 @@ def test_catalogo_uso_sin_claves_sin_uso():
 
 def test_catalogo_uso_sin_claves_huerfanas_entre_idiomas():
     catalogos = _catalogos()
-    es = {clave for clave in catalogos["es"] if clave.startswith("plataforma.uso_")}
-    en = {clave for clave in catalogos["en"] if clave.startswith("plataforma.uso_")}
-    pt = {clave for clave in catalogos["pt"] if clave.startswith("plataforma.uso_")}
-    assert es == en == pt
-    assert len(es) > 100
+    conjuntos = [
+        {clave for clave in catalogo if clave.startswith("plataforma.uso_")}
+        for catalogo in catalogos.values()
+    ]
+    assert all(conjunto == conjuntos[0] for conjunto in conjuntos[1:])
+    assert len(conjuntos[0]) > 100
 
 
 def test_curl_de_ejemplo_no_expone_el_token_real():

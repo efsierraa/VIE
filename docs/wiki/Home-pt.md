@@ -4,7 +4,7 @@
 
 O VIE é um aplicativo para a portaria de condomínios residenciais: visitas com passe QR, encomendas com foto e reclamação, piscina, contas e suporte. Esta wiki explica como o aplicativo é usado e operado, organizada por papel e por módulo.
 
-Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consulte o [README do repositório](https://github.com/efsierraa/VIE#readme) e a pasta [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs). O escopo desta wiki em relação à documentação técnica está em [o que se publica aqui](#o-que-se-publica-aqui).
+Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consulte o [README do repositório](https://github.com/efsierraa/VIE/blob/main/README.pt.md) e a pasta [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs). O escopo desta wiki em relação à documentação técnica está em [o que se publica aqui](#o-que-se-publica-aqui).
 
 ## Por papel
 

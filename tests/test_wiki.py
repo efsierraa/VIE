@@ -45,12 +45,14 @@ PAGINAS_USUARIO = {
 
 GUIA_USUARIO_BILINGUE = {
     "2fa-admin",
+    "centro-disputas-admin",
     "codigos-generados",
     "configuracion-camara",
     "contingencia-paquetes-csv",
     "documentos-identidad",
     "entrega-qr",
     "paquetes-confirmacion",
+    "pii",
     "piscina",
     "paises",
     "roles-visitante",
@@ -132,12 +134,10 @@ def test_enlaces_de_idioma_apuntan_a_la_pagina_correcta():
             if etiqueta not in encabezado:
                 errores.append(f"{pagina} no tiene enlace de idioma en la cabecera")
     sidebar = (WIKI_DIR / "_Sidebar.md").read_text(encoding="utf-8")
-    if "[English](Home-en)" not in sidebar:
-        errores.append("_Sidebar.md no enlaza Home-en")
-    if "[Português](Home-pt)" not in sidebar:
-        errores.append("_Sidebar.md no enlaza Home-pt")
-    if "[Français](Home-fr)" not in sidebar:
-        errores.append("_Sidebar.md no enlaza Home-fr")
+    for nombre in sorted(PAGINAS_USUARIO):
+        for sufijo in ("", "-en", "-pt", "-fr"):
+            if f"]({nombre}{sufijo})" not in sidebar:
+                errores.append(f"_Sidebar.md no enlaza {nombre}{sufijo}")
     assert not errores, "Enlaces de idioma incorrectos: " + ", ".join(errores)
 
 

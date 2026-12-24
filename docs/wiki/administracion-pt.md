@@ -11,7 +11,7 @@ A conta de administração pertence a um condomínio e entra por `/login` com o 
 3. Adicione a conta no Google Authenticator, Authy, 1Password, Bitwarden ou outro aplicativo TOTP e digite o código de 6 dígitos.
 4. Guarde os 8 códigos de backup; eles são mostrados uma única vez e cada um serve uma única vez.
 
-No uso diário você digita o código atual (ou um backup). São 5 tentativas a cada 5 minutos; na sexta o aplicativo responde `429`. Administração e plataforma não podem desativar o 2FA; guarda e morador o usam de forma opcional. O guia completo e a recuperação estão em [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+No uso diário você digita o código atual (ou um backup). São 5 tentativas a cada 5 minutos; na sexta o aplicativo responde `429`. Administração e plataforma não podem desativar o 2FA; guarda e morador o usam de forma opcional. O guia completo e a recuperação estão em [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
 
 ## Início
 
@@ -45,7 +45,7 @@ Em `/admin/cuentas` você cria e administra as contas do seu condomínio: `admin
 - **Convite:** dura 72 horas, serve uma única vez e é invalidado ao reenviá-lo ou gerar um novo. Enquanto está pendente não se pode atribuir senha nem ativar manualmente. O convidado define sua senha (8 a 72 caracteres; acentos e emojis contam como vários) em `/invitacion/<token>` e depois entra com o código do condomínio.
 - **Idioma dos avisos e convites:** um aviso ou convite é redigido no idioma salvo na conta do destinatário; sem preferência, usa o idioma ativo da requisição e, por padrão, o espanhol. O seletor do cabeçalho salva a preferência na conta com sessão iniciada.
 - **Reenviar convite / Novo convite:** gera um link novo e invalida o anterior. Desativar a conta revoga o link pendente.
-- **Importar usuários a partir de CSV:** cria contas ativas com a coluna `clave`; revise o formato no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+- **Importar usuários a partir de CSV:** cria contas ativas com a coluna `clave`; revise o formato no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md#importar-usuários-por-csv).
 - **Ativar, desativar, atribuir senha e reiniciar 2FA:** é feito na mesma lista de contas. O reinício do 2FA exige um motivo e fica registrado.
 
 Detalhes em [Contas](cuentas-pt).
@@ -59,7 +59,7 @@ Se o aplicativo não estava disponível, a portaria registra as encomendas em um
 3. As encomendas importadas ficam em `en_porteria`, aparecem no histórico e são entregues com o fluxo normal. Não enviam avisos nem lembretes automáticos.
 4. A importação fica no **Controle de edições** com seu usuário, a data, as contagens de criadas, duplicadas e rejeitadas, e o nome e hash do arquivo; não guarda o conteúdo das linhas.
 
-Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo arquivo não duplica encomendas (marca única, hash de linha ou guia de uma encomenda que continua na portaria; uma guia de uma encomenda entregue ou histórica pode ser reutilizada). As linhas com estado `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal. Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo arquivo não duplica encomendas (marca única, hash de linha ou guia de uma encomenda que continua na portaria; uma guia de uma encomenda entregue ou histórica pode ser reutilizada). As linhas com estado `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal. Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
 
 ## Histórico e supervisão
 
