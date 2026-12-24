@@ -286,7 +286,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow
     assert "pip install -r requirements-wiki.txt" in workflow
-    assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.1.1"
+    assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.2.0"
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
     assert "VIE_WIKI_DRY_RUN: \"false\"" not in workflow
