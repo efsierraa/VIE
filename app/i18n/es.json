@@ -514,6 +514,9 @@
   "base.secciones": "Secciones",
   "base.acerca_de": "Acerca de",
   "base.imagen_ampliada": "Imagen ampliada",
+  "base.ampliar_imagen": "Ampliar imagen",
+  "base.reducir_imagen": "Reducir imagen",
+  "base.arrastrar_imagen": "Desliza para recorrer la imagen",
   "nav.paquetes": "Paquetes",
   "nav.ingresos": "Ingresos",
   "nav.piscina": "Piscina",
@@ -2221,6 +2224,8 @@
   "js.asistente.sesion_expirada": "Tu sesión expiró. Vuelve a iniciar sesión.",
   "js.asistente.estado_error": "No se pudo consultar el estado del asistente.",
   "js.asistente.referencias_aria": "Páginas de la wiki usadas",
+  "js.asistente.ampliar_imagen": "Ampliar imagen: {alt}",
+  "js.asistente.ampliar_imagen_visible": "Ampliar imagen",
   "js.asistente.pregunta_larga": "La pregunta no puede superar {max} caracteres.",
   "js.asistente.envio_error": "No se pudo enviar la pregunta.",
   "js.asistente.modelo_error": "El asistente no pudo responder en este momento. Inténtalo de nuevo o escribe a Soporte en /soporte.",
@@ -3264,5 +3269,5 @@
   "plataforma.suscripciones_csv_confirmar_ayuda": "Primero previsualiza el CSV; podrás confirmar cuando no haya errores.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "Ver enlaces de cobro de {organizacion}",
   "error.api.suscripciones_csv_fila_error": "línea {linea}: {motivo}",
-  "asistente.regla_imagenes": "Además de los campos indicados arriba, añade al mismo objeto JSON el campo opcional `imagenes`: [{\"archivo\": \"archivo.png\", \"alt\": \"descripción\"}] con hasta 2 imágenes de la lista `imagenes` de las páginas que cites en `slugs`. Usa solo archivos de esa lista; no inventes imágenes, no pongas rutas externas ni markdown de imagen dentro de `texto`."
+  "asistente.regla_imagenes": "Además de los campos indicados arriba, añade al mismo objeto JSON el campo opcional `imagenes`: [{\"archivo\": \"archivo.png\", \"alt\": \"descripción\"}] con hasta 3 imágenes de la lista `imagenes` de las páginas que cites en `slugs`. Usa solo archivos de esa lista; no inventes imágenes, no pongas rutas externas ni markdown de imagen dentro de `texto`."
 }

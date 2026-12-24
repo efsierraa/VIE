@@ -42,7 +42,7 @@ O assistente prefere as páginas da wiki no idioma ativo da interface (`*-en.md`
 
 ## Imagens do app
 
-Quando a página da wiki que sustenta a resposta inclui capturas reais, o assistente pode mostrar até duas imagens do app no diálogo, além dos links das páginas. As imagens são servidas pela mesma instância (`/api/asistente/imagen/<archivo>`) após validar que o arquivo existe em uma página citada; não se inventam imagens nem se usam caminhos externos. Por exemplo, para mais de 10 condomínios a wiki mostra o aviso de vendas, a pré-visualização do CSV, o resultado com links e o diálogo de links de cobrança.
+Quando a página da wiki que sustenta a resposta inclui capturas reais, o assistente pode mostrar até três imagens do app no diálogo, além dos links das páginas. As imagens são servidas pela mesma instância (`/api/asistente/imagen/<archivo>`) após validar que o arquivo existe em uma página citada; não se inventam imagens nem se usam caminhos externos. Ao clicar em uma imagem, ela abre em tamanho real no visualizador ampliado do app; o botão «+»/«−» ou um clique na imagem alterna o zoom, é possível deslizar para percorrê-la e fecha com o botão de fechar, o fundo ou Escape. Por exemplo, para mais de 10 condomínios a wiki mostra o aviso de vendas, a pré-visualização do CSV, o resultado com links e o diálogo de links de cobrança.
 
 ## Chave própria do conjunto (administração)
 

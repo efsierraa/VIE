@@ -1520,6 +1520,9 @@
   "base.acerca_de": "Sobre",
   "base.conjunto": "Conjunto",
   "base.imagen_ampliada": "Imagem ampliada",
+  "base.ampliar_imagen": "Ampliar imagem",
+  "base.reducir_imagen": "Reduzir imagem",
+  "base.arrastrar_imagen": "Deslize para percorrer a imagem",
   "chip.cotejar_documento": "Conferir documento",
   "chip.cotejar_documento_alt": "Conferir documento do pacote {referencia}",
   "chip.doc_foto_title": "Foto de suporte cifrada (12 meses); sem conferência automática por código.",
@@ -2224,6 +2227,8 @@
   "js.asistente.modelo_error": "O assistente não conseguiu responder neste momento. Tente novamente ou escreva para o Suporte em /soporte.",
   "js.asistente.no_cobertura": "Não tenho essa informação na wiki do VIE.",
   "js.asistente.referencias_aria": "Páginas da wiki usadas",
+  "js.asistente.ampliar_imagen": "Ampliar imagem: {alt}",
+  "js.asistente.ampliar_imagen_visible": "Ampliar imagem",
   "js.asistente.sesion_expirada": "Sua sessão expirou. Entre novamente.",
   "js.config.etiquetas_largas": "Os rótulos não podem ultrapassar {maximo} caracteres.",
   "js.cuenta.2fa_activar": "Ativar segundo fator",
@@ -3264,5 +3269,5 @@
   "plataforma.suscripciones_csv_confirmar_ayuda": "Primeiro pré-visualize o CSV; você poderá confirmar quando não houver erros.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "Ver links de cobrança de {organizacion}",
   "error.api.suscripciones_csv_fila_error": "linha {linea}: {motivo}",
-  "asistente.regla_imagenes": "Além dos campos indicados acima, adicione ao mesmo objeto JSON o campo opcional `imagenes`: [{\"archivo\": \"arquivo.png\", \"alt\": \"descrição\"}] com até 2 imagens da lista `imagenes` das páginas que você citar em `slugs`. Use apenas arquivos dessa lista; não invente imagens, não coloque caminhos externos nem markdown de imagem dentro de `texto`."
+  "asistente.regla_imagenes": "Além dos campos indicados acima, adicione ao mesmo objeto JSON o campo opcional `imagenes`: [{\"archivo\": \"arquivo.png\", \"alt\": \"descrição\"}] com até 3 imagens da lista `imagenes` das páginas que você citar em `slugs`. Use apenas arquivos dessa lista; não invente imagens, não coloque caminhos externos nem markdown de imagem dentro de `texto`."
 }

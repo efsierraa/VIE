@@ -877,7 +877,30 @@ document.addEventListener("keydown", (e) => {
 const visorImagen = document.getElementById("visor-imagen");
 const visorImagenImg = document.getElementById("visor-imagen-img");
 const cerrarVisorImagen = visorImagen ? visorImagen.querySelector("[data-cerrar-imagen]") : null;
+const zoomVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-zoom") : null;
+const marcoVisorImagen = visorImagen ? visorImagen.querySelector(".visor-foto-marco") : null;
+const ayudaVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-ayuda") : null;
+const lienzoVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-lienzo") : null;
 let disparadorImagen = null;
+let visorPermiteZoomImagen = false;
+
+function fijarZoomVisor(activo) {
+  if (!visorImagen || !marcoVisorImagen) return;
+  visorImagen.classList.toggle("zoom", activo);
+  marcoVisorImagen.classList.toggle("zoom", activo);
+  if (ayudaVisorImagen) ayudaVisorImagen.hidden = !activo;
+  if (!zoomVisorImagen) return;
+  const etiqueta = activo ? window.t("base.reducir_imagen") : window.t("base.ampliar_imagen");
+  zoomVisorImagen.textContent = activo ? "−" : "＋";
+  zoomVisorImagen.setAttribute("aria-pressed", activo ? "true" : "false");
+  zoomVisorImagen.setAttribute("aria-label", etiqueta);
+  zoomVisorImagen.setAttribute("title", etiqueta);
+}
+
+function alternarZoomVisor() {
+  if (!visorImagen || !visorImagen.open) return;
+  fijarZoomVisor(!visorImagen.classList.contains("zoom"));
+}
 
 function urlDeImagen(disparador) {
   const href = disparador.getAttribute("href");
@@ -894,12 +917,42 @@ if (visorImagen && visorImagenImg) {
     if (!origen) return;
     e.preventDefault();
     disparadorImagen = disparador;
+    visorPermiteZoomImagen = disparador.dataset.imagenZoom === "1";
     visorImagenImg.src = origen;
     visorImagenImg.alt = disparador.dataset.imagenAlt || window.t("base.imagen_ampliada");
+    fijarZoomVisor(visorPermiteZoomImagen);
     if (!visorImagen.open) visorImagen.showModal();
     if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
   if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
+  if (zoomVisorImagen) zoomVisorImagen.addEventListener("click", alternarZoomVisor);
+  visorImagenImg.addEventListener("click", () => {
+    if (visorPermiteZoomImagen) alternarZoomVisor();
+  });
+  if (lienzoVisorImagen) {
+    lienzoVisorImagen.addEventListener("keydown", (e) => {
+      if (!visorImagen.classList.contains("zoom")) return;
+      const paso = 60;
+      const pagina = Math.max(lienzoVisorImagen.clientHeight * 0.8, paso);
+      const movimientos = {
+        ArrowRight: () => { lienzoVisorImagen.scrollLeft += paso; },
+        ArrowLeft: () => { lienzoVisorImagen.scrollLeft -= paso; },
+        ArrowDown: () => { lienzoVisorImagen.scrollTop += paso; },
+        ArrowUp: () => { lienzoVisorImagen.scrollTop -= paso; },
+        PageDown: () => { lienzoVisorImagen.scrollTop += pagina; },
+        PageUp: () => { lienzoVisorImagen.scrollTop -= pagina; },
+        Home: () => { lienzoVisorImagen.scrollLeft = 0; lienzoVisorImagen.scrollTop = 0; },
+        End: () => {
+          lienzoVisorImagen.scrollLeft = lienzoVisorImagen.scrollWidth;
+          lienzoVisorImagen.scrollTop = lienzoVisorImagen.scrollHeight;
+        },
+      };
+      const mover = movimientos[e.key];
+      if (!mover) return;
+      e.preventDefault();
+      mover();
+    });
+  }
   // Una foto borrada o inaccesible no deja un modal vacío.
   visorImagenImg.addEventListener("error", () => {
     if (!visorImagen.open) return;
@@ -911,6 +964,8 @@ if (visorImagen && visorImagenImg) {
   visorImagen.addEventListener("close", () => {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";
+    fijarZoomVisor(false);
+    visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;
     disparadorImagen = null;
     if (disparador && disparador.isConnected) disparador.focus({preventScroll: true});

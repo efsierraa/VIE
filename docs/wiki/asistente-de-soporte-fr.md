@@ -42,7 +42,7 @@ L’assistant privilégie les pages de la wiki dans la langue active de l’inte
 
 ## Images de l’application
 
-Lorsque la page de la wiki qui appuie la réponse contient de vraies captures, l’assistant peut afficher jusqu’à deux images de l’application dans le dialogue, en plus des liens vers les pages. Les images sont servies par la même instance (`/api/asistente/imagen/<archivo>`) après vérification que le fichier existe dans une page citée ; aucune image n’est inventée et aucune route externe n’est utilisée. Par exemple, pour plus de 10 immeubles, la wiki montre l’avis des ventes, l’aperçu du CSV, le résultat avec les liens et le dialogue des liens de paiement.
+Lorsque la page de la wiki qui appuie la réponse contient de vraies captures, l’assistant peut afficher jusqu’à trois images de l’application dans le dialogue, en plus des liens vers les pages. Les images sont servies par la même instance (`/api/asistente/imagen/<archivo>`) après vérification que le fichier existe dans une page citée ; aucune image n’est inventée et aucune route externe n’est utilisée. Un clic sur une image l’ouvre à taille réelle dans le visualiseur agrandi de l’application ; le bouton « + »/« − » ou un clic sur l’image bascule le zoom, on peut faire glisser ou défiler pour la parcourir, et elle se ferme avec le bouton de fermeture, l’arrière-plan ou Échap. Par exemple, pour plus de 10 immeubles, la wiki montre l’avis des ventes, l’aperçu du CSV, le résultat avec les liens et le dialogue des liens de paiement.
 
 ## Clé propre de la copropriété (administration)
 

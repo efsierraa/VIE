@@ -1056,12 +1056,11 @@ def leer_imagen_wiki(archivo: str) -> tuple[bytes, str] | None:
         base = directorio.resolve()
         resuelta = None
         for entrada in directorio.iterdir():
-            if entrada.name != archivo or entrada.is_symlink() or not entrada.is_file():
-                continue
-            candidata = entrada.resolve()
-            if candidata.parent == base:
-                resuelta = candidata
-            break
+            if entrada.name == archivo and not entrada.is_symlink() and entrada.is_file():
+                candidata = entrada.resolve()
+                if candidata.parent == base:
+                    resuelta = candidata
+                break
         if resuelta is None or resuelta.stat().st_size > MAX_BYTES_IMAGEN_WIKI:
             return None
         with resuelta.open("rb") as abierto:

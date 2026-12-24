@@ -42,7 +42,7 @@ The assistant prefers the wiki pages in the active interface language (`*-en.md`
 
 ## App images
 
-When the wiki page supporting the answer includes real screenshots, the assistant can show up to two app images in the dialog, in addition to page links. Images are served from the same instance (`/api/asistente/imagen/<archivo>`) after validating that the file exists on a cited page; images are never invented and external paths are not used. For example, for more than 10 communities the wiki shows the sales notice, the CSV preview, the result with links, and the payment links dialog.
+When the wiki page supporting the answer includes real screenshots, the assistant can show up to three app images in the dialog, in addition to page links. Images are served from the same instance (`/api/asistente/imagen/<archivo>`) after validating that the file exists on a cited page; images are never invented and external paths are not used. Clicking an image opens it at natural size in the app's enlarged viewer; the “+”/“−” button or a click on the image toggles zoom, you can drag or scroll to pan, and you close it with the close button, the backdrop, or Escape. For example, for more than 10 communities the wiki shows the sales notice, the CSV preview, the result with links, and the payment links dialog.
 
 ## Building-owned key (administration)
 

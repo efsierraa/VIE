@@ -785,11 +785,27 @@ function configurarAsistente(dialogo) {
     const galeria = document.createElement("div");
     galeria.className = "asistente-imagenes";
     validas.forEach(({url, alt}) => {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "asistente-imagen-ampliar";
+      boton.dataset.ampliarImagen = "";
+      boton.dataset.imagenAlt = alt;
+      boton.dataset.imagenZoom = "1";
+      boton.setAttribute(
+        "aria-label",
+        window.tSeguro("js.asistente.ampliar_imagen", {alt})
+      );
       const imagen = document.createElement("img");
       imagen.src = url;
       imagen.alt = alt;
       imagen.loading = "lazy";
-      galeria.appendChild(imagen);
+      boton.appendChild(imagen);
+      const pista = document.createElement("span");
+      pista.className = "asistente-imagen-ampliar-texto";
+      pista.setAttribute("aria-hidden", "true");
+      pista.textContent = `⤢ ${window.tSeguro("js.asistente.ampliar_imagen_visible")}`;
+      boton.appendChild(pista);
+      galeria.appendChild(boton);
     });
     nodo.appendChild(galeria);
   }

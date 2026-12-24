@@ -42,7 +42,7 @@ El asistente prefiere las páginas de la wiki en el idioma activo de la interfaz
 
 ## Imágenes de la app
 
-Cuando la página de la wiki que respalda la respuesta incluye capturas reales, el asistente puede mostrar hasta dos imágenes de la app en el diálogo, además de los enlaces a las páginas. Las imágenes se sirven desde la misma instancia (`/api/asistente/imagen/<archivo>`) después de validar que el archivo exista en una página citada; no se inventan imágenes ni se usan rutas externas. Por ejemplo, para contratar más de 10 conjuntos la wiki muestra el aviso de ventas, la vista previa del CSV, el resultado con enlaces y el diálogo de enlaces de cobro.
+Cuando la página de la wiki que respalda la respuesta incluye capturas reales, el asistente puede mostrar hasta tres imágenes de la app en el diálogo, además de los enlaces a las páginas. Las imágenes se sirven desde la misma instancia (`/api/asistente/imagen/<archivo>`) después de validar que el archivo exista en una página citada; no se inventan imágenes ni se usan rutas externas. Al hacer clic en una imagen se abre a tamaño real en el visor ampliado de la app; el botón «＋»/«−» o un clic en la imagen alterna el zoom, se puede deslizar para recorrerla y se cierra con el botón de cerrar, el fondo o la tecla Escape. Por ejemplo, para contratar más de 10 conjuntos la wiki muestra el aviso de ventas, la vista previa del CSV, el resultado con enlaces y el diálogo de enlaces de cobro.
 
 ## Clave propia del conjunto (administración)
 

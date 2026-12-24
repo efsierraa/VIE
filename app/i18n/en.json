@@ -514,6 +514,9 @@
   "base.secciones": "Sections",
   "base.acerca_de": "About",
   "base.imagen_ampliada": "Enlarged image",
+  "base.ampliar_imagen": "Enlarge image",
+  "base.reducir_imagen": "Reduce image",
+  "base.arrastrar_imagen": "Drag to pan the image",
   "nav.paquetes": "Packages",
   "nav.ingresos": "Entries",
   "nav.piscina": "Pool",
@@ -2221,6 +2224,8 @@
   "js.asistente.sesion_expirada": "Your session expired. Please sign in again.",
   "js.asistente.estado_error": "Could not check the assistant status.",
   "js.asistente.referencias_aria": "Wiki pages used",
+  "js.asistente.ampliar_imagen": "Enlarge image: {alt}",
+  "js.asistente.ampliar_imagen_visible": "Enlarge image",
   "js.asistente.pregunta_larga": "The question cannot exceed {max} characters.",
   "js.asistente.envio_error": "Could not send the question.",
   "js.asistente.modelo_error": "The assistant could not answer right now. Try again or write to Support at /soporte.",
@@ -3264,5 +3269,5 @@
   "plataforma.suscripciones_csv_confirmar_ayuda": "Preview the CSV first; you can confirm when there are no errors.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "View payment links for {organizacion}",
   "error.api.suscripciones_csv_fila_error": "line {linea}: {motivo}",
-  "asistente.regla_imagenes": "In addition to the fields above, add the optional field `imagenes` to the same JSON object: [{\"archivo\": \"file.png\", \"alt\": \"description\"}] with up to 2 images from the `imagenes` list of the pages you cite in `slugs`. Use only files from that list; do not invent images, do not include external paths or image markdown inside `texto`."
+  "asistente.regla_imagenes": "In addition to the fields above, add the optional field `imagenes` to the same JSON object: [{\"archivo\": \"file.png\", \"alt\": \"description\"}] with up to 3 images from the `imagenes` list of the pages you cite in `slugs`. Use only files from that list; do not invent images, do not include external paths or image markdown inside `texto`."
 }

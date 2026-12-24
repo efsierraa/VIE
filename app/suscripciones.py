@@ -208,6 +208,25 @@ def email_ventas() -> str:
     )
 
 
+def tope_ventas_aviso(maximo=None, config=None) -> int:
+    """Máximo de conjuntos que muestra el aviso de ventas del asistente.
+
+    Prioriza un `maximo_ventas` ya calculado; si no viene, lee la configuración
+    (objeto o diccionario) y cae al tope público por defecto.
+    """
+    valor = maximo
+    if valor is None and config is not None:
+        valor = getattr(config, "max_conjuntos_organizacion", None)
+        if valor is None and isinstance(config, dict):
+            valor = config.get("max_conjuntos_organizacion")
+    if valor is None:
+        return MAX_CONJUNTOS_ORG_DEFECTO
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return MAX_CONJUNTOS_ORG_DEFECTO
+
+
 def obtener_config(db: Session, *, crear: bool = True, commit: bool = True) -> SuscripcionConfig:
     """Fila única de configuración; los defaults salen del entorno."""
     reg = db.get(SuscripcionConfig, ID_CONFIG)

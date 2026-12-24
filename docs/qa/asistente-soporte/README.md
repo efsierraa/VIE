@@ -37,9 +37,32 @@ El handoff medido en `/soporte` a 390 px precarga el título `Asistente: ¿Puede
 - [`asistente-dialogo-1100.png`](asistente-dialogo-1100.png)
 - [`soporte-handoff-390.png`](soporte-handoff-390.png)
 
+## Imágenes de la app del asistente (#346)
+
+La respuesta del asistente puede incluir hasta tres capturas reales de la wiki. Se probó en Chromium headless con la app local (`127.0.0.1:8797`), una copia de la base QA, la wiki real en `VIE_WIKI_DIR` y un servidor OpenAI falso local; no se llamó a un modelo externo. La cuenta fue `qa346admin` del conjunto `qa346cli01`.
+
+La pregunta fue «¿Cómo puedo contratar más de 10 conjuntos para una organización?». La respuesta mostró dos imágenes de la wiki (`suscripciones-mas-10-aviso.png` y `suscripciones-csv-vista-previa.png`), cada una como botón `Ampliar imagen: {alt}` con la pista visible «Ampliar imagen»; en escritorio la pista queda bajo el pliegue de la lista y aparece al desplazarse, mientras que en móvil se ve en ambas miniaturas. El visor reutilizado muestra la imagen natural 1100 × 900 con controles fijos fuera del área desplazable, botón «−» para reducir, pista «Desliza para recorrer la imagen», cierre con ✕, fondo o Escape, y devuelve el foco al botón que abrió la imagen.
+
+| Captura | Estado y medición |
+|---|---|
+| [`asistente-imagenes-1100.png`](asistente-imagenes-1100.png) | Escritorio 1100 × 900: miniatura; la pista «Ampliar imagen» aparece al desplazar la lista. El visor se abre en zoom natural. |
+| [`asistente-imagen-grande-1100.png`](asistente-imagen-grande-1100.png) | Escritorio: imagen 1100 × 900 dentro de un marco de 1040 × 702 con scroll (60 px horizontal, 198 px vertical); zoom «−» visible y etiqueta «Reducir imagen». |
+| [`asistente-imagenes-390.png`](asistente-imagenes-390.png) | Móvil 390 × 844: dos miniaturas con la pista «Ampliar imagen». |
+| [`asistente-imagen-grande-390.png`](asistente-imagen-grande-390.png) | Móvil: imagen natural 1100 × 900 dentro de un marco de 358 × 658 con scroll; controles de 44 × 44 px visibles. |
+| [`asistente-imagen-grande-pan-390.png`](asistente-imagen-grande-pan-390.png) | Móvil tras desplazar a `scrollLeft=380`, `scrollTop=220`: zoom «−» y ✕ siguen dentro del viewport y son clicables. |
+
+Mediciones y verificaciones ejecutadas:
+
+- En modo zoom, tras llevar el scroll al máximo (`scrollLeft=60`, `scrollTop=198` en escritorio; `380`, `220` en móvil), los botones de zoom y cierre siguen en el viewport; al reducir con el botón, el glifo cambia a «＋» y la ayuda se oculta.
+- En modo ajuste, la imagen medida queda en 858 × 702 dentro de un lienzo de 858 × 702 (`scrollWidth == clientWidth`, `scrollHeight == clientHeight`), sin recorte; las fotos existentes que no llevan `data-imagen-zoom` abren en ese modo y no cambian el zoom al hacer clic en la imagen.
+- Con teclado: Escape cierra y devuelve el foco al botón «Ampliar imagen: Aviso de ventas para más de 10 conjuntos»; Tab llega al lienzo desplazable; flechas, PageUp/PageDown, Home y End mueven el scroll cuando hay zoom activo.
+- `node --check app/static/js/asistente.js`, `node --check app/static/app.js`, `node --check app/static/js/suscripciones_csv.js`; pruebas focalizadas de asistente, wiki, idiomas, estáticos y sintaxis JS en verde.
+
+Límites de esta QA: no se probó VoiceOver/TalkBack ni pinza táctil nativa; el zoom se controla con el botón «＋»/«−», clic en la imagen (solo en disparadores con `data-imagen-zoom="1"`) y teclado. El modelo real no se llamó: la respuesta con imágenes provino del servidor local falso.
+
 ## Límites
 
-- Las capturas y métricas de esta página corresponden a #212. La interfaz de #259 (compositor único, asa de redimensionado, Markdown seguro, estado pensando y hoja móvil) se valida con `tests/test_asistente_soporte.py`, `tests/test_sintaxis_js.py` y `node --check`; no se tomaron capturas nuevas en este cambio.
+- Las capturas y métricas de la sección de #212 corresponden a ese cambio. La interfaz de #259 (compositor único, asa de redimensionado, Markdown seguro, estado pensando y hoja móvil) se valida con `tests/test_asistente_soporte.py`, `tests/test_sintaxis_js.py` y `node --check`; no se tomaron capturas nuevas en ese cambio. La sección de #346 documenta las capturas de imágenes de la app y zoom.
 - La captura visual cubre el estado activo en español con una respuesta simulada, una foto PNG y el handoff a `/soporte`; los estados desactivado, sin cupo, sin API key y sin wiki, y la interfaz/panel en inglés con recuperación de páginas `*-en.md`, se cubren en `tests/test_asistente_soporte.py` (render, respuestas 429/503, idioma activo y ausencia de llamada al modelo), no con capturas.
 - El micrófono y la voz real no se probaron en Chrome headless; la suite automatizada valida la presencia del botón y sus claves de estado, no una sesión real de reconocimiento. El envío real a OpenCode Go con visión activa tampoco se ejecutó: las pruebas cubren la validación de fotos, el payload al modelo simulado con `VIE_AGENTE_VISION=1`, el aviso con `0` y el resultado del handoff.
 - El modelo real OpenCode Go no se llamó: las pruebas y la captura usan un cliente falso local.

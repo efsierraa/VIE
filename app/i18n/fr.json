@@ -516,6 +516,9 @@
   "base.secciones": "Sections",
   "base.acerca_de": "À propos",
   "base.imagen_ampliada": "Image agrandie",
+  "base.ampliar_imagen": "Agrandir l’image",
+  "base.reducir_imagen": "Réduire l’image",
+  "base.arrastrar_imagen": "Faites glisser pour parcourir l’image",
   "nav.paquetes": "Colis",
   "nav.ingresos": "Entrées",
   "nav.piscina": "Piscine",
@@ -2223,6 +2226,8 @@
   "js.asistente.sesion_expirada": "Votre session a expiré. Connectez-vous de nouveau.",
   "js.asistente.estado_error": "Impossible de vérifier le statut de l’assistant.",
   "js.asistente.referencias_aria": "Pages de la wiki utilisées",
+  "js.asistente.ampliar_imagen": "Agrandir l’image : {alt}",
+  "js.asistente.ampliar_imagen_visible": "Agrandir l’image",
   "js.asistente.pregunta_larga": "La question ne peut pas dépasser {max} caractères.",
   "js.asistente.envio_error": "Impossible d’envoyer la question.",
   "js.asistente.modelo_error": "L’assistant n’a pas pu répondre pour l’instant. Réessayez ou écrivez à l’Assistance à /soporte.",
@@ -3264,5 +3269,5 @@
   "plataforma.suscripciones_csv_confirmar_ayuda": "Prévisualisez d’abord le CSV ; vous pourrez confirmer lorsqu’il n’y a pas d’erreurs.",
   "plataforma.suscripciones_csv_ver_enlaces_org": "Voir les liens de paiement de {organizacion}",
   "error.api.suscripciones_csv_fila_error": "ligne {linea} : {motivo}",
-  "asistente.regla_imagenes": "En plus des champs ci-dessus, ajoutez au même objet JSON le champ facultatif `imagenes` : [{\"archivo\": \"fichier.png\", \"alt\": \"description\"}] avec jusqu’à 2 images de la liste `imagenes` des pages que vous citez dans `slugs`. Utilisez uniquement des fichiers de cette liste ; n’inventez pas d’images et n’incluez ni chemins externes ni markdown d’image dans `texto`."
+  "asistente.regla_imagenes": "En plus des champs ci-dessus, ajoutez au même objet JSON le champ facultatif `imagenes` : [{\"archivo\": \"fichier.png\", \"alt\": \"description\"}] avec jusqu’à 3 images de la liste `imagenes` des pages que vous citez dans `slugs`. Utilisez uniquement des fichiers de cette liste ; n’inventez pas d’images et n’incluez ni chemins externes ni markdown d’image dans `texto`."
 }
