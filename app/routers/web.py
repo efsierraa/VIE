@@ -10,7 +10,7 @@ import secrets
 import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlencode
 
 import openpyxl
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -69,6 +69,7 @@ from app.documentos import (
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.origen import exigir_origen
 from app.paises import (
     PAIS_DEFECTO,
     PaisInvalido,
@@ -130,7 +131,7 @@ from app.tenancy import (
     exigir_conjunto,
     normalizar_codigo,
 )
-from app.utils import BOGOTA, en_produccion, format_duration, patron_like, utcnow
+from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 
 def _aplicar_zona_efectiva(perfil: PerfilPais, conjunto) -> PerfilPais:
@@ -1250,7 +1251,7 @@ def _codigo_error_pago(exc: suscripciones.SuscripcionInvalida) -> str:
 def _preparar_post_suscripcion(request: Request, db: Session, clave_limite: str) -> None:
     verificar_limite(request, clave_limite, 20, 600)
     registrar_intento(request, clave_limite)
-    _exigir_origen(request, db, requerido=True)
+    exigir_origen(request, db, requerido=True)
 
 
 def _modo_pago_valor(valor: str | None) -> bool:
@@ -1313,69 +1314,6 @@ def _url_estado_suscripcion(
     return _url_estado_token(
         suscripcion.checkout_token, manual=manual, error=error
     )
-
-
-def _tupla_origen(valor: str | None) -> tuple[str, str, int] | None:
-    if not valor:
-        return None
-    try:
-        partes = urlsplit(valor if "://" in valor else f"//{valor}")
-        esquema = (partes.scheme or "").lower()
-        if esquema not in ("http", "https"):
-            return None
-        host = (partes.hostname or "").lower()
-        if not host:
-            return None
-        puerto = partes.port or (443 if esquema == "https" else 80)
-    except ValueError:
-        return None
-    return esquema, host, puerto
-
-
-def _host_local_o_prueba(host: str) -> bool:
-    if host in ("localhost", "testserver", "::1") or host.startswith("127."):
-        return True
-    if host.startswith(("192.168.", "10.", "169.254.")):
-        return True
-    if host.startswith("172."):
-        try:
-            return 16 <= int(host.split(".")[1]) <= 31
-        except (IndexError, ValueError):
-            return False
-    return host.startswith(("fc", "fd"))
-
-
-def _origenes_permitidos(request: Request, db: Session) -> set[tuple[str, str, int]]:
-    permitidos: set[tuple[str, str, int]] = set()
-    publica = ""
-    try:
-        reg = integraciones.obtener(db, crear=False)
-        publica = integraciones.url_publica_efectiva(
-            reg, base_peticion=str(request.base_url)
-        )
-    except Exception:
-        log.exception("origen_url_publica_error")
-    tupla_publica = _tupla_origen(publica) if publica else None
-    if tupla_publica:
-        permitidos.add(tupla_publica)
-    elif not en_produccion(os.environ):
-        tupla = _tupla_origen(str(request.base_url))
-        if tupla and _host_local_o_prueba(tupla[1]):
-            permitidos.add(tupla)
-    return permitidos
-
-
-def _exigir_origen(request: Request, db: Session, *, requerido: bool = False) -> None:
-    origen = request.headers.get("origin") or request.headers.get("referer")
-    sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
-    if sec_fetch_site == "cross-site":
-        raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
-    if not origen:
-        if requerido and sec_fetch_site not in ("same-origin", "same-site"):
-            raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
-        return
-    if _tupla_origen(origen) not in _origenes_permitidos(request, db):
-        raise HTTPException(403, i18n.t("suscripcion.error.origen_invalido"))
 
 
 def _limpiar_solicitud_prueba(db: Session, solicitud_id: int | None) -> None:

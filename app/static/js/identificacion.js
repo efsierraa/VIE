@@ -15,10 +15,13 @@
     const k = String(clave || "").toLowerCase();
     return k === "__proto__" || k === "constructor" || k === "prototype";
   }
-  const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
-  const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
-  const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
-  const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
+  // Las URLs versionadas con estatico() vienen de <meta> en la plantilla; si
+  // falta el recurso compartido o la etiqueta, el cargador falla con su aviso.
+  function urlRecursoQr(nombreMeta) {
+    return window.RecursoEstatico && typeof window.RecursoEstatico.urlMeta === "function"
+      ? window.RecursoEstatico.urlMeta(nombreMeta)
+      : "";
+  }
   const INTERVALO_DOCUMENTO_MS = 160;
   // Métodos de código que entiende el analizador del servidor; cada perfil
   // declara cuáles acepta por tipo en `metodos_codigo`.
@@ -378,23 +381,36 @@
   function cargarHtml5Qrcode() {
     if (typeof window.Html5Qrcode === "function") return Promise.resolve();
     if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
+    const url = urlRecursoQr("vie-html5-qrcode");
+    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = URL_HTML5_QRCODE;
-      script.integrity = INTEGRIDAD_HTML5_QRCODE;
-      script.crossOrigin = "anonymous";
-      script.async = true;
-      script.onload = () => {
-        if (typeof window.Html5Qrcode === "function") resolve();
-        else {
+      let terminado = false;
+      let temporizador = null;
+      const terminar = (error) => {
+        if (terminado) return;
+        terminado = true;
+        clearTimeout(temporizador);
+        script.onload = null;
+        script.onerror = null;
+        if (error) {
           script.remove();
-          reject(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
+          reject(error);
+        } else {
+          resolve();
         }
       };
-      script.onerror = () => {
-        script.remove();
-        reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+      script.src = url;
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.Html5Qrcode === "function") terminar();
+        else terminar(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
       };
+      script.onerror = () => terminar(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+      temporizador = setTimeout(
+        () => terminar(new Error(window.tSeguro("js.id.lector_qr_timeout"))),
+        10000
+      );
       document.head.append(script);
     }).catch((err) => {
       promesaHtml5Qrcode = null;
@@ -406,6 +422,8 @@
   function cargarJsQR() {
     if (typeof window.jsQR === "function") return Promise.resolve();
     if (promesaJsQR) return promesaJsQR;
+    const url = urlRecursoQr("vie-jsqr");
+    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
     promesaJsQR = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;
@@ -413,7 +431,9 @@
       const terminar = (error) => {
         if (terminado) return;
         terminado = true;
-        if (temporizador) clearTimeout(temporizador);
+        clearTimeout(temporizador);
+        script.onload = null;
+        script.onerror = null;
         if (error) {
           script.remove();
           reject(error);
@@ -421,9 +441,7 @@
           resolve();
         }
       };
-      script.src = URL_JSQR;
-      script.integrity = INTEGRIDAD_JSQR;
-      script.crossOrigin = "anonymous";
+      script.src = url;
       script.async = true;
       script.onload = () => {
         if (typeof window.jsQR === "function") terminar();

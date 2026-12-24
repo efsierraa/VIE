@@ -1980,6 +1980,7 @@
   "js.id.lector_qr_no_cargar": "Could not load the QR reader",
   "js.id.lector_qr_doc_no_disponible": "The document QR reader did not become available",
   "js.id.lector_qr_doc_no_cargar": "Could not load the document QR reader",
+  "js.id.lector_qr_timeout": "Timed out loading the QR reader",
   "js.id.lector_qr_doc_timeout": "Timed out loading the document QR reader",
   "js.id.cotejo_error": "Could not update the match status. Try again.",
   "js.id.foto_cambiar_ayuda": "You can change or remove the photo before saving; it will be stored encrypted for 12 months.",

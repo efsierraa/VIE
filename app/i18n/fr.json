@@ -1982,6 +1982,7 @@
   "js.id.lector_qr_no_cargar": "Impossible de charger le lecteur QR",
   "js.id.lector_qr_doc_no_disponible": "Le lecteur QR de pièces n’est pas devenu disponible",
   "js.id.lector_qr_doc_no_cargar": "Impossible de charger le lecteur QR de pièces",
+  "js.id.lector_qr_timeout": "Délai dépassé lors du chargement du lecteur QR",
   "js.id.lector_qr_doc_timeout": "Délai dépassé lors du chargement du lecteur QR de pièces",
   "js.id.cotejo_error": "Impossible de mettre à jour le statut de correspondance. Réessayez.",
   "js.id.foto_cambiar_ayuda": "Vous pouvez changer ou retirer la photo avant d’enregistrer; elle sera conservée chiffrée pendant 12 mois.",

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block head_recursos_qr %}{% include "_recursos_qr.html" %}{% endblock %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
 {% from "_rol_visitante.html" import campo_rol_visitante with context %}
 {% from "_identificacion.html" import campo_identificacion with context %}

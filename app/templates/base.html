@@ -6,6 +6,7 @@
 <meta name="description" content="{% block meta_description %}{{ t('base.meta_descripcion') }}{% endblock %}">
 <title>{% block title %}VIE{% endblock %}</title>
 <meta name="theme-color" content="#2e7d32">
+{% block head_recursos_qr %}{% endblock %}
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
@@ -139,6 +140,7 @@
 <script src="{{ estatico('/static/js/i18n_base.js') }}"></script>
 <script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/js/texto.js') }}"></script>
+<script src="{{ estatico('/static/js/recursos_estaticos.js') }}"></script>
 <script src="{{ estatico('/static/js/camara_dispositivo.js') }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>

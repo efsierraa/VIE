@@ -41,6 +41,7 @@ from app.auth import SuscripcionVencida, current_user_or_none
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_ADMIN, ROLE_SUPERADMIN, User
+from app.origen import exigir_origen
 from app.paises import PAIS_DEFECTO
 from app.routers import api, suscripciones_api, web
 from app.tenancy import validar_codigo
@@ -2819,18 +2820,13 @@ def catalogo_idioma_js(idioma: str):
 @app.post("/idioma")
 def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = Form("/")):
     """Guarda la preferencia de idioma y vuelve a la ruta actual."""
-    origen = request.headers.get("origin")
-    if origen:
-        origen_partes = urlparse(origen)
-        host_actual = (
-            request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
-        ).split(",")[0].strip()
-        if not origen_partes.netloc or origen_partes.netloc != host_actual:
-            raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
     elegido = i18n.normalizar_idioma(idioma)
     try:
         with SessionLocal() as db:
+            # Sin Origin/Referer se conserva el selector previo (TestClient y
+            # navegadores antiguos); las cabeceras presentes y Sec-Fetch-Site se validan.
+            exigir_origen(request, db, clave_error="error.origen_no_permitido")
             usuario = current_user_or_none(request, db)
             if usuario is not None and usuario.idioma != elegido:
                 usuario.idioma = elegido
@@ -2935,7 +2931,7 @@ async def cabeceras_seguridad(request: Request, call_next):
     h.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
-        "script-src 'self' https://cdn.jsdelivr.net; connect-src 'self'; "
+        "script-src 'self'; connect-src 'self'; "
         "font-src 'self'; object-src 'none'; base-uri 'self'; "
         "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
         "https://mercadopago.com https://*.mercadopago.com; "
