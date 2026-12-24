@@ -3118,6 +3118,7 @@
   "error.api.correo_desactivado": "Email sending is disabled in the building",
   "error.api.correo_sin_configurar": "Email sending is not configured",
   "error.api.sin_permiso": "You do not have permission to perform this action",
+  "js.comun.reenvio_solicitado": "Resend requested.",
   "js.comun.error_reenviar_correo": "Could not resend the email.",
   "js.comun.error_guardar_contacto": "Could not save the contact.",
   "js.comun.contacto_actualizado": "Contact updated."

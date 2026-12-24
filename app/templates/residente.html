@@ -97,10 +97,10 @@
     <summary>{{ t('residente.corregir_contacto') }}</summary>
     <form id="visit-contacto-form" class="form">
       <label>{{ t('comun.correo_visitante') }}
-        <input id="visit-contacto-email" type="email" inputmode="email" autocomplete="off" maxlength="120">
+        <input id="visit-contacto-email" name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120">
       </label>
       <label>{{ t('comun.celular_whatsapp') }}
-        <input id="visit-contacto-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
+        <input id="visit-contacto-celular" name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">
       </label>
       <button type="submit">{{ t('comun.guardar_cambios') }}</button>
     </form>

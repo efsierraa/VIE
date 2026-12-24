@@ -972,6 +972,12 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
     const linea = textoAvisoCanal("whatsapp", datos.whatsapp);
     if (linea) lineas.push(linea);
   }
+  for (const canal of Object.keys(datos)) {
+    if (canal !== "email" && canal !== "whatsapp" && !canalesAvisoAdvertidos.has(canal)) {
+      canalesAvisoAdvertidos.add(canal);
+      console.warn("aviso con canal desconocido:", canal);
+    }
+  }
   return lineas;
 }
 
@@ -990,21 +996,29 @@ function exigirContactoVisita(celular, email) {
   return false;
 }
 
+const canalesAvisoAdvertidos = new Set();
+const uuidsAvisoAdvertidos = new Set();
+
 // URL única para reenviar el pase de una visita o un paquete al contacto guardado.
 function urlReenvioPaseCorreo(tipo, uuid) {
   const recurso = {visita: "visits", paquete: "packages"}[tipo];
-  if (!recurso || !UUID_RE.test(String(uuid || ""))) return "";
-  return "/api/" + recurso + "/" + encodeURIComponent(uuid) + "/enviar-correo";
+  if (!recurso) return "";
+  const valor = String(uuid || "");
+  if (!UUID_RE.test(valor)) {
+    const marca = tipo + ":" + valor.slice(0, 40);
+    if (valor && !uuidsAvisoAdvertidos.has(marca)) {
+      uuidsAvisoAdvertidos.add(marca);
+      console.warn("uuid de pase inválido para reenvío:", tipo);
+    }
+    return "";
+  }
+  return "/api/" + recurso + "/" + encodeURIComponent(valor) + "/enviar-correo";
 }
 
-function pintarEstadoAvisoCorreo(estadoEl, aviso, {tieneEmail = false, mostrarSinContacto = false} = {}) {
+function pintarEstadoAvisoCorreo(estadoEl, aviso) {
   if (!estadoEl) return;
   const datos = aviso && typeof aviso === "object" ? aviso : {};
-  const emailEstado = typeof datos.email === "string" ? datos.email : "";
-  const mostrar = emailEstado
-    ? (mostrarSinContacto || emailEstado !== "sin_contacto")
-    : tieneEmail === true;
-  const lineas = mostrar ? lineasAvisos(datos) : [];
+  const lineas = lineasAvisos(datos);
   estadoEl.textContent = lineas.join(" ");
   estadoEl.hidden = lineas.length === 0;
 }
@@ -1029,12 +1043,8 @@ function configurarReenvioPaseCorreo({
   tipo,
   uuid,
   permitirReenvio = true,
-  mostrarSinContacto = true,
 }) {
-  pintarEstadoAvisoCorreo(estadoEl, aviso, {
-    tieneEmail: tieneEmail === true,
-    mostrarSinContacto,
-  });
+  pintarEstadoAvisoCorreo(estadoEl, aviso);
   if (!boton) return;
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const emailEstado = typeof datos.email === "string" ? datos.email : "";
@@ -1069,10 +1079,11 @@ function configurarReenvioPaseCorreo({
       const avisoNuevo = j.aviso && typeof j.aviso === "object"
         ? j.aviso
         : {email: "programado"};
-      pintarEstadoAvisoCorreo(estadoEl, avisoNuevo, {
-        tieneEmail: true,
-        mostrarSinContacto,
-      });
+      pintarEstadoAvisoCorreo(estadoEl, avisoNuevo);
+      if (estadoEl && !estadoEl.hidden) {
+        estadoEl.textContent += " " + window.tSeguro("js.comun.reenvio_solicitado");
+        estadoEl.hidden = false;
+      }
     } catch (error) {
       console.error("reenviar correo:", error);
       alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);

@@ -256,7 +256,6 @@ if (paseHistorialCard) {
       boton: paseHistorialCorreo,
       tipo: pase.tipo,
       uuid: pase.uuid,
-      mostrarSinContacto: true,
     });
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;

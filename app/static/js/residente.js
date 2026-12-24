@@ -22,11 +22,11 @@ function rellenarContactoResidente(v) {
   const email = document.getElementById("visit-contacto-email");
   const celular = document.getElementById("visit-contacto-celular");
   if (email && Object.prototype.hasOwnProperty.call(v, "visitor_email")) {
-    email.value = v.visitor_email || "";
-    email.dataset.original = email.value;
+    email.value = String(v.visitor_email || "").trim();
+    email.dataset.original = email.value.toLowerCase();
   }
   if (celular && Object.prototype.hasOwnProperty.call(v, "visitor_celular")) {
-    celular.value = v.visitor_celular || "";
+    celular.value = String(v.visitor_celular || "").trim();
     celular.dataset.original = celular.value;
   }
 }
@@ -42,7 +42,6 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
   }
   const v = j.visit;
   result.dataset.visitUuid = v.uuid || "";
-  result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
   const archivoCodigo = codigoBase || "pase";
@@ -170,11 +169,15 @@ if (contactoForm) {
     const celular = celularInput ? celularInput.value.trim() : "";
     if (!exigirContactoVisita(celular, email)) return;
     const datos = {};
-    if (emailInput && email !== (emailInput.dataset.original || "")) {
+    if (emailInput && email.toLowerCase() !== (emailInput.dataset.original || "")) {
       datos.visitor_email = email;
     }
     if (celularInput && celular !== (celularInput.dataset.original || "")) {
       datos.visitor_celular = celular;
+    }
+    if (!Object.keys(datos).length) {
+      alert(window.tSeguro("error.api.sin_cambios"));
+      return;
     }
     let r;
     let j;
@@ -198,8 +201,7 @@ if (contactoForm) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
       rellenarContactoResidente(j.visit);
     }
-    result.dataset.puedeReenviar = "1";
-    pintarCorreoResidente(j.aviso, j.tiene_email, true);
+    pintarCorreoResidente(j.aviso, j.tiene_email, j.tiene_email === true);
     const aviso = document.getElementById("result-aviso");
     if (aviso) {
       aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");

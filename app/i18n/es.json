@@ -3118,6 +3118,7 @@
   "error.api.correo_desactivado": "El envío de correo está desactivado en el conjunto",
   "error.api.correo_sin_configurar": "El envío de correo no está configurado",
   "error.api.sin_permiso": "No tienes permiso para esta acción",
+  "js.comun.reenvio_solicitado": "Reenvío solicitado.",
   "js.comun.error_reenviar_correo": "No se pudo reenviar el correo.",
   "js.comun.error_guardar_contacto": "No se pudo guardar el contacto.",
   "js.comun.contacto_actualizado": "Contacto actualizado."

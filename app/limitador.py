@@ -322,15 +322,6 @@ def _limpiar_cupos_correo(ahora: float) -> None:
             del _ultimo_correo[clave]
 
 
-def _asegurar_espacio_correo(mapa: OrderedDict, ahora: float) -> None:
-    """Garantiza un hueco en el mapa indicado; expira vencidos antes de evictar."""
-    if len(mapa) < MAX_CLAVES:
-        return
-    _limpiar_cupos_correo(ahora)
-    while len(mapa) >= MAX_CLAVES:
-        mapa.popitem(last=False)
-
-
 def _podar_si_toca(ahora: float) -> None:
     global _operaciones
     _operaciones += 1
@@ -467,12 +458,25 @@ def reservar_envio_correo(
                 espera = max(espera, dq[0] + ventana_seg - momento)
         if espera > 0:
             return max(1, int(ceil(espera)))
+        necesita_cupo = len(_cupos_correo) >= MAX_CLAVES and any(
+            maximo > 0 and clave not in _cupos_correo
+            for clave, maximo, _ in claves
+        )
+        necesita_cooldown = (
+            bool(cooldown_clave and cooldown_seg > 0)
+            and cooldown_clave not in _ultimo_correo
+            and len(_ultimo_correo) >= MAX_CLAVES
+        )
+        if necesita_cupo or necesita_cooldown:
+            # Una sola poda acotada por reserva cuando algún mapa está lleno.
+            _limpiar_cupos_correo(momento)
         for clave, maximo, ventana_seg in claves:
             if maximo <= 0:
                 continue
             dq = _cupos_correo.get(clave)
             if dq is None:
-                _asegurar_espacio_correo(_cupos_correo, momento)
+                while len(_cupos_correo) >= MAX_CLAVES:
+                    _cupos_correo.popitem(last=False)
                 dq = deque()
                 _cupos_correo[clave] = dq
             else:
@@ -482,7 +486,8 @@ def reservar_envio_correo(
                 dq.popleft()
         if cooldown_clave and cooldown_seg > 0:
             if cooldown_clave not in _ultimo_correo:
-                _asegurar_espacio_correo(_ultimo_correo, momento)
+                while len(_ultimo_correo) >= MAX_CLAVES:
+                    _ultimo_correo.popitem(last=False)
             _ultimo_correo[cooldown_clave] = momento
             _ultimo_correo.move_to_end(cooldown_clave)
         return None
