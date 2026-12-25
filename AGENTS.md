@@ -103,6 +103,14 @@ cuando hay una dependencia real, no cuando hay prisa.
 Solo el mantenedor (`@efsierraa`) aprueba PRs. Un agente no aprueba PRs ni activa
 auto-merge por iniciativa propia.
 
+Cuando el mantenedor solicita activar auto-merge en una PR, esa solicitud incluye su
+aprobación tácita de la PR. El agente puede activar auto-merge y completar el merge sin
+pedir una segunda aprobación, siempre que verifique primero las condiciones de la lista
+siguiente. La aprobación tácita no relaja checks, Code Scanning ni OpenCodeReview. Si la
+política del repositorio exige una revisión formal que la cuenta del mantenedor no puede
+registrar, el agente completa el merge con `gh pr merge --admin` solo después de verificar
+esas condiciones.
+
 Un agente puede ejecutar `gh pr merge` cuando el mantenedor aprobó la PR o pidió el merge
 de forma explícita y le autorizó usar sus credenciales. Antes de mergear, el agente verifica
 que:

@@ -1275,7 +1275,7 @@ Le projet suit ces règles :
   [Code Scanning](#sécurité) sont examinées et corrigées ou écartées avec justification.
 - **Frontend :** Jinja2 et JavaScript vanilla, sans bundler ni framework, avec le Zen de
   Python comme guide de style.
-- **Fusion :** seul le mainteneur (`@efsierraa`) approuve ou fusionne les PR.
+- **Fusion :** seul le mainteneur (`@efsierraa`) approuve ou fusionne les PR. Si le mainteneur demande d’activer l’auto-fusion, cette demande vaut approbation ; l’agent termine la fusion lorsque les checks, Code Scanning et OpenCodeReview sont au vert.
 
 Les règles complètes — documentation, piles de PR, révision avec trois workers et frontend
 — sont dans [AGENTS.md](AGENTS.md). Les problèmes de sécurité ne vont pas dans une issue

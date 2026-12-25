@@ -1286,7 +1286,9 @@ El proyecto sigue estas reglas:
   [Code Scanning](#seguridad) y se corrigen o descartan con justificación.
 - **Frontend**: Jinja2 y JavaScript vanilla, sin bundler ni framework, con el Zen de Python
   como guía de estilo.
-- **Merge**: solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs.
+- **Merge**: solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Si el mantenedor
+  pide activar auto-merge, esa solicitud equivale a su aprobación; el agente completa el
+  merge cuando los checks, Code Scanning y OpenCodeReview estén en verde.
 
 Las reglas completas —documentación, stacks de PRs, modo asamblea con perfiles funcionales
 y frontend— están en [AGENTS.md](AGENTS.md); el protocolo, las plantillas y el plan de
