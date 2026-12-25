@@ -1,6 +1,5 @@
 """Guarda de piscina: ingresos de adultos, niños con acompañante (nunca solos)
 e invitados con padrino; salida en grupo; admin supervisa con filtros y Excel."""
-import re
 import uuid as uuid_mod
 from datetime import timedelta
 
@@ -10,7 +9,7 @@ from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.main import _ensure_schema
-from app.models import PoolAccess, User
+from app.models import Conjunto, Organization, PoolAccess, User
 from app.utils import utcnow
 
 
@@ -559,23 +558,34 @@ def test_contador_salida_sin_duplicar(client):
     )
     assert r.status_code == 200
 
+    db = SessionLocal()
+    nino = db.query(PoolAccess).filter(PoolAccess.menor_nombre == "Unica Cuenta").first()
+    adulto_id, nino_id = nino.acompanante_acceso_id, nino.id
+    db.close()
+
     login(client, "piscina1")
     page = client.get("/piscina").text
-    assert "Salir con 1" in page
-    assert "Salir con 2" not in page
+    assert "Salir con 1 niño" in page
+    assert "Salir con 2 niños" not in page
+    assert f'data-salir="{adulto_id}">Salir con 1 niño</button>' in page
+    assert page.count(f'data-salir="{adulto_id}"') == 1
+    assert f'data-salir="{nino_id}"' not in page
 
 
 def test_acciones_invitado_separadas(client):
-    """Agregar niño invitado y registrar entrada de invitado comparten fila
-    flexible para no tocarse al envolver en móvil."""
+    """Registro guiado: bloques por tipo, un solo botón principal y padrino
+    derivado del residente sin el campo readonly antiguo."""
     _piscina(client)
     page = client.get("/piscina").text
-    assert re.search(
-        r'<div class="row">\s*<button id="btn-mas-inv-nino"[^>]*>.*?'
-        r'<button id="btn-ingreso-invitado"[^>]*>',
-        page,
-        re.S,
-    )
+    assert 'id="pis-bloque-ninos"' in page
+    assert 'id="pis-bloque-invitado"' in page
+    assert 'id="btn-registrar"' in page
+    assert 'id="pis-error"' in page
+    assert 'id="pis-error-invitado"' in page
+    assert 'id="pis-padrino-muestra"' not in page
+    assert 'id="btn-ingreso-invitado"' not in page
+    assert 'id="btn-ingreso-nino"' not in page
+    assert 'id="btn-ingreso-adulto"' not in page
 
 
 def test_parse_torre_apto_es_lineal_y_valida_variantes():
@@ -591,3 +601,282 @@ def test_parse_torre_apto_es_lineal_y_valida_variantes():
     assert parse_torre_apto("T4") is None  # torre sola
     assert parse_torre_apto("4 abcd") is None  # apto sin dígitos
     assert parse_torre_apto("4 " + "0" * 100_000) is None  # cota de largo: no explota
+
+
+def _entorno_piscina_aislado(nombre: str = "Mariana", apellidos: str = "Gómez"):
+    """Conjunto propio para pruebas de render sin estado compartido con el seed."""
+    db = SessionLocal()
+    org = Organization(name=f"Org Piscina {uuid_mod.uuid4().hex[:8]}")
+    codigo = f"piscina-{uuid_mod.uuid4().hex[:8]}"
+    conjunto = Conjunto(
+        name=f"Conjunto {codigo}",
+        code=codigo,
+        organization=org,
+        usa_torre=True,
+        etiqueta_torre="Torre",
+        etiqueta_apartamento="Apartamento",
+    )
+    db.add_all([org, conjunto])
+    db.commit()
+    cid = conjunto.id
+    code = conjunto.code
+    db.close()
+    rid = crear_cuenta_activa(
+        f"res_{uuid_mod.uuid4().hex[:8]}",
+        role="residente",
+        nombres=nombre,
+        apellidos=apellidos,
+        tower="4",
+        apartment="1005",
+        conjunto_id=cid,
+    )
+    usuario_piscina = f"pisc_{uuid_mod.uuid4().hex[:8]}"
+    crear_cuenta_activa(
+        usuario_piscina,
+        role="piscina",
+        nombres="Guarda",
+        apellidos="Piscina",
+        conjunto_id=cid,
+    )
+    return {"code": code, "cid": cid, "rid": rid, "piscina": usuario_piscina}
+
+
+def _tarjetas_grupo(html: str) -> list[str]:
+    """Fragmento HTML de cada tarjeta de grupo, acotado a su sección."""
+    partes = html.split('<li class="piscina-grupo')
+    return [
+        ('<li class="piscina-grupo' + parte).split("</section>")[0]
+        for parte in partes[1:]
+    ]
+
+
+def test_grupos_adulto_invitado_busqueda_y_resumen(client):
+    entorno = _entorno_piscina_aislado()
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    rid = entorno["rid"]
+    assert client.post("/api/piscina/ingreso", json={"resident_id": rid}).status_code == 200
+    r = client.post(
+        "/api/piscina/ingreso-nino",
+        json={
+            "acompanante_id": rid,
+            "ninos": [
+                {"nombres": "Lucía", "apellidos": "Ruiz", "edad": 7},
+                {"nombres": "Luis", "apellidos": "Ruiz", "edad": 1},
+            ],
+        },
+    )
+    assert r.status_code == 200
+    r = client.post(
+        "/api/piscina/ingreso-invitado",
+        json={
+            "nombres": "Carlos",
+            "apellidos": "Visita",
+            "padrino_id": rid,
+            "ninos": [{"nombres": "Sofía", "apellidos": "Visita", "edad": 5}],
+        },
+    )
+    assert r.status_code == 200
+
+    page = client.get("/piscina").text
+    assert '<label for="piscina-q">' in page
+    assert 'id="piscina-q"' in page
+    assert "2 grupos" in page
+    assert "5 personas dentro" in page
+    assert "Lucía Ruiz" in page and "Luis Ruiz" in page
+    assert "7 años" in page and "1 año" in page
+    assert "Sofía Visita" in page
+    assert "5 años" in page
+    assert "data-ninos" not in page
+    assert "data-persona" not in page
+
+    tarjetas = _tarjetas_grupo(page)
+    assert len(tarjetas) == 2
+    adulto = next(t for t in tarjetas if '<h3 class="piscina-grupo-nombre">Mariana Gómez</h3>' in t)
+    invitado = next(t for t in tarjetas if '<h3 class="piscina-grupo-nombre">Carlos Visita</h3>' in t)
+    assert "Lucía Ruiz" in adulto and "Luis Ruiz" in adulto
+    assert "Sofía Visita" not in adulto and "Carlos Visita" not in adulto
+    assert adulto.count('data-salir="') == 1
+    assert "Salir con 2 niños" in adulto
+    assert "invitado de Mariana Gómez" in invitado
+    assert "Sofía Visita" in invitado
+    assert "Lucía Ruiz" not in invitado
+    assert invitado.count('data-salir="') == 1
+    assert "Salir con 1 niño" in invitado
+
+    # Buscar por el nombre de un niño devuelve la tarjeta completa del adulto.
+    filtrado = client.get("/piscina", params={"q": "Lucía Ruiz"}).text
+    assert "1 grupo" in filtrado
+    assert "3 personas dentro" in filtrado
+    tarjetas = _tarjetas_grupo(filtrado)
+    assert len(tarjetas) == 1
+    assert '<h3 class="piscina-grupo-nombre">Mariana Gómez</h3>' in tarjetas[0]
+    assert "Lucía Ruiz" in tarjetas[0] and "Luis Ruiz" in tarjetas[0]
+    assert "Salir con 2 niños" in tarjetas[0]
+    assert "Carlos Visita" not in tarjetas[0]
+    assert "Sofía Visita" not in tarjetas[0]
+
+    # Buscar por el invitado devuelve su grupo con su botón.
+    filtrado = client.get("/piscina", params={"q": "Carlos"}).text
+    tarjetas = _tarjetas_grupo(filtrado)
+    assert len(tarjetas) == 1
+    assert '<h3 class="piscina-grupo-nombre">Carlos Visita</h3>' in tarjetas[0]
+    assert "Sofía Visita" in tarjetas[0]
+    assert "Salir con 1 niño" in tarjetas[0]
+    assert "Lucía Ruiz" not in tarjetas[0]
+
+    # Dígitos sueltos no buscan; el estado vacío ofrece limpiar la búsqueda.
+    filtrado = client.get("/piscina", params={"q": "1005"}).text
+    assert "Piscina vacía" in filtrado
+    assert "Sin coincidencias" in filtrado
+    assert 'href="/piscina"' in filtrado
+    assert "Limpiar búsqueda" in filtrado
+
+
+def test_paginacion_por_grupos_sin_partir(client):
+    entorno = _entorno_piscina_aislado()
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    base = utcnow() - timedelta(days=1)  # fuera de "Ingresos de hoy"
+    db = SessionLocal()
+    try:
+        for i in range(1, 27):
+            cabecera = PoolAccess(
+                conjunto_id=entorno["cid"],
+                persona_tipo="adulto",
+                resident_id=entorno["rid"],
+                tower="4",
+                apartment="1005",
+                entry_at=base - timedelta(minutes=i),
+            )
+            db.add(cabecera)
+            db.flush()
+            for j in (1, 2):
+                db.add(
+                    PoolAccess(
+                        conjunto_id=entorno["cid"],
+                        persona_tipo="nino",
+                        resident_id=entorno["rid"],
+                        acompanante_acceso_id=cabecera.id,
+                        menor_nombre=f"Nino {i}-{j}",
+                        menor_edad=4 + j,
+                        tower="4",
+                        apartment="1005",
+                        entry_at=cabecera.entry_at + timedelta(seconds=j),
+                    )
+                )
+        db.commit()
+    finally:
+        db.close()
+
+    page1 = client.get("/piscina").text
+    assert "Nino 25-1" in page1 and "Nino 25-2" in page1
+    assert "Nino 26-1" not in page1 and "Nino 26-2" not in page1
+    assert page1.count('class="piscina-salir"') == 25
+    assert page1.count('class="piscina-nino-nombre"') == 50
+
+    page2 = client.get("/piscina", params={"pagina_a": 2}).text
+    assert "Nino 26-1" in page2 and "Nino 26-2" in page2
+    assert "Nino 25-1" not in page2 and "Nino 25-2" not in page2
+    assert page2.count('class="piscina-salir"') == 1
+    assert page2.count('class="piscina-nino-nombre"') == 2
+
+    # El paginador conserva el filtro q al pasar de página.
+    con_filtro = client.get("/piscina", params={"q": "Mariana"}).text
+    assert "Siguiente" in con_filtro
+    assert "q=Mariana&amp;pagina_a=2" in con_filtro
+
+
+def test_grupo_huerfano_visible_sin_salida(client):
+    entorno = _entorno_piscina_aislado()
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    db = SessionLocal()
+    try:
+        cerrado = PoolAccess(
+            conjunto_id=entorno["cid"],
+            persona_tipo="adulto",
+            resident_id=entorno["rid"],
+            tower="4",
+            apartment="1005",
+            entry_at=utcnow() - timedelta(hours=2),
+            exit_at=utcnow() - timedelta(hours=1),
+        )
+        db.add(cerrado)
+        db.flush()
+        huerfano = PoolAccess(
+            conjunto_id=entorno["cid"],
+            persona_tipo="nino",
+            resident_id=entorno["rid"],
+            acompanante_acceso_id=cerrado.id,
+            menor_nombre="Huerfano Solo",
+            menor_edad=8,
+            tower="4",
+            apartment="1005",
+            entry_at=utcnow() - timedelta(minutes=30),
+        )
+        db.add(huerfano)
+        db.commit()
+        huerfano_id = huerfano.id
+    finally:
+        db.close()
+
+    page = client.get("/piscina").text
+    assert "Huerfano Solo" in page
+    assert "Sin acompañante abierto" in page
+    assert "piscina-grupo-huerfano" in page
+    assert f'data-salir="{huerfano_id}"' not in page
+    assert 'data-salir="' not in page
+
+    filtrado = client.get("/piscina", params={"q": "Huerfano"}).text
+    assert "Huerfano Solo" in filtrado
+    assert "Sin acompañante abierto" in filtrado
+
+
+def test_plantilla_registro_controlada_y_js_sin_alertas(client):
+    entorno = _entorno_piscina_aislado()
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    page = client.get("/piscina").text
+    for valor in ("solo", "ninos", "invitado"):
+        assert f'name="pis-tipo" value="{valor}"' in page
+    assert '<label for="pis-residente">' in page
+    assert 'id="pis-error" class="alert error" role="alert" hidden' in page
+    assert 'id="btn-registrar" type="button" disabled' in page
+    assert 'id="salida-cancelar"' in page and 'id="salida-aceptar"' in page
+    assert 'id="pis-bloque-ninos"' in page and 'hidden' in page.split('id="pis-bloque-ninos"')[1].split(">")[0]
+    assert 'id="pis-bloque-invitado"' in page and 'hidden' in page.split('id="pis-bloque-invitado"')[1].split(">")[0]
+
+    codigo = open("app/static/js/piscina.js", encoding="utf-8").read()
+    assert "alert(" not in codigo
+    assert "confirm(" not in codigo
+    assert "innerHTML" not in codigo
+    assert ".style." not in codigo
+    assert "data-ninos" not in codigo and "data-persona" not in codigo
+
+
+def test_piscina_y_residentes_aislados_por_conjunto(client):
+    propio = _entorno_piscina_aislado(nombre="Mariana", apellidos="Gómez")
+    ajeno = _entorno_piscina_aislado(nombre="Ajeno", apellidos="Oculto")
+    db = SessionLocal()
+    try:
+        db.add(
+            PoolAccess(
+                conjunto_id=ajeno["cid"],
+                persona_tipo="adulto",
+                resident_id=ajeno["rid"],
+                tower="4",
+                apartment="1005",
+                entry_at=utcnow(),
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    login(client, propio["piscina"], conjunto=propio["code"])
+    page = client.get("/piscina").text
+    assert "Piscina vacía" in page
+    assert "Ajeno Oculto" not in page
+
+    r = client.get("/api/residentes", params={"q": "Mariana"})
+    assert r.status_code == 200
+    residentes = r.json()["residentes"]
+    assert residentes and all(fila["id"] == propio["rid"] for fila in residentes)
+    assert all("tiene_email" not in fila for fila in residentes)

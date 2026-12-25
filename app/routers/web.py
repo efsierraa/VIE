@@ -3397,13 +3397,55 @@ def piscina_page(
     db: Session = Depends(get_db),
 ):
     cfg = configuracion_ubicacion(user)
-    abiertos = db.query(PoolAccess).filter(
-        PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.exit_at.is_(None)
+    abiertos = (
+        db.query(PoolAccess)
+        .filter(
+            PoolAccess.conjunto_id == user.conjunto_id,
+            PoolAccess.exit_at.is_(None),
+        )
+        .order_by(PoolAccess.entry_at.desc(), PoolAccess.id.desc())
+        .all()
     )
+
+    # Un grupo es una cabecera abierta (adulto o invitado) con sus niños
+    # abiertos. El niño cuyo acompañante ya no está abierto forma su propio
+    # grupo huérfano, visible y sin acción de salida.
+    cabeceras = [f for f in abiertos if f.persona_tipo in ("adulto", "invitado")]
+    ninos_abiertos = [f for f in abiertos if f.persona_tipo == "nino"]
+    grupos_abiertos: list[dict] = []
+    por_cabecera: dict[int, dict] = {}
+    for fila in cabeceras:
+        grupo = {
+            "cabecera": fila,
+            "filas": [fila],
+            "huerfano": False,
+            "id_accion": fila.id,
+        }
+        grupos_abiertos.append(grupo)
+        por_cabecera[fila.id] = grupo
+    for fila in ninos_abiertos:
+        grupo = por_cabecera.get(fila.acompanante_acceso_id)
+        if grupo is not None:
+            grupo["filas"].append(fila)
+        else:
+            grupos_abiertos.append(
+                {
+                    "cabecera": fila,
+                    "filas": [fila],
+                    "huerfano": True,
+                    "id_accion": None,
+                }
+            )
+    for grupo in grupos_abiertos:
+        if not grupo["huerfano"]:
+            grupo["filas"][1:].sort(key=lambda f: (f.entry_at, f.id))
+    grupos_abiertos.sort(
+        key=lambda g: (g["cabecera"].entry_at, g["cabecera"].id), reverse=True
+    )
+
     if q.strip():
         texto = q.strip()[:60]
-        candidatos = abiertos.order_by(PoolAccess.entry_at.desc()).all()
-        ids_res = {f.resident_id for f in candidatos if f.resident_id}
+        ids_res = {f.resident_id for f in abiertos if f.resident_id}
         residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
         condiciones = []
         if cfg["usa_torre"]:
@@ -3440,16 +3482,29 @@ def piscina_page(
         condiciones.extend(_por_token(token) for token in tokens)
         if condiciones:
             if cfg["usa_torre"]:
-                filtrados = [f for f in candidatos if any(c(f) for c in condiciones)]
+                filtrados = [
+                    g
+                    for g in grupos_abiertos
+                    if any(any(c(f) for c in condiciones) for f in g["filas"])
+                ]
             else:
-                filtrados = [f for f in candidatos if all(c(f) for c in condiciones)]
+                filtrados = [
+                    g
+                    for g in grupos_abiertos
+                    if any(all(c(f) for c in condiciones) for f in g["filas"])
+                ]
         else:
             filtrados = []
-        activos, a_ant, a_sig = paginar_lista(filtrados, _pagina(pagina_a), 25)
     else:
-        activos, a_ant, a_sig = paginar(
-            abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25
-        )
+        filtrados = grupos_abiertos
+
+    resumen = {
+        "grupos": len(filtrados),
+        "personas": sum(len(g["filas"]) for g in filtrados),
+    }
+    grupos_pagina, a_ant, a_sig = paginar_lista(
+        filtrados, _pagina(pagina_a), 25
+    )
 
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
@@ -3462,16 +3517,50 @@ def piscina_page(
         50,
     )
 
-    etiquetas = etiquetas_piscina(db, list(activos) + list(hoy), user.conjunto_id)
+    filas_pagina = [f for g in grupos_pagina for f in g["filas"]]
+    etiquetas = etiquetas_piscina(db, filas_pagina + list(hoy), user.conjunto_id)
+    grupos = []
+    for g in grupos_pagina:
+        cabecera = g["cabecera"]
+        etiqueta = etiquetas.get(cabecera.id, {})
+        ninos_vista = []
+        if not g["huerfano"]:
+            for fila_nino in g["filas"][1:]:
+                etiqueta_nino = etiquetas.get(fila_nino.id, {})
+                ninos_vista.append(
+                    {
+                        "nombre": etiqueta_nino.get("persona", "—"),
+                        "edad": fila_nino.menor_edad,
+                    }
+                )
+        grupos.append(
+            {
+                "cabecera_id": cabecera.id,
+                "id_accion": g["id_accion"],
+                "persona_tipo": cabecera.persona_tipo,
+                "persona": etiqueta.get("persona", "—"),
+                "destino": etiqueta.get("destino", "—"),
+                "entrada": cabecera.entry_at,
+                "vinculo": etiqueta.get("vinculo", ""),
+                "ninos": ninos_vista,
+                "huerfano": g["huerfano"],
+            }
+        )
+
+    ejemplo_destino = (
+        cfg["etiqueta_torre"] + " 4 1005" if cfg["usa_torre"] else "101"
+    )
     return templates.TemplateResponse(
         request,
         "piscina.html",
         {
             "user": user,
-            "activos": activos,
+            "grupos": grupos,
+            "resumen": resumen,
             "hoy": hoy,
             "etiquetas": etiquetas,
             "f_q": q,
+            "ejemplo_destino": ejemplo_destino,
             "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/piscina", {"q": q}, "pagina_a"),
             "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/piscina", {}, "pagina_h"),
             "tabs": nav_de("piscina", "piscina"),
