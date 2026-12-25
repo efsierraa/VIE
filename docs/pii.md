@@ -114,6 +114,15 @@ reversible existente, **Excepción** documentada abajo.
 | `packages` | `photo` | S | Binario `enc:v1:` | Cifrado reversible | Se descifra solo para guarda/admin; borrado a 30 días |
 | `packages` | `clave_contingencia` | Se | HMAC de marca o contenido | HMAC | Índice único por conjunto |
 | `document_evidence_photos` | `image` | S | Fernet legado | Cifrado existente | Solo guarda/admin; retención 12 meses |
+| `suscripciones` | `payer_email`, `ultimo_error` | P | Texto cifrado | Cifrado | Solo panel de plataforma; sin búsqueda parcial |
+| `suscripciones` | `checkout_token` | Se | Token aleatorio URL-safe | Sin PII; enlace público de seguimiento | Único; `/suscripcion/estado/<token>` |
+| `solicitudes_prueba` | `email`, `organizacion`, `conjunto`, `extras`, `nombres`, `apellidos`, `username` | P | Texto cifrado | Cifrado + HMAC (`email_hash`) | `email_hash` único de elegibilidad; se borra al confirmar o vencer |
+| `solicitudes_prueba` | `token_cifrado` | C | Texto cifrado | Cifrado | `token_hash` HMAC; enlace de un solo uso |
+| `solicitudes_prueba` | `password_hash` | C | bcrypt | Hash existente | Se usa al confirmar la cuenta; no reversible |
+| `pagos_suscripcion` | `registrado_por`, `detalle` | P | Texto cifrado | Cifrado | Visible solo al rol autorizado en el historial |
+| `solicitudes_pago_manual` | `nota`, `atendida_por` | P | Texto cifrado | Cifrado | Solo superadministración en `/plataforma` |
+| `suscripcion_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel de plataforma |
+| `prueba_elegibilidad` | `email_hash` y señales HMAC | Se | Solo hashes HMAC | HMAC | Antiabuso de la prueba; sin PII reversible |
 | `pool_access` | `menor_nombre`, `invitado_nombre` | P | Texto cifrado | Cifrado + HMAC | Igualdad por hash; índice parcial de niño abierto |
 | `pool_access` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/orden en memoria |
 | `notification_logs` | `destinatario`, `error` | P | Texto cifrado | Cifrado | Sin búsqueda; `clave_unica` no es PII |
@@ -258,7 +267,8 @@ revisión legal ni el registro ante la SIC cuando aplique.
 | `document_evidence_photos.image` Fernet derivado de `VIE_SECRET` | Formato previo a #263; cambiarlo sin capa de compatibilidad rompería fotos existentes | La clave depende de `VIE_SECRET` y no de `VIE_PII_KEY` | Se conserva `VIE_SECRET` estable; la foto sigue cifrada, con retención 12 meses y acceso solo guarda/admin; una migración futura puede añadir prefijo y rotación |
 | Búsqueda parcial y orden en memoria | Cifrar impide `ILIKE` y `ORDER BY` sobre el texto | Costo de CPU/memoria en conjuntos grandes | La consulta se acota al conjunto y a los filtros no cifrados; se conservan los límites de resultados y la paginación; evaluar índice de prefijos si el volumen crece |
 | Logs con redacción por patrón | El texto libre de terceros puede no coincidir con un patrón conocido | Un valor atípico podría quedar en un log | El código evita registrar campos PII y `cambios`; el logger redacta etiquetas y valores conocidos; Railway conserva los logs 3 días en Free, 7 en Trial/Hobby y 30 en Pro ([retención](https://docs.railway.com/observability/logs#log-retention)) |
-| Exportaciones y respaldos contienen PII en claro | El archivo Excel y el volcado son para uso autorizado; el cifrado de columna no cubre el archivo exportado | Copia fuera del servidor sin control | Solo admin autorizado descarga; el respaldo se cifra antes de salir del servidor; el responsable define borrado y acceso |
+| Exportaciones Excel/CSV descargadas contienen PII en claro | El cifrado de columna no cubre el archivo exportado, que se descarga para uso autorizado | Copia fuera del dispositivo autorizado sin control | Solo admin autorizado descarga; el responsable define borrado y acceso |
+| Copia externa de respaldo con clave extraviada | El respaldo hereda el cifrado de columnas, pero la clave se guarda separada (`VIE_PII_KEY` o `VIE_PII_KEY_PREVIA`) | Un respaldo cifrado puede quedar inutilizable o expuesto si se filtra la clave | Respaldo cifrado antes de salir del servidor; clave fuera del respaldo; restauración solo con la clave correcta; el responsable define acceso y retención |
 
 ## Verificación
 

@@ -112,6 +112,15 @@ non-reversible hash, **Exception** documented below.
 | `packages` | `photo` | S | `enc:v1:` binary | Reversible encryption | Decrypted only for guard/admin; deleted after 30 days |
 | `packages` | `clave_contingencia` | Se | HMAC of mark or content | HMAC | Unique index per community |
 | `document_evidence_photos` | `image` | S | Legacy Fernet | Existing encryption | Guard/admin only; 12-month retention |
+| `suscripciones` | `payer_email`, `ultimo_error` | P | Encrypted text | Encrypted | Platform panel only; no partial search |
+| `suscripciones` | `checkout_token` | Se | Random URL-safe token | No PII; public tracking link | Unique; `/suscripcion/estado/<token>` |
+| `solicitudes_prueba` | `email`, `organizacion`, `conjunto`, `extras`, `nombres`, `apellidos`, `username` | P | Encrypted text | Encrypted + HMAC (`email_hash`) | `email_hash` unique for eligibility; deleted on confirmation or expiry |
+| `solicitudes_prueba` | `token_cifrado` | C | Encrypted text | Encrypted | `token_hash` HMAC; single-use link |
+| `solicitudes_prueba` | `password_hash` | C | bcrypt | Existing hash | Used to confirm the account; not reversible |
+| `pagos_suscripcion` | `registrado_por`, `detalle` | P | Encrypted text | Encrypted | Visible only to authorized role in history |
+| `solicitudes_pago_manual` | `nota`, `atendida_por` | P | Encrypted text | Encrypted | Superadministration only in `/plataforma` |
+| `suscripcion_config` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the platform panel |
+| `prueba_elegibilidad` | `email_hash` and HMAC signals | Se | HMAC hashes only | HMAC | Trial anti-abuse; no reversible PII |
 | `pool_access` | `menor_nombre`, `invitado_nombre` | P | Encrypted text | Encrypted + HMAC | Equality by hash; partial unique index for open child |
 | `pool_access` | `tower`, `apartment` | P | Encrypted text | Encrypted | Filter/order in memory |
 | `notification_logs` | `destinatario`, `error` | P | Encrypted text | Encrypted | No search; `clave_unica` is not PII |
@@ -249,7 +258,8 @@ registration where applicable.
 | `document_evidence_photos.image` Fernet derived from `VIE_SECRET` | Format predating #263; changing it without a compatibility layer would break existing photos | Key depends on `VIE_SECRET`, not `VIE_PII_KEY` | Keep `VIE_SECRET` stable; photo remains encrypted, 12-month retention, guard/admin access only; a future migration can add a prefix and rotation |
 | Partial search and ordering in memory | Encryption prevents `ILIKE` and `ORDER BY` on text | CPU/memory cost on large communities | Query is scoped to the community and non-encrypted filters; result limits and pagination are preserved; evaluate a prefix index if volume grows |
 | Pattern-based log redaction | Third-party free text may not match a known pattern | An atypical value could remain in a log | Code avoids logging PII fields and `cambios`; logger redacts labels and known values; Railway keeps logs 3 days on Free, 7 on Trial/Hobby, and 30 on Pro ([retention](https://docs.railway.com/observability/logs#log-retention)) |
-| Exports and backups contain plaintext PII | Excel file and dump are for authorized use; column encryption does not cover the exported file | Copy outside the server without control | Only authorized admin downloads; backup is encrypted before leaving the server; controller defines deletion and access |
+| Downloaded Excel/CSV exports contain plaintext PII | Column encryption does not cover the exported file, downloaded for authorized use | Copy outside the authorized device without control | Only authorized admin downloads; controller defines deletion and access |
+| External backup copy with lost key | Backup inherits column encryption, but the key is stored separately (`VIE_PII_KEY` or `VIE_PII_KEY_PREVIA`) | An encrypted backup may become unusable or exposed if the key leaks | Backup encrypted before leaving the server; key kept out of the backup; restoration only with the right key; controller defines access and retention |
 
 ## Verification
 

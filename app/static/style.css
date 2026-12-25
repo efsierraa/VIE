@@ -4578,6 +4578,40 @@ button.foto-paquete-ampliar:hover { background: none; }
   line-height: 1.5;
 }
 .suscripcion-oss p { margin: 0.25rem 0; }
+.aviso-datos {
+  margin: 0.9rem 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid var(--verde);
+  border-radius: 8px;
+  background: var(--verde-fondo-suave);
+  color: var(--texto-oscuro);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.aviso-datos p { margin: 0; }
+.aviso-datos a {
+  color: var(--verde-oscuro);
+  font-weight: 600;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.aviso-datos a:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.aviso-datos-compacto {
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.88rem;
+}
+@media (max-width: 640px) {
+  .aviso-datos a {
+    display: block;
+    min-height: 2.75rem;
+    line-height: 2.75rem;
+  }
+}
 .suscripcion-fieldset {
   margin: 0 0 1rem;
   padding: 0;

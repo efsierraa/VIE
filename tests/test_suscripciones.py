@@ -221,6 +221,10 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
     datos = _datos_alta(sufijo)
     super_user, super_pass = _crear_superadmin(sufijo)
     try:
+        venta = client.get("/suscribirse")
+        assert venta.status_code == 200
+        assert "Tus datos personales" in venta.text
+        assert 'href="/condiciones#datos"' in venta.text
         r = client.post(
             "/suscribirse",
             data={**datos, "accion": "manual"},
@@ -240,6 +244,7 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
             correo_soporte = suscripciones.obtener_config(db, crear=True).email_soporte
         assert correo_soporte in estado.text
         assert "tu solicitud de pago manual está registrada" in estado.text.lower()
+        assert "Tus datos personales" not in estado.text
 
         # La cuenta nace pendiente e inactiva: no se puede entrar todavía.
         pendiente = TestClient(app)
@@ -291,6 +296,22 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
         assert suscripcion_html.status_code == 200
         assert "TRF-123" in suscripcion_html.text
         assert "Activa" in suscripcion_html.text
+        assert "Tus datos personales" in suscripcion_html.text
+        assert 'href="/condiciones#datos"' in suscripcion_html.text
+
+        estado_aprobado = client.get(f"/suscripcion/estado/{token}")
+        assert estado_aprobado.status_code == 200
+        assert "Pago aprobado" in estado_aprobado.text
+        assert "Tus datos personales" in estado_aprobado.text
+        assert 'href="/condiciones#datos"' in estado_aprobado.text
+        assert datos["conjunto"] not in estado_aprobado.text
+        assert datos["username"] not in estado_aprobado.text
+
+        condiciones = client.get("/condiciones")
+        assert condiciones.status_code == 200
+        assert 'id="datos"' in condiciones.text
+        assert "cifrados de forma reversible en la base de datos" in condiciones.text
+        assert "SOC 2" in condiciones.text
 
         with SessionLocal() as db:
             suscripcion = db.get(Suscripcion, suscripcion_id)
@@ -789,16 +810,16 @@ def test_plataforma_configura_precio_limite_gracia_y_correo(client):
         _borrar_superadmin(super_user)
 
 @pytest.mark.parametrize(
-    ("idioma", "texto_landing", "texto_venta"),
+    ("idioma", "texto_landing", "texto_venta", "texto_datos", "texto_condiciones"),
     [
-        ("es", "Suscribir mi conjunto", "Suscribe tu conjunto a VIE"),
-        ("en", "Subscribe my community", "Subscribe your community to VIE"),
-        ("pt", "Assinar meu condomínio", "Assine seu condomínio ao VIE"),
-        ("fr", "Abonner mon immeuble", "Abonnez votre immeuble à VIE"),
+        ("es", "Suscribir mi conjunto", "Suscribe tu conjunto a VIE", "Tus datos personales", "Datos personales y privacidad"),
+        ("en", "Subscribe my community", "Subscribe your community to VIE", "Your personal data", "Personal data and privacy"),
+        ("pt", "Assinar meu condomínio", "Assine seu condomínio ao VIE", "Seus dados pessoais", "Dados pessoais e privacidade"),
+        ("fr", "Abonner mon immeuble", "Abonnez votre immeuble à VIE", "Vos données personnelles", "Données personnelles et confidentialité"),
     ],
 )
 def test_landing_venta_y_condiciones_en_cuatro_idiomas(
-    client, idioma, texto_landing, texto_venta
+    client, idioma, texto_landing, texto_venta, texto_datos, texto_condiciones
 ):
     client.cookies.set("vie_idioma", idioma)
     try:
@@ -808,9 +829,13 @@ def test_landing_venta_y_condiciones_en_cuatro_idiomas(
         venta = client.get("/suscribirse")
         assert venta.status_code == 200
         assert texto_venta in venta.text
+        assert texto_datos in venta.text
+        assert 'href="/condiciones#datos"' in venta.text
         condiciones = client.get("/condiciones")
         assert condiciones.status_code == 200
         assert "VIE" in condiciones.text
+        assert 'id="datos"' in condiciones.text
+        assert texto_condiciones in condiciones.text
     finally:
         client.cookies.clear()
 

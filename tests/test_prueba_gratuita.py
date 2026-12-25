@@ -580,6 +580,8 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
         confirmacion = _confirmar_correo(client, correo)
         assert confirmacion.status_code == 200, confirmacion.text
         assert i18n.t("suscripcion.verificacion.confirmada_titulo") in confirmacion.text
+        assert i18n.t("datos_personales.aviso_titulo") in confirmacion.text
+        assert 'href="/condiciones#datos"' in confirmacion.text
         with SessionLocal() as db:
             org = (
                 db.query(Organization)

@@ -93,9 +93,12 @@ External backups and attachments already published in GitHub issues are not dele
 automatically; the scope of that exception is still pending the maintainer's decision.
 
 - `/` is the public landing page; `/login` remains the current sign-in, and `/suscribirse`
-  is the sales page. `/suscripcion` is where administrators manage the subscription, and
-  `/condiciones` publishes the terms of service. The technical flow, Mercado Pago and trial
-  variables, and tunnel test are in [docs/suscripciones.md](docs/suscripciones.md).
+  is the sales page. `/suscribirse` shows the direct personal data notice before filling out
+  the form and links to `/condiciones#datos`; the same notice appears when confirming a
+  trial and when approving or managing a subscription with access. `/suscripcion` is where
+  administrators manage the subscription, and `/condiciones` publishes the terms of service.
+  The technical flow, Mercado Pago and trial variables, and tunnel test are in
+  [docs/suscripciones.md](docs/suscripciones.md).
 
 ### Devices and requirements
 

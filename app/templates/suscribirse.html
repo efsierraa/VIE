@@ -77,6 +77,7 @@
       {% endif %}
     </div>
     {% endif %}
+    {% include "_aviso_datos.html" %}
     <form method="post" action="/suscribirse" class="form suscripcion-form" id="form-suscripcion" data-plan-form>
       {% if pago_forzado %}<input type="hidden" name="pago" value="1">{% endif %}
       <fieldset class="suscripcion-fieldset">

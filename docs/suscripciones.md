@@ -57,6 +57,15 @@ guía técnica y operativa de esa suscripción.
   del periodo ya pagado y no genera reembolsos automáticos.
 - **Precio:** las suscripciones existentes conservan el precio con el que se
   crearon; los cambios de `/plataforma` aplican a las nuevas.
+- **Aviso de datos personales:** `/suscribirse` muestra el aviso compartido
+  `_aviso_datos.html` al inicio de la tarjeta del formulario, antes del primer
+  campo y sin casilla; enlaza a `/condiciones#datos`. El mismo parcial compacto
+  se muestra al confirmar una prueba, en `/suscripcion/estado/<token>` y en
+  `/suscripcion` cuando `resumen.acceso` es verdadero, y nunca en estados sin
+  acceso ni en la página pública con datos personales nuevos. El texto dice que
+  la PII reversible se cifra en la base y que los controles se alinean con SOC 2,
+  sin afirmar certificación ni cifrado de exportaciones; la decisión sobre una
+  casilla de autorización registrada queda pendiente del responsable.
 - **Aviso de ventas:** la interfaz avisa que una organización puede comprar más
   conjuntos que el tope vigente y que para ese caso debe escribir a ventas en
   `mariana.vazquez@vie-app.co`. El contacto es una constante de servidor con
@@ -203,13 +212,13 @@ stateDiagram-v2
 | Ruta | Uso |
 |---|---|
 | `/` | Landing pública; con sesión redirige al inicio del rol. |
-| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; con la prueba habilitada y un correo elegible crea una solicitud pendiente y envía el enlace de verificación. En el plan Organización muestra el tope vigente y el aviso de ventas con enlace `mailto:`. |
+| `/suscribirse` | Venta pública: datos del conjunto, cuenta de administración y pago; muestra el aviso de datos personales con enlace a `/condiciones#datos`; con la prueba habilitada y un correo elegible crea una solicitud pendiente y envía el enlace de verificación. En el plan Organización muestra el tope vigente y el aviso de ventas con enlace `mailto:`. |
 | `/suscribirse/verificar/<token>` | Enlace de un solo uso que confirma el correo, crea la Organización, el primer Conjunto y la administración en prueba, y muestra el código y el usuario para iniciar sesión. |
 | `/suscribirse/verificar-correo` | Aviso tras el alta con la hora de vencimiento del enlace y los pasos siguientes. |
 | `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización; muestra el tope vigente y el aviso de ventas al alcanzarlo. |
 | `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
-| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia y referencia manual. El token no es una credencial de acceso. |
-| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; advierte que la prueba no tiene gracia, que una solicitud manual pendiente no detiene la baja y muestra el aviso de ventas con enlace `mailto:`. |
+| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia, aviso de datos personales estático cuando hay acceso y referencia manual. El token no es una credencial de acceso. |
+| `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; incluye `#datos` con la política de datos personales (cifrado reversible, HMAC, exportaciones y respaldos), advierte que la prueba no tiene gracia, que una solicitud manual pendiente no detiene la baja y muestra el aviso de ventas con enlace `mailto:`. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
 | `/api/suscripcion/estado/<token>` | Estado mínimo sin datos personales para el sondeo de la página pública. |
 | `/api/plataforma/suscripciones/...` | Configuración (incluido el interruptor y los parámetros de prueba) y activación manual para superadministración. |
@@ -222,7 +231,9 @@ stateDiagram-v2
 ## Flujo de compra
 
 1. La persona completa `/suscribirse` con organización, conjunto, código, país,
-   nombres, apellidos, usuario, correo y clave.
+   nombres, apellidos, usuario, correo y clave. Antes del primer campo ve el
+   aviso directo de datos personales con enlace a `/condiciones#datos`; el aviso
+   no bloquea el envío ni añade una casilla.
 2. Con la prueba gratuita activa y un correo canónico que no haya usado prueba,
    el alta guarda una `solicitud_prueba` cifrada y envía por SMTP el enlace de
    confirmación. Al abrirlo antes de que venza, nacen la Organización, el primer

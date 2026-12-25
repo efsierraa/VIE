@@ -113,6 +113,15 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `packages` | `photo` | S | Binaire `enc:v1:` | Chiffrement réversible | Déchiffrée seulement pour gardien/admin ; effacée après 30 jours |
 | `packages` | `clave_contingencia` | Se | HMAC de marque ou contenu | HMAC | Index unique par immeuble |
 | `document_evidence_photos` | `image` | S | Fernet hérité | Chiffrement existant | Gardien/admin seulement ; rétention 12 mois |
+| `suscripciones` | `payer_email`, `ultimo_error` | P | Texte chiffré | Chiffré | Panneau de plateforme seulement ; sans recherche partielle |
+| `suscripciones` | `checkout_token` | Se | Jeton aléatoire URL-safe | Sans PII ; lien public de suivi | Unique ; `/suscripcion/estado/<token>` |
+| `solicitudes_prueba` | `email`, `organizacion`, `conjunto`, `extras`, `nombres`, `apellidos`, `username` | P | Texte chiffré | Chiffré + HMAC (`email_hash`) | `email_hash` unique d’éligibilité ; supprimé à la confirmation ou à l’expiration |
+| `solicitudes_prueba` | `token_cifrado` | C | Texte chiffré | Chiffré | `token_hash` HMAC ; lien à usage unique |
+| `solicitudes_prueba` | `password_hash` | C | bcrypt | Hash existant | Utilisé pour confirmer le compte ; non réversible |
+| `pagos_suscripcion` | `registrado_por`, `detalle` | P | Texte chiffré | Chiffré | Visible seulement au rôle autorisé dans l’historique |
+| `solicitudes_pago_manual` | `nota`, `atendida_por` | P | Texte chiffré | Chiffré | Superadministration seulement dans `/plataforma` |
+| `suscripcion_config` | `actualizado_por` | P | Texte chiffré | Chiffré | Affiché déchiffré dans le panneau de plateforme |
+| `prueba_elegibilidad` | `email_hash` et signaux HMAC | Se | Hashes HMAC seulement | HMAC | Antifraude de l’essai ; sans PII réversible |
 | `pool_access` | `menor_nombre`, `invitado_nombre` | P | Texte chiffré | Chiffré + HMAC | Égalité par hash ; index partiel enfant ouvert |
 | `pool_access` | `tower`, `apartment` | P | Texte chiffré | Chiffré | Filtre/tri en mémoire |
 | `notification_logs` | `destinatario`, `error` | P | Texte chiffré | Chiffré | Sans recherche ; `clave_unica` n’est pas PII |
@@ -257,7 +266,8 @@ juridique ni l’enregistrement auprès de la SIC le cas échéant.
 | `document_evidence_photos.image` Fernet dérivé de `VIE_SECRET` | Format antérieur à #263 ; le changer sans couche de compatibilité casserait les photos existantes | La clé dépend de `VIE_SECRET` et non de `VIE_PII_KEY` | Maintenir `VIE_SECRET` stable ; la photo reste chiffrée, rétention 12 mois, accès gardien/admin seulement ; une migration future peut ajouter un préfixe et la rotation |
 | Recherche partielle et tri en mémoire | Le chiffrement empêche `ILIKE` et `ORDER BY` sur le texte | Coût CPU/mémoire sur les grands immeubles | La requête est limitée à l’immeuble et aux filtres non chiffrés ; limites de résultats et pagination conservées ; évaluer un index de préfixes si le volume croît |
 | Journaux avec rédaction par motif | Le texte libre de tiers peut ne pas correspondre à un motif connu | Une valeur atypique pourrait rester dans un journal | Le code évite de journaliser les champs PII et `cambios` ; le logger rédige étiquettes et valeurs connues ; Railway conserve les journaux 3 jours sur Free, 7 sur Trial/Hobby et 30 sur Pro ([rétention](https://docs.railway.com/observability/logs#log-retention)) |
-| Exports et sauvegardes contiennent de la PII en clair | Le fichier Excel et le dump sont destinés à un usage autorisé ; le chiffrement de colonne ne couvre pas le fichier exporté | Copie hors serveur sans contrôle | Seul un admin autorisé télécharge ; la sauvegarde est chiffrée avant de quitter le serveur ; le responsable définit la suppression et l’accès |
+| Exports Excel/CSV téléchargés contiennent de la PII en clair | Le chiffrement des colonnes ne couvre pas le fichier exporté, téléchargé pour un usage autorisé | Copie hors de l’appareil autorisé sans contrôle | Seul un admin autorisé télécharge ; le responsable définit la suppression et l’accès |
+| Copie externe de sauvegarde avec clé perdue | La sauvegarde hérite du chiffrement des colonnes, mais la clé est conservée séparément (`VIE_PII_KEY` ou `VIE_PII_KEY_PREVIA`) | Une sauvegarde chiffrée peut devenir inutilisable ou exposée si la clé fuit | Sauvegarde chiffrée avant de quitter le serveur ; clé hors de la sauvegarde ; restauration uniquement avec la bonne clé ; le responsable définit accès et rétention |
 
 ## Vérification
 

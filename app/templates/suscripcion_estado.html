@@ -79,6 +79,10 @@
   <p>{{ t('suscripcion.estado_pagina.cancelada_texto') }}</p>
   {% endif %}
 
+  {% if resumen.acceso %}
+  {% with compacto=true %}{% include "_aviso_datos.html" %}{% endwith %}
+  {% endif %}
+
   {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') or en_prueba or prueba_vencida %}
   {% if pagos_habilitados %}
   <div class="suscripcion-acciones">

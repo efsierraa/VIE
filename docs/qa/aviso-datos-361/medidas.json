@@ -1,0 +1,237 @@
+{
+  "base": "http://127.0.0.1:8792",
+  "capturas": {
+    "suscribirse_escritorio": "suscribirse-escritorio-1280.png",
+    "suscribirse-movil-390": "suscribirse-movil-390.png",
+    "suscribirse-movil-320": "suscribirse-movil-320.png",
+    "condiciones-datos-escritorio-1280": "condiciones-datos-escritorio-1280.png",
+    "condiciones-datos-movil-390": "condiciones-datos-movil-390.png",
+    "estado-aprobado-escritorio-1280": "estado-aprobado-escritorio-1280.png",
+    "estado-aprobado-movil-390": "estado-aprobado-movil-390.png",
+    "verificacion-confirmada-movil-390": "verificacion-confirmada-movil-390.png",
+    "suscripcion-activa-escritorio-1280": "suscripcion-activa-escritorio-1280.png",
+    "suscripcion-activa-movil-390": "suscripcion-activa-movil-390.png"
+  },
+  "paginas": {
+    "suscribirse_escritorio": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "rect": {
+        "x": 629.390625,
+        "y": 175.890625,
+        "w": 357.609375,
+        "h": 156.46875,
+        "top": 175.890625,
+        "bottom": 332.359375
+      },
+      "card": {
+        "top": 15.71875,
+        "bottom": 1306.109375,
+        "h": 1290.390625
+      },
+      "primerCampo": {
+        "top": 402.9375,
+        "bottom": 440.53125
+      },
+      "antesDelPrimerCampo": true,
+      "completamenteVisible": true,
+      "link": {
+        "href": "/condiciones#datos",
+        "texto": "Cómo tratamos tus datos",
+        "rect": {
+          "w": 168.71875,
+          "h": 20
+        },
+        "color": "rgb(27, 94, 32)",
+        "decoration": "underline"
+      },
+      "color": "rgb(38, 50, 56)",
+      "fondo": "rgb(240, 248, 241)",
+      "fontSize": "14.72px",
+      "overflowX": false,
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "primerCampoId": "organizacion",
+      "erroresConsola": []
+    },
+    "suscribirse-movil-390": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "rect": {
+        "x": 33,
+        "y": 167.75,
+        "w": 324,
+        "h": 200.46875,
+        "top": 167.75,
+        "bottom": 368.21875
+      },
+      "card": {
+        "top": 7.578125,
+        "bottom": 1410.625,
+        "h": 1403.046875
+      },
+      "primerCampo": {
+        "top": 438.796875,
+        "bottom": 482.796875
+      },
+      "antesDelPrimerCampo": true,
+      "completamenteVisible": true,
+      "link": {
+        "href": "/condiciones#datos",
+        "texto": "Cómo tratamos tus datos",
+        "rect": {
+          "w": 291.21875,
+          "h": 44
+        },
+        "color": "rgb(27, 94, 32)",
+        "decoration": "underline"
+      },
+      "color": "rgb(38, 50, 56)",
+      "fondo": "rgb(240, 248, 241)",
+      "fontSize": "14.72px",
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "primerCampoId": "organizacion",
+      "erroresConsola": []
+    },
+    "suscribirse-movil-320": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "rect": {
+        "x": 33,
+        "y": 225.90625,
+        "w": 254,
+        "h": 244.625,
+        "top": 225.90625,
+        "bottom": 470.53125
+      },
+      "card": {
+        "top": 7.734375,
+        "bottom": 1799.46875,
+        "h": 1791.734375
+      },
+      "primerCampo": {
+        "top": 541.109375,
+        "bottom": 585.109375
+      },
+      "antesDelPrimerCampo": true,
+      "completamenteVisible": true,
+      "link": {
+        "href": "/condiciones#datos",
+        "texto": "Cómo tratamos tus datos",
+        "rect": {
+          "w": 221.21875,
+          "h": 44
+        },
+        "color": "rgb(27, 94, 32)",
+        "decoration": "underline"
+      },
+      "color": "rgb(38, 50, 56)",
+      "fondo": "rgb(240, 248, 241)",
+      "fontSize": "14.72px",
+      "overflowX": false,
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "primerCampoId": "organizacion",
+      "erroresConsola": []
+    },
+    "condiciones-datos-escritorio-1280": {
+      "heading": {
+        "top": 213.796875,
+        "bottom": 241.5,
+        "texto": "Datos personales y privacidad"
+      },
+      "erroresConsola": [],
+      "overflowX": false
+    },
+    "condiciones-datos-movil-390": {
+      "heading": {
+        "top": 0.21875,
+        "bottom": 27.921875,
+        "texto": "Datos personales y privacidad"
+      },
+      "erroresConsola": [],
+      "overflowX": false
+    },
+    "estado-aprobado-escritorio-1280": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "top": 441,
+      "bottom": 525,
+      "alto": 84,
+      "linkHref": "/condiciones#datos",
+      "linkAlto": 19,
+      "overflowX": false,
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "erroresConsola": [],
+      "pagoAprobado": true,
+      "piiVisible": false
+    },
+    "estado-aprobado-movil-390": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "top": 509,
+      "bottom": 700,
+      "alto": 191,
+      "linkHref": "/condiciones#datos",
+      "linkAlto": 44,
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "erroresConsola": [],
+      "pagoAprobado": true,
+      "piiVisible": false
+    },
+    "verificacion-confirmada-movil-390": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "top": 402,
+      "bottom": 594,
+      "alto": 191,
+      "linkHref": "/condiciones#datos",
+      "linkAlto": 44,
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "erroresConsola": [],
+      "confirmada": true
+    },
+    "suscripcion-activa-escritorio-1280": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "top": 143,
+      "bottom": 227,
+      "alto": 84,
+      "linkHref": "/condiciones#datos",
+      "linkAlto": 19,
+      "overflowX": false,
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "erroresConsola": []
+    },
+    "suscripcion-activa-movil-390": {
+      "existe": true,
+      "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
+      "role": "note",
+      "top": 193,
+      "bottom": 384,
+      "alto": 191,
+      "linkHref": "/condiciones#datos",
+      "linkAlto": 44,
+      "overflowX": false,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "erroresConsola": []
+    }
+  },
+  "errores": []
+}

@@ -100,9 +100,12 @@ borran automáticamente; el alcance de esa excepción sigue pendiente de decisi�
 mantenedor.
 
 - `/` es la landing pública; `/login` sigue siendo el acceso actual y `/suscribirse` es la
-  venta. `/suscripcion` es la gestión del administrador y `/condiciones` publica las
-  condiciones del servicio. El flujo técnico, las variables de Mercado Pago y de la prueba y
-  la prueba con túnel están en [docs/suscripciones.md](docs/suscripciones.md).
+  venta. `/suscribirse` muestra el aviso directo de datos personales antes de llenar el
+  formulario y enlaza a `/condiciones#datos`; el mismo aviso aparece al confirmar una
+  prueba y al aprobar o gestionar una suscripción con acceso. `/suscripcion` es la gestión
+  del administrador y `/condiciones` publica las condiciones del servicio. El flujo técnico,
+  las variables de Mercado Pago y de la prueba y la prueba con túnel están en
+  [docs/suscripciones.md](docs/suscripciones.md).
 
 ### Dispositivos y requisitos
 
