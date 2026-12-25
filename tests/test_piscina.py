@@ -686,13 +686,13 @@ def test_dos_salidas_concurrentes_solo_una_cierra_el_grupo(client, monkeypatch):
     finally:
         db.close()
 
-    original = api_routers._bloquear_salida_piscina
+    original = api_routers._bloquear_escritura_piscina
     primera_lectura_lista = threading.Event()
     reanudar = threading.Event()
     turno = threading.Lock()
     es_primera = [True]
 
-    def bloquear_con_pausa(sesion, fila):
+    def bloquear_con_pausa(sesion):
         pausar = False
         with turno:
             if es_primera[0]:
@@ -702,9 +702,9 @@ def test_dos_salidas_concurrentes_solo_una_cierra_el_grupo(client, monkeypatch):
             primera_lectura_lista.set()
             if not reanudar.wait(15):
                 raise RuntimeError("la prueba no reanudó la primera salida")
-        return original(sesion, fila)
+        return original(sesion)
 
-    monkeypatch.setattr(api_routers, "_bloquear_salida_piscina", bloquear_con_pausa)
+    monkeypatch.setattr(api_routers, "_bloquear_escritura_piscina", bloquear_con_pausa)
     resultado_a: dict[str, object] = {}
 
     def salida_en_hilo():
@@ -777,13 +777,13 @@ def test_ingreso_nino_concurrente_con_salida_cierra_al_nino_nuevo(client, monkey
     guarda_a, _ = _crear_guardas_concurrentes()
     rid, cabecera_id = _cabecera_abierta("res_ingreso_nino_concurrente")
 
-    original = api_routers._bloquear_salida_piscina
+    original = api_routers._bloquear_escritura_piscina
     lectura_lista = threading.Event()
     reanudar = threading.Event()
     turno = threading.Lock()
     es_primera = [True]
 
-    def bloquear_con_pausa(sesion, fila):
+    def bloquear_con_pausa(sesion):
         pausar = False
         with turno:
             if es_primera[0]:
@@ -793,9 +793,9 @@ def test_ingreso_nino_concurrente_con_salida_cierra_al_nino_nuevo(client, monkey
             lectura_lista.set()
             if not reanudar.wait(15):
                 raise RuntimeError("la prueba no reanudó la salida")
-        return original(sesion, fila)
+        return original(sesion)
 
-    monkeypatch.setattr(api_routers, "_bloquear_salida_piscina", bloquear_con_pausa)
+    monkeypatch.setattr(api_routers, "_bloquear_escritura_piscina", bloquear_con_pausa)
     resultado: dict[str, object] = {}
 
     def salida_en_hilo():

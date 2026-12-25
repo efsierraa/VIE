@@ -28,7 +28,7 @@
           <span>{{ g.destino }}</span>
           <span>{{ t('piscina.entrada') }}: {{ g.entrada|dt }}</span>
         </div>
-        {% if not g.huerfano %}
+        {% if not g.huerfano and g.persona_tipo in ('adulto', 'invitado') %}
         <button type="button" class="piscina-salir" data-salir="{{ g.id_accion }}">{% if g.ninos|length == 0 %}{{ t('piscina.salir') }}{% elif g.ninos|length == 1 %}{{ t('piscina.salir_con_uno') }}{% else %}{{ t('piscina.salir_con_varios', ninos=g.ninos|length) }}{% endif %}</button>
         {% endif %}
       </div>

@@ -1300,8 +1300,13 @@ def _bloquear_escritura_piscina(db: Session) -> None:
     toma el bloqueo de escritura antes de leer, de modo que un ingreso y una
     salida simultáneos no se intercalan.
     """
-    if db.get_bind().dialect.name == "sqlite":
-        db.execute(text("BEGIN IMMEDIATE"))
+    if db.get_bind().dialect.name != "sqlite":
+        return
+    conexion = db.connection()
+    dbapi = getattr(conexion.connection, "dbapi_connection", None)
+    if dbapi is not None and getattr(dbapi, "in_transaction", False):
+        return
+    db.execute(text("BEGIN IMMEDIATE"))
 
 
 def _bloquear_residente_piscina(db: Session, resident_id: int | None) -> None:
@@ -1499,6 +1504,7 @@ def salida_piscina(
     mismo grupo no se pisan y un ingreso de niños simultáneo no deja un niño
     abierto bajo una cabecera cerrada. La segunda salida de un grupo ya cerrado
     recibe 404, igual que una salida sobre una fila que ya estaba fuera."""
+    _bloquear_escritura_piscina(db)
     conjunto_id = exigir_conjunto(guard)
     fila = (
         db.query(PoolAccess)

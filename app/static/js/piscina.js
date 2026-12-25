@@ -195,6 +195,11 @@ btnCambiar.addEventListener("click", () => {
   pisInput.value = "";
   limpiarSeleccionResidente();
   limpiarResultados();
+  document
+    .querySelectorAll("#pis-ninos input, #pis-inv-ninos input, #pis-bloque-invitado input:not([type='radio'])")
+    .forEach(campo => {
+      campo.value = "";
+    });
   limpiarErroresCampos();
   ocultarAviso("pis-error");
   pisInput.focus();
@@ -356,6 +361,7 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId, prefijo) {
     }
     renumerar();
     sincronizarMaximo();
+    limpiarErroresCampos();
     ocultarAviso("pis-error");
   });
 
@@ -545,11 +551,12 @@ function validarFilaNino(fila, numero) {
   if (apellidoInvalido) marcarCampoInvalido(campoApellidos, errorP);
   if (edadInvalida) marcarCampoInvalido(campoEdad, errorP);
   if (errores.length) {
+    const texto = errores.join(" ");
     if (errorP) {
-      errorP.textContent = errores[0];
+      errorP.textContent = texto;
       errorP.hidden = false;
     }
-    return {error: errores[0]};
+    return {error: texto};
   }
   return {nino: {nombres, apellidos, edad}};
 }
@@ -659,7 +666,10 @@ let salidaPendiente = null;
 let saliendo = false;
 
 function cerrarDialogoSalida(restaurarFoco) {
-  if (dialogoSalida.open) dialogoSalida.close();
+  if (dialogoSalida.open) {
+    if (typeof dialogoSalida.close === "function") dialogoSalida.close();
+    else dialogoSalida.removeAttribute("open");
+  }
   const pendiente = salidaPendiente;
   salidaPendiente = null;
   if (restaurarFoco && pendiente && pendiente.boton) {
@@ -700,16 +710,16 @@ seccionAhora.addEventListener("click", e => {
   salidaPendiente = {id: boton.dataset.salir, boton, nombres};
   salidaAceptar.disabled = false;
   ocultarAviso(AVISO_PISCINA);
-  if (typeof dialogoSalida.showModal === "function") {
-    dialogoSalida.showModal();
-    requestAnimationFrame(() => {
-      try {
-        salidaCancelar.focus({preventScroll: true});
-      } catch (error) {
-        console.error("piscina: foco al cancelar:", error);
-      }
-    });
-  }
+  if (typeof dialogoSalida.showModal === "function") dialogoSalida.showModal();
+  else if (typeof dialogoSalida.show === "function") dialogoSalida.show();
+  else dialogoSalida.setAttribute("open", "");
+  requestAnimationFrame(() => {
+    try {
+      salidaCancelar.focus({preventScroll: true});
+    } catch (error) {
+      console.error("piscina: foco al cancelar:", error);
+    }
+  });
 });
 
 salidaCancelar.addEventListener("click", () => {
@@ -751,9 +761,7 @@ salidaAceptar.addEventListener("click", async () => {
       } catch (error) {
         console.error("piscina: guardar error pendiente:", error);
       }
-      salidaAceptar.disabled = false;
-      if (pendiente.boton) pendiente.boton.disabled = false;
-      cerrarDialogoSalida(true);
+      cerrarDialogoSalida(false);
       location.reload();
       return;
     }

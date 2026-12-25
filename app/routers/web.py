@@ -3436,14 +3436,13 @@ def piscina_page(
                     "id_accion": None,
                 }
             )
-    ahora_orden = utcnow()
     for grupo in grupos_abiertos:
         if not grupo["huerfano"]:
             grupo["filas"][1:] = sorted(
-                grupo["filas"][1:], key=lambda f: (f.entry_at or ahora_orden, f.id)
+                grupo["filas"][1:], key=lambda f: (f.entry_at or datetime.min, f.id)
             )
     grupos_abiertos.sort(
-        key=lambda g: (g["cabecera"].entry_at or ahora_orden, g["cabecera"].id),
+        key=lambda g: (g["cabecera"].entry_at or datetime.min, g["cabecera"].id),
         reverse=True,
     )
 
