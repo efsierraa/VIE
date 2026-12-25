@@ -1,0 +1,2209 @@
+{
+  "meta": {
+    "issue": 351,
+    "fecha_utc": "2026-12-25T17:42:05+00:00",
+    "rama": "efsierraa/piscina-ux-351",
+    "commits": [
+      "3a629813",
+      "febfb712"
+    ],
+    "herramienta": "Chrome headless vía CDP + httpx",
+    "dpr": {
+      "escritorio": 1,
+      "movil": 1
+    },
+    "viewports": {
+      "escritorio": [
+        1280,
+        900
+      ],
+      "movil": [
+        390,
+        844
+      ],
+      "estrecho": [
+        320,
+        844
+      ]
+    },
+    "rango_rendimiento_ms": 500,
+    "nota_dpr": "Capturas móviles a DPR 1 con ancho 390/320 para contener el peso de los PNG.",
+    "puertos": {
+      "principal": 8011,
+      "rendimiento": 8012
+    }
+  },
+  "entorno": {
+    "base_principal": "ignored/qa-351/qa.db (SQLite aislada, borrada al terminar)",
+    "base_rendimiento": "ignored/qa-351/qa_perf.db (SQLite aislada, borrada al terminar)",
+    "variables_prueba": [
+      "VIE_SECRET",
+      "VIE_PII_KEY",
+      "VIE_CREDENTIALS_KEY"
+    ],
+    "notificaciones": "SMTP y WhatsApp vacíos; no se envió ningún correo ni mensaje",
+    "secretos_host": "No se leyó .env ni variables reales",
+    "chrome": "headless=new, --hide-scrollbars",
+    "servidores": [
+      "uvicorn app.main:app --host 127.0.0.1 --port 8011 (base principal)",
+      "uvicorn app.main:app --host 127.0.0.1 --port 8012 (base de rendimiento)"
+    ]
+  },
+  "errores_consola_por_fase": {
+    "inicio_escritorio_1280": [],
+    "inicio_movil_390": [],
+    "busqueda_sofia": [],
+    "busqueda_destino": [],
+    "busqueda_202": [],
+    "movil_320": [],
+    "idioma_frances": [],
+    "registro_guiado": [],
+    "validaciones": [],
+    "registros": [],
+    "ingresos_hoy": [],
+    "dialogo_salida": [],
+    "paginacion_perf": []
+  },
+  "capturas": [
+    {
+      "archivo": "01-escritorio-1280-inicio.png",
+      "bytes": 69538
+    },
+    {
+      "archivo": "02-escritorio-1280-completa.png",
+      "bytes": 149849
+    },
+    {
+      "archivo": "03-movil-390-inicio.png",
+      "bytes": 41317
+    },
+    {
+      "archivo": "04-movil-390-completa.png",
+      "bytes": 139191
+    },
+    {
+      "archivo": "05-huerfano-movil.png",
+      "bytes": 12482
+    },
+    {
+      "archivo": "06-busqueda-sofia-movil.png",
+      "bytes": 40499
+    },
+    {
+      "archivo": "15-movil-320.png",
+      "bytes": 138207
+    },
+    {
+      "archivo": "14-idioma-fr-movil.png",
+      "bytes": 145921
+    },
+    {
+      "archivo": "07-registro-solo-movil.png",
+      "bytes": 24390
+    },
+    {
+      "archivo": "08-registro-ninos-movil.png",
+      "bytes": 44950
+    },
+    {
+      "archivo": "09-registro-invitado-movil.png",
+      "bytes": 36594
+    },
+    {
+      "archivo": "10-registro-error-movil.png",
+      "bytes": 43480
+    },
+    {
+      "archivo": "12-ingresos-hoy-movil.png",
+      "bytes": 87332
+    },
+    {
+      "archivo": "11-dialogo-salida-movil.png",
+      "bytes": 40669
+    },
+    {
+      "archivo": "13-paginacion-escritorio.png",
+      "bytes": 83011
+    }
+  ],
+  "accesibilidad": {
+    "overflow": {
+      "escritorio_1280": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docOverflow": 0,
+        "bodyScrollWidth": 1280,
+        "bodyClientWidth": 1280,
+        "bodyOverflow": 0,
+        "innerWidth": 1280,
+        "innerHeight": 900
+      },
+      "movil_390": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      },
+      "movil_320": {
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "docOverflow": 0,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "bodyOverflow": 0,
+        "innerWidth": 320,
+        "innerHeight": 844
+      },
+      "movil_390_fr": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      },
+      "ingresos_hoy_390": 0
+    },
+    "boton_salida_mariana_390": {
+      "sin_scroll": {
+        "rect": {
+          "left": 49.796875,
+          "top": 547.28125,
+          "right": 343.203125,
+          "bottom": 591.28125,
+          "width": 293.40625,
+          "height": 44
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dentroViewport": true,
+        "horizontalDentro": true,
+        "cumple44": true
+      },
+      "tras_scroll": {
+        "rect": {
+          "left": 49.796875,
+          "top": 400.28125,
+          "right": 343.203125,
+          "bottom": 444.28125,
+          "width": 293.40625,
+          "height": 44,
+          "scrollY": 147
+        },
+        "dentroViewport": true
+      }
+    },
+    "etiquetas": {
+      "movil_390": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 324
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 324
+        }
+      },
+      "movil_320": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 254
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 254
+        }
+      },
+      "escritorio": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 601
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 694
+        }
+      }
+    },
+    "placeholder": {
+      "movil_390": {
+        "placeholder": "Ej: Mariana o Torre 4 1005",
+        "anchoTexto": 188.5,
+        "disponible": 283.8,
+        "cabe": true,
+        "inputWidth": 324,
+        "inputLeft": 33,
+        "inputRight": 357,
+        "fontSize": "16px",
+        "rect": {
+          "left": 33,
+          "right": 357,
+          "width": 324
+        }
+      },
+      "movil_320": {
+        "placeholder": "Ej: Mariana o Torre 4 1005",
+        "anchoTexto": 188.5,
+        "disponible": 213.8,
+        "cabe": true,
+        "inputWidth": 254,
+        "inputLeft": 33,
+        "inputRight": 287,
+        "fontSize": "16px",
+        "rect": {
+          "left": 33,
+          "right": 287,
+          "width": 254
+        }
+      }
+    },
+    "rects_390": {
+      "#btn-mas-nino": {
+        "width": 148.375,
+        "height": 44,
+        "left": 33,
+        "right": 181.375,
+        "top": 3203.265625,
+        "bottom": 3247.265625,
+        "visible": true,
+        "disabled": false
+      },
+      "#pis-ninos .quitar-nino": {
+        "width": 44,
+        "height": 44,
+        "left": 43.59375,
+        "right": 87.59375,
+        "top": 764.828125,
+        "bottom": 808.828125,
+        "visible": true,
+        "disabled": false
+      },
+      "#btn-registrar": {
+        "width": 186.375,
+        "height": 44,
+        "left": 33,
+        "right": 219.375,
+        "top": 3260.0625,
+        "bottom": 3304.0625,
+        "visible": true,
+        "disabled": false
+      },
+      "#btn-cambiar-residente": {
+        "width": 97.65625,
+        "height": 44,
+        "left": 44.390625,
+        "right": 142.046875,
+        "top": 312.078125,
+        "bottom": 356.078125,
+        "visible": true,
+        "disabled": false
+      },
+      ".piscina-tipos-opciones label": {
+        "width": 158.796875,
+        "height": 44,
+        "left": 33,
+        "right": 191.796875,
+        "top": 400.265625,
+        "bottom": 444.265625,
+        "visible": true,
+        "disabled": false
+      }
+    },
+    "focos": {
+      "dialogo_inicial": {
+        "tag": "BUTTON",
+        "id": "salida-cancelar",
+        "clase": "button secundario",
+        "texto": "Cancelar",
+        "esOpener": false,
+        "focusVisible": false
+      },
+      "dialogo_tab": {
+        "tag": "BUTTON",
+        "id": "salida-aceptar",
+        "clase": "button",
+        "texto": "Sí, marcar salida",
+        "esOpener": false,
+        "focusVisible": true
+      },
+      "dialogo_shift_tab": {
+        "tag": "BUTTON",
+        "id": "salida-cancelar",
+        "clase": "button secundario",
+        "texto": "Cancelar",
+        "esOpener": false,
+        "focusVisible": true
+      },
+      "dialogo_escape_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "dialogo_cancelar_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "dialogo_enter_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "tras_exito_mariana": {
+        "id": "piscina-aviso",
+        "tag": "P"
+      }
+    },
+    "focus_visible": {
+      "inicial": false,
+      "tab_aceptar": true,
+      "shift_tab_cancelar": true,
+      "opener_salir": true,
+      "outline_tab": {
+        "style": "solid",
+        "width": "2px",
+        "color": "rgb(46, 125, 50)"
+      },
+      "outline_cancelar": {
+        "style": "solid",
+        "width": "2px",
+        "color": "rgb(46, 125, 50)"
+      }
+    },
+    "dialogo": {
+      "abrir": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "items": [
+          "Mariana Gómez",
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "escape": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "items": [
+            "Mariana Gómez",
+            "Mateo Gómez",
+            "Sofía Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "tab": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "items": [
+          "Mariana Gómez",
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-aceptar",
+          "clase": "button",
+          "texto": "Sí, marcar salida",
+          "esOpener": false,
+          "focusVisible": true
+        },
+        "activoOutline": {
+          "style": "solid",
+          "width": "2px",
+          "color": "rgb(46, 125, 50)"
+        },
+        "openerMarcado": true
+      },
+      "shiftTab": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "items": [
+          "Mariana Gómez",
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": true
+        },
+        "activoOutline": {
+          "style": "solid",
+          "width": "2px",
+          "color": "rgb(46, 125, 50)"
+        },
+        "openerMarcado": true
+      },
+      "enterCancelar": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "items": [
+            "Mariana Gómez",
+            "Mateo Gómez",
+            "Sofía Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "cancelar": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "items": [
+            "Mariana Gómez",
+            "Mateo Gómez",
+            "Sofía Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "backdrop": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "items": [
+            "Mariana Gómez",
+            "Mateo Gómez",
+            "Sofía Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": false
+          },
+          "activoOutline": {
+            "style": "none",
+            "width": "3px",
+            "color": "rgb(255, 255, 255)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "confirmarMariana": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/1",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/1",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Salió de la piscina: Mariana Gómez, Sofía Gómez, Mateo Gómez"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "marianaSigueEnLista": false,
+        "grupos": [
+          "Felipe Duarte",
+          "Ricardo Mora",
+          "Elena Ríos",
+          "Carlos Pérez",
+          "Laura Martínez",
+          "Tomás Salazar"
+        ],
+        "errores": []
+      },
+      "invitadoAbrir": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "items": [
+          "Carlos Pérez",
+          "Lucía Pérez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "confirmarInvitado": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/4",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/4",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Salió de la piscina: Carlos Pérez, Lucía Pérez"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "invitadoSigueEnLista": false,
+        "luciaEnLista": false,
+        "errores": []
+      }
+    },
+    "registro_guiado": {
+      "inicial": {
+        "id": "",
+        "seleccionHidden": true,
+        "sinSeleccionVisible": true,
+        "botonDeshabilitado": true,
+        "botonTexto": "Registrar entrada",
+        "tipoMarcado": "solo",
+        "hayReadonly": 0,
+        "hayPadrinoMuestra": false,
+        "etiquetas": [
+          "Residente (acompañante o padrino)",
+          "Entra solo",
+          "Con niños",
+          "Invitado"
+        ]
+      },
+      "radioSoloSinResidente": {
+        "botonDeshabilitado": true,
+        "tipo": "solo"
+      },
+      "seleccionMariana": {
+        "id": "3",
+        "input": "Mariana Gómez · Torre 4 · Apartamento 1005",
+        "seleccionHidden": false,
+        "sinSeleccionHidden": true,
+        "seleccionado": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+        "cambiarTexto": "Cambiar",
+        "padrino": "invitado de Mariana Gómez",
+        "botonDeshabilitado": false,
+        "botonTexto": "Registrar entrada",
+        "resultadosVisibles": 0
+      },
+      "resultadosMariana": {
+        "estado": "1 residente",
+        "botones": [
+          {
+            "texto": "Mariana Gómez (mariana_qa) · Torre 4 · Apartamento 1005",
+            "id": "3",
+            "nombre": "Mariana Gómez",
+            "destino": "Torre 4 · Apartamento 1005"
+          }
+        ]
+      },
+      "radioSoloConResidente": {
+        "botonDeshabilitado": false,
+        "botonTexto": "Registrar entrada",
+        "bloqueNinosHidden": true,
+        "bloqueInvitadoHidden": true
+      },
+      "tipoNinosInicial": {
+        "bloqueNinosHidden": false,
+        "bloqueInvitadoHidden": true,
+        "filas": 1,
+        "botonTexto": "Registrar con 1 niño",
+        "botonDeshabilitado": false
+      },
+      "conDosFilas": {
+        "filas": 2,
+        "botonTexto": "Registrar con 2 niños",
+        "legendas": [
+          "Niño 1",
+          "Niño 2"
+        ],
+        "quitars": [
+          {
+            "aria": "Quitar niño 1",
+            "texto": "✕"
+          },
+          {
+            "aria": "Quitar niño 2",
+            "texto": "✕"
+          }
+        ]
+      },
+      "maximo10": {
+        "filas": 10,
+        "botonAgregarDeshabilitado": true,
+        "avisoHidden": false,
+        "avisoTexto": "Máximo 10 niños por registro",
+        "botonRegistrarTexto": "Registrar con 10 niños"
+      },
+      "trasQuitarDe10": {
+        "filas": 9,
+        "botonAgregarDeshabilitado": false,
+        "avisoHidden": true,
+        "botonRegistrarTexto": "Registrar con 9 niños"
+      },
+      "rects": {
+        "#btn-mas-nino": {
+          "width": 148.375,
+          "height": 44,
+          "left": 33,
+          "right": 181.375,
+          "top": 3203.265625,
+          "bottom": 3247.265625,
+          "visible": true,
+          "disabled": false
+        },
+        "#pis-ninos .quitar-nino": {
+          "width": 44,
+          "height": 44,
+          "left": 43.59375,
+          "right": 87.59375,
+          "top": 764.828125,
+          "bottom": 808.828125,
+          "visible": true,
+          "disabled": false
+        },
+        "#btn-registrar": {
+          "width": 186.375,
+          "height": 44,
+          "left": 33,
+          "right": 219.375,
+          "top": 3260.0625,
+          "bottom": 3304.0625,
+          "visible": true,
+          "disabled": false
+        },
+        "#btn-cambiar-residente": {
+          "width": 97.65625,
+          "height": 44,
+          "left": 44.390625,
+          "right": 142.046875,
+          "top": 312.078125,
+          "bottom": 356.078125,
+          "visible": true,
+          "disabled": false
+        },
+        ".piscina-tipos-opciones label": {
+          "width": 158.796875,
+          "height": 44,
+          "left": 33,
+          "right": 191.796875,
+          "top": 400.265625,
+          "bottom": 444.265625,
+          "visible": true,
+          "disabled": false
+        }
+      },
+      "tipoInvitado": {
+        "bloqueNinosHidden": true,
+        "bloqueInvitadoHidden": false,
+        "padrino": "invitado de Mariana Gómez",
+        "hayPadrinoMuestra": false,
+        "readonly": 0,
+        "botonTexto": "Registrar invitado",
+        "ayuda": [
+          "invitado de Mariana Gómez",
+          "Los niños que agregues aquí salen con el invitado.",
+          "Máximo 10 niños por registro"
+        ]
+      },
+      "limpiezaInmediata": {
+        "id": "",
+        "seleccionado": "",
+        "padrino": "",
+        "seleccionHidden": true,
+        "sinSeleccionHidden": false,
+        "resultados": 0,
+        "estadoResultados": "",
+        "botonDeshabilitado": true
+      },
+      "trasBorrarEspera": {
+        "id": "",
+        "padrino": "",
+        "resultados": 0,
+        "estadoResultados": "",
+        "botonDeshabilitado": true
+      },
+      "consultaPendienteDescartada": {
+        "resultados": 0,
+        "estadoResultados": "",
+        "id": ""
+      },
+      "botonCambiar": {
+        "input": "",
+        "id": "",
+        "seleccionado": "",
+        "padrino": "",
+        "focoId": "pis-residente",
+        "botonDeshabilitado": true
+      }
+    },
+    "validaciones": {
+      "edad_abc": {
+        "antes": {
+          "scrollY": 1448,
+          "foco": {
+            "tag": "INPUT",
+            "clase": "nino-edad",
+            "id": ""
+          },
+          "rectTop": 399.828125,
+          "rectBottom": 443.828125
+        },
+        "despues": {
+          "scrollY": 1528,
+          "foco": {
+            "tag": "INPUT",
+            "clase": "nino-edad",
+            "id": ""
+          },
+          "rectTop": 399.421875,
+          "rectBottom": 443.421875,
+          "errorCampo": {
+            "hidden": false,
+            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17"
+          },
+          "aviso": {
+            "hidden": false,
+            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+            "role": "alert"
+          },
+          "edadInvalida": "true",
+          "valores": {
+            "nombres": "Ana",
+            "apellidos": "López",
+            "edad": "abc"
+          }
+        },
+        "focoIgual": true,
+        "scrollIgual": false,
+        "sinPost": true
+      },
+      "edad_18": {
+        "antes": {
+          "scrollY": 1420,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 427.828125,
+          "rectBottom": 471.828125
+        },
+        "despues": {
+          "scrollY": 1500,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 427.421875,
+          "rectBottom": 471.421875,
+          "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "errorHidden": false,
+          "ariaInvalid": "true",
+          "valorEdad": "18",
+          "aviso": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "avisoHidden": false,
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": false
+      },
+      "edad_7abc": {
+        "antes": {
+          "scrollY": 1420,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 427.828125,
+          "rectBottom": 471.828125
+        },
+        "despues": {
+          "scrollY": 1500,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 427.421875,
+          "rectBottom": 471.421875,
+          "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "errorHidden": false,
+          "ariaInvalid": "true",
+          "valorEdad": "7abc",
+          "aviso": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "avisoHidden": false,
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": false
+      },
+      "fila_a_medias": {
+        "antes": {
+          "scrollY": 1420,
+          "focoClase": "nino-nombres",
+          "rectTop": 279.828125,
+          "rectBottom": 323.828125,
+          "valor": "Ana"
+        },
+        "despues": {
+          "scrollY": 1479,
+          "focoClase": "nino-nombres",
+          "rectTop": 279.421875,
+          "rectBottom": 323.421875,
+          "error": "Escribe el apellido del niño 1",
+          "ariaInvalidApellidos": "true",
+          "valorNombres": "Ana",
+          "valorApellidos": "",
+          "aviso": "Escribe el apellido del niño 1"
+        },
+        "focoIgual": true,
+        "scrollIgual": false,
+        "sinPost": true
+      },
+      "invitado_sin_nombres": {
+        "antes": {
+          "scrollY": 1267,
+          "focoId": "pis-invitado-nombres",
+          "rectTop": 400.234375,
+          "rectBottom": 444.234375
+        },
+        "despues": {
+          "scrollY": 1267,
+          "focoId": "pis-invitado-nombres",
+          "rectTop": 458.828125,
+          "rectBottom": 502.828125,
+          "errorInvitado": {
+            "hidden": false,
+            "texto": "Escribe los nombres del invitado"
+          },
+          "aviso": {
+            "hidden": false,
+            "texto": "Escribe los nombres del invitado"
+          },
+          "nombresInvalido": "true",
+          "apellidosInvalido": "true",
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true
+      },
+      "invitado_sin_apellidos": {
+        "antes": {
+          "scrollY": 1267,
+          "focoId": "pis-invitado-apellidos",
+          "rectTop": 400.234375,
+          "rectBottom": 444.234375,
+          "valorNombres": "Felipe"
+        },
+        "despues": {
+          "scrollY": 1267,
+          "focoId": "pis-invitado-apellidos",
+          "rectTop": 458.828125,
+          "rectBottom": 502.828125,
+          "errorInvitado": {
+            "hidden": false,
+            "texto": "Escribe los apellidos del invitado"
+          },
+          "aviso": {
+            "hidden": false,
+            "texto": "Escribe los apellidos del invitado"
+          },
+          "apellidosInvalido": "true",
+          "nombresValor": "Felipe",
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true
+      }
+    },
+    "pii_dom": {
+      "dataPersona": 0,
+      "dataNinos": 0,
+      "dataConNombresMenores": [],
+      "styleAttrs": 0,
+      "styleEnHtml": 0,
+      "resumen": "4 grupos · 7 personas dentro",
+      "hayTablaEnAhora": false,
+      "hoyEsLista": true,
+      "hoyTieneTabla": false,
+      "lang": "es",
+      "titulo": "Piscina — VIE",
+      "navType": "navigate",
+      "htmlContieneDataPersona": false,
+      "htmlContieneDataNinos": false,
+      "htmlContieneStyleInline": false,
+      "hoyContieneAunDentro": true,
+      "hoyContieneDuracion": true,
+      "hoyContieneRegistroPor": true,
+      "hoyFilas": 9
+    },
+    "etiquetas_validaciones": {
+      "aria_invalid": {
+        "edad_abc": "true",
+        "fila_a_medias_apellidos": "true",
+        "invitado_nombres": "true",
+        "invitado_apellidos": "true"
+      },
+      "role_alert": {
+        "pis_error": "alert",
+        "pis_error_invitado": "alert"
+      }
+    },
+    "estatico": {
+      "js_alert": false,
+      "js_confirm": false,
+      "js_innerhtml": false,
+      "template_style_inline": false,
+      "template_data_persona": false,
+      "template_data_ninos": false
+    }
+  },
+  "contraste": [
+    {
+      "selector": ".chip.tipo-adulto",
+      "visible": true,
+      "texto": "Adulto",
+      "color": "rgb(27, 94, 32)",
+      "fondo": "rgb(232, 245, 233)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 7.0,
+      "nombre": "chip tipo-adulto",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".chip.tipo-nino",
+      "visible": true,
+      "texto": "Niño",
+      "color": "rgb(141, 110, 0)",
+      "fondo": "rgb(255, 248, 225)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 4.53,
+      "nombre": "chip tipo-nino",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".chip.tipo-invitado",
+      "visible": true,
+      "texto": "Invitado",
+      "color": "rgb(69, 39, 160)",
+      "fondo": "rgb(237, 231, 246)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 8.47,
+      "nombre": "chip tipo-invitado",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".piscina-grupo-huerfano .alert.alerta",
+      "visible": true,
+      "texto": "Sin acompañante abierto: no puede salir solo. Avisa a administración.",
+      "color": "rgb(141, 110, 0)",
+      "fondo": "rgb(255, 248, 225)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.53,
+      "nombre": "aviso huérfano (.alert.alerta)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error",
+      "visible": true,
+      "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 235, 238)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.92,
+      "nombre": "aviso error (.alert.error)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-ninos .piscina-nino .piscina-error-campo",
+      "visible": true,
+      "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 255, 255)",
+      "fontSize": "13.6px",
+      "fontWeight": "500",
+      "ratio": 5.62,
+      "nombre": "error de campo (.piscina-error-campo)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#piscina-aviso",
+      "visible": true,
+      "texto": "Salió de la piscina: Carlos Pérez, Lucía Pérez",
+      "color": "rgb(46, 125, 50)",
+      "fondo": "rgb(232, 245, 233)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.56,
+      "nombre": "aviso éxito (.alert.ok)",
+      "cumpleAA": true
+    }
+  ],
+  "rendimiento": {
+    "sin_q": {
+      "etiqueta": "GET /piscina sin q",
+      "ruta": "/piscina",
+      "muestras_ms": [
+        26.0,
+        26.1,
+        26.5
+      ],
+      "mediana_ms": 26.1,
+      "min_ms": 26.0,
+      "max_ms": 26.5,
+      "rango_ms": 0.5,
+      "bytes_html": 62564
+    },
+    "con_q_nino": {
+      "etiqueta": "GET /piscina?q=Hijo060Uno (niño único)",
+      "ruta": "/piscina?q=Hijo060Uno",
+      "muestras_ms": [
+        29.0,
+        32.0,
+        45.6
+      ],
+      "mediana_ms": 32.0,
+      "min_ms": 29.0,
+      "max_ms": 45.6,
+      "rango_ms": 16.6,
+      "bytes_html": 42294,
+      "coincideGrupo060": true
+    },
+    "con_q_comun": {
+      "etiqueta": "GET /piscina?q=Familiar (120 grupos)",
+      "ruta": "/piscina?q=Familiar",
+      "muestras_ms": [
+        36.8,
+        27.9,
+        28.9
+      ],
+      "mediana_ms": 28.9,
+      "min_ms": 27.9,
+      "max_ms": 36.8,
+      "rango_ms": 8.9,
+      "bytes_html": 62598
+    },
+    "calentamiento_ms": 24.7,
+    "umbral_ms": 500,
+    "cumple_umbral": true
+  },
+  "resultados": {
+    "grupos": {
+      "tarjetas": [
+        {
+          "nombre": "Mariana Gómez",
+          "chip": "Adulto",
+          "botonTexto": "Salir con 2 niños",
+          "salirId": "1",
+          "huerfano": false,
+          "vinculo": "",
+          "ninos": [
+            "Mateo Gómez",
+            "Sofía Gómez · 7 años"
+          ]
+        },
+        {
+          "nombre": "Carlos Pérez",
+          "chip": "Invitado",
+          "botonTexto": "Salir con 1 niño",
+          "salirId": "4",
+          "huerfano": false,
+          "vinculo": "invitado de Mariana Gómez",
+          "ninos": [
+            "Lucía Pérez · 4 años"
+          ]
+        },
+        {
+          "nombre": "Laura Martínez",
+          "chip": "Adulto",
+          "botonTexto": "Salir",
+          "salirId": "6",
+          "huerfano": false,
+          "vinculo": "",
+          "ninos": []
+        },
+        {
+          "nombre": "Tomás Salazar",
+          "chip": "Niño",
+          "botonTexto": null,
+          "salirId": null,
+          "huerfano": true,
+          "vinculo": "con Carlos Salazar",
+          "ninos": []
+        }
+      ],
+      "marianaDosNinos": true,
+      "marianaSofia7": true,
+      "marianaMateoSinEdad": true,
+      "marianaBoton": "Salir con 2 niños",
+      "marianaBotonDosNinos": true,
+      "marianaOrden": [
+        "Mateo Gómez",
+        "Sofía Gómez"
+      ],
+      "marianaOrdenEspecificado": false,
+      "invitadoSeparado": true,
+      "invitadoTextoVinculo": "invitado de Mariana Gómez",
+      "invitadoContieneMariana": true,
+      "invitadoBoton": "Salir con 1 niño",
+      "invitadoBotonUnNino": true,
+      "invitadoHijo": true,
+      "lauraSinNinos": true,
+      "marianaSinHijoInvitado": true,
+      "invitadoSinHijosMariana": true
+    },
+    "huerfano": {
+      "encontrado": true,
+      "nombre": "Tomás Salazar",
+      "avisoVisible": true,
+      "tieneDataSalir": false,
+      "chip": "Niño",
+      "vinculo": "con Carlos Salazar"
+    },
+    "busqueda": {
+      "sofia": {
+        "url": "http://127.0.0.1:8011/piscina?q=Sof%C3%ADa",
+        "grupos": 1,
+        "nombres": [
+          "Mariana Gómez"
+        ],
+        "tieneMariana": true,
+        "tieneSofia": true,
+        "boton": "Salir con 2 niños",
+        "botonSalida": true,
+        "overflow": {
+          "docScrollWidth": 390,
+          "docClientWidth": 390,
+          "docOverflow": 0,
+          "bodyScrollWidth": 390,
+          "bodyClientWidth": 390,
+          "bodyOverflow": 0,
+          "innerWidth": 390,
+          "innerHeight": 844
+        }
+      },
+      "destino_torre_4_1005": {
+        "url": "http://127.0.0.1:8011/piscina?q=Torre+4+1005",
+        "grupos": 2,
+        "nombres": [
+          "Mariana Gómez",
+          "Carlos Pérez"
+        ],
+        "incluyeMariana": true,
+        "incluyeInvitado": true,
+        "excluyeLaura": true,
+        "excluyeHuerfano": true
+      },
+      "q_202": {
+        "url": "http://127.0.0.1:8011/piscina?q=202",
+        "grupos": 0,
+        "texto": "Buscar en la piscina\nBuscar\n\nPiscina vacía. Sin coincidencias para \"202\". Limpiar búsqueda",
+        "vacío": true
+      }
+    },
+    "dom_pii": {
+      "dataPersona": 0,
+      "dataNinos": 0,
+      "dataConNombresMenores": [],
+      "styleAttrs": 0,
+      "styleEnHtml": 0,
+      "resumen": "4 grupos · 7 personas dentro",
+      "hayTablaEnAhora": false,
+      "hoyEsLista": true,
+      "hoyTieneTabla": false,
+      "lang": "es",
+      "titulo": "Piscina — VIE",
+      "navType": "navigate",
+      "htmlContieneDataPersona": false,
+      "htmlContieneDataNinos": false,
+      "htmlContieneStyleInline": false,
+      "hoyContieneAunDentro": true,
+      "hoyContieneDuracion": true,
+      "hoyContieneRegistroPor": true,
+      "hoyFilas": 9
+    },
+    "overflow_320": {
+      "docScrollWidth": 320,
+      "docClientWidth": 320,
+      "docOverflow": 0,
+      "bodyScrollWidth": 320,
+      "bodyClientWidth": 320,
+      "bodyOverflow": 0,
+      "innerWidth": 320,
+      "innerHeight": 844
+    },
+    "placeholder_movil_390": {
+      "placeholder": "Ej: Mariana o Torre 4 1005",
+      "anchoTexto": 188.5,
+      "disponible": 283.8,
+      "cabe": true,
+      "inputWidth": 324,
+      "inputLeft": 33,
+      "inputRight": 357,
+      "fontSize": "16px",
+      "rect": {
+        "left": 33,
+        "right": 357,
+        "width": 324
+      }
+    },
+    "placeholder_320": {
+      "placeholder": "Ej: Mariana o Torre 4 1005",
+      "anchoTexto": 188.5,
+      "disponible": 213.8,
+      "cabe": true,
+      "inputWidth": 254,
+      "inputLeft": 33,
+      "inputRight": 287,
+      "fontSize": "16px",
+      "rect": {
+        "left": 33,
+        "right": 287,
+        "width": 254
+      }
+    },
+    "segmentos_320": [
+      {
+        "texto": "Entra solo",
+        "width": 254,
+        "height": 44,
+        "left": 33,
+        "right": 287,
+        "dentroTarjeta": true,
+        "dentroViewport": true
+      },
+      {
+        "texto": "Con niños",
+        "width": 254,
+        "height": 44,
+        "left": 33,
+        "right": 287,
+        "dentroTarjeta": true,
+        "dentroViewport": true
+      },
+      {
+        "texto": "Invitado",
+        "width": 254,
+        "height": 44,
+        "left": 33,
+        "right": 287,
+        "dentroTarjeta": true,
+        "dentroViewport": true
+      }
+    ],
+    "idioma_fr": {
+      "lang": "fr-CA",
+      "tipos": [
+        "Entre seul",
+        "Avec enfants",
+        "Invité"
+      ],
+      "grupos": [
+        {
+          "nombre": "Mariana Gómez",
+          "boton": "Sortir avec 2 enfants",
+          "vinculo": ""
+        },
+        {
+          "nombre": "Carlos Pérez",
+          "boton": "Sortir avec 1 enfant",
+          "vinculo": "invité de Mariana Gómez"
+        },
+        {
+          "nombre": "Laura Martínez",
+          "boton": "Sortir",
+          "vinculo": ""
+        },
+        {
+          "nombre": "Tomás Salazar",
+          "boton": null,
+          "vinculo": "avec Carlos Salazar"
+        }
+      ],
+      "hoyTexto": "Mariana Gómez\nAdulte\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nSofía Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nMateo Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 12:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLucía Pérez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLaura Martínez\nAdulte\nT1 · 101-A\nEntrée: 25/12 12:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nTomás Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 10:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Salazar\nAdulte\nT2 · 301\nEntrée: 25/12 09:42\nSortie: 25/12 10:32\n50min\n\nEnregistré par : Diana Ríos\n\nDiego Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 09:42\nSortie: 25/12 10:32\n50min\n\nEnregistré par : Diana Ríos",
+      "placeholder": "p. ex. Mariana ou Tour 4 1005",
+      "etiqueta": "Rechercher dans la piscine",
+      "dialogo": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmer la sortie",
+        "texto": "Quittent la piscine :",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "items": [
+          "Mariana Gómez",
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "cancelarTexto": "Annuler",
+        "aceptarTexto": "Oui, enregistrer la sortie",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Annuler",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "dialogoCerrado": true,
+      "overflow": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      }
+    },
+    "hoy": {
+      "overflow": 0,
+      "filas": 15,
+      "primeras": [
+        "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
+        "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
+        "Santiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
+        "Valentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos"
+      ],
+      "texto": "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nFelipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nSantiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nValentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nRicardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nElena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nMariana Gómez\nAdulto\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nSofía Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nMateo Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 12:22\nAún dentro\n\nRegistró: Diana Ríos\n\nLucía Pérez\nNiño\nT4 · 1005\nEntrada: 25/12 12:22\nAún dentro\n\nRegistró: Diana Ríos\n\nLaura Martínez\nAdulto\nT1 · 101-A\nEntrada: 25/12 12:12\nAún dentro\n\nRegistró: Diana Ríos\n\nTomás Salazar\nNiño\nT2 · 301\nEntrada: 25/12 10:12\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Salazar\nAdulto\nT2 · 301\nEntrada: 25/12 09:42\nSalida: 25/12 10:32\n50min\n\nRegistró: Diana Ríos\n\nDiego Salazar\nNiño\nT2 · 301\nEntrada: 25/12 09:42\nSalida: 25/12 10:32\n50min\n\nRegistró: Diana Ríos",
+      "tieneAunDentro": true,
+      "tieneDuracion": true,
+      "tieneRegistroPor": true,
+      "tieneTabla": false,
+      "esLista": true,
+      "rect": {
+        "width": 358,
+        "height": 1373.625
+      }
+    },
+    "paginacion": {
+      "pag1": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007",
+          "008",
+          "009",
+          "010",
+          "011",
+          "012",
+          "013",
+          "014",
+          "015",
+          "016",
+          "017",
+          "018",
+          "019",
+          "020",
+          "021",
+          "022",
+          "023",
+          "024",
+          "025"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?pagina_a=2"
+          }
+        ],
+        "paginadorTexto": "Página 1\nSiguiente →",
+        "nombres": [
+          "Residente001 Familiar",
+          "Residente002 Familiar",
+          "Residente003 Familiar",
+          "Residente004 Familiar",
+          "Residente005 Familiar",
+          "Residente006 Familiar",
+          "Residente007 Familiar",
+          "Residente008 Familiar",
+          "Residente009 Familiar",
+          "Residente010 Familiar",
+          "Residente011 Familiar",
+          "Residente012 Familiar",
+          "Residente013 Familiar",
+          "Residente014 Familiar",
+          "Residente015 Familiar",
+          "Residente016 Familiar",
+          "Residente017 Familiar",
+          "Residente018 Familiar",
+          "Residente019 Familiar",
+          "Residente020 Familiar",
+          "Residente021 Familiar",
+          "Residente022 Familiar",
+          "Residente023 Familiar",
+          "Residente024 Familiar",
+          "Residente025 Familiar"
+        ]
+      },
+      "pag2": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "026",
+          "027",
+          "028",
+          "029",
+          "030",
+          "031",
+          "032",
+          "033",
+          "034",
+          "035",
+          "036",
+          "037",
+          "038",
+          "039",
+          "040",
+          "041",
+          "042",
+          "043",
+          "044",
+          "045",
+          "046",
+          "047",
+          "048",
+          "049",
+          "050"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "← Anterior",
+            "href": "/piscina?pagina_a=1"
+          },
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?pagina_a=3"
+          }
+        ],
+        "paginadorTexto": "← Anterior\nPágina 2\nSiguiente →",
+        "nombres": [
+          "Residente026 Familiar",
+          "Residente027 Familiar",
+          "Residente028 Familiar",
+          "Residente029 Familiar",
+          "Residente030 Familiar",
+          "Residente031 Familiar",
+          "Residente032 Familiar",
+          "Residente033 Familiar",
+          "Residente034 Familiar",
+          "Residente035 Familiar",
+          "Residente036 Familiar",
+          "Residente037 Familiar",
+          "Residente038 Familiar",
+          "Residente039 Familiar",
+          "Residente040 Familiar",
+          "Residente041 Familiar",
+          "Residente042 Familiar",
+          "Residente043 Familiar",
+          "Residente044 Familiar",
+          "Residente045 Familiar",
+          "Residente046 Familiar",
+          "Residente047 Familiar",
+          "Residente048 Familiar",
+          "Residente049 Familiar",
+          "Residente050 Familiar"
+        ]
+      },
+      "pag1_pag2_disjuntas": true,
+      "pag1_contiene_primeros_25": true,
+      "pag2_contiene_siguientes_25": true,
+      "no_parte_grupos": true,
+      "pag_q1": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007",
+          "008",
+          "009",
+          "010",
+          "011",
+          "012",
+          "013",
+          "014",
+          "015",
+          "016",
+          "017",
+          "018",
+          "019",
+          "020",
+          "021",
+          "022",
+          "023",
+          "024",
+          "025"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?q=Familiar&pagina_a=2"
+          }
+        ],
+        "paginadorTexto": "Página 1\nSiguiente →",
+        "nombres": [
+          "Residente001 Familiar",
+          "Residente002 Familiar",
+          "Residente003 Familiar",
+          "Residente004 Familiar",
+          "Residente005 Familiar",
+          "Residente006 Familiar",
+          "Residente007 Familiar",
+          "Residente008 Familiar",
+          "Residente009 Familiar",
+          "Residente010 Familiar",
+          "Residente011 Familiar",
+          "Residente012 Familiar",
+          "Residente013 Familiar",
+          "Residente014 Familiar",
+          "Residente015 Familiar",
+          "Residente016 Familiar",
+          "Residente017 Familiar",
+          "Residente018 Familiar",
+          "Residente019 Familiar",
+          "Residente020 Familiar",
+          "Residente021 Familiar",
+          "Residente022 Familiar",
+          "Residente023 Familiar",
+          "Residente024 Familiar",
+          "Residente025 Familiar"
+        ]
+      },
+      "pag_q2": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "026",
+          "027",
+          "028",
+          "029",
+          "030",
+          "031",
+          "032",
+          "033",
+          "034",
+          "035",
+          "036",
+          "037",
+          "038",
+          "039",
+          "040",
+          "041",
+          "042",
+          "043",
+          "044",
+          "045",
+          "046",
+          "047",
+          "048",
+          "049",
+          "050"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "← Anterior",
+            "href": "/piscina?q=Familiar&pagina_a=1"
+          },
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?q=Familiar&pagina_a=3"
+          }
+        ],
+        "paginadorTexto": "← Anterior\nPágina 2\nSiguiente →",
+        "nombres": [
+          "Residente026 Familiar",
+          "Residente027 Familiar",
+          "Residente028 Familiar",
+          "Residente029 Familiar",
+          "Residente030 Familiar",
+          "Residente031 Familiar",
+          "Residente032 Familiar",
+          "Residente033 Familiar",
+          "Residente034 Familiar",
+          "Residente035 Familiar",
+          "Residente036 Familiar",
+          "Residente037 Familiar",
+          "Residente038 Familiar",
+          "Residente039 Familiar",
+          "Residente040 Familiar",
+          "Residente041 Familiar",
+          "Residente042 Familiar",
+          "Residente043 Familiar",
+          "Residente044 Familiar",
+          "Residente045 Familiar",
+          "Residente046 Familiar",
+          "Residente047 Familiar",
+          "Residente048 Familiar",
+          "Residente049 Familiar",
+          "Residente050 Familiar"
+        ]
+      },
+      "q_conservada_en_siguiente": true,
+      "href_siguiente_con_q": "/piscina?q=Familiar&pagina_a=2",
+      "q_pag2_misma_filtrada": true,
+      "enlaces_q2": [
+        {
+          "texto": "← Anterior",
+          "href": "/piscina?q=Familiar&pagina_a=1"
+        },
+        {
+          "texto": "Siguiente →",
+          "href": "/piscina?q=Familiar&pagina_a=3"
+        }
+      ],
+      "errores": []
+    },
+    "registros": {
+      "adulto_solo": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Elena Ríos entró a la piscina"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Elena Ríos",
+          "chip": "Adulto",
+          "vinculo": "",
+          "boton": "Salir",
+          "ninos": [],
+          "texto": "Elena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:42\nSalir"
+        },
+        "hoyContiene": true,
+        "errores": []
+      },
+      "adulto_con_dos_ninos": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-nino",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-nino",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Valentina Mora, Santiago Mora entró a la piscina con Ricardo Mora"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Ricardo Mora",
+          "chip": "Adulto",
+          "vinculo": "",
+          "boton": "Salir con 2 niños",
+          "ninos": [
+            "Santiago Mora",
+            "Valentina Mora · 8 años"
+          ],
+          "texto": "Ricardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:42\nSalir con 2 niños\nSantiago Mora\nValentina Mora · 8 años"
+        },
+        "hoyContiene": true,
+        "errores": []
+      },
+      "invitado_con_un_nino": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-invitado",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-invitado",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Felipe Duarte entró a la piscina (invitado de Paola Duarte)"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Felipe Duarte",
+          "chip": "Invitado",
+          "vinculo": "invitado de Paola Duarte",
+          "boton": "Salir con 1 niño",
+          "ninos": [
+            "Camila Duarte · 5 años"
+          ],
+          "texto": "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nSalir con 1 niño\n\ninvitado de Paola Duarte\n\nCamila Duarte · 5 años"
+        },
+        "hoyContiene": true,
+        "errores": []
+      },
+      "verificacion_bd": [
+        {
+          "id": 10,
+          "persona_tipo": "adulto",
+          "residente": "elena_qa",
+          "invitado_nombre": null,
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "3",
+          "apartment": "202"
+        },
+        {
+          "id": 11,
+          "persona_tipo": "adulto",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 12,
+          "persona_tipo": "nino",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Valentina Mora",
+          "menor_edad": 8,
+          "acompanante_acceso_id": 11,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 13,
+          "persona_tipo": "nino",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Santiago Mora",
+          "menor_edad": null,
+          "acompanante_acceso_id": 11,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 14,
+          "persona_tipo": "invitado",
+          "residente": "paola_qa",
+          "invitado_nombre": "Felipe Duarte",
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "2",
+          "apartment": "204"
+        },
+        {
+          "id": 15,
+          "persona_tipo": "nino",
+          "residente": "paola_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Camila Duarte",
+          "menor_edad": 5,
+          "acompanante_acceso_id": 14,
+          "abierto": true,
+          "tower": "2",
+          "apartment": "204"
+        }
+      ]
+    }
+  },
+  "criterios": [
+    {
+      "id": 1,
+      "nombre": "Inicio escritorio 1280x900 y móvil 390x844",
+      "pasa": true
+    },
+    {
+      "id": 2,
+      "nombre": "Tarjetas de grupo (Mariana con 2 niños, invitado separado, adulto solo)",
+      "pasa": true
+    },
+    {
+      "id": 3,
+      "nombre": "Huérfano visible sin data-salir",
+      "pasa": true
+    },
+    {
+      "id": 4,
+      "nombre": "Búsqueda superior por niño, destino y 202 vacío",
+      "pasa": true
+    },
+    {
+      "id": 5,
+      "nombre": "Registro guiado (selección fija, tipos, máximo 10, limpieza)",
+      "pasa": true
+    },
+    {
+      "id": 6,
+      "nombre": "Registro real de adulto solo, adulto con 2 niños e invitado con 1 niño",
+      "pasa": true
+    },
+    {
+      "id": 7,
+      "nombre": "Validaciones sin mover vista ni foco",
+      "pasa": false
+    },
+    {
+      "id": 8,
+      "nombre": "Diálogo de salida accesible (modal, foco, Escape/Cancelar, confirmar)",
+      "pasa": true
+    },
+    {
+      "id": 9,
+      "nombre": "Ingresos de hoy sin scroll horizontal, Aún dentro, duración y Registró",
+      "pasa": true
+    },
+    {
+      "id": 10,
+      "nombre": "Paginación por grupos sin partir y q conservada",
+      "pasa": true
+    },
+    {
+      "id": 11,
+      "nombre": "Idioma francés a 390 px",
+      "pasa": true
+    },
+    {
+      "id": 12,
+      "nombre": "320 px sin scroll horizontal, placeholder y segmentos caben",
+      "pasa": true
+    }
+  ],
+  "hallazgos": [
+    {
+      "id": "H1",
+      "severidad": "Baja",
+      "titulo": "Orden de niños invertido frente a la especificación (entry_at ASC, id ASC)",
+      "detalle": "Las tarjetas y el diálogo listan a los niños del más nuevo al más viejo. La especificación pide orden ascendente por entry_at e id; en Mariana se muestra Mateo antes que Sofía y en el registro real Santiago antes que Valentina. En app/routers/web.py:3441 se ordena el slice temporal grupo['filas'][1:].sort(...), que no modifica la lista original.",
+      "evidencia": {
+        "mariana_ninos": [
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "dialogo_items": [
+          "Mariana Gómez",
+          "Mateo Gómez",
+          "Sofía Gómez"
+        ],
+        "ricardo_ninos": [
+          "Santiago Mora",
+          "Valentina Mora · 8 años"
+        ]
+      }
+    },
+    {
+      "id": "H2",
+      "severidad": "Media",
+      "titulo": "La validación mueve la vista al mostrar el aviso #pis-error arriba de la tarjeta",
+      "detalle": "Al mostrarse #pis-error (hidden=false) con «Con niños», window.scrollY cambia +80 px en edad abc (1448→1528), 18 (1420→1500) y 7abc (1420→1500), y +59 px en la fila a medias (1420→1479); el anclaje de scroll mantiene el campo enfocado a ~0,4 px del mismo lugar. En «Invitado» scrollY no cambia (1267→1267), pero el campo enfocado baja ~58,6 px (rectTop 400,2→458,8) porque el aviso empuja el contenido. El foco y lo escrito se conservan y no se envía POST.",
+      "evidencia": {
+        "edad_abc": {
+          "scrollY": [
+            1448,
+            1528
+          ],
+          "rectTop": [
+            399.828125,
+            399.421875
+          ]
+        },
+        "edad_18": {
+          "scrollY": [
+            1420,
+            1500
+          ],
+          "rectTop": [
+            427.828125,
+            427.421875
+          ]
+        },
+        "invitado_sin_nombres": {
+          "scrollY": [
+            1267,
+            1267
+          ],
+          "rectTop": [
+            400.234375,
+            458.828125
+          ]
+        },
+        "invitado_sin_apellidos": {
+          "scrollY": [
+            1267,
+            1267
+          ],
+          "rectTop": [
+            400.234375,
+            458.828125
+          ]
+        }
+      }
+    },
+    {
+      "id": "H3",
+      "severidad": "Observación",
+      "titulo": "El vínculo del invitado se muestra en minúscula al inicio de línea",
+      "detalle": "La clave existente piscina.invitado_de produce «invitado de Mariana Gómez» (también en minúscula en en, pt y fr). En la tarjeta del grupo y en #pis-padrino-resumen aparece como texto independiente, no dentro de una frase; la tarea lo describe como «Invitado de Mariana…».",
+      "evidencia": {
+        "tarjeta_es": "invitado de Mariana Gómez",
+        "padrino_es": "invitado de Mariana Gómez",
+        "tarjeta_fr": "invité de Mariana Gómez"
+      }
+    }
+  ]
+}
