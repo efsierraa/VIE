@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
-[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
 **Access control for your community, in one scan.**
 
@@ -480,7 +480,7 @@ Do not disable TLS verification to remove the warning: neither `verify=False` in
 
 ## Free deployment
 
-Railway runs the service and the project's Postgres. The repo includes [`railpack.json`](railpack.json), which fixes the uvicorn start command with `--no-proxy-headers`, and [`.python-version`](.python-version), which pins Python 3.13.5. Railpack detects `requirements.txt` and builds the image without a custom `Dockerfile`. Railway's Free plan costs USD 0 per month, includes USD 5 of monthly usage, and suspends services after 5–10 minutes without outbound traffic; the next request wakes them.
+Railway runs the service and the project's Postgres. The repo includes [`railpack.json`](railpack.json), which fixes the uvicorn start command with `--no-proxy-headers`, and [`.python-version`](.python-version), which pins Python 3.15.3. Railpack detects `requirements.txt` and builds the image without a custom `Dockerfile`. Railway's Free plan costs USD 0 per month, includes USD 5 of monthly usage, and suspends services after 5–10 minutes without outbound traffic; the next request wakes them.
 
 > **SMTP email on the free plan.** On Railway, Free, Trial, and Hobby plans block outbound SMTP; Pro and above enables it and requires redeploying the service. `Test connection` and SMTP sends fail even if Gmail is configured correctly, and invitations remain available as a manual link. For automatic email, upgrade to Pro or integrate an HTTPS API provider, which is not implemented today. Gmail requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 

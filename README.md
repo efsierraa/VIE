@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
-[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
 **El control de acceso de tu conjunto, en un escaneo.**
 
@@ -954,7 +954,7 @@ navegador no envía cookies `Secure` por HTTP y el login falla.
 
 Railway ejecuta el servicio y el Postgres del proyecto. El repo incluye
 [`railpack.json`](railpack.json), que fija el arranque de uvicorn con `--no-proxy-headers`, y
-[`.python-version`](.python-version), que fija Python 3.13.5. Railpack detecta
+[`.python-version`](.python-version), que fija Python 3.15.3. Railpack detecta
 `requirements.txt` y construye la imagen sin `Dockerfile` propio. El plan Free de Railway
 cuesta 0 USD al mes, incluye 5 USD de uso mensual y suspende los servicios tras 5–10
 minutos sin tráfico saliente; la siguiente solicitud los despierta.
