@@ -2705,7 +2705,7 @@
           "fueraDeSeleccion": true,
           "visible": true
         },
-        "seleccionEsperada": null,
+        "seleccionEsperada": "Selected: Mariana Gómez · Tower 4 · Apartment 1005",
         "botonNinos": {
           "texto": "Record with children",
           "filas": 1
@@ -2937,7 +2937,7 @@
           "fueraDeSeleccion": true,
           "visible": true
         },
-        "seleccionEsperada": null,
+        "seleccionEsperada": "Selecionado: Mariana Gómez · Torre 4 · Apartamento 1005",
         "botonNinos": {
           "texto": "Registrar com crianças",
           "filas": 1
@@ -3177,7 +3177,7 @@
           "fueraDeSeleccion": true,
           "visible": true
         },
-        "seleccionEsperada": null,
+        "seleccionEsperada": "Sélectionné : Mariana Gómez · Tour 4 · Appartement 1005",
         "botonNinos": {
           "texto": "Enregistrer avec des enfants",
           "filas": 1
