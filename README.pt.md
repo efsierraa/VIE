@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
-[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
 **O controle de acesso do seu condomínio, em um escaneamento.**
 
@@ -948,7 +948,7 @@ navegador não envia cookies `Secure` por HTTP e o login falha.
 
 A Railway executa o serviço e o Postgres do projeto. O repo inclui
 [`railpack.json`](railpack.json), que fixa a inicialização do uvicorn com
-`--no-proxy-headers`, e [`.python-version`](.python-version), que fixa Python 3.13.5. O
+`--no-proxy-headers`, e [`.python-version`](.python-version), que fixa Python 3.15.3. O
 Railpack detecta `requirements.txt` e constrói a imagem sem `Dockerfile` próprio. O plano
 Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os serviços após
 5 a 10 minutos sem tráfego de saída; a requisição seguinte os desperta.

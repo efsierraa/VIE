@@ -283,7 +283,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert ".github/workflows/wiki-sync.yml" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7" in workflow
-    assert 'python-version: "3.13"' in workflow
+    assert 'python-version: "3.15"' in workflow
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow

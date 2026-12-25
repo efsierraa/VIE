@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licence MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
-[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+[![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
 **Le contrôle d’accès de votre immeuble, en un seul scan.**
 
@@ -932,7 +932,7 @@ navigateur n’envoie pas les cookies `Secure` sur HTTP et la connexion échoue.
 
 Railway exécute le service et le Postgres du projet. Le dépôt inclut
 [`railpack.json`](railpack.json), qui fixe la commande de démarrage d’uvicorn avec
-`--no-proxy-headers`, et [`.python-version`](.python-version), qui fixe Python 3.13.5.
+`--no-proxy-headers`, et [`.python-version`](.python-version), qui fixe Python 3.15.3.
 Railpack détecte `requirements.txt` et construit l’image sans `Dockerfile` propre. Le plan
 Free de Railway coûte 0 USD par mois, inclut 5 USD d’utilisation mensuelle et suspend les
 services après 5 à 10 minutes sans trafic sortant; la requête suivante les réveille.
