@@ -5031,6 +5031,23 @@ button.foto-paquete-ampliar:hover { background: none; }
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
+@supports not selector(:has(*)) {
+  .piscina-tipos-opciones label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+  .piscina-tipos-opciones input {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    clip: auto;
+  }
+}
 .piscina-bloque { margin-top: 0.5rem; }
 .piscina-bloque h3 { margin: 0 0 0.4rem; font-size: 0.95rem; }
 .piscina-ninos { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.4rem 0 0.6rem; }

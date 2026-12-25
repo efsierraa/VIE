@@ -1305,7 +1305,7 @@ def _bloquear_escritura_piscina(db: Session) -> None:
     conexion = db.connection()
     dbapi = getattr(conexion.connection, "dbapi_connection", None)
     if dbapi is not None and getattr(dbapi, "in_transaction", False):
-        return
+        db.rollback()
     db.execute(text("BEGIN IMMEDIATE"))
 
 
@@ -1329,9 +1329,7 @@ def _bloquear_salida_piscina(db: Session, fila: PoolAccess) -> PoolAccess | None
     `populate_existing` ve el cierre que otra petición confirmó mientras esta
     esperaba.
     """
-    if db.get_bind().dialect.name == "sqlite":
-        _bloquear_escritura_piscina(db)
-    else:
+    if db.get_bind().dialect.name != "sqlite":
         _bloquear_residente_piscina(db, fila.resident_id)
     return (
         db.query(PoolAccess)
@@ -1526,6 +1524,7 @@ def salida_piscina(
         ninos = (
             db.query(PoolAccess)
             .filter(PoolAccess.acompanante_acceso_id == fila.id, PoolAccess.exit_at.is_(None))
+            .with_for_update()
             .all()
         )
         grupo.extend(ninos)

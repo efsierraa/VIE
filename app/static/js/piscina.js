@@ -596,8 +596,8 @@ async function enviarRegistro(url, cuerpo, errorPorDefecto) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      exito = true;
       trasExitoPiscina(j.message || window.t("js.piscina.ingreso_registrado"));
+      exito = true;
       return;
     }
     mostrarErrorEnPagina("pis-error", j.detail || errorPorDefecto);
@@ -682,6 +682,7 @@ function cerrarDialogoSalida(restaurarFoco) {
 }
 
 seccionAhora.addEventListener("click", e => {
+  if (saliendo) return;
   const boton = e.target.closest("[data-salir]");
   if (!boton) return;
   const grupo = boton.closest(".piscina-grupo");
