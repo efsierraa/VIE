@@ -429,7 +429,8 @@ def test_busqueda_pool_por_destino_y_nombres(client):
     assert "Busca Mucho" in page
 
     page = client.get("/piscina", params={"q": "202"}).text  # apto sin torre: nada
-    assert "Piscina vacía" in page
+    assert "Piscina vacía" not in page
+    assert "Sin coincidencias" in page
 
     page = client.get("/piscina").text
     assert "Busca Mucho" in page
@@ -726,7 +727,7 @@ def test_grupos_adulto_invitado_busqueda_y_resumen(client):
 
     # Dígitos sueltos no buscan; el estado vacío ofrece limpiar la búsqueda.
     filtrado = client.get("/piscina", params={"q": "1005"}).text
-    assert "Piscina vacía" in filtrado
+    assert "Piscina vacía" not in filtrado
     assert "Sin coincidencias" in filtrado
     assert 'href="/piscina"' in filtrado
     assert "Limpiar búsqueda" in filtrado
@@ -883,6 +884,7 @@ def test_grupo_huerfano_visible_sin_salida(client):
     page = client.get("/piscina").text
     assert "Huerfano Solo" in page
     assert "Sin acompañante abierto" in page
+    assert "no puede salir por su cuenta" in page
     assert "piscina-grupo-huerfano" in page
     assert f'data-salir="{huerfano_id}"' not in page
     assert 'data-salir="' not in page
@@ -901,10 +903,21 @@ def test_plantilla_registro_controlada_y_js_sin_alertas(client):
     assert '<label for="pis-residente">' in page
     assert 'id="piscina-error" class="alert error piscina-error-flotante" role="alert" hidden' in page
     assert 'id="pis-error" class="alert error piscina-error-flotante" role="alert" hidden' in page
+    assert 'id="pis-seleccionado" class="piscina-resumen-residente" role="status" aria-live="polite" tabindex="-1"></p>' in page
+    assert 'id="pis-seleccion" class="piscina-seleccion" hidden' in page
+    assert page.index('id="pis-seleccionado"') < page.index('id="pis-seleccion"')
+    seleccion = page.split('id="pis-seleccion"', 1)[1].split("</div>", 1)[0]
+    assert "pis-seleccionado" not in seleccion
     assert 'id="btn-registrar" type="button" disabled' in page
     assert 'id="salida-cancelar"' in page and 'id="salida-aceptar"' in page
+    assert 'id="salida-texto"' in page
+    assert 'aria-describedby="salida-texto"' in page
+    assert '<p id="salida-texto">Salen de la piscina:</p>' in page
     assert 'id="pis-bloque-ninos"' in page and 'hidden' in page.split('id="pis-bloque-ninos"')[1].split(">")[0]
     assert 'id="pis-bloque-invitado"' in page and 'hidden' in page.split('id="pis-bloque-invitado"')[1].split(">")[0]
+    assert 'id="pis-max-nino" role="status" hidden' in page
+    assert 'id="pis-max-inv-nino" role="status" hidden' in page
+    assert page.index('id="pis-invitado-nombres"') < page.index('id="pis-error-invitado"') < page.index('id="pis-padrino-resumen"')
 
     codigo = open("app/static/js/piscina.js", encoding="utf-8").read()
     assert "alert(" not in codigo
@@ -914,6 +927,14 @@ def test_plantilla_registro_controlada_y_js_sin_alertas(client):
     assert "data-ninos" not in codigo and "data-persona" not in codigo
     assert 'mostrarErrorEnPagina("pis-error", error)' not in codigo
     assert 'mostrarErrorEnPagina("pis-error", invitado.error)' not in codigo
+    assert "enfocarResultado(pisSeleccionado)" in codigo
+    assert "confirmar_salida_texto_uno" in codigo
+    assert "confirmar_salida_texto_varios" in codigo
+    assert "nombres.length === 1" in codigo
+    assert "registrar_con_ninos" in codigo
+    assert "contarDatos" in codigo
+    assert "aria-describedby" in codigo
+    assert "pis-nino-error-" in codigo
 
 
 def test_piscina_y_residentes_aislados_por_conjunto(client):

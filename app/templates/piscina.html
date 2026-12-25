@@ -48,7 +48,7 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint">{% if f_q %}{{ t('piscina.vacia') }} {{ t('piscina.sin_coincidencias', texto=f_q) }} <a href="/piscina">{{ t('piscina.limpiar_busqueda') }}</a>{% else %}{{ t('piscina.vacia') }}{% endif %}</p>
+  <p class="hint">{% if f_q %}{{ t('piscina.sin_coincidencias', texto=f_q) }} <a href="/piscina">{{ t('piscina.limpiar_busqueda') }}</a>{% else %}{{ t('piscina.vacia') }}{% endif %}</p>
   {% endif %}
   {% if pager_a.anterior or pager_a.siguiente %}
   <p class="paginador">
@@ -70,8 +70,8 @@
   <div id="pis-resultados" class="piscina-resultados"></div>
   <p id="pis-resultados-estado" class="hint" role="status" aria-live="polite"></p>
   <input type="hidden" id="pis-resident-id">
+  <p id="pis-seleccionado" class="piscina-resumen-residente" role="status" aria-live="polite" tabindex="-1"></p>
   <div id="pis-seleccion" class="piscina-seleccion" hidden>
-    <p id="pis-seleccionado" class="piscina-resumen-residente" role="status" aria-live="polite"></p>
     <button type="button" id="btn-cambiar-residente" class="secundario">{{ t('piscina.cambiar_residente') }}</button>
   </div>
   <p id="pis-sin-seleccion" class="hint">{{ t('piscina.selecciona_residente') }}</p>
@@ -87,7 +87,7 @@
     <h3>{{ t('piscina.ninos_que_entran') }}</h3>
     <div id="pis-ninos" class="piscina-ninos"></div>
     <button id="btn-mas-nino" type="button" class="secundario">{{ t('piscina.agregar_nino') }}</button>
-    <p class="hint" id="pis-max-nino" hidden>{{ t('js.piscina.max_ninos') }}</p>
+    <p class="hint" id="pis-max-nino" role="status" hidden>{{ t('js.piscina.max_ninos') }}</p>
   </div>
   <div id="pis-bloque-invitado" class="piscina-bloque" hidden>
     <div class="form">
@@ -100,12 +100,12 @@
         </label>
       </div>
     </div>
+    <p id="pis-error-invitado" class="piscina-error-campo" role="alert" hidden></p>
     <p id="pis-padrino-resumen" class="hint" role="status" aria-live="polite"></p>
     <p class="hint">{{ t('piscina.ninos_invitado_ayuda') }}</p>
     <div id="pis-inv-ninos" class="piscina-ninos"></div>
     <button id="btn-mas-inv-nino" type="button" class="secundario">{{ t('piscina.agregar_nino_invitado') }}</button>
-    <p class="hint" id="pis-max-inv-nino" hidden>{{ t('js.piscina.max_ninos') }}</p>
-    <p id="pis-error-invitado" class="piscina-error-campo" role="alert" hidden></p>
+    <p class="hint" id="pis-max-inv-nino" role="status" hidden>{{ t('js.piscina.max_ninos') }}</p>
   </div>
   <button id="btn-registrar" type="button" disabled>{{ t('piscina.registrar_entrada') }}</button>
 </section>
@@ -151,7 +151,7 @@
 
 <dialog id="dialogo-salida" class="dialogo-entrega" aria-labelledby="salida-titulo" aria-describedby="salida-texto">
   <h2 id="salida-titulo">{{ t('piscina.confirmar_salida_titulo') }}</h2>
-  <p id="salida-texto">{{ t('piscina.confirmar_salida_texto') }}</p>
+  <p id="salida-texto">{{ t('piscina.confirmar_salida_texto_varios') }}</p>
   <ul id="salida-lista" class="piscina-salida-lista"></ul>
   <div class="row">
     <button type="button" class="button secundario" id="salida-cancelar">{{ t('comun.cancelar') }}</button>

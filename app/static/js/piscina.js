@@ -7,6 +7,7 @@ if (
   || typeof recordarDestino !== "function"
   || typeof ocultarAviso !== "function"
   || typeof mostrarErrorEnPagina !== "function"
+  || typeof enfocarResultado !== "function"
 ) {
   throw new Error("piscina.js requiere cargar app.js antes");
 }
@@ -65,10 +66,14 @@ const pisSinSeleccion = document.getElementById("pis-sin-seleccion");
 const pisPadrinoResumen = document.getElementById("pis-padrino-resumen");
 const btnRegistrar = document.getElementById("btn-registrar");
 const btnCambiar = document.getElementById("btn-cambiar-residente");
+const campoInvitadoNombres = document.getElementById("pis-invitado-nombres");
+const campoInvitadoApellidos = document.getElementById("pis-invitado-apellidos");
 
 let consulta = 0;
 let temporizador = null;
 let enviando = false;
+let nombreSeleccionado = "";
+let secuenciaErrorNino = 0;
 
 function limpiarResultados() {
   pisResultados.replaceChildren();
@@ -76,6 +81,7 @@ function limpiarResultados() {
 }
 
 function limpiarSeleccionResidente() {
+  nombreSeleccionado = "";
   pisResidentId.value = "";
   pisSeleccionado.textContent = "";
   pisPadrinoResumen.textContent = "";
@@ -98,8 +104,9 @@ function limpiarErroresCampos() {
     p.hidden = true;
     p.textContent = "";
   });
-  tarjeta.querySelectorAll('[aria-invalid="true"]').forEach(campo => {
+  tarjeta.querySelectorAll('[aria-invalid="true"], [aria-describedby]').forEach(campo => {
     campo.removeAttribute("aria-invalid");
+    campo.removeAttribute("aria-describedby");
   });
 }
 
@@ -133,7 +140,7 @@ pisInput.addEventListener("input", () => {
   limpiarSeleccionResidente();
   limpiarResultados();
   ocultarAviso("pis-error");
-  ocultarErrorInvitado();
+  limpiarErrorInvitado();
   const q = pisInput.value.trim();
   if (q.length < 2) return;
   const id = consulta;
@@ -160,6 +167,7 @@ pisResultados.addEventListener("click", e => {
   const nombre = boton.dataset.nombre || "";
   const destino = boton.dataset.destino || "";
   const texto = nombre + " · " + destino;
+  nombreSeleccionado = nombre;
   pisResidentId.value = boton.dataset.id || "";
   pisInput.value = texto;
   pisSeleccionado.textContent = window.t("js.piscina.seleccionado", {nombre: texto});
@@ -170,6 +178,7 @@ pisResultados.addEventListener("click", e => {
   ocultarAviso("pis-error");
   btnRegistrar.disabled = false;
   actualizarBotonRegistrar();
+  enfocarResultado(pisSeleccionado);
 });
 
 btnCambiar.addEventListener("click", () => {
@@ -199,9 +208,10 @@ function actualizarBotonRegistrar() {
   const tipo = tipoActivo();
   let texto = window.t("piscina.registrar_entrada");
   if (tipo === "ninos") {
-    const cuantas = ninosResidente ? ninosResidente.contar() : 0;
-    if (cuantas === 1) texto = window.t("piscina.registrar_con_uno");
-    else if (cuantas > 1) texto = window.t("piscina.registrar_con_varios", {ninos: cuantas});
+    const cuantas = ninosResidente ? ninosResidente.contarDatos() : 0;
+    if (cuantas === 0) texto = window.t("piscina.registrar_con_ninos");
+    else if (cuantas === 1) texto = window.t("piscina.registrar_con_uno");
+    else texto = window.t("piscina.registrar_con_varios", {ninos: cuantas});
   } else if (tipo === "invitado") {
     texto = window.t("piscina.registrar_invitado");
   }
@@ -221,7 +231,7 @@ function crearCampoNino(etiqueta, clase, extras) {
   return label;
 }
 
-function nuevaFilaNino(numero) {
+function nuevaFilaNino(numero, prefijo) {
   const fila = document.createElement("fieldset");
   fila.className = "piscina-nino";
   const legend = document.createElement("legend");
@@ -250,15 +260,22 @@ function nuevaFilaNino(numero) {
 
   const error = document.createElement("p");
   error.className = "piscina-error-campo";
+  error.id = "pis-nino-error-" + prefijo + "-" + (++secuenciaErrorNino);
   error.setAttribute("role", "alert");
   error.hidden = true;
   fila.appendChild(error);
   return fila;
 }
 
+function marcarCampoInvalido(campo, errorP) {
+  campo.setAttribute("aria-invalid", "true");
+  if (errorP && errorP.id) campo.setAttribute("aria-describedby", errorP.id);
+}
+
 function limpiarFilaError(fila) {
-  fila.querySelectorAll('[aria-invalid="true"]').forEach(campo => {
+  fila.querySelectorAll('[aria-invalid="true"], [aria-describedby]').forEach(campo => {
     campo.removeAttribute("aria-invalid");
+    campo.removeAttribute("aria-describedby");
   });
   const error = fila.querySelector(".piscina-error-campo");
   if (error) {
@@ -267,7 +284,7 @@ function limpiarFilaError(fila) {
   }
 }
 
-function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
+function crearListaNinos(contenedorId, btnMasId, avisoMaxId, prefijo) {
   const contenedor = document.getElementById(contenedorId);
   const btnMas = document.getElementById(btnMasId);
   const avisoMax = document.getElementById(avisoMaxId);
@@ -288,8 +305,11 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
 
   function sincronizarMaximo() {
     const total = filas().length;
-    btnMas.disabled = total >= MAX_NINOS;
-    avisoMax.hidden = total < MAX_NINOS;
+    const lleno = total >= MAX_NINOS;
+    btnMas.disabled = lleno;
+    avisoMax.hidden = !lleno;
+    if (lleno) btnMas.setAttribute("aria-describedby", avisoMax.id);
+    else btnMas.removeAttribute("aria-describedby");
     actualizarBotonRegistrar();
   }
 
@@ -299,7 +319,7 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
       avisoMax.hidden = false;
       return null;
     }
-    const fila = nuevaFilaNino(total + 1);
+    const fila = nuevaFilaNino(total + 1, prefijo);
     contenedor.appendChild(fila);
     sincronizarMaximo();
     return fila;
@@ -308,13 +328,8 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
   function limpiarFila(fila) {
     fila.querySelectorAll("input").forEach(campo => {
       campo.value = "";
-      campo.removeAttribute("aria-invalid");
     });
-    const error = fila.querySelector(".piscina-error-campo");
-    if (error) {
-      error.hidden = true;
-      error.textContent = "";
-    }
+    limpiarFilaError(fila);
   }
 
   btnMas.addEventListener("click", () => {
@@ -340,6 +355,7 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
     const campo = e.target.closest("input");
     if (!campo) return;
     campo.removeAttribute("aria-invalid");
+    campo.removeAttribute("aria-describedby");
     const fila = campo.closest(".piscina-nino");
     if (fila && !fila.querySelector('[aria-invalid="true"]')) {
       const error = fila.querySelector(".piscina-error-campo");
@@ -349,16 +365,27 @@ function crearListaNinos(contenedorId, btnMasId, avisoMaxId) {
       }
     }
     ocultarAviso("pis-error");
+    actualizarBotonRegistrar();
   });
 
   renumerar();
   sincronizarMaximo();
 
-  return {contenedor, agregar, filas, contar: () => filas().length};
+  function filaConDatos(fila) {
+    return [...fila.querySelectorAll("input")].some(campo => campo.value.trim() !== "");
+  }
+
+  return {
+    contenedor,
+    agregar,
+    filas,
+    contar: () => filas().length,
+    contarDatos: () => filas().filter(filaConDatos).length,
+  };
 }
 
-ninosResidente = crearListaNinos("pis-ninos", "btn-mas-nino", "pis-max-nino");
-ninosInvitado = crearListaNinos("pis-inv-ninos", "btn-mas-inv-nino", "pis-max-inv-nino");
+ninosResidente = crearListaNinos("pis-ninos", "btn-mas-nino", "pis-max-nino", "res");
+ninosInvitado = crearListaNinos("pis-inv-ninos", "btn-mas-inv-nino", "pis-max-inv-nino", "inv");
 
 function aplicarTipo() {
   const tipo = tipoActivo();
@@ -369,6 +396,10 @@ function aplicarTipo() {
   } else if (tipo === "invitado") {
     bloqueNinos.hidden = true;
     bloqueInvitado.hidden = false;
+    pisPadrinoResumen.textContent = "";
+    if (nombreSeleccionado) {
+      pisPadrinoResumen.textContent = window.t("piscina.invitado_de", {nombre: nombreSeleccionado});
+    }
   } else {
     bloqueNinos.hidden = true;
     bloqueInvitado.hidden = true;
@@ -378,16 +409,15 @@ function aplicarTipo() {
 
 radiosTipo.forEach(radio => radio.addEventListener("change", () => {
   ocultarAviso("pis-error");
-  ocultarErrorInvitado();
+  limpiarErrorInvitado();
   aplicarTipo();
 }));
 
-const campoInvitadoNombres = document.getElementById("pis-invitado-nombres");
-const campoInvitadoApellidos = document.getElementById("pis-invitado-apellidos");
-
 function limpiarErrorInvitado() {
-  campoInvitadoNombres.removeAttribute("aria-invalid");
-  campoInvitadoApellidos.removeAttribute("aria-invalid");
+  [campoInvitadoNombres, campoInvitadoApellidos].forEach(campo => {
+    campo.removeAttribute("aria-invalid");
+    campo.removeAttribute("aria-describedby");
+  });
   ocultarErrorInvitado();
 }
 
@@ -398,7 +428,7 @@ function validarInvitado() {
   limpiarErrorInvitado();
   const errores = [];
   if (!nombres || nombres.length > 40) {
-    campoInvitadoNombres.setAttribute("aria-invalid", "true");
+    marcarCampoInvalido(campoInvitadoNombres, errorP);
     errores.push(window.t("js.piscina.error_nombre_invitado"));
   }
   if (
@@ -406,7 +436,7 @@ function validarInvitado() {
     || apellidos.length > 40
     || (nombres && apellidos && nombres.length + 1 + apellidos.length > 80)
   ) {
-    campoInvitadoApellidos.setAttribute("aria-invalid", "true");
+    marcarCampoInvalido(campoInvitadoApellidos, errorP);
     errores.push(window.t("js.piscina.error_apellido_invitado"));
   }
   if (errores.length) {
@@ -422,6 +452,7 @@ function validarInvitado() {
 [campoInvitadoNombres, campoInvitadoApellidos].forEach(campo => {
   campo.addEventListener("input", () => {
     campo.removeAttribute("aria-invalid");
+    campo.removeAttribute("aria-describedby");
     if (
       !campoInvitadoNombres.hasAttribute("aria-invalid")
       && !campoInvitadoApellidos.hasAttribute("aria-invalid")
@@ -493,9 +524,9 @@ function validarFilaNino(fila, numero) {
     }
   }
 
-  if (nombreInvalido) campoNombres.setAttribute("aria-invalid", "true");
-  if (apellidoInvalido) campoApellidos.setAttribute("aria-invalid", "true");
-  if (edadInvalida) campoEdad.setAttribute("aria-invalid", "true");
+  if (nombreInvalido) marcarCampoInvalido(campoNombres, errorP);
+  if (apellidoInvalido) marcarCampoInvalido(campoApellidos, errorP);
+  if (edadInvalida) marcarCampoInvalido(campoEdad, errorP);
   if (errores.length) {
     if (errorP) {
       errorP.textContent = errores[0];
@@ -603,6 +634,7 @@ btnRegistrar.addEventListener("click", async () => {
 // Salida: el botón de un grupo cierra la cabecera y todos sus niños abiertos.
 const seccionAhora = document.getElementById("piscina-ahora");
 const dialogoSalida = document.getElementById("dialogo-salida");
+const salidaTexto = document.getElementById("salida-texto");
 const salidaLista = document.getElementById("salida-lista");
 const salidaCancelar = document.getElementById("salida-cancelar");
 const salidaAceptar = document.getElementById("salida-aceptar");
@@ -643,6 +675,11 @@ seccionAhora.addEventListener("click", e => {
     item.textContent = nombre;
     salidaLista.appendChild(item);
   });
+  salidaTexto.textContent = window.t(
+    nombres.length === 1
+      ? "piscina.confirmar_salida_texto_uno"
+      : "piscina.confirmar_salida_texto_varios"
+  );
   salidaPendiente = {id: boton.dataset.salir, boton, nombres};
   salidaAceptar.disabled = false;
   ocultarAviso(AVISO_PISCINA);
