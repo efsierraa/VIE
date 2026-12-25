@@ -146,6 +146,7 @@ pisInput.addEventListener("input", () => {
   clearTimeout(temporizador);
   limpiarSeleccionResidente();
   limpiarResultados();
+  limpiarErroresCampos();
   ocultarAviso("pis-error");
   limpiarErrorInvitado();
   const q = pisInput.value.trim();
