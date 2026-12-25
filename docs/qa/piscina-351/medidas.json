@@ -1,0 +1,5168 @@
+{
+  "meta": {
+    "issue": 351,
+    "fecha_utc": "2026-12-25T18:32:33+00:00",
+    "rama": "efsierraa/piscina-ux-351",
+    "commits": [
+      "af8b86b0",
+      "874cd449",
+      "19068c4b",
+      "2e3b8bd2",
+      "683f11d4",
+      "854e87c2",
+      "5a6227b5"
+    ],
+    "revalidacion": {
+      "issue": 351,
+      "commit_app": "854e87c22d077df42005da68ceb1f7c109c404d9",
+      "commit_docs": "5a6227b50398ce515bb731ab2a5b78e1b661c855",
+      "commit_implementacion_previa": "2e3b8bd26a252f4652add5c5e7dbad6e5d4c3ada",
+      "commit_qa_anterior": "683f11d4db76ad94d2d5fb1bc6d1a95a9213ee47",
+      "revision_ux": [
+        "UX-01",
+        "UX-02",
+        "UX-03",
+        "UX-04",
+        "UX-05",
+        "UX-06",
+        "UX-07",
+        "UX-08",
+        "UX-13",
+        "UX-14"
+      ]
+    },
+    "herramienta": "Chrome headless vía CDP + httpx",
+    "dpr": {
+      "escritorio": 1,
+      "movil": 1
+    },
+    "viewports": {
+      "escritorio": [
+        1280,
+        900
+      ],
+      "movil": [
+        390,
+        844
+      ],
+      "estrecho": [
+        320,
+        844
+      ]
+    },
+    "rango_rendimiento_ms": 500,
+    "nota_dpr": "Capturas móviles a DPR 1 con ancho 390/320 para contener el peso de los PNG.",
+    "puertos": {
+      "principal": 8011,
+      "rendimiento": 8012
+    }
+  },
+  "entorno": {
+    "base_principal": "ignored/qa-351/qa.db (SQLite aislada, borrada al terminar)",
+    "base_rendimiento": "ignored/qa-351/qa_perf.db (SQLite aislada, borrada al terminar)",
+    "variables_prueba": [
+      "VIE_SECRET",
+      "VIE_PII_KEY",
+      "VIE_CREDENTIALS_KEY"
+    ],
+    "notificaciones": "SMTP y WhatsApp vacíos; no se envió ningún correo ni mensaje",
+    "secretos_host": "No se leyó .env ni variables reales",
+    "chrome": "headless=new, --hide-scrollbars",
+    "servidores": [
+      "uvicorn app.main:app --host 127.0.0.1 --port 8011 (base principal)",
+      "uvicorn app.main:app --host 127.0.0.1 --port 8012 (base de rendimiento)"
+    ]
+  },
+  "errores_consola_por_fase": {
+    "inicio_escritorio_1280": [],
+    "inicio_movil_390": [],
+    "busqueda_sofia": [],
+    "busqueda_destino": [],
+    "busqueda_202": [],
+    "movil_320": [],
+    "idioma_frances": [],
+    "vinculo_es": [],
+    "vinculo_en": [],
+    "vinculo_pt": [],
+    "vinculo_fr": [],
+    "registro_guiado": [],
+    "validaciones": [],
+    "aviso_flotante_390": [],
+    "aviso_flotante_320": [],
+    "registros": [],
+    "ingresos_hoy": [],
+    "dialogo_salida": [],
+    "paginacion_perf": []
+  },
+  "capturas": [
+    {
+      "archivo": "01-escritorio-1280-inicio.png",
+      "bytes": 69889
+    },
+    {
+      "archivo": "02-escritorio-1280-completa.png",
+      "bytes": 150294
+    },
+    {
+      "archivo": "03-movil-390-inicio.png",
+      "bytes": 41221
+    },
+    {
+      "archivo": "04-movil-390-completa.png",
+      "bytes": 139046
+    },
+    {
+      "archivo": "18-dialogo-salida-singular.png",
+      "bytes": 47636
+    },
+    {
+      "archivo": "05-huerfano-movil.png",
+      "bytes": 12966
+    },
+    {
+      "archivo": "06-busqueda-sofia-movil.png",
+      "bytes": 40490
+    },
+    {
+      "archivo": "19-busqueda-202-movil.png",
+      "bytes": 39025
+    },
+    {
+      "archivo": "15-movil-320.png",
+      "bytes": 139179
+    },
+    {
+      "archivo": "14-idioma-fr-movil.png",
+      "bytes": 146196
+    },
+    {
+      "archivo": "07-registro-solo-movil.png",
+      "bytes": 24074
+    },
+    {
+      "archivo": "20-registro-ninos-parcial-vacio.png",
+      "bytes": 42942
+    },
+    {
+      "archivo": "08-registro-ninos-movil.png",
+      "bytes": 44781
+    },
+    {
+      "archivo": "09-registro-invitado-movil.png",
+      "bytes": 33966
+    },
+    {
+      "archivo": "10-registro-error-movil.png",
+      "bytes": 38507
+    },
+    {
+      "archivo": "16-aviso-flotante-390.png",
+      "bytes": 41141
+    },
+    {
+      "archivo": "17-aviso-flotante-320.png",
+      "bytes": 39665
+    },
+    {
+      "archivo": "12-ingresos-hoy-movil.png",
+      "bytes": 87790
+    },
+    {
+      "archivo": "11-dialogo-salida-movil.png",
+      "bytes": 40736
+    },
+    {
+      "archivo": "13-paginacion-escritorio.png",
+      "bytes": 81685
+    }
+  ],
+  "accesibilidad": {
+    "overflow": {
+      "escritorio_1280": {
+        "docScrollWidth": 1280,
+        "docClientWidth": 1280,
+        "docOverflow": 0,
+        "bodyScrollWidth": 1280,
+        "bodyClientWidth": 1280,
+        "bodyOverflow": 0,
+        "innerWidth": 1280,
+        "innerHeight": 900
+      },
+      "movil_390": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      },
+      "movil_320": {
+        "docScrollWidth": 320,
+        "docClientWidth": 320,
+        "docOverflow": 0,
+        "bodyScrollWidth": 320,
+        "bodyClientWidth": 320,
+        "bodyOverflow": 0,
+        "innerWidth": 320,
+        "innerHeight": 844
+      },
+      "movil_390_fr": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      },
+      "ingresos_hoy_390": 0
+    },
+    "boton_salida_mariana_390": {
+      "sin_scroll": {
+        "rect": {
+          "left": 49.796875,
+          "top": 547.28125,
+          "right": 343.203125,
+          "bottom": 591.28125,
+          "width": 293.40625,
+          "height": 44
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dentroViewport": true,
+        "horizontalDentro": true,
+        "cumple44": true
+      },
+      "tras_scroll": {
+        "rect": {
+          "left": 49.796875,
+          "top": 400.28125,
+          "right": 343.203125,
+          "bottom": 444.28125,
+          "width": 293.40625,
+          "height": 44,
+          "scrollY": 147
+        },
+        "dentroViewport": true
+      }
+    },
+    "etiquetas": {
+      "movil_390": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 324
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 324
+        }
+      },
+      "movil_320": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 254
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 254
+        }
+      },
+      "escritorio": {
+        "q": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Buscar en la piscina",
+          "labelVisible": true,
+          "inputWidth": 601
+        },
+        "residente": {
+          "existe": true,
+          "labelExiste": true,
+          "labelTexto": "Residente (acompañante o padrino)",
+          "labelVisible": true,
+          "inputWidth": 694
+        }
+      }
+    },
+    "placeholder": {
+      "movil_390": {
+        "placeholder": "Ej: Mariana o Torre 4 1005",
+        "anchoTexto": 188.5,
+        "disponible": 283.8,
+        "cabe": true,
+        "inputWidth": 324,
+        "inputLeft": 33,
+        "inputRight": 357,
+        "fontSize": "16px",
+        "rect": {
+          "left": 33,
+          "right": 357,
+          "width": 324
+        }
+      },
+      "movil_320": {
+        "placeholder": "Ej: Mariana o Torre 4 1005",
+        "anchoTexto": 188.5,
+        "disponible": 213.8,
+        "cabe": true,
+        "inputWidth": 254,
+        "inputLeft": 33,
+        "inputRight": 287,
+        "fontSize": "16px",
+        "rect": {
+          "left": 33,
+          "right": 287,
+          "width": 254
+        }
+      }
+    },
+    "rects_390": {
+      "#btn-mas-nino": {
+        "width": 148.375,
+        "height": 44,
+        "left": 33,
+        "right": 181.375,
+        "top": 3154.46875,
+        "bottom": 3198.46875,
+        "visible": true,
+        "disabled": false
+      },
+      "#pis-ninos .quitar-nino": {
+        "width": 44,
+        "height": 44,
+        "left": 43.59375,
+        "right": 87.59375,
+        "top": 716.03125,
+        "bottom": 760.03125,
+        "visible": true,
+        "disabled": false
+      },
+      "#btn-registrar": {
+        "width": 173.03125,
+        "height": 44,
+        "left": 33,
+        "right": 206.03125,
+        "top": 3211.265625,
+        "bottom": 3255.265625,
+        "visible": true,
+        "disabled": false
+      },
+      "#btn-cambiar-residente": {
+        "width": 97.65625,
+        "height": 44,
+        "left": 44.390625,
+        "right": 142.046875,
+        "top": 313.671875,
+        "bottom": 357.671875,
+        "visible": true,
+        "disabled": false
+      },
+      ".piscina-tipos-opciones label": {
+        "width": 103.734375,
+        "height": 44,
+        "left": 33,
+        "right": 136.734375,
+        "top": 401.859375,
+        "bottom": 445.859375,
+        "visible": true,
+        "disabled": false
+      }
+    },
+    "focos": {
+      "dialogo_inicial": {
+        "tag": "BUTTON",
+        "id": "salida-cancelar",
+        "clase": "button secundario",
+        "texto": "Cancelar",
+        "esOpener": false,
+        "focusVisible": false
+      },
+      "dialogo_tab": {
+        "tag": "BUTTON",
+        "id": "salida-aceptar",
+        "clase": "button",
+        "texto": "Sí, marcar salida",
+        "esOpener": false,
+        "focusVisible": true
+      },
+      "dialogo_shift_tab": {
+        "tag": "BUTTON",
+        "id": "salida-cancelar",
+        "clase": "button secundario",
+        "texto": "Cancelar",
+        "esOpener": false,
+        "focusVisible": true
+      },
+      "dialogo_escape_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "dialogo_cancelar_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "dialogo_enter_retorno": {
+        "tag": "BUTTON",
+        "id": "",
+        "clase": "piscina-salir",
+        "texto": "Salir con 2 niños",
+        "esOpener": true,
+        "focusVisible": true
+      },
+      "tras_exito_mariana": {
+        "id": "piscina-aviso",
+        "tag": "P"
+      }
+    },
+    "focus_visible": {
+      "inicial": false,
+      "tab_aceptar": true,
+      "shift_tab_cancelar": true,
+      "opener_salir": true,
+      "outline_tab": {
+        "style": "solid",
+        "width": "2px",
+        "color": "rgb(46, 125, 50)"
+      },
+      "outline_cancelar": {
+        "style": "solid",
+        "width": "2px",
+        "color": "rgb(46, 125, 50)"
+      }
+    },
+    "dialogo": {
+      "abrir": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Salen de la piscina:",
+        "items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "escape": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "tab": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Salen de la piscina:",
+        "items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-aceptar",
+          "clase": "button",
+          "texto": "Sí, marcar salida",
+          "esOpener": false,
+          "focusVisible": true
+        },
+        "activoOutline": {
+          "style": "solid",
+          "width": "2px",
+          "color": "rgb(46, 125, 50)"
+        },
+        "openerMarcado": true
+      },
+      "shiftTab": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Salen de la piscina:",
+        "items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": true
+        },
+        "activoOutline": {
+          "style": "solid",
+          "width": "2px",
+          "color": "rgb(46, 125, 50)"
+        },
+        "openerMarcado": true
+      },
+      "enterCancelar": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "cancelar": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": true
+          },
+          "activoOutline": {
+            "style": "auto",
+            "width": "1px",
+            "color": "rgb(16, 16, 16)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "backdrop": {
+        "estado": {
+          "existe": true,
+          "abierto": false,
+          "modal": false,
+          "dialogClass": "dialogo-entrega",
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "cancelarTexto": "Cancelar",
+          "aceptarTexto": "Sí, marcar salida",
+          "aceptarDeshabilitado": false,
+          "activo": {
+            "tag": "BUTTON",
+            "id": "",
+            "clase": "piscina-salir",
+            "texto": "Salir con 2 niños",
+            "esOpener": true,
+            "focusVisible": false
+          },
+          "activoOutline": {
+            "style": "none",
+            "width": "3px",
+            "color": "rgb(255, 255, 255)"
+          },
+          "openerMarcado": true
+        },
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        }
+      },
+      "confirmarMariana": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/1",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/1",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Salió de la piscina: Mariana Gómez, Sofía Gómez, Mateo Gómez"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "marianaSigueEnLista": false,
+        "grupos": [
+          "Felipe Duarte",
+          "Ricardo Mora",
+          "Elena Ríos",
+          "Carlos Pérez",
+          "Laura Martínez",
+          "Tomás Salazar"
+        ],
+        "errores": []
+      },
+      "invitadoAbrir": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Salen de la piscina:",
+        "items": [
+          "Carlos Pérez",
+          "Lucía Pérez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "confirmarInvitado": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/4",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/salida/4",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Salió de la piscina: Carlos Pérez, Lucía Pérez"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "invitadoSigueEnLista": false,
+        "luciaEnLista": false,
+        "errores": []
+      }
+    },
+    "registro_guiado": {
+      "inicial": {
+        "id": "",
+        "seleccionHidden": true,
+        "sinSeleccionVisible": true,
+        "botonDeshabilitado": true,
+        "botonTexto": "Registrar entrada",
+        "tipoMarcado": "solo",
+        "hayReadonly": 0,
+        "hayPadrinoMuestra": false,
+        "etiquetas": [
+          "Residente (acompañante o padrino)",
+          "Entra solo",
+          "Con niños",
+          "Invitado"
+        ]
+      },
+      "radioSoloSinResidente": {
+        "botonDeshabilitado": true,
+        "tipo": "solo"
+      },
+      "erroresSeleccion": [],
+      "seleccionMariana": {
+        "id": "3",
+        "input": "Mariana Gómez · Torre 4 · Apartamento 1005",
+        "seleccionHidden": false,
+        "sinSeleccionHidden": true,
+        "seleccionado": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+        "focoId": "pis-seleccionado",
+        "focoTag": "P",
+        "seleccionadoRole": "status",
+        "seleccionadoAriaLive": "polite",
+        "seleccionadoTabindex": "-1",
+        "seleccionadoFueraDeSeleccion": true,
+        "seleccionadoVisible": true,
+        "cambiarTexto": "Cambiar",
+        "padrino": "Invitado de Mariana Gómez",
+        "botonDeshabilitado": false,
+        "botonTexto": "Registrar entrada",
+        "resultadosVisibles": 0
+      },
+      "resultadosMariana": {
+        "estado": "1 residente",
+        "botones": [
+          {
+            "texto": "Mariana Gómez (mariana_qa) · Torre 4 · Apartamento 1005",
+            "id": "3",
+            "nombre": "Mariana Gómez",
+            "destino": "Torre 4 · Apartamento 1005"
+          }
+        ]
+      },
+      "radioSoloConResidente": {
+        "botonDeshabilitado": false,
+        "botonTexto": "Registrar entrada",
+        "bloqueNinosHidden": true,
+        "bloqueInvitadoHidden": true
+      },
+      "tipoNinosInicial": {
+        "bloqueNinosHidden": false,
+        "bloqueInvitadoHidden": true,
+        "filas": 1,
+        "filasConDatos": 0,
+        "botonTexto": "Registrar con niños",
+        "botonDeshabilitado": false,
+        "maxAvisoHidden": true,
+        "maxAvisoRole": "status",
+        "seleccionPersistente": true,
+        "seleccionFueraDeSeleccion": true
+      },
+      "conUnNombre": {
+        "filas": 1,
+        "filasConDatos": 1,
+        "botonTexto": "Registrar con 1 niño"
+      },
+      "dosFilasUnaConDatos": {
+        "filas": 2,
+        "filasConDatos": 1,
+        "botonTexto": "Registrar con 1 niño"
+      },
+      "conDosFilas": {
+        "filas": 2,
+        "botonTexto": "Registrar con 2 niños",
+        "legendas": [
+          "Niño 1",
+          "Niño 2"
+        ],
+        "quitars": [
+          {
+            "aria": "Quitar niño 1",
+            "texto": "✕"
+          },
+          {
+            "aria": "Quitar niño 2",
+            "texto": "✕"
+          }
+        ]
+      },
+      "renumeracion": {
+        "filas": 2,
+        "idsError": [
+          "pis-nino-error-res-2",
+          "pis-nino-error-res-3"
+        ],
+        "idsErrorUnicos": true,
+        "legends": [
+          "Niño 1",
+          "Niño 2"
+        ],
+        "legendsEsperadas": [
+          "Niño 1",
+          "Niño 2"
+        ],
+        "quitars": [
+          "Quitar niño 1",
+          "Quitar niño 2"
+        ],
+        "quitarsEsperados": [
+          "Quitar niño 1",
+          "Quitar niño 2"
+        ],
+        "botonRegistrarTexto": "Registrar con 1 niño"
+      },
+      "maximo10": {
+        "filas": 10,
+        "botonAgregarDeshabilitado": true,
+        "avisoHidden": false,
+        "avisoTexto": "Máximo 10 niños por registro",
+        "avisoRole": "status",
+        "avisoId": "pis-max-nino",
+        "botonDescribedby": "pis-max-nino",
+        "avisoInvitadoRole": "status",
+        "botonRegistrarTexto": "Registrar con 1 niño"
+      },
+      "trasQuitarDe10": {
+        "filas": 9,
+        "botonAgregarDeshabilitado": false,
+        "avisoHidden": true,
+        "avisoRole": "status",
+        "botonDescribedby": null,
+        "botonRegistrarTexto": "Registrar con niños"
+      },
+      "rects": {
+        "#btn-mas-nino": {
+          "width": 148.375,
+          "height": 44,
+          "left": 33,
+          "right": 181.375,
+          "top": 3154.46875,
+          "bottom": 3198.46875,
+          "visible": true,
+          "disabled": false
+        },
+        "#pis-ninos .quitar-nino": {
+          "width": 44,
+          "height": 44,
+          "left": 43.59375,
+          "right": 87.59375,
+          "top": 716.03125,
+          "bottom": 760.03125,
+          "visible": true,
+          "disabled": false
+        },
+        "#btn-registrar": {
+          "width": 173.03125,
+          "height": 44,
+          "left": 33,
+          "right": 206.03125,
+          "top": 3211.265625,
+          "bottom": 3255.265625,
+          "visible": true,
+          "disabled": false
+        },
+        "#btn-cambiar-residente": {
+          "width": 97.65625,
+          "height": 44,
+          "left": 44.390625,
+          "right": 142.046875,
+          "top": 313.671875,
+          "bottom": 357.671875,
+          "visible": true,
+          "disabled": false
+        },
+        ".piscina-tipos-opciones label": {
+          "width": 103.734375,
+          "height": 44,
+          "left": 33,
+          "right": 136.734375,
+          "top": 401.859375,
+          "bottom": 445.859375,
+          "visible": true,
+          "disabled": false
+        }
+      },
+      "tipoInvitado": {
+        "bloqueNinosHidden": true,
+        "bloqueInvitadoHidden": false,
+        "padrino": "Invitado de Mariana Gómez",
+        "hayPadrinoMuestra": false,
+        "readonly": 0,
+        "botonTexto": "Registrar invitado",
+        "ayuda": [
+          "Invitado de Mariana Gómez",
+          "Los niños que agregues aquí salen con el invitado.",
+          "Máximo 10 niños por registro"
+        ]
+      },
+      "limpiezaInmediata": {
+        "id": "",
+        "seleccionado": "",
+        "padrino": "",
+        "seleccionHidden": true,
+        "sinSeleccionHidden": false,
+        "resultados": 0,
+        "estadoResultados": "",
+        "botonDeshabilitado": true
+      },
+      "trasBorrarEspera": {
+        "id": "",
+        "padrino": "",
+        "resultados": 0,
+        "estadoResultados": "",
+        "botonDeshabilitado": true
+      },
+      "consultaPendienteDescartada": {
+        "resultados": 0,
+        "estadoResultados": "",
+        "id": ""
+      },
+      "botonCambiar": {
+        "input": "",
+        "id": "",
+        "seleccionado": "",
+        "padrino": "",
+        "focoId": "pis-residente",
+        "botonDeshabilitado": true
+      }
+    },
+    "validaciones": {
+      "edad_abc": {
+        "antes": {
+          "scrollY": 1416,
+          "foco": {
+            "tag": "INPUT",
+            "clase": "nino-edad",
+            "id": ""
+          },
+          "rectTop": 400.03125,
+          "rectBottom": 444.03125
+        },
+        "despues": {
+          "scrollY": 1416,
+          "foco": {
+            "tag": "INPUT",
+            "clase": "nino-edad",
+            "id": ""
+          },
+          "rectTop": 400.03125,
+          "rectBottom": 444.03125,
+          "errorCampo": {
+            "hidden": false,
+            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+            "role": "alert",
+            "visible": true
+          },
+          "aviso": {
+            "hidden": true,
+            "texto": "",
+            "role": "alert",
+            "visible": false
+          },
+          "edadInvalida": "true",
+          "campos": {
+            "nombres": {
+              "ariaInvalid": null,
+              "descritoPor": null,
+              "targetExiste": false,
+              "targetTexto": null,
+              "targetRole": null,
+              "targetVisible": false,
+              "targetMismoError": false,
+              "targetDespuesCampo": false,
+              "targetDentroFila": false,
+              "yaVisible": false
+            },
+            "apellidos": {
+              "ariaInvalid": null,
+              "descritoPor": null,
+              "targetExiste": false,
+              "targetTexto": null,
+              "targetRole": null,
+              "targetVisible": false,
+              "targetMismoError": false,
+              "targetDespuesCampo": false,
+              "targetDentroFila": false,
+              "yaVisible": false
+            },
+            "edad": {
+              "ariaInvalid": "true",
+              "descritoPor": "pis-nino-error-res-1",
+              "targetExiste": true,
+              "targetTexto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+              "targetRole": "alert",
+              "targetVisible": true,
+              "targetMismoError": true,
+              "targetDespuesCampo": true,
+              "targetDentroFila": true,
+              "yaVisible": true
+            }
+          },
+          "valores": {
+            "nombres": "Ana",
+            "apellidos": "López",
+            "edad": "abc"
+          }
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "sinPost": true,
+        "describedbyOk": true,
+        "soloEdadInvalida": true
+      },
+      "edad_18": {
+        "antes": {
+          "scrollY": 1415,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 401.03125,
+          "rectBottom": 445.03125
+        },
+        "despues": {
+          "scrollY": 1415,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 401.03125,
+          "rectBottom": 445.03125,
+          "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
+          "ariaInvalid": "true",
+          "descritoPor": "pis-nino-error-res-1",
+          "targetExiste": true,
+          "targetMismoError": true,
+          "targetVisible": true,
+          "targetDespuesCampo": true,
+          "targetDentroFila": true,
+          "targetRole": "alert",
+          "targetTexto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "valorEdad": "18",
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "describedbyOk": true
+      },
+      "edad_7abc": {
+        "antes": {
+          "scrollY": 1415,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 401.03125,
+          "rectBottom": 445.03125
+        },
+        "despues": {
+          "scrollY": 1415,
+          "focoClase": "nino-edad",
+          "focoTag": "INPUT",
+          "rectTop": 401.03125,
+          "rectBottom": 445.03125,
+          "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
+          "ariaInvalid": "true",
+          "descritoPor": "pis-nino-error-res-1",
+          "targetExiste": true,
+          "targetMismoError": true,
+          "targetVisible": true,
+          "targetDespuesCampo": true,
+          "targetDentroFila": true,
+          "targetRole": "alert",
+          "targetTexto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+          "valorEdad": "7abc",
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "describedbyOk": true
+      },
+      "fila_a_medias": {
+        "antes": {
+          "scrollY": 1415,
+          "focoClase": "nino-nombres",
+          "rectTop": 253.03125,
+          "rectBottom": 297.03125,
+          "valor": "Ana"
+        },
+        "despues": {
+          "scrollY": 1415,
+          "focoClase": "nino-nombres",
+          "rectTop": 253.03125,
+          "rectBottom": 297.03125,
+          "error": "Escribe el apellido del niño 1",
+          "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
+          "ariaInvalidApellidos": "true",
+          "campos": {
+            "nombres": {
+              "ariaInvalid": null,
+              "descritoPor": null,
+              "targetExiste": false,
+              "targetMismoError": false,
+              "targetVisible": false,
+              "targetDespuesCampo": false,
+              "targetDentroFila": false,
+              "targetRole": null,
+              "targetTexto": null
+            },
+            "apellidos": {
+              "ariaInvalid": "true",
+              "descritoPor": "pis-nino-error-res-1",
+              "targetExiste": true,
+              "targetMismoError": true,
+              "targetVisible": true,
+              "targetDespuesCampo": true,
+              "targetDentroFila": true,
+              "targetRole": "alert",
+              "targetTexto": "Escribe el apellido del niño 1"
+            }
+          },
+          "valorNombres": "Ana",
+          "valorApellidos": "",
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "sinPost": true,
+        "describedbyOk": true,
+        "soloApellidosInvalido": true
+      },
+      "invitado_sin_nombres": {
+        "antes": {
+          "scrollY": 1235,
+          "focoId": "pis-invitado-nombres",
+          "rectTop": 400.4375,
+          "rectBottom": 444.4375
+        },
+        "despues": {
+          "scrollY": 1235,
+          "focoId": "pis-invitado-nombres",
+          "rectTop": 400.4375,
+          "rectBottom": 444.4375,
+          "errorInvitado": {
+            "hidden": false,
+            "texto": "Escribe los nombres del invitado",
+            "role": "alert",
+            "visible": true,
+            "despuesDeInputs": true,
+            "dentroBloque": true,
+            "rect": {
+              "top": 461.21875,
+              "bottom": 479.21875,
+              "height": 18
+            }
+          },
+          "campos": {
+            "nombres": {
+              "ariaInvalid": "true",
+              "descritoPor": "pis-error-invitado",
+              "targetExiste": true,
+              "targetMismoError": true,
+              "targetVisible": true,
+              "targetDespuesCampo": true,
+              "targetDentroBloque": true,
+              "targetRole": "alert",
+              "targetTexto": "Escribe los nombres del invitado"
+            },
+            "apellidos": {
+              "ariaInvalid": "true",
+              "descritoPor": "pis-error-invitado",
+              "targetExiste": true,
+              "targetMismoError": true,
+              "targetVisible": true,
+              "targetDespuesCampo": true,
+              "targetDentroBloque": true,
+              "targetRole": "alert",
+              "targetTexto": "Escribe los nombres del invitado"
+            }
+          },
+          "aviso": {
+            "hidden": true,
+            "texto": "",
+            "visible": false
+          },
+          "nombresInvalido": "true",
+          "apellidosInvalido": "true",
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "describedbyOk": true
+      },
+      "invitado_sin_apellidos": {
+        "antes": {
+          "scrollY": 1235,
+          "focoId": "pis-invitado-apellidos",
+          "rectTop": 400.4375,
+          "rectBottom": 444.4375,
+          "valorNombres": "Felipe"
+        },
+        "despues": {
+          "scrollY": 1235,
+          "focoId": "pis-invitado-apellidos",
+          "rectTop": 400.4375,
+          "rectBottom": 444.4375,
+          "errorInvitado": {
+            "hidden": false,
+            "texto": "Escribe los apellidos del invitado",
+            "role": "alert",
+            "visible": true,
+            "despuesDeInputs": true,
+            "dentroBloque": true,
+            "rect": {
+              "top": 461.21875,
+              "bottom": 479.21875,
+              "height": 18
+            }
+          },
+          "campos": {
+            "nombres": {
+              "ariaInvalid": null,
+              "descritoPor": null,
+              "targetExiste": false,
+              "targetMismoError": false,
+              "targetVisible": false,
+              "targetDespuesCampo": false,
+              "targetDentroBloque": false,
+              "targetRole": null,
+              "targetTexto": null
+            },
+            "apellidos": {
+              "ariaInvalid": "true",
+              "descritoPor": "pis-error-invitado",
+              "targetExiste": true,
+              "targetMismoError": true,
+              "targetVisible": true,
+              "targetDespuesCampo": true,
+              "targetDentroBloque": true,
+              "targetRole": "alert",
+              "targetTexto": "Escribe los apellidos del invitado"
+            }
+          },
+          "aviso": {
+            "hidden": true,
+            "texto": "",
+            "visible": false
+          },
+          "apellidosInvalido": "true",
+          "nombresValor": "Felipe",
+          "sinPost": true
+        },
+        "focoIgual": true,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
+        "describedbyOk": true
+      }
+    },
+    "pii_dom": {
+      "dataPersona": 0,
+      "dataNinos": 0,
+      "dataConNombresMenores": [],
+      "styleAttrs": 0,
+      "styleEnHtml": 0,
+      "resumen": "4 grupos · 7 personas dentro",
+      "hayTablaEnAhora": false,
+      "hoyEsLista": true,
+      "hoyTieneTabla": false,
+      "lang": "es",
+      "titulo": "Piscina — VIE",
+      "navType": "navigate",
+      "htmlContieneDataPersona": false,
+      "htmlContieneDataNinos": false,
+      "htmlContieneStyleInline": false,
+      "hoyContieneAunDentro": true,
+      "hoyContieneDuracion": true,
+      "hoyContieneRegistroPor": true,
+      "hoyFilas": 9
+    },
+    "etiquetas_validaciones": {
+      "aria_invalid": {
+        "edad_abc": "true",
+        "fila_a_medias_apellidos": "true",
+        "invitado_nombres": "true",
+        "invitado_apellidos": "true"
+      },
+      "role_alert": {
+        "pis_error": "alert",
+        "pis_error_invitado": "alert"
+      }
+    },
+    "estatico": {
+      "js_alert": false,
+      "js_confirm": false,
+      "js_innerhtml": false,
+      "template_style_inline": false,
+      "template_data_persona": false,
+      "template_data_ninos": false
+    }
+  },
+  "contraste": [
+    {
+      "selector": ".chip.tipo-adulto",
+      "visible": true,
+      "texto": "Adulto",
+      "color": "rgb(27, 94, 32)",
+      "fondo": "rgb(232, 245, 233)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 7.0,
+      "nombre": "chip tipo-adulto",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".chip.tipo-nino",
+      "visible": true,
+      "texto": "Niño",
+      "color": "rgb(141, 110, 0)",
+      "fondo": "rgb(255, 248, 225)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 4.53,
+      "nombre": "chip tipo-nino",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".chip.tipo-invitado",
+      "visible": true,
+      "texto": "Invitado",
+      "color": "rgb(69, 39, 160)",
+      "fondo": "rgb(237, 231, 246)",
+      "fontSize": "12.48px",
+      "fontWeight": "400",
+      "ratio": 8.47,
+      "nombre": "chip tipo-invitado",
+      "cumpleAA": true
+    },
+    {
+      "selector": ".piscina-grupo-huerfano .alert.alerta",
+      "visible": true,
+      "texto": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+      "color": "rgb(141, 110, 0)",
+      "fondo": "rgb(255, 248, 225)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.53,
+      "nombre": "aviso huérfano (.alert.alerta)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-ninos .piscina-nino .piscina-error-campo",
+      "visible": true,
+      "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 255, 255)",
+      "fontSize": "13.6px",
+      "fontWeight": "500",
+      "ratio": 5.62,
+      "nombre": "error de campo (.piscina-error-campo)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error-invitado",
+      "visible": true,
+      "texto": "Escribe los apellidos del invitado",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 255, 255)",
+      "fontSize": "13.6px",
+      "fontWeight": "500",
+      "ratio": 5.62,
+      "nombre": "error de invitado (#pis-error-invitado)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error",
+      "visible": true,
+      "texto": "Completa nombres y apellidos de al menos un niño",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 235, 238)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.92,
+      "nombre": "aviso flotante #pis-error (390 px)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error",
+      "visible": true,
+      "texto": "Completa nombres y apellidos de al menos un niño",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 235, 238)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.92,
+      "nombre": "aviso flotante #pis-error (320 px)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#piscina-aviso",
+      "visible": true,
+      "texto": "Salió de la piscina: Carlos Pérez, Lucía Pérez",
+      "color": "rgb(46, 125, 50)",
+      "fondo": "rgb(232, 245, 233)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.56,
+      "nombre": "aviso éxito (.alert.ok)",
+      "cumpleAA": true
+    }
+  ],
+  "rendimiento": {
+    "sin_q": {
+      "etiqueta": "GET /piscina sin q",
+      "ruta": "/piscina",
+      "muestras_ms": [
+        17.7,
+        17.6,
+        20.6
+      ],
+      "mediana_ms": 17.7,
+      "min_ms": 17.6,
+      "max_ms": 20.6,
+      "rango_ms": 3.0,
+      "bytes_html": 62650
+    },
+    "con_q_nino": {
+      "etiqueta": "GET /piscina?q=Hijo060Uno (niño único)",
+      "ruta": "/piscina?q=Hijo060Uno",
+      "muestras_ms": [
+        20.0,
+        26.3,
+        19.2
+      ],
+      "mediana_ms": 20.0,
+      "min_ms": 19.2,
+      "max_ms": 26.3,
+      "rango_ms": 7.1,
+      "bytes_html": 42380,
+      "coincideGrupo060": true
+    },
+    "con_q_comun": {
+      "etiqueta": "GET /piscina?q=Familiar (120 grupos)",
+      "ruta": "/piscina?q=Familiar",
+      "muestras_ms": [
+        20.7,
+        18.6,
+        19.2
+      ],
+      "mediana_ms": 19.2,
+      "min_ms": 18.6,
+      "max_ms": 20.7,
+      "rango_ms": 2.1,
+      "bytes_html": 62684
+    },
+    "calentamiento_ms": 17.8,
+    "umbral_ms": 500,
+    "cumple_umbral": true
+  },
+  "resultados": {
+    "grupos": {
+      "tarjetas": [
+        {
+          "nombre": "Mariana Gómez",
+          "chip": "Adulto",
+          "botonTexto": "Salir con 2 niños",
+          "salirId": "1",
+          "huerfano": false,
+          "vinculo": "",
+          "ninos": [
+            "Sofía Gómez · 7 años",
+            "Mateo Gómez"
+          ]
+        },
+        {
+          "nombre": "Carlos Pérez",
+          "chip": "Invitado",
+          "botonTexto": "Salir con 1 niño",
+          "salirId": "4",
+          "huerfano": false,
+          "vinculo": "Invitado de Mariana Gómez",
+          "ninos": [
+            "Lucía Pérez · 4 años"
+          ]
+        },
+        {
+          "nombre": "Laura Martínez",
+          "chip": "Adulto",
+          "botonTexto": "Salir",
+          "salirId": "6",
+          "huerfano": false,
+          "vinculo": "",
+          "ninos": []
+        },
+        {
+          "nombre": "Tomás Salazar",
+          "chip": "Niño",
+          "botonTexto": null,
+          "salirId": null,
+          "huerfano": true,
+          "vinculo": "con Carlos Salazar",
+          "ninos": []
+        }
+      ],
+      "marianaDosNinos": true,
+      "marianaSofia7": true,
+      "marianaMateoSinEdad": true,
+      "marianaBoton": "Salir con 2 niños",
+      "marianaBotonDosNinos": true,
+      "marianaOrden": [
+        "Sofía Gómez",
+        "Mateo Gómez"
+      ],
+      "marianaOrdenEspecificado": true,
+      "invitadoSeparado": true,
+      "invitadoTextoVinculo": "Invitado de Mariana Gómez",
+      "invitadoContieneMariana": true,
+      "invitadoVinculoCapitalizado": true,
+      "invitadoBoton": "Salir con 1 niño",
+      "invitadoBotonUnNino": true,
+      "invitadoHijo": true,
+      "lauraSinNinos": true,
+      "marianaSinHijoInvitado": true,
+      "invitadoSinHijosMariana": true
+    },
+    "huerfano": {
+      "encontrado": true,
+      "nombre": "Tomás Salazar",
+      "avisoVisible": true,
+      "avisoNeutro": true,
+      "textoAviso": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+      "tieneDataSalir": false,
+      "chip": "Niño",
+      "vinculo": "con Carlos Salazar"
+    },
+    "busqueda": {
+      "sofia": {
+        "url": "http://127.0.0.1:8011/piscina?q=Sof%C3%ADa",
+        "grupos": 1,
+        "nombres": [
+          "Mariana Gómez"
+        ],
+        "tieneMariana": true,
+        "tieneSofia": true,
+        "boton": "Salir con 2 niños",
+        "botonSalida": true,
+        "overflow": {
+          "docScrollWidth": 390,
+          "docClientWidth": 390,
+          "docOverflow": 0,
+          "bodyScrollWidth": 390,
+          "bodyClientWidth": 390,
+          "bodyOverflow": 0,
+          "innerWidth": 390,
+          "innerHeight": 844
+        }
+      },
+      "destino_torre_4_1005": {
+        "url": "http://127.0.0.1:8011/piscina?q=Torre+4+1005",
+        "grupos": 2,
+        "nombres": [
+          "Mariana Gómez",
+          "Carlos Pérez"
+        ],
+        "incluyeMariana": true,
+        "incluyeInvitado": true,
+        "excluyeLaura": true,
+        "excluyeHuerfano": true
+      },
+      "q_202": {
+        "url": "http://127.0.0.1:8011/piscina?q=202",
+        "grupos": 0,
+        "texto": "Buscar en la piscina\nBuscar\n\nSin coincidencias para \"202\". Limpiar búsqueda",
+        "vacío": true,
+        "detalle": {
+          "texto": "Buscar en la piscina\nBuscar\n\nSin coincidencias para \"202\". Limpiar búsqueda",
+          "hintTexto": "Sin coincidencias para \"202\". Limpiar búsqueda",
+          "hintTextoNormalizado": "Sin coincidencias para \"202\". Limpiar búsqueda",
+          "linkTexto": "Limpiar búsqueda",
+          "linkHref": "/piscina",
+          "grupos": 0,
+          "resumen": false,
+          "piscinaVacia": false,
+          "sinCoincidencias": true,
+          "soloEstadoVacio": true
+        },
+        "errores": []
+      }
+    },
+    "dom_pii": {
+      "dataPersona": 0,
+      "dataNinos": 0,
+      "dataConNombresMenores": [],
+      "styleAttrs": 0,
+      "styleEnHtml": 0,
+      "resumen": "4 grupos · 7 personas dentro",
+      "hayTablaEnAhora": false,
+      "hoyEsLista": true,
+      "hoyTieneTabla": false,
+      "lang": "es",
+      "titulo": "Piscina — VIE",
+      "navType": "navigate",
+      "htmlContieneDataPersona": false,
+      "htmlContieneDataNinos": false,
+      "htmlContieneStyleInline": false,
+      "hoyContieneAunDentro": true,
+      "hoyContieneDuracion": true,
+      "hoyContieneRegistroPor": true,
+      "hoyFilas": 9
+    },
+    "overflow_320": {
+      "docScrollWidth": 320,
+      "docClientWidth": 320,
+      "docOverflow": 0,
+      "bodyScrollWidth": 320,
+      "bodyClientWidth": 320,
+      "bodyOverflow": 0,
+      "innerWidth": 320,
+      "innerHeight": 844
+    },
+    "placeholder_movil_390": {
+      "placeholder": "Ej: Mariana o Torre 4 1005",
+      "anchoTexto": 188.5,
+      "disponible": 283.8,
+      "cabe": true,
+      "inputWidth": 324,
+      "inputLeft": 33,
+      "inputRight": 357,
+      "fontSize": "16px",
+      "rect": {
+        "left": 33,
+        "right": 357,
+        "width": 324
+      }
+    },
+    "placeholder_320": {
+      "placeholder": "Ej: Mariana o Torre 4 1005",
+      "anchoTexto": 188.5,
+      "disponible": 213.8,
+      "cabe": true,
+      "inputWidth": 254,
+      "inputLeft": 33,
+      "inputRight": 287,
+      "fontSize": "16px",
+      "rect": {
+        "left": 33,
+        "right": 287,
+        "width": 254
+      }
+    },
+    "segmentos_390": {
+      "gridTemplateColumns": "103.734px 103.734px 103.75px",
+      "columnasResueltas": 3,
+      "columnasPx": [
+        103.73,
+        103.73,
+        103.75
+      ],
+      "items": [
+        {
+          "texto": "Entra solo",
+          "rect": {
+            "left": 33,
+            "top": 1462.265625,
+            "right": 136.734375,
+            "bottom": 1506.265625,
+            "width": 103.734375,
+            "height": 44
+          },
+          "width": 103.734375,
+          "height": 44,
+          "left": 33,
+          "right": 136.734375,
+          "top": 1462.265625,
+          "bottom": 1506.265625,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 102,
+          "clientWidth": 102,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 51.625,
+              "top": 1473.4375,
+              "right": 118.109375,
+              "bottom": 1493.4375,
+              "width": 66.484375,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        },
+        {
+          "texto": "Con niños",
+          "rect": {
+            "left": 143.125,
+            "top": 1462.265625,
+            "right": 246.859375,
+            "bottom": 1506.265625,
+            "width": 103.734375,
+            "height": 44
+          },
+          "width": 103.734375,
+          "height": 44,
+          "left": 143.125,
+          "right": 246.859375,
+          "top": 1462.265625,
+          "bottom": 1506.265625,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 102,
+          "clientWidth": 102,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 162.390625,
+              "top": 1473.4375,
+              "right": 227.59375,
+              "bottom": 1493.4375,
+              "width": 65.203125,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        },
+        {
+          "texto": "Invitado",
+          "rect": {
+            "left": 253.25,
+            "top": 1462.265625,
+            "right": 357,
+            "bottom": 1506.265625,
+            "width": 103.75,
+            "height": 44
+          },
+          "width": 103.75,
+          "height": 44,
+          "left": 253.25,
+          "right": 357,
+          "top": 1462.265625,
+          "bottom": 1506.265625,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 102,
+          "clientWidth": 102,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 278.796875,
+              "top": 1473.4375,
+              "right": 331.4375,
+              "bottom": 1493.4375,
+              "width": 52.640625,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        }
+      ],
+      "gapsX": [
+        6.39,
+        6.39
+      ],
+      "gapsY": [
+        -44,
+        -44
+      ],
+      "casiIgual": {},
+      "tresColumnasIguales": true,
+      "unaColumnaApilada": false,
+      "todasCaben": true,
+      "sinRecorteTexto": true,
+      "maxLineasTexto": 1,
+      "cardRect": {
+        "left": 16,
+        "right": 374,
+        "width": 358
+      }
+    },
+    "segmentos_320": {
+      "gridTemplateColumns": "254px",
+      "columnasResueltas": 1,
+      "columnasPx": [
+        254
+      ],
+      "items": [
+        {
+          "texto": "Entra solo",
+          "rect": {
+            "left": 33,
+            "top": 1574.359375,
+            "right": 287,
+            "bottom": 1618.359375,
+            "width": 254,
+            "height": 44
+          },
+          "width": 254,
+          "height": 44,
+          "left": 33,
+          "right": 287,
+          "top": 1574.359375,
+          "bottom": 1618.359375,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 252,
+          "clientWidth": 252,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 126.75,
+              "top": 1585.53125,
+              "right": 193.234375,
+              "bottom": 1605.53125,
+              "width": 66.484375,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        },
+        {
+          "texto": "Con niños",
+          "rect": {
+            "left": 33,
+            "top": 1624.75,
+            "right": 287,
+            "bottom": 1668.75,
+            "width": 254,
+            "height": 44
+          },
+          "width": 254,
+          "height": 44,
+          "left": 33,
+          "right": 287,
+          "top": 1624.75,
+          "bottom": 1668.75,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 252,
+          "clientWidth": 252,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 127.390625,
+              "top": 1635.921875,
+              "right": 192.59375,
+              "bottom": 1655.921875,
+              "width": 65.203125,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        },
+        {
+          "texto": "Invitado",
+          "rect": {
+            "left": 33,
+            "top": 1675.140625,
+            "right": 287,
+            "bottom": 1719.140625,
+            "width": 254,
+            "height": 44
+          },
+          "width": 254,
+          "height": 44,
+          "left": 33,
+          "right": 287,
+          "top": 1675.140625,
+          "bottom": 1719.140625,
+          "dentroTarjeta": true,
+          "dentroViewport": true,
+          "scrollWidth": 252,
+          "clientWidth": 252,
+          "scrollHeight": 42,
+          "clientHeight": 42,
+          "sinRecorte": true,
+          "textoRects": [
+            {
+              "left": 133.671875,
+              "top": 1686.3125,
+              "right": 186.3125,
+              "bottom": 1706.3125,
+              "width": 52.640625,
+              "height": 20
+            }
+          ],
+          "lineas": 1,
+          "textoDentro": true
+        }
+      ],
+      "gapsX": [
+        -254,
+        -254
+      ],
+      "gapsY": [
+        6.39,
+        6.39
+      ],
+      "casiIgual": {},
+      "tresColumnasIguales": false,
+      "unaColumnaApilada": true,
+      "todasCaben": true,
+      "sinRecorteTexto": true,
+      "maxLineasTexto": 1,
+      "cardRect": {
+        "left": 16,
+        "right": 304,
+        "width": 288
+      }
+    },
+    "dialogo_ux": {
+      "singular": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Sale de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Sale de la piscina:",
+        "items": [
+          "Laura Martínez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true,
+        "errores": []
+      },
+      "singularCierre": {
+        "abierto": false,
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        },
+        "activo": {
+          "id": "",
+          "tag": "BUTTON"
+        }
+      },
+      "plural": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmar salida",
+        "texto": "Salen de la piscina:",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmar salida",
+        "ariaDescribedbyTexto": "Salen de la piscina:",
+        "items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "cancelarTexto": "Cancelar",
+        "aceptarTexto": "Sí, marcar salida",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Cancelar",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true,
+        "errores": []
+      },
+      "pluralCierre": {
+        "abierto": false,
+        "red": {
+          "peticiones": [],
+          "respuestas": []
+        },
+        "activo": {
+          "id": "",
+          "tag": "BUTTON"
+        }
+      }
+    },
+    "idioma_fr": {
+      "lang": "fr-CA",
+      "tipos": [
+        "Sans enfant",
+        "Avec enfants",
+        "Invité"
+      ],
+      "grupos": [
+        {
+          "nombre": "Mariana Gómez",
+          "boton": "Sortir avec 2 enfants",
+          "vinculo": ""
+        },
+        {
+          "nombre": "Carlos Pérez",
+          "boton": "Sortir avec 1 enfant",
+          "vinculo": "Invité de Mariana Gómez"
+        },
+        {
+          "nombre": "Laura Martínez",
+          "boton": "Sortir",
+          "vinculo": ""
+        },
+        {
+          "nombre": "Tomás Salazar",
+          "boton": null,
+          "vinculo": "avec Carlos Salazar"
+        }
+      ],
+      "hoyTexto": "Mariana Gómez\nAdulte\nT4 · 1005\nEntrée: 25/12 13:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nSofía Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 13:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nMateo Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 13:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 13:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLucía Pérez\nEnfant\nT4 · 1005\nEntrée: 25/12 13:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLaura Martínez\nAdulte\nT1 · 101-A\nEntrée: 25/12 13:02\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nTomás Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 11:02\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Salazar\nAdulte\nT2 · 301\nEntrée: 25/12 10:32\nSortie: 25/12 11:22\n50min\n\nEnregistré par : Diana Ríos\n\nDiego Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 10:32\nSortie: 25/12 11:22\n50min\n\nEnregistré par : Diana Ríos",
+      "placeholder": "p. ex. Mariana ou Tour 4 1005",
+      "placeholderInvitado": "p. ex. Carlos",
+      "etiqueta": "Rechercher dans la piscine",
+      "huerfano": "Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration.",
+      "maxNinoRole": "status",
+      "maxInvNinoRole": "status",
+      "dialogo": {
+        "existe": true,
+        "abierto": true,
+        "modal": true,
+        "dialogClass": "dialogo-entrega",
+        "titulo": "Confirmer la sortie",
+        "texto": "Quittent la piscine :",
+        "ariaLabelledby": "salida-titulo",
+        "ariaDescribedby": "salida-texto",
+        "ariaLabelledbyExiste": true,
+        "ariaDescribedbyExiste": true,
+        "ariaLabelledbyTexto": "Confirmer la sortie",
+        "ariaDescribedbyTexto": "Quittent la piscine :",
+        "items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "cancelarTexto": "Annuler",
+        "aceptarTexto": "Oui, enregistrer la sortie",
+        "aceptarDeshabilitado": false,
+        "activo": {
+          "tag": "BUTTON",
+          "id": "salida-cancelar",
+          "clase": "button secundario",
+          "texto": "Annuler",
+          "esOpener": false,
+          "focusVisible": false
+        },
+        "activoOutline": {
+          "style": "none",
+          "width": "3px",
+          "color": "rgb(27, 94, 32)"
+        },
+        "openerMarcado": true
+      },
+      "dialogoCerrado": true,
+      "overflow": {
+        "docScrollWidth": 390,
+        "docClientWidth": 390,
+        "docOverflow": 0,
+        "bodyScrollWidth": 390,
+        "bodyClientWidth": 390,
+        "bodyOverflow": 0,
+        "innerWidth": 390,
+        "innerHeight": 844
+      },
+      "segmentos": {
+        "gridTemplateColumns": "103.734px 103.734px 103.75px",
+        "columnasResueltas": 3,
+        "columnasPx": [
+          103.73,
+          103.73,
+          103.75
+        ],
+        "items": [
+          {
+            "texto": "Sans enfant",
+            "rect": {
+              "left": 33,
+              "top": 1527.453125,
+              "right": 136.734375,
+              "bottom": 1571.453125,
+              "width": 103.734375,
+              "height": 44
+            },
+            "width": 103.734375,
+            "height": 44,
+            "left": 33,
+            "right": 136.734375,
+            "top": 1527.453125,
+            "bottom": 1571.453125,
+            "dentroTarjeta": true,
+            "dentroViewport": true,
+            "scrollWidth": 102,
+            "clientWidth": 102,
+            "scrollHeight": 42,
+            "clientHeight": 42,
+            "sinRecorte": true,
+            "textoRects": [
+              {
+                "left": 45.984375,
+                "top": 1538.625,
+                "right": 123.75,
+                "bottom": 1558.625,
+                "width": 77.765625,
+                "height": 20
+              }
+            ],
+            "lineas": 1,
+            "textoDentro": true
+          },
+          {
+            "texto": "Avec enfants",
+            "rect": {
+              "left": 143.125,
+              "top": 1527.453125,
+              "right": 246.859375,
+              "bottom": 1571.453125,
+              "width": 103.734375,
+              "height": 44
+            },
+            "width": 103.734375,
+            "height": 44,
+            "left": 143.125,
+            "right": 246.859375,
+            "top": 1527.453125,
+            "bottom": 1571.453125,
+            "dentroTarjeta": true,
+            "dentroViewport": true,
+            "scrollWidth": 102,
+            "clientWidth": 102,
+            "scrollHeight": 42,
+            "clientHeight": 42,
+            "sinRecorte": true,
+            "textoRects": [
+              {
+                "left": 153.75,
+                "top": 1538.625,
+                "right": 236.234375,
+                "bottom": 1558.625,
+                "width": 82.484375,
+                "height": 20
+              }
+            ],
+            "lineas": 1,
+            "textoDentro": true
+          },
+          {
+            "texto": "Invité",
+            "rect": {
+              "left": 253.25,
+              "top": 1527.453125,
+              "right": 357,
+              "bottom": 1571.453125,
+              "width": 103.75,
+              "height": 44
+            },
+            "width": 103.75,
+            "height": 44,
+            "left": 253.25,
+            "right": 357,
+            "top": 1527.453125,
+            "bottom": 1571.453125,
+            "dentroTarjeta": true,
+            "dentroViewport": true,
+            "scrollWidth": 102,
+            "clientWidth": 102,
+            "scrollHeight": 42,
+            "clientHeight": 42,
+            "sinRecorte": true,
+            "textoRects": [
+              {
+                "left": 287.34375,
+                "top": 1538.625,
+                "right": 322.90625,
+                "bottom": 1558.625,
+                "width": 35.5625,
+                "height": 20
+              }
+            ],
+            "lineas": 1,
+            "textoDentro": true
+          }
+        ],
+        "gapsX": [
+          6.39,
+          6.39
+        ],
+        "gapsY": [
+          -44,
+          -44
+        ],
+        "casiIgual": {},
+        "tresColumnasIguales": true,
+        "unaColumnaApilada": false,
+        "todasCaben": true,
+        "sinRecorteTexto": true,
+        "maxLineasTexto": 1,
+        "cardRect": {
+          "left": 16,
+          "right": 374,
+          "width": 358
+        }
+      }
+    },
+    "vinculos_idioma": {
+      "es": {
+        "esperado": "Invitado de Mariana Gómez",
+        "lang": "es",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Invitado de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 13:12\nSalir con 1 niño\n\nInvitado de Mariana Gómez\n\nLucía Pérez · 4 años",
+        "padrino": "Invitado de Mariana Gómez",
+        "padrinoOk": true,
+        "huerfano": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+        "huerfanoEsperado": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+        "huerfanoOk": true,
+        "tipos": [
+          "Entra solo",
+          "Con niños",
+          "Invitado"
+        ],
+        "tiposEsperados": [
+          "Entra solo",
+          "Con niños",
+          "Invitado"
+        ],
+        "tiposOk": true,
+        "placeholderInvitado": "Ej: Carlos",
+        "placeholderInvitadoEsperado": "Ej: Carlos",
+        "placeholderInvitadoOk": true,
+        "maxRoles": {
+          "nino": "status",
+          "invitado": "status"
+        },
+        "dialogoUno": {
+          "titulo": "Confirmar salida",
+          "texto": "Sale de la piscina:",
+          "items": [
+            "Laura Martínez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Sale de la piscina:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoVarios": {
+          "titulo": "Confirmar salida",
+          "texto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar salida",
+          "ariaDescribedbyTexto": "Salen de la piscina:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoUnoEsperado": "Sale de la piscina:",
+        "dialogoVariosEsperado": "Salen de la piscina:",
+        "tituloEsperado": "Confirmar salida",
+        "dialogoCerradoSinPost": true,
+        "seleccion": {
+          "focoId": "pis-seleccionado",
+          "focoTag": "P",
+          "texto": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+          "role": "status",
+          "ariaLive": "polite",
+          "tabindex": "-1",
+          "fueraDeSeleccion": true,
+          "visible": true
+        },
+        "seleccionEsperada": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+        "botonNinos": {
+          "texto": "Registrar con niños",
+          "filas": 1
+        },
+        "botonNinosEsperado": "Registrar con niños",
+        "segmentos": {
+          "gridTemplateColumns": "103.734px 103.734px 103.75px",
+          "columnasResueltas": 3,
+          "columnasPx": [
+            103.73,
+            103.73,
+            103.75
+          ],
+          "items": [
+            {
+              "texto": "Entra solo",
+              "rect": {
+                "left": 33,
+                "top": 1462.265625,
+                "right": 136.734375,
+                "bottom": 1506.265625,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 33,
+              "right": 136.734375,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 51.625,
+                  "top": 1473.4375,
+                  "right": 118.109375,
+                  "bottom": 1493.4375,
+                  "width": 66.484375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Con niños",
+              "rect": {
+                "left": 143.125,
+                "top": 1462.265625,
+                "right": 246.859375,
+                "bottom": 1506.265625,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 143.125,
+              "right": 246.859375,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 162.390625,
+                  "top": 1473.4375,
+                  "right": 227.59375,
+                  "bottom": 1493.4375,
+                  "width": 65.203125,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Invitado",
+              "rect": {
+                "left": 253.25,
+                "top": 1462.265625,
+                "right": 357,
+                "bottom": 1506.265625,
+                "width": 103.75,
+                "height": 44
+              },
+              "width": 103.75,
+              "height": 44,
+              "left": 253.25,
+              "right": 357,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 278.796875,
+                  "top": 1473.4375,
+                  "right": 331.4375,
+                  "bottom": 1493.4375,
+                  "width": 52.640625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            6.39,
+            6.39
+          ],
+          "gapsY": [
+            -44,
+            -44
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": true,
+          "unaColumnaApilada": false,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 1,
+          "cardRect": {
+            "left": 16,
+            "right": 374,
+            "width": 358
+          }
+        },
+        "errores": []
+      },
+      "en": {
+        "esperado": "Guest of Mariana Gómez",
+        "lang": "en-US",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Guest of Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nGuest\nT4 · 1005\nEntry: 25/12 13:12\nExit with 1 child\n\nGuest of Mariana Gómez\n\nLucía Pérez · 4 years old",
+        "padrino": "Guest of Mariana Gómez",
+        "padrinoOk": true,
+        "huerfano": "No open companion: cannot leave alone. Ask administration.",
+        "huerfanoEsperado": "No open companion: cannot leave alone. Ask administration.",
+        "huerfanoOk": true,
+        "tipos": [
+          "Enters alone",
+          "With children",
+          "Guest"
+        ],
+        "tiposEsperados": [
+          "Enters alone",
+          "With children",
+          "Guest"
+        ],
+        "tiposOk": true,
+        "placeholderInvitado": "e.g. Carlos",
+        "placeholderInvitadoEsperado": "e.g. Carlos",
+        "placeholderInvitadoOk": true,
+        "maxRoles": {
+          "nino": "status",
+          "invitado": "status"
+        },
+        "dialogoUno": {
+          "titulo": "Confirm exit",
+          "texto": "Leaving the pool:",
+          "items": [
+            "Laura Martínez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirm exit",
+          "ariaDescribedbyTexto": "Leaving the pool:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoVarios": {
+          "titulo": "Confirm exit",
+          "texto": "Leaving the pool:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirm exit",
+          "ariaDescribedbyTexto": "Leaving the pool:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoUnoEsperado": "Leaving the pool:",
+        "dialogoVariosEsperado": "Leaving the pool:",
+        "tituloEsperado": "Confirm exit",
+        "dialogoCerradoSinPost": true,
+        "seleccion": {
+          "focoId": "pis-seleccionado",
+          "focoTag": "P",
+          "texto": "Selected: Mariana Gómez · Tower 4 · Apartment 1005",
+          "role": "status",
+          "ariaLive": "polite",
+          "tabindex": "-1",
+          "fueraDeSeleccion": true,
+          "visible": true
+        },
+        "seleccionEsperada": "Selected: Mariana Gómez · Tower 4 · Apartment 1005",
+        "botonNinos": {
+          "texto": "Record with children",
+          "filas": 1
+        },
+        "botonNinosEsperado": "Record with children",
+        "segmentos": {
+          "gridTemplateColumns": "103.734px 103.734px 103.75px",
+          "columnasResueltas": 3,
+          "columnasPx": [
+            103.73,
+            103.73,
+            103.75
+          ],
+          "items": [
+            {
+              "texto": "Enters alone",
+              "rect": {
+                "left": 33,
+                "top": 1459.265625,
+                "right": 136.734375,
+                "bottom": 1510.953125,
+                "width": 103.734375,
+                "height": 51.6875
+              },
+              "width": 103.734375,
+              "height": 51.6875,
+              "left": 33,
+              "right": 136.734375,
+              "top": 1459.265625,
+              "bottom": 1510.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 43.890625,
+                  "top": 1474.28125,
+                  "right": 125.828125,
+                  "bottom": 1494.28125,
+                  "width": 81.9375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "With children",
+              "rect": {
+                "left": 143.125,
+                "top": 1459.265625,
+                "right": 246.859375,
+                "bottom": 1510.953125,
+                "width": 103.734375,
+                "height": 51.6875
+              },
+              "width": 103.734375,
+              "height": 51.6875,
+              "left": 143.125,
+              "right": 246.859375,
+              "top": 1459.265625,
+              "bottom": 1510.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 179.671875,
+                  "top": 1465.453125,
+                  "right": 210.3125,
+                  "bottom": 1485.453125,
+                  "width": 30.640625,
+                  "height": 20
+                },
+                {
+                  "left": 168.953125,
+                  "top": 1483.109375,
+                  "right": 221.03125,
+                  "bottom": 1503.109375,
+                  "width": 52.078125,
+                  "height": 20
+                }
+              ],
+              "lineas": 2,
+              "textoDentro": true
+            },
+            {
+              "texto": "Guest",
+              "rect": {
+                "left": 253.25,
+                "top": 1459.265625,
+                "right": 357,
+                "bottom": 1510.953125,
+                "width": 103.75,
+                "height": 51.6875
+              },
+              "width": 103.75,
+              "height": 51.6875,
+              "left": 253.25,
+              "right": 357,
+              "top": 1459.265625,
+              "bottom": 1510.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 286.4375,
+                  "top": 1474.28125,
+                  "right": 323.8125,
+                  "bottom": 1494.28125,
+                  "width": 37.375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            6.39,
+            6.39
+          ],
+          "gapsY": [
+            -51.69,
+            -51.69
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": true,
+          "unaColumnaApilada": false,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 2,
+          "cardRect": {
+            "left": 16,
+            "right": 374,
+            "width": 358
+          }
+        },
+        "errores": []
+      },
+      "pt": {
+        "esperado": "Convidado de Mariana Gómez",
+        "lang": "pt-BR",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Convidado de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nConvidado\nT4 · 1005\nEntrada: 25/12 13:12\nSair com 1 criança\n\nConvidado de Mariana Gómez\n\nLucía Pérez · 4 anos",
+        "padrino": "Convidado de Mariana Gómez",
+        "padrinoOk": true,
+        "huerfano": "Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.",
+        "huerfanoEsperado": "Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.",
+        "huerfanoOk": true,
+        "tipos": [
+          "Entra sozinho",
+          "Com crianças",
+          "Convidado"
+        ],
+        "tiposEsperados": [
+          "Entra sozinho",
+          "Com crianças",
+          "Convidado"
+        ],
+        "tiposOk": true,
+        "placeholderInvitado": "Ex.: Carlos",
+        "placeholderInvitadoEsperado": "Ex.: Carlos",
+        "placeholderInvitadoOk": true,
+        "maxRoles": {
+          "nino": "status",
+          "invitado": "status"
+        },
+        "dialogoUno": {
+          "titulo": "Confirmar saída",
+          "texto": "Sai da piscina:",
+          "items": [
+            "Laura Martínez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar saída",
+          "ariaDescribedbyTexto": "Sai da piscina:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoVarios": {
+          "titulo": "Confirmar saída",
+          "texto": "Saem da piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmar saída",
+          "ariaDescribedbyTexto": "Saem da piscina:",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoUnoEsperado": "Sai da piscina:",
+        "dialogoVariosEsperado": "Saem da piscina:",
+        "tituloEsperado": "Confirmar saída",
+        "dialogoCerradoSinPost": true,
+        "seleccion": {
+          "focoId": "pis-seleccionado",
+          "focoTag": "P",
+          "texto": "Selecionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+          "role": "status",
+          "ariaLive": "polite",
+          "tabindex": "-1",
+          "fueraDeSeleccion": true,
+          "visible": true
+        },
+        "seleccionEsperada": "Selecionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+        "botonNinos": {
+          "texto": "Registrar com crianças",
+          "filas": 1
+        },
+        "botonNinosEsperado": "Registrar com crianças",
+        "segmentos": {
+          "gridTemplateColumns": "103.734px 103.734px 103.75px",
+          "columnasResueltas": 3,
+          "columnasPx": [
+            103.73,
+            103.73,
+            103.75
+          ],
+          "items": [
+            {
+              "texto": "Entra sozinho",
+              "rect": {
+                "left": 33,
+                "top": 1480.265625,
+                "right": 136.734375,
+                "bottom": 1531.953125,
+                "width": 103.734375,
+                "height": 51.6875
+              },
+              "width": 103.734375,
+              "height": 51.6875,
+              "left": 33,
+              "right": 136.734375,
+              "top": 1480.265625,
+              "bottom": 1531.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 67.53125,
+                  "top": 1486.453125,
+                  "right": 102.203125,
+                  "bottom": 1506.453125,
+                  "width": 34.671875,
+                  "height": 20
+                },
+                {
+                  "left": 58.984375,
+                  "top": 1504.109375,
+                  "right": 110.75,
+                  "bottom": 1524.109375,
+                  "width": 51.765625,
+                  "height": 20
+                }
+              ],
+              "lineas": 2,
+              "textoDentro": true
+            },
+            {
+              "texto": "Com crianças",
+              "rect": {
+                "left": 143.125,
+                "top": 1480.265625,
+                "right": 246.859375,
+                "bottom": 1531.953125,
+                "width": 103.734375,
+                "height": 51.6875
+              },
+              "width": 103.734375,
+              "height": 51.6875,
+              "left": 143.125,
+              "right": 246.859375,
+              "top": 1480.265625,
+              "bottom": 1531.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 179.78125,
+                  "top": 1486.453125,
+                  "right": 210.203125,
+                  "bottom": 1506.453125,
+                  "width": 30.421875,
+                  "height": 20
+                },
+                {
+                  "left": 169.0625,
+                  "top": 1504.109375,
+                  "right": 220.90625,
+                  "bottom": 1524.109375,
+                  "width": 51.84375,
+                  "height": 20
+                }
+              ],
+              "lineas": 2,
+              "textoDentro": true
+            },
+            {
+              "texto": "Convidado",
+              "rect": {
+                "left": 253.25,
+                "top": 1480.265625,
+                "right": 357,
+                "bottom": 1531.953125,
+                "width": 103.75,
+                "height": 51.6875
+              },
+              "width": 103.75,
+              "height": 51.6875,
+              "left": 253.25,
+              "right": 357,
+              "top": 1480.265625,
+              "bottom": 1531.953125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 50,
+              "clientHeight": 50,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 270.046875,
+                  "top": 1495.28125,
+                  "right": 340.1875,
+                  "bottom": 1515.28125,
+                  "width": 70.140625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            6.39,
+            6.39
+          ],
+          "gapsY": [
+            -51.69,
+            -51.69
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": true,
+          "unaColumnaApilada": false,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 2,
+          "cardRect": {
+            "left": 16,
+            "right": 374,
+            "width": 358
+          }
+        },
+        "errores": []
+      },
+      "fr": {
+        "esperado": "Invité de Mariana Gómez",
+        "lang": "fr-CA",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Invité de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 13:12\nSortir avec 1 enfant\n\nInvité de Mariana Gómez\n\nLucía Pérez · 4 ans",
+        "padrino": "Invité de Mariana Gómez",
+        "padrinoOk": true,
+        "huerfano": "Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration.",
+        "huerfanoEsperado": "Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration.",
+        "huerfanoOk": true,
+        "tipos": [
+          "Sans enfant",
+          "Avec enfants",
+          "Invité"
+        ],
+        "tiposEsperados": [
+          "Sans enfant",
+          "Avec enfants",
+          "Invité"
+        ],
+        "tiposOk": true,
+        "placeholderInvitado": "p. ex. Carlos",
+        "placeholderInvitadoEsperado": "p. ex. Carlos",
+        "placeholderInvitadoOk": true,
+        "maxRoles": {
+          "nino": "status",
+          "invitado": "status"
+        },
+        "dialogoUno": {
+          "titulo": "Confirmer la sortie",
+          "texto": "Quitte la piscine :",
+          "items": [
+            "Laura Martínez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmer la sortie",
+          "ariaDescribedbyTexto": "Quitte la piscine :",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoVarios": {
+          "titulo": "Confirmer la sortie",
+          "texto": "Quittent la piscine :",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "ariaLabelledby": "salida-titulo",
+          "ariaDescribedby": "salida-texto",
+          "ariaLabelledbyExiste": true,
+          "ariaDescribedbyExiste": true,
+          "ariaLabelledbyTexto": "Confirmer la sortie",
+          "ariaDescribedbyTexto": "Quittent la piscine :",
+          "activoId": "salida-cancelar",
+          "abierto": true,
+          "modal": true
+        },
+        "dialogoUnoEsperado": "Quitte la piscine :",
+        "dialogoVariosEsperado": "Quittent la piscine :",
+        "tituloEsperado": "Confirmer la sortie",
+        "dialogoCerradoSinPost": true,
+        "seleccion": {
+          "focoId": "pis-seleccionado",
+          "focoTag": "P",
+          "texto": "Sélectionné : Mariana Gómez · Tour 4 · Appartement 1005",
+          "role": "status",
+          "ariaLive": "polite",
+          "tabindex": "-1",
+          "fueraDeSeleccion": true,
+          "visible": true
+        },
+        "seleccionEsperada": "Sélectionné : Mariana Gómez · Tour 4 · Appartement 1005",
+        "botonNinos": {
+          "texto": "Enregistrer avec des enfants",
+          "filas": 1
+        },
+        "botonNinosEsperado": "Enregistrer avec des enfants",
+        "segmentos": {
+          "gridTemplateColumns": "103.734px 103.734px 103.75px",
+          "columnasResueltas": 3,
+          "columnasPx": [
+            103.73,
+            103.73,
+            103.75
+          ],
+          "items": [
+            {
+              "texto": "Sans enfant",
+              "rect": {
+                "left": 33,
+                "top": 1527.453125,
+                "right": 136.734375,
+                "bottom": 1571.453125,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 33,
+              "right": 136.734375,
+              "top": 1527.453125,
+              "bottom": 1571.453125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 45.984375,
+                  "top": 1538.625,
+                  "right": 123.75,
+                  "bottom": 1558.625,
+                  "width": 77.765625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Avec enfants",
+              "rect": {
+                "left": 143.125,
+                "top": 1527.453125,
+                "right": 246.859375,
+                "bottom": 1571.453125,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 143.125,
+              "right": 246.859375,
+              "top": 1527.453125,
+              "bottom": 1571.453125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 153.75,
+                  "top": 1538.625,
+                  "right": 236.234375,
+                  "bottom": 1558.625,
+                  "width": 82.484375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Invité",
+              "rect": {
+                "left": 253.25,
+                "top": 1527.453125,
+                "right": 357,
+                "bottom": 1571.453125,
+                "width": 103.75,
+                "height": 44
+              },
+              "width": 103.75,
+              "height": 44,
+              "left": 253.25,
+              "right": 357,
+              "top": 1527.453125,
+              "bottom": 1571.453125,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 287.34375,
+                  "top": 1538.625,
+                  "right": 322.90625,
+                  "bottom": 1558.625,
+                  "width": 35.5625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            6.39,
+            6.39
+          ],
+          "gapsY": [
+            -44,
+            -44
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": true,
+          "unaColumnaApilada": false,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 1,
+          "cardRect": {
+            "left": 16,
+            "right": 374,
+            "width": 358
+          }
+        },
+        "errores": []
+      }
+    },
+    "aviso_flotante": {
+      "390": {
+        "ancho": 390,
+        "antes": {
+          "scrollY": 1589,
+          "botonRectTop": 400.015625,
+          "focoId": "btn-registrar",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "inlineVisibles": 0
+        },
+        "despues": {
+          "scrollY": 1589,
+          "focoId": "btn-registrar",
+          "focoRectTop": 400.015625,
+          "aviso": {
+            "hidden": false,
+            "visible": true,
+            "texto": "Completa nombres y apellidos de al menos un niño",
+            "role": "alert",
+            "clases": "alert piscina-error-flotante error",
+            "position": "fixed",
+            "zIndex": "40",
+            "bottom": "81.6px",
+            "maxWidth": "358px",
+            "whiteSpace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "16px",
+            "lineHeight": "normal",
+            "color": "rgb(198, 40, 40)",
+            "backgroundColor": "rgb(255, 235, 238)",
+            "rect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 374,
+              "bottom": 762.40625,
+              "width": 358,
+              "height": 61.1875
+            },
+            "scrollWidth": 358,
+            "clientWidth": 358,
+            "scrollHeight": 61,
+            "clientHeight": 61,
+            "clippedX": false,
+            "clippedY": false
+          },
+          "fab": {
+            "rect": {
+              "left": 316.421875,
+              "top": 770.421875,
+              "right": 370.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "display": "flex"
+          },
+          "overlapFab": false,
+          "gapFabPx": 8.02,
+          "dentroViewport": true,
+          "inlineVisibles": 0
+        },
+        "scrollIgual": true,
+        "botonRectTopIgual": true,
+        "avisoVisible": true,
+        "avisoOcultoAntes": true,
+        "textoEsperado": "Completa nombres y apellidos de al menos un niño",
+        "textoOk": true,
+        "roleAlert": true,
+        "esFlotante": true,
+        "positionFixed": true,
+        "sinDesbordamiento": true,
+        "dentroViewport": true,
+        "noTapaFab": true,
+        "sinInlineDuplicado": true,
+        "sinPost": true,
+        "contrasteAA": true,
+        "contrasteRatio": 4.92,
+        "captura": "16-aviso-flotante-390.png",
+        "errores": []
+      },
+      "320": {
+        "ancho": 320,
+        "antes": {
+          "scrollY": 1802,
+          "botonRectTop": 399.890625,
+          "focoId": "btn-registrar",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "inlineVisibles": 0
+        },
+        "despues": {
+          "scrollY": 1802,
+          "focoId": "btn-registrar",
+          "focoRectTop": 399.890625,
+          "aviso": {
+            "hidden": false,
+            "visible": true,
+            "texto": "Completa nombres y apellidos de al menos un niño",
+            "role": "alert",
+            "clases": "alert piscina-error-flotante error",
+            "position": "fixed",
+            "zIndex": "40",
+            "bottom": "81.6px",
+            "maxWidth": "288px",
+            "whiteSpace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "16px",
+            "lineHeight": "normal",
+            "color": "rgb(198, 40, 40)",
+            "backgroundColor": "rgb(255, 235, 238)",
+            "rect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 304,
+              "bottom": 762.40625,
+              "width": 288,
+              "height": 61.1875
+            },
+            "scrollWidth": 288,
+            "clientWidth": 288,
+            "scrollHeight": 61,
+            "clientHeight": 61,
+            "clippedX": false,
+            "clippedY": false
+          },
+          "fab": {
+            "rect": {
+              "left": 246.421875,
+              "top": 770.421875,
+              "right": 300.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "display": "flex"
+          },
+          "overlapFab": false,
+          "gapFabPx": 8.02,
+          "dentroViewport": true,
+          "inlineVisibles": 0
+        },
+        "scrollIgual": true,
+        "botonRectTopIgual": true,
+        "avisoVisible": true,
+        "avisoOcultoAntes": true,
+        "textoEsperado": "Completa nombres y apellidos de al menos un niño",
+        "textoOk": true,
+        "roleAlert": true,
+        "esFlotante": true,
+        "positionFixed": true,
+        "sinDesbordamiento": true,
+        "dentroViewport": true,
+        "noTapaFab": true,
+        "sinInlineDuplicado": true,
+        "sinPost": true,
+        "contrasteAA": true,
+        "contrasteRatio": 4.92,
+        "captura": "17-aviso-flotante-320.png",
+        "errores": []
+      }
+    },
+    "hoy": {
+      "overflow": 0,
+      "filas": 15,
+      "primeras": [
+        "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos",
+        "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos",
+        "Santiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos",
+        "Valentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos"
+      ],
+      "texto": "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nFelipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nSantiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nValentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nRicardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nElena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 13:33\nAún dentro\n\nRegistró: Diana Ríos\n\nMariana Gómez\nAdulto\nT4 · 1005\nEntrada: 25/12 13:22\nAún dentro\n\nRegistró: Diana Ríos\n\nSofía Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 13:22\nAún dentro\n\nRegistró: Diana Ríos\n\nMateo Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 13:22\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 13:12\nAún dentro\n\nRegistró: Diana Ríos\n\nLucía Pérez\nNiño\nT4 · 1005\nEntrada: 25/12 13:12\nAún dentro\n\nRegistró: Diana Ríos\n\nLaura Martínez\nAdulto\nT1 · 101-A\nEntrada: 25/12 13:02\nAún dentro\n\nRegistró: Diana Ríos\n\nTomás Salazar\nNiño\nT2 · 301\nEntrada: 25/12 11:02\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Salazar\nAdulto\nT2 · 301\nEntrada: 25/12 10:32\nSalida: 25/12 11:22\n50min\n\nRegistró: Diana Ríos\n\nDiego Salazar\nNiño\nT2 · 301\nEntrada: 25/12 10:32\nSalida: 25/12 11:22\n50min\n\nRegistró: Diana Ríos",
+      "tieneAunDentro": true,
+      "tieneDuracion": true,
+      "tieneRegistroPor": true,
+      "tieneTabla": false,
+      "esLista": true,
+      "rect": {
+        "width": 358,
+        "height": 1373.625
+      }
+    },
+    "paginacion": {
+      "pag1": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007",
+          "008",
+          "009",
+          "010",
+          "011",
+          "012",
+          "013",
+          "014",
+          "015",
+          "016",
+          "017",
+          "018",
+          "019",
+          "020",
+          "021",
+          "022",
+          "023",
+          "024",
+          "025"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?pagina_a=2"
+          }
+        ],
+        "paginadorTexto": "Página 1\nSiguiente →",
+        "nombres": [
+          "Residente001 Familiar",
+          "Residente002 Familiar",
+          "Residente003 Familiar",
+          "Residente004 Familiar",
+          "Residente005 Familiar",
+          "Residente006 Familiar",
+          "Residente007 Familiar",
+          "Residente008 Familiar",
+          "Residente009 Familiar",
+          "Residente010 Familiar",
+          "Residente011 Familiar",
+          "Residente012 Familiar",
+          "Residente013 Familiar",
+          "Residente014 Familiar",
+          "Residente015 Familiar",
+          "Residente016 Familiar",
+          "Residente017 Familiar",
+          "Residente018 Familiar",
+          "Residente019 Familiar",
+          "Residente020 Familiar",
+          "Residente021 Familiar",
+          "Residente022 Familiar",
+          "Residente023 Familiar",
+          "Residente024 Familiar",
+          "Residente025 Familiar"
+        ]
+      },
+      "pag2": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "026",
+          "027",
+          "028",
+          "029",
+          "030",
+          "031",
+          "032",
+          "033",
+          "034",
+          "035",
+          "036",
+          "037",
+          "038",
+          "039",
+          "040",
+          "041",
+          "042",
+          "043",
+          "044",
+          "045",
+          "046",
+          "047",
+          "048",
+          "049",
+          "050"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "← Anterior",
+            "href": "/piscina?pagina_a=1"
+          },
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?pagina_a=3"
+          }
+        ],
+        "paginadorTexto": "← Anterior\nPágina 2\nSiguiente →",
+        "nombres": [
+          "Residente026 Familiar",
+          "Residente027 Familiar",
+          "Residente028 Familiar",
+          "Residente029 Familiar",
+          "Residente030 Familiar",
+          "Residente031 Familiar",
+          "Residente032 Familiar",
+          "Residente033 Familiar",
+          "Residente034 Familiar",
+          "Residente035 Familiar",
+          "Residente036 Familiar",
+          "Residente037 Familiar",
+          "Residente038 Familiar",
+          "Residente039 Familiar",
+          "Residente040 Familiar",
+          "Residente041 Familiar",
+          "Residente042 Familiar",
+          "Residente043 Familiar",
+          "Residente044 Familiar",
+          "Residente045 Familiar",
+          "Residente046 Familiar",
+          "Residente047 Familiar",
+          "Residente048 Familiar",
+          "Residente049 Familiar",
+          "Residente050 Familiar"
+        ]
+      },
+      "pag1_pag2_disjuntas": true,
+      "pag1_contiene_primeros_25": true,
+      "pag2_contiene_siguientes_25": true,
+      "no_parte_grupos": true,
+      "pag_q1": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "001",
+          "002",
+          "003",
+          "004",
+          "005",
+          "006",
+          "007",
+          "008",
+          "009",
+          "010",
+          "011",
+          "012",
+          "013",
+          "014",
+          "015",
+          "016",
+          "017",
+          "018",
+          "019",
+          "020",
+          "021",
+          "022",
+          "023",
+          "024",
+          "025"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?q=Familiar&pagina_a=2"
+          }
+        ],
+        "paginadorTexto": "Página 1\nSiguiente →",
+        "nombres": [
+          "Residente001 Familiar",
+          "Residente002 Familiar",
+          "Residente003 Familiar",
+          "Residente004 Familiar",
+          "Residente005 Familiar",
+          "Residente006 Familiar",
+          "Residente007 Familiar",
+          "Residente008 Familiar",
+          "Residente009 Familiar",
+          "Residente010 Familiar",
+          "Residente011 Familiar",
+          "Residente012 Familiar",
+          "Residente013 Familiar",
+          "Residente014 Familiar",
+          "Residente015 Familiar",
+          "Residente016 Familiar",
+          "Residente017 Familiar",
+          "Residente018 Familiar",
+          "Residente019 Familiar",
+          "Residente020 Familiar",
+          "Residente021 Familiar",
+          "Residente022 Familiar",
+          "Residente023 Familiar",
+          "Residente024 Familiar",
+          "Residente025 Familiar"
+        ]
+      },
+      "pag_q2": {
+        "grupos": 25,
+        "todosConTresHijos": true,
+        "todosHijosCoincidenCabecera": true,
+        "indices": [
+          "026",
+          "027",
+          "028",
+          "029",
+          "030",
+          "031",
+          "032",
+          "033",
+          "034",
+          "035",
+          "036",
+          "037",
+          "038",
+          "039",
+          "040",
+          "041",
+          "042",
+          "043",
+          "044",
+          "045",
+          "046",
+          "047",
+          "048",
+          "049",
+          "050"
+        ],
+        "resumen": "120 grupos · 480 personas dentro",
+        "enlaces": [
+          {
+            "texto": "← Anterior",
+            "href": "/piscina?q=Familiar&pagina_a=1"
+          },
+          {
+            "texto": "Siguiente →",
+            "href": "/piscina?q=Familiar&pagina_a=3"
+          }
+        ],
+        "paginadorTexto": "← Anterior\nPágina 2\nSiguiente →",
+        "nombres": [
+          "Residente026 Familiar",
+          "Residente027 Familiar",
+          "Residente028 Familiar",
+          "Residente029 Familiar",
+          "Residente030 Familiar",
+          "Residente031 Familiar",
+          "Residente032 Familiar",
+          "Residente033 Familiar",
+          "Residente034 Familiar",
+          "Residente035 Familiar",
+          "Residente036 Familiar",
+          "Residente037 Familiar",
+          "Residente038 Familiar",
+          "Residente039 Familiar",
+          "Residente040 Familiar",
+          "Residente041 Familiar",
+          "Residente042 Familiar",
+          "Residente043 Familiar",
+          "Residente044 Familiar",
+          "Residente045 Familiar",
+          "Residente046 Familiar",
+          "Residente047 Familiar",
+          "Residente048 Familiar",
+          "Residente049 Familiar",
+          "Residente050 Familiar"
+        ]
+      },
+      "q_conservada_en_siguiente": true,
+      "href_siguiente_con_q": "/piscina?q=Familiar&pagina_a=2",
+      "q_pag2_misma_filtrada": true,
+      "enlaces_q2": [
+        {
+          "texto": "← Anterior",
+          "href": "/piscina?q=Familiar&pagina_a=1"
+        },
+        {
+          "texto": "Siguiente →",
+          "href": "/piscina?q=Familiar&pagina_a=3"
+        }
+      ],
+      "errores": []
+    },
+    "registros": {
+      "adulto_solo": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Elena Ríos entró a la piscina"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Elena Ríos",
+          "chip": "Adulto",
+          "vinculo": "",
+          "boton": "Salir",
+          "ninos": [],
+          "texto": "Elena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 13:33\nSalir"
+        },
+        "hoyContiene": true,
+        "errores": []
+      },
+      "adulto_con_dos_ninos": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-nino",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-nino",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Valentina Mora, Santiago Mora entró a la piscina con Ricardo Mora"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Ricardo Mora",
+          "chip": "Adulto",
+          "vinculo": "",
+          "boton": "Salir con 2 niños",
+          "ninos": [
+            "Valentina Mora · 8 años",
+            "Santiago Mora"
+          ],
+          "texto": "Ricardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 13:33\nSalir con 2 niños\nValentina Mora · 8 años\nSantiago Mora"
+        },
+        "ordenNinos": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "ordenNinosEsperado": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "hoyContiene": true,
+        "errores": []
+      },
+      "invitado_con_un_nino": {
+        "red": {
+          "peticiones": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-invitado",
+              "metodo": "POST",
+              "tipo": "Fetch"
+            }
+          ],
+          "respuestas": [
+            {
+              "url": "http://127.0.0.1:8011/api/piscina/ingreso-invitado",
+              "status": 200
+            }
+          ]
+        },
+        "aviso": {
+          "hidden": false,
+          "texto": "Felipe Duarte entró a la piscina (invitado de Paola Duarte)"
+        },
+        "activo": {
+          "id": "piscina-aviso",
+          "tag": "P"
+        },
+        "grupo": {
+          "nombre": "Felipe Duarte",
+          "chip": "Invitado",
+          "vinculo": "Invitado de Paola Duarte",
+          "boton": "Salir con 1 niño",
+          "ninos": [
+            "Camila Duarte · 5 años"
+          ],
+          "texto": "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 13:33\nSalir con 1 niño\n\nInvitado de Paola Duarte\n\nCamila Duarte · 5 años"
+        },
+        "hoyContiene": true,
+        "errores": []
+      },
+      "verificacion_bd": [
+        {
+          "id": 10,
+          "persona_tipo": "adulto",
+          "residente": "elena_qa",
+          "invitado_nombre": null,
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "3",
+          "apartment": "202"
+        },
+        {
+          "id": 11,
+          "persona_tipo": "adulto",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 12,
+          "persona_tipo": "nino",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Valentina Mora",
+          "menor_edad": 8,
+          "acompanante_acceso_id": 11,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 13,
+          "persona_tipo": "nino",
+          "residente": "ricardo_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Santiago Mora",
+          "menor_edad": null,
+          "acompanante_acceso_id": 11,
+          "abierto": true,
+          "tower": "5",
+          "apartment": "501"
+        },
+        {
+          "id": 14,
+          "persona_tipo": "invitado",
+          "residente": "paola_qa",
+          "invitado_nombre": "Felipe Duarte",
+          "menor_nombre": null,
+          "menor_edad": null,
+          "acompanante_acceso_id": null,
+          "abierto": true,
+          "tower": "2",
+          "apartment": "204"
+        },
+        {
+          "id": 15,
+          "persona_tipo": "nino",
+          "residente": "paola_qa",
+          "invitado_nombre": null,
+          "menor_nombre": "Camila Duarte",
+          "menor_edad": 5,
+          "acompanante_acceso_id": 14,
+          "abierto": true,
+          "tower": "2",
+          "apartment": "204"
+        }
+      ]
+    }
+  },
+  "criterios": [
+    {
+      "id": 1,
+      "nombre": "Inicio escritorio 1280x900 y móvil 390x844",
+      "pasa": true
+    },
+    {
+      "id": 2,
+      "nombre": "Tarjetas de grupo (Mariana con 2 niños, invitado separado, adulto solo)",
+      "pasa": true
+    },
+    {
+      "id": 3,
+      "nombre": "Huérfano visible sin data-salir",
+      "pasa": true
+    },
+    {
+      "id": 4,
+      "nombre": "Búsqueda superior por niño, destino y 202 vacío",
+      "pasa": true
+    },
+    {
+      "id": 5,
+      "nombre": "Registro guiado (selección fija, tipos, máximo 10, limpieza)",
+      "pasa": true
+    },
+    {
+      "id": 6,
+      "nombre": "Registro real de adulto solo, adulto con 2 niños e invitado con 1 niño",
+      "pasa": true
+    },
+    {
+      "id": 7,
+      "nombre": "Validaciones sin mover vista ni foco (inline, sin #pis-error duplicado) y aviso flotante",
+      "pasa": true
+    },
+    {
+      "id": 8,
+      "nombre": "Diálogo de salida accesible (modal, foco, Escape/Cancelar, confirmar)",
+      "pasa": true
+    },
+    {
+      "id": 9,
+      "nombre": "Ingresos de hoy sin scroll horizontal, Aún dentro, duración y Registró",
+      "pasa": true
+    },
+    {
+      "id": 10,
+      "nombre": "Paginación por grupos sin partir y q conservada",
+      "pasa": true
+    },
+    {
+      "id": 11,
+      "nombre": "Idioma francés a 390 px",
+      "pasa": true
+    },
+    {
+      "id": 12,
+      "nombre": "320 px sin scroll horizontal, placeholder y segmentos caben",
+      "pasa": true
+    },
+    {
+      "id": 13,
+      "nombre": "H3: vínculo del invitado capitalizado en es, en, pt y fr (tarjeta y padrino)",
+      "pasa": true
+    },
+    {
+      "id": 14,
+      "nombre": "UX-01: diálogo de salida con singular/plural y ARIA en es, en, pt y fr",
+      "pasa": true
+    },
+    {
+      "id": 15,
+      "nombre": "UX-02: búsqueda q=202 solo muestra Sin coincidencias y Limpiar búsqueda",
+      "pasa": true
+    },
+    {
+      "id": 16,
+      "nombre": "UX-03: selección enfoca #pis-seleccionado persistente con role=status",
+      "pasa": true
+    },
+    {
+      "id": 17,
+      "nombre": "UX-04: aria-describedby a ids existentes, error junto al campo e ids únicos al renumerar",
+      "pasa": true
+    },
+    {
+      "id": 18,
+      "nombre": "UX-05: botón Con niños cuenta filas con datos y aviso nuevo al enviar vacío",
+      "pasa": true
+    },
+    {
+      "id": 19,
+      "nombre": "UX-06/07/13/14: Sans enfant, huérfano neutro, role=status y placeholder por idioma",
+      "pasa": true
+    },
+    {
+      "id": 20,
+      "nombre": "UX-08: segmentos de tipo en 3 columnas iguales a 390 y 1 columna a 320",
+      "pasa": true
+    }
+  ],
+  "hallazgos": [
+    {
+      "id": "H1",
+      "severidad": "Baja",
+      "estado": "resuelto",
+      "titulo": "Orden de niños invertido frente a la especificación (entry_at ASC, id ASC)",
+      "detalle": "Revalidado: la tarjeta de Mariana y el diálogo listan Sofía antes que Mateo; el grupo registrado con dos niños conserva Valentina antes que Santiago. Se actualizaron las capturas 01-04 y 11.",
+      "evidencia": {
+        "mariana_ninos": [
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "mariana_ninos_esperado": [
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "dialogo_items": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "dialogo_items_esperado": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "registro_dos_ninos": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "registro_dos_ninos_esperado": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "pasa": true
+      }
+    },
+    {
+      "id": "H2",
+      "severidad": "Media",
+      "estado": "resuelto",
+      "titulo": "La validación mueve la vista al mostrar el aviso #pis-error arriba de la tarjeta",
+      "detalle": "Revalidado: los errores de campo se muestran solo inline con role=alert y aria-invalid; #pis-error queda oculto. En todas las validaciones scrollY no cambia y rectTop del campo enfocado varía como máximo 0,5 px. El error de formulario/API con #pis-error usa un aviso flotante fijo que no cambia scrollY, no tapa el FAB a 390 ni 320 px y cumple contraste AA.",
+      "evidencia": {
+        "validaciones": {
+          "edad_abc": {
+            "scrollY": [
+              1416,
+              1416
+            ],
+            "rectTop": [
+              400.03125,
+              400.03125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "edad_18": {
+            "scrollY": [
+              1415,
+              1415
+            ],
+            "rectTop": [
+              401.03125,
+              401.03125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "edad_7abc": {
+            "scrollY": [
+              1415,
+              1415
+            ],
+            "rectTop": [
+              401.03125,
+              401.03125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "fila_a_medias": {
+            "scrollY": [
+              1415,
+              1415
+            ],
+            "rectTop": [
+              253.03125,
+              253.03125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "invitado_sin_nombres": {
+            "scrollY": [
+              1235,
+              1235
+            ],
+            "rectTop": [
+              400.4375,
+              400.4375
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "invitado_sin_apellidos": {
+            "scrollY": [
+              1235,
+              1235
+            ],
+            "rectTop": [
+              400.4375,
+              400.4375
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          }
+        },
+        "aviso_flotante": {
+          "390": {
+            "scrollY": [
+              1589,
+              1589
+            ],
+            "botonRectTop": [
+              400.015625,
+              400.015625
+            ],
+            "avisoRect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 374,
+              "bottom": 762.40625,
+              "width": 358,
+              "height": 61.1875
+            },
+            "fabRect": {
+              "left": 316.421875,
+              "top": 770.421875,
+              "right": 370.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "gapFabPx": 8.02,
+            "overlapFab": false,
+            "position": "fixed",
+            "fontSize": "16px",
+            "contrasteRatio": 4.92,
+            "contrasteAA": true,
+            "pasa": true
+          },
+          "320": {
+            "scrollY": [
+              1802,
+              1802
+            ],
+            "botonRectTop": [
+              399.890625,
+              399.890625
+            ],
+            "avisoRect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 304,
+              "bottom": 762.40625,
+              "width": 288,
+              "height": 61.1875
+            },
+            "fabRect": {
+              "left": 246.421875,
+              "top": 770.421875,
+              "right": 300.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "gapFabPx": 8.02,
+            "overlapFab": false,
+            "position": "fixed",
+            "fontSize": "16px",
+            "contrasteRatio": 4.92,
+            "contrasteAA": true,
+            "pasa": true
+          }
+        },
+        "pasa": true
+      }
+    },
+    {
+      "id": "H3",
+      "severidad": "Observación",
+      "estado": "resuelto",
+      "titulo": "El vínculo del invitado se muestra en minúscula al inicio de línea",
+      "detalle": "Revalidado en el DOM: la tarjeta del invitado y #pis-padrino-resumen muestran la inicial mayúscula en es, en, pt y fr.",
+      "evidencia": {
+        "por_idioma": {
+          "es": {
+            "tarjeta": "Invitado de Mariana Gómez",
+            "padrino": "Invitado de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "en": {
+            "tarjeta": "Guest of Mariana Gómez",
+            "padrino": "Guest of Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "pt": {
+            "tarjeta": "Convidado de Mariana Gómez",
+            "padrino": "Convidado de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "fr": {
+            "tarjeta": "Invité de Mariana Gómez",
+            "padrino": "Invité de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          }
+        },
+        "pasa": true
+      }
+    }
+  ],
+  "revision_ux": [
+    {
+      "id": "UX-01",
+      "estado": "resuelto",
+      "detalle": "Diálogo singular/plural, título, lista y aria-labelledby/aria-describedby en es, en, pt y fr.",
+      "evidencia": {
+        "singular": {
+          "texto": "Sale de la piscina:",
+          "items": [
+            "Laura Martínez"
+          ],
+          "ambosAbiertos": true,
+          "cerradoSinPost": true
+        },
+        "plural": {
+          "texto": "Salen de la piscina:",
+          "items": [
+            "Mariana Gómez",
+            "Sofía Gómez",
+            "Mateo Gómez"
+          ],
+          "cerradoSinPost": true
+        },
+        "idiomas": {
+          "es": {
+            "uno": "Sale de la piscina:",
+            "varios": "Salen de la piscina:",
+            "titulo": "Confirmar salida"
+          },
+          "en": {
+            "uno": "Leaving the pool:",
+            "varios": "Leaving the pool:",
+            "titulo": "Confirm exit"
+          },
+          "pt": {
+            "uno": "Sai da piscina:",
+            "varios": "Saem da piscina:",
+            "titulo": "Confirmar saída"
+          },
+          "fr": {
+            "uno": "Quitte la piscine :",
+            "varios": "Quittent la piscine :",
+            "titulo": "Confirmer la sortie"
+          }
+        }
+      }
+    },
+    {
+      "id": "UX-02",
+      "estado": "resuelto",
+      "detalle": "q=202 muestra solo el mensaje de sin coincidencias y el enlace para limpiar.",
+      "evidencia": {
+        "texto": "Buscar en la piscina\nBuscar\n\nSin coincidencias para \"202\". Limpiar búsqueda",
+        "hintTexto": "Sin coincidencias para \"202\". Limpiar búsqueda",
+        "hintTextoNormalizado": "Sin coincidencias para \"202\". Limpiar búsqueda",
+        "linkTexto": "Limpiar búsqueda",
+        "linkHref": "/piscina",
+        "grupos": 0,
+        "resumen": false,
+        "piscinaVacia": false,
+        "sinCoincidencias": true,
+        "soloEstadoVacio": true
+      }
+    },
+    {
+      "id": "UX-03",
+      "estado": "resuelto",
+      "detalle": "La selección enfoca #pis-seleccionado, fuera de #pis-seleccion, con role=status y tabindex=-1.",
+      "evidencia": {
+        "seleccion": {
+          "id": "3",
+          "input": "Mariana Gómez · Torre 4 · Apartamento 1005",
+          "seleccionHidden": false,
+          "sinSeleccionHidden": true,
+          "seleccionado": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+          "focoId": "pis-seleccionado",
+          "focoTag": "P",
+          "seleccionadoRole": "status",
+          "seleccionadoAriaLive": "polite",
+          "seleccionadoTabindex": "-1",
+          "seleccionadoFueraDeSeleccion": true,
+          "seleccionadoVisible": true,
+          "cambiarTexto": "Cambiar",
+          "padrino": "Invitado de Mariana Gómez",
+          "botonDeshabilitado": false,
+          "botonTexto": "Registrar entrada",
+          "resultadosVisibles": 0
+        },
+        "erroresSeleccion": [],
+        "idiomas": {
+          "es": {
+            "focoId": "pis-seleccionado",
+            "focoTag": "P",
+            "texto": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+            "role": "status",
+            "ariaLive": "polite",
+            "tabindex": "-1",
+            "fueraDeSeleccion": true,
+            "visible": true
+          },
+          "en": {
+            "focoId": "pis-seleccionado",
+            "focoTag": "P",
+            "texto": "Selected: Mariana Gómez · Tower 4 · Apartment 1005",
+            "role": "status",
+            "ariaLive": "polite",
+            "tabindex": "-1",
+            "fueraDeSeleccion": true,
+            "visible": true
+          },
+          "pt": {
+            "focoId": "pis-seleccionado",
+            "focoTag": "P",
+            "texto": "Selecionado: Mariana Gómez · Torre 4 · Apartamento 1005",
+            "role": "status",
+            "ariaLive": "polite",
+            "tabindex": "-1",
+            "fueraDeSeleccion": true,
+            "visible": true
+          },
+          "fr": {
+            "focoId": "pis-seleccionado",
+            "focoTag": "P",
+            "texto": "Sélectionné : Mariana Gómez · Tour 4 · Appartement 1005",
+            "role": "status",
+            "ariaLive": "polite",
+            "tabindex": "-1",
+            "fueraDeSeleccion": true,
+            "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": "UX-04",
+      "estado": "resuelto",
+      "detalle": "aria-describedby en campos inválidos apunta al error inline existente, debajo de los inputs en invitado; ids únicos al renumerar.",
+      "evidencia": {
+        "describedby": {
+          "edad_abc": {
+            "ok": true,
+            "campos": {
+              "nombres": {
+                "ariaInvalid": null,
+                "descritoPor": null,
+                "targetExiste": false,
+                "targetTexto": null,
+                "targetRole": null,
+                "targetVisible": false,
+                "targetMismoError": false,
+                "targetDespuesCampo": false,
+                "targetDentroFila": false,
+                "yaVisible": false
+              },
+              "apellidos": {
+                "ariaInvalid": null,
+                "descritoPor": null,
+                "targetExiste": false,
+                "targetTexto": null,
+                "targetRole": null,
+                "targetVisible": false,
+                "targetMismoError": false,
+                "targetDespuesCampo": false,
+                "targetDentroFila": false,
+                "yaVisible": false
+              },
+              "edad": {
+                "ariaInvalid": "true",
+                "descritoPor": "pis-nino-error-res-1",
+                "targetExiste": true,
+                "targetTexto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+                "targetRole": "alert",
+                "targetVisible": true,
+                "targetMismoError": true,
+                "targetDespuesCampo": true,
+                "targetDentroFila": true,
+                "yaVisible": true
+              }
+            },
+            "errorInvitado": null
+          },
+          "edad_18": {
+            "ok": true,
+            "campos": null,
+            "errorInvitado": null
+          },
+          "edad_7abc": {
+            "ok": true,
+            "campos": null,
+            "errorInvitado": null
+          },
+          "fila_a_medias": {
+            "ok": true,
+            "campos": {
+              "nombres": {
+                "ariaInvalid": null,
+                "descritoPor": null,
+                "targetExiste": false,
+                "targetMismoError": false,
+                "targetVisible": false,
+                "targetDespuesCampo": false,
+                "targetDentroFila": false,
+                "targetRole": null,
+                "targetTexto": null
+              },
+              "apellidos": {
+                "ariaInvalid": "true",
+                "descritoPor": "pis-nino-error-res-1",
+                "targetExiste": true,
+                "targetMismoError": true,
+                "targetVisible": true,
+                "targetDespuesCampo": true,
+                "targetDentroFila": true,
+                "targetRole": "alert",
+                "targetTexto": "Escribe el apellido del niño 1"
+              }
+            },
+            "errorInvitado": null
+          },
+          "invitado_sin_nombres": {
+            "ok": true,
+            "campos": {
+              "nombres": {
+                "ariaInvalid": "true",
+                "descritoPor": "pis-error-invitado",
+                "targetExiste": true,
+                "targetMismoError": true,
+                "targetVisible": true,
+                "targetDespuesCampo": true,
+                "targetDentroBloque": true,
+                "targetRole": "alert",
+                "targetTexto": "Escribe los nombres del invitado"
+              },
+              "apellidos": {
+                "ariaInvalid": "true",
+                "descritoPor": "pis-error-invitado",
+                "targetExiste": true,
+                "targetMismoError": true,
+                "targetVisible": true,
+                "targetDespuesCampo": true,
+                "targetDentroBloque": true,
+                "targetRole": "alert",
+                "targetTexto": "Escribe los nombres del invitado"
+              }
+            },
+            "errorInvitado": {
+              "hidden": false,
+              "texto": "Escribe los nombres del invitado",
+              "role": "alert",
+              "visible": true,
+              "despuesDeInputs": true,
+              "dentroBloque": true,
+              "rect": {
+                "top": 461.21875,
+                "bottom": 479.21875,
+                "height": 18
+              }
+            }
+          },
+          "invitado_sin_apellidos": {
+            "ok": true,
+            "campos": {
+              "nombres": {
+                "ariaInvalid": null,
+                "descritoPor": null,
+                "targetExiste": false,
+                "targetMismoError": false,
+                "targetVisible": false,
+                "targetDespuesCampo": false,
+                "targetDentroBloque": false,
+                "targetRole": null,
+                "targetTexto": null
+              },
+              "apellidos": {
+                "ariaInvalid": "true",
+                "descritoPor": "pis-error-invitado",
+                "targetExiste": true,
+                "targetMismoError": true,
+                "targetVisible": true,
+                "targetDespuesCampo": true,
+                "targetDentroBloque": true,
+                "targetRole": "alert",
+                "targetTexto": "Escribe los apellidos del invitado"
+              }
+            },
+            "errorInvitado": {
+              "hidden": false,
+              "texto": "Escribe los apellidos del invitado",
+              "role": "alert",
+              "visible": true,
+              "despuesDeInputs": true,
+              "dentroBloque": true,
+              "rect": {
+                "top": 461.21875,
+                "bottom": 479.21875,
+                "height": 18
+              }
+            }
+          }
+        },
+        "renumeracion": {
+          "filas": 2,
+          "idsError": [
+            "pis-nino-error-res-2",
+            "pis-nino-error-res-3"
+          ],
+          "idsErrorUnicos": true,
+          "legends": [
+            "Niño 1",
+            "Niño 2"
+          ],
+          "legendsEsperadas": [
+            "Niño 1",
+            "Niño 2"
+          ],
+          "quitars": [
+            "Quitar niño 1",
+            "Quitar niño 2"
+          ],
+          "quitarsEsperados": [
+            "Quitar niño 1",
+            "Quitar niño 2"
+          ],
+          "botonRegistrarTexto": "Registrar con 1 niño"
+        }
+      }
+    },
+    {
+      "id": "UX-05",
+      "estado": "resuelto",
+      "detalle": "El botón cuenta solo filas con datos y el aviso de mínimo usa el texto nuevo.",
+      "evidencia": {
+        "inicial": {
+          "bloqueNinosHidden": false,
+          "bloqueInvitadoHidden": true,
+          "filas": 1,
+          "filasConDatos": 0,
+          "botonTexto": "Registrar con niños",
+          "botonDeshabilitado": false,
+          "maxAvisoHidden": true,
+          "maxAvisoRole": "status",
+          "seleccionPersistente": true,
+          "seleccionFueraDeSeleccion": true
+        },
+        "unNombre": {
+          "filas": 1,
+          "filasConDatos": 1,
+          "botonTexto": "Registrar con 1 niño"
+        },
+        "dosFilasUnaConDatos": {
+          "filas": 2,
+          "filasConDatos": 1,
+          "botonTexto": "Registrar con 1 niño"
+        },
+        "dosFilasConDatos": {
+          "filas": 2,
+          "botonTexto": "Registrar con 2 niños",
+          "legendas": [
+            "Niño 1",
+            "Niño 2"
+          ],
+          "quitars": [
+            {
+              "aria": "Quitar niño 1",
+              "texto": "✕"
+            },
+            {
+              "aria": "Quitar niño 2",
+              "texto": "✕"
+            }
+          ]
+        },
+        "aviso": {
+          "390": {
+            "texto": "Completa nombres y apellidos de al menos un niño",
+            "textoOk": true
+          },
+          "320": {
+            "texto": "Completa nombres y apellidos de al menos un niño",
+            "textoOk": true
+          }
+        }
+      }
+    },
+    {
+      "id": "UX-06",
+      "estado": "resuelto",
+      "detalle": "Francés: tipo solo «Sans enfant» y resto de tipos traducidos.",
+      "evidencia": {
+        "tipos": [
+          "Sans enfant",
+          "Avec enfants",
+          "Invité"
+        ],
+        "botonNinos": {
+          "texto": "Enregistrer avec des enfants",
+          "filas": 1
+        }
+      }
+    },
+    {
+      "id": "UX-07",
+      "estado": "resuelto",
+      "detalle": "Aviso huérfano neutro en es, en, pt y fr.",
+      "evidencia": {
+        "es": {
+          "texto": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+          "esperado": "Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.",
+          "ok": true
+        },
+        "en": {
+          "texto": "No open companion: cannot leave alone. Ask administration.",
+          "esperado": "No open companion: cannot leave alone. Ask administration.",
+          "ok": true
+        },
+        "pt": {
+          "texto": "Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.",
+          "esperado": "Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.",
+          "ok": true
+        },
+        "fr": {
+          "texto": "Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration.",
+          "esperado": "Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration.",
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "UX-08",
+      "estado": "resuelto",
+      "detalle": "Segmentos de tipo homogéneos: 3 columnas iguales a 390 y 1 columna apilada a 320, sin recorte.",
+      "evidencia": {
+        "390": {
+          "gridTemplateColumns": "103.734px 103.734px 103.75px",
+          "columnasResueltas": 3,
+          "columnasPx": [
+            103.73,
+            103.73,
+            103.75
+          ],
+          "items": [
+            {
+              "texto": "Entra solo",
+              "rect": {
+                "left": 33,
+                "top": 1462.265625,
+                "right": 136.734375,
+                "bottom": 1506.265625,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 33,
+              "right": 136.734375,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 51.625,
+                  "top": 1473.4375,
+                  "right": 118.109375,
+                  "bottom": 1493.4375,
+                  "width": 66.484375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Con niños",
+              "rect": {
+                "left": 143.125,
+                "top": 1462.265625,
+                "right": 246.859375,
+                "bottom": 1506.265625,
+                "width": 103.734375,
+                "height": 44
+              },
+              "width": 103.734375,
+              "height": 44,
+              "left": 143.125,
+              "right": 246.859375,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 162.390625,
+                  "top": 1473.4375,
+                  "right": 227.59375,
+                  "bottom": 1493.4375,
+                  "width": 65.203125,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Invitado",
+              "rect": {
+                "left": 253.25,
+                "top": 1462.265625,
+                "right": 357,
+                "bottom": 1506.265625,
+                "width": 103.75,
+                "height": 44
+              },
+              "width": 103.75,
+              "height": 44,
+              "left": 253.25,
+              "right": 357,
+              "top": 1462.265625,
+              "bottom": 1506.265625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 102,
+              "clientWidth": 102,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 278.796875,
+                  "top": 1473.4375,
+                  "right": 331.4375,
+                  "bottom": 1493.4375,
+                  "width": 52.640625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            6.39,
+            6.39
+          ],
+          "gapsY": [
+            -44,
+            -44
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": true,
+          "unaColumnaApilada": false,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 1,
+          "cardRect": {
+            "left": 16,
+            "right": 374,
+            "width": 358
+          }
+        },
+        "320": {
+          "gridTemplateColumns": "254px",
+          "columnasResueltas": 1,
+          "columnasPx": [
+            254
+          ],
+          "items": [
+            {
+              "texto": "Entra solo",
+              "rect": {
+                "left": 33,
+                "top": 1574.359375,
+                "right": 287,
+                "bottom": 1618.359375,
+                "width": 254,
+                "height": 44
+              },
+              "width": 254,
+              "height": 44,
+              "left": 33,
+              "right": 287,
+              "top": 1574.359375,
+              "bottom": 1618.359375,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 252,
+              "clientWidth": 252,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 126.75,
+                  "top": 1585.53125,
+                  "right": 193.234375,
+                  "bottom": 1605.53125,
+                  "width": 66.484375,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Con niños",
+              "rect": {
+                "left": 33,
+                "top": 1624.75,
+                "right": 287,
+                "bottom": 1668.75,
+                "width": 254,
+                "height": 44
+              },
+              "width": 254,
+              "height": 44,
+              "left": 33,
+              "right": 287,
+              "top": 1624.75,
+              "bottom": 1668.75,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 252,
+              "clientWidth": 252,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 127.390625,
+                  "top": 1635.921875,
+                  "right": 192.59375,
+                  "bottom": 1655.921875,
+                  "width": 65.203125,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            },
+            {
+              "texto": "Invitado",
+              "rect": {
+                "left": 33,
+                "top": 1675.140625,
+                "right": 287,
+                "bottom": 1719.140625,
+                "width": 254,
+                "height": 44
+              },
+              "width": 254,
+              "height": 44,
+              "left": 33,
+              "right": 287,
+              "top": 1675.140625,
+              "bottom": 1719.140625,
+              "dentroTarjeta": true,
+              "dentroViewport": true,
+              "scrollWidth": 252,
+              "clientWidth": 252,
+              "scrollHeight": 42,
+              "clientHeight": 42,
+              "sinRecorte": true,
+              "textoRects": [
+                {
+                  "left": 133.671875,
+                  "top": 1686.3125,
+                  "right": 186.3125,
+                  "bottom": 1706.3125,
+                  "width": 52.640625,
+                  "height": 20
+                }
+              ],
+              "lineas": 1,
+              "textoDentro": true
+            }
+          ],
+          "gapsX": [
+            -254,
+            -254
+          ],
+          "gapsY": [
+            6.39,
+            6.39
+          ],
+          "casiIgual": {},
+          "tresColumnasIguales": false,
+          "unaColumnaApilada": true,
+          "todasCaben": true,
+          "sinRecorteTexto": true,
+          "maxLineasTexto": 1,
+          "cardRect": {
+            "left": 16,
+            "right": 304,
+            "width": 288
+          }
+        },
+        "idiomas_390": {
+          "es": {
+            "columnas": 3,
+            "columnasPx": [
+              103.73,
+              103.73,
+              103.75
+            ],
+            "tresColumnasIguales": true,
+            "sinRecorteTexto": true,
+            "maxLineasTexto": 1
+          },
+          "en": {
+            "columnas": 3,
+            "columnasPx": [
+              103.73,
+              103.73,
+              103.75
+            ],
+            "tresColumnasIguales": true,
+            "sinRecorteTexto": true,
+            "maxLineasTexto": 2
+          },
+          "pt": {
+            "columnas": 3,
+            "columnasPx": [
+              103.73,
+              103.73,
+              103.75
+            ],
+            "tresColumnasIguales": true,
+            "sinRecorteTexto": true,
+            "maxLineasTexto": 2
+          },
+          "fr": {
+            "columnas": 3,
+            "columnasPx": [
+              103.73,
+              103.73,
+              103.75
+            ],
+            "tresColumnasIguales": true,
+            "sinRecorteTexto": true,
+            "maxLineasTexto": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "UX-09",
+      "estado": "observacion_aceptada",
+      "detalle": "Sin cambio de código en 854e87c2; observación aceptada, no revalida visualmente en este lote."
+    },
+    {
+      "id": "UX-10",
+      "estado": "observacion_aceptada",
+      "detalle": "Sin cambio de código en 854e87c2; observación aceptada, no revalida visualmente en este lote."
+    },
+    {
+      "id": "UX-11",
+      "estado": "observacion_aceptada",
+      "detalle": "Sin cambio de código en 854e87c2; observación aceptada, no revalida visualmente en este lote."
+    },
+    {
+      "id": "UX-12",
+      "estado": "observacion_aceptada",
+      "detalle": "Sin cambio de código en 854e87c2; observación aceptada, no revalida visualmente en este lote."
+    },
+    {
+      "id": "UX-13",
+      "estado": "resuelto",
+      "detalle": "Avisos de máximo con role=status y aria-describedby al alcanzar 10 filas.",
+      "evidencia": {
+        "maximo10": {
+          "filas": 10,
+          "botonAgregarDeshabilitado": true,
+          "avisoHidden": false,
+          "avisoTexto": "Máximo 10 niños por registro",
+          "avisoRole": "status",
+          "avisoId": "pis-max-nino",
+          "botonDescribedby": "pis-max-nino",
+          "avisoInvitadoRole": "status",
+          "botonRegistrarTexto": "Registrar con 1 niño"
+        },
+        "trasQuitarDe10": {
+          "filas": 9,
+          "botonAgregarDeshabilitado": false,
+          "avisoHidden": true,
+          "avisoRole": "status",
+          "botonDescribedby": null,
+          "botonRegistrarTexto": "Registrar con niños"
+        }
+      }
+    },
+    {
+      "id": "UX-14",
+      "estado": "resuelto",
+      "detalle": "Placeholder de invitado en portugués «Ex.: Carlos» y paridad de textos por idioma.",
+      "evidencia": {
+        "es": {
+          "placeholder": "Ej: Carlos",
+          "esperado": "Ej: Carlos",
+          "ok": true
+        },
+        "en": {
+          "placeholder": "e.g. Carlos",
+          "esperado": "e.g. Carlos",
+          "ok": true
+        },
+        "pt": {
+          "placeholder": "Ex.: Carlos",
+          "esperado": "Ex.: Carlos",
+          "ok": true
+        },
+        "fr": {
+          "placeholder": "p. ex. Carlos",
+          "esperado": "p. ex. Carlos",
+          "ok": true
+        }
+      }
+    }
+  ]
+}

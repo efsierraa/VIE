@@ -6,42 +6,50 @@
 <h2>{{ t('piscina.ahora') }}</h2>
 <section class="card" id="piscina-ahora">
   <p id="piscina-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  <form method="get" action="/piscina" class="form inline">
-    {% set torre_lower = cfg.etiqueta_torre|lower %}
-    {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
-    <input name="q" value="{{ f_q }}" placeholder="{% if cfg.usa_torre %}{{ t('piscina.buscar_placeholder_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('piscina.buscar_placeholder_sin_torre', apartamento=apartamento_lower) }}{% endif %}" autocomplete="off">
-    <button type="submit">{{ t('comun.buscar') }}</button>
+  <p id="piscina-error" class="alert error piscina-error-flotante" role="alert" hidden></p>
+  <form method="get" action="/piscina" class="piscina-buscar">
+    <label for="piscina-q">{{ t('piscina.buscar_etiqueta') }}</label>
+    <div class="piscina-buscar-fila">
+      <input id="piscina-q" type="search" name="q" value="{{ f_q }}" placeholder="{{ t('piscina.buscar_placeholder', destino=ejemplo_destino) }}" autocomplete="off">
+      <button type="submit">{{ t('comun.buscar') }}</button>
+    </div>
   </form>
-  <div class="table-wrap">
-  {% if activos %}
-  <table>
-    <thead><tr><th scope="col">{{ t('piscina.persona') }}</th><th scope="col">{{ t('piscina.tipo') }}</th><th scope="col">{{ t('piscina.vinculo') }}</th><th scope="col">{{ t('piscina.destino') }}</th><th scope="col">{{ t('piscina.entrada') }}</th><th scope="col">{{ t('comun.acciones') }}</th></tr></thead>
-    <tbody>
-    {% for f in activos %}
-    {% set e = etiquetas[f.id] %}
-    <tr>
-      <td><strong>{{ e.persona }}</strong></td>
-      <td><span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL.get(f.persona_tipo, f.persona_tipo) }}</span></td>
-      <td>{{ e.vinculo or "—" }}</td>
-      <td>{{ e.destino }}</td>
-      <td>{{ f.entry_at|dt }}</td>
-      <td>
-        {% if f.persona_tipo != "nino" %}
-        {% if e.ninos %}
-        <button class="small" data-salir="{{ f.id }}" data-persona="{{ e.persona }}" data-ninos="{{ e.ninos|join(', ') }}">{{ t('piscina.salir_con', ninos=e.ninos|length) }}</button>
-        {% else %}
-        <button class="small" data-salir="{{ f.id }}" data-persona="{{ e.persona }}" data-ninos="">{{ t('piscina.salir') }}</button>
-        {% endif %}
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="hint">{{ t('piscina.vacia') }}{% if f_q %} {{ t('piscina.sin_coincidencias', texto=f_q) }}{% endif %}</p>
+  {% if resumen.grupos %}
+  <p class="piscina-resumen" role="status" aria-live="polite">{% if resumen.grupos == 1 %}{{ t('piscina.resumen_grupo_uno') }}{% else %}{{ t('piscina.resumen_grupo_varios', n=resumen.grupos) }}{% endif %} · {% if resumen.personas == 1 %}{{ t('piscina.resumen_persona_uno') }}{% else %}{{ t('piscina.resumen_persona_varias', n=resumen.personas) }}{% endif %}</p>
   {% endif %}
-  </div>
+  {% if grupos %}
+  <ul class="piscina-grupos">
+    {% for g in grupos %}
+    <li class="piscina-grupo{% if g.huerfano %} piscina-grupo-huerfano{% endif %}">
+      <div class="piscina-grupo-cabecera">
+        <div class="piscina-grupo-meta">
+          <h3 class="piscina-grupo-nombre">{{ g.persona }}</h3>
+          <span class="chip tipo-{{ g.persona_tipo }}">{{ TIPO_LABEL.get(g.persona_tipo, g.persona_tipo) }}</span>
+          <span>{{ g.destino }}</span>
+          <span>{{ t('piscina.entrada') }}: {{ g.entrada|dt }}</span>
+        </div>
+        {% if not g.huerfano and g.persona_tipo in ('adulto', 'invitado') %}
+        <button type="button" class="piscina-salir" data-salir="{{ g.id_accion }}">{% if g.ninos|length == 0 %}{{ t('piscina.salir') }}{% elif g.ninos|length == 1 %}{{ t('piscina.salir_con_uno') }}{% else %}{{ t('piscina.salir_con_varios', ninos=g.ninos|length) }}{% endif %}</button>
+        {% endif %}
+      </div>
+      {% if g.vinculo and not g.huerfano %}
+      <p class="hint">{{ g.vinculo }}</p>
+      {% endif %}
+      {% if g.huerfano %}
+      <p class="alert alerta" role="status">{{ t('piscina.huerfano_aviso') }}</p>
+      {% elif g.ninos %}
+      <ul class="piscina-grupo-ninos">
+        {% for n in g.ninos %}
+        <li><span class="piscina-nino-nombre">{{ n.nombre }}</span>{% if n.edad is not none %} · {% if n.edad == 1 %}{{ t('piscina.edad_uno') }}{% else %}{{ t('piscina.edad_varios', edad=n.edad) }}{% endif %}{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">{% if f_q %}{{ t('piscina.sin_coincidencias', texto=f_q) }} <a href="/piscina">{{ t('piscina.limpiar_busqueda') }}</a>{% else %}{{ t('piscina.vacia') }}{% endif %}</p>
+  {% endif %}
   {% if pager_a.anterior or pager_a.siguiente %}
   <p class="paginador">
     {% if pager_a.anterior %}<a class="small" href="{{ pager_a.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
@@ -51,76 +59,87 @@
   {% endif %}
 </section>
 
-<section class="card">
+<section class="card" id="registrar-ingreso">
   <h2>{{ t('piscina.registrar') }}</h2>
   <p class="hint">{{ t('piscina.ayuda_registro') }}</p>
+  <p id="pis-error" class="alert error piscina-error-flotante" role="alert" hidden></p>
   <div class="form">
-    <label>{% if cfg.usa_torre %}{{ t('piscina.buscar_residente_con_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('piscina.buscar_residente_sin_torre') }}{% endif %}
-      <input id="pis-residente" placeholder="{% if cfg.usa_torre %}{{ t('piscina.residente_placeholder_con_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('piscina.residente_placeholder_sin_torre') }}{% endif %}" autocomplete="off">
-    </label>
+    <label for="pis-residente">{{ t('piscina.buscar_residente_etiqueta') }}</label>
+    <input id="pis-residente" placeholder="{{ t('piscina.buscar_placeholder', destino=ejemplo_destino) }}" autocomplete="off">
   </div>
-  <div id="pis-resultados" class="pkg-resultados"></div>
+  <div id="pis-resultados" class="piscina-resultados"></div>
+  <p id="pis-resultados-estado" class="hint" role="status" aria-live="polite"></p>
   <input type="hidden" id="pis-resident-id">
-  <p id="pis-seleccionado" class="hint"></p>
-  <div class="row">
-    <button id="btn-ingreso-adulto" type="button">{{ t('piscina.entrada_adulto') }}</button>
+  <p id="pis-seleccionado" class="piscina-resumen-residente" role="status" aria-live="polite" tabindex="-1"></p>
+  <div id="pis-seleccion" class="piscina-seleccion" hidden>
+    <button type="button" id="btn-cambiar-residente" class="secundario">{{ t('piscina.cambiar_residente') }}</button>
   </div>
-  <details class="card">
-    <summary>{{ t('piscina.entrada_ninos') }}</summary>
+  <p id="pis-sin-seleccion" class="hint">{{ t('piscina.selecciona_residente') }}</p>
+  <fieldset class="piscina-tipos">
+    <legend>{{ t('piscina.tipo_entrada') }}</legend>
+    <div class="piscina-tipos-opciones">
+      <label><input type="radio" name="pis-tipo" value="solo" checked> {{ t('piscina.tipo_entrada_solo') }}</label>
+      <label><input type="radio" name="pis-tipo" value="ninos"> {{ t('piscina.tipo_entrada_ninos') }}</label>
+      <label><input type="radio" name="pis-tipo" value="invitado"> {{ t('piscina.tipo_entrada_invitado') }}</label>
+    </div>
+  </fieldset>
+  <div id="pis-bloque-ninos" class="piscina-bloque" hidden>
+    <h3>{{ t('piscina.ninos_que_entran') }}</h3>
+    <div id="pis-ninos" class="piscina-ninos"></div>
+    <button id="btn-mas-nino" type="button" class="secundario">{{ t('piscina.agregar_nino') }}</button>
+    <p class="hint" id="pis-max-nino" role="status" hidden>{{ t('js.piscina.max_ninos') }}</p>
+  </div>
+  <div id="pis-bloque-invitado" class="piscina-bloque" hidden>
     <div class="form">
-      <div id="pis-ninos"></div>
       <div class="row">
-        <button id="btn-mas-nino" type="button" class="small">{{ t('piscina.agregar_nino') }}</button>
-        <button id="btn-ingreso-nino" type="button">{{ t('piscina.entrada_adulto_ninos') }}</button>
+        <label>{{ t('piscina.invitado_nombres') }}
+          <input id="pis-invitado-nombres" maxlength="40" placeholder="{{ t('piscina.invitado_nombres_placeholder') }}">
+        </label>
+        <label>{{ t('piscina.invitado_apellidos') }}
+          <input id="pis-invitado-apellidos" maxlength="40" placeholder="{{ t('piscina.invitado_apellidos_placeholder') }}">
+        </label>
       </div>
     </div>
-  </details>
-  <details class="card">
-    <summary>{{ t('piscina.entrada_invitado') }}</summary>
-    <div class="form">
-      <div class="row">
-        <label>{{ t('piscina.invitado_nombres') }} <input id="pis-invitado-nombres" maxlength="40" placeholder="{{ t('piscina.invitado_nombres_placeholder') }}"></label>
-        <label>{{ t('piscina.invitado_apellidos') }} <input id="pis-invitado-apellidos" maxlength="40" placeholder="{{ t('piscina.invitado_apellidos_placeholder') }}"></label>
-      </div>
-      <label>{{ t('piscina.padrino') }}
-        <input id="pis-padrino-muestra" readonly placeholder="{{ t('piscina.padrino_placeholder') }}">
-      </label>
-      <p class="hint">{{ t('piscina.ninos_invitado_ayuda') }}</p>
-      <div id="pis-inv-ninos"></div>
-      <div class="row">
-        <button id="btn-mas-inv-nino" type="button" class="small">{{ t('piscina.agregar_nino_invitado') }}</button>
-        <button id="btn-ingreso-invitado" type="button">{{ t('piscina.entrada_invitado_btn') }}</button>
-      </div>
-    </div>
-  </details>
+    <p id="pis-error-invitado" class="piscina-error-campo" role="alert" hidden></p>
+    <p id="pis-padrino-resumen" class="hint" role="status" aria-live="polite"></p>
+    <p class="hint">{{ t('piscina.ninos_invitado_ayuda') }}</p>
+    <div id="pis-inv-ninos" class="piscina-ninos"></div>
+    <button id="btn-mas-inv-nino" type="button" class="secundario">{{ t('piscina.agregar_nino_invitado') }}</button>
+    <p class="hint" id="pis-max-inv-nino" role="status" hidden>{{ t('js.piscina.max_ninos') }}</p>
+  </div>
+  <button id="btn-registrar" type="button" disabled>{{ t('piscina.registrar_entrada') }}</button>
 </section>
 
 <h2>{{ t('piscina.ingresos_hoy') }}</h2>
 <section class="card">
-  <div class="table-wrap">
   {% if hoy %}
-  <table>
-    <thead><tr><th scope="col">{{ t('piscina.persona') }}</th><th scope="col">{{ t('piscina.tipo') }}</th><th scope="col">{{ t('piscina.vinculo') }}</th><th scope="col">{{ t('piscina.destino') }}</th><th scope="col">{{ t('piscina.entrada') }}</th><th scope="col">{{ t('piscina.salida') }}</th><th scope="col">{{ t('piscina.duracion') }}</th><th scope="col">{{ t('piscina.registro') }}</th></tr></thead>
-    <tbody>
+  <ul class="piscina-hoy">
     {% for f in hoy %}
     {% set e = etiquetas[f.id] %}
-    <tr>
-      <td>{{ e.persona }}</td>
-      <td><span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL.get(f.persona_tipo, f.persona_tipo) }}</span></td>
-      <td>{{ e.vinculo or "—" }}</td>
-      <td>{{ e.destino }}</td>
-      <td>{{ f.entry_at|dt }}</td>
-      <td>{{ f.exit_at|dt }}</td>
-      <td>{% if f.entry_at and f.exit_at %}{{ (f.exit_at - f.entry_at)|dur }}{% else %}—{% endif %}</td>
-      <td>{{ e.registra or "—" }}</td>
-    </tr>
+    <li class="piscina-hoy-fila">
+      <div class="piscina-hoy-cabecera">
+        <strong class="piscina-hoy-persona">{{ e.persona }}</strong>
+        <span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL.get(f.persona_tipo, f.persona_tipo) }}</span>
+        <span>{{ e.destino }}</span>
+      </div>
+      <div class="piscina-hoy-meta">
+        <span>{{ t('piscina.entrada') }}: {{ f.entry_at|dt }}</span>
+        {% if f.exit_at %}
+        <span>{{ t('piscina.salida') }}: {{ f.exit_at|dt }}</span>
+        <span>{{ (f.exit_at - f.entry_at)|dur }}</span>
+        {% else %}
+        <span>{{ t('piscina.aun_dentro') }}</span>
+        {% endif %}
+      </div>
+      {% if e.registra %}
+      <p class="hint">{{ t('piscina.registro_por', nombre=e.registra) }}</p>
+      {% endif %}
+    </li>
     {% endfor %}
-    </tbody>
-  </table>
+  </ul>
   {% else %}
   <p class="hint">{{ t('piscina.sin_ingresos_hoy') }}</p>
   {% endif %}
-  </div>
   {% if pager_h.anterior or pager_h.siguiente %}
   <p class="paginador">
     {% if pager_h.anterior %}<a class="small" href="{{ pager_h.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
@@ -129,6 +148,16 @@
   </p>
   {% endif %}
 </section>
+
+<dialog id="dialogo-salida" class="dialogo-entrega" aria-labelledby="salida-titulo" aria-describedby="salida-texto">
+  <h2 id="salida-titulo">{{ t('piscina.confirmar_salida_titulo') }}</h2>
+  <p id="salida-texto">{{ t('piscina.confirmar_salida_texto_varios') }}</p>
+  <ul id="salida-lista" class="piscina-salida-lista"></ul>
+  <div class="row">
+    <button type="button" class="button secundario" id="salida-cancelar">{{ t('comun.cancelar') }}</button>
+    <button type="button" class="button" id="salida-aceptar">{{ t('piscina.confirmar_salida_si') }}</button>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}

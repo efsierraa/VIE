@@ -200,7 +200,7 @@ If the app fails, the guard records each received package on the contingency CSV
 
 ### Pool
 
-The pool role records entries and exits for **adult residents**, **children** — always with their companion; they never enter or leave alone — and multiple minors per adult, with first and last names. **Guests** are linked to a sponsor resident and can also bring children. The page shows the "at the pool" list with search, and administration supervises everything in History. Complete rule in [docs/piscina-en.md](docs/piscina-en.md).
+The pool role records entries and exits for **adult residents**, **children** — always with their companion; they never enter or leave alone — and multiple minors per adult, with first and last names. **Guests** are linked to a sponsor resident and can also bring children. The page shows "In the pool now" as one card per group (adult or guest with their open children) with a confirmed group exit, a guided entry form by entry type (alone, with children, or guest), and "Today's entries" as a compact list; search and pagination work by group, and administration supervises everything in History. Complete rule in [docs/piscina-en.md](docs/piscina-en.md).
 
 ### Support
 

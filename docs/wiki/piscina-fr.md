@@ -10,15 +10,15 @@ Le compte avec le rôle `piscina` (ou l’administration) enregistre qui se trou
 
 ```mermaid
 flowchart TD
-  A[Personne arrive à la piscine] --> B{Est-ce un résident, un invité ou un enfant avec adulte?}
-  B -->|Adulte résident| C[Chercher un résident actif avec tour et appartement]
-  B -->|Invité adulte| D[Choisir le résident hôte et enregistrer prénoms et nom]
-  B -->|Enfant| E[Enregistrer avec son accompagnateur : prénoms, nom et âge facultatif]
-  C --> F[Entrée enregistrée]
-  D --> F
+  A[Personne arrive à la piscine] --> B[Chercher et sélectionner le résident : accompagnateur ou hôte]
+  B --> C{Type d’entrée}
+  C -->|Sans enfant| F[Enregistrer l’entrée]
+  C -->|Avec enfants| E[Ajouter les enfants : prénoms, nom et âge facultatif]
+  C -->|Invité| D[Enregistrer prénoms et nom de l’invité et, le cas échéant, ses enfants]
   E --> F
-  F --> G[À la piscine maintenant]
-  G --> H[Sortie : l’adulte ou l’invité sort avec ses enfants]
+  D --> F
+  F --> G[À la piscine maintenant : carte du groupe]
+  G --> H[Sortie : confirmer le groupe complet, adulte ou invité avec ses enfants]
 ```
 
 ## Règles d’entrée
@@ -35,20 +35,25 @@ flowchart TD
 - **L’enfant ne peut pas sortir seul** : tenter une sortie individuelle d’un enfant répond 400 avec « utilise sa sortie en groupe ».
 - La sortie d’un adulte ou d’un invité **ferme son groupe** : sa ligne plus ses enfants ouverts, avec la même heure et le même garde.
 - Invité et résident sont indépendants : chacun sort avec ses enfants sans toucher la ligne de l’autre.
-- Dans la liste, chaque adulte ou invité avec enfants montre **Sortir avec N**; les enfants n’ont pas de bouton de sortie.
+- Dans la liste, chaque groupe d’adulte ou d’invité a un bouton **Sortir**, **Sortir avec 1 enfant** ou **Sortir avec N enfants** selon ses enfants ouverts; les enfants n’ont pas de bouton de sortie.
+- Le bouton ouvre une boîte de confirmation qui liste tous ceux qui sortent (adulte ou invité et ses enfants). **Annuler** reçoit le focus initial; **Annuler** ou **Échap** ferment sans envoyer et le focus revient au bouton d’origine. Si le groupe est déjà sorti, la page affiche l’avis et actualise la liste.
+- Un enfant ouvert sans accompagnateur ouvert apparaît dans sa propre carte d’avis (« Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration. ») et n’a pas de bouton de sortie.
+- La sortie d’un groupe est sérialisée : si deux requêtes tentent de le fermer en même temps, une seule le ferme et l’autre reçoit **404** (« Registro no encontrado o ya fuera de la piscina ») sans modifier l’heure ni le garde.
+- Une entrée d’enfants simultanée à la sortie du même résident est sérialisée avec elle : soit les enfants entrent avant et sortent avec le groupe, soit la sortie se termine d’abord et l’entrée enregistre une nouvelle ligne pour l’adulte. Aucun enfant ne reste ouvert lié à une ligne déjà fermée.
 
 ## Écran du rôle
 
 Dans `/piscina` :
 
-- **À la piscine maintenant :** liste avec recherche et pagination.
-- **Entrées d’aujourd’hui :** registres du jour.
-- **Enregistrer une entrée :** adulte résident, invité ou enfant avec accompagnateur. Les boutons d’enregistrement consécutifs, comme **＋ Ajouter un enfant de l’invité** et **Entrée invité**, restent séparés et s’enroulent sans se toucher sur mobile et ordinateur.
+- **À la piscine maintenant :** une carte par groupe (adulte résident ou invité avec ses enfants ouverts) avec nom et type, destination enregistrée, heure d’entrée, lien de l’invité avec son hôte et bouton de sortie du groupe; un enfant ouvert sans accompagnateur ouvert apparaît dans une carte d’avis sans bouton de sortie. Au-dessus de la liste, un résumé montre le nombre de groupes et de personnes à l’intérieur. La pagination est de 25 groupes par page et un groupe n’est jamais coupé entre deux pages.
+- **Entrées d’aujourd’hui :** liste compacte sans défilement horizontal sur mobile avec personne et type, destination, entrée, sortie ou **Encore à l’intérieur**, durée une fois sorti et qui a enregistré l’entrée. La pagination est de 50 registres par page.
+- **Enregistrer une entrée :** une seule carte guidée. On cherche et sélectionne le résident dans **Résident (accompagnateur ou hôte)** (bouton **Changer** pour le remplacer), on choisit le type visible **Sans enfant**, **Avec enfants** ou **Invité** et on remplit seulement les champs de ce type. En **Invité**, l’hôte apparaît comme texte dérivé du résident sélectionné (« invité de … »); les enfants sont enregistrés avec prénoms, nom de famille et âge facultatif (0 à 17), jusqu’à 10, et peuvent être ajoutés ou retirés. Le bouton principal indique l’action (**Enregistrer l’entrée**, **Enregistrer avec 1 enfant**, **Enregistrer avec N enfants** ou **Enregistrer l’invité**). Les erreurs s’affichent dans la carte et à côté du champ, sans déplacer la vue ni le focus.
 
-La recherche de **À la piscine maintenant** accepte :
+La recherche de **À la piscine maintenant** travaille par groupe : si un membre correspond, le groupe complet s’affiche avec son bouton de sortie, et rechercher le nom d’un enfant renvoie la carte de son accompagnateur. Elle accepte :
 
-- **Destination exacte :** tour et appartement ensemble (`T4 1005`, `4-1005`, `T4.1005`). La tour seule ou l’appartement seul ne recherche pas.
-- **Nom :** chaque mot avec des lettres doit apparaître dans le nom du résident, de l’enfant ou de l’invité; les nombres isolés ne recherchent pas.
+- **Destination exacte :** tour et appartement ensemble (`T4 1005`, `4-1005`, `T4.1005`, ou l’étiquette configurée). La tour seule ou un appartement sans tour ne recherchent pas; les nombres isolés non plus. Si l’immeuble n’utilise pas de tours, on recherche par appartement (`101`, `101-A`) ou par nom.
+- **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident, de l’enfant, de l’invité ou de l’hôte.
+- La pagination conserve le texte recherché.
 
 ## Supervision de l’administration
 

@@ -10,15 +10,15 @@ A conta com papel `piscina` (ou a administração) registra quem está dentro da
 
 ```mermaid
 flowchart TD
-  A[Pessoa chega à piscina] --> B{É morador, convidado ou criança com adulto?}
-  B -->|Adulto morador| C[Buscar morador ativo com torre e apartamento]
-  B -->|Convidado adulto| D[Escolher morador padrinho e registrar nomes e sobrenomes]
-  B -->|Criança| E[Registrar com seu acompanhante: nomes, sobrenomes e idade opcional]
-  C --> F[Entrada registrada]
-  D --> F
+  A[Pessoa chega à piscina] --> B[Buscar e selecionar morador: acompanhante ou anfitrião]
+  B --> C{Tipo de entrada}
+  C -->|Entra sozinho| F[Registrar entrada]
+  C -->|Com crianças| E[Adicionar crianças: nomes, sobrenomes e idade opcional]
+  C -->|Convidado| D[Registrar nomes e sobrenomes do convidado e, se houver, suas crianças]
   E --> F
-  F --> G[Na piscina agora]
-  G --> H[Saída: adulto ou convidado sai com suas crianças]
+  D --> F
+  F --> G[Na piscina agora: cartão do grupo]
+  G --> H[Saída: confirmar o grupo completo, adulto ou convidado com suas crianças]
 ```
 
 ## Regras de entrada
@@ -35,20 +35,25 @@ flowchart TD
 - A **criança não pode sair sozinha**: tentar uma saída individual de uma criança responde 400 com «usa su salida en grupo».
 - A saída de um adulto ou convidado **fecha seu grupo**: sua linha mais suas crianças abertas, com a mesma hora e o mesmo guarda.
 - Convidado e morador são independentes: cada um sai com suas crianças sem tocar na linha do outro.
-- Na lista, cada adulto ou convidado com crianças mostra **Sair com N**; as crianças não têm botão de saída.
+- Na lista, cada grupo de adulto ou convidado tem um botão **Sair**, **Sair com 1 criança** ou **Sair com N crianças** conforme suas crianças abertas; as crianças não têm botão de saída.
+- O botão abre um diálogo de confirmação que lista todos os que saem (adulto ou convidado e suas crianças). **Cancelar** recebe o foco inicial; **Cancelar** ou **Escape** fecham sem enviar e o foco volta ao botão de origem. Se o grupo já saiu, a página avisa e atualiza a lista.
+- Uma criança aberta sem acompanhante aberto aparece em seu próprio cartão de aviso («Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.») e não tem botão de saída.
+- A saída de um grupo é serializada: se duas requisições tentam fechá-lo ao mesmo tempo, só uma o fecha e a outra recebe **404** («Registro no encontrado o ya fuera de la piscina») sem alterar a hora nem o guarda.
+- Uma entrada de crianças simultânea à saída do mesmo morador é serializada com ela: ou as crianças entram antes e saem com o grupo, ou a saída termina primeiro e a entrada registra uma linha nova para o adulto. Nenhuma criança fica aberta vinculada a uma linha já fechada.
 
 ## Tela do papel
 
 Em `/piscina`:
 
-- **Na piscina agora:** lista com busca e paginação.
-- **Entradas de hoje:** registros do dia.
-- **Registrar entrada:** adulto morador, convidado ou criança com acompanhante. Os botões de registro consecutivos, como **＋ Adicionar criança do convidado** e **Entrada convidado**, ficam separados entre si e quebram linha sem se tocarem no celular e no desktop.
+- **Na piscina agora:** um cartão por grupo (adulto morador ou convidado com suas crianças abertas) com nome e tipo, destino guardado, hora de entrada, vínculo do convidado com seu padrinho e botão de saída do grupo; uma criança aberta sem acompanhante aberto aparece em um cartão de aviso sem botão de saída. Acima da lista, um resumo mostra a quantidade de grupos e pessoas dentro. A paginação é de 25 grupos por página e um grupo não é dividido entre páginas.
+- **Entradas de hoje:** lista compacta sem rolagem horizontal no celular com pessoa e tipo, destino, entrada, saída ou **Ainda dentro**, duração quando já saiu e quem registrou a entrada. A paginação é de 50 registros por página.
+- **Registrar entrada:** um único cartão guiado. Busca-se e seleciona-se o morador em **Morador (acompanhante ou anfitrião)** (botão **Alterar** para substituí-lo), escolhe-se o tipo visível **Entra sozinho**, **Com crianças** ou **Convidado** e preenchem-se apenas os campos desse tipo. Em **Convidado**, o padrinho aparece como texto derivado do morador selecionado («Convidado de …»); as crianças são registradas com nomes, sobrenomes e idade opcional (0 a 17), até 10, e podem ser adicionadas ou removidas. O botão principal indica a ação (**Registrar entrada**, **Registrar com 1 criança**, **Registrar com N crianças** ou **Registrar convidado**). Os erros aparecem no cartão e junto ao campo, sem mover a vista nem o foco.
 
-A busca de **Na piscina agora** aceita:
+A busca de **Na piscina agora** trabalha por grupo: se qualquer integrante corresponde, o grupo completo aparece com seu botão de saída, e buscar o nome de uma criança devolve o cartão de seu acompanhante. Aceita:
 
-- **Destino exato:** torre e apartamento juntos (`T4 1005`, `4-1005`, `T4.1005`). Torre sozinha ou apartamento sozinho não busca.
-- **Nome:** cada palavra com letras deve aparecer no nome do morador, da criança ou do convidado; números soltos não buscam.
+- **Destino exato:** torre e apartamento juntos (`T4 1005`, `4-1005`, `T4.1005`, ou a etiqueta configurada). Torre sozinha ou apartamento sem torre não busca; números soltos também não. Se o condomínio não usa torre, busca por apartamento (`101`, `101-A`) ou por nome.
+- **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança, do convidado ou do padrinho.
+- A paginação conserva o texto buscado.
 
 ## Supervisão da administração
 

@@ -10,15 +10,15 @@ The account with the `piscina` role (or administration) records who is inside th
 
 ```mermaid
 flowchart TD
-  A[Person arrives at the pool] --> B{Resident, guest, or child with adult?}
-  B -->|Adult resident| C[Find active resident with tower and apartment]
-  B -->|Adult guest| D[Choose sponsor resident and record first and last names]
-  B -->|Child| E[Record with companion: first and last names and optional age]
-  C --> F[Entry recorded]
-  D --> F
+  A[Person arrives at the pool] --> B[Find and select resident: companion or host]
+  B --> C{Entry type}
+  C -->|Enters alone| F[Record entry]
+  C -->|With children| E[Add children: first and last names and optional age]
+  C -->|Guest| D[Record guest's first and last names and, if any, their children]
   E --> F
-  F --> G[At the pool now]
-  G --> H[Exit: adult or guest leaves with their children]
+  D --> F
+  F --> G[In the pool now: group card]
+  G --> H[Exit: confirm the whole group, adult or guest with their children]
 ```
 
 ## Entry rules
@@ -35,20 +35,25 @@ flowchart TD
 - **A child cannot leave alone**: attempting an individual exit for a child responds 400 with "usa su salida en grupo".
 - An adult or guest exit **closes their group**: their row plus their open children, with the same time and the same guard.
 - Guest and resident are independent: each leaves with their children without touching the other's row.
-- In the list, each adult or guest with children shows **Leave with N**; children have no exit button.
+- In the list, each adult or guest group has an **Exit**, **Exit with 1 child**, or **Exit with N children** button depending on its open children; children have no exit button.
+- The button opens a confirmation dialog that lists everyone leaving (adult or guest and their children). **Cancel** has the initial focus; **Cancel** or **Escape** closes without sending and focus returns to the button that opened it. If the group has already left, the page shows a notice and refreshes the list.
+- An open child with no open companion appears in their own warning card ("No open companion: cannot leave alone. Ask administration.") and has no exit button.
+- Group exit is serialized: if two requests try to close the same group at the same time, only one closes it and the other receives **404** ("Registro no encontrado o ya fuera de la piscina") without changing the time or the guard.
+- A children entry concurrent with the exit of the same resident is serialized with the exit: either the children enter first and leave with the group, or the exit finishes first and the entry records a new row for the adult. No child is left open linked to a closed row.
 
 ## Role screen
 
 In `/piscina`:
 
-- **At the pool now:** list with search and pagination.
-- **Today's entries:** records for the day.
-- **Record entry:** adult resident, guest, or child with companion. Consecutive entry buttons, such as **＋ Add guest's child** and **Guest entry**, are separated and wrap without touching on mobile and desktop.
+- **At the pool now:** one card per group (adult resident or guest with their open children) with name and type, stored destination, entry time, the guest's link to their sponsor, and the group's exit button; an open child with no open companion appears in a warning card with no exit button. Above the list, a summary shows the number of groups and people inside. Pagination is 25 groups per page and a group is never split across pages.
+- **Today's entries:** compact list with no horizontal scroll on mobile, showing person and type, destination, entry, exit or **Still inside**, duration once exited, and who recorded the entry. Pagination is 50 records per page.
+- **Record entry:** a single guided card. Find and select the resident in **Resident (companion or host)** (the **Change** button replaces it), choose the visible type **Enters alone**, **With children**, or **Guest**, and fill only that type's fields. For **Guest**, the sponsor appears as text derived from the selected resident ("guest of …"); children are recorded with first and last names and optional age (0 to 17), up to 10, and can be added or removed. The main button states the action (**Record entry**, **Record with 1 child**, **Record with N children**, or **Record guest**). Errors appear on the card and next to the field, without moving the view or focus.
 
-The **At the pool now** search accepts:
+The **At the pool now** search works by group: if any member matches, the complete group is shown with its exit button, and searching for a child's name returns their companion's card. It accepts:
 
-- **Exact destination:** tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`). Tower alone or apartment alone does not search.
-- **Name:** every word with letters must appear in the resident's, child's, or guest's name; standalone numbers do not search.
+- **Exact destination:** tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`, or the configured label). A tower alone or an apartment without its tower does not search; standalone digits do not either. If the building does not use towers, search by apartment (`101`, `101-A`) or by name.
+- **Name:** every word with letters must appear in the adult resident's, child's, guest's, or sponsor's name.
+- Pagination keeps the search text.
 
 ## Administration supervision
 
