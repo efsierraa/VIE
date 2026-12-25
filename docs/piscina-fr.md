@@ -54,8 +54,8 @@ la carte avec leur prénom et leur âge (s’il a été enregistré).
   avec 1 enfant** ou **Sortir avec N enfants** selon les enfants ouverts du groupe. Les
   enfants n’ont jamais de bouton de sortie.
 - **Groupe orphelin :** un enfant ouvert sans accompagnateur ouvert apparaît dans sa
-  propre carte d’avis avec le texte « Aucun accompagnateur ouvert : il ne peut pas sortir
-  seul. Prévenez l’administration. » et sans bouton de sortie.
+  propre carte d’avis avec le texte « Aucun accompagnateur ouvert : cette personne ne peut
+  pas sortir seule. Prévenez l’administration. » et sans bouton de sortie.
 - **Résumé :** au-dessus de la liste, la page montre le nombre de groupes et de personnes
   à l’intérieur dans le résultat filtré.
 - **Pagination :** 25 groupes par page, avec la page et le filtre dans les liens. Un
@@ -90,10 +90,10 @@ L’enregistrement se fait sur une seule carte guidée :
    (accompagnateur ou hôte)**, qui accepte un nom ou une destination. Le bouton
    **Changer** efface la sélection et revient à la recherche. Le bouton principal reste
    désactivé jusqu’à la sélection d’un résident.
-2. **Type d’entrée :** on choisit **Entre seul**, **Avec enfants** ou **Invité**. La
+2. **Type d’entrée :** on choisit **Sans enfant**, **Avec enfants** ou **Invité**. La
    carte n’affiche que les champs du type choisi et conserve la saisie des blocs cachés
    lors d’un changement de type.
-3. **Champs du type :** **Entre seul** ne demande rien de plus. **Avec enfants** ajoute
+3. **Champs du type :** **Sans enfant** ne demande rien de plus. **Avec enfants** ajoute
    des lignes d’enfants avec prénoms, nom de famille et âge facultatif (entier de 0 à 17),
    jusqu’à 10, avec bouton pour ajouter et retirer. **Invité** demande les prénoms et le
    nom de famille de l’invité, affiche l’hôte dérivé du résident sélectionné sous la forme
@@ -138,9 +138,9 @@ Le rôle `piscina` se crée depuis **Administration → Comptes** ou en importan
 La sortie d’un groupe (`POST /piscina/salida/{fila_id}`) et l’entrée d’un enfant avec son
 accompagnateur (`POST /piscina/ingreso-nino`) peuvent s’exécuter en même temps. Cette
 course peut laisser un enfant ouvert sous un adulte déjà fermé. La page affiche l’enfant
-comme groupe orphelin avec l’avis « Aucun accompagnateur ouvert : il ne peut pas sortir
-seul. Prévenez l’administration. » et sans bouton de sortie, mais **ne corrige pas la
-course sur le serveur**. Le suivi est dans
+comme groupe orphelin avec l’avis « Aucun accompagnateur ouvert : cette personne ne peut
+pas sortir seule. Prévenez l’administration. » et sans bouton de sortie, mais **ne corrige
+pas la course sur le serveur**. Le suivi est dans
 [l’issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relation avec les autres règles

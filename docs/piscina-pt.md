@@ -73,8 +73,8 @@ cartão com nome e idade (quando registrada).
   **Sair com N crianças** conforme as crianças abertas do grupo. As crianças nunca têm
   botão de saída.
 - **Grupo órfão:** uma criança aberta sem acompanhante aberto aparece em seu próprio
-  cartão de aviso com o texto «Sem acompanhante aberto: não pode sair sozinho. Avise a
-  administração.» e sem botão de saída.
+  cartão de aviso com o texto «Sem acompanhante aberto: não pode sair por conta própria.
+  Avise a administração.» e sem botão de saída.
 - **Resumo:** acima da lista, a página mostra a quantidade de grupos e de pessoas dentro
   do resultado filtrado.
 - **Paginação:** 25 grupos por página, com a página e o filtro nos links. Um grupo não é
@@ -159,8 +159,9 @@ usuário piscina (`app/static/ejemplo_usuarios.csv`) e o formato está no README
 A saída de um grupo (`POST /piscina/salida/{fila_id}`) e a entrada de uma criança com seu
 acompanhante (`POST /piscina/ingreso-nino`) podem ser executadas ao mesmo tempo. Essa
 corrida pode deixar uma criança aberta sob um adulto já fechado. A página mostra a
-criança como grupo órfão com o aviso «Sem acompanhante aberto: não pode sair sozinho.
-Avise a administração.» e sem botão de saída, mas **não corrige a corrida no servidor**.
+criança como grupo órfão com o aviso «Sem acompanhante aberto: não pode sair por conta
+própria. Avise a administração.» e sem botão de saída, mas **não corrige a corrida no
+servidor**.
 O acompanhamento está na [issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relação com outras regras

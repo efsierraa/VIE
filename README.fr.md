@@ -458,9 +458,10 @@ Le rôle piscine enregistre les entrées et sorties des **adultes résidents**, 
 — et plusieurs mineurs par adulte, avec prénoms et nom de famille. Les **invités** sont
 liés à un résident hôte et peuvent aussi amener des enfants. La page montre « À la piscine
 maintenant » avec une carte par groupe (adulte ou invité avec ses enfants ouverts) et la
-sortie du groupe avec confirmation, un enregistrement guidé par type d’entrée (seul, avec
-enfants ou invité) et « Entrées d’aujourd’hui » en liste compacte; la recherche et la
-pagination travaillent par groupe, et l’administration supervise tout dans Historique.
+sortie du groupe avec confirmation, un enregistrement guidé par type d’entrée (sans
+enfant, avec enfants ou invité) et « Entrées d’aujourd’hui » en liste compacte; la
+recherche et la pagination travaillent par groupe, et l’administration supervise tout dans
+Historique.
 Règle complète dans [docs/piscina-fr.md](docs/piscina-fr.md).
 
 ### Assistance

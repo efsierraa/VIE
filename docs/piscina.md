@@ -24,7 +24,7 @@ entran ni salen solos**, siempre ligados a su acompañante.
 
 ## Salida
 
-- El **niño no puede salir solo**: `POST /piscina/salida/{fila_id}` sobre una
+- El **niño no puede salir por su cuenta**: `POST /piscina/salida/{fila_id}` sobre una
   fila de niño responde **400** ("usa su salida en grupo").
 - La salida de un adulto o invitado cierra su grupo: su fila más sus **niños
   abiertos** (`acompanante_acceso_id == fila.id`), con la misma hora y el mismo
@@ -73,8 +73,8 @@ aparecen dentro de la tarjeta con su nombre y su edad (si se registró).
   niño** o **Salir con N niños** según los niños abiertos del grupo. Los niños nunca
   tienen botón de salida.
 - **Grupo huérfano:** un niño abierto sin acompañante abierto aparece en su propia
-  tarjeta de aviso con el texto «Sin acompañante abierto: no puede salir solo. Avisa a
-  administración.» y sin botón de salida.
+  tarjeta de aviso con el texto «Sin acompañante abierto: no puede salir por su cuenta.
+  Avisa a administración.» y sin botón de salida.
 - **Resumen:** encima de la lista se muestra la cantidad de grupos y de personas dentro
   del resultado filtrado.
 - **Paginación:** 25 grupos por página, con la página y el filtro en los enlaces. Un grupo
@@ -159,7 +159,7 @@ usuario piscina (`app/static/ejemplo_usuarios.csv`) y el formato está en el REA
 La salida de un grupo (`POST /piscina/salida/{fila_id}`) y el ingreso de un niño con su
 acompañante (`POST /piscina/ingreso-nino`) pueden ejecutarse a la vez. Esa carrera puede
 dejar un niño abierto bajo un adulto ya cerrado. La página muestra al niño como grupo
-huérfano con el aviso «Sin acompañante abierto: no puede salir solo. Avisa a
+huérfano con el aviso «Sin acompañante abierto: no puede salir por su cuenta. Avisa a
 administración.» y sin botón de salida, pero **no corrige la carrera en el servidor**. El
 seguimiento está en el [issue #352](https://github.com/efsierraa/VIE/issues/352).
 

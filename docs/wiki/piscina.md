@@ -32,12 +32,12 @@ flowchart TD
 
 ## Salida
 
-- El **niño no puede salir solo**: intentar una salida individual de un niño responde 400 con «usa su salida en grupo».
+- El **niño no puede salir por su cuenta**: intentar una salida individual de un niño responde 400 con «usa su salida en grupo».
 - La salida de un adulto o invitado **cierra su grupo**: su fila más sus niños abiertos, con la misma hora y el mismo guarda.
 - Invitado y residente son independientes: cada uno sale con sus niños sin tocar la fila del otro.
 - En la lista, cada grupo de adulto o invitado tiene un botón **Salir**, **Salir con 1 niño** o **Salir con N niños** según sus niños abiertos; los niños no tienen botón de salida.
 - El botón abre un diálogo de confirmación que lista a todos los que salen (adulto o invitado y sus niños). **Cancelar** recibe el foco inicial; **Cancelar** o **Escape** cierran sin enviar y el foco vuelve al botón de origen. Si el grupo ya salió, la página avisa y actualiza la lista.
-- Un niño abierto sin acompañante abierto aparece en su propia tarjeta de aviso («Sin acompañante abierto: no puede salir solo. Avisa a administración.») y no tiene botón de salida.
+- Un niño abierto sin acompañante abierto aparece en su propia tarjeta de aviso («Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.») y no tiene botón de salida.
 
 ## Pantalla del rol
 

@@ -12,7 +12,7 @@ Le compte avec le rôle `piscina` (ou l’administration) enregistre qui se trou
 flowchart TD
   A[Personne arrive à la piscine] --> B[Chercher et sélectionner le résident : accompagnateur ou hôte]
   B --> C{Type d’entrée}
-  C -->|Entre seul| F[Enregistrer l’entrée]
+  C -->|Sans enfant| F[Enregistrer l’entrée]
   C -->|Avec enfants| E[Ajouter les enfants : prénoms, nom et âge facultatif]
   C -->|Invité| D[Enregistrer prénoms et nom de l’invité et, le cas échéant, ses enfants]
   E --> F
@@ -37,7 +37,7 @@ flowchart TD
 - Invité et résident sont indépendants : chacun sort avec ses enfants sans toucher la ligne de l’autre.
 - Dans la liste, chaque groupe d’adulte ou d’invité a un bouton **Sortir**, **Sortir avec 1 enfant** ou **Sortir avec N enfants** selon ses enfants ouverts; les enfants n’ont pas de bouton de sortie.
 - Le bouton ouvre une boîte de confirmation qui liste tous ceux qui sortent (adulte ou invité et ses enfants). **Annuler** reçoit le focus initial; **Annuler** ou **Échap** ferment sans envoyer et le focus revient au bouton d’origine. Si le groupe est déjà sorti, la page affiche l’avis et actualise la liste.
-- Un enfant ouvert sans accompagnateur ouvert apparaît dans sa propre carte d’avis (« Aucun accompagnateur ouvert : il ne peut pas sortir seul. Prévenez l’administration. ») et n’a pas de bouton de sortie.
+- Un enfant ouvert sans accompagnateur ouvert apparaît dans sa propre carte d’avis (« Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration. ») et n’a pas de bouton de sortie.
 
 ## Écran du rôle
 
@@ -45,7 +45,7 @@ Dans `/piscina` :
 
 - **À la piscine maintenant :** une carte par groupe (adulte résident ou invité avec ses enfants ouverts) avec nom et type, destination enregistrée, heure d’entrée, lien de l’invité avec son hôte et bouton de sortie du groupe; un enfant ouvert sans accompagnateur ouvert apparaît dans une carte d’avis sans bouton de sortie. Au-dessus de la liste, un résumé montre le nombre de groupes et de personnes à l’intérieur. La pagination est de 25 groupes par page et un groupe n’est jamais coupé entre deux pages.
 - **Entrées d’aujourd’hui :** liste compacte sans défilement horizontal sur mobile avec personne et type, destination, entrée, sortie ou **Encore à l’intérieur**, durée une fois sorti et qui a enregistré l’entrée. La pagination est de 50 registres par page.
-- **Enregistrer une entrée :** une seule carte guidée. On cherche et sélectionne le résident dans **Résident (accompagnateur ou hôte)** (bouton **Changer** pour le remplacer), on choisit le type visible **Entre seul**, **Avec enfants** ou **Invité** et on remplit seulement les champs de ce type. En **Invité**, l’hôte apparaît comme texte dérivé du résident sélectionné (« invité de … »); les enfants sont enregistrés avec prénoms, nom de famille et âge facultatif (0 à 17), jusqu’à 10, et peuvent être ajoutés ou retirés. Le bouton principal indique l’action (**Enregistrer l’entrée**, **Enregistrer avec 1 enfant**, **Enregistrer avec N enfants** ou **Enregistrer l’invité**). Les erreurs s’affichent dans la carte et à côté du champ, sans déplacer la vue ni le focus.
+- **Enregistrer une entrée :** une seule carte guidée. On cherche et sélectionne le résident dans **Résident (accompagnateur ou hôte)** (bouton **Changer** pour le remplacer), on choisit le type visible **Sans enfant**, **Avec enfants** ou **Invité** et on remplit seulement les champs de ce type. En **Invité**, l’hôte apparaît comme texte dérivé du résident sélectionné (« invité de … »); les enfants sont enregistrés avec prénoms, nom de famille et âge facultatif (0 à 17), jusqu’à 10, et peuvent être ajoutés ou retirés. Le bouton principal indique l’action (**Enregistrer l’entrée**, **Enregistrer avec 1 enfant**, **Enregistrer avec N enfants** ou **Enregistrer l’invité**). Les erreurs s’affichent dans la carte et à côté du champ, sans déplacer la vue ni le focus.
 
 La recherche de **À la piscine maintenant** travaille par groupe : si un membre correspond, le groupe complet s’affiche avec son bouton de sortie, et rechercher le nom d’un enfant renvoie la carte de son accompagnateur. Elle accepte :
 
