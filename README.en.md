@@ -676,7 +676,7 @@ The project follows these rules:
 - **Documentation in the same PR**: `README.md`, `docs/`, `.env.example`, and `/acerca` are updated when the change affects them. If they do not apply, the PR says so with the reason.
 - **Quality**: before asking for review, CI must pass and OpenCodeReview must have no pending findings (the maintainer's authorized agent invokes it with `/open-code-review` on the PR). After each merge, [Code Scanning](#security) alerts are reviewed and fixed or dismissed with justification.
 - **Frontend**: Jinja2 and vanilla JavaScript, no bundler or framework, with the Zen of Python as a style guide.
-- **Merge**: only the maintainer (`@efsierraa`) approves or merges PRs.
+- **Merge**: only the maintainer (`@efsierraa`) approves or merges PRs. If the maintainer requests auto-merge, that request counts as approval; the agent completes the merge once checks, Code Scanning, and OpenCodeReview are green.
 
 The complete rules — documentation, PR stacks, assembly mode with functional profiles, and frontend — are in [AGENTS.md](AGENTS.md); the assembly protocol, templates, and evaluation plan are in [docs/modo-asamblea-en.md](docs/modo-asamblea-en.md) ([Español](docs/modo-asamblea.md)). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
 

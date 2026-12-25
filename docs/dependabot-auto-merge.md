@@ -6,7 +6,7 @@
 
 El check requerido `tests` corre la suite completa dos veces: contra SQLite y contra PostgreSQL. Producción usa PostgreSQL, así que una actualización de SQLAlchemy, psycopg, FastAPI o uvicorn que rompa el arranque, las migraciones o una consulta no llega a `main`. `pip-audit` es también un check requerido: una vulnerabilidad conocida bloquea el merge aunque el resto del CI pase.
 
-La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa las notas de la versión y confirma que el cambio y sus checks corresponden a lo esperado.
+La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa las notas de la versión y confirma que el cambio y sus checks corresponden a lo esperado. Si el mantenedor pide activar el auto-merge, esa solicitud cuenta como aprobación tácita según `AGENTS.md`; el agente solo completa el merge con checks frescos, Code Scanning y OpenCodeReview en verde.
 
 ## Checks frescos sin cola de merge
 
