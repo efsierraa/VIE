@@ -740,10 +740,9 @@ salidaAceptar.addEventListener("click", async () => {
       } catch (error) {
         console.error("piscina: guardar error pendiente:", error);
       }
-      salidaPendiente = null;
       salidaAceptar.disabled = false;
       if (pendiente.boton) pendiente.boton.disabled = false;
-      if (dialogoSalida.open) dialogoSalida.close();
+      cerrarDialogoSalida(true);
       location.reload();
       return;
     }
