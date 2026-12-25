@@ -461,10 +461,19 @@ function validarInvitado() {
   campo.addEventListener("input", () => {
     campo.removeAttribute("aria-invalid");
     campo.removeAttribute("aria-describedby");
-    if (
-      !campoInvitadoNombres.hasAttribute("aria-invalid")
-      && !campoInvitadoApellidos.hasAttribute("aria-invalid")
-    ) {
+    const errorP = document.getElementById("pis-error-invitado");
+    const nombresInvalido = campoInvitadoNombres.hasAttribute("aria-invalid");
+    const apellidosInvalido = campoInvitadoApellidos.hasAttribute("aria-invalid");
+    if (nombresInvalido || apellidosInvalido) {
+      if (errorP) {
+        errorP.textContent = window.t(
+          nombresInvalido
+            ? "js.piscina.error_nombre_invitado"
+            : "js.piscina.error_apellido_invitado"
+        );
+        errorP.hidden = false;
+      }
+    } else {
       ocultarErrorInvitado();
     }
     ocultarAviso("pis-error");
@@ -759,7 +768,7 @@ salidaAceptar.addEventListener("click", async () => {
   } finally {
     saliendo = false;
     salidaCancelar.disabled = false;
-    if (salidaPendiente) salidaAceptar.disabled = false;
+    salidaAceptar.disabled = false;
   }
 });
 
