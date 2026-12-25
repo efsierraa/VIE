@@ -1428,7 +1428,7 @@
   "piscina.persona": "Pessoa",
   "piscina.titulo": "Piscina",
   "piscina.buscar_etiqueta": "Buscar dentro da piscina",
-  "piscina.buscar_placeholder_ejemplo": "Ex.: Mariana ou {destino}",
+  "piscina.buscar_placeholder": "Ex.: Mariana ou {destino}",
   "piscina.buscar_residente_etiqueta": "Morador (acompanhante ou anfitrião)",
   "piscina.cambiar_residente": "Alterar",
   "piscina.selecciona_residente": "Selecione um morador para continuar.",

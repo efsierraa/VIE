@@ -10,7 +10,7 @@
   <form method="get" action="/piscina" class="piscina-buscar">
     <label for="piscina-q">{{ t('piscina.buscar_etiqueta') }}</label>
     <div class="piscina-buscar-fila">
-      <input id="piscina-q" type="search" name="q" value="{{ f_q }}" placeholder="{{ t('piscina.buscar_placeholder_ejemplo', destino=ejemplo_destino) }}" autocomplete="off">
+      <input id="piscina-q" type="search" name="q" value="{{ f_q }}" placeholder="{{ t('piscina.buscar_placeholder', destino=ejemplo_destino) }}" autocomplete="off">
       <button type="submit">{{ t('comun.buscar') }}</button>
     </div>
   </form>
@@ -65,7 +65,7 @@
   <p id="pis-error" class="alert error piscina-error-flotante" role="alert" hidden></p>
   <div class="form">
     <label for="pis-residente">{{ t('piscina.buscar_residente_etiqueta') }}</label>
-    <input id="pis-residente" placeholder="{{ t('piscina.buscar_placeholder_ejemplo', destino=ejemplo_destino) }}" autocomplete="off">
+    <input id="pis-residente" placeholder="{{ t('piscina.buscar_placeholder', destino=ejemplo_destino) }}" autocomplete="off">
   </div>
   <div id="pis-resultados" class="piscina-resultados"></div>
   <p id="pis-resultados-estado" class="hint" role="status" aria-live="polite"></p>

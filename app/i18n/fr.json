@@ -941,7 +941,7 @@
   "piscina.titulo_pagina": "Piscine — VIE",
   "piscina.titulo": "Piscine",
   "piscina.buscar_etiqueta": "Rechercher dans la piscine",
-  "piscina.buscar_placeholder_ejemplo": "p. ex. Mariana ou {destino}",
+  "piscina.buscar_placeholder": "p. ex. Mariana ou {destino}",
   "piscina.buscar_residente_etiqueta": "Résident (accompagnateur ou hôte)",
   "piscina.cambiar_residente": "Changer",
   "piscina.selecciona_residente": "Sélectionnez un résident pour continuer.",

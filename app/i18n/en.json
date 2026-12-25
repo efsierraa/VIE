@@ -939,7 +939,7 @@
   "piscina.titulo_pagina": "Pool — VIE",
   "piscina.titulo": "Pool",
   "piscina.buscar_etiqueta": "Search inside the pool",
-  "piscina.buscar_placeholder_ejemplo": "e.g. Mariana or {destino}",
+  "piscina.buscar_placeholder": "e.g. Mariana or {destino}",
   "piscina.buscar_residente_etiqueta": "Resident (companion or host)",
   "piscina.cambiar_residente": "Change",
   "piscina.selecciona_residente": "Select a resident to continue.",

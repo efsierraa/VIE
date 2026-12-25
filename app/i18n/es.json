@@ -939,7 +939,7 @@
   "piscina.titulo_pagina": "Piscina — VIE",
   "piscina.titulo": "Piscina",
   "piscina.buscar_etiqueta": "Buscar en la piscina",
-  "piscina.buscar_placeholder_ejemplo": "Ej: Mariana o {destino}",
+  "piscina.buscar_placeholder": "Ej: Mariana o {destino}",
   "piscina.buscar_residente_etiqueta": "Residente (acompañante o padrino)",
   "piscina.cambiar_residente": "Cambiar",
   "piscina.selecciona_residente": "Selecciona un residente para continuar.",

@@ -724,6 +724,7 @@ salidaAceptar.addEventListener("click", async () => {
   const pendiente = salidaPendiente;
   saliendo = true;
   salidaAceptar.disabled = true;
+  salidaCancelar.disabled = true;
   if (pendiente.boton) pendiente.boton.disabled = true;
   ocultarAviso(AVISO_PISCINA);
   try {
@@ -757,6 +758,7 @@ salidaAceptar.addEventListener("click", async () => {
     mostrarErrorEnPagina("piscina-error", ERROR_SALIDA());
   } finally {
     saliendo = false;
+    salidaCancelar.disabled = false;
     if (salidaPendiente) salidaAceptar.disabled = false;
   }
 });
