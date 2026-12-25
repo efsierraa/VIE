@@ -436,6 +436,45 @@ def test_busqueda_pool_por_destino_y_nombres(client):
     assert "Busca Mucho" in page
 
 
+def test_busqueda_por_nombre_exige_todos_los_tokens_en_torre(client):
+    """Con torre configurada, un nombre con dos palabras no debe mezclar
+    palabras de personas distintas ni devolver grupos que solo coincidan en una."""
+    _piscina(client)
+    crear_cuenta_activa(
+        "buscador_alfa", role="residente", nombres="Alfa", apellidos="Uno",
+        tower="4", apartment="101",
+    )
+    crear_cuenta_activa(
+        "buscador_beta", role="residente", nombres="Beta", apellidos="Dos",
+        tower="4", apartment="102",
+    )
+    db = SessionLocal()
+    try:
+        ids = [
+            db.query(User).filter(User.username == u).first().id
+            for u in ("buscador_alfa", "buscador_beta")
+        ]
+    finally:
+        db.close()
+    for rid in ids:
+        r = client.post("/api/piscina/ingreso", json={"resident_id": rid})
+        assert r.status_code == 200
+
+    login(client, "piscina1")
+    page = client.get("/piscina", params={"q": "Alfa Dos"}).text
+    assert "Sin coincidencias" in page
+    assert "piscina-grupo-nombre\">Alfa Uno" not in page
+    assert "piscina-grupo-nombre\">Beta Dos" not in page
+
+    page = client.get("/piscina", params={"q": "Alfa Uno"}).text
+    assert "piscina-grupo-nombre\">Alfa Uno" in page
+    assert "piscina-grupo-nombre\">Beta Dos" not in page
+
+    page = client.get("/piscina", params={"q": "T4 102"}).text
+    assert "piscina-grupo-nombre\">Beta Dos" in page
+    assert "piscina-grupo-nombre\">Alfa Uno" not in page
+
+
 def test_busqueda_residentes_disponible_para_piscina(client):
     """El guarda de piscina busca residentes (acompañante/padrino) sin 403."""
     _piscina(client)

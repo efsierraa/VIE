@@ -3436,13 +3436,14 @@ def piscina_page(
                     "id_accion": None,
                 }
             )
+    ahora_orden = utcnow()
     for grupo in grupos_abiertos:
         if not grupo["huerfano"]:
             grupo["filas"][1:] = sorted(
-                grupo["filas"][1:], key=lambda f: (f.entry_at or utcnow(), f.id)
+                grupo["filas"][1:], key=lambda f: (f.entry_at or ahora_orden, f.id)
             )
     grupos_abiertos.sort(
-        key=lambda g: (g["cabecera"].entry_at or utcnow(), g["cabecera"].id),
+        key=lambda g: (g["cabecera"].entry_at or ahora_orden, g["cabecera"].id),
         reverse=True,
     )
 
@@ -3451,19 +3452,19 @@ def piscina_page(
         ids_res = {f.resident_id for f in abiertos if f.resident_id}
         residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
         condiciones = []
+        condicion_destino = None
         if cfg["usa_torre"]:
             destino = parse_destino(cfg, texto)
             if destino:
                 torre, apto = destino
                 apto_norm = pii.normalizar_para_hmac("apartment", apto)
 
-                def _destino(f):
+                def condicion_destino(f):
                     return (f.tower or "").strip().upper() == torre and (
                         pii.normalizar_para_hmac("apartment", f.apartment)
                         == apto_norm
                     )
 
-                condiciones.append(_destino)
             tokens = [t for t in texto.split() if not t.isdigit()][:10]
         else:
             tokens = texto.split()[:10]
@@ -3483,12 +3484,17 @@ def piscina_page(
             return _coincide
 
         condiciones.extend(_por_token(token) for token in tokens)
-        if condiciones:
+        if condiciones or condicion_destino is not None:
             if cfg["usa_torre"]:
+                def _coincide_fila(f):
+                    if condicion_destino is not None and condicion_destino(f):
+                        return True
+                    return bool(condiciones) and all(c(f) for c in condiciones)
+
                 filtrados = [
                     g
                     for g in grupos_abiertos
-                    if any(any(c(f) for c in condiciones) for f in g["filas"])
+                    if any(_coincide_fila(f) for f in g["filas"])
                 ]
             else:
                 filtrados = [
