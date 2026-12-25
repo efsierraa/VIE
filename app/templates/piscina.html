@@ -32,7 +32,7 @@
         <button type="button" class="piscina-salir" data-salir="{{ g.id_accion }}">{% if g.ninos|length == 0 %}{{ t('piscina.salir') }}{% elif g.ninos|length == 1 %}{{ t('piscina.salir_con_uno') }}{% else %}{{ t('piscina.salir_con_varios', ninos=g.ninos|length) }}{% endif %}</button>
         {% endif %}
       </div>
-      {% if g.vinculo %}
+      {% if g.vinculo and not g.huerfano %}
       <p class="hint">{{ g.vinculo }}</p>
       {% endif %}
       {% if g.huerfano %}

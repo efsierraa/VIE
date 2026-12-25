@@ -38,6 +38,13 @@ try {
 } catch (error) {
   console.error("piscina: leer error pendiente:", error);
 }
+window.addEventListener("pageshow", () => {
+  try {
+    sessionStorage.removeItem(CLAVE_ERROR_PISCINA);
+  } catch (error) {
+    console.error("piscina: limpiar error pendiente:", error);
+  }
+});
 
 // Todos los ingresos y salidas terminan igual: aviso, tabla y recarga.
 function trasExitoPiscina(mensaje) {
@@ -153,6 +160,7 @@ pisInput.addEventListener("input", () => {
   if (q.length < 2) return;
   const id = consulta;
   temporizador = setTimeout(async () => {
+    temporizador = null;
     if (id !== consulta) return;
     try {
       const r = await fetch("/api/residentes?q=" + encodeURIComponent(q), {cache: "no-store"});
@@ -725,6 +733,12 @@ seccionAhora.addEventListener("click", e => {
 
 salidaCancelar.addEventListener("click", () => {
   if (saliendo) return;
+  cerrarDialogoSalida(true);
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !dialogoSalida.open || saliendo) return;
+  e.preventDefault();
   cerrarDialogoSalida(true);
 });
 
