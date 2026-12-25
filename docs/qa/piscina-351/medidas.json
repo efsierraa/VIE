@@ -1,12 +1,24 @@
 {
   "meta": {
     "issue": 351,
-    "fecha_utc": "2026-12-25T17:42:05+00:00",
+    "fecha_utc": "2026-12-25T17:58:59+00:00",
     "rama": "efsierraa/piscina-ux-351",
     "commits": [
       "3a629813",
-      "febfb712"
+      "febfb712",
+      "4efbc2ff",
+      "bbf2a75e63"
     ],
+    "revalidacion": {
+      "issue": 351,
+      "commit_implementacion": "bbf2a75e63b2589289725ab5940f5e22a50a6e70",
+      "commit_qa_anterior": "4efbc2ff28212b9c7c4b155ffed0f1593bb5a3d3",
+      "hallazgos": [
+        "H1",
+        "H2",
+        "H3"
+      ]
+    },
     "herramienta": "Chrome headless vía CDP + httpx",
     "dpr": {
       "escritorio": 1,
@@ -57,8 +69,14 @@
     "busqueda_202": [],
     "movil_320": [],
     "idioma_frances": [],
+    "vinculo_es": [],
+    "vinculo_en": [],
+    "vinculo_pt": [],
+    "vinculo_fr": [],
     "registro_guiado": [],
     "validaciones": [],
+    "aviso_flotante_390": [],
+    "aviso_flotante_320": [],
     "registros": [],
     "ingresos_hoy": [],
     "dialogo_salida": [],
@@ -67,35 +85,35 @@
   "capturas": [
     {
       "archivo": "01-escritorio-1280-inicio.png",
-      "bytes": 69538
+      "bytes": 69529
     },
     {
       "archivo": "02-escritorio-1280-completa.png",
-      "bytes": 149849
+      "bytes": 150280
     },
     {
       "archivo": "03-movil-390-inicio.png",
-      "bytes": 41317
+      "bytes": 41318
     },
     {
       "archivo": "04-movil-390-completa.png",
-      "bytes": 139191
+      "bytes": 139651
     },
     {
       "archivo": "05-huerfano-movil.png",
-      "bytes": 12482
+      "bytes": 12555
     },
     {
       "archivo": "06-busqueda-sofia-movil.png",
-      "bytes": 40499
+      "bytes": 40485
     },
     {
       "archivo": "15-movil-320.png",
-      "bytes": 138207
+      "bytes": 138836
     },
     {
       "archivo": "14-idioma-fr-movil.png",
-      "bytes": 145921
+      "bytes": 146674
     },
     {
       "archivo": "07-registro-solo-movil.png",
@@ -107,23 +125,31 @@
     },
     {
       "archivo": "09-registro-invitado-movil.png",
-      "bytes": 36594
+      "bytes": 36625
     },
     {
       "archivo": "10-registro-error-movil.png",
-      "bytes": 43480
+      "bytes": 38679
+    },
+    {
+      "archivo": "16-aviso-flotante-390.png",
+      "bytes": 41347
+    },
+    {
+      "archivo": "17-aviso-flotante-320.png",
+      "bytes": 40397
     },
     {
       "archivo": "12-ingresos-hoy-movil.png",
-      "bytes": 87332
+      "bytes": 87775
     },
     {
       "archivo": "11-dialogo-salida-movil.png",
-      "bytes": 40669
+      "bytes": 41003
     },
     {
       "archivo": "13-paginacion-escritorio.png",
-      "bytes": 83011
+      "bytes": 82343
     }
   ],
   "accesibilidad": {
@@ -417,8 +443,8 @@
         "ariaDescribedby": "salida-texto",
         "items": [
           "Mariana Gómez",
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
         "cancelarTexto": "Cancelar",
         "aceptarTexto": "Sí, marcar salida",
@@ -450,8 +476,8 @@
           "ariaDescribedby": "salida-texto",
           "items": [
             "Mariana Gómez",
-            "Mateo Gómez",
-            "Sofía Gómez"
+            "Sofía Gómez",
+            "Mateo Gómez"
           ],
           "cancelarTexto": "Cancelar",
           "aceptarTexto": "Sí, marcar salida",
@@ -487,8 +513,8 @@
         "ariaDescribedby": "salida-texto",
         "items": [
           "Mariana Gómez",
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
         "cancelarTexto": "Cancelar",
         "aceptarTexto": "Sí, marcar salida",
@@ -519,8 +545,8 @@
         "ariaDescribedby": "salida-texto",
         "items": [
           "Mariana Gómez",
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
         "cancelarTexto": "Cancelar",
         "aceptarTexto": "Sí, marcar salida",
@@ -552,8 +578,8 @@
           "ariaDescribedby": "salida-texto",
           "items": [
             "Mariana Gómez",
-            "Mateo Gómez",
-            "Sofía Gómez"
+            "Sofía Gómez",
+            "Mateo Gómez"
           ],
           "cancelarTexto": "Cancelar",
           "aceptarTexto": "Sí, marcar salida",
@@ -590,8 +616,8 @@
           "ariaDescribedby": "salida-texto",
           "items": [
             "Mariana Gómez",
-            "Mateo Gómez",
-            "Sofía Gómez"
+            "Sofía Gómez",
+            "Mateo Gómez"
           ],
           "cancelarTexto": "Cancelar",
           "aceptarTexto": "Sí, marcar salida",
@@ -628,8 +654,8 @@
           "ariaDescribedby": "salida-texto",
           "items": [
             "Mariana Gómez",
-            "Mateo Gómez",
-            "Sofía Gómez"
+            "Sofía Gómez",
+            "Mateo Gómez"
           ],
           "cancelarTexto": "Cancelar",
           "aceptarTexto": "Sí, marcar salida",
@@ -777,7 +803,7 @@
         "sinSeleccionHidden": true,
         "seleccionado": "Seleccionado: Mariana Gómez · Torre 4 · Apartamento 1005",
         "cambiarTexto": "Cambiar",
-        "padrino": "invitado de Mariana Gómez",
+        "padrino": "Invitado de Mariana Gómez",
         "botonDeshabilitado": false,
         "botonTexto": "Registrar entrada",
         "resultadosVisibles": 0
@@ -892,12 +918,12 @@
       "tipoInvitado": {
         "bloqueNinosHidden": true,
         "bloqueInvitadoHidden": false,
-        "padrino": "invitado de Mariana Gómez",
+        "padrino": "Invitado de Mariana Gómez",
         "hayPadrinoMuestra": false,
         "readonly": 0,
         "botonTexto": "Registrar invitado",
         "ayuda": [
-          "invitado de Mariana Gómez",
+          "Invitado de Mariana Gómez",
           "Los niños que agregues aquí salen con el invitado.",
           "Máximo 10 niños por registro"
         ]
@@ -946,22 +972,25 @@
           "rectBottom": 443.828125
         },
         "despues": {
-          "scrollY": 1528,
+          "scrollY": 1448,
           "foco": {
             "tag": "INPUT",
             "clase": "nino-edad",
             "id": ""
           },
-          "rectTop": 399.421875,
-          "rectBottom": 443.421875,
+          "rectTop": 399.828125,
+          "rectBottom": 443.828125,
           "errorCampo": {
             "hidden": false,
-            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17"
+            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
+            "role": "alert",
+            "visible": true
           },
           "aviso": {
-            "hidden": false,
-            "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
-            "role": "alert"
+            "hidden": true,
+            "texto": "",
+            "role": "alert",
+            "visible": false
           },
           "edadInvalida": "true",
           "valores": {
@@ -971,80 +1000,99 @@
           }
         },
         "focoIgual": true,
-        "scrollIgual": false,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
         "sinPost": true
       },
       "edad_18": {
         "antes": {
-          "scrollY": 1420,
+          "scrollY": 1421,
           "focoClase": "nino-edad",
           "focoTag": "INPUT",
-          "rectTop": 427.828125,
-          "rectBottom": 471.828125
+          "rectTop": 426.828125,
+          "rectBottom": 470.828125
         },
         "despues": {
-          "scrollY": 1500,
+          "scrollY": 1421,
           "focoClase": "nino-edad",
           "focoTag": "INPUT",
-          "rectTop": 427.421875,
-          "rectBottom": 471.421875,
+          "rectTop": 426.828125,
+          "rectBottom": 470.828125,
           "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
           "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
           "ariaInvalid": "true",
           "valorEdad": "18",
-          "aviso": "La edad del niño 1 debe ser un número entero entre 0 y 17",
-          "avisoHidden": false,
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false,
           "sinPost": true
         },
         "focoIgual": true,
-        "scrollIgual": false
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true
       },
       "edad_7abc": {
         "antes": {
-          "scrollY": 1420,
+          "scrollY": 1421,
           "focoClase": "nino-edad",
           "focoTag": "INPUT",
-          "rectTop": 427.828125,
-          "rectBottom": 471.828125
+          "rectTop": 426.828125,
+          "rectBottom": 470.828125
         },
         "despues": {
-          "scrollY": 1500,
+          "scrollY": 1421,
           "focoClase": "nino-edad",
           "focoTag": "INPUT",
-          "rectTop": 427.421875,
-          "rectBottom": 471.421875,
+          "rectTop": 426.828125,
+          "rectBottom": 470.828125,
           "error": "La edad del niño 1 debe ser un número entero entre 0 y 17",
           "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
           "ariaInvalid": "true",
           "valorEdad": "7abc",
-          "aviso": "La edad del niño 1 debe ser un número entero entre 0 y 17",
-          "avisoHidden": false,
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false,
           "sinPost": true
         },
         "focoIgual": true,
-        "scrollIgual": false
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true
       },
       "fila_a_medias": {
         "antes": {
-          "scrollY": 1420,
+          "scrollY": 1421,
           "focoClase": "nino-nombres",
-          "rectTop": 279.828125,
-          "rectBottom": 323.828125,
+          "rectTop": 278.828125,
+          "rectBottom": 322.828125,
           "valor": "Ana"
         },
         "despues": {
-          "scrollY": 1479,
+          "scrollY": 1421,
           "focoClase": "nino-nombres",
-          "rectTop": 279.421875,
-          "rectBottom": 323.421875,
+          "rectTop": 278.828125,
+          "rectBottom": 322.828125,
           "error": "Escribe el apellido del niño 1",
+          "errorHidden": false,
+          "errorRole": "alert",
+          "errorVisible": true,
           "ariaInvalidApellidos": "true",
           "valorNombres": "Ana",
           "valorApellidos": "",
-          "aviso": "Escribe el apellido del niño 1"
+          "aviso": "",
+          "avisoHidden": true,
+          "avisoVisible": false
         },
         "focoIgual": true,
-        "scrollIgual": false,
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true,
         "sinPost": true
       },
       "invitado_sin_nombres": {
@@ -1057,22 +1105,27 @@
         "despues": {
           "scrollY": 1267,
           "focoId": "pis-invitado-nombres",
-          "rectTop": 458.828125,
-          "rectBottom": 502.828125,
+          "rectTop": 400.234375,
+          "rectBottom": 444.234375,
           "errorInvitado": {
             "hidden": false,
-            "texto": "Escribe los nombres del invitado"
+            "texto": "Escribe los nombres del invitado",
+            "role": "alert",
+            "visible": true
           },
           "aviso": {
-            "hidden": false,
-            "texto": "Escribe los nombres del invitado"
+            "hidden": true,
+            "texto": "",
+            "visible": false
           },
           "nombresInvalido": "true",
           "apellidosInvalido": "true",
           "sinPost": true
         },
         "focoIgual": true,
-        "scrollIgual": true
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true
       },
       "invitado_sin_apellidos": {
         "antes": {
@@ -1085,22 +1138,27 @@
         "despues": {
           "scrollY": 1267,
           "focoId": "pis-invitado-apellidos",
-          "rectTop": 458.828125,
-          "rectBottom": 502.828125,
+          "rectTop": 400.234375,
+          "rectBottom": 444.234375,
           "errorInvitado": {
             "hidden": false,
-            "texto": "Escribe los apellidos del invitado"
+            "texto": "Escribe los apellidos del invitado",
+            "role": "alert",
+            "visible": true
           },
           "aviso": {
-            "hidden": false,
-            "texto": "Escribe los apellidos del invitado"
+            "hidden": true,
+            "texto": "",
+            "visible": false
           },
           "apellidosInvalido": "true",
           "nombresValor": "Felipe",
           "sinPost": true
         },
         "focoIgual": true,
-        "scrollIgual": true
+        "scrollIgual": true,
+        "rectTopIgual": true,
+        "avisoOculto": true
       }
     },
     "pii_dom": {
@@ -1195,18 +1253,6 @@
       "cumpleAA": true
     },
     {
-      "selector": "#pis-error",
-      "visible": true,
-      "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
-      "color": "rgb(198, 40, 40)",
-      "fondo": "rgb(255, 235, 238)",
-      "fontSize": "16px",
-      "fontWeight": "500",
-      "ratio": 4.92,
-      "nombre": "aviso error (.alert.error)",
-      "cumpleAA": true
-    },
-    {
       "selector": "#pis-ninos .piscina-nino .piscina-error-campo",
       "visible": true,
       "texto": "La edad del niño 1 debe ser un número entero entre 0 y 17",
@@ -1216,6 +1262,42 @@
       "fontWeight": "500",
       "ratio": 5.62,
       "nombre": "error de campo (.piscina-error-campo)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error-invitado",
+      "visible": true,
+      "texto": "Escribe los apellidos del invitado",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 255, 255)",
+      "fontSize": "13.6px",
+      "fontWeight": "500",
+      "ratio": 5.62,
+      "nombre": "error de invitado (#pis-error-invitado)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error",
+      "visible": true,
+      "texto": "Agrega al menos un niño con nombres y apellidos",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 235, 238)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.92,
+      "nombre": "aviso flotante #pis-error (390 px)",
+      "cumpleAA": true
+    },
+    {
+      "selector": "#pis-error",
+      "visible": true,
+      "texto": "Agrega al menos un niño con nombres y apellidos",
+      "color": "rgb(198, 40, 40)",
+      "fondo": "rgb(255, 235, 238)",
+      "fontSize": "16px",
+      "fontWeight": "500",
+      "ratio": 4.92,
+      "nombre": "aviso flotante #pis-error (320 px)",
       "cumpleAA": true
     },
     {
@@ -1236,46 +1318,46 @@
       "etiqueta": "GET /piscina sin q",
       "ruta": "/piscina",
       "muestras_ms": [
-        26.0,
-        26.1,
-        26.5
+        26.9,
+        21.6,
+        33.0
       ],
-      "mediana_ms": 26.1,
-      "min_ms": 26.0,
-      "max_ms": 26.5,
-      "rango_ms": 0.5,
-      "bytes_html": 62564
+      "mediana_ms": 26.9,
+      "min_ms": 21.6,
+      "max_ms": 33.0,
+      "rango_ms": 11.4,
+      "bytes_html": 62610
     },
     "con_q_nino": {
       "etiqueta": "GET /piscina?q=Hijo060Uno (niño único)",
       "ruta": "/piscina?q=Hijo060Uno",
       "muestras_ms": [
-        29.0,
-        32.0,
-        45.6
+        22.0,
+        23.9,
+        23.4
       ],
-      "mediana_ms": 32.0,
-      "min_ms": 29.0,
-      "max_ms": 45.6,
-      "rango_ms": 16.6,
-      "bytes_html": 42294,
+      "mediana_ms": 23.4,
+      "min_ms": 22.0,
+      "max_ms": 23.9,
+      "rango_ms": 1.9,
+      "bytes_html": 42340,
       "coincideGrupo060": true
     },
     "con_q_comun": {
       "etiqueta": "GET /piscina?q=Familiar (120 grupos)",
       "ruta": "/piscina?q=Familiar",
       "muestras_ms": [
-        36.8,
-        27.9,
-        28.9
+        34.9,
+        22.7,
+        20.8
       ],
-      "mediana_ms": 28.9,
-      "min_ms": 27.9,
-      "max_ms": 36.8,
-      "rango_ms": 8.9,
-      "bytes_html": 62598
+      "mediana_ms": 22.7,
+      "min_ms": 20.8,
+      "max_ms": 34.9,
+      "rango_ms": 14.1,
+      "bytes_html": 62644
     },
-    "calentamiento_ms": 24.7,
+    "calentamiento_ms": 18.8,
     "umbral_ms": 500,
     "cumple_umbral": true
   },
@@ -1290,8 +1372,8 @@
           "huerfano": false,
           "vinculo": "",
           "ninos": [
-            "Mateo Gómez",
-            "Sofía Gómez · 7 años"
+            "Sofía Gómez · 7 años",
+            "Mateo Gómez"
           ]
         },
         {
@@ -1300,7 +1382,7 @@
           "botonTexto": "Salir con 1 niño",
           "salirId": "4",
           "huerfano": false,
-          "vinculo": "invitado de Mariana Gómez",
+          "vinculo": "Invitado de Mariana Gómez",
           "ninos": [
             "Lucía Pérez · 4 años"
           ]
@@ -1330,13 +1412,14 @@
       "marianaBoton": "Salir con 2 niños",
       "marianaBotonDosNinos": true,
       "marianaOrden": [
-        "Mateo Gómez",
-        "Sofía Gómez"
+        "Sofía Gómez",
+        "Mateo Gómez"
       ],
-      "marianaOrdenEspecificado": false,
+      "marianaOrdenEspecificado": true,
       "invitadoSeparado": true,
-      "invitadoTextoVinculo": "invitado de Mariana Gómez",
+      "invitadoTextoVinculo": "Invitado de Mariana Gómez",
       "invitadoContieneMariana": true,
+      "invitadoVinculoCapitalizado": true,
       "invitadoBoton": "Salir con 1 niño",
       "invitadoBotonUnNino": true,
       "invitadoHijo": true,
@@ -1499,7 +1582,7 @@
         {
           "nombre": "Carlos Pérez",
           "boton": "Sortir avec 1 enfant",
-          "vinculo": "invité de Mariana Gómez"
+          "vinculo": "Invité de Mariana Gómez"
         },
         {
           "nombre": "Laura Martínez",
@@ -1512,7 +1595,7 @@
           "vinculo": "avec Carlos Salazar"
         }
       ],
-      "hoyTexto": "Mariana Gómez\nAdulte\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nSofía Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nMateo Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:32\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 12:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLucía Pérez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:22\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLaura Martínez\nAdulte\nT1 · 101-A\nEntrée: 25/12 12:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nTomás Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 10:12\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Salazar\nAdulte\nT2 · 301\nEntrée: 25/12 09:42\nSortie: 25/12 10:32\n50min\n\nEnregistré par : Diana Ríos\n\nDiego Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 09:42\nSortie: 25/12 10:32\n50min\n\nEnregistré par : Diana Ríos",
+      "hoyTexto": "Mariana Gómez\nAdulte\nT4 · 1005\nEntrée: 25/12 12:49\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nSofía Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:49\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nMateo Gómez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:49\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 12:39\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLucía Pérez\nEnfant\nT4 · 1005\nEntrée: 25/12 12:39\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nLaura Martínez\nAdulte\nT1 · 101-A\nEntrée: 25/12 12:29\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nTomás Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 10:29\nEncore à l’intérieur\n\nEnregistré par : Diana Ríos\n\nCarlos Salazar\nAdulte\nT2 · 301\nEntrée: 25/12 09:59\nSortie: 25/12 10:49\n50min\n\nEnregistré par : Diana Ríos\n\nDiego Salazar\nEnfant\nT2 · 301\nEntrée: 25/12 09:59\nSortie: 25/12 10:49\n50min\n\nEnregistré par : Diana Ríos",
       "placeholder": "p. ex. Mariana ou Tour 4 1005",
       "etiqueta": "Rechercher dans la piscine",
       "dialogo": {
@@ -1526,8 +1609,8 @@
         "ariaDescribedby": "salida-texto",
         "items": [
           "Mariana Gómez",
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
         "cancelarTexto": "Annuler",
         "aceptarTexto": "Oui, enregistrer la sortie",
@@ -1559,16 +1642,224 @@
         "innerHeight": 844
       }
     },
+    "vinculos_idioma": {
+      "es": {
+        "esperado": "Invitado de Mariana Gómez",
+        "lang": "es",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Invitado de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 12:39\nSalir con 1 niño\n\nInvitado de Mariana Gómez\n\nLucía Pérez · 4 años",
+        "padrino": "Invitado de Mariana Gómez",
+        "padrinoOk": true,
+        "errores": []
+      },
+      "en": {
+        "esperado": "Guest of Mariana Gómez",
+        "lang": "en-US",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Guest of Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nGuest\nT4 · 1005\nEntry: 25/12 12:39\nExit with 1 child\n\nGuest of Mariana Gómez\n\nLucía Pérez · 4 years old",
+        "padrino": "Guest of Mariana Gómez",
+        "padrinoOk": true,
+        "errores": []
+      },
+      "pt": {
+        "esperado": "Convidado de Mariana Gómez",
+        "lang": "pt-BR",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Convidado de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nConvidado\nT4 · 1005\nEntrada: 25/12 12:39\nSair com 1 criança\n\nConvidado de Mariana Gómez\n\nLucía Pérez · 4 anos",
+        "padrino": "Convidado de Mariana Gómez",
+        "padrinoOk": true,
+        "errores": []
+      },
+      "fr": {
+        "esperado": "Invité de Mariana Gómez",
+        "lang": "fr-CA",
+        "langEmpiezaConCodigo": true,
+        "tarjeta": "Invité de Mariana Gómez",
+        "tarjetaOk": true,
+        "textoGrupo": "Carlos Pérez\nInvité\nT4 · 1005\nEntrée: 25/12 12:39\nSortir avec 1 enfant\n\nInvité de Mariana Gómez\n\nLucía Pérez · 4 ans",
+        "padrino": "Invité de Mariana Gómez",
+        "padrinoOk": true,
+        "errores": []
+      }
+    },
+    "aviso_flotante": {
+      "390": {
+        "ancho": 390,
+        "antes": {
+          "scrollY": 1621,
+          "botonRectTop": 399.8125,
+          "focoId": "btn-registrar",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "inlineVisibles": 0
+        },
+        "despues": {
+          "scrollY": 1621,
+          "focoId": "btn-registrar",
+          "focoRectTop": 399.8125,
+          "aviso": {
+            "hidden": false,
+            "visible": true,
+            "texto": "Agrega al menos un niño con nombres y apellidos",
+            "role": "alert",
+            "clases": "alert piscina-error-flotante error",
+            "position": "fixed",
+            "zIndex": "40",
+            "bottom": "81.6px",
+            "maxWidth": "358px",
+            "whiteSpace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "16px",
+            "lineHeight": "normal",
+            "color": "rgb(198, 40, 40)",
+            "backgroundColor": "rgb(255, 235, 238)",
+            "rect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 374,
+              "bottom": 762.40625,
+              "width": 358,
+              "height": 61.1875
+            },
+            "scrollWidth": 358,
+            "clientWidth": 358,
+            "scrollHeight": 61,
+            "clientHeight": 61,
+            "clippedX": false,
+            "clippedY": false
+          },
+          "fab": {
+            "rect": {
+              "left": 316.421875,
+              "top": 770.421875,
+              "right": 370.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "display": "flex"
+          },
+          "overlapFab": false,
+          "gapFabPx": 8.02,
+          "dentroViewport": true,
+          "inlineVisibles": 0
+        },
+        "scrollIgual": true,
+        "botonRectTopIgual": true,
+        "avisoVisible": true,
+        "avisoOcultoAntes": true,
+        "textoEsperado": "Agrega al menos un niño con nombres y apellidos",
+        "textoOk": true,
+        "roleAlert": true,
+        "esFlotante": true,
+        "positionFixed": true,
+        "sinDesbordamiento": true,
+        "dentroViewport": true,
+        "noTapaFab": true,
+        "sinInlineDuplicado": true,
+        "sinPost": true,
+        "contrasteAA": true,
+        "contrasteRatio": 4.92,
+        "captura": "16-aviso-flotante-390.png",
+        "errores": []
+      },
+      "320": {
+        "ancho": 320,
+        "antes": {
+          "scrollY": 1783,
+          "botonRectTop": 400.296875,
+          "focoId": "btn-registrar",
+          "avisoHidden": true,
+          "avisoVisible": false,
+          "inlineVisibles": 0
+        },
+        "despues": {
+          "scrollY": 1783,
+          "focoId": "btn-registrar",
+          "focoRectTop": 400.296875,
+          "aviso": {
+            "hidden": false,
+            "visible": true,
+            "texto": "Agrega al menos un niño con nombres y apellidos",
+            "role": "alert",
+            "clases": "alert piscina-error-flotante error",
+            "position": "fixed",
+            "zIndex": "40",
+            "bottom": "81.6px",
+            "maxWidth": "288px",
+            "whiteSpace": "normal",
+            "overflowWrap": "anywhere",
+            "fontSize": "16px",
+            "lineHeight": "normal",
+            "color": "rgb(198, 40, 40)",
+            "backgroundColor": "rgb(255, 235, 238)",
+            "rect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 304,
+              "bottom": 762.40625,
+              "width": 288,
+              "height": 61.1875
+            },
+            "scrollWidth": 288,
+            "clientWidth": 288,
+            "scrollHeight": 61,
+            "clientHeight": 61,
+            "clippedX": false,
+            "clippedY": false
+          },
+          "fab": {
+            "rect": {
+              "left": 246.421875,
+              "top": 770.421875,
+              "right": 300.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "display": "flex"
+          },
+          "overlapFab": false,
+          "gapFabPx": 8.02,
+          "dentroViewport": true,
+          "inlineVisibles": 0
+        },
+        "scrollIgual": true,
+        "botonRectTopIgual": true,
+        "avisoVisible": true,
+        "avisoOcultoAntes": true,
+        "textoEsperado": "Agrega al menos un niño con nombres y apellidos",
+        "textoOk": true,
+        "roleAlert": true,
+        "esFlotante": true,
+        "positionFixed": true,
+        "sinDesbordamiento": true,
+        "dentroViewport": true,
+        "noTapaFab": true,
+        "sinInlineDuplicado": true,
+        "sinPost": true,
+        "contrasteAA": true,
+        "contrasteRatio": 4.92,
+        "captura": "17-aviso-flotante-320.png",
+        "errores": []
+      }
+    },
     "hoy": {
       "overflow": 0,
       "filas": 15,
       "primeras": [
-        "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
-        "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
-        "Santiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos",
-        "Valentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos"
+        "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos",
+        "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos",
+        "Santiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos",
+        "Valentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos"
       ],
-      "texto": "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nFelipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nSantiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nValentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nRicardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nElena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:42\nAún dentro\n\nRegistró: Diana Ríos\n\nMariana Gómez\nAdulto\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nSofía Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nMateo Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:32\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 12:22\nAún dentro\n\nRegistró: Diana Ríos\n\nLucía Pérez\nNiño\nT4 · 1005\nEntrada: 25/12 12:22\nAún dentro\n\nRegistró: Diana Ríos\n\nLaura Martínez\nAdulto\nT1 · 101-A\nEntrada: 25/12 12:12\nAún dentro\n\nRegistró: Diana Ríos\n\nTomás Salazar\nNiño\nT2 · 301\nEntrada: 25/12 10:12\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Salazar\nAdulto\nT2 · 301\nEntrada: 25/12 09:42\nSalida: 25/12 10:32\n50min\n\nRegistró: Diana Ríos\n\nDiego Salazar\nNiño\nT2 · 301\nEntrada: 25/12 09:42\nSalida: 25/12 10:32\n50min\n\nRegistró: Diana Ríos",
+      "texto": "Camila Duarte\nNiño\nT2 · 204\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nFelipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nSantiago Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nValentina Mora\nNiño\nT5 · 501\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nRicardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nElena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:59\nAún dentro\n\nRegistró: Diana Ríos\n\nMariana Gómez\nAdulto\nT4 · 1005\nEntrada: 25/12 12:49\nAún dentro\n\nRegistró: Diana Ríos\n\nSofía Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:49\nAún dentro\n\nRegistró: Diana Ríos\n\nMateo Gómez\nNiño\nT4 · 1005\nEntrada: 25/12 12:49\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Pérez\nInvitado\nT4 · 1005\nEntrada: 25/12 12:39\nAún dentro\n\nRegistró: Diana Ríos\n\nLucía Pérez\nNiño\nT4 · 1005\nEntrada: 25/12 12:39\nAún dentro\n\nRegistró: Diana Ríos\n\nLaura Martínez\nAdulto\nT1 · 101-A\nEntrada: 25/12 12:29\nAún dentro\n\nRegistró: Diana Ríos\n\nTomás Salazar\nNiño\nT2 · 301\nEntrada: 25/12 10:29\nAún dentro\n\nRegistró: Diana Ríos\n\nCarlos Salazar\nAdulto\nT2 · 301\nEntrada: 25/12 09:59\nSalida: 25/12 10:49\n50min\n\nRegistró: Diana Ríos\n\nDiego Salazar\nNiño\nT2 · 301\nEntrada: 25/12 09:59\nSalida: 25/12 10:49\n50min\n\nRegistró: Diana Ríos",
       "tieneAunDentro": true,
       "tieneDuracion": true,
       "tieneRegistroPor": true,
@@ -1906,7 +2197,7 @@
           "vinculo": "",
           "boton": "Salir",
           "ninos": [],
-          "texto": "Elena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:42\nSalir"
+          "texto": "Elena Ríos\nAdulto\nT3 · 202\nEntrada: 25/12 12:59\nSalir"
         },
         "hoyContiene": true,
         "errores": []
@@ -1941,11 +2232,19 @@
           "vinculo": "",
           "boton": "Salir con 2 niños",
           "ninos": [
-            "Santiago Mora",
-            "Valentina Mora · 8 años"
+            "Valentina Mora · 8 años",
+            "Santiago Mora"
           ],
-          "texto": "Ricardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:42\nSalir con 2 niños\nSantiago Mora\nValentina Mora · 8 años"
+          "texto": "Ricardo Mora\nAdulto\nT5 · 501\nEntrada: 25/12 12:59\nSalir con 2 niños\nValentina Mora · 8 años\nSantiago Mora"
         },
+        "ordenNinos": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "ordenNinosEsperado": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
         "hoyContiene": true,
         "errores": []
       },
@@ -1976,12 +2275,12 @@
         "grupo": {
           "nombre": "Felipe Duarte",
           "chip": "Invitado",
-          "vinculo": "invitado de Paola Duarte",
+          "vinculo": "Invitado de Paola Duarte",
           "boton": "Salir con 1 niño",
           "ninos": [
             "Camila Duarte · 5 años"
           ],
-          "texto": "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:42\nSalir con 1 niño\n\ninvitado de Paola Duarte\n\nCamila Duarte · 5 años"
+          "texto": "Felipe Duarte\nInvitado\nT2 · 204\nEntrada: 25/12 12:59\nSalir con 1 niño\n\nInvitado de Paola Duarte\n\nCamila Duarte · 5 años"
         },
         "hoyContiene": true,
         "errores": []
@@ -2095,8 +2394,8 @@
     },
     {
       "id": 7,
-      "nombre": "Validaciones sin mover vista ni foco",
-      "pasa": false
+      "nombre": "Validaciones sin mover vista ni foco (inline, sin #pis-error duplicado) y aviso flotante",
+      "pasa": true
     },
     {
       "id": 8,
@@ -2122,87 +2421,248 @@
       "id": 12,
       "nombre": "320 px sin scroll horizontal, placeholder y segmentos caben",
       "pasa": true
+    },
+    {
+      "id": 13,
+      "nombre": "H3: vínculo del invitado capitalizado en es, en, pt y fr (tarjeta y padrino)",
+      "pasa": true
     }
   ],
   "hallazgos": [
     {
       "id": "H1",
       "severidad": "Baja",
+      "estado": "resuelto",
       "titulo": "Orden de niños invertido frente a la especificación (entry_at ASC, id ASC)",
-      "detalle": "Las tarjetas y el diálogo listan a los niños del más nuevo al más viejo. La especificación pide orden ascendente por entry_at e id; en Mariana se muestra Mateo antes que Sofía y en el registro real Santiago antes que Valentina. En app/routers/web.py:3441 se ordena el slice temporal grupo['filas'][1:].sort(...), que no modifica la lista original.",
+      "detalle": "Revalidado: la tarjeta de Mariana y el diálogo listan Sofía antes que Mateo; el grupo registrado con dos niños conserva Valentina antes que Santiago. Se actualizaron las capturas 01-04 y 11.",
       "evidencia": {
         "mariana_ninos": [
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "mariana_ninos_esperado": [
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
         "dialogo_items": [
           "Mariana Gómez",
-          "Mateo Gómez",
-          "Sofía Gómez"
+          "Sofía Gómez",
+          "Mateo Gómez"
         ],
-        "ricardo_ninos": [
-          "Santiago Mora",
-          "Valentina Mora · 8 años"
-        ]
+        "dialogo_items_esperado": [
+          "Mariana Gómez",
+          "Sofía Gómez",
+          "Mateo Gómez"
+        ],
+        "registro_dos_ninos": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "registro_dos_ninos_esperado": [
+          "Valentina Mora · 8 años",
+          "Santiago Mora"
+        ],
+        "pasa": true
       }
     },
     {
       "id": "H2",
       "severidad": "Media",
+      "estado": "resuelto",
       "titulo": "La validación mueve la vista al mostrar el aviso #pis-error arriba de la tarjeta",
-      "detalle": "Al mostrarse #pis-error (hidden=false) con «Con niños», window.scrollY cambia +80 px en edad abc (1448→1528), 18 (1420→1500) y 7abc (1420→1500), y +59 px en la fila a medias (1420→1479); el anclaje de scroll mantiene el campo enfocado a ~0,4 px del mismo lugar. En «Invitado» scrollY no cambia (1267→1267), pero el campo enfocado baja ~58,6 px (rectTop 400,2→458,8) porque el aviso empuja el contenido. El foco y lo escrito se conservan y no se envía POST.",
+      "detalle": "Revalidado: los errores de campo se muestran solo inline con role=alert y aria-invalid; #pis-error queda oculto. En todas las validaciones scrollY no cambia y rectTop del campo enfocado varía como máximo 0,5 px. El error de formulario/API con #pis-error usa un aviso flotante fijo que no cambia scrollY, no tapa el FAB a 390 ni 320 px y cumple contraste AA.",
       "evidencia": {
-        "edad_abc": {
-          "scrollY": [
-            1448,
-            1528
-          ],
-          "rectTop": [
-            399.828125,
-            399.421875
-          ]
+        "validaciones": {
+          "edad_abc": {
+            "scrollY": [
+              1448,
+              1448
+            ],
+            "rectTop": [
+              399.828125,
+              399.828125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "edad_18": {
+            "scrollY": [
+              1421,
+              1421
+            ],
+            "rectTop": [
+              426.828125,
+              426.828125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "edad_7abc": {
+            "scrollY": [
+              1421,
+              1421
+            ],
+            "rectTop": [
+              426.828125,
+              426.828125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "fila_a_medias": {
+            "scrollY": [
+              1421,
+              1421
+            ],
+            "rectTop": [
+              278.828125,
+              278.828125
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "invitado_sin_nombres": {
+            "scrollY": [
+              1267,
+              1267
+            ],
+            "rectTop": [
+              400.234375,
+              400.234375
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          },
+          "invitado_sin_apellidos": {
+            "scrollY": [
+              1267,
+              1267
+            ],
+            "rectTop": [
+              400.234375,
+              400.234375
+            ],
+            "focoIgual": true,
+            "scrollIgual": true,
+            "rectTopIgual": true,
+            "avisoOculto": true
+          }
         },
-        "edad_18": {
-          "scrollY": [
-            1420,
-            1500
-          ],
-          "rectTop": [
-            427.828125,
-            427.421875
-          ]
+        "aviso_flotante": {
+          "390": {
+            "scrollY": [
+              1621,
+              1621
+            ],
+            "botonRectTop": [
+              399.8125,
+              399.8125
+            ],
+            "avisoRect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 374,
+              "bottom": 762.40625,
+              "width": 358,
+              "height": 61.1875
+            },
+            "fabRect": {
+              "left": 316.421875,
+              "top": 770.421875,
+              "right": 370.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "gapFabPx": 8.02,
+            "overlapFab": false,
+            "position": "fixed",
+            "fontSize": "16px",
+            "contrasteRatio": 4.92,
+            "contrasteAA": true,
+            "pasa": true
+          },
+          "320": {
+            "scrollY": [
+              1783,
+              1783
+            ],
+            "botonRectTop": [
+              400.296875,
+              400.296875
+            ],
+            "avisoRect": {
+              "left": 16,
+              "top": 701.21875,
+              "right": 304,
+              "bottom": 762.40625,
+              "width": 288,
+              "height": 61.1875
+            },
+            "fabRect": {
+              "left": 246.421875,
+              "top": 770.421875,
+              "right": 300.8125,
+              "bottom": 824.8125,
+              "width": 54.390625,
+              "height": 54.390625
+            },
+            "gapFabPx": 8.02,
+            "overlapFab": false,
+            "position": "fixed",
+            "fontSize": "16px",
+            "contrasteRatio": 4.92,
+            "contrasteAA": true,
+            "pasa": true
+          }
         },
-        "invitado_sin_nombres": {
-          "scrollY": [
-            1267,
-            1267
-          ],
-          "rectTop": [
-            400.234375,
-            458.828125
-          ]
-        },
-        "invitado_sin_apellidos": {
-          "scrollY": [
-            1267,
-            1267
-          ],
-          "rectTop": [
-            400.234375,
-            458.828125
-          ]
-        }
+        "pasa": true
       }
     },
     {
       "id": "H3",
       "severidad": "Observación",
+      "estado": "resuelto",
       "titulo": "El vínculo del invitado se muestra en minúscula al inicio de línea",
-      "detalle": "La clave existente piscina.invitado_de produce «invitado de Mariana Gómez» (también en minúscula en en, pt y fr). En la tarjeta del grupo y en #pis-padrino-resumen aparece como texto independiente, no dentro de una frase; la tarea lo describe como «Invitado de Mariana…».",
+      "detalle": "Revalidado en el DOM: la tarjeta del invitado y #pis-padrino-resumen muestran la inicial mayúscula en es, en, pt y fr.",
       "evidencia": {
-        "tarjeta_es": "invitado de Mariana Gómez",
-        "padrino_es": "invitado de Mariana Gómez",
-        "tarjeta_fr": "invité de Mariana Gómez"
+        "por_idioma": {
+          "es": {
+            "tarjeta": "Invitado de Mariana Gómez",
+            "padrino": "Invitado de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "en": {
+            "tarjeta": "Guest of Mariana Gómez",
+            "padrino": "Guest of Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "pt": {
+            "tarjeta": "Convidado de Mariana Gómez",
+            "padrino": "Convidado de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          },
+          "fr": {
+            "tarjeta": "Invité de Mariana Gómez",
+            "padrino": "Invité de Mariana Gómez",
+            "tarjetaOk": true,
+            "padrinoOk": true
+          }
+        },
+        "pasa": true
       }
     }
   ]
