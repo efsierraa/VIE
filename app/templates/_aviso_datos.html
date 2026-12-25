@@ -1,0 +1,5 @@
+{# Aviso de datos personales compartido entre registro, compra y estados con acceso.
+   El parámetro compacto solo cambia la clase; no imprime PII ni usa JS. #}
+<div class="aviso-datos{% if compacto|default(false) %} aviso-datos-compacto{% endif %}" role="note">
+  <p><strong>{{ t('datos_personales.aviso_titulo') }}.</strong> {{ t('datos_personales.aviso_texto') }} <a href="/condiciones#datos">{{ t('datos_personales.aviso_enlace') }}</a></p>
+</div>

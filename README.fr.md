@@ -104,10 +104,12 @@ GitHub ne sont pas supprimées automatiquement ; la portée de cette exception r
 attente de la décision du mainteneur.
 
 - `/` est la page d’accueil publique ; `/login` reste la connexion actuelle et
-  `/suscribirse` est la vente. `/suscripcion` est la gestion de l’administrateur et
-  `/condiciones` publie les conditions du service. Le flux technique, les variables
-  Mercado Pago et essai, et le test avec tunnel sont dans
-  [docs/suscripciones.md](docs/suscripciones.md).
+  `/suscribirse` est la vente. `/suscribirse` affiche l’avis direct sur les données
+  personnelles avant de remplir le formulaire et renvoie à `/condiciones#datos` ; le même
+  avis apparaît à la confirmation d’un essai et à l’approbation ou la gestion d’un
+  abonnement avec accès. `/suscripcion` est la gestion de l’administrateur et `/condiciones`
+  publie les conditions du service. Le flux technique, les variables Mercado Pago et essai,
+  et le test avec tunnel sont dans [docs/suscripciones.md](docs/suscripciones.md).
 
 ### Appareils et exigences
 

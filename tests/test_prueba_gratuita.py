@@ -580,6 +580,14 @@ def test_alta_con_prueba_crea_trial_y_extras_pendientes(client, config_guardada,
         confirmacion = _confirmar_correo(client, correo)
         assert confirmacion.status_code == 200, confirmacion.text
         assert i18n.t("suscripcion.verificacion.confirmada_titulo") in confirmacion.text
+        assert i18n.t("datos_personales.aviso_titulo") in confirmacion.text
+        assert 'href="/condiciones#datos"' in confirmacion.text
+        enviada = client.get("/suscribirse/verificar-correo")
+        assert enviada.status_code == 200
+        assert i18n.t("datos_personales.aviso_titulo") not in enviada.text
+        invalida = client.get("/suscribirse/verificar/token-invalido-qa-361-abcdefghij")
+        assert invalida.status_code == 400
+        assert i18n.t("datos_personales.aviso_titulo") not in invalida.text
         with SessionLocal() as db:
             org = (
                 db.query(Organization)

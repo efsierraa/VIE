@@ -112,6 +112,15 @@ existente não reversível, **Exceção** documentada abaixo.
 | `packages` | `photo` | S | Binário `enc:v1:` | Cifra reversível | Decifrado só para vigilante/admin; apagado após 30 dias |
 | `packages` | `clave_contingencia` | Se | HMAC da marca ou conteúdo | HMAC | Índice único por conjunto |
 | `document_evidence_photos` | `image` | S | Fernet legado | Cifra existente | Só vigilante/admin; retenção de 12 meses |
+| `suscripciones` | `payer_email`, `ultimo_error` | P | Texto cifrado | Cifrado | Só painel de plataforma; sem busca parcial |
+| `suscripciones` | `checkout_token` | Se | Token aleatório URL-safe | Sem PII; link público de acompanhamento | Único; `/suscripcion/estado/<token>` |
+| `solicitudes_prueba` | `email`, `organizacion`, `conjunto`, `extras`, `nombres`, `apellidos`, `username` | P | Texto cifrado | Cifrado + HMAC (`email_hash`) | `email_hash` único de elegibilidade; é apagado ao confirmar ou vencer |
+| `solicitudes_prueba` | `token_cifrado` | C | Texto cifrado | Cifrado | `token_hash` HMAC; link de uso único |
+| `solicitudes_prueba` | `password_hash` | C | bcrypt | Hash existente | Usado ao confirmar a conta; não reversível |
+| `pagos_suscripcion` | `registrado_por`, `detalle` | P | Texto cifrado | Cifrado | Visível só ao papel autorizado no histórico |
+| `solicitudes_pago_manual` | `nota`, `atendida_por` | P | Texto cifrado | Cifrado | Só superadministração em `/plataforma` |
+| `suscripcion_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Mostrado decifrado no painel de plataforma |
+| `prueba_elegibilidad` | `email_hash` e sinais HMAC | Se | Só hashes HMAC | HMAC | Antifraude do teste; sem PII reversível |
 | `pool_access` | `menor_nombre`, `invitado_nombre` | P | Texto cifrado | Cifrado + HMAC | Igualdade por hash; índice parcial de criança aberta |
 | `pool_access` | `tower`, `apartment` | P | Texto cifrado | Cifrado | Filtro/ordem em memória |
 | `notification_logs` | `destinatario`, `error` | P | Texto cifrado | Cifrado | Sem busca; `clave_unica` não é PII |
@@ -250,7 +259,8 @@ na SIC quando aplicável.
 | `document_evidence_photos.image` Fernet derivado de `VIE_SECRET` | Formato anterior a #263; mudar sem camada de compatibilidade quebraria fotos existentes | A chave depende de `VIE_SECRET`, não de `VIE_PII_KEY` | Mantém-se `VIE_SECRET` estável; a foto continua cifrada, com retenção de 12 meses e acesso só vigilante/admin; uma migração futura pode adicionar prefixo e rotação |
 | Busca parcial e ordenação em memória | A cifra impede `ILIKE` e `ORDER BY` sobre o texto | Custo de CPU/memória em conjuntos grandes | A consulta é limitada ao conjunto e aos filtros não cifrados; limites de resultados e paginação são preservados; avaliar índice de prefixos se o volume crescer |
 | Logs com redação por padrão | Texto livre de terceiros pode não corresponder a um padrão conhecido | Um valor atípico poderia ficar num log | O código evita registrar campos PII e `cambios`; o logger redige rótulos e valores conhecidos; a Railway conserva logs por 3 dias no Free, 7 no Trial/Hobby e 30 no Pro ([retenção](https://docs.railway.com/observability/logs#log-retention)) |
-| Exportações e backups contêm PII em claro | O arquivo Excel e o dump são para uso autorizado; a cifra de coluna não cobre o arquivo exportado | Cópia fora do servidor sem controle | Só admin autorizado baixa; o backup é cifrado antes de sair do servidor; o responsável define exclusão e acesso |
+| Exportações Excel/CSV baixadas contêm PII em claro | A cifra de coluna não cobre o arquivo exportado, baixado para uso autorizado | Cópia fora do dispositivo autorizado sem controle | Só admin autorizado baixa; o responsável define exclusão e acesso |
+| Cópia externa de backup com chave perdida | O backup herda a cifra das colunas, mas a chave é guardada à parte (`VIE_PII_KEY` ou `VIE_PII_KEY_PREVIA`) | Um backup cifrado pode ficar inutilizável ou exposto se a chave vazar | Backup cifrado antes de sair do servidor; chave fora do backup; restauração só com a chave correta; o responsável define acesso e retenção |
 
 ## Verificação
 

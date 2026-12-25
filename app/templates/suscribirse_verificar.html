@@ -10,6 +10,7 @@
   <h1>{{ t('suscripcion.verificacion.confirmada_titulo') }}</h1>
   <p>{{ t('suscripcion.verificacion.confirmada_texto', organizacion=(datos.organizacion|default('')), conjunto=(datos.conjunto|default('')), dias=dias, limite=limite) }}</p>
   <p><strong>{{ t('suscripcion.verificacion.datos_login', codigo=(datos.codigo|default('')), usuario=(datos.username|default(''))) }}</strong></p>
+  {% with compacto=true %}{% include "_aviso_datos.html" %}{% endwith %}
   <p><a class="button" href="/login?conjunto={{ (datos.codigo|default(''))|urlencode|e }}">{{ t('suscripcion.verificacion.ir_login') }}</a></p>
   <p class="hint">{{ t('suscripcion.verificacion.confirmada_ayuda', dias=dias) }}</p>
 {% elif estado == 'expirada' %}

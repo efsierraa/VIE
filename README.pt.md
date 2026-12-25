@@ -99,9 +99,12 @@ cadastro pago. Backups externos e anexos já publicados em issues do GitHub não
 automaticamente; o alcance dessa exceção segue pendente de decisão do mantenedor.
 
 - `/` é a landing pública; `/login` continua sendo o acesso atual e `/suscribirse` é a
-  venda. `/suscripcion` é a gestão do administrador e `/condiciones` publica os termos do
-  serviço. O fluxo técnico, as variáveis do Mercado Pago e do teste e o teste com túnel
-  estão em [docs/suscripciones.md](docs/suscripciones.md).
+  venda. `/suscribirse` mostra o aviso direto de dados pessoais antes de preencher o
+  formulário e leva a `/condiciones#datos`; o mesmo aviso aparece ao confirmar um teste e
+  ao aprovar ou gerenciar uma assinatura com acesso. `/suscripcion` é a gestão do
+  administrador e `/condiciones` publica os termos do serviço. O fluxo técnico, as variáveis
+  do Mercado Pago e do teste e o teste com túnel estão em
+  [docs/suscripciones.md](docs/suscripciones.md).
 
 ### Dispositivos e requisitos
 
