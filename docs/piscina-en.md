@@ -16,6 +16,8 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 - **A child cannot leave alone**: `POST /piscina/salida/{fila_id}` on a child row responds **400** ("usa su salida en grupo").
 - An adult or guest exit closes their group: their row plus their **open children** (`acompanante_acceso_id == fila.id`), with the same time and the same guard.
 - Guest and resident are independent: each leaves with their children without touching the other's row.
+- Group exit is serialized: if two requests try to close the same group at the same time, only one closes it and the other receives **404** ("Registro no encontrado o ya fuera de la piscina") without changing the time or the guard.
+- A children entry concurrent with the exit of the same resident is serialized with the exit: either the children enter first and close with the group, or the exit finishes first and the entry records a new row for the adult. No child is left open linked to a closed row.
 
 On the page, a group's exit button opens a confirmation dialog that lists everyone
 leaving (adult or guest and their children). **Cancel** has the initial focus; **Cancel**
@@ -27,7 +29,7 @@ notice and refreshes the list.
 
 - First and last names required (adult, guest, and children), with maximum length. The child's age, if typed, is between 0 and 17.
 - The companion or sponsor must be an active resident with apartment and, if the building uses towers, tower.
-- Concurrent entries for the same resident are serialized with `FOR UPDATE`: a double tap does not create duplicate rows.
+- Concurrent entries and exits for the same resident are serialized with row locking (`FOR UPDATE`; on exit, the resident and the group's header row): a double tap does not create duplicate rows or close the same group twice. On SQLite, where `FOR UPDATE` does not block, the transaction opens with `BEGIN IMMEDIATE`.
 
 ## Pages and endpoints
 
@@ -128,15 +130,6 @@ In **Admin → History → Pool** (`tipo=piscina`), administration sees all rows
 ## Creating role accounts
 
 The `piscina` role is created from **Administration → Accounts** or by importing CSV. It does not live in a unit, so it is created **without tower or apartment** (only residents require them; see `_crear_usuario`). The example CSV already includes a pool user (`app/static/ejemplo_usuarios.csv`) and the format is in the README.
-
-## Known risk
-
-A group exit (`POST /piscina/salida/{fila_id}`) and a child entry with their companion
-(`POST /piscina/ingreso-nino`) can run at the same time. That race can leave a child open
-under an adult who is already closed. The page shows the child as an orphan group with
-the notice "No open companion: cannot leave alone. Ask administration." and no exit
-button, but **does not fix the race on the server**. Follow-up is tracked in
-[issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relation to other rules
 

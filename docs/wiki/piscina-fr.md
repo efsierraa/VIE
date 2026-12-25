@@ -38,6 +38,8 @@ flowchart TD
 - Dans la liste, chaque groupe d’adulte ou d’invité a un bouton **Sortir**, **Sortir avec 1 enfant** ou **Sortir avec N enfants** selon ses enfants ouverts; les enfants n’ont pas de bouton de sortie.
 - Le bouton ouvre une boîte de confirmation qui liste tous ceux qui sortent (adulte ou invité et ses enfants). **Annuler** reçoit le focus initial; **Annuler** ou **Échap** ferment sans envoyer et le focus revient au bouton d’origine. Si le groupe est déjà sorti, la page affiche l’avis et actualise la liste.
 - Un enfant ouvert sans accompagnateur ouvert apparaît dans sa propre carte d’avis (« Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration. ») et n’a pas de bouton de sortie.
+- La sortie d’un groupe est sérialisée : si deux requêtes tentent de le fermer en même temps, une seule le ferme et l’autre reçoit **404** (« Registro no encontrado o ya fuera de la piscina ») sans modifier l’heure ni le garde.
+- Une entrée d’enfants simultanée à la sortie du même résident est sérialisée avec elle : soit les enfants entrent avant et sortent avec le groupe, soit la sortie se termine d’abord et l’entrée enregistre une nouvelle ligne pour l’adulte. Aucun enfant ne reste ouvert lié à une ligne déjà fermée.
 
 ## Écran du rôle
 

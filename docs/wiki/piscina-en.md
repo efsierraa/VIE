@@ -38,6 +38,8 @@ flowchart TD
 - In the list, each adult or guest group has an **Exit**, **Exit with 1 child**, or **Exit with N children** button depending on its open children; children have no exit button.
 - The button opens a confirmation dialog that lists everyone leaving (adult or guest and their children). **Cancel** has the initial focus; **Cancel** or **Escape** closes without sending and focus returns to the button that opened it. If the group has already left, the page shows a notice and refreshes the list.
 - An open child with no open companion appears in their own warning card ("No open companion: cannot leave alone. Ask administration.") and has no exit button.
+- Group exit is serialized: if two requests try to close the same group at the same time, only one closes it and the other receives **404** ("Registro no encontrado o ya fuera de la piscina") without changing the time or the guard.
+- A children entry concurrent with the exit of the same resident is serialized with the exit: either the children enter first and leave with the group, or the exit finishes first and the entry records a new row for the adult. No child is left open linked to a closed row.
 
 ## Role screen
 

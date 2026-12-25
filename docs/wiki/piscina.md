@@ -38,6 +38,8 @@ flowchart TD
 - En la lista, cada grupo de adulto o invitado tiene un botón **Salir**, **Salir con 1 niño** o **Salir con N niños** según sus niños abiertos; los niños no tienen botón de salida.
 - El botón abre un diálogo de confirmación que lista a todos los que salen (adulto o invitado y sus niños). **Cancelar** recibe el foco inicial; **Cancelar** o **Escape** cierran sin enviar y el foco vuelve al botón de origen. Si el grupo ya salió, la página avisa y actualiza la lista.
 - Un niño abierto sin acompañante abierto aparece en su propia tarjeta de aviso («Sin acompañante abierto: no puede salir por su cuenta. Avisa a administración.») y no tiene botón de salida.
+- La salida de un grupo se serializa: si dos peticiones intentan cerrarlo a la vez, una sola lo cierra y la otra recibe **404** («Registro no encontrado o ya fuera de la piscina») sin modificar la hora ni el guarda.
+- Un ingreso de niños simultáneo con la salida del mismo residente se serializa con ella: o los niños entran antes y salen con el grupo, o la salida termina primero y el ingreso registra una fila nueva para el adulto. Ningún niño queda abierto ligado a una fila ya cerrada.
 
 ## Pantalla del rol
 

@@ -31,6 +31,13 @@ entran ni salen solos**, siempre ligados a su acompañante.
   guarda.
 - Invitado y residente son independientes: cada uno sale con sus niños sin tocar
   la fila del otro.
+- La salida de un grupo se serializa: si dos peticiones intentan cerrar el mismo
+  grupo a la vez, una sola lo cierra y la otra recibe **404** («Registro no
+  encontrado o ya fuera de la piscina») sin cambiar la hora ni el guarda.
+- Un ingreso de niños simultáneo con la salida del mismo residente se serializa
+  con la salida: o los niños entran antes y se cierran con el grupo, o la salida
+  termina primero y el ingreso registra una fila nueva para el adulto. Ningún
+  niño queda abierto ligado a una fila ya cerrada.
 
 En la página, el botón de salida de un grupo abre un diálogo de confirmación que lista a
 todos los que salen (adulto o invitado y sus niños). **Cancelar** tiene el foco inicial;
@@ -44,8 +51,11 @@ aviso y actualiza la lista.
   La edad del niño, si se digita, va entre 0 y 17.
 - El acompañante o padrino debe ser un residente activo con residencia registrada
   (apartamento y, si el conjunto usa torre, torre).
-- Los ingresos concurrentes del mismo residente se serializan con `FOR UPDATE`:
-  un doble toque no crea filas duplicadas.
+- Los ingresos y salidas concurrentes del mismo residente se serializan con
+  bloqueo de fila (`FOR UPDATE`; en la salida, sobre el residente y la fila
+  cabecera): un doble toque no crea filas duplicadas ni cierra dos veces el
+  mismo grupo. En SQLite, donde `FOR UPDATE` no bloquea, la transacción abre con
+  `BEGIN IMMEDIATE`.
 
 ## Páginas y endpoints
 
@@ -153,15 +163,6 @@ El rol `piscina` se crea desde **Administración → Cuentas** o importando CSV.
 No habita una unidad, así que se crea **sin apartamento** (ni torre si el conjunto la
 usa; solo los residentes los requieren; ver `_crear_usuario`). El CSV de ejemplo ya incluye un
 usuario piscina (`app/static/ejemplo_usuarios.csv`) y el formato está en el README.
-
-## Riesgo conocido
-
-La salida de un grupo (`POST /piscina/salida/{fila_id}`) y el ingreso de un niño con su
-acompañante (`POST /piscina/ingreso-nino`) pueden ejecutarse a la vez. Esa carrera puede
-dejar un niño abierto bajo un adulto ya cerrado. La página muestra al niño como grupo
-huérfano con el aviso «Sin acompañante abierto: no puede salir por su cuenta. Avisa a
-administración.» y sin botón de salida, pero **no corrige la carrera en el servidor**. El
-seguimiento está en el [issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relación con otras reglas
 
