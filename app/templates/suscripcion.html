@@ -100,7 +100,7 @@
   <p class="alert alerta" role="status">{{ t('suscripcion.aviso_cancelada_al_final', fecha=(resumen.periodo_fin|dt)) }}</p>
   {% endif %}
 
-  {% if resumen.acceso %}
+  {% if resumen.acceso|default(false) %}
   {% with compacto=true %}{% include "_aviso_datos.html" %}{% endwith %}
   {% endif %}
 

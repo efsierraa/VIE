@@ -1,7 +1,7 @@
 {
   "base": "http://127.0.0.1:8792",
   "capturas": {
-    "suscribirse_escritorio": "suscribirse-escritorio-1280.png",
+    "suscribirse-escritorio-1280": "suscribirse-escritorio-1280.png",
     "suscribirse-movil-390": "suscribirse-movil-390.png",
     "suscribirse-movil-320": "suscribirse-movil-320.png",
     "condiciones-datos-escritorio-1280": "condiciones-datos-escritorio-1280.png",
@@ -13,7 +13,7 @@
     "suscripcion-activa-movil-390": "suscripcion-activa-movil-390.png"
   },
   "paginas": {
-    "suscribirse_escritorio": {
+    "suscribirse-escritorio-1280": {
       "existe": true,
       "texto": "Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos",
       "role": "note",
@@ -25,6 +25,9 @@
         "top": 175.890625,
         "bottom": 332.359375
       },
+      "top": 176,
+      "bottom": 332,
+      "alto": 156,
       "card": {
         "top": 15.71875,
         "bottom": 1306.109375,
@@ -67,6 +70,9 @@
         "top": 167.75,
         "bottom": 368.21875
       },
+      "top": 168,
+      "bottom": 368,
+      "alto": 200,
       "card": {
         "top": 7.578125,
         "bottom": 1410.625,
@@ -109,6 +115,9 @@
         "top": 225.90625,
         "bottom": 470.53125
       },
+      "top": 226,
+      "bottom": 471,
+      "alto": 245,
       "card": {
         "top": 7.734375,
         "bottom": 1799.46875,
