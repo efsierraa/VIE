@@ -32,6 +32,12 @@ entran ni salen solos**, siempre ligados a su acompañante.
 - Invitado y residente son independientes: cada uno sale con sus niños sin tocar
   la fila del otro.
 
+En la página, el botón de salida de un grupo abre un diálogo de confirmación que lista a
+todos los que salen (adulto o invitado y sus niños). **Cancelar** tiene el foco inicial;
+**Cancelar** o **Escape** cierran el diálogo sin enviar y el foco vuelve al botón que lo
+abrió. Si el grupo ya salió mientras el diálogo estaba abierto, la página muestra el
+aviso y actualiza la lista.
+
 ## Validaciones
 
 - Nombres y apellidos obligatorios (adulto, invitado y niños), con largo máximo.
@@ -45,7 +51,7 @@ entran ni salen solos**, siempre ligados a su acompañante.
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /piscina` | Página del rol: **"En la piscina ahora"** (con buscador y paginación) más **Ingresos de hoy** |
+| `GET /piscina` | Página del rol: **"En la piscina ahora"** en tarjetas de grupo con buscador y paginación de 25 grupos, tarjeta guiada **Registrar ingreso** e **Ingresos de hoy** en lista compacta con paginación de 50 |
 | `POST /piscina/ingreso` | Entrada de un adulto residente (`resident_id`) |
 | `POST /piscina/ingreso-nino` | Entrada de uno o varios niños con su acompañante (`acompanante_id`, `ninos[]`). Si el adulto no estaba dentro, lo crea y lo vincula |
 | `POST /piscina/ingreso-invitado` | Entrada de invitado (`nombres`, `apellidos`, `padrino_id`, `ninos[]` opcional) |
@@ -55,16 +61,73 @@ entran ni salen solos**, siempre ligados a su acompañante.
 Todos los endpoints de escritura exigen rol `piscina` o `admin`. La página exige
 el permiso `piscina` (`require_page` / `require_api` en `app/auth.py`).
 
-## Buscador de "En la piscina ahora"
+## «En la piscina ahora»
 
-- **Destino exacto** (con torre): torre y apartamento juntos (`T4 1005`, `4-1005`,
-  `T4.1005`). Torre sola o apto solo no busca (darían demasiados resultados). Si el
-  conjunto no usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por
-  nombre.
-- **Nombre**: cada palabra con letras debe aparecer en el nombre del residente,
-  el del niño o el del invitado. Los números sueltos no buscan.
-- En la lista, cada adulto/invitado con niños muestra **"Salir con N"**; los
-  niños no muestran botón de salida.
+La lista muestra una **tarjeta por grupo**: una por cada adulto residente o invitado y
+otra por cada niño abierto que no tiene un acompañante abierto. Cada tarjeta muestra el
+nombre y el tipo de la cabecera del grupo, el destino guardado al entrar, la hora de
+entrada y, en un invitado, su vínculo con el padrino. Los niños abiertos del grupo
+aparecen dentro de la tarjeta con su nombre y su edad (si se registró).
+
+- **Salida del grupo:** el botón principal de la tarjeta dice **Salir**, **Salir con 1
+  niño** o **Salir con N niños** según los niños abiertos del grupo. Los niños nunca
+  tienen botón de salida.
+- **Grupo huérfano:** un niño abierto sin acompañante abierto aparece en su propia
+  tarjeta de aviso con el texto «Sin acompañante abierto: no puede salir solo. Avisa a
+  administración.» y sin botón de salida.
+- **Resumen:** encima de la lista se muestra la cantidad de grupos y de personas dentro
+  del resultado filtrado.
+- **Paginación:** 25 grupos por página, con la página y el filtro en los enlaces. Un grupo
+  no se parte entre páginas.
+
+Un residente y sus invitados son grupos independientes: si el residente y un invitado
+están dentro a la vez, aparecen en tarjetas separadas y cada uno sale con sus niños.
+
+## Buscador de «En la piscina ahora»
+
+La búsqueda trabaja por **grupo**: si cualquier integrante del grupo coincide, se muestra
+el grupo completo (la cabecera y todos sus niños abiertos) con su botón de salida. Buscar
+el nombre de un niño devuelve la tarjeta de su acompañante y permite salir con él. Un
+niño huérfano también se encuentra por su nombre y se muestra en su tarjeta de aviso.
+
+- **Destino exacto:** torre y apartamento juntos, con las etiquetas configuradas del
+  conjunto (`T4 1005`, `4-1005`, `T4.1005` o la etiqueta vigente). Torre sola o
+  apartamento sin torre no buscan; los dígitos sueltos tampoco. Si el conjunto no usa
+  torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por nombre.
+- **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente,
+  del niño, del invitado o del padrino.
+- La paginación conserva el texto buscado (`q`) y numera grupos.
+
+## «Registrar ingreso»
+
+El registro se hace en una sola tarjeta guiada:
+
+1. **Residente:** se busca y se selecciona un residente activo en el campo **Residente
+   (acompañante o padrino)**, que acepta nombre o destino. El botón **Cambiar** limpia la
+   selección y vuelve al buscador. El botón principal está deshabilitado hasta que hay un
+   residente seleccionado.
+2. **Tipo de entrada:** se elige **Entra solo**, **Con niños** o **Invitado**. La tarjeta
+   muestra solo los campos del tipo elegido y conserva lo escrito en los bloques ocultos
+   al cambiar de tipo.
+3. **Campos del tipo:** **Entra solo** no pide más datos. **Con niños** agrega filas de
+   niños con nombres, apellidos y edad opcional (entero de 0 a 17), hasta 10, con botón
+   para agregar y quitar. **Invitado** pide nombres y apellidos del invitado, muestra el
+   padrino derivado del residente seleccionado como «Invitado de …» (sin campo aparte) y
+   permite agregar niños del invitado con las mismas reglas.
+4. **Botón principal:** su texto indica la acción: **Registrar entrada**, **Registrar con
+   1 niño**, **Registrar con N niños** o **Registrar invitado**. Se deshabilita mientras se
+   envía.
+
+Las validaciones del navegador y los errores de la API se muestran en la tarjeta y junto
+al campo correspondiente, con `aria-invalid` y aviso `role="alert"`, sin mover la vista ni
+el foco y sin borrar lo escrito. La página no usa `alert()`.
+
+## «Ingresos de hoy»
+
+La lista es compacta y no necesita scroll horizontal en móvil. Cada registro muestra la
+persona con su tipo, el destino, la hora de entrada, la salida o **Aún dentro**, la
+duración cuando ya salió y quién registró la entrada como dato secundario. La paginación
+es de 50 registros por página.
 
 ## Supervisión admin
 
@@ -90,6 +153,15 @@ El rol `piscina` se crea desde **Administración → Cuentas** o importando CSV.
 No habita una unidad, así que se crea **sin apartamento** (ni torre si el conjunto la
 usa; solo los residentes los requieren; ver `_crear_usuario`). El CSV de ejemplo ya incluye un
 usuario piscina (`app/static/ejemplo_usuarios.csv`) y el formato está en el README.
+
+## Riesgo conocido
+
+La salida de un grupo (`POST /piscina/salida/{fila_id}`) y el ingreso de un niño con su
+acompañante (`POST /piscina/ingreso-nino`) pueden ejecutarse a la vez. Esa carrera puede
+dejar un niño abierto bajo un adulto ya cerrado. La página muestra al niño como grupo
+huérfano con el aviso «Sin acompañante abierto: no puede salir solo. Avisa a
+administración.» y sin botón de salida, pero **no corrige la carrera en el servidor**. El
+seguimiento está en el [issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relación con otras reglas
 

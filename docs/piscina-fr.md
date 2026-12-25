@@ -17,6 +17,12 @@ Rôle `piscina` (garde de piscine). Enregistre qui se trouve dans l’aire. Une 
 - La sortie d’un adulte ou d’un invité ferme son groupe : sa ligne plus ses **enfants ouverts** (`acompanante_acceso_id == fila.id`), avec la même heure et le même garde.
 - Invité et résident sont indépendants : chacun sort avec ses enfants sans toucher la ligne de l’autre.
 
+Sur la page, le bouton de sortie d’un groupe ouvre une boîte de confirmation qui liste
+tous ceux qui sortent (adulte ou invité et ses enfants). **Annuler** reçoit le focus
+initial; **Annuler** ou **Échap** ferment la boîte sans envoyer et le focus revient au
+bouton qui l’a ouverte. Si le groupe est déjà sorti pendant que la boîte était ouverte, la
+page affiche l’avis et actualise la liste.
+
 ## Validations
 
 - Prénoms et nom de famille obligatoires (adulte, invité et enfants), avec longueur maximale. L’âge de l’enfant, s’il est saisi, va entre 0 et 17.
@@ -27,7 +33,7 @@ Rôle `piscina` (garde de piscine). Enregistre qui se trouve dans l’aire. Une 
 
 | Route | Ce qu’elle fait |
 |---|---|
-| `GET /piscina` | Page du rôle : **« À la piscine maintenant »** (avec recherche et pagination) plus **Entrées d’aujourd’hui** |
+| `GET /piscina` | Page du rôle : **« À la piscine maintenant »** en cartes de groupe avec recherche et pagination de 25 groupes, carte guidée **« Enregistrer une entrée »** et **Entrées d’aujourd’hui** en liste compacte avec pagination de 50 |
 | `POST /piscina/ingreso` | Entrée d’un adulte résident (`resident_id`) |
 | `POST /piscina/ingreso-nino` | Entrée d’un ou plusieurs enfants avec leur accompagnateur (`acompanante_id`, `ninos[]`). Si l’adulte n’était pas à l’intérieur, il le crée et le lie |
 | `POST /piscina/ingreso-invitado` | Entrée d’invité (`nombres`, `apellidos`, `padrino_id`, `ninos[]` facultatif) |
@@ -36,11 +42,77 @@ Rôle `piscina` (garde de piscine). Enregistre qui se trouve dans l’aire. Une 
 
 Tous les points de terminaison d’écriture exigent le rôle `piscina` ou `admin`. La page exige la permission `piscina` (`require_page` / `require_api` dans `app/auth.py`).
 
+## Cartes de « À la piscine maintenant »
+
+La liste montre une **carte par groupe** : une pour chaque adulte résident ou invité et
+une pour chaque enfant ouvert sans accompagnateur ouvert. Chaque carte montre le nom et
+le type de l’en-tête du groupe, la destination enregistrée à l’entrée, l’heure d’entrée
+et, pour un invité, le lien avec son hôte. Les enfants ouverts du groupe apparaissent dans
+la carte avec leur prénom et leur âge (s’il a été enregistré).
+
+- **Sortie du groupe :** le bouton principal de la carte indique **Sortir**, **Sortir
+  avec 1 enfant** ou **Sortir avec N enfants** selon les enfants ouverts du groupe. Les
+  enfants n’ont jamais de bouton de sortie.
+- **Groupe orphelin :** un enfant ouvert sans accompagnateur ouvert apparaît dans sa
+  propre carte d’avis avec le texte « Aucun accompagnateur ouvert : il ne peut pas sortir
+  seul. Prévenez l’administration. » et sans bouton de sortie.
+- **Résumé :** au-dessus de la liste, la page montre le nombre de groupes et de personnes
+  à l’intérieur dans le résultat filtré.
+- **Pagination :** 25 groupes par page, avec la page et le filtre dans les liens. Un
+  groupe n’est jamais coupé entre deux pages.
+
+Un résident et ses invités sont des groupes indépendants : si le résident et un invité
+sont à l’intérieur en même temps, ils apparaissent sur des cartes séparées et chacun
+sort avec ses propres enfants.
+
 ## Recherche de « À la piscine maintenant »
 
-- **Destination exacte** (avec tour) : tour et appartement ensemble (`T4 1005`, `4-1005`, `T4.1005`). La tour seule ou l’appartement seul ne recherche pas (trop de résultats). Si l’immeuble n’utilise pas de tours, on recherche par appartement (par exemple `101` ou `101-A`) ou par nom.
-- **Nom** : chaque mot avec des lettres doit apparaître dans le nom du résident, de l’enfant ou de l’invité. Les nombres isolés ne recherchent pas.
-- Dans la liste, chaque adulte/invité avec enfants montre **« Sortir avec N »**; les enfants n’ont pas de bouton de sortie.
+La recherche travaille par **groupe** : si un membre du groupe correspond, le groupe
+complet (l’en-tête et tous ses enfants ouverts) s’affiche avec son bouton de sortie.
+Rechercher le nom d’un enfant renvoie la carte de son accompagnateur et permet de sortir
+avec lui. Un enfant orphelin se trouve aussi par son nom et s’affiche dans sa carte
+d’avis.
+
+- **Destination exacte :** tour et appartement ensemble, avec les étiquettes configurées
+  de l’immeuble (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette en vigueur). La tour seule
+  ou un appartement sans tour ne recherchent pas; les nombres isolés non plus. Si
+  l’immeuble n’utilise pas de tours, on recherche par appartement (par exemple `101` ou
+  `101-A`) ou par nom.
+- **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident,
+  de l’enfant, de l’invité ou de l’hôte.
+- La pagination conserve le texte recherché (`q`) et numérote les groupes.
+
+## « Enregistrer une entrée » guidé
+
+L’enregistrement se fait sur une seule carte guidée :
+
+1. **Résident :** on cherche et sélectionne un résident actif dans le champ **Résident
+   (accompagnateur ou hôte)**, qui accepte un nom ou une destination. Le bouton
+   **Changer** efface la sélection et revient à la recherche. Le bouton principal reste
+   désactivé jusqu’à la sélection d’un résident.
+2. **Type d’entrée :** on choisit **Entre seul**, **Avec enfants** ou **Invité**. La
+   carte n’affiche que les champs du type choisi et conserve la saisie des blocs cachés
+   lors d’un changement de type.
+3. **Champs du type :** **Entre seul** ne demande rien de plus. **Avec enfants** ajoute
+   des lignes d’enfants avec prénoms, nom de famille et âge facultatif (entier de 0 à 17),
+   jusqu’à 10, avec bouton pour ajouter et retirer. **Invité** demande les prénoms et le
+   nom de famille de l’invité, affiche l’hôte dérivé du résident sélectionné sous la forme
+   « invité de … » (sans champ séparé) et permet d’ajouter les enfants de l’invité avec
+   les mêmes règles.
+4. **Bouton principal :** son texte indique l’action : **Enregistrer l’entrée**,
+   **Enregistrer avec 1 enfant**, **Enregistrer avec N enfants** ou **Enregistrer
+   l’invité**. Il est désactivé pendant l’envoi.
+
+Les validations du navigateur et les erreurs de l’API s’affichent dans la carte et à côté
+du champ correspondant, avec `aria-invalid` et un avis `role="alert"`, sans déplacer la
+vue ni le focus et sans effacer la saisie. La page n’utilise pas `alert()`.
+
+## « Entrées d’aujourd’hui »
+
+La liste est compacte et n’a pas besoin de défilement horizontal sur mobile. Chaque
+registre montre la personne et son type, la destination, l’heure d’entrée, la sortie ou
+**Encore à l’intérieur**, la durée une fois sorti et qui a enregistré l’entrée comme
+donnée secondaire. La pagination est de 50 registres par page.
 
 ## Supervision admin
 
@@ -60,6 +132,16 @@ L’**export Excel** (`/admin/exportar?piscina=1`) ajoute une feuille **Piscine*
 ## Création des comptes du rôle
 
 Le rôle `piscina` se crée depuis **Administration → Comptes** ou en important un CSV. Il n’habite pas une unité, donc il se crée **sans appartement** (ni tour si l’immeuble l’utilise; seuls les résidents l’exigent; voir `_crear_usuario`). Le CSV d’exemple inclut déjà un utilisateur piscine (`app/static/ejemplo_usuarios.csv`) et le format est dans le README.
+
+## Risque connu
+
+La sortie d’un groupe (`POST /piscina/salida/{fila_id}`) et l’entrée d’un enfant avec son
+accompagnateur (`POST /piscina/ingreso-nino`) peuvent s’exécuter en même temps. Cette
+course peut laisser un enfant ouvert sous un adulte déjà fermé. La page affiche l’enfant
+comme groupe orphelin avec l’avis « Aucun accompagnateur ouvert : il ne peut pas sortir
+seul. Prévenez l’administration. » et sans bouton de sortie, mais **ne corrige pas la
+course sur le serveur**. Le suivi est dans
+[l’issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relation avec les autres règles
 

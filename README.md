@@ -502,8 +502,11 @@ Si la app falla, el guarda registra cada paquete recibido en la plantilla CSV de
 El rol de piscina registra entradas y salidas de **adultos residentes**, **niños** —siempre
 con su acompañante; ni entran ni salen solos— y varios menores por adulto, con nombres y
 apellidos. Los **invitados** quedan ligados a un residente padrino y también pueden llevar
-niños. La página muestra la lista de "en la piscina" con buscador, y administración
-supervisa todo en el Historial. Regla completa en [docs/piscina.md](docs/piscina.md).
+niños. La página muestra "En la piscina ahora" con una tarjeta por grupo (adulto o invitado
+con sus niños abiertos) y su salida en conjunto con confirmación, un registro guiado por
+tipo de entrada (solo, con niños o invitado) y "Ingresos de hoy" en lista compacta; el
+buscador y la paginación trabajan por grupo, y administración supervisa todo en el
+Historial. Regla completa en [docs/piscina.md](docs/piscina.md).
 
 ### Soporte
 

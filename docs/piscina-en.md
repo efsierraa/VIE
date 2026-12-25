@@ -17,6 +17,12 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 - An adult or guest exit closes their group: their row plus their **open children** (`acompanante_acceso_id == fila.id`), with the same time and the same guard.
 - Guest and resident are independent: each leaves with their children without touching the other's row.
 
+On the page, a group's exit button opens a confirmation dialog that lists everyone
+leaving (adult or guest and their children). **Cancel** has the initial focus; **Cancel**
+or **Escape** closes the dialog without sending, and focus returns to the button that
+opened it. If the group has already left while the dialog was open, the page shows a
+notice and refreshes the list.
+
 ## Validations
 
 - First and last names required (adult, guest, and children), with maximum length. The child's age, if typed, is between 0 and 17.
@@ -27,7 +33,7 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 
 | Route | What it does |
 |---|---|
-| `GET /piscina` | Role page: **"En la piscina ahora"** (with search and pagination) plus **Ingresos de hoy** |
+| `GET /piscina` | Role page: **"En la piscina ahora"** as group cards with search and pagination of 25 groups, the guided **Registrar ingreso** card, and **Ingresos de hoy** as a compact list with pagination of 50 |
 | `POST /piscina/ingreso` | Entry of an adult resident (`resident_id`) |
 | `POST /piscina/ingreso-nino` | Entry of one or more children with their companion (`acompanante_id`, `ninos[]`). If the adult was not inside, it creates and links them |
 | `POST /piscina/ingreso-invitado` | Guest entry (`nombres`, `apellidos`, `padrino_id`, optional `ninos[]`) |
@@ -36,11 +42,73 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 
 All write endpoints require the `piscina` or `admin` role. The page requires the `piscina` permission (`require_page` / `require_api` in `app/auth.py`).
 
+## "En la piscina ahora" group cards
+
+The list shows one **card per group**: one for each adult resident or guest, and one for
+each open child with no open companion. Each card shows the group header's name and type,
+the destination stored on entry, the entry time, and, for a guest, the relationship with
+their sponsor. The group's open children appear inside the card with their name and age
+(when recorded).
+
+- **Group exit:** the card's main button says **Exit**, **Exit with 1 child**, or **Exit
+  with N children** depending on the group's open children. Children never have an exit
+  button.
+- **Orphan group:** an open child with no open companion appears in its own warning card
+  with the text "No open companion: cannot leave alone. Ask administration." and no exit
+  button.
+- **Summary:** above the list, the page shows the number of groups and people inside in
+  the filtered result.
+- **Pagination:** 25 groups per page, with the page and the filter carried in the links. A
+  group is never split across pages.
+
+A resident and their guests are independent groups: if the resident and a guest are both
+inside, they appear on separate cards and each leaves with their own children.
+
 ## "En la piscina ahora" search
 
-- **Exact destination** (with towers): tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`). Tower alone or apartment alone does not search. If the building does not use towers, search by apartment (`101` or `101-A`) or by name. Labels come from the building configuration.
-- **Name**: every word with letters must appear in the resident's, child's, or guest's name. Standalone numbers do not search.
-- In the list, each adult/guest with children shows **"Salir con N"**; children do not show an exit button.
+Search works by **group**: if any member of the group matches, the complete group (the
+header and all its open children) is shown with its exit button. Searching for a child's
+name returns their companion's card and allows leaving with them. An orphan child is also
+found by name and shown in their warning card.
+
+- **Exact destination:** tower and apartment together, using the building's configured
+  labels (`T4 1005`, `4-1005`, `T4.1005`, or the current label). A tower alone or an
+  apartment without its tower does not search; standalone digits do not search either. If
+  the building does not use towers, search by apartment (for example `101` or `101-A`) or
+  by name.
+- **Name:** every word with letters must appear in the adult resident's, child's, guest's,
+  or sponsor's name.
+- Pagination keeps the search text (`q`) and numbers groups.
+
+## "Registrar ingreso" guided card
+
+Registration happens on a single guided card:
+
+1. **Resident:** find and select an active resident in the **Resident (companion or
+   host)** field, which accepts a name or destination. The **Change** button clears the
+   selection and returns to the search field. The main button stays disabled until a
+   resident is selected.
+2. **Entry type:** choose **Enters alone**, **With children**, or **Guest**. The card
+   shows only the fields of the chosen type and keeps what was typed in hidden blocks
+   when the type changes.
+3. **Type fields:** **Enters alone** asks for no more data. **With children** adds rows
+   for children with first names, last names, and optional age (a whole number from 0 to
+   17), up to 10, with buttons to add and remove. **Guest** asks for the guest's first and
+   last names, shows the sponsor derived from the selected resident as "guest of …" (with
+   no separate field), and allows adding the guest's children under the same rules.
+4. **Main button:** its text states the action: **Record entry**, **Record with 1 child**,
+   **Record with N children**, or **Record guest**. It is disabled while sending.
+
+Browser validations and API errors appear on the card and next to the corresponding
+field, with `aria-invalid` and a `role="alert"` notice, without moving the view or focus
+and without clearing what was typed. The page does not use `alert()`.
+
+## "Ingresos de hoy" list
+
+The list is compact and needs no horizontal scroll on mobile. Each record shows the
+person and type, the destination, the entry time, the exit time or **Still inside**, the
+duration once exited, and who recorded the entry as secondary data. Pagination is 50
+records per page.
 
 ## Admin supervision
 
@@ -60,6 +128,15 @@ In **Admin → History → Pool** (`tipo=piscina`), administration sees all rows
 ## Creating role accounts
 
 The `piscina` role is created from **Administration → Accounts** or by importing CSV. It does not live in a unit, so it is created **without tower or apartment** (only residents require them; see `_crear_usuario`). The example CSV already includes a pool user (`app/static/ejemplo_usuarios.csv`) and the format is in the README.
+
+## Known risk
+
+A group exit (`POST /piscina/salida/{fila_id}`) and a child entry with their companion
+(`POST /piscina/ingreso-nino`) can run at the same time. That race can leave a child open
+under an adult who is already closed. The page shows the child as an orphan group with
+the notice "No open companion: cannot leave alone. Ask administration." and no exit
+button, but **does not fix the race on the server**. Follow-up is tracked in
+[issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relation to other rules
 

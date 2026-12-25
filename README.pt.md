@@ -498,8 +498,11 @@ Se o app falhar, o vigilante registra cada pacote recebido na planilha CSV de co
 O papel de piscina registra entradas e saídas de **adultos moradores**, **crianças** —sempre
 com seu acompanhante; não entram nem saem sozinhas— e várias crianças por adulto, com nomes e
 sobrenomes. Os **convidados** ficam vinculados a um morador anfitrião e também podem levar
-crianças. A página mostra a lista de "na piscina" com busca, e a administração
-supervisiona tudo no Histórico. Regra completa em [docs/piscina-pt.md](docs/piscina-pt.md).
+crianças. A página mostra "Na piscina agora" com um cartão por grupo (adulto ou convidado com
+suas crianças abertas) e a saída em conjunto com confirmação, um registro guiado por tipo de
+entrada (sozinho, com crianças ou convidado) e "Entradas de hoje" em lista compacta; a busca
+e a paginação trabalham por grupo, e a administração supervisiona tudo no Histórico. Regra
+completa em [docs/piscina-pt.md](docs/piscina-pt.md).
 
 ### Suporte
 
