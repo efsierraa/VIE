@@ -104,9 +104,16 @@ function limpiarErroresCampos() {
     p.hidden = true;
     p.textContent = "";
   });
-  tarjeta.querySelectorAll('[aria-invalid="true"], [aria-describedby]').forEach(campo => {
+  tarjeta.querySelectorAll('input[aria-invalid="true"], input[aria-describedby]').forEach(campo => {
     campo.removeAttribute("aria-invalid");
-    campo.removeAttribute("aria-describedby");
+    const descrito = campo.getAttribute("aria-describedby");
+    if (!descrito) return;
+    const restantes = descrito.split(/\s+/).filter(id => {
+      const destino = document.getElementById(id);
+      return destino && !destino.classList.contains("piscina-error-campo") && id !== "pis-error-invitado";
+    });
+    if (restantes.length) campo.setAttribute("aria-describedby", restantes.join(" "));
+    else campo.removeAttribute("aria-describedby");
   });
 }
 
@@ -734,6 +741,8 @@ salidaAceptar.addEventListener("click", async () => {
         console.error("piscina: guardar error pendiente:", error);
       }
       salidaPendiente = null;
+      salidaAceptar.disabled = false;
+      if (pendiente.boton) pendiente.boton.disabled = false;
       if (dialogoSalida.open) dialogoSalida.close();
       location.reload();
       return;

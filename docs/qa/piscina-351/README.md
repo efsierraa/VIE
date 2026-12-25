@@ -11,6 +11,10 @@ H3 y siete criterios nuevos para la revisión UX (`UX-01` a `UX-08`, `UX-13` y
 La única observación no bloqueante es que, a 390 px, inglés y portugués saltan a dos
 líneas en algunos segmentos de tipo y los tres crecen a la misma altura sin recorte.
 
+`medidas.json` es evidencia cruda de la corrida local, sin esquema estable ni consumidor
+versionado; mezcla nombres en `snake_case` y `camelCase` heredados de los guiones de
+medición y no debe usarse como contrato de API.
+
 ## Entorno seguro
 
 - **Aplicación:** `uvicorn app.main:app --host 127.0.0.1 --port 8011` para la base
