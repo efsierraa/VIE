@@ -121,6 +121,11 @@ Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot s
 misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
 puede ejecutar el merge.
 
+Cuando el mantenedor escribe `enable automerge` (o pide activar auto-merge de forma
+equivalente), autoriza al agente a activar auto-merge y a fusionar las PRs de la sesión en
+curso, siempre que se cumplan las verificaciones anteriores. Esta autorización es para
+mergear, no para aprobar PRs: la aprobación sigue siendo del mantenedor.
+
 ## Seguridad continua
 
 Cada PR mergeada se revisa contra
