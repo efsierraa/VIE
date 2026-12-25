@@ -38,6 +38,8 @@ flowchart TD
 - Na lista, cada grupo de adulto ou convidado tem um botão **Sair**, **Sair com 1 criança** ou **Sair com N crianças** conforme suas crianças abertas; as crianças não têm botão de saída.
 - O botão abre um diálogo de confirmação que lista todos os que saem (adulto ou convidado e suas crianças). **Cancelar** recebe o foco inicial; **Cancelar** ou **Escape** fecham sem enviar e o foco volta ao botão de origem. Se o grupo já saiu, a página avisa e atualiza a lista.
 - Uma criança aberta sem acompanhante aberto aparece em seu próprio cartão de aviso («Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.») e não tem botão de saída.
+- A saída de um grupo é serializada: se duas requisições tentam fechá-lo ao mesmo tempo, só uma o fecha e a outra recebe **404** («Registro no encontrado o ya fuera de la piscina») sem alterar a hora nem o guarda.
+- Uma entrada de crianças simultânea à saída do mesmo morador é serializada com ela: ou as crianças entram antes e saem com o grupo, ou a saída termina primeiro e a entrada registra uma linha nova para o adulto. Nenhuma criança fica aberta vinculada a uma linha já fechada.
 
 ## Tela do papel
 

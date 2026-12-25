@@ -16,6 +16,8 @@ Rôle `piscina` (garde de piscine). Enregistre qui se trouve dans l’aire. Une 
 - **Un enfant ne peut pas sortir seul** : `POST /piscina/salida/{fila_id}` sur une ligne d’enfant répond **400** (« utilise sa sortie en groupe »).
 - La sortie d’un adulte ou d’un invité ferme son groupe : sa ligne plus ses **enfants ouverts** (`acompanante_acceso_id == fila.id`), avec la même heure et le même garde.
 - Invité et résident sont indépendants : chacun sort avec ses enfants sans toucher la ligne de l’autre.
+- La sortie d’un groupe est sérialisée : si deux requêtes tentent de fermer le même groupe en même temps, une seule le ferme et l’autre reçoit **404** (« Registro no encontrado o ya fuera de la piscina ») sans modifier l’heure ni le garde.
+- Une entrée d’enfants simultanée à la sortie du même résident est sérialisée avec la sortie : soit les enfants entrent avant et se ferment avec le groupe, soit la sortie se termine d’abord et l’entrée enregistre une nouvelle ligne pour l’adulte. Aucun enfant ne reste ouvert lié à une ligne déjà fermée.
 
 Sur la page, le bouton de sortie d’un groupe ouvre une boîte de confirmation qui liste
 tous ceux qui sortent (adulte ou invité et ses enfants). **Annuler** reçoit le focus
@@ -27,7 +29,7 @@ page affiche l’avis et actualise la liste.
 
 - Prénoms et nom de famille obligatoires (adulte, invité et enfants), avec longueur maximale. L’âge de l’enfant, s’il est saisi, va entre 0 et 17.
 - L’accompagnateur ou l’hôte doit être un résident actif avec résidence enregistrée (appartement et, si l’immeuble utilise des tours, tour).
-- Les entrées concurrentes du même résident sont sérialisées avec `FOR UPDATE` : un double toucher ne crée pas de lignes en double.
+- Les entrées et sorties concurrentes du même résident sont sérialisées par un verrou de ligne (`FOR UPDATE` ; pour la sortie, sur le résident et la ligne d’en-tête du groupe) : un double toucher ne crée pas de lignes en double et ne ferme pas deux fois le même groupe. Sous SQLite, où `FOR UPDATE` ne bloque pas, la transaction s’ouvre avec `BEGIN IMMEDIATE`.
 
 ## Écrans et points de terminaison
 
@@ -132,16 +134,6 @@ L’**export Excel** (`/admin/exportar?piscina=1`) ajoute une feuille **Piscine*
 ## Création des comptes du rôle
 
 Le rôle `piscina` se crée depuis **Administration → Comptes** ou en important un CSV. Il n’habite pas une unité, donc il se crée **sans appartement** (ni tour si l’immeuble l’utilise; seuls les résidents l’exigent; voir `_crear_usuario`). Le CSV d’exemple inclut déjà un utilisateur piscine (`app/static/ejemplo_usuarios.csv`) et le format est dans le README.
-
-## Risque connu
-
-La sortie d’un groupe (`POST /piscina/salida/{fila_id}`) et l’entrée d’un enfant avec son
-accompagnateur (`POST /piscina/ingreso-nino`) peuvent s’exécuter en même temps. Cette
-course peut laisser un enfant ouvert sous un adulte déjà fermé. La page affiche l’enfant
-comme groupe orphelin avec l’avis « Aucun accompagnateur ouvert : cette personne ne peut
-pas sortir seule. Prévenez l’administration. » et sans bouton de sortie, mais **ne corrige
-pas la course sur le serveur**. Le suivi est dans
-[l’issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relation avec les autres règles
 

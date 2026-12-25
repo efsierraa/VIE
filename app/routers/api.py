@@ -17,7 +17,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, HTTPE
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, case, func, literal, or_
+from sqlalchemy import and_, case, func, literal, or_, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
@@ -1292,6 +1292,51 @@ def _fila_adulto(db: Session, residente: User, guard: User) -> PoolAccess:
     return fila
 
 
+def _bloquear_escritura_piscina(db: Session) -> None:
+    """Serializa los ingresos y salidas del área cuando el motor no tiene `FOR UPDATE`.
+
+    En PostgreSQL el bloqueo lo toma `_residente_piscina` (y la cabecera en la
+    salida). En SQLite `FOR UPDATE` no bloquea: abrir con `BEGIN IMMEDIATE`
+    toma el bloqueo de escritura antes de leer, de modo que un ingreso y una
+    salida simultáneos no se intercalan.
+    """
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
+
+
+def _bloquear_residente_piscina(db: Session, resident_id: int | None) -> None:
+    """Toma `FOR UPDATE` sobre el residente antes de la cabecera del grupo.
+
+    `ingreso-nino` bloquea primero al residente; la salida usa el mismo orden
+    para que ambos se esperen entre sí sin deadlock. Si la fila es histórica y
+    no tiene residente, la salida solo bloquea la cabecera.
+    """
+    if resident_id is None or db.get_bind().dialect.name == "sqlite":
+        return
+    db.query(User.id).filter(User.id == resident_id).with_for_update().first()
+
+
+def _bloquear_salida_piscina(db: Session, fila: PoolAccess) -> PoolAccess | None:
+    """Bloquea el grupo y relee la cabecera dentro del bloqueo.
+
+    En PostgreSQL bloquea al residente y después la fila cabecera; en SQLite
+    `BEGIN IMMEDIATE` serializa la transacción completa. La relectura con
+    `populate_existing` ve el cierre que otra petición confirmó mientras esta
+    esperaba.
+    """
+    if db.get_bind().dialect.name == "sqlite":
+        _bloquear_escritura_piscina(db)
+    else:
+        _bloquear_residente_piscina(db, fila.resident_id)
+    return (
+        db.query(PoolAccess)
+        .filter(PoolAccess.id == fila.id, PoolAccess.conjunto_id == fila.conjunto_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+
+
 @router.post("/piscina/ingreso")
 def ingreso_piscina_adulto(
     data: IngresoAdultoIn,
@@ -1299,6 +1344,7 @@ def ingreso_piscina_adulto(
     db: Session = Depends(get_db),
 ):
     """Entrada de un adulto residente a la piscina."""
+    _bloquear_escritura_piscina(db)
     residente = _residente_piscina(db, data.resident_id, exigir_conjunto(guard))
     if _abierta_adulto(db, residente.id, guard.conjunto_id):
         raise HTTPException(400, i18n.t("error.api.piscina_ya_dentro", nombre=residente.nombre_completo))
@@ -1316,6 +1362,7 @@ def ingreso_piscina_nino(
 ):
     """Entrada de niño(s) con su acompañante residente: una sola acción registra
     al adulto y a los niños vinculados. El niño ni entra ni sale solo."""
+    _bloquear_escritura_piscina(db)
     acompanante = _residente_piscina(db, data.acompanante_id, exigir_conjunto(guard))
     limpios = _validar_ninos(data.ninos)
     if not limpios:
@@ -1372,6 +1419,7 @@ def ingreso_piscina_invitado(
 ):
     """Entrada de un invitado adulto (con nombre) ligado a un residente padrino,
     opcionalmente con sus niños (que quedan ligados a su fila)."""
+    _bloquear_escritura_piscina(db)
     padrino = _residente_piscina(db, data.padrino_id, exigir_conjunto(guard))
     nombre = _nombre_completo(data.nombres, data.apellidos, i18n.t("error.api.quien_invitado"))
     existente = (
@@ -1445,19 +1493,28 @@ def salida_piscina(
     db: Session = Depends(get_db),
 ):
     """Salida de la piscina. El niño nunca sale solo: la salida del acompañante
-    cierra al grupo (adulto + sus niños) en un solo registro."""
+    cierra al grupo (adulto + sus niños) en un solo registro.
+
+    La salida se serializa con la cabecera y el residente: dos salidas del
+    mismo grupo no se pisan y un ingreso de niños simultáneo no deja un niño
+    abierto bajo una cabecera cerrada. La segunda salida de un grupo ya cerrado
+    recibe 404, igual que una salida sobre una fila que ya estaba fuera."""
+    conjunto_id = exigir_conjunto(guard)
     fila = (
         db.query(PoolAccess)
-        .filter(PoolAccess.id == fila_id, PoolAccess.conjunto_id == exigir_conjunto(guard))
+        .filter(PoolAccess.id == fila_id, PoolAccess.conjunto_id == conjunto_id)
         .first()
     )
     if fila is None or fila.exit_at is not None:
         raise HTTPException(404, "Registro no encontrado o ya fuera de la piscina")
 
-    ahora = utcnow()
+    fila = _bloquear_salida_piscina(db, fila)
+    if fila is None or fila.exit_at is not None:
+        raise HTTPException(404, "Registro no encontrado o ya fuera de la piscina")
     if fila.persona_tipo == "nino":
         raise HTTPException(400, "Un menor solo sale con su acompañante: usa su salida en grupo")
 
+    ahora = utcnow()
     grupo = [fila]
     if fila.persona_tipo in ("adulto", "invitado"):
         ninos = (

@@ -31,6 +31,13 @@ entram nem saem sozinhas**, sempre ligadas a seu acompanhante.
   guarda.
 - Convidado e residente são independentes: cada um sai com suas crianças sem tocar
   na linha do outro.
+- A saída de um grupo é serializada: se duas requisições tentam fechar o mesmo
+  grupo ao mesmo tempo, só uma o fecha e a outra recebe **404** («Registro no
+  encontrado o ya fuera de la piscina») sem alterar a hora nem o guarda.
+- Uma entrada de crianças simultânea à saída do mesmo morador é serializada com
+  a saída: ou as crianças entram antes e são fechadas com o grupo, ou a saída
+  termina primeiro e a entrada registra uma linha nova para o adulto. Nenhuma
+  criança fica aberta vinculada a uma linha já fechada.
 
 Na página, o botão de saída de um grupo abre um diálogo de confirmação que lista todos os
 que saem (adulto ou convidado e suas crianças). **Cancelar** recebe o foco inicial;
@@ -44,8 +51,11 @@ atualiza a lista.
   A idade da criança, se digitada, vai entre 0 e 17.
 - O acompanhante ou padrinho deve ser um residente ativo com residência registrada
   (apartamento e, se o condomínio usa torre, torre).
-- Os ingressos concorrentes do mesmo residente são serializados com `FOR UPDATE`:
-  um toque duplo não cria linhas duplicadas.
+- Os ingressos e saídas concorrentes do mesmo morador são serializados com
+  bloqueio de linha (`FOR UPDATE`; na saída, sobre o morador e a linha de
+  cabeçalho do grupo): um toque duplo não cria linhas duplicadas nem fecha duas
+  vezes o mesmo grupo. No SQLite, onde `FOR UPDATE` não bloqueia, a transação
+  abre com `BEGIN IMMEDIATE`.
 
 ## Páginas e endpoints
 
@@ -153,16 +163,6 @@ O papel `piscina` é criado em **Administración → Cuentas** ou importando CSV
 Não habita uma unidade, então é criado **sem apartamento** (nem torre se o condomínio a
 usa; só os residentes as exigem; ver `_crear_usuario`). O CSV de exemplo já inclui um
 usuário piscina (`app/static/ejemplo_usuarios.csv`) e o formato está no README.
-
-## Risco conhecido
-
-A saída de um grupo (`POST /piscina/salida/{fila_id}`) e a entrada de uma criança com seu
-acompanhante (`POST /piscina/ingreso-nino`) podem ser executadas ao mesmo tempo. Essa
-corrida pode deixar uma criança aberta sob um adulto já fechado. A página mostra a
-criança como grupo órfão com o aviso «Sem acompanhante aberto: não pode sair por conta
-própria. Avise a administração.» e sem botão de saída, mas **não corrige a corrida no
-servidor**.
-O acompanhamento está na [issue #352](https://github.com/efsierraa/VIE/issues/352).
 
 ## Relação com outras regras
 
