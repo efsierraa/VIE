@@ -572,7 +572,6 @@ btnRegistrar.addEventListener("click", async () => {
   if (tipo === "ninos") {
     const {ninos, error} = validarListaNinos(ninosResidente);
     if (error) {
-      mostrarErrorEnPagina("pis-error", error);
       return;
     }
     if (!ninos.length) {
@@ -588,12 +587,10 @@ btnRegistrar.addEventListener("click", async () => {
   }
   const invitado = validarInvitado();
   if (invitado.error) {
-    mostrarErrorEnPagina("pis-error", invitado.error);
     return;
   }
   const {ninos, error} = validarListaNinos(ninosInvitado);
   if (error) {
-    mostrarErrorEnPagina("pis-error", error);
     return;
   }
   await enviarRegistro(

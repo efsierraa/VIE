@@ -3438,7 +3438,9 @@ def piscina_page(
             )
     for grupo in grupos_abiertos:
         if not grupo["huerfano"]:
-            grupo["filas"][1:].sort(key=lambda f: (f.entry_at, f.id))
+            grupo["filas"][1:] = sorted(
+                grupo["filas"][1:], key=lambda f: (f.entry_at, f.id)
+            )
     grupos_abiertos.sort(
         key=lambda g: (g["cabecera"].entry_at, g["cabecera"].id), reverse=True
     )

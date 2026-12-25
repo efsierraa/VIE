@@ -1420,7 +1420,7 @@
   "error.elige_opcion_exportar": "Elige al menos una opción: ingresos, paquetes o piscina",
   "piscina.nino_generico": "niño",
   "piscina.invitado_generico": "invitado",
-  "piscina.invitado_de": "invitado de {nombre}",
+  "piscina.invitado_de": "Invitado de {nombre}",
   "piscina.con": "con {nombre}",
   "historial.sin_nombre_etiqueta": "sin nombre en la etiqueta",
   "historial.residente_sin_asignar": "residente sin asignar",

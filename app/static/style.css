@@ -4836,6 +4836,18 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 
 /* Piscina (#351): grupos con salida de grupo, registro guiado y hoy compacto */
+.piscina-error-flotante {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--fab-alto) + var(--fab-margen) + 0.5rem);
+  transform: translateX(-50%);
+  z-index: 40;
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  overflow-wrap: anywhere;
+}
 .piscina-buscar { margin: 0 0 0.9rem; }
 .piscina-buscar label {
   display: block;

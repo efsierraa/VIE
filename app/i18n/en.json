@@ -1420,7 +1420,7 @@
   "error.elige_opcion_exportar": "Choose at least one option: entries, packages or pool",
   "piscina.nino_generico": "child",
   "piscina.invitado_generico": "guest",
-  "piscina.invitado_de": "guest of {nombre}",
+  "piscina.invitado_de": "Guest of {nombre}",
   "piscina.con": "with {nombre}",
   "historial.sin_nombre_etiqueta": "no name on label",
   "historial.residente_sin_asignar": "unassigned resident",

@@ -1422,7 +1422,7 @@
   "error.elige_opcion_exportar": "Choisissez au moins une option : entrées, colis ou piscine",
   "piscina.nino_generico": "enfant",
   "piscina.invitado_generico": "invité",
-  "piscina.invitado_de": "invité de {nombre}",
+  "piscina.invitado_de": "Invité de {nombre}",
   "piscina.con": "avec {nombre}",
   "historial.sin_nombre_etiqueta": "aucun nom sur l’étiquette",
   "historial.residente_sin_asignar": "résident non assigné",

@@ -907,7 +907,7 @@
   "piscina.ahora": "Na piscina agora",
   "piscina.ayuda_registro": "Entra um morador com sua conta ou um convidado de um morador. As crianças entram e saem sempre com seu acompanhante e são registradas com nomes e sobrenomes.",
   "piscina.entrada": "Entrada",
-  "piscina.invitado_de": "convidado de {nombre}",
+  "piscina.invitado_de": "Convidado de {nombre}",
   "piscina.invitado_generico": "convidado",
   "piscina.invitado_nombres_placeholder": "Ex: Carlos",
   "piscina.registrar": "Registrar entrada",

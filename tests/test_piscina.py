@@ -697,7 +697,7 @@ def test_grupos_adulto_invitado_busqueda_y_resumen(client):
     assert "Sofía Visita" not in adulto and "Carlos Visita" not in adulto
     assert adulto.count('data-salir="') == 1
     assert "Salir con 2 niños" in adulto
-    assert "invitado de Mariana Gómez" in invitado
+    assert "Invitado de Mariana Gómez" in invitado
     assert "Sofía Visita" in invitado
     assert "Lucía Ruiz" not in invitado
     assert invitado.count('data-salir="') == 1
@@ -730,6 +730,68 @@ def test_grupos_adulto_invitado_busqueda_y_resumen(client):
     assert "Sin coincidencias" in filtrado
     assert 'href="/piscina"' in filtrado
     assert "Limpiar búsqueda" in filtrado
+
+
+def test_orden_ninos_por_entrada_e_id_sigue_en_tarjeta_y_dialogo(client):
+    entorno = _entorno_piscina_aislado(nombre="Mariana", apellidos="Gómez")
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    momento = utcnow() - timedelta(minutes=10)
+    db = SessionLocal()
+    try:
+        adulto = PoolAccess(
+            conjunto_id=entorno["cid"],
+            persona_tipo="adulto",
+            resident_id=entorno["rid"],
+            tower="4",
+            apartment="1005",
+            entry_at=momento,
+        )
+        db.add(adulto)
+        db.flush()
+        sofia = PoolAccess(
+            conjunto_id=entorno["cid"],
+            persona_tipo="nino",
+            resident_id=entorno["rid"],
+            acompanante_acceso_id=adulto.id,
+            menor_nombre="Sofía Ríos",
+            menor_edad=6,
+            tower="4",
+            apartment="1005",
+            entry_at=momento,
+        )
+        db.add(sofia)
+        db.flush()
+        mateo = PoolAccess(
+            conjunto_id=entorno["cid"],
+            persona_tipo="nino",
+            resident_id=entorno["rid"],
+            acompanante_acceso_id=adulto.id,
+            menor_nombre="Mateo Ríos",
+            menor_edad=4,
+            tower="4",
+            apartment="1005",
+            entry_at=momento,
+        )
+        db.add(mateo)
+        db.commit()
+        assert sofia.id < mateo.id
+        adulto_id = adulto.id
+    finally:
+        db.close()
+
+    page = client.get("/piscina").text
+    tarjetas = _tarjetas_grupo(page)
+    assert len(tarjetas) == 1
+    tarjeta = tarjetas[0]
+    assert f'data-salir="{adulto_id}"' in tarjeta
+    assert "Salir con 2 niños" in tarjeta
+    # El diálogo de salida arma su lista con .piscina-nino-nombre en orden del DOM.
+    nombres = [
+        parte.split("</span>")[0]
+        for parte in tarjeta.split('class="piscina-nino-nombre">')[1:]
+    ]
+    assert nombres == ["Sofía Ríos", "Mateo Ríos"]
+    assert tarjeta.index("Sofía Ríos") < tarjeta.index("Mateo Ríos")
 
 
 def test_paginacion_por_grupos_sin_partir(client):
@@ -837,7 +899,8 @@ def test_plantilla_registro_controlada_y_js_sin_alertas(client):
     for valor in ("solo", "ninos", "invitado"):
         assert f'name="pis-tipo" value="{valor}"' in page
     assert '<label for="pis-residente">' in page
-    assert 'id="pis-error" class="alert error" role="alert" hidden' in page
+    assert 'id="piscina-error" class="alert error piscina-error-flotante" role="alert" hidden' in page
+    assert 'id="pis-error" class="alert error piscina-error-flotante" role="alert" hidden' in page
     assert 'id="btn-registrar" type="button" disabled' in page
     assert 'id="salida-cancelar"' in page and 'id="salida-aceptar"' in page
     assert 'id="pis-bloque-ninos"' in page and 'hidden' in page.split('id="pis-bloque-ninos"')[1].split(">")[0]
@@ -849,6 +912,8 @@ def test_plantilla_registro_controlada_y_js_sin_alertas(client):
     assert "innerHTML" not in codigo
     assert ".style." not in codigo
     assert "data-ninos" not in codigo and "data-persona" not in codigo
+    assert 'mostrarErrorEnPagina("pis-error", error)' not in codigo
+    assert 'mostrarErrorEnPagina("pis-error", invitado.error)' not in codigo
 
 
 def test_piscina_y_residentes_aislados_por_conjunto(client):

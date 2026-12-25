@@ -6,7 +6,7 @@
 <h2>{{ t('piscina.ahora') }}</h2>
 <section class="card" id="piscina-ahora">
   <p id="piscina-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  <p id="piscina-error" class="alert error" role="alert" hidden></p>
+  <p id="piscina-error" class="alert error piscina-error-flotante" role="alert" hidden></p>
   <form method="get" action="/piscina" class="piscina-buscar">
     <label for="piscina-q">{{ t('piscina.buscar_etiqueta') }}</label>
     <div class="piscina-buscar-fila">
@@ -62,7 +62,7 @@
 <section class="card" id="registrar-ingreso">
   <h2>{{ t('piscina.registrar') }}</h2>
   <p class="hint">{{ t('piscina.ayuda_registro') }}</p>
-  <p id="pis-error" class="alert error" role="alert" hidden></p>
+  <p id="pis-error" class="alert error piscina-error-flotante" role="alert" hidden></p>
   <div class="form">
     <label for="pis-residente">{{ t('piscina.buscar_residente_etiqueta') }}</label>
     <input id="pis-residente" placeholder="{{ t('piscina.buscar_placeholder_ejemplo', destino=ejemplo_destino) }}" autocomplete="off">
