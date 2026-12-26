@@ -1066,7 +1066,10 @@
       try {
         resultado = api.estabilizarRafaga(vistos, anchoRecorte, altoRecorte);
       } catch (err) {
-        console.error("estabilizar ráfaga de documento:", err);
+        if (Date.now() - (inst.ultimaAlertaRafagaDocumento || 0) > 5000) {
+          console.error("estabilizar ráfaga de documento:", err);
+          inst.ultimaAlertaRafagaDocumento = Date.now();
+        }
         return null;
       }
       const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
@@ -1091,6 +1094,9 @@
         salida[j + 3] = 255;
       }
       contexto.putImageData(imagen, 0, 0);
+      // `imagen` es el buffer reutilizable `motor.rafagaImagen`: se consume en
+      // esta misma pasada (foco, jsQR, contraste, PDF417/ZXing y blob) antes de
+      // que la siguiente ráfaga lo sobrescriba.
       return { canvas, imagen };
     } catch (err) {
       console.error("capturar ráfaga de documento:", err);
@@ -1124,11 +1130,10 @@
 
   function textoQrDeResultado(qr) {
     if (!qr) return "";
-    if (typeof qr.data === "string" && qr.data) return qr.data;
     const bytes = qr.binaryData;
     if (bytes && typeof bytes.length === "number" && bytes.length) {
-      // Respaldo binario (QR de cédula): conserva cada byte como Latin-1 para
-      // que el analizador del servidor reciba el contenido original.
+      // El QR de la cédula es binario: conserva cada byte como Latin-1 para que
+      // el analizador del servidor reciba el contenido original.
       let texto = "";
       for (let i = 0; i < bytes.length; i += 4096) {
         const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
@@ -1137,6 +1142,13 @@
       return texto;
     }
     return typeof qr.data === "string" ? qr.data : "";
+  }
+
+  // Los visores leen QR de texto: `data` conserva UTF-8 y evita mojibake.
+  function textoQrDeVisor(qr) {
+    if (!qr) return "";
+    if (typeof qr.data === "string" && qr.data) return qr.data;
+    return textoQrDeResultado(qr);
   }
 
   function grisPixel(datos, indice) {
@@ -2662,5 +2674,6 @@
     },
     cargarJsQR,
     textoQrDeResultado,
+    textoQrDeVisor,
   };
 })();

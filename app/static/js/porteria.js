@@ -861,7 +861,7 @@ function textoQrDeResultado(qr) {
   // Los QR de los visores son texto; `data` conserva UTF-8. El respaldo binario
   // mantiene cada byte como Latin-1; la cámara de documentos comparte este helper.
   const api = window.Identificacion;
-  if (api && typeof api.textoQrDeResultado === "function") return api.textoQrDeResultado(qr);
+  if (api && typeof api.textoQrDeVisor === "function") return api.textoQrDeVisor(qr);
   if (typeof qr.data === "string" && qr.data) return qr.data;
   const bytes = qr.binaryData;
   if (bytes && typeof bytes.length === "number" && bytes.length) {
@@ -898,6 +898,9 @@ async function decodificarQrEstabilizado(canvas) {
     return "";
   }
   if (typeof window.jsQR !== "function") return "";
+  // El limitador cubre también los fallos de contexto/lectura del canvas una
+  // vez cargado jsQR, para no reintentar en cada pasada del bucle.
+  ultimaLecturaQrEstabilizadoMs = Date.now();
   let contexto = null;
   try {
     contexto = canvas.getContext("2d", { willReadFrequently: true });
@@ -911,7 +914,6 @@ async function decodificarQrEstabilizado(canvas) {
   } catch (err) {
     return "";
   }
-  ultimaLecturaQrEstabilizadoMs = Date.now();
   try {
     const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
     return textoQrDeResultado(qr);

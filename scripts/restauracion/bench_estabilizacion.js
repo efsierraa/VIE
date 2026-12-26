@@ -129,6 +129,9 @@ function muestrearBilineal(base, x, y) {
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
 
+// Temblor sintético: componente fisiológico de ~9.4/11.3 Hz, deriva lenta de
+// 0.45 Hz y un componente vertical menor. Las amplitudes son fracciones de
+// `amplitud` (px) para que la rejilla de configuraciones se lea como severidad.
 function posicion(t, amplitud, fase) {
   const tremor = 0.72 * Math.sin(2 * Math.PI * 9.4 * t + fase)
     + 0.28 * Math.sin(2 * Math.PI * 11.3 * t + fase * 1.7 + 0.8);
@@ -323,6 +326,9 @@ function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5)
   return { x: sx, y: sy };
 }
 
+// Pirámide fija del banco (640×360): el módulo de producción elige factores
+// según el tamaño del cuadro; aquí se fijan para que el experimento y sus
+// tiempos sigan siendo comparables entre ejecuciones.
 const PIRAMIDE = Object.freeze({ grueso: 4, fino: 2 });
 const REJILLA_GRUESA = { valor: null };
 function prepararPiramide() {
@@ -428,8 +434,9 @@ function pesosDe(puntajes, modo) {
   const max = Math.max(...puntajes);
   if (modo === "igual") return puntajes.map(() => 1);
   if (modo === "cuadratico") return puntajes.map((s) => Math.pow(Math.max(0.01, s / max), 2));
-  if (modo.startsWith("top")) {
-    const k = Number(modo.slice(3)) || 1;
+  const nombreModo = typeof modo === "string" ? modo : "";
+  if (nombreModo.startsWith("top")) {
+    const k = Number(nombreModo.slice(3)) || 1;
     const orden = puntajes.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]).slice(0, k).map(([, i]) => i);
     return puntajes.map((_, i) => (orden.includes(i) ? 1 : 0));
   }
@@ -490,7 +497,7 @@ function crearCandidatos(cuadros, opciones = {}) {
     };
   }
   const elegido = medir("alineado_selector", () => (
-    nitidez(cuadratico, roiNitidez) >= nitidez(ref, roiNitidez) ? cuadratico : ref
+    nitidez(cuadratico, roiNitidez) >= nitidez(ref, roiNitidez) * 1.02 ? cuadratico : ref
   ));
   return {
     crudo: cuadros[cuadros.length - 1],
@@ -684,10 +691,15 @@ function simular(cfg, opciones = {}) {
     const ring = fotogramas.slice(indice - ventana + 1, indice + 1);
     const salidas = crearCandidatos(ring, opciones);
     for (const nombre of nombres) {
-      if (nombre === "fba") continue;
+      if (nombre === "fba") {
+        if (opciones.conFba) anotar("fba", decodificarCuadroFba(ring, 2));
+        continue;
+      }
       anotar(nombre, decodificarCuadro(salidas[nombre]));
     }
-    if (opciones.conFba) anotar("fba", decodificarCuadroFba(ring, 2));
+    if (opciones.conFba && !nombres.includes("fba")) {
+      anotar("fba", decodificarCuadroFba(ring, 2));
+    }
   }
   return conteo;
 }

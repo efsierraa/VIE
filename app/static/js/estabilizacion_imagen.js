@@ -139,11 +139,12 @@
   function bloquesGruesos(refRed, objRed, radioNivel, rejilla) {
     const { datos: ref, w, h } = refRed;
     const obj = objRed.datos;
+    const radio = Math.max(1, Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)));
     let mejor = Infinity;
     let mejorX = 0;
     let mejorY = 0;
-    for (let dy = -radioNivel; dy <= radioNivel; dy += 1) {
-      for (let dx = -radioNivel; dx <= radioNivel; dx += 1) {
+    for (let dy = -radio; dy <= radio; dy += 1) {
+      for (let dx = -radio; dx <= radio; dx += 1) {
         let suma = 0;
         let n = 0;
         for (let i = 0; i < rejilla.length; i += 2) {
@@ -271,53 +272,55 @@
     };
   }
 
-  function pesosDe(puntajes, indiceReferencia) {
+  function pesosDe(puntajes) {
     let maximo = 1e-6;
     for (let i = 0; i < puntajes.length; i += 1) {
       const valor = Number.isFinite(puntajes[i]) ? puntajes[i] : 0;
       if (valor > maximo) maximo = valor;
     }
-    return puntajes.map((valor, i) => {
+    // La referencia es el cuadro de mayor puntaje y ya obtiene peso 1; no se
+    // añade un trato especial que diverja del banco.
+    return puntajes.map((valor) => {
       const s = Number.isFinite(valor) ? valor : 0;
-      const peso = Math.pow(Math.max(0.01, s / maximo), 2);
-      return i === indiceReferencia ? Math.max(1, peso) : peso;
+      return Math.pow(Math.max(0.01, s / maximo), 2);
     });
   }
 
   function componerFusion(cuadros, referencia, desplazamientos, pesos, ancho, alto, roi) {
     const salida = new Uint8Array(referencia);
-    const anchoRoi = roi.x1 - roi.x0;
-    const altoRoi = roi.y1 - roi.y0;
+    const area = roiEntero(roi, ancho, alto);
+    const anchoRoi = area.x1 - area.x0;
+    const altoRoi = area.y1 - area.y0;
     const acumulado = new Float32Array(anchoRoi * altoRoi);
     const pesoAcumulado = new Float32Array(anchoRoi * altoRoi);
     for (let k = 0; k < cuadros.length; k += 1) {
       const peso = pesos[k];
       if (!(peso > 0)) continue;
       // Se redondea a píxel entero para no introducir el suavizado bilineal
-      // que difumina módulos de 1,6–2,4 px; el banco midió que la fusión
-      // subpíxel (65,5 %) queda por debajo del selector (76,3 %).
+      // que difumina módulos de 1,6–2,4 px; el banco mide que la fusión
+      // subpíxel queda por debajo del selector.
       const ix = Math.round(desplazamientos[k][0]);
       const iy = Math.round(desplazamientos[k][1]);
       const cuadro = cuadros[k];
-      for (let y = roi.y0; y < roi.y1; y += 1) {
+      for (let y = area.y0; y < area.y1; y += 1) {
         const yy = y + iy;
         if (yy < 0 || yy >= alto) continue;
-        const base = (y - roi.y0) * anchoRoi;
+        const base = (y - area.y0) * anchoRoi;
         const baseOrigen = yy * ancho;
-        for (let x = roi.x0; x < roi.x1; x += 1) {
+        for (let x = area.x0; x < area.x1; x += 1) {
           const xx = x + ix;
           if (xx < 0 || xx >= ancho) continue;
-          const p = base + (x - roi.x0);
+          const p = base + (x - area.x0);
           acumulado[p] += cuadro[baseOrigen + xx] * peso;
           pesoAcumulado[p] += peso;
         }
       }
     }
-    for (let y = roi.y0; y < roi.y1; y += 1) {
-      const base = (y - roi.y0) * anchoRoi;
+    for (let y = area.y0; y < area.y1; y += 1) {
+      const base = (y - area.y0) * anchoRoi;
       const baseSalida = y * ancho;
-      for (let x = roi.x0; x < roi.x1; x += 1) {
-        const p = base + (x - roi.x0);
+      for (let x = area.x0; x < area.x1; x += 1) {
+        const p = base + (x - area.x0);
         if (pesoAcumulado[p] > 0) salida[baseSalida + x] = Math.round(limitar(acumulado[p] / pesoAcumulado[p], 0, 255));
       }
     }
@@ -378,7 +381,7 @@
     if (!hayMovimiento) {
       return { ...base, desplazamientos, nitidezFusion: null };
     }
-    const pesos = pesosDe(puntajes, indiceNitido);
+    const pesos = pesosDe(puntajes);
     const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roi);
     // La costura entre la fusión y la referencia en el borde del ROI puede
     // crear un gradiente artificial; se compara solo el interior estable.
@@ -393,7 +396,9 @@
     const nitidezRefRoi = evaluarNitidez(validos[indiceNitido], ancho, alto, { ...opciones, roi: roiNitidez });
     const nitidezFusionRoi = evaluarNitidez(fusion, ancho, alto, { ...opciones, roi: roiNitidez });
     const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
-    if (nitidezFusion >= nitidezRefRoi) {
+    // Exigir una mejora relativa evita elegir una fusión con costura por una
+    // diferencia marginal de nitidez.
+    if (nitidezFusion >= nitidezRefRoi * 1.02) {
       return {
         cuadro: fusion,
         indice: indiceNitido,
@@ -434,6 +439,7 @@
       try {
         id = video.requestVideoFrameCallback(() => terminar(true));
       } catch (err) {
+        console.error("esperar fotograma:", err);
         id = null;
       }
       if (id === null) {
