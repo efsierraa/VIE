@@ -271,20 +271,12 @@
   }
 
   const abrirPanelSuscripciones = () => {
-    const filtro = new URLSearchParams(location.search).get("suscripcion_estado");
-    const filtrosValidos = [
-      "activas",
-      "gracia",
-      "prueba",
-      "prueba_por_vencer",
-      "vencida",
-      "cancelada",
-      "pendiente",
-      "prueba_vencida",
-    ];
-    if (location.hash !== "#suscripciones-config" && !filtrosValidos.includes(filtro)) return;
     const panel = document.getElementById("suscripciones-config");
-    if (panel) panel.open = true;
+    if (!panel) return;
+    const filtro = new URLSearchParams(location.search).get("suscripcion_estado");
+    const filtrosValidos = (panel.dataset.filtrosSuscripcion || "").split(/\s+/).filter(Boolean);
+    if (location.hash !== `#${panel.id}` && !filtrosValidos.includes(filtro)) return;
+    panel.open = true;
   };
 
   if (document.readyState === "complete") abrirPanelSuscripciones();

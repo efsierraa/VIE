@@ -67,7 +67,6 @@ let cargaCompletadaWeb = false;
 let cargaEnCursoWeb = false;
 let temporizadorResizeWeb = null;
 let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
-let iniciadaWeb = false;
 
 function localeWeb() {
   return typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
@@ -584,7 +583,11 @@ function mensajeErrorHttpWeb(status) {
 
 function urlFiltroSuscripcionWeb(estado) {
   const url = new URL(location.href);
-  url.searchParams.set("suscripcion_estado", estado);
+  if (estado === null) {
+    url.searchParams.delete("suscripcion_estado");
+  } else {
+    url.searchParams.set("suscripcion_estado", estado);
+  }
   url.hash = "suscripciones-config";
   return url.toString();
 }
@@ -612,10 +615,8 @@ function prepararEnlacesEstadoWeb() {
   document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
     enlace.addEventListener("click", (evento) => {
       const estado = enlace.dataset.suscripcionEstado;
-      if (!estado) return;
+      if (!estado || !esClicPrimarioWeb(evento)) return;
       const destino = urlFiltroSuscripcionWeb(estado);
-      enlace.setAttribute("href", destino);
-      if (!esClicPrimarioWeb(evento)) return;
       const destinoUrl = new URL(destino, location.href);
       const actualUrl = new URL(location.href);
       // Solo es navegación interna si la URL actual ya trae este mismo query:
@@ -636,6 +637,7 @@ function prepararEnlacesEstadoWeb() {
         if (typeof irAlResultado === "function") irAlResultado(destinoFiltro);
         return;
       }
+      enlace.setAttribute("href", destino);
       if (typeof recordarDestino === "function") {
         recordarDestino("#suscripciones-filtro", "#suscripciones-config");
       }
@@ -752,8 +754,8 @@ function asegurarCargaWeb() {
 }
 
 function iniciarEstadisticasWeb() {
-  if (!tarjetaWeb || iniciadaWeb) return;
-  iniciadaWeb = true;
+  if (!tarjetaWeb || tarjetaWeb.dataset.iniciadaWeb === "1") return;
+  tarjetaWeb.dataset.iniciadaWeb = "1";
   prepararEnlacesEstadoWeb();
   prepararEnlacesTraficoWeb();
   actualizarEnlacesEstadoWeb();

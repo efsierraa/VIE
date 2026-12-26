@@ -346,6 +346,9 @@ def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
 
     assert '<div class="stat"><strong id="estadisticas-web-exentas"' in panel
     assert 'data-suscripcion-estado="exenta"' not in panel
+    data_filtros = re.search(r'data-filtros-suscripcion="([^"]+)"', panel)
+    assert data_filtros is not None
+    assert set(data_filtros.group(1).split()) == set(FILTROS_A_CAMPO)
     for ident in (
         "estadisticas-web-usuarios-registrados",
         "estadisticas-web-usuarios-habilitados",

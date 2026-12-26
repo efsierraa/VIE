@@ -2426,8 +2426,11 @@ def _contexto_suscripciones_plataforma(
                     joinedload(Suscripcion.prueba),
                 )
                 .filter(Suscripcion.id.in_(ids_filtrados))
+                .order_by(Suscripcion.id.desc())
                 .all()
             )
+            # La consulta anterior ya decidió el orden y los IDs; aquí solo se
+            # hidratan hasta 100 filas con sus relaciones para la tabla.
             por_id = {fila.id: fila for fila in filas}
             filas = [
                 por_id[fila_id] for fila_id in ids_filtrados if fila_id in por_id
