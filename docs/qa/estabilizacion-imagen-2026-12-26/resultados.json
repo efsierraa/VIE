@@ -1,29 +1,29 @@
 {
   "checks": [
     {
-      "caso": "diálogo: casilla de estabilización visible y deshabilitada por defecto",
+      "caso": "diálogo: casilla de estabilización visible y desactivada por defecto",
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": false,
-        "disabled": false,
+        "marcado": false,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": null,
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": null,
         "restauracion": "0"
       }
     },
@@ -32,25 +32,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": false,
-        "disabled": false,
+        "marcado": false,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": null,
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": null,
         "restauracion": "0"
       }
     },
@@ -59,25 +59,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": false,
-        "disabled": false,
+        "marcado": false,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": null,
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": null,
         "restauracion": "0"
       }
     },
@@ -86,25 +86,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": false,
-        "disabled": false,
+        "marcado": false,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": null,
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": null,
         "restauracion": "0"
       }
     },
@@ -113,25 +113,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": true,
-        "disabled": false,
+        "marcado": true,
+        "deshabilitado": false,
         "editado": "1",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": null,
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": null,
         "restauracion": "0"
       }
     },
@@ -139,8 +139,8 @@
       "caso": "guardar: persiste vie_estabilizacion_imagen=1 sin tocar la restauración",
       "ok": true,
       "detalle": {
-        "est": "1",
-        "rest": "0",
+        "preferencia_estabilizacion": "1",
+        "preferencia_restauracion": "0",
         "foco": "menu-toggle"
       }
     },
@@ -149,25 +149,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": true,
-        "disabled": false,
+        "marcado": true,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": "1",
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": "1",
         "restauracion": "0"
       }
     },
@@ -176,25 +176,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": true,
-        "disabled": false,
+        "marcado": true,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 570,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": "1",
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": "1",
         "restauracion": "0"
       }
     },
@@ -203,25 +203,25 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": true,
-        "disabled": false,
+        "marcado": true,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 336,
           "y": 542,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 1100,
-          "h": 900
+          "ancho": 1100,
+          "alto": 900
         },
-        "scrollW": 1085,
-        "guardarDisabled": false,
-        "pref": "1",
+        "scroll_ancho": 1085,
+        "guardar_deshabilitado": false,
+        "preferencia": "1",
         "restauracion": "0"
       }
     },
@@ -229,9 +229,9 @@
       "caso": "sin cámaras: desactivar la casilla guarda 0 y conserva la preferencia de restauración",
       "ok": true,
       "detalle": {
-        "est": "0",
-        "rest": "0",
-        "cam": null
+        "preferencia_estabilizacion": "0",
+        "preferencia_restauracion": "0",
+        "preferencia_camara": null
       }
     },
     {
@@ -239,32 +239,32 @@
       "ok": true,
       "detalle": {
         "existe": true,
-        "checked": true,
-        "disabled": false,
+        "marcado": true,
+        "deshabilitado": false,
         "editado": "",
-        "legible": true,
+        "etiqueta_valida": true,
         "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
-        "bloqueVisible": true,
+        "bloque_visible": true,
         "rect": {
           "x": 26,
           "y": 587,
-          "w": 13,
-          "h": 13
+          "ancho": 13,
+          "alto": 13
         },
         "viewport": {
-          "w": 390,
-          "h": 844
+          "ancho": 390,
+          "alto": 844
         },
-        "scrollW": 375,
-        "guardarDisabled": false,
-        "pref": "1",
+        "scroll_ancho": 375,
+        "guardar_deshabilitado": false,
+        "preferencia": "1",
         "restauracion": "0"
       }
     },
     {
       "caso": "sin errores de consola",
       "ok": true,
-      "detalle": []
+      "detalle": null
     }
   ],
   "errores_consola": []

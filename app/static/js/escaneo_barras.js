@@ -1578,10 +1578,24 @@
       };
     }
 
+    function resultadoRafagaValido(resultado, total, nVistos) {
+      return Boolean(
+        resultado
+        && resultado.cuadro
+        && typeof resultado.cuadro.length === "number"
+        && resultado.cuadro.length === total
+        && Number.isInteger(resultado.indice)
+        && resultado.indice >= 0
+        && resultado.indice < nVistos
+        && typeof resultado.metodo === "string",
+      );
+    }
+
     async function capturarRafaga(encuadre, generacion, api) {
       const estabilizador = api || apiEstabilizacionImagen();
       if (!estabilizador) {
-        // Sin módulo se degrada al cuadro simple, no se aborta la lectura.
+        // Rama defensiva: el llamador ya comprobó apiEst y la preferencia; si
+        // el módulo desaparece, se captura el cuadro simple sin abortar.
         capturarCuadro(encuadre, estado.cuadro);
         estado.rafagaCuadros = 1;
         estado.rafagaElegida = 0;
@@ -1611,10 +1625,19 @@
           estado.ultimaAlertaRafaga = ahora;
         }
       }
+      const total = estado.ancho * estado.alto;
+      if (resultado && !resultadoRafagaValido(resultado, total, vistos.length)) {
+        const ahora = Date.now();
+        if (ahora - (estado.ultimaAlertaRafaga || 0) > 5000) {
+          console.warn("resultado de ráfaga inválido; se usa el cuadro simple");
+          estado.ultimaAlertaRafaga = ahora;
+        }
+        resultado = null;
+      }
       if (!resultado) {
         // La ráfaga falló: se usa el primer cuadro capturado y no se aborta la
-        // lectura; el canvas vuelve a esa misma imagen si quedó otro cuadro.
-        if (vistos.length > 1) pintarCuadroEnCanvas();
+        // lectura; el canvas se sincroniza siempre con ese mismo cuadro.
+        pintarCuadroEnCanvas();
         estado.rafagaCuadros = vistos.length;
         estado.rafagaElegida = 0;
         estado.rafagaMetodo = "unico";

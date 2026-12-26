@@ -457,6 +457,9 @@ function medir(nombre, fn) {
 }
 
 function crearCandidatos(cuadros, opciones = {}) {
+  if (!Array.isArray(cuadros) || cuadros.length === 0) {
+    throw new Error("crearCandidatos: sin cuadros");
+  }
   const puntajes = medir("evaluar_nitidez", () => cuadros.map((c) => nitidez(c)));
   const refIdx = puntajes.indexOf(Math.max(...puntajes));
   const ref = cuadros[refIdx];
@@ -684,6 +687,8 @@ function simular(cfg, opciones = {}) {
     if (!conteo[nombre]) conteo[nombre] = { ok: 0, falso: 0, fallo: 0 };
     conteo[nombre][lectura] += 1;
   };
+  // `cuadrosTotales` incluye `ventana + 1` de margen: el índice de cada intento
+  // siempre deja una ventana completa de `ventana` fotogramas.
   for (let k = inicial; k < intentos; k += 1) {
     const indice = Math.max(
       ventana - 1,
@@ -705,12 +710,12 @@ function simular(cfg, opciones = {}) {
   return conteo;
 }
 
-function imprimirTiempos() {
+function tiemposPorRafaga() {
   const linea = {};
   for (const [nombre, dato] of Object.entries(TIEMPOS)) {
-    linea[nombre] = Number((dato.ms / Math.max(1, dato.n)).toFixed(3));
+    if (dato.n > 0) linea[nombre] = Number((dato.ms / dato.n).toFixed(3));
   }
-  console.log("TIEMPOS_MS_POR_RAFAGA", JSON.stringify(linea));
+  return linea;
 }
 
 if (require.main === module) {
@@ -746,13 +751,14 @@ if (require.main === module) {
     }));
   }
   const nTotal = Object.values(total)[0];
-  console.log(
-    "TOTAL ok=lectura exacta (consenso >= 2 filas), falso=Code128 valido con otro texto, fallo=sin lectura; denominador comun:",
-    nTotal.ok + nTotal.falso + nTotal.fallo,
-  );
-  console.log("TOTAL por candidato", JSON.stringify(total, null, 2));
-  imprimirTiempos();
-  console.log("ms", Date.now() - t0);
+  // Cada línea de salida es un objeto JSON: las de configuración por candidato
+  // y esta final con el total (ok/falso/fallo), los tiempos orientativos y `ms`.
+  console.log(JSON.stringify({
+    total,
+    casos_por_candidato: nTotal.ok + nTotal.falso + nTotal.fallo,
+    tiempos_ms_por_rafaga: tiemposPorRafaga(),
+    ms: Date.now() - t0,
+  }));
 }
 
 module.exports = {

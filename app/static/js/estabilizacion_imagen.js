@@ -11,6 +11,15 @@
   const CLAVE_ESTABILIZACION = "vie_estabilizacion_imagen";
   const MAX_LADO_BUSQUEDA = 360;
   const RADIO_RELATIVO = 0.03;
+  const MEJORA_MINIMA_FUSION = 1.02;
+  const REGISTRO = Object.freeze({
+    gradienteMinimo: 9,
+    muestrasMinimas: 30,
+    determinanteMinimo: 1e-3,
+    pasoMaximo: 0.75,
+    pasoConvergencia: 0.003,
+    iteraciones: 5,
+  });
 
   function estabilizacionActiva() {
     try {
@@ -37,6 +46,9 @@
   }
 
   // Convierte píxeles RGBA a gris con la luminancia compartida por los lectores.
+  // Devuelve el número de píxeles convertidos: si `datos` trae menos de
+  // `total * 4` bytes, el llamador debe comprobar el retorno antes de usar
+  // `destino` (los píxeles restantes no se tocan).
   function grisDeRgba(datos, destino, total = destino ? destino.length : 0) {
     if (!datos || !destino || !total) return 0;
     const n = Math.min(total, destino.length, Math.floor(datos.length / 4));
@@ -171,7 +183,7 @@
     return { x: mejorX, y: mejorY, costo: encontrado ? mejor : Infinity, encontrado };
   }
 
-  function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5) {
+  function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = REGISTRO.iteraciones) {
     const { datos: ref, w, h } = refRed;
     const obj = objRed.datos;
     const gxMap = objGrad.gx;
@@ -213,7 +225,7 @@
           const hc = gyMap[base + w];
           const he = gyMap[base + w + 1];
           const gy = ha + (hb - ha) * fx + (hc - ha) * fy + (ha - hb - hc + he) * fx * fy;
-          if (gx * gx + gy * gy < 9) continue;
+          if (gx * gx + gy * gy < REGISTRO.gradienteMinimo) continue;
           const error = ref[y * w + x] - valor;
           gxx += gx * gx;
           gxy += gx * gy;
@@ -223,14 +235,14 @@
           n += 1;
         }
       }
-      if (n < 30) break;
+      if (n < REGISTRO.muestrasMinimas) break;
       const det = gxx * gyy - gxy * gxy;
-      if (Math.abs(det) < 1e-3) break;
-      const dx = limitar((gyy * gxt - gxy * gyt) / det, -0.75, 0.75);
-      const dy = limitar((gxx * gyt - gxy * gxt) / det, -0.75, 0.75);
+      if (Math.abs(det) < REGISTRO.determinanteMinimo) break;
+      const dx = limitar((gyy * gxt - gxy * gyt) / det, -REGISTRO.pasoMaximo, REGISTRO.pasoMaximo);
+      const dy = limitar((gxx * gyt - gxy * gxt) / det, -REGISTRO.pasoMaximo, REGISTRO.pasoMaximo);
       sx += dx;
       sy += dy;
-      if (Math.abs(dx) + Math.abs(dy) < 0.003) break;
+      if (Math.abs(dx) + Math.abs(dy) < REGISTRO.pasoConvergencia) break;
     }
     return { x: sx, y: sy };
   }
@@ -263,7 +275,7 @@
     const inicialX = (grueso.x * factorGrueso) / factorFino;
     const inicialY = (grueso.y * factorGrueso) / factorFino;
     if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
-    const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY, 5);
+    const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY);
     return {
       dx: fino.x * factorFino,
       dy: fino.y * factorFino,
@@ -294,14 +306,15 @@
     const acumulado = new Float32Array(anchoRoi * altoRoi);
     const pesoAcumulado = new Float32Array(anchoRoi * altoRoi);
     for (let k = 0; k < cuadros.length; k += 1) {
-      const peso = pesos[k];
-      if (!(peso > 0)) continue;
+      const cuadro = cuadros[k];
+      const peso = Number.isFinite(pesos[k]) ? pesos[k] : 0;
+      if (!cuadro || !cuadro.length || !(peso > 0)) continue;
+      const despl = desplazamientos[k] || [0, 0];
       // Se redondea a píxel entero para no introducir el suavizado bilineal
       // que difumina módulos de 1,6–2,4 px; el banco mide que la fusión
       // subpíxel queda por debajo del selector.
-      const ix = Math.round(desplazamientos[k][0]);
-      const iy = Math.round(desplazamientos[k][1]);
-      const cuadro = cuadros[k];
+      const ix = Math.round(Number.isFinite(despl[0]) ? despl[0] : 0);
+      const iy = Math.round(Number.isFinite(despl[1]) ? despl[1] : 0);
       for (let y = area.y0; y < area.y1; y += 1) {
         const yy = y + iy;
         if (yy < 0 || yy >= alto) continue;
@@ -398,7 +411,7 @@
     const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
     // Exigir una mejora relativa evita elegir una fusión con costura por una
     // diferencia marginal de nitidez.
-    if (nitidezFusion >= nitidezRefRoi * 1.02) {
+    if (nitidezFusion >= nitidezRefRoi * MEJORA_MINIMA_FUSION) {
       return {
         cuadro: fusion,
         indice: indiceNitido,
@@ -442,7 +455,7 @@
         console.error("esperar fotograma:", err);
         id = null;
       }
-      if (id === null) {
+      if (!Number.isFinite(id)) {
         terminar(false);
         return;
       }

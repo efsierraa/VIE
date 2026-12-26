@@ -1083,6 +1083,7 @@
         motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
       }
       if (inst.motorDocumento !== motor || inst.destruido) return null;
+      if (!resultado || !resultado.cuadro || resultado.cuadro.length < total) return null;
       const imagen = motor.rafagaImagen;
       const salida = imagen.data;
       const gris = resultado.cuadro;
@@ -1095,8 +1096,10 @@
       }
       contexto.putImageData(imagen, 0, 0);
       // `imagen` es el buffer reutilizable `motor.rafagaImagen`: se consume en
-      // esta misma pasada (foco, jsQR, contraste, PDF417/ZXing y blob) antes de
-      // que la siguiente ráfaga lo sobrescriba.
+      // esta misma pasada (foco, jsQR y contraste) antes de que la siguiente
+      // ráfaga lo sobrescriba. Invariante: no debe haber `await` entre
+      // `capturarRafagaDocumento` y el último uso de `imagen`; PDF417/ZXing y el
+      // blob trabajan sobre `canvas`, que ya tiene la imagen copiada.
       return { canvas, imagen };
     } catch (err) {
       console.error("capturar ráfaga de documento:", err);

@@ -876,17 +876,18 @@ function textoQrDeResultado(qr) {
 }
 
 const MS_ENTRE_QR_ESTABILIZADO = 300;
-let ultimaLecturaQrEstabilizadoMs = 0;
 
 // Decodifica QR sobre el cuadro estabilizado cuando no hay BarcodeDetector nativo
 // de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo
-// y como máximo una vez cada 300 ms para no competir con el lector principal.
-async function decodificarQrEstabilizado(canvas) {
+// y como máximo una vez cada 300 ms por lector para no competir con el principal.
+// `memoria` es un objeto por bucle de escaneo: `{ ultima }`.
+async function decodificarQrEstabilizado(canvas, memoria = null) {
   if (!canvas || typeof canvas.width !== "number" || !canvas.width) return "";
   const api = window.EstabilizacionImagen;
   if (!api || typeof api.estabilizacionActiva !== "function" || !api.estabilizacionActiva()) return "";
+  const registro = memoria && typeof memoria === "object" ? memoria : { ultima: 0 };
   const ahora = Date.now();
-  if (ahora - ultimaLecturaQrEstabilizadoMs < MS_ENTRE_QR_ESTABILIZADO) return "";
+  if (ahora - (registro.ultima || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
   try {
     if (window.Identificacion && typeof window.Identificacion.cargarJsQR === "function") {
       await window.Identificacion.cargarJsQR();
@@ -900,7 +901,7 @@ async function decodificarQrEstabilizado(canvas) {
   if (typeof window.jsQR !== "function") return "";
   // El limitador cubre también los fallos de contexto/lectura del canvas una
   // vez cargado jsQR, para no reintentar en cada pasada del bucle.
-  ultimaLecturaQrEstabilizadoMs = Date.now();
+  registro.ultima = Date.now();
   let contexto = null;
   try {
     contexto = canvas.getContext("2d", { willReadFrequently: true });
@@ -1221,7 +1222,10 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
           return { escaner: null, aviso: "" };
         }
         if (!detector && qrRequerido) aviso = [aviso, AVISO_QR_PARCIAL].filter(Boolean).join(" ");
-        iniciarBucleCamara(video, detector, { decodificarQr: decodificarQrEstabilizado });
+        const memoriaQr = { ultima: 0 };
+        iniciarBucleCamara(video, detector, {
+          decodificarQr: (canvas) => decodificarQrEstabilizado(canvas, memoriaQr),
+        });
       } catch (err) {
         if (bucle) {
           bucle.detener();
