@@ -7313,6 +7313,8 @@ def actualizar_directorio_developer(
     db: Session = Depends(get_db),
 ):
     origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "plataforma-developer-config", 30, 60)
+    registrar_intento(request, "plataforma-developer-config")
     try:
         info = modo_developer.configurar_directorio(db, data.material_dir, admin.username)
     except modo_developer.CapturaInvalida as exc:
@@ -7469,6 +7471,9 @@ def descargar_video_developer(
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-descarga", 120, 3600)
+    registrar_intento(request, "developer-descarga")
     captura = modo_developer.captura_de_usuario(db, uuid, user)
     if captura is None:
         raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
@@ -7491,6 +7496,9 @@ def descargar_json_developer(
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-descarga", 120, 3600)
+    registrar_intento(request, "developer-descarga")
     captura = modo_developer.captura_de_usuario(db, uuid, user)
     if captura is None:
         raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))

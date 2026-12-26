@@ -191,7 +191,11 @@ class AdaptadorEmail:
                 or "\n" in valor
                 or "\r" in valor
             ):
-                log.warning("correo_cabecera_ignorada")
+                log.warning(
+                    "correo_cabecera_ignorada nombre=%s motivo=%s",
+                    str(nombre or "")[:80],
+                    "formato_invalido",
+                )
                 continue
             mensaje[nombre] = valor
         mensaje.set_content(texto)

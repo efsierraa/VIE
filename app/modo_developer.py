@@ -291,7 +291,7 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
     if datos[:4] == b"\x1aE\xdf\xa3":
         # Cabecera EBML con DocType webm: descarta prefijos arbitrarios que
         # solo imitan los primeros cuatro bytes.
-        if len(datos) < 32 or b"webm" not in datos[:64]:
+        if len(datos) < 32 or b"webm" not in datos[:4096]:
             raise CapturaInvalida("error.api.developer_mime_invalido")
         actual = "video/webm"
     elif len(datos) >= 16 and datos[4:8] == b"ftyp":

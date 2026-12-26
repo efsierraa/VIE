@@ -740,12 +740,15 @@
 
   function reproducirTramo() {
     if (!previa || !estado.blob) return;
+    if (!Number.isFinite(previa.duration) || previa.duration <= 0) {
+      previa.addEventListener("loadedmetadata", () => reproducirTramo(), {once: true});
+      try { previa.load(); } catch (err) { /* sin recarga */ }
+      return;
+    }
     limpiarListenerTramo();
     const inicio = estado.trimStartMs;
     let fin = Math.max(inicio + 100, estado.trimEndMs);
-    if (Number.isFinite(previa.duration) && previa.duration > 0) {
-      fin = Math.min(fin, Math.round(previa.duration * 1000));
-    }
+    fin = Math.min(fin, Math.round(previa.duration * 1000));
     if (fin <= inicio + 100) fin = inicio + 100;
     try {
       previa.currentTime = Math.max(0, inicio / 1000);
@@ -816,8 +819,12 @@
     if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
     if (!hayConfirmacion()) { mostrarError("developer.confirmacion_requerida"); return; }
     const conVideo = Boolean(incluirVideo && estado.blob);
-    if (!conVideo && !estado.logsSnapshot) { mostrarError("developer.nada_para_guardar"); return; }
     const snapshot = asegurarLogsSnapshot();
+    const eventosSnapshot = snapshot && Array.isArray(snapshot.eventos) ? snapshot.eventos.length : 0;
+    if (!conVideo && eventosSnapshot === 0) {
+      mostrarError("developer.nada_para_guardar");
+      return;
+    }
     const form = new FormData();
     form.append("label", etiqueta);
     form.append("consentimiento", "1");

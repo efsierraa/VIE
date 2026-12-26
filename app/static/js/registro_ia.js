@@ -18,14 +18,19 @@
   ]);
   let eventos = [];
   let inicioBuffer = 0;
+  let desbordado = false;
+  let totalEmitidos = 0;
   let inicio = 0;
   let sessionId = "";
   let activo = false;
   let truncado = false;
-  const suscriptores = new Set();
+  const suscriptores = new Map();
 
   function sanear(valor, profundidad = 0, clave = "") {
     if (valor === null || valor === undefined) return null;
+    if (clave === "texto" && typeof valor !== "string") {
+      return "len:" + String(valor).length;
+    }
     if (typeof valor === "string") {
       if (clave === "texto") {
         return /^len:\d+$/.test(valor) ? valor.slice(0, 40) : "len:" + valor.length;
@@ -71,7 +76,7 @@
   }
 
   function notificar(evento) {
-    for (const fn of suscriptores) {
+    for (const fn of suscriptores.keys()) {
       try {
         fn(evento);
       } catch (err) {
@@ -85,6 +90,8 @@
     inicio = Date.now();
     eventos = [];
     inicioBuffer = 0;
+    desbordado = false;
+    totalEmitidos = 0;
     truncado = false;
     activo = true;
     notificar({ tipo: "sesion_iniciada", t: 0, session_id: sessionId });
@@ -96,7 +103,7 @@
   }
 
   function eventosEnOrden() {
-    if (eventos.length < MAX_EVENTOS || inicioBuffer === 0) return eventos;
+    if (!desbordado || inicioBuffer === 0) return eventos;
     return eventos.slice(inicioBuffer).concat(eventos.slice(0, inicioBuffer));
   }
 
@@ -113,11 +120,13 @@
         evento[clave] = sanear(valor, 0, clave);
       }
     }
+    totalEmitidos += 1;
     if (eventos.length < MAX_EVENTOS) {
       eventos.push(evento);
     } else {
       eventos[inicioBuffer] = evento;
       inicioBuffer = (inicioBuffer + 1) % MAX_EVENTOS;
+      desbordado = true;
       truncado = true;
     }
     notificar(evento);
@@ -125,7 +134,9 @@
 
   function exportar(desde = 0) {
     const lista = eventosEnOrden();
-    const inicioLista = Math.max(0, Math.min(lista.length, Number(desde) || 0));
+    const primerIndice = Math.max(0, totalEmitidos - lista.length);
+    const desdeSolicitado = Number.isFinite(Number(desde)) ? Math.max(0, Number(desde)) : 0;
+    const offset = Math.max(0, desdeSolicitado - primerIndice);
     return {
       schema_version: "1.0",
       session_id: sessionId,
@@ -133,13 +144,15 @@
       ended_at: new Date().toISOString(),
       truncado,
       total: lista.length,
-      eventos: lista.slice(inicioLista),
+      eventos: lista.slice(offset),
     };
   }
 
   function limpiar() {
     eventos = [];
     inicioBuffer = 0;
+    desbordado = false;
+    totalEmitidos = 0;
     truncado = false;
     inicio = Date.now();
     notificar({ tipo: "sesion_limpiada", t: 0, session_id: sessionId });
@@ -152,11 +165,15 @@
     registrar,
     exportar,
     limpiar,
-    cantidad: () => eventos.length,
+    cantidad: () => totalEmitidos,
     suscribir(fn) {
       if (typeof fn !== "function") return () => {};
-      suscriptores.add(fn);
-      return () => suscriptores.delete(fn);
+      suscriptores.set(fn, (suscriptores.get(fn) || 0) + 1);
+      return () => {
+        const cuenta = suscriptores.get(fn) || 0;
+        if (cuenta <= 1) suscriptores.delete(fn);
+        else suscriptores.set(fn, cuenta - 1);
+      };
     },
   });
 })();

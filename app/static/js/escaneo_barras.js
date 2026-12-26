@@ -885,8 +885,11 @@
 
   function emitirEventoIA(tipo, datos) {
     try {
-      const registro = registroIARef
-        || (typeof window !== "undefined" ? window.RegistroIA : null);
+      // En /guarda el registro no está activo y estos eventos se descartan sin
+      // efecto; modo_developer.js inicia RegistroIA antes de cargar modelos.
+      const actual = typeof window !== "undefined" ? window.RegistroIA : null;
+      if (actual !== registroIARef) registroIARef = actual;
+      const registro = registroIARef;
       if (
         registro
         && typeof registro.registrar === "function"
@@ -1303,7 +1306,15 @@
         actualizarResumen = () => {
           perfilesResumen = perfiles.length;
           candidatosResumen = Array.from(candidatos.values())
-            .sort((a, b) => b.calidad - a.calidad || b.veces - a.veces || a.costo - b.costo)
+            .sort((a, b) => {
+              const calidadA = Number.isFinite(a.calidad) ? a.calidad : 0;
+              const calidadB = Number.isFinite(b.calidad) ? b.calidad : 0;
+              const vecesA = Number.isFinite(a.veces) ? a.veces : 0;
+              const vecesB = Number.isFinite(b.veces) ? b.veces : 0;
+              const costoA = Number.isFinite(a.costo) ? a.costo : Infinity;
+              const costoB = Number.isFinite(b.costo) ? b.costo : Infinity;
+              return calidadB - calidadA || vecesB - vecesA || costoA - costoB;
+            })
             .slice(0, 3)
             .map((c) => ({
               texto: resumirTextoLog(c.texto),

@@ -1035,10 +1035,15 @@ def _purgar_datos_de_conjuntos(
         )
     if user_ids:
         for lote in _lotes(user_ids):
-            conteo["auditoria_developer"] += (
-                db.query(DeveloperAccessAudit)
-                .filter(DeveloperAccessAudit.target_user_id.in_(lote))
-                .delete(synchronize_session=False)
+            consulta_target = db.query(DeveloperAccessAudit).filter(
+                DeveloperAccessAudit.target_user_id.in_(lote)
+            )
+            if conjunto_ids:
+                consulta_target = consulta_target.filter(
+                    ~DeveloperAccessAudit.conjunto_id.in_(conjunto_ids)
+                )
+            conteo["auditoria_developer"] += consulta_target.delete(
+                synchronize_session=False
             )
             db.query(DeveloperAccessAudit).filter(
                 DeveloperAccessAudit.actor_id.in_(lote)

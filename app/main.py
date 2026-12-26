@@ -1833,6 +1833,15 @@ def _asegurar_indice_developer_captures() -> None:
                     )
             if correcto:
                 return
+            duplicados = conn.exec_driver_sql(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM developer_captures "
+                "WHERE sha256 IS NOT NULL GROUP BY sha256, label HAVING COUNT(*) > 1) d"
+            ).scalar()
+            if duplicados:
+                raise RuntimeError(
+                    "developer_captures tiene pares (sha256, label) duplicados; "
+                    "depúralos antes de arrancar para crear el índice único parcial"
+                )
             if existe:
                 conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
             conn.exec_driver_sql(
