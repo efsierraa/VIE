@@ -319,6 +319,14 @@ def test_filtros_cubren_los_mismos_conteos_que_resumen_usuarios(crear_entorno):
         assert len(ids) == 2
         assert total - filtros_antes["activas"] == 3
         assert truncado is True
+        ids_cero, total_cero, truncado_cero = (
+            suscripciones.filtrar_suscripciones_plataforma(
+                db, "activas", ahora=ahora, limite=-5
+            )
+        )
+        assert ids_cero == []
+        assert total_cero == total
+        assert truncado_cero is True
 
 
 def test_estado_efectivo_y_filtro_aceptan_ahora_con_zona(crear_entorno):
@@ -390,7 +398,7 @@ def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
         '<strong id="estadisticas-web-ciudades"' in panel
     )
     assert (
-        '<a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ciudades">'
+        '<a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ubicacion">'
         '<strong id="estadisticas-web-ubicacion"' in panel
     )
     assert "style=" not in html

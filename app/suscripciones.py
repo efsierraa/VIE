@@ -559,6 +559,7 @@ def filtrar_suscripciones_plataforma(
     clave = normalizar_filtro_suscripcion(filtro)
     if clave is None:
         return [], 0, False
+    limite = max(0, int(limite))
     momento = _momento_utc(ahora)
     if dias_aviso is None:
         dias_aviso = int(config_lectura(db).prueba_dias_aviso)
