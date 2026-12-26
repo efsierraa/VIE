@@ -6,16 +6,21 @@ const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '../../app/static/js/escaneo_barras.js'));
 const RB = require(path.join(__dirname, '../../app/static/js/restauracion_barras.js'));
-const api = global.window.EscaneoBarras && global.window.EscaneoBarras.utilidades;
-if (!api) throw new Error('escaneo_barras.js no publicó window.EscaneoBarras.utilidades');
-if (!RB.patronGuia) throw new Error('restauracion_barras.js no exportó patronGuia');
-if (typeof RB.decodificarPerfilGram !== 'function') {
-  throw new Error('restauracion_barras.js no exportó decodificarPerfilGram');
+
+function asegurarApi() {
+  const api = global.window.EscaneoBarras && global.window.EscaneoBarras.utilidades;
+  if (!api) throw new Error('escaneo_barras.js no publicó window.EscaneoBarras.utilidades');
+  if (!RB.patronGuia) throw new Error('restauracion_barras.js no exportó patronGuia');
+  if (typeof RB.decodificarPerfilGram !== 'function') {
+    throw new Error('restauracion_barras.js no exportó decodificarPerfilGram');
+  }
+  return api;
 }
-const patron = RB.patronGuia;
-const validador = (texto) => patron.test(texto);
+
+const validador = (texto) => RB.patronGuia.test(texto);
 
 function decodificarLote(entrada, modo = 'gram') {
+  const api = asegurarApi();
   if (!entrada || !Array.isArray(entrada.items)) {
     throw new Error('La entrada debe tener un array "items"');
   }

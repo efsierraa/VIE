@@ -38,6 +38,9 @@ def preparar_entrada(x, in_ch):
     raise ValueError(f"in_ch no soportado: {in_ch}")
 
 
+CANDIDATOS = ('unet24', 'unet32', 'unet48', 'unet24_hp', 'unet24_dil4', 'tcn64', 'unet24_edge')
+
+
 def crear_modelo(nombre):
     if nombre == 'unet24':
         return Restaurador1D(24, 1, 2), 1

@@ -116,6 +116,8 @@ def genera_perfil(rng, texto=None, L=640, w_min=1.15, w_max=3.0):
     return y.astype(np.float32), clean.astype(np.float32), texto
 
 def genera_lote(n, seed=0, fijos=None, fijos_frac=0.08, w_min=1.15, w_max=3.0, L=640):
+    if w_min <= 0 or w_max < w_min:
+        raise ValueError(f"Rango de ancho de módulo inválido: w_min={w_min}, w_max={w_max}")
     rng = np.random.default_rng(seed)
     X = np.zeros((n, 1, L), dtype=np.float32)
     Y = np.zeros((n, L), dtype=np.float32)

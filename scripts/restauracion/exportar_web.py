@@ -11,11 +11,7 @@ AQUI = Path(__file__).resolve().parent
 ROOT = AQUI.parents[1]
 sys.path.insert(0, str(AQUI))
 from modelo import Restaurador1D, TCN1D  # noqa: E402
-from modelos_candidatos import crear_modelo  # noqa: E402
-
-CANDIDATOS = {
-    "unet24", "unet32", "unet48", "unet24_hp", "unet24_dil4", "unet24_edge", "tcn64",
-}
+from modelos_candidatos import CANDIDATOS, crear_modelo  # noqa: E402
 
 
 def validar_dilaciones(valor):
@@ -40,9 +36,12 @@ def main():
     if not isinstance(datos, dict) or "state_dict" not in datos:
         raise SystemExit("El checkpoint no contiene state_dict")
     arch_raw = datos.get("arch", "Restaurador1D")
-    if arch_raw in CANDIDATOS:
-        red, _ = crear_modelo(arch_raw)
+    candidato = arch_raw if arch_raw in CANDIDATOS else None
+    if candidato is not None:
+        red, in_ch_cand = crear_modelo(candidato)
         arch = "TCN1D" if isinstance(red, TCN1D) else "Restaurador1D"
+        if datos.get("in_ch") is not None and int(datos["in_ch"]) != int(in_ch_cand):
+            raise SystemExit(f"Checkpoint con in_ch={datos['in_ch']} y candidato {candidato} in_ch={in_ch_cand}")
     elif arch_raw == "TCN1D":
         arch = "TCN1D"
         in_ch = int(datos.get("in_ch", 1))
@@ -90,6 +89,8 @@ def main():
         capas.append({"name": nombre, "shape": list(arreglo.shape)})
         trozos.append(arreglo.tobytes())
         total += arreglo.size
+    if candidato is not None:
+        meta_extra["candidato"] = candidato
     meta = {"arch": arch, **meta_extra, "layers": capas, "total": total}
     Path(args.ruta_json).write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
     Path(args.ruta_bin).write_bytes(b"".join(trozos))

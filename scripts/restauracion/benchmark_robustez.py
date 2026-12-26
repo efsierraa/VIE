@@ -17,7 +17,7 @@ AQUI = Path(__file__).resolve().parent
 ROOT = AQUI.parents[1]
 sys.path.insert(0, str(AQUI))
 from modelos_candidatos import crear_modelo, preparar_entrada, perdida
-from modelo import TCN1D
+from modelo import Restaurador1D, TCN1D
 
 DEV = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 DATA = ROOT / 'ignored/research167_v15/bench_data.npz'
@@ -145,7 +145,7 @@ def corromper(X, tipo, nivel, seed=123):
     elif tipo == 'occlusion':
         rng = np.random.default_rng(seed)
         L = X.shape[1]
-        ancho = min(max(4, int(L * nivel)), max(1, L - 1))
+        ancho = min(max(4, int(L * nivel)), max(1, L // 2))
         for i in range(len(X)):
             ini = int(rng.integers(0, max(1, L - ancho)))
             X[i, ini:ini + ancho] = 0
@@ -223,7 +223,12 @@ def metricas_grupo(err, grupos):
 
 
 def meta_checkpoint(net, nombre, in_ch, ep, score, solo_viejos=False):
-    arch = 'TCN1D' if isinstance(net, TCN1D) else 'Restaurador1D'
+    if isinstance(net, TCN1D):
+        arch = 'TCN1D'
+    elif isinstance(net, Restaurador1D):
+        arch = 'Restaurador1D'
+    else:
+        raise TypeError(f"Arquitectura no soportada para checkpoint: {type(net).__name__}")
     meta = {'state_dict': {k: p.detach().cpu().clone() for k, p in net.state_dict().items()},
             'arch': arch, 'nombre': nombre, 'solo_viejos': bool(solo_viejos),
             'in_ch': int(in_ch), 'ep': int(ep), 'score': float(score)}
@@ -289,6 +294,13 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
     return {'mejor_score': mejor, 'mejor_ep': mejor_ep, 'params': sum(p.numel() for p in net.parameters())}
 
 
+def _como_texto(arr):
+    a = np.asarray(arr)
+    if a.dtype.kind == 'S':
+        a = np.char.decode(a, 'utf-8')
+    return a.astype(str)
+
+
 def evaluar_modelo(nombre, datos, solo_viejos=False):
     ck_path = CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt'
     ck = torch.load(ck_path, map_location=DEV, weights_only=True)
@@ -304,11 +316,23 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
             raise ValueError(f"Checkpoint {ck_path} con ch={ck['ch']} y red ch={net.ch}")
         if ck.get('dilations') is not None and list(ck['dilations']) != list(net.dilations):
             raise ValueError(f"Checkpoint {ck_path} con dilations distintas a la red")
-    net.load_state_dict(ck['state_dict']); net = net.to(DEV); net.eval()
+    sd = ck.get('state_dict')
+    if not isinstance(sd, dict):
+        raise ValueError(f"Checkpoint {ck_path} sin state_dict")
+    esperado = net.state_dict()
+    faltan = [k for k in esperado if k not in sd]
+    if faltan:
+        raise ValueError(f"Checkpoint {ck_path} incompleto; faltan {faltan[:3]}")
+    for k, v in esperado.items():
+        if tuple(sd[k].shape) != tuple(v.shape):
+            raise ValueError(f"Checkpoint {ck_path}: forma de {k} {tuple(sd[k].shape)} != {tuple(v.shape)}")
+    net.load_state_dict(sd); net = net.to(DEV); net.eval()
     Xte, Yte = datos['Xte'], datos['Yte']
-    vte = np.asarray(datos['Vte']).astype(str)
-    newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
+    vte = _como_texto(datos['Vte'])
+    newv = set(_como_texto(datos['Vnew']).tolist())
     mask_old = ~np.isin(vte, list(newv))
+    if solo_viejos and not mask_old.any():
+        raise ValueError("No quedan perfiles de test fuera del dominio nuevo")
     if solo_viejos:
         Xeval, Yeval = Xte[mask_old], Yte[mask_old]
         Veval, Teval = datos['Vte'][mask_old], datos['Tte'][mask_old]

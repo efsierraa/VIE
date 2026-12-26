@@ -41,8 +41,7 @@ def dominio_nuevo(res, k):
     """
     if k + '_old' in res:
         return res[k + '_old'].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
-    r = res.get(k) or {}
-    return (r.get('dominio_nuevo') or r.get('bits_nuevos') or {}).get('bit_acc', float('nan'))
+    return float('nan')
 
 
 def _g(d, *keys):
@@ -81,7 +80,7 @@ def main():
     if dec_path.is_file():
         dec = json.loads(dec_path.read_text())
     else:
-        print(f"aviso: no existe {dec_path}; las barras de DSR quedarán en 0", file=sys.stderr)
+        print(f"aviso: no existe {dec_path}; las barras de DSR quedarán vacías", file=sys.stderr)
         dec = {}
     claves = [k for k in ORDEN if k in res or k + '_old' in res]
     if not claves:

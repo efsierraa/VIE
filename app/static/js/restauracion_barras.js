@@ -312,7 +312,6 @@
 
   function inferir(red, perfilNormalizado, opciones = {}) {
     const L = perfilNormalizado.length;
-    if (L % 8 !== 0) throw new Error("El perfil debe ser múltiplo de 8");
     const Lp = Math.ceil(L / 8) * 8;
     const c = opciones.c || 24;
     const inCh = opciones.in_ch || 1;
@@ -352,7 +351,6 @@
 
   function inferirTCN(red, perfilNormalizado, opciones = {}) {
     const L = perfilNormalizado.length;
-    if (L % 8 !== 0) throw new Error("El perfil debe ser múltiplo de 8");
     const Lp = Math.ceil(L / 8) * 8;
     const ch = opciones.ch || 64;
     const inCh = opciones.in_ch || 1;
@@ -984,7 +982,6 @@
   function crearRestaurador(modelo) {
     const votos = new Map();
     const utils = () => window.EscaneoBarras && window.EscaneoBarras.utilidades;
-    const patronGuia = PATRON_GUIA;
     const radios = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30];
     const factores = [0.85, 0.90, 0.94, 0.97, 0.99];
     const ampliaciones = [1, 2, 4];
@@ -1002,9 +999,9 @@
             for (const factor of factores) {
               const r = api.decodificarCode128(gris, {
                 radio, factor, ampliar, subpixel,
-                validarTexto: (texto) => patronGuia.test(texto),
+                validarTexto: (texto) => PATRON_GUIA.test(texto),
               });
-              if (r && r.texto && patronGuia.test(r.texto)) {
+              if (r && r.texto && PATRON_GUIA.test(r.texto)) {
                 const previo = encontrados.get(r.texto)
                   || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
                 previo.veces += 1;
@@ -1015,17 +1012,17 @@
           }
         }
       }
-      let blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
+      let blando = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto));
       if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
         // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
         // con umbral de residuo estricto para no introducir falsos positivos.
-        const bajo = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
+        const bajo = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto),
           { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
         if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
           blando = bajo;
         }
       }
-      if (blando && blando.texto && patronGuia.test(blando.texto)) {
+      if (blando && blando.texto && PATRON_GUIA.test(blando.texto)) {
         const previo = encontrados.get(blando.texto)
           || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
         previo.veces = Math.max(previo.veces, 6);
