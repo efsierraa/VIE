@@ -2671,6 +2671,7 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
   background: var(--superficie);
   cursor: default;
   opacity: 0.75;
+  pointer-events: none;
 }
 #estadisticas-web .web-estado-corte { margin: 0.2rem 0 0.5rem; }
 #estadisticas-web .web-estado-nota { margin: 0; }
