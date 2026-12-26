@@ -739,6 +739,28 @@ Connectez-vous avec le code `plataforma` et ce nom d’utilisateur. Si le supera
 perd le téléphone et les codes de secours, la récupération se fait aussi depuis la
 console : `seed_platform.py --reset-2fa --usuario jefe`.
 
+### Statistiques web
+
+Dans `/plataforma → Statistiques web`, la superadministration consulte les pages vues
+publiques regroupées par ville, avec une fenêtre glissante en UTC : 24 dernières heures (par
+heure), 7 derniers jours, 30 derniers jours ou 12 derniers mois. Seules les pages publiques
+anonymes sont comptées (page d’accueil, connexion, à propos, inscription et conditions) ; les
+pages internes, les routes à jeton, les robots, le préchargement et les sessions sont
+exclus. Aucune adresse IP, utilisateur, route, chaîne de requête ni identifiant n’est
+conservé : uniquement des agrégats par heure UTC, pays et ville. La ville est estimée avec une
+base locale configurée dans `VIE_GEOIP_DB` (MaxMind GeoLite2 City ou DB-IP City Lite) ou avec
+des en-têtes fiables d’un bord comme Cloudflare ; sans source, les visites sont regroupées
+sous « Sans ville ». La carte montre le top 10 des villes + « Autres villes » + « Sans
+ville », avec des pourcentages sur le total ; rétention de 13 mois avec purge quotidienne et
+au démarrage.
+
+La même carte active ou désactive, désactivé par défaut, un bloc public facultatif sur la
+page d’accueil (`/`). Activé, la page d’accueil affiche seulement le total de pages vues des
+30 derniers jours (UTC) et le nombre de villes distinctes, sans noms de villes, sans
+JavaScript et sans point d’accès public. S’il n’y a pas de données, si la source de ville
+manque ou si la requête échoue, la section est masquée ou n’affiche que le total. Détail
+technique dans [docs/estadisticas-web.md](docs/estadisticas-web.md).
+
 ### Invitations de comptes
 
 Depuis `/plataforma`, le superadministrateur crée l’organisation, l’immeuble et son
@@ -835,6 +857,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PROXY_CONFIABLE` | `1` accepte l’en-tête même sans `VIE_TRUSTED_PROXIES` (seulement derrière un bord) | vide |
 | `VIE_PROXY_HOPS` | Sauts de confiance depuis la droite avec `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IP/CIDR des proxies dont l’en-tête est accepté | vide |
+| `VIE_GEOIP_DB` | Chemin vers la base MMDB locale (GeoLite2-City ou DB-IP City Lite) utilisée pour estimer la ville et le pays des pages vues ; vide = seulement les en-têtes fiables ou « Sans ville » | vide |
 | `VIE_DEFAULT_ORG_NAME` | Organisation pour les données migrées | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Immeuble pour les données migrées | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Code de connexion de cet immeuble | `principal` |

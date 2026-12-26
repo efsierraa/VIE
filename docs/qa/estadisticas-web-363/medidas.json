@@ -1,0 +1,112 @@
+{
+  "landing_apagada": {
+    "tiene_seccion": false,
+    "scroll_width": 1280,
+    "client_width": 1280,
+    "titulo": "VIE — control de acceso para conjuntos residenciales"
+  },
+  "login_status": 200,
+  "plataforma_cerrada": {
+    "abierta": false,
+    "width": 728,
+    "top": 411,
+    "summary": "Estadísticas web Últimos 30 días · UTC"
+  },
+  "plataforma_abierta_escritorio": {
+    "abierta": true,
+    "width": 728,
+    "height": 1558,
+    "total": "273",
+    "ciudades": "15",
+    "rango": "Periodo mostrado: 27 de nov de 2026, 12:00 a. m. – 26 de dic de 2026, 12:27 p. m. (UTC). El día o mes en curso puede estar incompleto.",
+    "estado": "Estadísticas actualizadas.",
+    "filas_ciudades": 12,
+    "primeras_ciudades": [
+      "Bogotá Colombia 48 17,6%",
+      "Medellín Colombia 36 13,2%",
+      "Ciudad de México México 27 9,9%"
+    ],
+    "barras": 30,
+    "etiquetas_eje": 10,
+    "sin_geo_visible": false,
+    "sin_ciudad_fila": true,
+    "tabla_scroll": {
+      "scroll_width": 694,
+      "client_width": 694
+    },
+    "documento_scroll_width": 1280,
+    "documento_client_width": 1280,
+    "select": "mensual",
+    "url": "http://127.0.0.1:8796/plataforma"
+  },
+  "plataforma_diario_escritorio": {
+    "ventana": "diario",
+    "total": "162",
+    "subtitulo": "Páginas vistas por hora (UTC)",
+    "url": "http://127.0.0.1:8796/plataforma?web_ventana=diario"
+  },
+  "error_red": {
+    "texto": "No se pudieron cargar las estadísticas. Intenta de nuevo.",
+    "reintentar": "Reintentar",
+    "total": "—",
+    "estado": ""
+  },
+  "portada_activada": {
+    "checked": true,
+    "estado": "Cambio guardado."
+  },
+  "landing_activa_escritorio": {
+    "width": 1128,
+    "height": 296,
+    "texto": "ACTIVIDAD PÚBLICA VIE en los últimos 30 días Páginas vistas en los últimos 30 días (UTC) PÁGINAS VISTAS 273 CIUDADES DISTINTAS 15 Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades.",
+    "scroll_width": 1280,
+    "client_width": 1280,
+    "nombres_ciudades": false
+  },
+  "landing_activa_fr": {
+    "texto": "ACTIVITÉ PUBLIQUE VIE au cours des 30 derniers jours Pages vues au cours des 30 derniers jours (UTC) PAGES VUES 273 VILLES DISTINCTES 15 Comptage anonyme et indicatif : votre adresse IP et vos données personnelles ne sont pas conservées. Les noms de villes ne sont pas publiés.",
+    "scroll_width": 1280,
+    "client_width": 1280
+  },
+  "plataforma_abierta_movil_390": {
+    "width": 358,
+    "height": 3462,
+    "documento_scroll_width": 390,
+    "documento_client_width": 390,
+    "tabla_scroll_width": 324,
+    "tabla_client_width": 324,
+    "tarjetas_ciudades": 12,
+    "filas_son_bloque": "block",
+    "etiquetas": [
+      "Ciudad",
+      "País",
+      "Páginas vistas",
+      "% del total"
+    ],
+    "resumen_visible": "273 / 15"
+  },
+  "plataforma_abierta_movil_320": {
+    "documento_scroll_width": 320,
+    "documento_client_width": 320,
+    "tabla_scroll_width": 254,
+    "tabla_client_width": 254
+  },
+  "landing_activa_movil_390": {
+    "width": 366,
+    "height": 253,
+    "scroll_width": 390,
+    "client_width": 390,
+    "texto": "ACTIVIDAD PÚBLICA VIE en los últimos 30 días Páginas vistas en los últimos 30 días (UTC) PÁGINAS VISTAS 273 CIUDADES DISTINTAS 15 Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades."
+  },
+  "landing_activa_movil_320": {
+    "scroll_width": 320,
+    "client_width": 320,
+    "texto": "ACTIVIDAD PÚBLICA VIE en los últimos 30 días Páginas vistas en los últimos 30 días (UTC) PÁGINAS VISTAS 273 CIUDADES DISTINTAS 15 Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades."
+  },
+  "landing_activa_fr_movil_320": {
+    "scroll_width": 320,
+    "client_width": 320,
+    "texto": "ACTIVITÉ PUBLIQUE VIE au cours des 30 derniers jours Pages vues au cours des 30 derniers jours (UTC) PAGES VUES 273 VILLES DISTINCTES 15 Comptage anonyme et indicatif : votre adresse IP et vos données personnelles ne sont pas conservées. Les noms de villes ne sont pas publiés."
+  },
+  "errores_consola": []
+}

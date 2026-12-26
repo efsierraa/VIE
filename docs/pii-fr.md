@@ -140,6 +140,8 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet avec `VIE_CREDENTIALS_KEY` | Chiffrement existant | Jamais exposés |
 | `integration_settings` | `actualizado_por` | P | Texte chiffré | Chiffré | Affiché déchiffré dans le panneau |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sans identité | Exclusion | Comptage quotidien global seulement |
+| `visitas_web_hora` | `hora_utc`, `pais`, `ciudad`, `visitas` | — | Sans identité ; agrégat | Exclusion | Pages publiques anonymes seulement ; ne conserve ni IP, ni utilisateur, ni route, ni requête ; rétention 13 mois ; les noms de villes ne sont jamais publiés sur la page d’accueil |
+| `estadisticas_web_config` | `actualizado_por` | P | Texte chiffré | Chiffré | `superadmin` seulement ; interrupteur `mostrar_en_landing` désactivé par défaut |
 | `marca_logos` | `imagen` | — | Binaire PNG | Sans PII ; `creado_por_id` est dissocié lors de la purge des utilisateurs | Logo servi avec session ou jeton de réclamation ; la rétention payante le conserve ; la purge d’essai le supprime selon la portée |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texte chiffré / entier | Nom chiffré ; anonymisé lors de la suppression de l’Organisation par la purge d’essai | BD uniquement ; `detalle` contient thèmes et hashes ; sans binaires |
 
@@ -226,6 +228,12 @@ des terminaux à 12 mois supprime la ligne ; les visites actives et les données
 conservent la rétention existante. Le
 chiffrement ne modifie ni les délais ni la suppression ; supprimer une ligne supprime ses
 jetons et ses hash.
+
+Les agrégats `visitas_web_hora` sont purgés après 13 mois lors des balayages quotidien et
+au démarrage ; ils ne contiennent ni IP ni identifiant. La ligne unique `estadisticas_web_config`
+conserve le dernier changement de l’interrupteur public et l’acteur chiffré ; la page
+d’accueil ne reçoit que des totaux agrégés, jamais de noms de villes ni de données
+personnelles.
 
 ## Adéquation SOC 2 et loi 1581
 

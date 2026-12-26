@@ -217,6 +217,29 @@
     </ol>
   </section>
 
+  {% if estadisticas_landing %}
+  <section class="landing-actividad" aria-labelledby="landing-actividad-titulo">
+    <div class="landing-seccion-cabecera">
+      <p class="landing-eyebrow">{{ t('landing.actividad_eyebrow') }}</p>
+      <h2 id="landing-actividad-titulo">{{ t('landing.actividad_titulo') }}</h2>
+      <p class="landing-actividad-periodo">{{ t('landing.actividad_periodo') }}</p>
+    </div>
+    <dl class="landing-actividad-cifras">
+      <div>
+        <dt>{{ t('landing.actividad_paginas') }}</dt>
+        <dd>{{ formatear_entero(estadisticas_landing.total, idioma) }}</dd>
+      </div>
+      {% if estadisticas_landing.mostrar_ciudades %}
+      <div>
+        <dt>{{ t('landing.actividad_ciudades') }}</dt>
+        <dd>{{ formatear_entero(estadisticas_landing.ciudades_distintas, idioma) }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+    <p class="landing-actividad-nota">{{ t('landing.actividad_nota') }}</p>
+  </section>
+  {% endif %}
+
   <section class="landing-oss" aria-labelledby="landing-oss-titulo">
     <div class="landing-oss-texto">
       <p class="landing-eyebrow">{{ t('landing.oss_eyebrow') }}</p>

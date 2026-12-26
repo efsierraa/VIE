@@ -139,6 +139,8 @@ non-reversible hash, **Exception** documented below.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet with `VIE_CREDENTIALS_KEY` | Existing encryption | Never exposed |
 | `integration_settings` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | No identity | Exclusion | Global daily count only |
+| `visitas_web_hora` | `hora_utc`, `pais`, `ciudad`, `visitas` | — | No identity; aggregate | Exclusion | Public anonymous pages only; stores no IP, user, route, or query; 13-month retention; city names are never published on the landing page |
+| `estadisticas_web_config` | `actualizado_por` | P | Encrypted text | Encrypted | `superadmin` only; `mostrar_en_landing` switch off by default |
 | `marca_logos` | `imagen` | — | PNG binary | No PII; `creado_por_id` is cleared when purging users | Logo served with session or claim token; paid retention keeps it; trial purge deletes it by scope |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Encrypted text / integer | Encrypted name; anonymized when the Organization is deleted in trial purge | DB only; `detalle` holds themes and hashes; no binaries |
 
@@ -219,6 +221,11 @@ months. The visitor email (`visits.visitor_email`) is deleted with the visit whe
 terminal 12-month purge removes the row; active visits and visit data keep the existing
 retention. Encryption does not change retention or deletion; deleting a row deletes its
 tokens and hashes.
+
+`visitas_web_hora` aggregates are purged after 13 months in the daily and startup sweeps;
+they contain no IP or identifiers. The single `estadisticas_web_config` row keeps the last
+public switch change and the encrypted actor; the landing page only receives aggregate
+totals, never city names or personal data.
 
 ## SOC 2 and Law 1581 fit
 

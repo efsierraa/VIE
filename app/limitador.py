@@ -271,6 +271,24 @@ def ip_cliente(request: Request) -> str:
     return _identificador_peer(peer)
 
 
+def cabecera_borde_confiable(request: Request) -> bool:
+    """Indica si el peer puede dictar cabeceras confiables de su borde.
+
+    Reutiliza la misma política que `ip_cliente`: sin cabecera configurada no
+    hay borde; con `VIE_TRUSTED_PROXIES` solo esos peers; sin redes solo si
+    `VIE_PROXY_CONFIABLE=1` lo declara. Las cabeceras de ciudad se leen aparte
+    y únicamente cuando el modo de IP es `cf-connecting-ip`.
+    """
+    if not MODO_IP:
+        return False
+    peer = _peer(request)
+    if not _peer_confiable(peer):
+        return False
+    if CONFIAR_PROXY and not PROXIES_CONFIABLES:
+        _advertir_uso_sin_redes()
+    return True
+
+
 def ruta_sin_limite(path: str) -> bool:
     """Rutas que no consumen el límite global: /health, /i18n y /static."""
     limpio = unquote(path or "").replace("\\", "/")

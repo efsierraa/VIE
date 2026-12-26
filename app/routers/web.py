@@ -26,6 +26,7 @@ from app import (
     asistente_conjunto,
     asistente_presupuesto,
     asistente_soporte,
+    estadisticas_web,
     i18n,
     integraciones,
     marca,
@@ -298,6 +299,7 @@ NAVEGACION = {
     ],
     ROLE_SUPERADMIN: [
         ("plataforma", "/plataforma", "nav.plataforma"),
+        ("estadisticas-web", "/plataforma#estadisticas-web", "nav.estadisticas_web"),
         ("soporte", "/admin/soporte", "nav.soporte"),
     ],
 }
@@ -921,6 +923,16 @@ def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
         config = suscripciones.config_lectura(db)
+        estadisticas_landing = None
+        try:
+            if estadisticas_web.mostrar_en_landing(db):
+                estadisticas_landing = estadisticas_web.resumen_publico(db)
+        except Exception as exc:
+            # La landing nunca se cae por estadísticas: se oculta la sección.
+            log.warning(
+                "estadisticas_landing_render_error tipo=%s",
+                type(exc).__name__,
+            )
         return templates.TemplateResponse(
             request,
             "landing.html",
@@ -929,6 +941,7 @@ def home(request: Request, db: Session = Depends(get_db)):
                 "tabs": [],
                 "config": config,
                 "email_ventas": suscripciones.email_ventas(),
+                "estadisticas_landing": estadisticas_landing,
             },
         )
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
@@ -2665,6 +2678,7 @@ def plataforma_page(
             "max_referencia_manual": panel_suscripciones["max_referencia_manual"],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "temas": marca.opciones_tema(),
+            "estadisticas_web_landing": estadisticas_web.mostrar_en_landing(db),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

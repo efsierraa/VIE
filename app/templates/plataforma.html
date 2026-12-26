@@ -551,6 +551,92 @@
   </form>
 </dialog>
 
+<details class="card" id="estadisticas-web">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.web_titulo') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip">{{ t('plataforma.web_resumen_chip') }}</span>
+      </span>
+    </span>
+  </summary>
+  <p class="hint">{{ t('plataforma.web_ayuda') }}</p>
+  <noscript><p class="hint">{{ t('plataforma.web_sin_js') }}</p></noscript>
+  <form class="form inline filters web-filtros" id="estadisticas-web-filtros" method="get" action="/plataforma#estadisticas-web">
+    <label>{{ t('plataforma.web_ventana_label') }}
+      <select name="web_ventana" id="estadisticas-web-ventana">
+        <option value="diario">{{ t('plataforma.web_ventana_diario') }}</option>
+        <option value="semanal">{{ t('plataforma.web_ventana_semanal') }}</option>
+        <option value="mensual" selected>{{ t('plataforma.web_ventana_mensual') }}</option>
+        <option value="anual">{{ t('plataforma.web_ventana_anual') }}</option>
+      </select>
+    </label>
+  </form>
+  <p id="estadisticas-web-rango" class="hint" hidden></p>
+  <p id="estadisticas-web-estado" class="hint" role="status" aria-live="polite"></p>
+  <div id="estadisticas-web-error" class="alert error" role="alert" hidden>
+    <span id="estadisticas-web-error-texto"></span>
+    <button type="button" class="small" id="estadisticas-web-reintentar">{{ t('plataforma.web_reintentar') }}</button>
+  </div>
+  <p id="estadisticas-web-sin-geo" class="alert alerta" role="status" hidden>{{ t('plataforma.web_sin_geo') }}</p>
+  <div class="stats">
+    <div class="stat"><strong id="estadisticas-web-total">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_paginas') }}</span></div>
+    <div class="stat"><strong id="estadisticas-web-ciudades">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ciudades') }}</span></div>
+  </div>
+  <section aria-labelledby="estadisticas-web-serie-titulo">
+    <h3 id="estadisticas-web-serie-titulo">{{ t('plataforma.web_series_titulo') }}</h3>
+    <p id="estadisticas-web-serie-subtitulo" class="hint" hidden></p>
+    <p id="estadisticas-web-vacio" class="hint" hidden>{{ t('plataforma.web_vacio') }}</p>
+    <div id="estadisticas-web-serie" class="web-serie"></div>
+    <details id="estadisticas-web-serie-datos" hidden>
+      <summary>{{ t('plataforma.web_ver_datos') }}</summary>
+      <div class="table-wrap">
+        <table class="uso-tabla web-tabla">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('plataforma.web_col_periodo') }}</th>
+              <th scope="col">{{ t('plataforma.web_col_paginas') }}</th>
+            </tr>
+          </thead>
+          <tbody id="estadisticas-web-serie-cuerpo"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <section aria-labelledby="estadisticas-web-ciudades-titulo">
+    <h3 id="estadisticas-web-ciudades-titulo">{{ t('plataforma.web_ciudades_titulo') }}</h3>
+    <div class="table-wrap tabla-wrap-cartas" id="estadisticas-web-ciudades-wrap" hidden>
+      <table class="tabla-cartas web-tabla">
+        <caption class="solo-lector">{{ t('plataforma.web_tabla_caption') }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ t('plataforma.web_col_ciudad') }}</th>
+            <th scope="col">{{ t('plataforma.web_col_pais') }}</th>
+            <th scope="col">{{ t('plataforma.web_col_paginas') }}</th>
+            <th scope="col">{{ t('plataforma.web_col_porcentaje') }}</th>
+          </tr>
+        </thead>
+        <tbody id="estadisticas-web-ciudades-cuerpo"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="web-portada" aria-labelledby="estadisticas-web-portada-titulo">
+    <h3 id="estadisticas-web-portada-titulo">{{ t('plataforma.web_portada_titulo') }}</h3>
+    <form id="estadisticas-web-portada-form" class="form" novalidate>
+      <label class="switch" for="estadisticas-web-portada">
+        <input type="checkbox" id="estadisticas-web-portada" name="mostrar_en_landing" role="switch"{% if estadisticas_web_landing %} checked{% endif %}>
+        <span class="switch-pista" aria-hidden="true"></span>
+        <span>{{ t('plataforma.web_portada_label') }}</span>
+      </label>
+      <p class="hint">{{ t('plataforma.web_portada_ayuda') }}</p>
+      <button type="submit" id="estadisticas-web-portada-guardar">{{ t('plataforma.web_portada_guardar') }}</button>
+      <p id="estadisticas-web-portada-estado" class="hint" role="status" aria-live="polite">{{ t('plataforma.web_portada_visible') if estadisticas_web_landing else t('plataforma.web_portada_oculta') }}</p>
+    </form>
+    <p id="estadisticas-web-portada-error" class="alert error" role="alert" hidden></p>
+  </section>
+  <p class="hint">{{ t('plataforma.web_nota_privacidad') }}</p>
+</details>
+
 {# La visibilidad del panel es cosmética: las mutaciones exigen ROLE_SUPERADMIN en require_api. #}
 {% if user and user.role == "superadmin" %}
 {% set total_pendientes = solicitudes_manuales_total %}
@@ -1100,4 +1186,5 @@
 <script src="{{ estatico('/static/js/suscripcion_plataforma.js') }}" defer></script>
 <script src="{{ estatico('/static/js/suscripciones_csv.js') }}" defer></script>
 <script src="{{ estatico('/static/js/asistente_uso.js') }}" defer></script>
+<script src="{{ estatico('/static/js/estadisticas_web.js') }}" defer></script>
 {% endblock %}

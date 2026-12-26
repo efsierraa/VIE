@@ -335,6 +335,26 @@ The first superadministrator is created from the console; everything else is don
 
 Sign in with code `plataforma` and that username. If the superadministrator loses the phone and backup codes, recovery is also from the console: `seed_platform.py --reset-2fa --usuario jefe`.
 
+### Web statistics
+
+In `/plataforma → Web statistics`, platform superadministration views public page views
+grouped by city with rolling UTC windows: last 24 hours (by hour), last 7 days, last 30
+days, or last 12 months. Only anonymous public pages are counted (landing, login, about,
+signup, and terms); internal pages, token routes, bots, prefetch, and sessions are excluded.
+No IP, user, route, query string, or identifier is stored: only aggregates by UTC hour,
+country, and city. City is estimated from a local database configured in `VIE_GEOIP_DB`
+(MaxMind GeoLite2 City or DB-IP City Lite) or from trusted edge headers such as Cloudflare;
+without a source, visits are grouped as “No city”. The card shows the top 10 cities + “Other
+cities” + “No city”, with percentages over the total; 13-month retention with daily and
+startup purge.
+
+The same card enables or disables, off by default, an optional public block on the landing
+page (`/`). When enabled, the landing page shows only the total page views for the last 30
+days (UTC) and the number of distinct cities, without city names, without JavaScript, and
+without a public endpoint. If there is no data, no city source, or the query fails, the
+section is hidden or shows only the total. Technical detail in
+[docs/estadisticas-web.md](docs/estadisticas-web.md).
+
 ### Account invitations
 
 From `/plataforma`, the superadministrator creates the organization, the community, and its first administrator with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the link once to copy it or open it in WhatsApp or email.
@@ -414,6 +434,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_PROXY_CONFIABLE` | `1` accepts the header even without `VIE_TRUSTED_PROXIES` (only behind an edge) | empty |
 | `VIE_PROXY_HOPS` | Trusted hops from the right with `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IPs/CIDRs of proxies whose header is accepted | empty |
+| `VIE_GEOIP_DB` | Path to the local MMDB database (GeoLite2-City or DB-IP City Lite) used to estimate city and country from page views; empty = only trusted headers or “No city” | empty |
 | `VIE_DEFAULT_ORG_NAME` | Organization for migrated data | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Community for migrated data | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Login code for that community | `principal` |

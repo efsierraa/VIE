@@ -139,6 +139,8 @@ existente não reversível, **Exceção** documentada abaixo.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet com `VIE_CREDENTIALS_KEY` | Cifra existente | Nunca são expostos |
 | `integration_settings` | `actualizado_por` | P | Texto cifrado | Cifrado | Mostrado decifrado no painel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sem identidade | Exclusão | Só contagem diária global |
+| `visitas_web_hora` | `hora_utc`, `pais`, `ciudad`, `visitas` | — | Sem identidade; agregado | Exclusão | Apenas páginas públicas anônimas; não guarda IP, usuário, rota nem query; retenção de 13 meses; nomes de cidades nunca são publicados na landing |
+| `estadisticas_web_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Só `superadmin`; interruptor `mostrar_en_landing` desligado por padrão |
 | `marca_logos` | `imagen` | — | Binário PNG | Sem PII; `creado_por_id` é desvinculado ao purgar usuários | Logo servido com sessão ou token de reclamação; retenção paga o conserva; a purga de teste o elimina conforme o escopo |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / inteiro | Nome cifrado; é anonimizado ao eliminar a Organização na purga de teste | Somente BD; `detalle` contém temas e hashes; sem binários |
 
@@ -220,6 +222,11 @@ com o pacote aos 12 meses. O e-mail do visitante (`visits.visitor_email`) é apa
 visita quando a limpeza de terminais aos 12 meses remove a linha; as visitas ativas e os
 dados da visita conservam a retenção existente. A cifra não altera prazos nem exclusão; ao apagar uma linha
 apagam-se seus tokens e hashes.
+
+Os agregados `visitas_web_hora` são purgados aos 13 meses na limpeza diária e na
+inicialização; não contêm IP nem identificadores. A linha única `estadisticas_web_config`
+guarda a última mudança do interruptor público e o ator cifrado; a landing recebe apenas
+totais agregados, nunca nomes de cidades nem dados pessoais.
 
 ## Encaixe com SOC 2 e Lei 1581
 
