@@ -553,7 +553,7 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
                 en_gracia += 1
             else:
                 vencidas += 1
-        else:
+        elif estado == ESTADO_CANCELADA:
             canceladas += 1
     exentas = int(
         db.query(func.count(Conjunto.id))

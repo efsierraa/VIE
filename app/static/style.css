@@ -2650,7 +2650,7 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 #estadisticas-web .web-estado .stats { margin-bottom: 0.5rem; }
 #estadisticas-web .web-estado .stat { padding: 0.55rem; }
 #estadisticas-web .web-estado .stat strong { font-size: 1.25rem; }
-#estadisticas-web .web-estado .stat span { font-size: 0.68rem; }
+#estadisticas-web .web-estado .stat span { font-size: 0.72rem; }
 #estadisticas-web .web-estado-corte { margin: 0.2rem 0 0.5rem; }
 #estadisticas-web .web-estado-nota { margin: 0; }
 #estadisticas-web .web-filtros { flex-wrap: wrap; }

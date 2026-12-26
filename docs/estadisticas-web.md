@@ -88,7 +88,7 @@ independiente de la ventana de tráfico. Se calcula con un único `ahora` UTC y 
 | `pruebas_por_vencer` | Pruebas activas cuyo `fin_en` cae dentro de `prueba_dias_aviso` días |
 | `pruebas_vencidas` | Conjuntos con estado efectivo `prueba_vencida` |
 | `en_gracia` | Conjuntos con estado efectivo `gracia`; se muestra aparte y no suma a las activas |
-| `exentas` | Conjuntos sin fila en `Suscripcion` (estado efectivo `exenta`) |
+| `exentas` | Conjuntos sin fila en `Suscripcion` (estado efectivo `exenta`), sin filtrar por `Conjunto.active` |
 | `usuarios_registrados` | Usuarios con `conjunto_id` no nulo, activos e inactivos; excluye al superadmin |
 | `usuarios_habilitados` | Usuarios con `active=True` y `conjunto_id` no nulo; no mide sesiones |
 | `usuarios_inactivos` | Usuarios con `active=False` y `conjunto_id` no nulo |

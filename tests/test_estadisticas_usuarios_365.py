@@ -199,6 +199,7 @@ def test_resumen_usuarios_define_estados_y_excluye_superadmin(crear_entorno):
         estado="activa",
         periodo_fin=ahora - timedelta(days=1),
     )
+    crear_entorno(sufijo + "q", estado="activa")
     crear_entorno(
         sufijo + "y",
         estado="cancelada",
@@ -224,7 +225,7 @@ def test_resumen_usuarios_define_estados_y_excluye_superadmin(crear_entorno):
     assert despues["corte_utc"] == "2026-12-26T12:00:00Z"
     assert despues["suscripciones_activas"] - base["suscripciones_activas"] == 3
     assert despues["en_gracia"] - base["en_gracia"] == 1
-    assert despues["suscripciones_vencidas"] - base["suscripciones_vencidas"] == 1
+    assert despues["suscripciones_vencidas"] - base["suscripciones_vencidas"] == 2
     assert despues["suscripciones_canceladas"] - base["suscripciones_canceladas"] == 1
     assert despues["suscripciones_pendientes"] - base["suscripciones_pendientes"] == 2
     assert despues["pruebas_activas"] - base["pruebas_activas"] == 2
