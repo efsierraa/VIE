@@ -11,6 +11,7 @@
     "t", "tipo", "backend", "gpu", "workers", "umbrales", "modelos",
     "arch", "c", "total", "ms", "perfiles", "candidatos", "sueltos",
     "texto", "calidad", "error", "ok", "veces", "resid",
+    "origen", "fila", "ampliar", "enfoque",
   ]);
   let eventos = [];
   let inicio = 0;
@@ -88,7 +89,7 @@
     };
     if (datos && typeof datos === "object") {
       for (const [clave, valor] of Object.entries(datos)) {
-        if (!/^[A-Za-z0-9_-]{1,40}$/.test(clave)) continue;
+        if (!CLAVES_PERMITIDAS.has(clave)) continue;
         evento[clave] = sanear(valor);
       }
     }

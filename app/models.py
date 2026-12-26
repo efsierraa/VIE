@@ -683,17 +683,17 @@ class DeveloperCapture(Base):
     video_key = Column(String(200), nullable=True)
     sidecar_key = Column(String(200), nullable=False)
     video_mime = Column(String(80), nullable=True)
-    video_size = Column(Integer, nullable=False, default=0)
+    video_size = Column(Integer, nullable=False, default=0, server_default="0")
     sha256 = Column(String(64), nullable=True)
-    duration_ms = Column(Integer, nullable=False, default=0)
+    duration_ms = Column(Integer, nullable=False, default=0, server_default="0")
     # Recorte no destructivo: el video guardado es el original y este rango es
     # el tramo elegido en la revisión para curaduría/ingesta.
     recorte_inicio_ms = Column(Integer)
     recorte_fin_ms = Column(Integer)
-    app_version = Column(String(80), nullable=False, default="dev")
-    backend = Column(String(40), nullable=False, default="")
-    modelos_json = Column(Text, nullable=False, default="[]")
-    umbrales_json = Column(Text, nullable=False, default="{}")
+    app_version = Column(String(80), nullable=False, default="dev", server_default="dev")
+    backend = Column(String(40), nullable=False, default="", server_default="")
+    modelos_json = Column(Text, nullable=False, default="[]", server_default="[]")
+    umbrales_json = Column(Text, nullable=False, default="{}", server_default="{}")
     consentimiento_at = Column(DateTime, nullable=False)
     email_status = Column(
         String(20), default="no_enviado", server_default="no_enviado", nullable=False

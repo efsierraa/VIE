@@ -233,7 +233,7 @@ sesión y que el archivo resuelto quede dentro de la carpeta configurada.
   captura en `no_configurado` y responde `503`; la captura local se conserva;
 - el envío se reclama de forma atómica con `email_status = enviando`; una segunda
   petición concurrente recibe `409` sin abrir SMTP y un reclamo abandonado por más
-  de 60 minutos (muy superior al timeout SMTP de 15 s) se puede retomar;
+  de 15 minutos (muy superior al timeout SMTP de 15 s) se puede retomar;
 - si el envío falla, deja `email_status = error`, guarda un detalle saneado (sin
   destinatario ni secretos) y responde `502`;
 - si ya está `enviado`, responde éxito con `ya_enviado = true` y no vuelve a abrir

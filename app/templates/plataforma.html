@@ -108,7 +108,7 @@
       <tr data-developer-usuario="{{ item.u.username }}">
         <td>{{ item.u.username }}</td>
         <td>{{ rol_label(item.u.role) }}</td>
-        <td><code>{{ item.conjunto_codigo or '—' }}</code></td>
+        <td><code>{{ item.conjunto_codigo|e or '—' }}</code></td>
         <td>{{ item.por or '—' }}</td>
         <td>{{ item.desde|dt if item.desde else '—' }}</td>
         <td>

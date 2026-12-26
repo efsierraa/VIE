@@ -3601,5 +3601,6 @@
   "error.api.developer_notas_invalidas": "Les notes d’étiquette ne sont pas valides.",
   "error.api.developer_confianza_invalida": "Le niveau de confiance de l’étiquette n’est pas valide.",
   "error.api.developer_envio_en_curso": "Un envoi est déjà en cours pour cette capture ; attendez et réessayez.",
-  "developer.confirmar_limpiar_guardada": "Effacer la vue locale ? La capture déjà enregistrée reste dans la liste."
+  "developer.confirmar_limpiar_guardada": "Effacer la vue locale ? La capture déjà enregistrée reste dans la liste.",
+  "error.api.developer_conflicto_guardado": "Impossible d’enregistrer la capture ; veuillez réessayer."
 }

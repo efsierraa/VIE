@@ -868,11 +868,27 @@
     return false;
   }
 
+  function huellaTextoLog(texto) {
+    let hash = 2166136261;
+    for (let i = 0; i < texto.length; i += 1) {
+      hash ^= texto.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
   function resumirTextoLog(valor) {
     const texto = typeof valor === "string" ? valor : String(valor || "");
     if (!texto) return null;
-    if (texto.length <= 8) return texto.slice(0, 3) + "…";
-    return texto.slice(0, 4) + "…" + texto.slice(-2);
+    // Solo longitud y huella no reversible: permite correlacionar intentos
+    // sin persistir el código leído en logs, sidecar ni correo.
+    return "len:" + texto.length + ":" + huellaTextoLog(texto);
+  }
+
+  function infoAceleracionSeguro(api) {
+    return api && typeof api.informacionAceleracion === "function"
+      ? api.informacionAceleracion()
+      : {};
   }
 
   function emitirEventoIA(tipo, datos) {
@@ -1155,9 +1171,7 @@
           restauracion.modelo = modelos;
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           const lista = Array.isArray(modelos) ? modelos : [modelos];
-          const info = api && typeof api.informacionAceleracion === "function"
-            ? api.informacionAceleracion()
-            : {};
+          const info = infoAceleracionSeguro(api);
           emitirEventoIA("modelos_cargados", {
             modelos: lista.map((m) => ({
               arch: (m && m.meta && m.meta.arch) || "",
@@ -1509,16 +1523,14 @@
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
-        const info = api && typeof api.informacionAceleracion === "function"
-          ? api.informacionAceleracion()
-          : {};
+        const info = infoAceleracionSeguro(api);
         emitirEventoIA("restauracion", {
           ok: Boolean(resumenTexto) && !errorIntento,
           ms: Date.now() - inicioIntento,
           perfiles: perfilesResumen,
           candidatos: candidatosResumen,
           sueltos: sueltosResumen,
-          texto: resumenTexto,
+          texto: resumirTextoLog(resumenTexto),
           calidad: resumenCalidad,
           error: errorIntento,
           backend: (info && info.backend) || "js",

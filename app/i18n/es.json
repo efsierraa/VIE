@@ -3601,5 +3601,6 @@
   "error.api.developer_notas_invalidas": "Las notas de la etiqueta no son válidas.",
   "error.api.developer_confianza_invalida": "La confianza de la etiqueta no es válida.",
   "error.api.developer_envio_en_curso": "Ya hay un envío en curso para esta captura; espera y reintenta.",
-  "developer.confirmar_limpiar_guardada": "¿Limpiar la vista local? La captura ya guardada permanece en la lista."
+  "developer.confirmar_limpiar_guardada": "¿Limpiar la vista local? La captura ya guardada permanece en la lista.",
+  "error.api.developer_conflicto_guardado": "No se pudo guardar la captura; vuelve a intentarlo."
 }

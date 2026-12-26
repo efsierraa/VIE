@@ -49,7 +49,7 @@ CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
 CONFIRMACIONES_ETIQUETA = CONSENTIMIENTOS
 CONFIANZAS_ETIQUETA = {"alta": 1.0, "media": 0.6, "baja": 0.3}
 MAX_NOTAS_ETIQUETA = 500
-CLAIM_ENVIO_MINUTOS = 60
+CLAIM_ENVIO_MINUTOS = 15
 BLOQUE = 64 * 1024
 # mime declarado: (extensión, familia de contenido)
 MIMES_VIDEO = {
@@ -275,12 +275,17 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
     if datos[:4] == b"\x1aE\xdf\xa3":
         actual = "video/webm"
     elif len(datos) >= 12 and datos[4:8] == b"ftyp":
-        actual = "video/quicktime" if claim == "video/quicktime" else "video/mp4"
+        # El brand mayor distingue QuickTime (“qt  ”) de MP4/ISOBMFF. No se
+        # toma el MIME declarado para decidir el contenido real.
+        brand = datos[8:12]
+        actual = "video/quicktime" if brand.startswith(b"qt") else "video/mp4"
     else:
         raise CapturaInvalida("error.api.developer_mime_invalido")
     if claim not in MIMES_OPCIONALES and MIMES_VIDEO[claim][1] != MIMES_VIDEO[actual][1]:
         raise CapturaInvalida("error.api.developer_mime_invalido")
-    extension = MIMES_VIDEO[claim][0] if claim in MIMES_VIDEO else MIMES_VIDEO[actual][0]
+    # El contenedor detectado manda en la extensión, incluso si el cliente
+    # declaró octet-stream o un MIME de la misma familia (mp4/quicktime).
+    extension = MIMES_VIDEO[actual][0]
     return actual, extension
 
 
@@ -318,7 +323,7 @@ def _texto_corto(valor, maximo: int) -> str:
     return str(valor or "").strip()[:maximo]
 
 
-def validar_metadata(raw: str | None) -> dict:
+def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
     if raw is None or not str(raw).strip():
         return {"session_id": "", "backend": "", "modelos": [], "umbrales": {}, "ancho": 0, "alto": 0}
     texto = str(raw)
@@ -374,7 +379,8 @@ def validar_metadata(raw: str | None) -> dict:
             fin = int(recorte.get("fin_ms") or 0)
         except (TypeError, ValueError):
             inicio = fin = -1
-        if 0 <= inicio < fin <= MAX_DURACION_MS:
+        limite = MAX_DURACION_MS if duracion_ms is None else duracion_ms
+        if limite > 0 and 0 <= inicio < fin <= limite:
             recorte_limpio = {
                 "inicio_ms": inicio,
                 "fin_ms": fin,
@@ -502,7 +508,7 @@ def guardar_captura(
     notas = normalizar_notas_etiqueta(notas_etiqueta)
     confianza = normalizar_confianza_etiqueta(confianza_etiqueta)
     duracion = normalizar_duracion(duracion_ms)
-    metadata = validar_metadata(metadata_raw)
+    metadata = validar_metadata(metadata_raw, duracion)
     logs = validar_logs(logs_raw)
 
     video_mime_real = None
@@ -601,7 +607,7 @@ def guardar_captura(
                 if existente.user_id == user.id:
                     return existente, False
                 raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
-        raise
+        raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
     except Exception as exc:
         db.rollback()
         for ruta in escritos:
@@ -741,9 +747,44 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
 
 
 def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) -> None:
-    captura.email_status = "error"
-    captura.email_error = detalle[:300]
-    db.commit()
+    for intento in range(2):
+        try:
+            captura.email_status = "error"
+            captura.email_error = detalle[:300]
+            db.commit()
+            return
+        except Exception:
+            log.exception(
+                "developer_captura_marcar_error_fallo uuid=%s intento=%s",
+                getattr(captura, "uuid", ""),
+                intento + 1,
+            )
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            if intento == 0:
+                try:
+                    db.query(DeveloperCapture).filter(
+                        DeveloperCapture.id == captura.id
+                    ).update(
+                        {
+                            DeveloperCapture.email_status: "error",
+                            DeveloperCapture.email_error: detalle[:300],
+                        },
+                        synchronize_session=False,
+                    )
+                    db.commit()
+                    return
+                except Exception:
+                    log.exception(
+                        "developer_captura_marcar_error_update_fallo uuid=%s",
+                        getattr(captura, "uuid", ""),
+                    )
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
 
 
 async def enviar_correo_captura(

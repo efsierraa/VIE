@@ -1043,6 +1043,11 @@ def _purgar_datos_de_conjuntos(
             db.query(DeveloperAccessAudit).filter(
                 DeveloperAccessAudit.actor_id.in_(lote)
             ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
+    for fila in db.query(DeveloperAccessAudit).filter(
+        DeveloperAccessAudit.actor_id.isnot(None)
+    ).all():
+        if db.get(User, fila.actor_id) is None:
+            fila.actor_id = None
 
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
@@ -1301,9 +1306,6 @@ def _eliminar_archivos(
             exc_info=True,
         )
         base_developer = None
-        resumen["archivos_adjuntos_error"] += len(
-            [clave for clave in claves if isinstance(clave, tuple)]
-        )
     for clave in claves:
         try:
             if isinstance(clave, tuple) and len(clave) == 2:
@@ -1313,11 +1315,20 @@ def _eliminar_archivos(
                     resumen["archivos_adjuntos_error"] += 1
                     continue
                 if base_developer is None:
+                    log.warning("prueba_purga_directorio_developer_no_disponible")
+                    resumen["archivos_adjuntos_error"] += 1
                     continue
                 base = base_developer
             else:
                 base, nombre = base_feedback, str(clave)
-            if not nombre or nombre in (".", "..") or nombre != Path(nombre).name:
+            if (
+                not nombre
+                or nombre in (".", "..")
+                or "/" in nombre
+                or "\\" in nombre
+                or ".." in Path(nombre).parts
+                or nombre != Path(nombre).name
+            ):
                 log.warning("prueba_purga_archivo_ruta_invalida")
                 resumen["archivos_adjuntos_error"] += 1
                 continue

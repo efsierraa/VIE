@@ -1763,15 +1763,30 @@ def _agregar_modo_developer_usuario() -> None:
 
 
 def _asegurar_indice_developer_captures() -> None:
-    """Reafirma el índice único parcial de capturas en bases existentes."""
+    """Crea el índice único parcial de capturas solo si falta o está incompleto."""
     insp = inspect(engine)
     if "developer_captures" not in insp.get_table_names():
         return
-    if engine.dialect.name not in ("sqlite", "postgresql"):
+    dialecto = engine.dialect.name
+    if dialecto not in ("sqlite", "postgresql"):
         return
     try:
         with engine.begin() as conn:
-            conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
+            if dialecto == "sqlite":
+                definicion = conn.exec_driver_sql(
+                    "SELECT sql FROM sqlite_master WHERE type='index' "
+                    "AND name='ix_developer_captures_sha_label'"
+                ).scalar()
+            else:
+                definicion = conn.exec_driver_sql(
+                    "SELECT indexdef FROM pg_indexes WHERE tablename='developer_captures' "
+                    "AND indexname='ix_developer_captures_sha_label'"
+                ).scalar()
+            if definicion:
+                minuscula = str(definicion).lower()
+                if "unique" in minuscula and "where" in minuscula and "sha256" in minuscula:
+                    return
+                conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_developer_captures_sha_label "
                 "ON developer_captures (sha256, label) WHERE sha256 IS NOT NULL"
@@ -1779,10 +1794,11 @@ def _asegurar_indice_developer_captures() -> None:
     except SQLAlchemyError as exc:
         if _error_de_conexion(exc):
             raise
-        _vie_log.exception("developer_captures_indice_migracion_fallo original=%s", exc)
-        raise RuntimeError(
-            "No se pudo asegurar el índice único de developer_captures"
-        ) from exc
+        # No se tumba el arranque por un índice de migración; el error queda
+        # registrado para revisarlo. create_all ya lo crea en bases nuevas.
+        _vie_log.warning(
+            "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
+        )
 
 
 def _agregar_config_developer() -> None:
