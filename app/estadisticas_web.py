@@ -175,6 +175,7 @@ def restablecer_geo() -> None:
         lector = _geo_lector
         _geo_lector = None
         _geo_ultimo_intento = 0.0
+    with _geo_aviso_lock:
         _geo_aviso_emitido = False
     if lector is not None:
         try:
@@ -428,9 +429,19 @@ async def bucle_volcado() -> None:
     try:
         while True:
             await asyncio.sleep(INTERVALO_VOLCADO_SEGUNDOS)
-            await asyncio.to_thread(volcar_pendientes)
+            try:
+                await asyncio.to_thread(volcar_pendientes)
+            except Exception as error:
+                _log.warning(
+                    "visita_web_bucle_error tipo=%s", type(error).__name__
+                )
     except asyncio.CancelledError:
-        await asyncio.to_thread(volcar_pendientes)
+        try:
+            await asyncio.to_thread(volcar_pendientes)
+        except Exception as error:
+            _log.warning(
+                "visita_web_bucle_error tipo=%s", type(error).__name__
+            )
         raise
 
 
@@ -671,8 +682,9 @@ def resumen_publico(
         }
     if ahora is None:
         with _CACHE_PUBLICA_LOCK:
-            _CACHE_PUBLICA["valor"] = valor
-            _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
+            if time.monotonic() >= float(_CACHE_PUBLICA["expira"] or 0.0):
+                _CACHE_PUBLICA["valor"] = valor
+                _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
     return valor
 
 

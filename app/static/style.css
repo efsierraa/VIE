@@ -2648,8 +2648,8 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 #estadisticas-web .web-filtros { flex-wrap: wrap; }
 #estadisticas-web .web-serie { margin: 0.4rem 0 0.7rem; }
 #estadisticas-web .web-serie-svg { display: block; width: 100%; height: auto; max-width: 720px; }
-.web-serie-barra { fill: var(--verde); }
-.web-eje-fecha { font-size: 11px; fill: var(--gris-texto); }
+#estadisticas-web .web-serie-barra { fill: var(--verde); }
+#estadisticas-web .web-eje-fecha { font-size: 11px; fill: var(--gris-texto); }
 #estadisticas-web .web-tabla { min-width: 0; }
 #estadisticas-web .web-portada { margin-top: 0.9rem; border-top: 1px solid var(--gris-suave); padding-top: 0.6rem; }
 #estadisticas-web .web-portada > * + * { margin-top: 0.5rem; }

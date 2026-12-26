@@ -452,6 +452,15 @@ function iniciarEstadisticasWeb() {
     tarjetaWeb.open = true;
   }
   if (location.hash === "#estadisticas-web") tarjetaWeb.open = true;
+  let cargada = false;
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#estadisticas-web") return;
+    tarjetaWeb.open = true;
+    if (!cargada) {
+      cargada = true;
+      cargarEstadisticasWeb(ventanaActualWeb);
+    }
+  });
   if (selectorVentanaWeb) {
     selectorVentanaWeb.value = ventanaActualWeb;
   }
@@ -480,7 +489,6 @@ function iniciarEstadisticasWeb() {
       cargarEstadisticasWeb(ventanaActualWeb);
     });
   }
-  let cargada = false;
   tarjetaWeb.addEventListener("toggle", () => {
     if (!tarjetaWeb.open || cargada) return;
     cargada = true;

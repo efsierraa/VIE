@@ -2776,6 +2776,9 @@ async def lifespan(app: FastAPI):
         lambda tarea: _reportar_barrido(tarea, "barrido_retencion_suscripciones")
     )
     volcado_web = asyncio.create_task(estadisticas_web.bucle_volcado())
+    volcado_web.add_done_callback(
+        lambda tarea: _reportar_barrido(tarea, "bucle_volcado_estadisticas_web")
+    )
     try:
         yield
     finally:
@@ -2994,7 +2997,9 @@ async def registrar_visitas_web(request: Request, call_next):
     tareas de fondo que la ruta ya hubiera programado.
     """
     respuesta = await call_next(request)
-    if estadisticas_web.debe_contar(request, respuesta):
+    try:
+        if not estadisticas_web.debe_contar(request, respuesta):
+            return respuesta
         ip, pais, ciudad = estadisticas_web.datos_de_visita(request)
         anterior = respuesta.background
         tareas = BackgroundTasks()
@@ -3004,6 +3009,10 @@ async def registrar_visitas_web(request: Request, call_next):
             tareas.tasks.append(anterior)
         tareas.add_task(_registrar_visita_web_segura, ip, pais, ciudad)
         respuesta.background = tareas
+    except Exception as exc:
+        _vie_log.warning(
+            "visita_web_middleware_error tipo=%s", type(exc).__name__
+        )
     return respuesta
 
 
