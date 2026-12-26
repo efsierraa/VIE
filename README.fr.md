@@ -314,7 +314,11 @@ alignés, les passe par un réseau entraîné avec des profils Code128 synthéti
 et ne livre le texte que lorsqu’il se répète dans deux images différentes. Le réseau
 utilise WebGPU lorsque le navigateur le propose et, sinon, répartit les bandes entre des
 workers du processeur; les modèles sont téléchargés une fois et l’inférence ne quitte
-pas l’appareil.
+pas l’appareil. Avec la
+**stabilisation par rafale** activée, chaque tentative des visionneuses et de la caméra
+des pièces prend 3 images, les aligne et utilise la plus nette ou la fusion si elle
+améliore le résultat; elle s’applique aussi au QR, au PDF417 de pièce d’identité et au
+repli QR avec `html5-qrcode`.
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur

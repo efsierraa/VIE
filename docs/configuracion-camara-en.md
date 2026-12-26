@@ -2,7 +2,7 @@
 
 [Español](configuracion-camara.md) | English | [Português](configuracion-camara-pt.md) | [Français](configuracion-camara-fr.md)
 
-The three gate and package viewers, the document camera, and the desktop photo dialog (package, document, and support) use the device camera and share the preference for which camera to use. The camera preference and the experimental AI restoration preference are per device and browser, not per account; device names are not sent to the server. Restoration applies only to the scanners. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
+The three gate and package viewers, the document camera, and the desktop photo dialog (package, document, and support) use the device camera and share the preference for which camera to use. The camera preference, the burst stabilization preference, and the experimental AI restoration preference are per device and browser, not per account; device names are not sent to the server. Stabilization applies to the scanners and the document camera; restoration applies only to the scanners. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
 
 | Screen | Scanner | Use |
 |---|---|---|
@@ -11,23 +11,25 @@ The three gate and package viewers, the document camera, and the desktop photo d
 | `/guarda/paquetes` | `#reader-pkg` | Read a package claim (QR or barcode) |
 
 The three viewers share the same camera reader (`EscaneoBarras`), image processing, zoom, and focus/quality indicator over the scanning frame.
+The **document camera** (`identificacion.js`) also uses stabilization: with the mode on it builds the same burst before `jsQR`, `BarcodeDetector` (PDF417), and ZXing. In the viewers' QR fallback, `jsQR` decodes the stabilized frame. Experimental AI restoration is independent: when enabled, it applies to the already stabilized frame.
 
 ## Camera
 
 The **Camera settings** dialog (`#dialogo-config-camara`, in `app/templates/_configuracion_camara.html`) contains:
 
 - **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`. The dialog exists only in `/guarda` and `/guarda/paquetes`; the preference is shared in this browser with the document camera and the package, document, and support photo dialog (`/guarda`, `/guarda/paquetes`, `/soporte`, and `/admin/historial`). On mobile the viewers and the document camera still use `getUserMedia` with this preference; only the mobile photo dialog uses the native camera (`input capture`).
+- **Burst stabilization**: checkbox off by default. It is saved in `localStorage` under key `vie_estabilizacion_imagen` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). With the mode on, each reading attempt in the viewers and the document camera captures 3 frames, estimates the translation between them, builds the aligned fusion, and uses the sharpest frame or the fusion if it is sharper. It works with experimental AI restoration on or off; if restoration is on, it applies to the stabilized frame. Technical details in [escaneo-barras.md](escaneo-barras.md).
 - **Experimental AI restoration**: checkbox off by default. It is saved in `localStorage` under key `vie_restauracion_ia` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). The preference is per device and applies to `/guarda` and `/guarda/paquetes` scanners. While disabled, the reader does not request `modelo_restauracion*.json/.bin`, does not run the neural network, and does not create restoration votes or consensus; the Code128 reader, image passes, and `mejorarCuadroGris` remain available. Enabling it preserves the current restoration, fallback, and temporary consensus path.
 - The **Allow camera** button, visible when the browser does not yet provide device names or identifiers.
 - The **Cancel** and **Save** buttons.
 - A status line (`role="status"`) and a notice (`role="alert"`) for errors or for a saved camera that is no longer available.
 
-Changing the camera applies the next time a camera starts; it does not restart a scanner that is already open. If no camera is available or enumeration fails, **Save** remains enabled when the restoration checkbox exists: it applies only that preference and does not change `vie_camara_id`. Changing experimental restoration applies on the next reader fallback attempt, including to an open scanner. When restoration is disabled, `/guarda` and `/guarda/paquetes` show the line `#estado-restauracion`: "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.". The generated code format (QR or barcode with short code and timestamp) is not configured here: building administration chooses it in **My profile** and it applies to every role in the building. QA evidence for the switch is in [docs/qa/restauracion-ia-178/README.md](qa/restauracion-ia-178/README.md).
+Changing the camera applies the next time a camera starts; it does not restart a scanner that is already open. If no camera is available or enumeration fails, **Save** remains enabled when either preference checkbox exists: it applies only those preferences and does not change `vie_camara_id`. Changing experimental restoration applies on the next reader fallback attempt, including to an open scanner. When restoration is disabled, `/guarda` and `/guarda/paquetes` show the line `#estado-restauracion`: "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.". The generated code format (QR or barcode with short code and timestamp) is not configured here: building administration chooses it in **My profile** and it applies to every role in the building. QA evidence for the switch is in [docs/qa/restauracion-ia-178/README.md](qa/restauracion-ia-178/README.md).
 
 ```mermaid
 flowchart TD
   A[Floating menu] -->|Camera settings| B[Open dialog]
-  B --> R[Read localStorage vie_restauracion_ia]
+  B --> R[Read localStorage vie_restauracion_ia and vie_estabilizacion_imagen]
   R --> C{Camera API available?}
   C -->|No| D[Ask for HTTPS or localhost]
   C -->|Yes| E[enumerateDevices]
@@ -36,7 +38,7 @@ flowchart TD
   G -->|Allow camera| H[Temporary getUserMedia and stop tracks]
   H --> E
   F -->|List available| I[Select saved camera or Automatic]
-  I -->|Save| J[localStorage vie_camara_id and vie_restauracion_ia]
+  I -->|Save| J[localStorage vie_camara_id, vie_restauracion_ia and vie_estabilizacion_imagen]
   J --> K[Close dialog]
 ```
 

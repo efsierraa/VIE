@@ -210,11 +210,14 @@ recorte; detalle y bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan en este dispositivo los
 tres visores de portería y paquetes, la cámara de documentos y el diálogo de foto de
-escritorio (paquete, documento y soporte), y para activar o desactivar la **restauración
+escritorio (paquete, documento y soporte), y para activar o desactivar la **estabilización por ráfaga** y la **restauración
 experimental con IA**. El diálogo solo está en `/guarda` y `/guarda/paquetes`; la
 preferencia de cámara se comparte en este navegador con la cámara de documentos y el
-diálogo de foto. Ambas preferencias se guardan en el navegador. La restauración está
-desactivada por defecto; al activarla, el lector descarga y ejecuta los modelos cuando la
+diálogo de foto. Las tres preferencias se guardan en el navegador. La estabilización está
+desactivada por defecto: con ella activa, el lector de cada visor y la cámara de
+documentos capturan una ráfaga corta, alinean los cuadros y usan el más nítido o la
+fusión si mejora; funciona con o sin restauración. La restauración está desactivada por
+defecto; al activarla, el lector descarga y ejecuta los modelos cuando la
 captura sigue borrosa. Mientras está desactivada, lee solo con el lector Code128 y el
 procesamiento de imágenes, y la página muestra el aviso. Si la cámara guardada desaparece,
 la app usa la automática, lo avisa y conserva la preferencia. En móvil la cámara guardada
@@ -347,7 +350,9 @@ distintos. La red usa WebGPU cuando el navegador lo ofrece y, si no, reparte las
 entre workers del CPU; los modelos se descargan una sola vez y la inferencia no sale del
 dispositivo. Si esa restauración se desactiva en **Configuración de cámara**, no se
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
-de imagen. En los tres visores de cámara (`/guarda` y `/guarda/paquetes`), un semáforo
+de imagen. Con la **estabilización por ráfaga** activa, cada intento de los visores y de
+la cámara de documentos toma 3 cuadros, los alinea y usa el más nítido o la fusión si
+mejora; se aplica también a QR, PDF417 de cédula y al respaldo QR con `html5-qrcode`. En los tres visores de cámara (`/guarda` y `/guarda/paquetes`), un semáforo
 encima del marco indica el foco de la imagen antes de que el lector entregue el código:
 rojo con «Apunta al código» cuando no reconoce un código en el marco, amarillo con
 «Sostén, acerca o aleja» cuando el código está a la vista pero aún se ve borroso o movido,

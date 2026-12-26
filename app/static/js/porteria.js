@@ -248,7 +248,7 @@ function cargarRestauracionBarras() {
   return promesaRestauracionBarras;
 }
 
-const TEXTO_GUARDAR_SOLO_RESTAURACION = window.tSeguro("js.porteria.guardar_solo_restauracion");
+const TEXTO_GUARDAR_SOLO_PREFERENCIAS = window.tSeguro("js.porteria.guardar_solo_preferencias");
 const TEXTO_RESTAURACION_NO_DISPONIBLE = window.tSeguro("js.porteria.restauracion_no_disponible");
 
 async function cargarRestauracionBarrasSiActiva() {
@@ -309,6 +309,46 @@ function sincronizarConfigRestauracion() {
   checkbox.disabled = !api;
   checkbox.checked = activa;
   delete checkbox.dataset.editado;
+}
+
+function apiEstabilizacionImagen() {
+  const api = window.EstabilizacionImagen;
+  if (!api) return null;
+  const tieneLectura = typeof api.estabilizacionActiva === "function";
+  const tieneGuardado = typeof api.guardarEstabilizacion === "function";
+  const tieneClave = typeof api.CLAVE_ESTABILIZACION === "string";
+  return tieneLectura && tieneGuardado && tieneClave ? api : null;
+}
+
+function claveEstabilizacionImagen() {
+  const api = apiEstabilizacionImagen();
+  return api ? api.CLAVE_ESTABILIZACION : "";
+}
+
+function preferenciaEstabilizacionActiva() {
+  const api = apiEstabilizacionImagen();
+  return api ? Boolean(api.estabilizacionActiva()) : false;
+}
+
+function guardarPreferenciaEstabilizacion(activa) {
+  const api = apiEstabilizacionImagen();
+  return api ? Boolean(api.guardarEstabilizacion(activa)) : false;
+}
+
+function sincronizarConfigEstabilizacion() {
+  const checkbox = document.getElementById("config-camara-estabilizacion");
+  if (!checkbox) return;
+  const api = apiEstabilizacionImagen();
+  checkbox.disabled = !api;
+  checkbox.checked = api ? Boolean(api.estabilizacionActiva()) : false;
+  delete checkbox.dataset.editado;
+  const aviso = document.getElementById("config-camara-estabilizacion-sin-modulo");
+  if (aviso) aviso.hidden = Boolean(api);
+}
+
+function sincronizarConfigPreferencias() {
+  sincronizarConfigRestauracion();
+  sincronizarConfigEstabilizacion();
 }
 
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({
@@ -576,10 +616,11 @@ function crearBucleLectorBarras(video, opciones = {}) {
     alError = null,
     intervalo = INTERVALO_LECTURA_MS,
     visor = null,
+    decodificarQr = null,
   } = opciones;
   let lector;
   try {
-    lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto });
+    lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto, decodificarQr });
   } catch (err) {
     throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_crear"), err);
   }
@@ -786,6 +827,68 @@ function cargarHtml5Qrcode() {
   return promesaHtml5Qrcode;
 }
 
+const MS_ENTRE_QR_ESTABILIZADO = 300;
+const MAX_LADO_QR_ESTABILIZADO = 960;
+const ultimaQrPorCanvas = new WeakMap();
+const qrEnCurso = new WeakSet();
+
+// Decodifica QR sobre el cuadro estabilizado cuando no hay BarcodeDetector nativo
+// de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo,
+// una vez cada 300 ms por canvas y sin solapar dos decodificaciones del mismo
+// canvas; si el cuadro supera 960 px se reduce antes de jsQR para acotar el coste.
+async function decodificarQrEstabilizado(canvas) {
+  if (!canvas || typeof canvas.width !== "number" || !canvas.width) return "";
+  const api = apiEstabilizacionImagen();
+  if (!api || !api.estabilizacionActiva()) return "";
+  const doc = window.Identificacion;
+  if (!doc || typeof doc.cargarJsQR !== "function" || typeof doc.textoQrDeVisor !== "function") return "";
+  if (qrEnCurso.has(canvas)) return "";
+  const ahora = Date.now();
+  if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
+  // El limitador es por canvas (cada lector tiene el suyo) y se aplica también
+  // a los fallos de carga/contexto/lectura para no reintentar en cada pasada.
+  ultimaQrPorCanvas.set(canvas, Date.now());
+  qrEnCurso.add(canvas);
+  try {
+    try {
+      await doc.cargarJsQR();
+    } catch (err) {
+      console.warn("cargar jsQR para QR estabilizado:", err);
+      return "";
+    }
+    if (typeof window.jsQR !== "function") return "";
+    let imagen = null;
+    try {
+      const escala = Math.min(1, MAX_LADO_QR_ESTABILIZADO / Math.max(canvas.width, canvas.height));
+      let fuente = canvas;
+      if (escala < 1) {
+        const reducido = document.createElement("canvas");
+        reducido.width = Math.max(1, Math.round(canvas.width * escala));
+        reducido.height = Math.max(1, Math.round(canvas.height * escala));
+        const ctxReducido = reducido.getContext("2d", { willReadFrequently: true });
+        if (!ctxReducido) return "";
+        ctxReducido.drawImage(canvas, 0, 0, reducido.width, reducido.height);
+        fuente = reducido;
+      }
+      const contexto = fuente.getContext("2d", { willReadFrequently: true });
+      if (!contexto) return "";
+      imagen = contexto.getImageData(0, 0, fuente.width, fuente.height);
+    } catch (err) {
+      return "";
+    }
+    if (!imagen) return "";
+    try {
+      const qr = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "dontInvert" });
+      return doc.textoQrDeVisor(qr);
+    } catch (err) {
+      console.debug("jsQR sobre cuadro estabilizado:", err);
+      return "";
+    }
+  } finally {
+    qrEnCurso.delete(canvas);
+  }
+}
+
 async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEscanear, asignarEscaner) {
   await cargarHtml5Qrcode();
   const id = leerCamaraGuardada();
@@ -962,13 +1065,14 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   }
   // Lanza si no se puede crear el lector. La rama directa propaga el error para
   // abortar el arranque; la rama html5-qrcode lo captura y conserva su lector QR.
-  function iniciarBucleCamara(video, detector) {
+  function iniciarBucleCamara(video, detector, extras = {}) {
     bucle = crearBucleLectorBarras(video, {
       detector,
       validarTexto,
       alResultado,
       alError,
       visor,
+      decodificarQr: extras.decodificarQr || null,
       alValor: (texto) => entregarLectura(texto),
     });
     if (pausaPendiente) bucle.pausar();
@@ -1083,7 +1187,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
           return { escaner: null, aviso: "" };
         }
         if (!detector && qrRequerido) aviso = [aviso, AVISO_QR_PARCIAL].filter(Boolean).join(" ");
-        iniciarBucleCamara(video, detector);
+        iniciarBucleCamara(video, detector, { decodificarQr: decodificarQrEstabilizado });
       } catch (err) {
         if (bucle) {
           bucle.detener();
@@ -1175,6 +1279,15 @@ function hayCasillaRestauracion() {
   return Boolean(casilla && !casilla.disabled && apiRestauracionBarras());
 }
 
+function hayCasillaEstabilizacion() {
+  const casilla = document.getElementById("config-camara-estabilizacion");
+  return Boolean(casilla && !casilla.disabled && apiEstabilizacionImagen());
+}
+
+function hayCasillaPreferencias() {
+  return hayCasillaRestauracion() || hayCasillaEstabilizacion();
+}
+
 async function cargarCamarasConfig(trasPermiso = false) {
   const dialogo = document.getElementById("dialogo-config-camara");
   if (!dialogo || !dialogo.open) return;
@@ -1199,10 +1312,10 @@ async function cargarCamarasConfig(trasPermiso = false) {
   avisoConfigCamara("");
   estadoConfigCamara(window.tSeguro("js.porteria.comprobando_camaras"));
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
-    sincronizarConfigRestauracion();
+    sincronizarConfigPreferencias();
     estadoConfigCamara(window.tSeguro("js.porteria.camara_requiere_https")
-      + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
-    finalizarCargaCamaras(form, guardar, hayCasillaRestauracion());
+      + (hayCasillaPreferencias() ? TEXTO_GUARDAR_SOLO_PREFERENCIAS : ""));
+    finalizarCargaCamaras(form, guardar, hayCasillaPreferencias());
     return;
   }
   let camaras;
@@ -1211,15 +1324,15 @@ async function cargarCamarasConfig(trasPermiso = false) {
   } catch (err) {
     console.error("enumerar cámaras:", err);
     if (generacion !== generacionCamaras || !dialogo.open) return;
-    sincronizarConfigRestauracion();
+    sincronizarConfigPreferencias();
     estadoConfigCamara(window.tSeguro("js.porteria.no_acceder_camara")
-      + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
+      + (hayCasillaPreferencias() ? TEXTO_GUARDAR_SOLO_PREFERENCIAS : ""));
     if (permitir) {
       permitir.textContent = window.tSeguro("js.porteria.reintentar");
       permitir.dataset.accion = "reintentar";
       permitir.hidden = false;
     }
-    finalizarCargaCamaras(form, guardar, hayCasillaRestauracion());
+    finalizarCargaCamaras(form, guardar, hayCasillaPreferencias());
     return;
   }
   if (generacion !== generacionCamaras || !dialogo.open) return;
@@ -1247,8 +1360,8 @@ async function cargarCamarasConfig(trasPermiso = false) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1 ? window.tSeguro("js.porteria.una_camara") : window.tSeguro("js.porteria.varias_camaras", {total}));
   }
-  // Habilitar Guardar si hay cámara o si existe la casilla de restauración para cambiarla.
-  finalizarCargaCamaras(form, guardar, info.hayDispositivos || Boolean(leerCamaraGuardada()) || hayCasillaRestauracion());
+  // Habilitar Guardar si hay cámara o alguna casilla de preferencias para cambiarla.
+  finalizarCargaCamaras(form, guardar, info.hayDispositivos || Boolean(leerCamaraGuardada()) || hayCasillaPreferencias());
   if (dialogo.open) {
     const cerrar = document.getElementById("config-camara-cerrar");
     const foco = select && !select.disabled ? select : (permitir && !permitir.hidden ? permitir : cerrar);
@@ -1278,7 +1391,7 @@ function abrirConfiguracionCamara() {
   dialogo.dataset.focoListo = "0";
   dialogo.showModal();
   if (apiRestauracionBarras()) {
-    sincronizarConfigRestauracion();
+    sincronizarConfigPreferencias();
     cargarCamarasConfig();
     return;
   }
@@ -1290,7 +1403,7 @@ function abrirConfiguracionCamara() {
       // actualizarEstadoRestauracion muestra el aviso si el módulo no cargó.
       if (!dialogo.open) return;
       actualizarEstadoRestauracion();
-      sincronizarConfigRestauracion();
+      sincronizarConfigPreferencias();
       cargarCamarasConfig();
     });
 }
@@ -1306,9 +1419,15 @@ function inicializarConfiguracionCamara() {
     const permitir = document.getElementById("config-camara-permitir");
     const guardar = document.getElementById("config-camara-guardar");
     const restauracionIa = document.getElementById("config-camara-restauracion-ia");
+    const estabilizacion = document.getElementById("config-camara-estabilizacion");
     if (restauracionIa) {
       restauracionIa.addEventListener("change", () => {
         restauracionIa.dataset.editado = "1";
+      });
+    }
+    if (estabilizacion) {
+      estabilizacion.addEventListener("change", () => {
+        estabilizacion.dataset.editado = "1";
       });
     }
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
@@ -1318,19 +1437,39 @@ function inicializarConfiguracionCamara() {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
-        // Guardar sigue disponible sin cámara para aplicar el cambio de restauración;
-        // si el selector está deshabilitado no se toca la preferencia de cámara.
-        const preferenciaActual = estadoRestauracionIa().activa;
+        // Guardar sigue disponible sin cámara para aplicar los cambios de las
+        // preferencias; si el selector está deshabilitado no se toca la cámara.
+        const preferenciaActual = restauracionIa ? estadoRestauracionIa().activa : false;
+        const preferenciaEstActual = preferenciaEstabilizacionActiva();
         if (restauracionIa && restauracionIa.disabled
           && restauracionIa.checked !== preferenciaActual) {
           avisoConfigCamara(window.tSeguro("js.porteria.restauracion_no_cambiar"), true);
           return;
         }
-        if (restauracionIa && !restauracionIa.disabled
-          && restauracionIa.checked !== preferenciaActual
-          && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
-          avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
+        if (estabilizacion && estabilizacion.disabled
+          && estabilizacion.checked !== preferenciaEstActual) {
+          avisoConfigCamara(window.tSeguro("js.porteria.estabilizacion_no_cambiar"), true);
           return;
+        }
+        let estabilizacionGuardada = false;
+        if (estabilizacion && !estabilizacion.disabled
+          && estabilizacion.checked !== preferenciaEstActual) {
+          if (!guardarPreferenciaEstabilizacion(estabilizacion.checked)) {
+            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_estabilizacion"), true);
+            return;
+          }
+          estabilizacionGuardada = true;
+        }
+        if (restauracionIa && !restauracionIa.disabled
+          && restauracionIa.checked !== preferenciaActual) {
+          if (!guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
+            // La estabilización no tiene efectos secundarios; si falla la
+            // restauración se revierte para no dejar el cambio a medias.
+            if (estabilizacionGuardada) guardarPreferenciaEstabilizacion(preferenciaEstActual);
+            sincronizarConfigPreferencias();
+            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
+            return;
+          }
         }
         const camaraDisponible = Boolean(select && !select.disabled);
         if (camaraDisponible && select.value !== leerCamaraGuardada()
@@ -1339,6 +1478,8 @@ function inicializarConfiguracionCamara() {
           return;
         }
         if (restauracionIa) delete restauracionIa.dataset.editado;
+        if (estabilizacion) delete estabilizacion.dataset.editado;
+        sincronizarConfigEstabilizacion();
         actualizarEstadoRestauracion();
         dialogo.close();
       });
@@ -1374,12 +1515,12 @@ function inicializarConfiguracionCamara() {
           if (nombre === "NotAllowedError" || nombre === "SecurityError") {
             estadoConfigCamara(window.tSeguro("js.porteria.sin_permiso_camara"));
           } else if (nombre === "NotFoundError") {
-            sincronizarConfigRestauracion();
+            sincronizarConfigPreferencias();
             estadoConfigCamara(window.tSeguro("js.porteria.ninguna_camara")
-              + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
+              + (hayCasillaPreferencias() ? TEXTO_GUARDAR_SOLO_PREFERENCIAS : ""));
             permitir.hidden = true;
             if (select) select.disabled = true;
-            if (guardar) guardar.disabled = !hayCasillaRestauracion();
+            if (guardar) guardar.disabled = !hayCasillaPreferencias();
             if (cerrar) cerrar.focus();
           } else {
             estadoConfigCamara(window.tSeguro("js.porteria.no_acceder_camara"));
@@ -1401,7 +1542,8 @@ function inicializarConfiguracionCamara() {
       dialogo.dataset.focoListo = "0";
       if (form) form.setAttribute("aria-busy", "false");
       if (restauracionIa) delete restauracionIa.dataset.editado;
-      sincronizarConfigRestauracion();
+      if (estabilizacion) delete estabilizacion.dataset.editado;
+      sincronizarConfigPreferencias();
       const disparador = ultimoDisparadorCamara;
       ultimoDisparadorCamara = null;
       if (disparador && disparador.isConnected && disparador.getClientRects().length > 0) {
@@ -1429,17 +1571,28 @@ function inicializarConfiguracionCamara() {
       }
       if (!esLocal) return;
       // key === null corresponde a localStorage.clear() de otra pestaña.
-      if (e.key !== null && e.key !== claveRestauracionIa()) return;
-      actualizarEstadoRestauracion();
-      const casilla = document.getElementById("config-camara-restauracion-ia");
-      if (!dialogo.open || !casilla || !casilla.dataset.editado) {
-        sincronizarConfigRestauracion();
+      const claveEst = claveEstabilizacionImagen();
+      const esRestauracion = e.key === null || e.key === claveRestauracionIa();
+      const esEstabilizacion = e.key === null || (Boolean(claveEst) && e.key === claveEst);
+      if (!esRestauracion && !esEstabilizacion) return;
+      if (esRestauracion) {
+        actualizarEstadoRestauracion();
+        const casilla = document.getElementById("config-camara-restauracion-ia");
+        if (!dialogo.open || !casilla || !casilla.dataset.editado) {
+          sincronizarConfigRestauracion();
+        }
+        if (preferenciaRestauracionIaActiva()) {
+          cargarRestauracionBarrasSiActiva().catch((err) => console.error("cargar restauración:", err));
+        } else {
+          const api = apiRestauracionBarras();
+          if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+        }
       }
-      if (preferenciaRestauracionIaActiva()) {
-        cargarRestauracionBarrasSiActiva().catch((err) => console.error("cargar restauración:", err));
-      } else {
-        const api = apiRestauracionBarras();
-        if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+      if (esEstabilizacion) {
+        const casilla = document.getElementById("config-camara-estabilizacion");
+        if (!dialogo.open || !casilla || !casilla.dataset.editado) {
+          sincronizarConfigEstabilizacion();
+        }
       }
     });
   }

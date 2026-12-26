@@ -68,7 +68,7 @@ flowchart TD
 
 ## O que o VIE faz com cada tipo de código
 
-- **PDF417 da cédula amarela:** a câmera ou um leitor 2D extrai número, nomes, sobrenomes e data de nascimento. Se os campos de nomes estiverem vazios, completa-os; se já tiverem nomes, confere e mostra «coinciden» ou «NO coinciden». A leitura de um PDF417 real por câmera está pendente de validação com documentos físicos.
+- **PDF417 da cédula amarela:** a câmera ou um leitor 2D extrai número, nomes, sobrenomes e data de nascimento. Se os campos de nomes estiverem vazios, completa-os; se já tiverem nomes, confere e mostra «coinciden» ou «NO coinciden». A leitura de um PDF417 real por câmera está pendente de validação com documentos físicos. A **Estabilização por rajada** de **Configuração de câmera** também se aplica a esta câmera antes de ler PDF417, QR e códigos de barras.
 - **QR da cédula digital e da cédula de estrangeiro:** o VIE **não decifra** o QR nem o valida contra a Registraduría ou a Migración Colombia. O servidor calcula um **HMAC-SHA-256** do conteúdo, guarda-o como assinatura ou evidência e não guarda o conteúdo bruto. Depois escreve-se o número que aparece no documento.
 - **MRZ:** quando chega como texto, o VIE valida os dígitos de controle e extrai número e nomes; a interface não faz OCR da MRZ.
 - **Passaporte:** o chip NFC (ICAO 9303) não pode ser lido a partir de um navegador web; por isso se digita o número e se tira uma foto da página de dados.

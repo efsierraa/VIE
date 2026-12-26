@@ -914,6 +914,16 @@
     motor.contexto = null;
     motor.imagenMejorada = null;
     motor.histograma = null;
+    if (motor.rafagaCanvas) {
+      // Anular las dimensiones invalida el contexto 2D antes de soltarlo.
+      motor.rafagaCanvas.width = 0;
+      motor.rafagaCanvas.height = 0;
+    }
+    motor.rafagaCanvas = null;
+    motor.rafagaContexto = null;
+    motor.rafagaBuffers = null;
+    motor.rafagaGeometria = null;
+    motor.rafagaImagen = null;
   }
 
   async function crearMotorDocumento(inst) {
@@ -962,25 +972,37 @@
       histograma: new Uint32Array(256),
       ultimoZxing: 0,
       ultimoMejorado: 0,
+      detectando: false,
+      rafagaCanvas: null,
+      rafagaContexto: null,
+      rafagaBuffers: null,
+      rafagaGeometria: null,
+      rafagaImagen: null,
     };
   }
 
-  function recortarDocumento(inst, video) {
-    const motor = inst.motorDocumento;
-    if (!motor) return null;
+  function apiEstabilizacionDocumento() {
+    if (typeof window === "undefined") return null;
+    const api = window.EstabilizacionImagen;
+    if (!api || typeof api.estabilizacionActiva !== "function"
+      || typeof api.estabilizarRafaga !== "function"
+      || typeof api.siguienteFotograma !== "function"
+      || typeof api.grisDeRgba !== "function") return null;
+    return api;
+  }
+
+  function medidasDocumento(inst, video) {
     const ancho = video.videoWidth || video.width || 0;
     const alto = video.videoHeight || video.height || 0;
     if (!ancho || !alto) return null;
     const nivel = zoomDigitalDocumento(inst.contenedorCamara);
     const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
     const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
-    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
-    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
-      canvas.width = anchoRecorte;
-      canvas.height = altoRecorte;
-    }
-    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
-    if (!ctx) return null;
+    return { ancho, alto, nivel, anchoRecorte, altoRecorte };
+  }
+
+  function dibujarRecorteDocumento(ctx, video, medidas) {
+    const { ancho, alto, nivel, anchoRecorte, altoRecorte } = medidas;
     if (nivel > 1) {
       ctx.drawImage(
         video,
@@ -996,6 +1018,116 @@
     } else {
       ctx.drawImage(video, 0, 0, anchoRecorte, altoRecorte);
     }
+  }
+
+  async function capturarRafagaDocumento(inst, video, motor) {
+    try {
+      const api = apiEstabilizacionDocumento();
+      const medidas = api ? medidasDocumento(inst, video) : null;
+      if (!medidas) return null;
+      const { anchoRecorte, altoRecorte } = medidas;
+      const total = anchoRecorte * altoRecorte;
+      if (!motor.rafagaCanvas) motor.rafagaCanvas = document.createElement("canvas");
+      const temporal = motor.rafagaCanvas;
+      if (temporal.width !== anchoRecorte || temporal.height !== altoRecorte) {
+        temporal.width = anchoRecorte;
+        temporal.height = altoRecorte;
+        motor.rafagaContexto = null;
+      }
+      if (!motor.rafagaContexto) {
+        motor.rafagaContexto = temporal.getContext("2d", { willReadFrequently: true });
+      }
+      const ctx = motor.rafagaContexto;
+      if (!ctx) return null;
+      const cantidadRafaga = Number.isInteger(api.TAMANO_RAFAGA) && api.TAMANO_RAFAGA >= 1
+        ? Math.min(api.TAMANO_RAFAGA, 5)
+        : 3;
+      const geometria = motor.rafagaGeometria;
+      const buffers = motor.rafagaBuffers && motor.rafagaBuffers.length === cantidadRafaga
+        && motor.rafagaBuffers[0] && geometria
+        && geometria.ancho === anchoRecorte && geometria.alto === altoRecorte
+        ? motor.rafagaBuffers
+        : Array.from({ length: cantidadRafaga }, () => new Uint8Array(total));
+      motor.rafagaBuffers = buffers;
+      motor.rafagaGeometria = { ancho: anchoRecorte, alto: altoRecorte };
+      const capturar = (destino) => {
+        dibujarRecorteDocumento(ctx, video, medidas);
+        const imagen = ctx.getImageData(0, 0, anchoRecorte, altoRecorte);
+        const datos = imagen && imagen.data ? imagen.data : null;
+        if (!datos) return false;
+        return api.grisDeRgba(datos, destino, total) === total;
+      };
+      const vistos = [];
+      if (!capturar(buffers[0])) return null;
+      vistos.push(buffers[0]);
+      for (let i = 1; i < buffers.length; i += 1) {
+        const hay = await api.siguienteFotograma(video);
+        if (inst.motorDocumento !== motor || inst.destruido) return null;
+        if (!hay) break;
+        if (!capturar(buffers[i])) break;
+        vistos.push(buffers[i]);
+      }
+      if (inst.motorDocumento !== motor || inst.destruido) return null;
+      let resultado = null;
+      try {
+        resultado = api.estabilizarRafaga(vistos, anchoRecorte, altoRecorte);
+      } catch (err) {
+        if (Date.now() - (inst.ultimaAlertaRafagaDocumento || 0) > 5000) {
+          console.error("estabilizar ráfaga de documento:", err);
+          inst.ultimaAlertaRafagaDocumento = Date.now();
+        }
+        return null;
+      }
+      const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+      if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+        canvas.width = anchoRecorte;
+        canvas.height = altoRecorte;
+      }
+      const contexto = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+      if (!contexto) return null;
+      if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
+        motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
+      }
+      if (inst.motorDocumento !== motor || inst.destruido) return null;
+      if (!resultado || !resultado.cuadro || resultado.cuadro.length < total) return null;
+      const imagen = motor.rafagaImagen;
+      const salida = imagen.data;
+      const gris = resultado.cuadro;
+      for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+        const valor = gris[i];
+        salida[j] = valor;
+        salida[j + 1] = valor;
+        salida[j + 2] = valor;
+        salida[j + 3] = 255;
+      }
+      contexto.putImageData(imagen, 0, 0);
+      // Se devuelve una copia independiente: el buffer `motor.rafagaImagen` es
+      // reutilizable y no debe compartirse con lectores que atraviesan awaits.
+      const copia = contexto.getImageData(0, 0, anchoRecorte, altoRecorte);
+      return { canvas, imagen: copia };
+    } catch (err) {
+      if (Date.now() - (inst.ultimaAlertaRafagaDocumento || 0) > 5000) {
+        console.error("capturar ráfaga de documento:", err);
+        inst.ultimaAlertaRafagaDocumento = Date.now();
+      }
+      return null;
+    }
+  }
+
+  function recortarDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return null;
+    const medidas = medidasDocumento(inst, video);
+    if (!medidas) return null;
+    const { anchoRecorte, altoRecorte } = medidas;
+    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+      canvas.width = anchoRecorte;
+      canvas.height = altoRecorte;
+    }
+    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+    if (!ctx) return null;
+    dibujarRecorteDocumento(ctx, video, medidas);
     return canvas;
   }
 
@@ -1010,6 +1142,8 @@
     if (!qr) return "";
     const bytes = qr.binaryData;
     if (bytes && typeof bytes.length === "number" && bytes.length) {
+      // El QR de la cédula es binario: conserva cada byte como Latin-1 para que
+      // el analizador del servidor reciba el contenido original.
       let texto = "";
       for (let i = 0; i < bytes.length; i += 4096) {
         const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
@@ -1018,6 +1152,13 @@
       return texto;
     }
     return typeof qr.data === "string" ? qr.data : "";
+  }
+
+  // Los visores leen QR de texto: `data` conserva UTF-8 y evita mojibake.
+  function textoQrDeVisor(qr) {
+    if (!qr) return "";
+    if (typeof qr.data === "string" && qr.data) return qr.data;
+    return textoQrDeResultado(qr);
   }
 
   function grisPixel(datos, indice) {
@@ -1180,14 +1321,36 @@
 
   async function detectarTextoDocumento(inst, video) {
     const motor = inst.motorDocumento;
-    if (!motor) return "";
-    const canvas = recortarDocumento(inst, video);
-    if (!canvas) return "";
-    let imagen = null;
+    if (!motor || motor.detectando) return "";
+    motor.detectando = true;
     try {
-      imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
-    } catch (err) {
-      console.debug("cuadro de documento:", err);
+      return await detectarTextoDocumentoInterno(inst, video);
+    } finally {
+      if (inst.motorDocumento === motor) motor.detectando = false;
+    }
+  }
+
+  async function detectarTextoDocumentoInterno(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return "";
+    let canvas = null;
+    let imagen = null;
+    const apiEst = apiEstabilizacionDocumento();
+    if (apiEst && apiEst.estabilizacionActiva()) {
+      const estable = await capturarRafagaDocumento(inst, video, motor);
+      if (estable) {
+        canvas = estable.canvas;
+        imagen = estable.imagen;
+      }
+    }
+    if (!canvas) {
+      canvas = recortarDocumento(inst, video);
+      if (!canvas) return "";
+      try {
+        imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
+      } catch (err) {
+        console.debug("cuadro de documento:", err);
+      }
     }
     actualizarFocoDocumento(inst, canvas, imagen);
 
@@ -2530,5 +2693,8 @@
     get tipos() {
       return perfilDelDocumento().tipos || [];
     },
+    cargarJsQR,
+    textoQrDeResultado,
+    textoQrDeVisor,
   };
 })();

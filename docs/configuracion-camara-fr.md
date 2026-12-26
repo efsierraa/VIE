@@ -2,7 +2,7 @@
 
 [Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | [Português](configuracion-camara-pt.md) | Français
 
-Les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue de photo sur bureau (colis, pièce et assistance) utilisent la caméra de l’appareil et partagent la préférence de caméra. La préférence de caméra et celle de restauration expérimentale par IA sont par appareil et navigateur, pas par compte; les noms des appareils ne sont pas envoyés au serveur. La restauration s’applique seulement aux visionneuses. Les scanners acceptent les codes QR et les codes à barres; le format des laissez-passer et réclamations générés se choisit dans **Mon profil** (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
+Les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue de photo sur bureau (colis, pièce et assistance) utilisent la caméra de l’appareil et partagent la préférence de caméra. La préférence de caméra, celle de stabilisation par rafale et celle de restauration expérimentale par IA sont par appareil et navigateur, pas par compte; les noms des appareils ne sont pas envoyés au serveur. La stabilisation s’applique aux visionneuses et à la caméra des pièces; la restauration s’applique seulement aux visionneuses. Les scanners acceptent les codes QR et les codes à barres; le format des laissez-passer et réclamations générés se choisit dans **Mon profil** (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
 
 | Écran | Scanner | Usage |
 |---|---|---|
@@ -11,23 +11,25 @@ Les trois visionneuses de la guérite et des colis, la caméra des pièces et le
 | `/guarda/paquetes` | `#reader-pkg` | Lire une réclamation de colis (QR ou code à barres) |
 
 Les trois visionneuses partagent le même lecteur de caméra (`EscaneoBarras`), le traitement d’image, le zoom et l’indicateur de mise au point/qualité sur le cadre de lecture.
+La **caméra des pièces** (`identificacion.js`) utilise aussi la stabilisation : avec le mode actif, elle construit la même rafale avant `jsQR`, `BarcodeDetector` (PDF417) et ZXing. Dans le repli QR des visionneuses, `jsQR` décode l’image stabilisée. La restauration expérimentale par IA reste indépendante : lorsqu’elle est active, elle s’applique à l’image déjà stabilisée.
 
 ## Caméra
 
 Le dialogue **Paramètres de la caméra** (`#dialogo-config-camara`, dans `app/templates/_configuracion_camara.html`) contient :
 
 - **Caméra à utiliser pour scanner** : **Automatique (celle choisie par le navigateur)** ou l’une des caméras vidéo disponibles. Enregistrée dans `localStorage` sous la clé `vie_camara_id` et contient seulement le `deviceId` choisi. Le dialogue n’existe que dans `/guarda` et `/guarda/paquetes`; la préférence est partagée dans ce navigateur avec la caméra des pièces et le dialogue de photo de colis, pièce et assistance (`/guarda`, `/guarda/paquetes`, `/soporte` et `/admin/historial`). Sur mobile, les visionneuses et la caméra des pièces utilisent toujours `getUserMedia` avec cette préférence; seul le dialogue de photo sur mobile utilise la caméra native (`input capture`).
+- **Stabilisation par rafale** : case décochée par défaut. Enregistrée dans `localStorage` sous la clé `vie_estabilizacion_imagen` (`"1"` activée, `"0"` désactivée; si la clé n’existe pas, elle est désactivée). Avec le mode actif, chaque tentative de lecture des visionneuses et de la caméra des pièces capture 3 images, estime la translation entre elles, construit la fusion alignée et utilise l’image la plus nette ou la fusion si elle est plus nette. Fonctionne avec la restauration expérimentale par IA active ou désactivée; si elle est active, la restauration s’applique à l’image stabilisée. Détail technique dans [escaneo-barras.md](escaneo-barras.md).
 - **Restauration expérimentale par IA** : case décochée par défaut. Enregistrée dans `localStorage` sous la clé `vie_restauracion_ia` (`"1"` activée, `"0"` désactivée; si la clé n’existe pas, elle est désactivée). La préférence est par appareil et s’applique aux scanners de `/guarda` et `/guarda/paquetes`. Tant qu’elle est désactivée, le lecteur ne demande pas `modelo_restauracion*.json/.bin`, n’exécute pas le réseau de neurones et ne crée pas de votes de restauration ni de consensus; le lecteur Code128, les passes d’image et `mejorarCuadroGris` restent disponibles. L’activer conserve le chemin actuel de restauration, de repli et de consensus temporaire.
 - Le bouton **Autoriser la caméra**, visible quand le navigateur ne fournit pas encore les noms ou identifiants des appareils.
 - Les boutons **Annuler** et **Enregistrer**.
 - Une ligne d’état (`role="status"`) et un avis (`role="alert"`) pour les erreurs ou pour une caméra enregistrée qui n’est plus disponible.
 
-Changer la caméra s’applique la prochaine fois qu’une caméra démarre; cela ne redémarre pas un scanner déjà ouvert. Si aucune caméra n’est disponible ou si l’énumération échoue, **Enregistrer** reste activé lorsque la case de restauration existe : cela applique seulement cette préférence et ne change pas `vie_camara_id`. Changer la restauration expérimentale s’applique à la prochaine tentative de repli du lecteur, y compris à un scanner ouvert. Quand la restauration est désactivée, `/guarda` et `/guarda/paquetes` affichent la ligne `#estado-restauracion` : « Restauration expérimentale par IA désactivée : le lecteur n’utilise que le traitement d’image. ». Le format des codes générés (QR ou code à barres avec code court et horodatage) ne se configure pas ici : l’administration de l’immeuble le choisit dans **Mon profil** et il s’applique à tout l’immeuble (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
+Changer la caméra s’applique la prochaine fois qu’une caméra démarre; cela ne redémarre pas un scanner déjà ouvert. Si aucune caméra n’est disponible ou si l’énumération échoue, **Enregistrer** reste activé lorsqu’une case de préférences (restauration ou stabilisation) existe : cela applique seulement ces préférences et ne change pas `vie_camara_id`. Changer la restauration expérimentale s’applique à la prochaine tentative de repli du lecteur, y compris à un scanner ouvert. Quand la restauration est désactivée, `/guarda` et `/guarda/paquetes` affichent la ligne `#estado-restauracion` : « Restauration expérimentale par IA désactivée : le lecteur n’utilise que le traitement d’image. ». Le format des codes générés (QR ou code à barres avec code court et horodatage) ne se configure pas ici : l’administration de l’immeuble le choisit dans **Mon profil** et il s’applique à tout l’immeuble (voir [codigos-generados-fr.md](codigos-generados-fr.md)).
 
 ```mermaid
 flowchart TD
   A[Menu flottant] -->|Paramètres de la caméra| B[Ouvrir le dialogue]
-  B --> R[Lire localStorage vie_restauracion_ia]
+  B --> R[Lire localStorage vie_restauracion_ia et vie_estabilizacion_imagen]
   R --> C{API caméra disponible?}
   C -->|Non| D[Demander HTTPS ou localhost]
   C -->|Oui| E[enumerateDevices]
@@ -36,7 +38,7 @@ flowchart TD
   G -->|Autoriser la caméra| H[getUserMedia temporaire et arrêter les pistes]
   H --> E
   F -->|Lister les disponibles| I[Sélectionner la caméra enregistrée ou Automatique]
-  I -->|Enregistrer| J[localStorage vie_camara_id et vie_restauracion_ia]
+  I -->|Enregistrer| J[localStorage vie_camara_id, vie_restauracion_ia et vie_estabilizacion_imagen]
   J --> K[Fermer le dialogue]
 ```
 

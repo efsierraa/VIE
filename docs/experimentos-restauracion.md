@@ -689,6 +689,82 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   se usan porque WebGPU ya deja el intento por debajo del intervalo de `400 ms` y los
   workers cubren el CPU.
 
+### E27. Estabilización de imagen por ráfaga para todos los lectores de códigos (2026-12-26)
+
+- **Commit:** el de este cambio (rama `efsierraa/estabilizacion-imagen-2026-12-26`).
+- **Fenómeno:** el pulso de quien sostiene la cámara mueve la etiqueta o el
+  documento. El temblor fisiológico normal tiene un componente de `8–12 Hz`
+  (Elble y Randall, 1976) y la sacudida de cámara se modela con componentes de
+  `1–15 Hz` (Gavant et al., 2011). Cada cuadro de una ráfaga puede tener un
+  desenfoque de movimiento distinto.
+- **Referencias:** ráfaga alineada y fusionada en móviles (Hasinoff et al.,
+  2016; Liba et al., 2019; Wronski et al., 2019; Lafenetre et al., 2023),
+  acumulación de ráfaga de Fourier (Delbracio y Sapiro, 2015), comparación de
+  mejor cuadro frente a multi-toma (Zhang y Carin, 2014), reconocimiento de
+  códigos en vídeo (Kim, 2014; Sörös, 2015) y desenfoque de QR guiado por
+  bordes o movimiento (Li et al., 2026; Shi et al., 2025; Zeng et al., 2026).
+  El brief y la procedencia están en
+  `outputs/deep-research-estabilizacion-imagen-2026-12-26.md` y su
+  `.provenance.md`.
+- **Banco:** `scripts/restauracion/bench_estabilizacion.js`, 36
+  configuraciones × 21 evaluaciones = 756 ráfagas de 3 cuadros a 30 fps, guía
+  Code128 sintética (módulo `1,6`/`2,0`/`2,4 px`, amplitud `2`/`4`/`6 px`,
+  exposición `8`/`24 ms`, ruido σ=4, fondo liso o texturado). Se exige consenso
+  de ≥2 filas de 5 y se cuenta como FP cualquier Code128 válido con otro texto.
+- **Candidatos y métricas** (lectura exacta / FP / fallos; tiempo orientativo
+  por ráfaga en Node sobre 640×360, sin decodificación):
+
+| Candidato | Método | Exacta | Tasa | FP | Fallos | Costo |
+|---|---|---:|---:|---:|---:|---:|
+| `alineado_selector` | alinea y elige la fusión solo si supera en ≥2 % al cuadro más nítido | 576/756 | 76,2 % | 18 | 162 | ~16,4 ms |
+| `nitido` | cuadro más nítido de los 3 | 574/756 | 75,9 % | 18 | 164 | ~0,2 ms |
+| `alineado_subpixel` | alineación subpíxel + promedio ponderado | 532/756 | 70,4 % | 18 | 206 | ~19,0 ms |
+| `alineado_top2` | alinea y promedia los 2 más nítidos | 527/756 | 69,7 % | 14 | 215 | ~14,7 ms |
+| `alineado_ponderado` | alinea y pondera por nitidez | 500/756 | 66,1 % | 14 | 242 | ~16,3 ms |
+| `alineado_medio` | alinea y promedia igual | 468/756 | 61,9 % | 12 | 276 | ~15,9 ms |
+| `crudo` | un solo cuadro actual | 410/756 | 54,2 % | 14 | 332 | 0 ms |
+| `promedio` | promedio de 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~3,6 ms |
+| `fba` | Fourier burst 1D por fila (p=2) | 42/756 | 5,6 % | 0 | 714 | — |
+
+- **Resultado:** la ráfaga sube la lectura exacta de `54,2 %` a `75,9 %`
+  (`nitido`) o `76,2 %` (`alineado_selector`); el selector conserva los 18 FP
+  de `nitido` y el crudo tiene 14. A exposición de `24 ms` la brecha es
+  `39,7 %` → `68,5 %`; con módulos de `1,6 px`, `39,7 %` → `61,1 %`. Las
+  fusiones alineadas solas quedan en 61,9–70,4 %; FBA 1D y el promedio sin
+  alinear quedan casi inhabilitados. Con el margen del 2 %, el selector mejora
+  2 de 756 casos sobre `nitido` a cambio de registro y fusión; se conserva como método
+  de alineación y respaldo cuando la fusión supera en nitidez al mejor cuadro.
+  Gráfica: `docs/evidencia/estabilizacion-imagen-2026-12-26.png`.
+- **Adaptación:** módulo `app/static/js/estabilizacion_imagen.js`
+  (preferencia `vie_estabilizacion_imagen`, nitidez por gradientes, registro
+  piramidal bloques + gradiente, fusión alineada con ROI). `EscaneoBarras`
+  captura 3 cuadros por intento con el modo activo, usa el cuadro estabilizado
+  para Code128, foco y restauración, y repinta el canvas para `BarcodeDetector`.
+  La cámara de documentos (`identificacion.js`) hace la misma ráfaga antes de
+  jsQR/PDF417/ZXing. En el respaldo QR con `html5-qrcode` de los visores,
+  `jsQR` decodifica el cuadro estabilizado del canvas. El modo es independiente
+  de `vie_restauracion_ia` (`con o sin modo experimental de IA`) y se aplica a
+  todos los lectores de cámara: QR, barras, PDF417 y cédula.
+- **Decisión:** `keep` de la estabilización por ráfaga con el selector alineado;
+  `descartado` como método principal el promedio sin alinear, la fusión sin
+  selector y FBA 1D en perfiles; el costo de la alineación queda justificado por
+  el requisito de cubrir todos los lectores. Los límites (rotación, escala,
+  desenfoque severo) quedan en `docs/escaneo-barras.md`.
+
+## Headline: estabilización de imagen (2026-12-26)
+
+La comparación de métodos de estabilización de imagen para el lector de códigos
+se resume aquí; el detalle y el banco están en E27 y
+`outputs/deep-research-estabilizacion-imagen-2026-12-26.md`.
+
+| Método | Lectura exacta | Tasa | FP | Uso |
+|---|---:|---:|---:|---|
+| `alineado_selector` (implementado) | 576/756 | 76,2 % | 18 | Alinea la ráfaga y elige fusión solo si supera 2 % al mejor cuadro |
+| `nitido` | 574/756 | 75,9 % | 18 | Cuadro más nítido de la ráfaga |
+| `crudo` | 410/756 | 54,2 % | 14 | Línea base de un cuadro |
+
+![Comparativa de estabilización de imagen](evidencia/estabilizacion-imagen-2026-12-26.png)
+
 ## Parámetros e ideas para los siguientes intentos
 
 Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.

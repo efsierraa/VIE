@@ -68,7 +68,7 @@ flowchart TD
 
 ## Ce que VIE fait avec chaque type de code
 
-- **PDF417 de la carte jaune :** la caméra ou un lecteur 2D extrait le numéro, les prénoms, le nom de famille et la date de naissance. Si les champs de nom sont vides, il les remplit; s’ils ont déjà des noms, il les vérifie et affiche « correspond » ou « ne correspond PAS ». La lecture d’un vrai PDF417 par caméra reste à valider avec des pièces physiques.
+- **PDF417 de la carte jaune :** la caméra ou un lecteur 2D extrait le numéro, les prénoms, le nom de famille et la date de naissance. Si les champs de nom sont vides, il les remplit; s’ils ont déjà des noms, il les vérifie et affiche « correspond » ou « ne correspond PAS ». La lecture d’un vrai PDF417 par caméra reste à valider avec des pièces physiques. La **Stabilisation par rafale** de **Paramètres de la caméra** s’applique aussi à cette caméra avant de lire le PDF417, les QR et les codes à barres.
 - **QR de la carte numérique et de la carte d’étranger :** VIE **ne déchiffre pas** le QR et ne le valide pas auprès de la Registraduría ni de Migración Colombia. Le serveur calcule un **HMAC-SHA-256** du contenu, l’enregistre comme signature ou preuve et ne conserve pas le contenu brut. Le numéro affiché sur la pièce est ensuite saisi.
 - **MRZ :** quand elle arrive comme texte, VIE valide les chiffres de contrôle et extrait le numéro et les noms; l’interface ne fait pas d’OCR de la MRZ.
 - **Passeport :** la puce NFC (ICAO 9303) ne peut pas être lue dans un navigateur Web; c’est pourquoi le numéro est saisi et une photo de la page des données est prise.
