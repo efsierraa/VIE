@@ -341,7 +341,9 @@ consenso de linhas antes de entregar o rastreio. Quando a captura continua borra
 restauração experimental com IA está ativada, um restaurador 1D no navegador
 recupera perfis de barras alinhados, os passa por uma rede treinada com perfis
 Code128 sintéticos e reais e só entrega um texto quando ele se repete em dois quadros
-diferentes. Se essa restauração for desativada em **Configurações da câmera**, os
+diferentes. A rede usa WebGPU quando o navegador o oferece e, caso contrário, reparte as
+bandas entre workers da CPU; os modelos são baixados uma vez e a inferência não sai do
+dispositivo. Se essa restauração for desativada em **Configurações da câmera**, os
 modelos não são baixados nem a rede é executada; o leitor continua usando Code128 e as
 passadas de imagem. Nos três visualizadores de câmera (`/guarda` e `/guarda/paquetes`), um semáforo
 acima da moldura indica o foco da imagem antes que o leitor entregue o código:

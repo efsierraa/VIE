@@ -853,6 +853,9 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  // Peso de voto de un candidato blando en el consenso por texto: equivale a
+  // 20 lecturas duras, igual que antes de extraer la constante.
+  const VOTOS_RESTAURACION_BLANDA = 20;
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
 
@@ -1213,7 +1216,13 @@
         const sueltos = [];
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
-        const validador = (texto) => /^[A-Za-z0-9-]{6,40}$/.test(texto);
+        const patronGuia = typeof api.normalizarPatron === "function"
+          ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
+          : new RegExp(
+            (api.patronGuia instanceof RegExp ? api.patronGuia.source : PATRON_TEXTO_GUIA.source),
+            (api.patronGuia instanceof RegExp ? api.patronGuia.flags : PATRON_TEXTO_GUIA.flags).replace(/[gy]/g, ""),
+          );
+        const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
         if (typeof api.mejorarCuadroGris === "function") {
@@ -1227,34 +1236,97 @@
           const lote = [];
           for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
           restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
+          const inicioPerfiles = perfiles.length;
           for (const yc of lote) {
             const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
             perfiles.push({ yc, perfil });
-            if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
-              const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
-              if (util && typeof api.decodificarPerfilGram === "function") {
-                let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: umbrales.aceptable });
-                if (typeof api.decodificarLongitudAutomatica === "function") {
-                  const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: umbrales.aceptable });
-                  if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+          }
+          const modeloPrincipal = restauracion.modeloPrincipal
+            || (Array.isArray(restauracion.modelo)
+              ? (restauracion.modelo[1] || restauracion.modelo[0])
+              : restauracion.modelo);
+          const puedeRestaurar = Boolean(modeloPrincipal)
+            && (typeof api.restaurarPerfil === "function" || typeof api.restaurarPerfilesAsync === "function");
+          const lotePerfiles = puedeRestaurar ? perfiles.slice(inicioPerfiles) : [];
+          if (lotePerfiles.length) {
+            let restaurados = null;
+            try {
+              restaurados = typeof api.restaurarPerfilesAsync === "function"
+                ? await api.restaurarPerfilesAsync(
+                  modeloPrincipal,
+                  lotePerfiles.map((item) => item.perfil),
+                )
+                : lotePerfiles.map((item) => api.restaurarPerfil(modeloPrincipal, item.perfil));
+            } catch (err) {
+              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+              console.warn("La restauración async falló; se omite este lote:", err);
+              continue;
+            }
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (restaurados === null) {
+              console.debug("La restauración no devolvió lote (cancelación); se omite este cuadro");
+              continue;
+            }
+            if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
+              console.warn("La restauración devolvió un lote incompleto; se omite este lote");
+              continue;
+            }
+            let decodificados;
+            try {
+              decodificados = await Promise.all(restaurados.map((restaurado) => {
+                if (typeof api.decodificarBlandoAsync === "function") {
+                  return api.decodificarBlandoAsync(restaurado, {
+                    umbral: umbrales.aceptable,
+                    patron: patronGuia.source,
+                    patronFlags: patronGuia.flags,
+                    longitudAutomatica: true,
+                  });
                 }
-                if (blando && blando.texto && validador(blando.texto) && Number.isFinite(blando.resid)) {
-                  const calidad = calidadResiduo(blando.resid);
-                  const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid, calidad };
-                  if (blando.resid <= umbrales.fuerte) {
-                    const previo = candidatos.get(blando.texto)
-                      || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
-                    previo.veces += 20;
-                    if (Number.isFinite(blando.costo)) {
-                      previo.costo = Math.min(previo.costo, blando.costo);
-                    }
-                    previo.resid = Math.min(previo.resid, blando.resid);
-                    previo.calidad = Math.max(previo.calidad, calidad);
-                    candidatos.set(blando.texto, previo);
-                  } else if (blando.resid <= umbrales.aceptable) {
-                    sueltos.push(datos);
-                  }
+                if (typeof api.decodificarPerfilCompleto === "function") {
+                  return Promise.resolve(api.decodificarPerfilCompleto(restaurado, {
+                    umbral: umbrales.aceptable,
+                    api: util,
+                    validador,
+                    patron: patronGuia.source,
+                    patronFlags: patronGuia.flags,
+                    longitudAutomatica: true,
+                  }));
                 }
+                return Promise.resolve(null);
+              }));
+            } catch (err) {
+              if (estado.generacion !== generacion || (err && err.liberada)) {
+                return resultadoRestauracionVacio();
+              }
+              console.warn("La decodificación de la restauración falló; se omite este lote:", err);
+              continue;
+            }
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (decodificados.length && decodificados.every((item) => item === null)) {
+              console.debug("La restauración no produjo lecturas en este lote");
+            }
+            for (const blando of decodificados) {
+              if (!blando || typeof blando !== "object" || typeof blando.texto !== "string"
+                || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
+              if (blando.resid <= umbrales.fuerte) {
+                const calidad = calidadResiduo(blando.resid);
+                const previo = candidatos.get(blando.texto)
+                  || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
+                previo.veces += VOTOS_RESTAURACION_BLANDA;
+                if (Number.isFinite(blando.costo)) {
+                  previo.costo = Math.min(previo.costo, blando.costo);
+                }
+                previo.resid = Math.min(previo.resid, blando.resid);
+                previo.calidad = Math.max(previo.calidad, calidad);
+                candidatos.set(blando.texto, previo);
+              } else if (blando.resid <= umbrales.aceptable) {
+                sueltos.push({
+                  texto: blando.texto,
+                  veces: VOTOS_RESTAURACION_BLANDA,
+                  costo: blando.costo,
+                  resid: blando.resid,
+                  calidad: calidadResiduo(blando.resid),
+                });
               }
             }
           }
@@ -1264,8 +1336,24 @@
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;
-          const salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
-          for (const c of salida.candidatos) {
+          let salida;
+          if (typeof api.restaurarCadenaAsync === "function" && restauracion.modelo) {
+            try {
+              salida = await api.restaurarCadenaAsync(restauracion.modelo, elegido.perfil, {
+                patron: patronGuia.source,
+                patronFlags: patronGuia.flags,
+              });
+            } catch (err) {
+              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+              console.warn("restauración en cadena async falló; se usa el restaurador síncrono:", err);
+              salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+            }
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (salida === null) return resultadoRestauracionVacio();
+          } else {
+            salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+          }
+          for (const c of (salida && salida.candidatos) || []) {
             if (!c.texto) continue;
             const previo = candidatos.get(c.texto)
               || { texto: c.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };

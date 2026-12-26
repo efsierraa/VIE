@@ -1,0 +1,118 @@
+{
+ "resultado": {
+  "errores": [],
+  "info": {
+   "backend": "workers",
+   "gpu": false,
+   "workers": 4,
+   "razon": "sin-navigator-gpu",
+   "razonWorkers": "",
+   "gpuInfo": null
+  },
+  "hardware": {
+   "cores": 24,
+   "memoria": 32
+  },
+  "lote_restaurar": {
+   "ms": [
+    168.6,
+    163.8,
+    165,
+    172.2,
+    164.5,
+    169.8
+   ],
+   "mediana": 168.6
+  },
+  "individual_restaurar": {
+   "ms": [
+    177.9,
+    157,
+    173.9,
+    169.4
+   ],
+   "mediana": 173.9
+  },
+  "sync_individual": {
+   "ms": [
+    186.7,
+    148.4,
+    156.8,
+    151
+   ],
+   "mediana": 156.8
+  },
+  "sync_lote": {
+   "ms": [
+    693.1,
+    736.5
+   ],
+   "mediana": 736.5
+  },
+  "max_abs_diff": 0,
+  "lote_decodificar": {
+   "ms": [
+    78,
+    54.8
+   ],
+   "mediana": 78
+  },
+  "sync_decodificar": {
+   "ms": [
+    168.7
+   ],
+   "mediana": 168.7
+  },
+  "total_por_cuadro": {
+   "ms": [
+    250.5,
+    236.4,
+    274.8,
+    243.8
+   ],
+   "mediana": 250.5
+  },
+  "lecturas": [
+   {
+    "esperado": "48751783997",
+    "texto": "48751783997",
+    "ok": true
+   },
+   {
+    "esperado": "JTC000272949224",
+    "texto": "JTC000272949224",
+    "ok": true
+   },
+   {
+    "esperado": "JTC000282490061",
+    "texto": "JTC000282490061",
+    "ok": true
+   },
+   {
+    "esperado": null,
+    "texto": "LTSFOOC5UNRQNRKTW8KXNL2",
+    "ok": true
+   }
+  ],
+  "sinteticos": [
+   {
+    "nombre": "unet-c4-in2-dil3",
+    "max_abs_diff": 0,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in1",
+    "max_abs_diff": 0,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in2",
+    "max_abs_diff": 0,
+    "ok": true
+   }
+  ],
+  "cadena_ok": true,
+  "ok": true
+ },
+ "consola": []
+}

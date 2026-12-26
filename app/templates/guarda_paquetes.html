@@ -87,7 +87,7 @@
   </div>
 </section>
 {# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
-<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">{{ t('guarda.estado_restauracion') }}</p>
+<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}" data-worker-restauracion="{{ estatico('/static/js/restauracion_worker.js') }}">{{ t('guarda.estado_restauracion') }}</p>
 
 <h2>{{ t('paquetes.pendientes') }}</h2>
 <section class="card" id="pendientes">
