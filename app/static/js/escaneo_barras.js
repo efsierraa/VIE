@@ -1521,9 +1521,11 @@
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
         if (actualizarResumen) actualizarResumen();
+        const abortado = estado.generacion !== generacion;
         const info = infoAceleracionSeguro(api);
         emitirEventoIA("restauracion", {
-          ok: Boolean(resumenTexto) && !errorIntento,
+          ok: !abortado && Boolean(resumenTexto) && !errorIntento,
+          abortado,
           ms: Date.now() - inicioIntento,
           perfiles: perfilesResumen,
           candidatos: candidatosResumen,

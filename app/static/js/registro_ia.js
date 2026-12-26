@@ -11,9 +11,13 @@
     "t", "tipo", "session_id", "backend", "gpu", "workers", "umbrales", "modelos",
     "arch", "c", "total", "ms", "perfiles", "candidatos", "sueltos",
     "texto", "calidad", "error", "ok", "veces", "resid",
-    "origen", "fila", "ampliar", "enfoque",
+    "origen", "fila", "ampliar", "enfoque", "abortado",
+  ]);
+  const TIPOS_PERMITIDOS = new Set([
+    "lectura", "restauracion", "modelos_cargados", "modelo_error",
   ]);
   let eventos = [];
+  let inicioBuffer = 0;
   let inicio = 0;
   let sessionId = "";
   let activo = false;
@@ -26,7 +30,8 @@
       if (clave === "texto") {
         return /^len:\d+$/.test(valor) ? valor.slice(0, 40) : "len:" + valor.length;
       }
-      return valor.slice(0, clave === "error" ? 120 : 300);
+      const maximo = clave === "error" ? 120 : 300;
+      return valor.length > maximo ? valor.slice(0, maximo) + "…" : valor;
     }
     if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
     if (typeof valor === "boolean") return valor;
@@ -58,6 +63,8 @@
         return "sesion-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
       }
     } catch (err) { /* sin crypto se usa marca de tiempo */ }
+    // Respaldo sin Web Crypto: entropía no criptográfica, solo para
+    // correlación local; no se usa como identificador de auditoría.
     secuenciaSesion += 1;
     const azar = Math.random().toString(36).slice(2, 10);
     return "sesion-" + Date.now().toString(36) + "-" + secuenciaSesion.toString(36) + "-" + azar;
@@ -77,6 +84,7 @@
     sessionId = nuevoSessionId();
     inicio = Date.now();
     eventos = [];
+    inicioBuffer = 0;
     truncado = false;
     activo = true;
     notificar({ tipo: "sesion_iniciada", t: 0, session_id: sessionId });
@@ -87,11 +95,17 @@
     activo = false;
   }
 
+  function eventosEnOrden() {
+    if (eventos.length < MAX_EVENTOS || inicioBuffer === 0) return eventos;
+    return eventos.slice(inicioBuffer).concat(eventos.slice(0, inicioBuffer));
+  }
+
   function registrar(tipo, datos = {}) {
     if (!activo) return;
+    const tipoTexto = String(tipo || "");
     const evento = {
       t: Math.max(0, Date.now() - inicio),
-      tipo: String(tipo || "evento").slice(0, 60),
+      tipo: TIPOS_PERMITIDOS.has(tipoTexto) ? tipoTexto : "evento",
     };
     if (datos && typeof datos === "object") {
       for (const [clave, valor] of Object.entries(datos)) {
@@ -99,29 +113,33 @@
         evento[clave] = sanear(valor, 0, clave);
       }
     }
-    if (eventos.length >= MAX_EVENTOS) {
-      eventos.shift();
+    if (eventos.length < MAX_EVENTOS) {
+      eventos.push(evento);
+    } else {
+      eventos[inicioBuffer] = evento;
+      inicioBuffer = (inicioBuffer + 1) % MAX_EVENTOS;
       truncado = true;
     }
-    eventos.push(evento);
     notificar(evento);
   }
 
   function exportar(desde = 0) {
-    const inicioLista = Math.max(0, Number(desde) || 0);
+    const lista = eventosEnOrden();
+    const inicioLista = Math.max(0, Math.min(lista.length, Number(desde) || 0));
     return {
       schema_version: "1.0",
       session_id: sessionId,
       started_at: inicio ? new Date(inicio).toISOString() : null,
       ended_at: new Date().toISOString(),
       truncado,
-      total: eventos.length,
-      eventos: eventos.slice(inicioLista),
+      total: lista.length,
+      eventos: lista.slice(inicioLista),
     };
   }
 
   function limpiar() {
     eventos = [];
+    inicioBuffer = 0;
     truncado = false;
     inicio = Date.now();
     notificar({ tipo: "sesion_limpiada", t: 0, session_id: sessionId });

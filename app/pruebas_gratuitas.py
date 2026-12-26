@@ -1284,6 +1284,15 @@ def _purgar_una_prueba(
     return {"conteo": conteo, "archivos": archivos}
 
 
+def _es_clave_archivo_developer(clave: object) -> bool:
+    return (
+        isinstance(clave, tuple)
+        and len(clave) == 2
+        and str(clave[0]) == "developer"
+        and bool(str(clave[1]))
+    )
+
+
 def _eliminar_archivos(
     claves: list[str | tuple[str, str]],
     resumen: dict[str, int],
@@ -1292,9 +1301,8 @@ def _eliminar_archivos(
     base_feedback = directorio_adjuntos().resolve()
     for clave in claves:
         try:
-            if isinstance(clave, tuple) and len(clave) == 2:
-                origen, nombre = str(clave[0]), str(clave[1])
-                if origen != "developer":
+            if isinstance(clave, tuple):
+                if not _es_clave_archivo_developer(clave):
                     log.warning("prueba_purga_archivo_origen_invalido")
                     resumen["archivos_adjuntos_error"] += 1
                     continue
@@ -1302,6 +1310,7 @@ def _eliminar_archivos(
                     log.warning("prueba_purga_directorio_developer_no_disponible")
                     resumen["archivos_adjuntos_error"] += 1
                     continue
+                nombre = str(clave[1])
                 base = base_developer
             else:
                 base, nombre = base_feedback, str(clave)
@@ -1350,6 +1359,17 @@ def purgar_pruebas_vencidas(
     momento = ahora or utcnow()
     candidatas = _pruebas_candidatas(db, momento)
     resumen = _resumen_vacio()
+    try:
+        base_developer = directorio_material(db).resolve()
+    except (OSError, ValueError, CapturaInvalida) as exc:
+        log.warning(
+            "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
+            type(exc).__name__,
+            str(exc)[:200],
+            exc_info=True,
+        )
+        resumen["errores"] += 1
+        return resumen
 
     for prueba_id, suscripcion_id, conjunto_id in candidatas:
         resultado: dict | None = None
@@ -1386,23 +1406,6 @@ def purgar_pruebas_vencidas(
             resumen["pruebas_pospuestas"] += 1
             continue
         archivos_a_borrar = resultado.get("archivos") or []
-        base_developer = None
-        if any(isinstance(clave, tuple) for clave in archivos_a_borrar):
-            try:
-                base_developer = directorio_material(db).resolve()
-            except (OSError, ValueError, CapturaInvalida) as exc:
-                # Sin raíz válida no se confirma el borrado de las capturas:
-                # se reintenta en el siguiente barrido para no dejar archivos
-                # huérfanos en disco.
-                db.rollback()
-                log.warning(
-                    "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
-                    type(exc).__name__,
-                    str(exc)[:200],
-                    exc_info=True,
-                )
-                resumen["errores"] += 1
-                continue
         # Cada candidata se confirma por separado: un fallo de commit revierte
         # solo su transacción y las altas anteriores ya persistidas siguen
         # contabilizadas; los archivos se eliminan únicamente tras el commit.

@@ -544,6 +544,7 @@
 
   function iniciarGrabacion() {
     limpiarAvisos();
+    if (flujoOcupado()) return;
     if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
     if (!estado.camara || !estado.stream) { mostrarError("developer.camara_no_lista"); return; }
     const mime = elegirMime();
@@ -962,7 +963,7 @@
     }
     const acciones = fila.querySelector(".developer-acciones");
     const boton = acciones ? acciones.querySelector("[data-enviar-captura]") : null;
-    if ((captura.email_status === "enviado" || captura.email_status === "enviando") && boton) boton.remove();
+    if (captura.email_status === "enviado" && boton) boton.remove();
   }
 
   function actualizarEstadoEnvioFila(uuid, estadoEnvio) {
@@ -973,7 +974,7 @@
       chip.dataset.estadoEnvio = estadoEnvio;
       chip.textContent = textoEstadoEnvio(estadoEnvio);
     }
-    if (estadoEnvio === "enviado" || estadoEnvio === "enviando") {
+    if (estadoEnvio === "enviado") {
       const boton = fila.querySelector("[data-enviar-captura]");
       if (boton) boton.remove();
     }
@@ -1010,7 +1011,10 @@
           if (boton) boton.remove();
         }
       } else {
-        actualizarEstadoEnvioFila(uuid, "enviado");
+        actualizarEstadoEnvioFila(uuid, "error");
+        mostrarError("developer.error_red", true);
+        mostrarEstado("developer.estado_error_envio");
+        return;
       }
       if (estado.guardadaUuid === uuid) mostrarAviso("developer.enviado_ok");
       mostrarEstado("developer.estado_enviado");
@@ -1094,7 +1098,11 @@
     clearInterval(estado.intervaloIndicador);
     clearTimeout(estado.bucle);
     if (estado.recorder) {
-      try { estado.recorder.onstop = null; } catch (err) { /* sin grabadora */ }
+      try {
+        estado.recorder.onstop = null;
+        estado.recorder.ondataavailable = null;
+        estado.recorder.onerror = null;
+      } catch (err) { /* sin grabadora */ }
       try { if (estado.recorder.state !== "inactive") estado.recorder.stop(); } catch (err) { /* ya detenida */ }
     }
     estado.recorder = null;

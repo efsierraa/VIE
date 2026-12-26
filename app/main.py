@@ -1772,24 +1772,58 @@ def _asegurar_indice_developer_captures() -> None:
         return
     try:
         with engine.begin() as conn:
+            correcto = False
+            existe = False
             if dialecto == "sqlite":
-                definicion = conn.exec_driver_sql(
-                    "SELECT sql FROM sqlite_master WHERE type='index' "
-                    "AND name='ix_developer_captures_sha_label'"
-                ).scalar()
+                filas = conn.exec_driver_sql(
+                    "PRAGMA index_list('developer_captures')"
+                ).all()
+                coincidencia = [
+                    fila for fila in filas if len(fila) > 4 and fila[1] == "ix_developer_captures_sha_label"
+                ]
+                if coincidencia:
+                    existe = True
+                    columnas = [
+                        str(fila[2]).lower()
+                        for fila in conn.exec_driver_sql(
+                            "PRAGMA index_info('ix_developer_captures_sha_label')"
+                        ).all()
+                        if len(fila) > 2
+                    ]
+                    definicion = str(
+                        conn.exec_driver_sql(
+                            "SELECT sql FROM sqlite_master WHERE type='index' "
+                            "AND name='ix_developer_captures_sha_label'"
+                        ).scalar()
+                        or ""
+                    ).lower()
+                    correcto = bool(
+                        coincidencia[0][2] == 1
+                        and coincidencia[0][4] == 1
+                        and columnas == ["sha256", "label"]
+                        and "where" in definicion
+                        and "sha256 is not null" in definicion
+                    )
             else:
-                definicion = conn.exec_driver_sql(
-                    "SELECT indexdef FROM pg_indexes WHERE tablename='developer_captures' "
-                    "AND indexname='ix_developer_captures_sha_label'"
-                ).scalar()
-            if definicion:
-                minuscula = str(definicion).lower()
-                if "unique" in minuscula and "where" in minuscula and "sha256" in minuscula:
-                    return
-                _vie_log.error(
-                    "developer_captures_indice_definicion_inesperada; no se modifica automaticamente"
-                )
+                fila = conn.exec_driver_sql(
+                    "SELECT i.indisunique, i.indpred IS NOT NULL, "
+                    "pg_get_indexdef(i.indexrelid) "
+                    "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                    "WHERE c.relname = 'ix_developer_captures_sha_label'"
+                ).first()
+                if fila is not None:
+                    existe = True
+                    definicion = str(fila[2]).lower()
+                    correcto = bool(
+                        fila[0]
+                        and fila[1]
+                        and "(sha256, label)" in definicion
+                        and "sha256 is not null" in definicion
+                    )
+            if correcto:
                 return
+            if existe:
+                conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_developer_captures_sha_label "
                 "ON developer_captures (sha256, label) WHERE sha256 IS NOT NULL"
@@ -1801,7 +1835,8 @@ def _asegurar_indice_developer_captures() -> None:
             "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
         )
         raise RuntimeError(
-            "No se pudo crear el índice único de developer_captures"
+            "No se pudo crear el índice único de developer_captures (revisa duplicados "
+            "de sha256+label o permisos DDL)"
         ) from exc
 
 

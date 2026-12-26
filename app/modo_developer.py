@@ -108,14 +108,17 @@ def _resolver_directorio(valor: str) -> Path:
     base = Path(valor).expanduser() if valor else MATERIAL_DIR_DEFECTO
     if not base.is_absolute():
         base = RAIZ / base
-    ruta = base.resolve()
-    raiz = _raiz_permitida()
-    protegida = _ruta_protegida()
-    if ruta != raiz and not ruta.is_relative_to(raiz):
+    ruta_texto = os.path.realpath(str(base))
+    raiz_texto = os.path.realpath(str(_raiz_permitida()))
+    protegida_texto = os.path.realpath(str(_ruta_protegida()))
+    try:
+        dentro_raiz = os.path.commonpath([ruta_texto, raiz_texto]) == raiz_texto
+        dentro_protegida = os.path.commonpath([ruta_texto, protegida_texto]) == protegida_texto
+    except ValueError as exc:
+        raise CapturaInvalida("error.api.developer_directorio_invalido") from exc
+    if not dentro_raiz or dentro_protegida:
         raise CapturaInvalida("error.api.developer_directorio_invalido")
-    if ruta == protegida or ruta.is_relative_to(protegida):
-        raise CapturaInvalida("error.api.developer_directorio_invalido")
-    return ruta
+    return Path(ruta_texto)
 
 
 def directorio_material(db: Session | None = None) -> Path:
@@ -748,6 +751,14 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
     if not ruta_sidecar.is_file():
         raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
     datos_sidecar = ruta_sidecar.read_bytes()
+    if len(datos_sidecar) > MAX_SIDECAR_BYTES:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    try:
+        sidecar = _json_estricto(datos_sidecar.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
+    if not isinstance(sidecar, dict):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
     adjuntos.append(
         {
             "bytes": datos_sidecar,
@@ -756,7 +767,6 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
             "subtype": "json",
         }
     )
-    sidecar = json.loads(datos_sidecar.decode("utf-8"))
     total = sum(len(item["bytes"]) for item in adjuntos)
     if total > MAX_TOTAL_CORREO:
         raise CapturaInvalida(

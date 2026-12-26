@@ -426,9 +426,22 @@ document.addEventListener("submit", async evento => {
       if (!campoUsuario || !campoCodigo) return;
       const username = String(campoUsuario.value || "").trim();
       const conjuntoCodigo = String(campoCodigo.value || "").trim();
+      const cumpleCampo = (campo) => {
+        const valorCampo = String(campo.value || "");
+        if (!valorCampo.trim()) return false;
+        const patron = campo.getAttribute("pattern");
+        if (patron) {
+          try {
+            if (!new RegExp("^(?:" + patron + ")$").test(valorCampo)) return false;
+          } catch (err) { /* sin patrón válido */ }
+        }
+        if (campo.minLength > 0 && valorCampo.length < campo.minLength) return false;
+        if (campo.maxLength > 0 && valorCampo.length > campo.maxLength) return false;
+        return true;
+      };
       const valido = typeof form.checkValidity === "function"
         ? form.checkValidity()
-        : Boolean(username && conjuntoCodigo);
+        : (cumpleCampo(campoUsuario) && cumpleCampo(campoCodigo));
       if (!valido) {
         if (typeof form.reportValidity === "function") form.reportValidity();
         alert(window.t("js.plataforma.developer_credenciales_invalidas"));

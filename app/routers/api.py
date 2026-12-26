@@ -7370,10 +7370,18 @@ async def crear_captura_developer(
                 400,
                 i18n.t("error.api.developer_archivo_invalido"),
             )
-        if largo_declarado > 20 * 1024 * 1024:
+        limite_declarado = (
+            modo_developer.MAX_VIDEO_BYTES
+            + modo_developer.MAX_LOGS_BYTES
+            + 512 * 1024
+        )
+        if largo_declarado > limite_declarado:
             raise HTTPException(
                 413,
-                i18n.t("error.api.developer_video_grande", max=20),
+                i18n.t(
+                    "error.api.developer_video_grande",
+                    max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+                ),
             )
     video_bytes = None
     video_mime = None
