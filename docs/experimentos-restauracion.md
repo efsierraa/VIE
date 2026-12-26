@@ -626,6 +626,23 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión**: `keep`; se documenta el trade-off y se conserva la cadena de
   respaldo. El siguiente paso es burst 1D o un decodificador con plantilla/geometría.
 
+### E25. Burst 1D con promedio de perfiles restaurados; descartado (2026-12-26)
+
+- **Commit**: el mismo de E23; artefactos en `ignored/research167_v15/burstiter_*`.
+- **Idea**: alinear cada perfil restaurado con su geometría `g`, iterar `x0`/`w` por
+  correlación con el promedio y promediar por video; inspirado en burst/multi-frame SR.
+- **Métricas**: en `07-28-49` (IA0096322190) la precisión de módulos del promedio
+  iterado subió a 0,904 en held-out (20 cuadros) y 0,868 con los 98; sin embargo el
+  perfil promedio no decodifica (el DP con geometría conocida devuelve una cadena
+  incorrecta). En `07-28-18` (1005) y `07-29-19` (STI1) la precisión de módulos del
+  burst quedó en 0,54–0,57, cerca de azar. El promedio de perfiles crudos dio
+  0,50–0,56 en los tres videos.
+- **Decisión**: `descartado`; el promedio de perfiles no sustituye la lectura por
+  cuadro. Se conserva v22 + consenso temporal, que lee 11/20 cuadros held-out de
+  `07-28-49`. Los videos `07-28-18` y `07-29-19` siguen bloqueados; el siguiente paso
+  es un decodificador guiado por plantilla o superresolución con PSF por cuadro, no
+  promedio directo.
+
 ## Parámetros e ideas para los siguientes intentos
 
 Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.

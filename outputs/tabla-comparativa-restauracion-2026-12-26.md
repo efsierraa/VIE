@@ -10,4 +10,12 @@
 | Clásico Wiener | 0 | 0.6205 | 0.6188 | 0.3812 | 0.5904 | 0.5312 | 0.5312 | 0.6554 | 0.6554 | 0.0000 | 0.3742 | 0.5913 | — | — | — |
 | v19 producción (referencia) | 517,009 | 0.8183 | 0.7724 | 0.2276 | 0.6953 | 0.6852 | 0.6852 | 0.7805 | 0.7805 | 0.0539 | 0.1361 | 0.6695 | 0.250 | 0.000 | 0.021 |
 
+
+### Iteración v22: fine-tune para baja resolución (E23–E24)
+
+| Modelo | Bits test | mCA | Peor corrupción | Nuevos held-out (modelo) | Nuevos 251 (dos pasadas) | Test 48 (cadena) | FP test cadena | FP nuevos 251 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| v21 (U-Net 32) | 0.8344 | 0.7847 | 0.7000 | 8/50 (16 %) | 28/251 (11,2 %) | 34/48 | 4 | 4 |
+| **v22 (U-Net 32 baja res.)** | 0.8343 | 0.7842 | 0.6979 | 10/50 (20 %); 11/50 con dos pasadas | 38/251 (15,1 %) | 35/48 | 3 | 4 |
+
 Todas las lecturas de los videos nuevos corresponden a `07-28-49` (IA0096322190); `07-28-18` (1005) y `07-29-19` (STI1) siguen en 0.
