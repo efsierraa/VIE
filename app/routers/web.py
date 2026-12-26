@@ -2394,7 +2394,7 @@ def _url_plataforma_con_parametro(
     ancla = f"#{hash_}" if hash_ else ""
     raiz = (request.scope.get("root_path") or "").rstrip("/")
     ruta = request.url.path
-    if raiz and not ruta.startswith(raiz):
+    if raiz and not (ruta == raiz or ruta.startswith(f"{raiz}/")):
         ruta = f"{raiz}{ruta}"
     return f"{ruta}{sufijo}{ancla}"
 
