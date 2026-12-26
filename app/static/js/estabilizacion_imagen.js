@@ -9,6 +9,7 @@
   if (window.EstabilizacionImagen) return;
 
   const CLAVE_ESTABILIZACION = "vie_estabilizacion_imagen";
+  const TAMANO_RAFAGA = 3;
   const MAX_LADO_BUSQUEDA = 360;
   const RADIO_RELATIVO = 0.03;
   const MEJORA_MINIMA_FUSION = 1.02;
@@ -368,7 +369,9 @@
       if (puntajes[i] >= puntajes[indiceNitido]) indiceNitido = i;
     }
     const base = {
-      cuadro: validos[indiceNitido],
+      // Copia: el llamador puede reutilizar los buffers de la ráfaga en la
+      // siguiente pasada sin alterar este resultado.
+      cuadro: new Uint8Array(validos[indiceNitido]),
       indice: indiceNitido,
       indiceNitido,
       metodo: "nitido",
@@ -468,6 +471,7 @@
 
   window.EstabilizacionImagen = Object.freeze({
     CLAVE_ESTABILIZACION,
+    TAMANO_RAFAGA,
     estabilizacionActiva,
     guardarEstabilizacion,
     evaluarNitidez,

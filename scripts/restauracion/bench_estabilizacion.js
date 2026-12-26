@@ -13,7 +13,10 @@ if (!global.window || !global.window.EscaneoBarras) {
   global.window = global.window || {};
   require(path.join(RAIZ, "app/static/js/escaneo_barras.js"));
 }
-const util = window.EscaneoBarras.utilidades;
+const util = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+if (!util || typeof util.decodificarCode128 !== "function" || typeof util.calidadCode128 !== "function") {
+  throw new Error("bench_estabilizacion: EscaneoBarras.utilidades no expone decodificarCode128/calidadCode128");
+}
 // Patrón Code128 de la guía JTC000282490061 (200 módulos, usado en los
 // cuadros sintéticos). Es el mismo que usan las pruebas del lector.
 const PATRON = "11010000100101101110001101110001010001000110100111011001001110110010011101100110011100101110100110011001110010110010011101110010110010011101100100111011001100111010010011100110110001010001100011101011";
@@ -757,6 +760,8 @@ if (require.main === module) {
       ok: resumen,
     }));
   }
+  const totales = Object.values(total).map((t) => t.ok + t.falso + t.fallo);
+  if (new Set(totales).size > 1) throw new Error("bench_estabilizacion: candidatos con distinto número de casos");
   const nTotal = Object.values(total)[0] || { ok: 0, falso: 0, fallo: 0 };
   // Cada línea de salida es un objeto JSON: las de configuración por candidato
   // y esta final con el total (ok/falso/fallo), los tiempos orientativos y `ms`.

@@ -1038,11 +1038,15 @@
       }
       const ctx = motor.rafagaContexto;
       if (!ctx) return null;
+      const cantidadRafaga = Number.isInteger(api.TAMANO_RAFAGA) && api.TAMANO_RAFAGA >= 1
+        ? Math.min(api.TAMANO_RAFAGA, 5)
+        : 3;
       const geometria = motor.rafagaGeometria;
-      const buffers = motor.rafagaBuffers && motor.rafagaBuffers[0]
-        && geometria && geometria.ancho === anchoRecorte && geometria.alto === altoRecorte
+      const buffers = motor.rafagaBuffers && motor.rafagaBuffers.length === cantidadRafaga
+        && motor.rafagaBuffers[0] && geometria
+        && geometria.ancho === anchoRecorte && geometria.alto === altoRecorte
         ? motor.rafagaBuffers
-        : [new Uint8Array(total), new Uint8Array(total), new Uint8Array(total)];
+        : Array.from({ length: cantidadRafaga }, () => new Uint8Array(total));
       motor.rafagaBuffers = buffers;
       motor.rafagaGeometria = { ancho: anchoRecorte, alto: altoRecorte };
       const capturar = (destino) => {
@@ -1096,12 +1100,10 @@
         salida[j + 3] = 255;
       }
       contexto.putImageData(imagen, 0, 0);
-      // `imagen` es el buffer reutilizable `motor.rafagaImagen`: se consume en
-      // esta misma pasada (foco, jsQR y contraste) antes de que la siguiente
-      // ráfaga lo sobrescriba. Invariante: no debe haber `await` entre
-      // `capturarRafagaDocumento` y el último uso de `imagen`; PDF417/ZXing y el
-      // blob trabajan sobre `canvas`, que ya tiene la imagen copiada.
-      return { canvas, imagen };
+      // Se devuelve una copia independiente: el buffer `motor.rafagaImagen` es
+      // reutilizable y no debe compartirse con lectores que atraviesan awaits.
+      const copia = contexto.getImageData(0, 0, anchoRecorte, altoRecorte);
+      return { canvas, imagen: copia };
     } catch (err) {
       if (Date.now() - (inst.ultimaAlertaRafagaDocumento || 0) > 5000) {
         console.error("capturar ráfaga de documento:", err);

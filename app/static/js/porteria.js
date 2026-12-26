@@ -828,50 +828,64 @@ function cargarHtml5Qrcode() {
 }
 
 const MS_ENTRE_QR_ESTABILIZADO = 300;
+const MAX_LADO_QR_ESTABILIZADO = 960;
 const ultimaQrPorCanvas = new WeakMap();
+const qrEnCurso = new WeakSet();
 
 // Decodifica QR sobre el cuadro estabilizado cuando no hay BarcodeDetector nativo
-// de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo
-// y como máximo una vez cada 300 ms por canvas/lector. La carga de jsQR y la
-// conversión de texto se delegan en Identificacion, que se carga antes en las
-// páginas de portería.
+// de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo,
+// una vez cada 300 ms por canvas y sin solapar dos decodificaciones del mismo
+// canvas; si el cuadro supera 960 px se reduce antes de jsQR para acotar el coste.
 async function decodificarQrEstabilizado(canvas) {
   if (!canvas || typeof canvas.width !== "number" || !canvas.width) return "";
-  const api = window.EstabilizacionImagen;
-  if (!api || typeof api.estabilizacionActiva !== "function" || !api.estabilizacionActiva()) return "";
+  const api = apiEstabilizacionImagen();
+  if (!api || !api.estabilizacionActiva()) return "";
   const doc = window.Identificacion;
   if (!doc || typeof doc.cargarJsQR !== "function" || typeof doc.textoQrDeVisor !== "function") return "";
+  if (qrEnCurso.has(canvas)) return "";
   const ahora = Date.now();
   if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
   // El limitador es por canvas (cada lector tiene el suyo) y se aplica también
   // a los fallos de carga/contexto/lectura para no reintentar en cada pasada.
   ultimaQrPorCanvas.set(canvas, Date.now());
+  qrEnCurso.add(canvas);
   try {
-    await doc.cargarJsQR();
-  } catch (err) {
-    console.warn("cargar jsQR para QR estabilizado:", err);
-    return "";
-  }
-  if (typeof window.jsQR !== "function") return "";
-  let contexto = null;
-  try {
-    contexto = canvas.getContext("2d", { willReadFrequently: true });
-  } catch (err) {
-    contexto = null;
-  }
-  if (!contexto) return "";
-  let imagen = null;
-  try {
-    imagen = contexto.getImageData(0, 0, canvas.width, canvas.height);
-  } catch (err) {
-    return "";
-  }
-  try {
-    const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-    return doc.textoQrDeVisor(qr);
-  } catch (err) {
-    console.debug("jsQR sobre cuadro estabilizado:", err);
-    return "";
+    try {
+      await doc.cargarJsQR();
+    } catch (err) {
+      console.warn("cargar jsQR para QR estabilizado:", err);
+      return "";
+    }
+    if (typeof window.jsQR !== "function") return "";
+    let imagen = null;
+    try {
+      const escala = Math.min(1, MAX_LADO_QR_ESTABILIZADO / Math.max(canvas.width, canvas.height));
+      let fuente = canvas;
+      if (escala < 1) {
+        const reducido = document.createElement("canvas");
+        reducido.width = Math.max(1, Math.round(canvas.width * escala));
+        reducido.height = Math.max(1, Math.round(canvas.height * escala));
+        const ctxReducido = reducido.getContext("2d", { willReadFrequently: true });
+        if (!ctxReducido) return "";
+        ctxReducido.drawImage(canvas, 0, 0, reducido.width, reducido.height);
+        fuente = reducido;
+      }
+      const contexto = fuente.getContext("2d", { willReadFrequently: true });
+      if (!contexto) return "";
+      imagen = contexto.getImageData(0, 0, fuente.width, fuente.height);
+    } catch (err) {
+      return "";
+    }
+    if (!imagen) return "";
+    try {
+      const qr = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "dontInvert" });
+      return doc.textoQrDeVisor(qr);
+    } catch (err) {
+      console.debug("jsQR sobre cuadro estabilizado:", err);
+      return "";
+    }
+  } finally {
+    qrEnCurso.delete(canvas);
   }
 }
 
@@ -1437,17 +1451,24 @@ function inicializarConfiguracionCamara() {
           avisoConfigCamara(window.tSeguro("js.porteria.estabilizacion_no_cambiar"), true);
           return;
         }
+        let restauracionGuardada = false;
         if (restauracionIa && !restauracionIa.disabled
-          && restauracionIa.checked !== preferenciaActual
-          && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
-          avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
-          return;
+          && restauracionIa.checked !== preferenciaActual) {
+          if (!guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
+            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
+            return;
+          }
+          restauracionGuardada = true;
         }
         if (estabilizacion && !estabilizacion.disabled
-          && estabilizacion.checked !== preferenciaEstActual
-          && !guardarPreferenciaEstabilizacion(estabilizacion.checked)) {
-          avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_estabilizacion"), true);
-          return;
+          && estabilizacion.checked !== preferenciaEstActual) {
+          if (!guardarPreferenciaEstabilizacion(estabilizacion.checked)) {
+            // No dejar la primera preferencia aplicada si la segunda falla.
+            if (restauracionGuardada) guardarPreferenciaRestauracionIa(preferenciaActual);
+            sincronizarConfigPreferencias();
+            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_estabilizacion"), true);
+            return;
+          }
         }
         const camaraDisponible = Boolean(select && !select.disabled);
         if (camaraDisponible && select.value !== leerCamaraGuardada()

@@ -871,7 +871,8 @@
     const tieneLectura = typeof api.estabilizacionActiva === "function";
     const tieneRafaga = typeof api.estabilizarRafaga === "function";
     const tieneEspera = typeof api.siguienteFotograma === "function";
-    return tieneLectura && tieneRafaga && tieneEspera ? api : null;
+    const tieneGris = typeof api.grisDeRgba === "function";
+    return tieneLectura && tieneRafaga && tieneEspera && tieneGris ? api : null;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
@@ -1511,9 +1512,7 @@
       if (apiGris && typeof apiGris.grisDeRgba === "function") {
         const convertidos = apiGris.grisDeRgba(datos, cuadro, total);
         if (convertidos !== total) {
-          // No dejar en el buffer restos del cuadro anterior si el RGBA vino corto.
-          cuadro.fill(0, Math.max(0, convertidos));
-          alertarConLimite("ultimaAlertaGris", () => console.error("cuadro RGBA incompleto para escala de grises"));
+          throw new Error("cuadro RGBA incompleto para escala de grises");
         }
         return;
       }
@@ -2215,20 +2214,13 @@
           estado.rafagaMetodo = "unico";
         }
         if (activaEst) {
-          let rafaga = await capturarRafaga(encuadre, generacion, apiEst);
+          const rafaga = await capturarRafaga(encuadre, generacion, apiEst);
           if (estado.generacion !== generacion) {
             respuesta.ejecutado = false;
             respuesta.motivo = "cancelado";
             reiniciarFoco();
             publicarFoco(respuesta);
             return respuesta;
-          }
-          if (!rafaga) {
-            // Defensivo: `capturarRafaga` solo devuelve null si cambió la
-            // generación, ya comprobado arriba; se degrada al cuadro simple.
-            if (necesitaCanvasRafaga()) pintarCuadroEnCanvas();
-            registrarRafaga(1, 0, "unico");
-            rafaga = resultadoRafagaSimple();
           }
           estado.cuadroAnalisis = estado.cuadro;
           estado.ultimoZoom = 0;
@@ -2244,6 +2236,8 @@
             if (estado.generacion !== generacion) {
               respuesta.ejecutado = false;
               respuesta.motivo = "cancelado";
+              reiniciarFoco();
+              publicarFoco(respuesta);
               return respuesta;
             }
             if (typeof textoQr === "string" && textoQr.trim()) {

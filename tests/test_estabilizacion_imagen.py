@@ -94,7 +94,7 @@ salida.rafaga_desplazamientos = r.desplazamientos.map(([dx, dy]) => [Math.round(
 salida.rafaga_referencia = r.indiceNitido;
 const uno = api.estabilizarRafaga([f0], W, H);
 salida.unico_metodo = uno.metodo;
-salida.unico_mismo = uno.cuadro === f0;
+salida.unico_mismo = uno.cuadro instanceof Uint8Array && uno.cuadro.length === f0.length && uno.cuadro.every((v, i) => v === f0[i]);
 let errorVacio = "";
 try { api.estabilizarRafaga([], W, H); } catch (err) { errorVacio = String(err.message || err); }
 salida.error_vacio = errorVacio.includes("faltan cuadros");

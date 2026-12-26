@@ -18,7 +18,8 @@
         <input type="checkbox" id="config-camara-estabilizacion" name="estabilizacion" disabled aria-describedby="config-camara-estabilizacion-ayuda">
         {{ t('config_camara.estabilizacion') }}
       </label>
-      <p id="config-camara-estabilizacion-sin-modulo" class="hint">{{ t('config_camara.estabilizacion_no_disponible') }}</p>
+      <p id="config-camara-estabilizacion-sin-modulo" class="hint" hidden>{{ t('config_camara.estabilizacion_no_disponible') }}</p>
+      <noscript><p class="hint">{{ t('config_camara.estabilizacion_no_disponible') }}</p></noscript>
     </fieldset>
     <fieldset class="config-opcion-bloque">
       <legend>{{ t('config_camara.restauracion_legend') }}</legend>
