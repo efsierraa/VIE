@@ -344,9 +344,10 @@ signup, and terms); internal pages, token routes, bots, prefetch, and sessions a
 No IP, user, route, query string, or identifier is stored: only aggregates by UTC hour,
 country, and city. City is estimated from a local database configured in `VIE_GEOIP_DB`
 (MaxMind GeoLite2 City or DB-IP City Lite) or from trusted edge headers such as Cloudflare;
-without a source, visits are grouped as “No city”. The card shows the top 10 cities + “Other
-cities” + “No city”, with percentages over the total; 13-month retention with daily and
-startup purge.
+without a source, visits are grouped as “No city”. The card shows total page views, distinct
+cities, average per hour/day/month, period peak, change from the previous period, and the
+percentage with known location, plus the top 10 cities + “Other cities” + “No city”, with
+percentages over the total; 13-month retention with daily and startup purge.
 
 The same card enables or disables, off by default, an optional public block on the landing
 page (`/`). When enabled, the landing page shows only the total page views for the last 30

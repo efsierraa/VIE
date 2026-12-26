@@ -5974,8 +5974,9 @@ def estadisticas_web_plataforma(
 ):
     """Visitas agregadas por ciudad y ventana; solo superadministración.
 
-    Vuelca el búfer en segundo plano antes de leer para incluir las visitas
-    recientes; el endpoint no acepta bearer de exportación ni cachea datos.
+    Vuelca el búfer antes de leer para incluir las visitas recientes; el handler
+    sincrónico corre en el threadpool y puede esperar el lock del volcado sin
+    bloquear el event loop. No acepta bearer de exportación ni cachea datos.
     """
     try:
         clave = estadisticas_web.normalizar_ventana(ventana)

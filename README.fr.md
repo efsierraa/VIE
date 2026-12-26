@@ -750,9 +750,11 @@ exclus. Aucune adresse IP, utilisateur, route, chaîne de requête ni identifian
 conservé : uniquement des agrégats par heure UTC, pays et ville. La ville est estimée avec une
 base locale configurée dans `VIE_GEOIP_DB` (MaxMind GeoLite2 City ou DB-IP City Lite) ou avec
 des en-têtes fiables d’un bord comme Cloudflare ; sans source, les visites sont regroupées
-sous « Sans ville ». La carte montre le top 10 des villes + « Autres villes » + « Sans
-ville », avec des pourcentages sur le total ; rétention de 13 mois avec purge quotidienne et
-au démarrage.
+sous « Sans ville ». La carte montre les pages vues totales, les villes distinctes, la
+moyenne par heure/jour/mois, le pic de la période, la variation par rapport à la période
+précédente et le pourcentage avec localisation connue, ainsi que le top 10 des villes +
+« Autres villes » + « Sans ville », avec des pourcentages sur le total ; rétention de
+13 mois avec purge quotidienne et au démarrage.
 
 La même carte active ou désactive, désactivé par défaut, un bloc public facultatif sur la
 page d’accueil (`/`). Activé, la page d’accueil affiche seulement le total de pages vues des

@@ -773,8 +773,10 @@ sessões são excluídos. Não se guarda IP, usuário, rota, query string nem id
 apenas agregados por hora UTC, país e cidade. A cidade é estimada por uma base local
 configurável em `VIE_GEOIP_DB` (MaxMind GeoLite2 City ou DB-IP City Lite) ou por cabeçalhos
 confiáveis de uma borda como a Cloudflare; sem fonte, as visitas são agrupadas como «Sem
-cidade». O cartão mostra o top 10 de cidades + «Outras cidades» + «Sem cidade», com
-porcentagens sobre o total; retenção de 13 meses com limpeza diária e na inicialização.
+cidade». O cartão mostra páginas vistas totais, cidades distintas, média por hora/dia/mês,
+pico do período, variação frente ao período anterior e porcentagem com localização
+conhecida, além do top 10 de cidades + «Outras cidades» + «Sem cidade», com porcentagens
+sobre o total; retenção de 13 meses com limpeza diária e na inicialização.
 
 O mesmo cartão ativa ou desativa, desligado por padrão, um bloco público opcional na landing
 (`/`). Ligado, a landing mostra apenas o total de páginas vistas dos últimos 30 dias (UTC) e

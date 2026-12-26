@@ -333,6 +333,12 @@ def test_resumen_ventanas_ciudades_y_top_sin_nombres_publicos():
         assert diario["ciudades"][0]["visitas"] == 12
         assert diario["otras_ciudades"]["ciudades"] == 2
         assert diario["sin_ciudad"]["visitas"] == 4
+        assert diario["promedio"] == round(diario["total"] / 24, 2)
+        assert diario["pico"]["visitas"] == diario["total"]
+        assert diario["pico"]["clave"].startswith("2026-12-26T11:")
+        assert diario["total_periodo_anterior"] == 0
+        assert diario["variacion_porcentaje"] is None
+        assert diario["con_ciudad"]["visitas"] == 78
         assert abs(
             sum(fila["porcentaje"] for fila in diario["ciudades"])
             + diario["otras_ciudades"]["porcentaje"]
@@ -373,6 +379,37 @@ def test_resumen_ventanas_ciudades_y_top_sin_nombres_publicos():
         assert "Ciudad 00" not in json.dumps(publico, ensure_ascii=False)
     finally:
         monkeypatch.undo()
+
+
+def test_resumen_metricas_pico_variacion_y_cobertura(monkeypatch):
+    ahora = datetime(2026, 12, 26, 12, 0, 0)
+    _insertar_visitas(
+        [
+            _fila(ciudad="Bogotá", pais="CO", visitas=6, hora=ahora - timedelta(hours=1)),
+            _fila(ciudad="Medellín", pais="CO", visitas=2, hora=ahora - timedelta(days=1)),
+            _fila(ciudad="", pais="CO", visitas=2, hora=ahora - timedelta(days=1)),
+            _fila(ciudad="Bogotá", pais="CO", visitas=5, hora=ahora - timedelta(days=8)),
+        ]
+    )
+    monkeypatch.setattr(estadisticas_web, "geo_disponible", lambda: True)
+    with SessionLocal() as db:
+        datos = estadisticas_web.resumen(db, "semanal", ahora=ahora)
+    assert datos["total"] == 10
+    assert datos["promedio"] == round(10 / 7, 2)
+    assert datos["pico"]["visitas"] == 6
+    assert datos["pico"]["clave"] == "2026-12-26"
+    assert datos["total_periodo_anterior"] == 5
+    assert datos["variacion_porcentaje"] == 100.0
+    assert datos["con_ciudad"] == {"visitas": 8, "porcentaje": 80.0}
+
+
+def test_plataforma_no_cae_si_falla_config_web(cliente_superadmin, monkeypatch):
+    monkeypatch.setattr(
+        estadisticas_web,
+        "mostrar_en_landing",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("fallo")),
+    )
+    assert cliente_superadmin.get("/plataforma").status_code == 200
 
 
 def test_retencion_de_agregados_web_13_meses():

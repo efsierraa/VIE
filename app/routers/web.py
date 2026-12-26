@@ -2641,6 +2641,13 @@ def plataforma_page(
         ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
     except estadisticas_web.VentanaInvalida:
         ventana_web = estadisticas_web.VENTANA_DEFECTO
+    try:
+        estadisticas_web_landing = estadisticas_web.mostrar_en_landing(db)
+    except Exception as exc:
+        log.warning(
+            "estadisticas_plataforma_config_error tipo=%s", type(exc).__name__
+        )
+        estadisticas_web_landing = False
     response = templates.TemplateResponse(
         request,
         "plataforma.html",
@@ -2683,7 +2690,7 @@ def plataforma_page(
             "max_referencia_manual": panel_suscripciones["max_referencia_manual"],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "temas": marca.opciones_tema(),
-            "estadisticas_web_landing": estadisticas_web.mostrar_en_landing(db),
+            "estadisticas_web_landing": estadisticas_web_landing,
             "web_ventana": ventana_web,
         },
     )

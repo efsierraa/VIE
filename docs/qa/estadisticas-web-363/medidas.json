@@ -112,5 +112,23 @@
     "documento_client_width": 320
   },
   "errores_consola": [],
-  "login_http_status": 200
+  "login_http_status": 200,
+  "metricas_escritorio": {
+    "total": "273",
+    "ciudades": "15",
+    "promedio": "9,1",
+    "promedio_label": "Promedio por día",
+    "pico": "11",
+    "pico_label": "Pico: 26 de dic",
+    "variacion": "Nuevo",
+    "ubicacion": "99,3%",
+    "estado": "Estadísticas actualizadas.",
+    "rango": "Periodo mostrado: 27 de nov de 2026, 12:00 a. m. – 26 de dic de 2026, 01:09 p. m. (UTC). El día o mes en curso puede estar incompleto.",
+    "filas_ciudades": 12,
+    "documento_scroll_width": 1280,
+    "documento_client_width": 1280,
+    "errores_consola": [],
+    "cards": 6,
+    "open": true
+  }
 }

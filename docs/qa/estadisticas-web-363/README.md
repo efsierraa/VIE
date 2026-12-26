@@ -40,13 +40,15 @@
   que no se publican nombres de ciudades; en francés también cabe a 320 px.
 - **Panel:** la tarjeta cerrada ocupa el resumen con chip estático; al abrirse carga los
   agregados (273 páginas vistas, 15 ciudades, 12 filas de ciudades = top 10 + «Otras
-  ciudades» + «Sin ciudad»), 30 barras en la serie mensual y 10 etiquetas de eje sin
-  solape. Cambiar a «Diario» actualiza la URL a `?web_ventana=diario` y el subtítulo a
-  «Páginas vistas por hora (UTC)».
-- **Móvil:** a 390 y 320 px la tabla usa el patrón `tabla-cartas` con etiquetas
-  (`Ciudad`, `País`, `Páginas vistas`, `% del total`), no hay scroll horizontal de página
-  (`documento_scroll_width == documento_client_width`) ni de la tabla
-  (`tabla_scroll_width == tabla_client_width`).
+  ciudades» + «Sin ciudad»), 6 tarjetas de métricas (páginas vistas, ciudades distintas,
+  promedio 9,1 por día, pico 11 el 26 de dic, «Nuevo» frente al periodo anterior y 99,3 %
+  con ubicación), 30 barras en la serie mensual y 10 etiquetas de eje sin solape. Cambiar
+  a «Diario» actualiza la URL a `?web_ventana=diario` y el subtítulo a «Páginas vistas por
+  hora (UTC)».
+- **Móvil:** a 390 y 320 px las seis tarjetas se acomodan en dos columnas y la tabla usa el
+  patrón `tabla-cartas` con etiquetas (`Ciudad`, `País`, `Páginas vistas`, `% del total`),
+  no hay scroll horizontal de página (`documento_scroll_width == documento_client_width`)
+  ni de la tabla (`tabla_scroll.scroll_width == tabla_scroll.client_width`).
 - **Error de red:** con la red simulada offline, la tarjeta muestra «No se pudieron cargar
   las estadísticas. Intenta de nuevo.» y el botón «Reintentar»; al volver la red, la ventana
   vuelve a cargar sin recargar la página.

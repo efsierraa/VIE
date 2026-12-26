@@ -62,9 +62,13 @@ defecto es `mensual`:
 | `anual` | últimos 12 meses | 12 meses |
 
 La API devuelve `ventana`, `desde`, `hasta`, `granularidad`, `total`, `ciudades_distintas`,
-`ciudades` (top 10), `otras_ciudades`, `sin_ciudad`, `serie`, `geo_disponible` y `hay_datos`.
-Los porcentajes se calculan sobre el total de la ventana, incluidas las visitas sin ciudad y
-las agrupadas en «Otras ciudades».
+`ciudades` (top 10), `otras_ciudades`, `sin_ciudad`, `serie`, `geo_disponible`, `hay_datos`,
+`promedio`, `pico`, `total_periodo_anterior`, `variacion_porcentaje` y `con_ciudad`.
+`promedio` divide el total entre los buckets de la ventana (horas, días o meses), `pico`
+identifica el bucket con más páginas vistas, `variacion_porcentaje` compara con el periodo
+inmediatamente anterior de igual duración (`null` si aquel tenía cero) y `con_ciudad` resume
+la cobertura de ubicación conocida. Los porcentajes se calculan sobre el total de la
+ventana, incluidas las visitas sin ciudad y las agrupadas en «Otras ciudades».
 
 ## Ciudades y geolocalización
 
@@ -98,8 +102,10 @@ agrupan en «Sin ciudad»; el panel lo explica con un aviso. La base debe descar
 - La tarjeta `#estadisticas-web` en `/plataforma` nace plegada, se ubica tras
   `#asistente-uso`, carga solo al abrirse o si la URL trae `?web_ventana=` o el hash
   `#estadisticas-web`, y refleja la ventana en la URL con `replaceState` sin tocar `org`,
-  `conjunto` ni otros parámetros. Incluye el interruptor de la landing con botón
-  **Guardar** explícito.
+  `conjunto` ni otros parámetros. Muestra páginas vistas totales, ciudades distintas,
+  promedio por hora/día/mes, pico del periodo, variación frente al periodo anterior y
+  porcentaje con ubicación conocida, además de la serie, el top 10 de ciudades y el
+  interruptor de la landing con botón **Guardar** explícito.
 
 ## Versión pública en la landing
 

@@ -92,12 +92,7 @@ def _normalizar_ciudad(valor: Any) -> str:
     """Texto de ciudad saneado y acotado; vacío si no aporta un nombre."""
     if not isinstance(valor, str):
         return ""
-    texto = valor
-    if "%" in texto:
-        try:
-            texto = unquote(texto)
-        except Exception:
-            return ""
+    texto = unquote(valor) if "%" in valor else valor
     texto = unicodedata.normalize("NFC", texto)
     texto = "".join(
         caracter
@@ -419,10 +414,12 @@ def volcar_pendientes() -> int:
                     pass
                 with _pendientes_lock:
                     _descartadas += len(lote)
+                    descartadas = _descartadas
                 _log.warning(
-                    "visita_web_volcado_error tipo=%s descartadas=%s",
+                    "visita_web_volcado_error tipo=%s descartadas=%s total=%s",
                     type(error).__name__,
                     len(lote),
+                    descartadas,
                 )
                 return 0
         return len(lote)
@@ -546,13 +543,29 @@ def _porcentaje(parte: int, total: int) -> float:
     return round(parte / total * 100, 1)
 
 
+def _rango_anterior(
+    clave_ventana: str, inicio: datetime, fin: datetime
+) -> tuple[datetime, datetime]:
+    """Periodo inmediatamente anterior de igual duración al mostrado."""
+    if clave_ventana == "anual":
+        return _sumar_meses(inicio, -12), inicio
+    return inicio - (fin - inicio), inicio
+
+
 def resumen(
     db: Session,
     ventana: str | None = None,
     *,
     ahora: datetime | None = None,
 ) -> dict:
-    """Serie y ciudades agregadas de la ventana pedida (UTC)."""
+    """Serie, métricas y ciudades agregadas de la ventana pedida (UTC).
+
+    No devuelve IP ni datos por debajo de la agregación por hora/país/ciudad.
+    `promedio` divide el total entre buckets de la serie, `pico` es el bucket
+    con más páginas vistas, `variacion_porcentaje` compara con el periodo
+    anterior (None si aquel tenía 0) y `con_ciudad` resume la cobertura de
+    ubicación conocida.
+    """
     clave_ventana = normalizar_ventana(ventana)
     momento = ahora or utcnow()
     if momento.tzinfo is not None:
@@ -597,6 +610,8 @@ def resumen(
     ciudades: list[tuple[str, str, int]] = []
     for pais, ciudad, cantidad in filas_ciudad:
         visitas = int(cantidad or 0)
+        if visitas <= 0:
+            continue
         total += visitas
         if (ciudad or "").strip():
             ciudades.append((str(pais or ""), str(ciudad), visitas))
@@ -623,6 +638,24 @@ def resumen(
             "visitas": visitas_resto,
             "porcentaje": _porcentaje(visitas_resto, total),
         }
+    pico = max(serie, key=lambda fila: fila["visitas"], default={"clave": "", "visitas": 0})
+    promedio = round(total / len(serie), 2) if serie else 0.0
+    previo_inicio, previo_fin = _rango_anterior(clave_ventana, inicio, fin)
+    total_anterior = int(
+        db.query(func.coalesce(func.sum(VisitaWebHora.visitas), 0))
+        .filter(
+            VisitaWebHora.hora_utc >= previo_inicio,
+            VisitaWebHora.hora_utc < previo_fin,
+        )
+        .scalar()
+        or 0
+    )
+    variacion = (
+        round((total - total_anterior) / total_anterior * 100, 1)
+        if total_anterior > 0
+        else None
+    )
+    con_ciudad = max(0, total - sin_ciudad)
     return {
         "ventana": clave_ventana,
         "desde": _iso_utc(inicio),
@@ -637,12 +670,23 @@ def resumen(
             "porcentaje": _porcentaje(sin_ciudad, total),
         },
         "serie": serie,
+        "promedio": promedio,
+        "pico": {"clave": pico["clave"], "visitas": int(pico["visitas"])},
+        "total_periodo_anterior": total_anterior,
+        "variacion_porcentaje": variacion,
+        "con_ciudad": {
+            "visitas": con_ciudad,
+            "porcentaje": _porcentaje(con_ciudad, total)
+            if geo_disponible()
+            else 0.0,
+        },
         "geo_disponible": geo_disponible(),
         "hay_datos": total > 0,
     }
 
 
 _CACHE_PUBLICA_LOCK = threading.Lock()
+_CACHE_PUBLICA_RECARGA_LOCK = threading.Lock()
 _CACHE_PUBLICA: dict[str, Any] = {"expira": 0.0, "valor": None}
 CACHE_PUBLICA_SEGUNDOS = 60
 
@@ -665,20 +709,14 @@ def resumen_publico(
     las visitas nuevas aparecen al expirar y el interruptor la invalida al
     cambiar.
     """
-    expira_leido: float | None = None
-    if ahora is None:
-        with _CACHE_PUBLICA_LOCK:
-            expira_actual = float(_CACHE_PUBLICA["expira"] or 0.0)
-            if time.monotonic() < expira_actual:
-                return _CACHE_PUBLICA["valor"]
-            expira_leido = expira_actual
-    datos = resumen(db, VENTANA_DEFECTO, ahora=ahora)
-    valor: dict[str, Any] | None = None
-    if datos["hay_datos"]:
+    def _calcular() -> dict[str, Any] | None:
+        datos = resumen(db, VENTANA_DEFECTO, ahora=ahora)
+        if not datos["hay_datos"]:
+            return None
         mostrar_ciudades = bool(
             datos["geo_disponible"] and datos["ciudades_distintas"] > 0
         )
-        valor = {
+        return {
             "total": datos["total"],
             "ciudades_distintas": (
                 datos["ciudades_distintas"] if mostrar_ciudades else 0
@@ -687,12 +725,26 @@ def resumen_publico(
             "desde": datos["desde"],
             "hasta": datos["hasta"],
         }
-    if ahora is None:
+
+    if ahora is not None:
+        return _calcular()
+
+    with _CACHE_PUBLICA_LOCK:
+        si_vigente = time.monotonic() < float(_CACHE_PUBLICA["expira"] or 0.0)
+        if si_vigente:
+            return _CACHE_PUBLICA["valor"]
+    # Un solo hilo recalcula al expirar; los demás esperan y reutilizan el valor.
+    with _CACHE_PUBLICA_RECARGA_LOCK:
+        with _CACHE_PUBLICA_LOCK:
+            expira_leido = float(_CACHE_PUBLICA["expira"] or 0.0)
+            if time.monotonic() < expira_leido:
+                return _CACHE_PUBLICA["valor"]
+        valor = _calcular()
         with _CACHE_PUBLICA_LOCK:
             if float(_CACHE_PUBLICA["expira"] or 0.0) == expira_leido:
                 _CACHE_PUBLICA["valor"] = valor
                 _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
-    return valor
+        return valor
 
 
 def purgar_visitas_antiguas(
