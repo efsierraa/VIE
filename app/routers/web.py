@@ -2392,10 +2392,7 @@ def _url_plataforma_con_parametro(
     consulta = urlencode(items)
     sufijo = f"?{consulta}" if consulta else ""
     ancla = f"#{hash_}" if hash_ else ""
-    raiz = (request.scope.get("root_path") or "").rstrip("/")
-    ruta = request.url.path
-    if raiz and not (ruta == raiz or ruta.startswith(f"{raiz}/")):
-        ruta = f"{raiz}{ruta}"
+    ruta = request.url_for("plataforma_page").path
     return f"{ruta}{sufijo}{ancla}"
 
 
