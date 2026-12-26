@@ -387,16 +387,16 @@ def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
         assert f'<div class="stat"><strong id="{ident}"' in panel, ident
 
     assert (
-        '<a class="stat" href="#estadisticas-web-serie-titulo" data-web-destino="serie">'
-        '<strong id="estadisticas-web-total"' in panel
+        '<a class="stat" data-web-destino="serie" data-web-href="#estadisticas-web-serie-titulo" '
+        'aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-total"' in panel
     )
     assert (
-        '<a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ciudades">'
-        '<strong id="estadisticas-web-ciudades"' in panel
+        '<a class="stat" data-web-destino="ciudades" data-web-href="#estadisticas-web-ciudades-titulo" '
+        'aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-ciudades"' in panel
     )
     assert (
-        '<a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ubicacion">'
-        '<strong id="estadisticas-web-ubicacion"' in panel
+        '<a class="stat" data-web-destino="ubicacion" data-web-href="#estadisticas-web-ciudades-titulo" '
+        'aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-ubicacion"' in panel
     )
     assert "style=" not in html
     assert "onclick=" not in html
@@ -405,7 +405,9 @@ def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
     for fragmento in (
         "urlFiltroSuscripcionWeb",
         'url.searchParams.set("suscripcion_estado", estado)',
-        "recordarDestino(\"#suscripciones-filtro\", \"#suscripciones-config\")",
+        "recordarDestino",
+        "ANCLA_PANEL_SUSCRIPCIONES_WEB",
+        "ANCLA_FILTRO_SUSCRIPCIONES_WEB",
         'aria-disabled',
         "irAlResultado",
         "actualizarEnlacesEstadoWeb",

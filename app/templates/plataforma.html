@@ -606,12 +606,12 @@
   </div>
   <p id="estadisticas-web-sin-geo" class="alert alerta" role="status" hidden>{{ t('plataforma.web_sin_geo') }}</p>
   <div class="stats">
-    <a class="stat" href="#estadisticas-web-serie-titulo" data-web-destino="serie"><strong id="estadisticas-web-total">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_paginas') }}</span></a>
-    <a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ciudades"><strong id="estadisticas-web-ciudades">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ciudades') }}</span></a>
+    <a class="stat" data-web-destino="serie" data-web-href="#estadisticas-web-serie-titulo" aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-total">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_paginas') }}</span></a>
+    <a class="stat" data-web-destino="ciudades" data-web-href="#estadisticas-web-ciudades-titulo" aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-ciudades">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ciudades') }}</span></a>
     <div class="stat"><strong id="estadisticas-web-promedio">{{ t('comun.sin_dato') }}</strong><span id="estadisticas-web-promedio-label">{{ t('plataforma.web_stat_promedio', unidad=t('plataforma.web_unidad_dia')) }}</span></div>
     <div class="stat"><strong id="estadisticas-web-pico">{{ t('comun.sin_dato') }}</strong><span id="estadisticas-web-pico-label">{{ t('plataforma.web_stat_pico') }}</span></div>
     <div class="stat"><strong id="estadisticas-web-variacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_variacion') }}</span></div>
-    <a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ubicacion"><strong id="estadisticas-web-ubicacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ubicacion') }}</span></a>
+    <a class="stat" data-web-destino="ubicacion" data-web-href="#estadisticas-web-ciudades-titulo" aria-disabled="true" tabindex="-1"><strong id="estadisticas-web-ubicacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ubicacion') }}</span></a>
   </div>
   <section aria-labelledby="estadisticas-web-serie-titulo">
     <h3 id="estadisticas-web-serie-titulo">{{ t('plataforma.web_series_titulo') }}</h3>

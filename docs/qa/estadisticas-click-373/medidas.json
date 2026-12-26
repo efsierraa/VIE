@@ -68,17 +68,21 @@
     },
     "click_trials_ending_soon": {
       "url": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config",
+      "panel_open": true,
       "focus": "suscripciones-filtro",
       "filter_label": "Filtro: Pruebas que vencen en los próximos 5 días",
       "result": "1 suscripción coincide.",
       "help": "Muestra pruebas activas cuyo fin cae dentro de los próximos 5 días, con el mismo corte UTC que el estado actual.",
-      "row": "En prueba gratuita · Fin de prueba 28/12 11:37"
+      "rows": 1,
+      "row_text": "En prueba gratuita · Fin de prueba 28/12 11:37"
     },
     "keyboard_enter_grace": {
       "focused_before": "A (1 En gracia)",
       "url": "/plataforma?suscripcion_estado=gracia#suscripciones-config",
       "panel_open": true,
       "focus": "suscripciones-filtro",
+      "filter_label": "Filtro: En gracia",
+      "result": "1 suscripción coincide.",
       "rows": 1
     },
     "same_filter_reopen": {

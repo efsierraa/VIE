@@ -13,6 +13,8 @@ const ANCHO_MAXIMO_WEB = 720;
 const ALTO_SERIE_WEB = 170;
 const SELECTOR_ENLACES_ESTADO_WEB = "#estadisticas-web a[data-suscripcion-estado]";
 const SELECTOR_ENLACES_TRAFICO_WEB = "#estadisticas-web a[data-web-destino]";
+const ANCLA_PANEL_SUSCRIPCIONES_WEB = "suscripciones-config";
+const ANCLA_FILTRO_SUSCRIPCIONES_WEB = "suscripciones-filtro";
 
 const tarjetaWeb = document.getElementById("estadisticas-web");
 const selectorVentanaWeb = document.getElementById("estadisticas-web-ventana");
@@ -67,6 +69,7 @@ let cargaCompletadaWeb = false;
 let cargaEnCursoWeb = false;
 let temporizadorResizeWeb = null;
 let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
+let ultimaUrlEnlacesWeb = null;
 
 function localeWeb() {
   return typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
@@ -588,11 +591,13 @@ function urlFiltroSuscripcionWeb(estado) {
   } else {
     url.searchParams.set("suscripcion_estado", estado);
   }
-  url.hash = "suscripciones-config";
+  url.hash = ANCLA_PANEL_SUSCRIPCIONES_WEB;
   return url.toString();
 }
 
 function actualizarEnlacesEstadoWeb() {
+  if (location.href === ultimaUrlEnlacesWeb) return;
+  ultimaUrlEnlacesWeb = location.href;
   document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
     const estado = enlace.dataset.suscripcionEstado;
     if (!estado) return;
@@ -638,20 +643,24 @@ function prepararEnlacesEstadoWeb() {
         } catch (error) {
           // Contextos restringidos: la apertura y el foco siguen funcionando.
         }
-        const panel = document.getElementById("suscripciones-config");
+        const panel = document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB);
         if (panel) panel.open = true;
-        const destinoFiltro = document.querySelector("#suscripciones-filtro")
-          ? "#suscripciones-filtro"
-          : "#suscripciones-config";
+        const selectorFiltro = `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`;
+        const destinoFiltro = document.querySelector(selectorFiltro)
+          ? selectorFiltro
+          : `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`;
         if (typeof irAlResultado === "function") irAlResultado(destinoFiltro);
         return;
       }
       enlace.setAttribute("href", destino);
       if (
         typeof recordarDestino === "function" &&
-        document.getElementById("suscripciones-config")
+        document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB)
       ) {
-        recordarDestino("#suscripciones-filtro", "#suscripciones-config");
+        recordarDestino(
+          `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`,
+          `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`,
+        );
       }
     });
   });
