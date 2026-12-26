@@ -2451,12 +2451,8 @@ def _contexto_suscripciones_plataforma(
         )
         suscripciones_truncadas = len(filas) > 100
         filas = filas[:100]
-        if suscripciones_truncadas:
-            suscripciones_total = int(
-                db.query(func.count(Suscripcion.id)).scalar() or 0
-            )
-        else:
-            suscripciones_total = len(filas)
+        # Sin filtro la plantilla no muestra el total; evitar el COUNT extra.
+        suscripciones_total = len(filas)
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(
