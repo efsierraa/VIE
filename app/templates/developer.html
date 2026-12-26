@@ -2,6 +2,7 @@
 {% block title %}{{ t('developer.titulo_pagina') }}{% endblock %}
 {% block content %}
 <h1>{{ t('developer.titulo') }}</h1>
+<noscript><p class="alert alerta">{{ t('developer.sin_script') }}</p></noscript>
 <p class="hint">{{ t('developer.ayuda') }}</p>
 
 <p class="alert alerta" role="note">{{ t('developer.aviso_privacidad', email=email_developer) }}</p>

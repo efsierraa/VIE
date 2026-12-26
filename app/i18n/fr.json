@@ -3459,7 +3459,6 @@
   "plataforma.developer_por": "Activé par",
   "plataforma.developer_desde": "Depuis",
   "plataforma.developer_revocar": "Révoquer",
-  "plataforma.developer_habilitar_cuenta": "Mode développeur",
   "plataforma.developer_chip": "Développeur",
   "plataforma.developer_sin_cuentas": "Aucun compte n’a le mode développeur.",
   "js.plataforma.developer_credenciales_requeridas": "Saisissez le nom d’utilisateur et le code de l’immeuble.",
@@ -3600,5 +3599,7 @@
   "js.plataforma.developer_credenciales_invalidas": "Vérifiez le nom d’utilisateur et le code de l’immeuble : ils ne respectent pas le format requis.",
   "developer.grabacion_incompleta": "L’enregistrement a été interrompu par une erreur et supprimé ; veuillez réessayer.",
   "error.api.developer_cuota_capturas": "Vous avez atteint la limite de captures enregistrées ; supprimez-en une avant d’en envoyer une autre.",
-  "error.api.developer_guardado_fallido": "La modification du mode développeur n’a pas pu être enregistrée ; veuillez réessayer."
+  "error.api.developer_guardado_fallido": "La modification du mode développeur n’a pas pu être enregistrée ; veuillez réessayer.",
+  "developer.sin_script": "Activez JavaScript pour utiliser le laboratoire de captures.",
+  "plataforma.developer_habilitar_cuenta": "Activer le mode développeur"
 }

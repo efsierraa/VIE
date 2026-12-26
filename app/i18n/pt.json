@@ -3459,7 +3459,6 @@
   "plataforma.developer_por": "Habilitou",
   "plataforma.developer_desde": "Desde",
   "plataforma.developer_revocar": "Revogar",
-  "plataforma.developer_habilitar_cuenta": "Modo desenvolvedor",
   "plataforma.developer_chip": "Desenvolvedor",
   "plataforma.developer_sin_cuentas": "Nenhuma conta tem modo desenvolvedor.",
   "js.plataforma.developer_credenciales_requeridas": "Digite o usuário e o código do conjunto.",
@@ -3600,5 +3599,7 @@
   "js.plataforma.developer_credenciales_invalidas": "Verifique o usuário e o código do condomínio: não atendem ao formato exigido.",
   "developer.grabacion_incompleta": "A gravação foi interrompida por um erro e descartada; tente gravar novamente.",
   "error.api.developer_cuota_capturas": "Você atingiu o limite de capturas salvas; remova alguma antes de enviar outra.",
-  "error.api.developer_guardado_fallido": "Não foi possível salvar a alteração do modo desenvolvedor; tente novamente."
+  "error.api.developer_guardado_fallido": "Não foi possível salvar a alteração do modo desenvolvedor; tente novamente.",
+  "developer.sin_script": "Ative o JavaScript para usar o laboratório de capturas.",
+  "plataforma.developer_habilitar_cuenta": "Ativar modo desenvolvedor"
 }

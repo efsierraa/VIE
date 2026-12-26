@@ -3459,7 +3459,6 @@
   "plataforma.developer_por": "Habilitó",
   "plataforma.developer_desde": "Desde",
   "plataforma.developer_revocar": "Revocar",
-  "plataforma.developer_habilitar_cuenta": "Modo developer",
   "plataforma.developer_chip": "Developer",
   "plataforma.developer_sin_cuentas": "Ninguna cuenta tiene modo developer.",
   "js.plataforma.developer_credenciales_requeridas": "Escribe usuario y código del conjunto.",
@@ -3600,5 +3599,7 @@
   "js.plataforma.developer_credenciales_invalidas": "Revisa el usuario y el código del conjunto: no cumplen el formato requerido.",
   "developer.grabacion_incompleta": "La grabación se interrumpió por un error y se descartó; intenta grabar de nuevo.",
   "error.api.developer_cuota_capturas": "Alcanzaste el límite de capturas guardadas; elimina alguna antes de subir otra.",
-  "error.api.developer_guardado_fallido": "No se pudo guardar el cambio del modo developer; inténtalo de nuevo."
+  "error.api.developer_guardado_fallido": "No se pudo guardar el cambio del modo developer; inténtalo de nuevo.",
+  "developer.sin_script": "Activa JavaScript para usar el laboratorio de capturas.",
+  "plataforma.developer_habilitar_cuenta": "Activar modo developer"
 }

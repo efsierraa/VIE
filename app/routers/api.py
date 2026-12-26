@@ -7318,7 +7318,7 @@ def actualizar_directorio_developer(
     try:
         info = modo_developer.configurar_directorio(db, data.material_dir, admin.username)
     except modo_developer.CapturaInvalida as exc:
-        raise HTTPException(400, i18n.tr(request, exc.clave, **exc.parametros)) from exc
+        raise _captura_http_error(exc, request) from exc
     log.info("plataforma_developer_directorio por=%s", admin.username)
     return {"ok": True, **info}
 
@@ -7527,7 +7527,7 @@ def descargar_json_developer(
         )
         raise HTTPException(404, i18n.tr(request, clave)) from exc
     if tamano > modo_developer.MAX_SIDECAR_BYTES:
-        raise HTTPException(413, i18n.t("error.api.developer_archivo_invalido"))
+        raise HTTPException(413, i18n.tr(request, "error.api.developer_archivo_invalido"))
     return FileResponse(
         ruta,
         media_type="application/json",

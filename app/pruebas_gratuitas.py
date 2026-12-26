@@ -1040,7 +1040,10 @@ def _purgar_datos_de_conjuntos(
             )
             if conjunto_ids:
                 consulta_target = consulta_target.filter(
-                    ~DeveloperAccessAudit.conjunto_id.in_(conjunto_ids)
+                    or_(
+                        DeveloperAccessAudit.conjunto_id.is_(None),
+                        ~DeveloperAccessAudit.conjunto_id.in_(conjunto_ids),
+                    )
                 )
             conteo["auditoria_developer"] += consulta_target.delete(
                 synchronize_session=False
@@ -1412,6 +1415,16 @@ def purgar_pruebas_vencidas(
             resumen["pruebas_pospuestas"] += 1
             continue
         archivos_a_borrar = resultado.get("archivos") or []
+        if base_developer is None and any(
+            _es_clave_archivo_developer(clave) for clave in archivos_a_borrar
+        ):
+            db.rollback()
+            log.warning(
+                "prueba_purga_capturas_developer_pospuesta prueba_id=%s",
+                prueba_id,
+            )
+            resumen["errores"] += 1
+            continue
         # Cada candidata se confirma por separado: un fallo de commit revierte
         # solo su transacción y las altas anteriores ya persistidas siguen
         # contabilizadas; los archivos se eliminan únicamente tras el commit.

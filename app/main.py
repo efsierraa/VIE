@@ -1762,8 +1762,59 @@ def _agregar_modo_developer_usuario() -> None:
         _vie_log.warning("users_developer_mode_columna_ya_existente error=%s", exc)
 
 
+def _indice_developer_valido(conn, dialecto: str) -> bool:
+    if dialecto == "sqlite":
+        filas = conn.exec_driver_sql("PRAGMA index_list('developer_captures')").all()
+        coincidencia = [
+            fila for fila in filas
+            if len(fila) > 4 and fila[1] == "ix_developer_captures_sha_label"
+        ]
+        if not coincidencia:
+            return False
+        columnas = [
+            str(fila[2]).lower()
+            for fila in conn.exec_driver_sql(
+                "PRAGMA index_info('ix_developer_captures_sha_label')"
+            ).all()
+            if len(fila) > 2
+        ]
+        definicion = str(
+            conn.exec_driver_sql(
+                "SELECT sql FROM sqlite_master WHERE type='index' "
+                "AND name='ix_developer_captures_sha_label'"
+            ).scalar()
+            or ""
+        ).lower()
+        predicado = " ".join(
+            definicion.partition(" where ")[2].replace("(", " ").replace(")", " ").split()
+        )
+        return bool(
+            coincidencia[0][2] == 1
+            and coincidencia[0][4] == 1
+            and columnas == ["sha256", "label"]
+            and (not definicion or predicado == "sha256 is not null")
+        )
+    fila = conn.exec_driver_sql(
+        "SELECT i.indisunique, i.indpred IS NOT NULL, pg_get_indexdef(i.indexrelid) "
+        "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+        "WHERE c.relname = 'ix_developer_captures_sha_label'"
+    ).first()
+    if fila is None:
+        return False
+    definicion = " ".join(str(fila[2] or "").lower().split()).replace(", ", ",")
+    predicado = " ".join(
+        definicion.partition(" where ")[2].replace("(", " ").replace(")", " ").split()
+    )
+    return bool(
+        fila[0]
+        and fila[1]
+        and "(sha256,label)" in definicion
+        and predicado == "sha256 is not null"
+    )
+
+
 def _asegurar_indice_developer_captures() -> None:
-    """Crea el índice único parcial de capturas solo si falta o está incompleto."""
+    """Crea el índice único parcial de capturas solo si falta o no coincide."""
     insp = inspect(engine)
     if "developer_captures" not in insp.get_table_names():
         return
@@ -1772,61 +1823,7 @@ def _asegurar_indice_developer_captures() -> None:
         return
     try:
         with engine.begin() as conn:
-            correcto = False
-            existe = False
-            if dialecto == "sqlite":
-                filas = conn.exec_driver_sql(
-                    "PRAGMA index_list('developer_captures')"
-                ).all()
-                coincidencia = [
-                    fila for fila in filas if len(fila) > 4 and fila[1] == "ix_developer_captures_sha_label"
-                ]
-                if coincidencia:
-                    existe = True
-                    columnas = [
-                        str(fila[2]).lower()
-                        for fila in conn.exec_driver_sql(
-                            "PRAGMA index_info('ix_developer_captures_sha_label')"
-                        ).all()
-                        if len(fila) > 2
-                    ]
-                    definicion = str(
-                        conn.exec_driver_sql(
-                            "SELECT sql FROM sqlite_master WHERE type='index' "
-                            "AND name='ix_developer_captures_sha_label'"
-                        ).scalar()
-                        or ""
-                    ).lower()
-                    normalizada = " ".join(
-                        definicion.replace("(", " ").replace(")", " ").split()
-                    )
-                    predicado_ok = (
-                        not definicion
-                        or ("where" in normalizada and "sha256 is not null" in normalizada)
-                    )
-                    correcto = bool(
-                        coincidencia[0][2] == 1
-                        and coincidencia[0][4] == 1
-                        and columnas == ["sha256", "label"]
-                        and predicado_ok
-                    )
-            else:
-                fila = conn.exec_driver_sql(
-                    "SELECT i.indisunique, i.indpred IS NOT NULL, "
-                    "pg_get_indexdef(i.indexrelid) "
-                    "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
-                    "WHERE c.relname = 'ix_developer_captures_sha_label'"
-                ).first()
-                if fila is not None:
-                    existe = True
-                    definicion = " ".join(str(fila[2] or "").lower().split()).replace(", ", ",")
-                    correcto = bool(
-                        fila[0]
-                        and fila[1]
-                        and "(sha256,label)" in definicion
-                        and "sha256 is not null" in definicion
-                    )
-            if correcto:
+            if _indice_developer_valido(conn, dialecto):
                 return
             duplicados = conn.exec_driver_sql(
                 "SELECT COUNT(*) FROM (SELECT 1 FROM developer_captures "
@@ -1839,6 +1836,12 @@ def _asegurar_indice_developer_captures() -> None:
                 )
                 _vie_log.error("developer_captures_indice_duplicados detalle=%s", mensaje)
                 raise RuntimeError(mensaje)
+            existe = conn.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='index' "
+                "AND name='ix_developer_captures_sha_label'"
+                if dialecto == "sqlite"
+                else "SELECT 1 FROM pg_indexes WHERE indexname='ix_developer_captures_sha_label'"
+            ).first() is not None
             if existe:
                 conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
             conn.exec_driver_sql(
@@ -1848,6 +1851,12 @@ def _asegurar_indice_developer_captures() -> None:
     except SQLAlchemyError as exc:
         if _error_de_conexion(exc):
             raise
+        try:
+            with engine.connect() as conn:
+                if _indice_developer_valido(conn, dialecto):
+                    return
+        except SQLAlchemyError:
+            pass
         _vie_log.error(
             "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
         )

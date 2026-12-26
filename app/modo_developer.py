@@ -216,7 +216,8 @@ def email_desarrolladores() -> str:
         return EMAIL_DESARROLLADORES_DEFECTO
     dominio = correo.rsplit("@", 1)[-1] if "@" in correo else ""
     if dominio != "vie-app.co":
-        log.warning("developer_email_fuera_dominio dominio=%s", dominio)
+        log.warning("developer_email_fuera_dominio; se usa el destino por defecto")
+        return EMAIL_DESARROLLADORES_DEFECTO
     return correo
 
 
@@ -448,8 +449,12 @@ def _escribir_atomico(ruta: Path, datos: bytes) -> None:
 def _ruta_segura(base: Path, clave: str) -> Path:
     if not clave or clave != Path(clave).name or clave in (".", ".."):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
-    ruta = (base / clave).resolve()
-    if ruta == base or not ruta.is_relative_to(base):
+    base_resuelta = base.resolve()
+    cruda = base_resuelta / clave
+    if cruda.is_symlink():
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    ruta = cruda.resolve()
+    if ruta == base_resuelta or not ruta.is_relative_to(base_resuelta):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
     return ruta
 
@@ -558,7 +563,7 @@ def guardar_captura(
         if existente is not None:
             if existente.user_id == user.id:
                 return existente, False
-            raise CapturaInvalida("error.api.developer_captura_duplicada")
+            raise CapturaInvalida("error.api.developer_conflicto_guardado")
     total_usuario = (
         db.query(DeveloperCapture)
         .filter(DeveloperCapture.user_id == user.id)
@@ -649,7 +654,7 @@ def guardar_captura(
             if existente is not None:
                 if existente.user_id == user.id:
                     return existente, False
-                raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
+                raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
         raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
     except Exception as exc:
         db.rollback()
@@ -749,8 +754,14 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
     adjuntos: list[dict] = []
     if captura.video_key:
         ruta_video = _ruta_segura(base, captura.video_key)
-        if not ruta_video.is_file():
+        if not ruta_video.is_file() or ruta_video.is_symlink():
             raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
+        if ruta_video.stat().st_size > MAX_VIDEO_BYTES:
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                estado_http=413,
+                max=MAX_VIDEO_BYTES // (1024 * 1024),
+            )
         datos_video = ruta_video.read_bytes()
         if len(datos_video) > MAX_VIDEO_BYTES:
             raise CapturaInvalida(
@@ -769,8 +780,10 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
             }
         )
     ruta_sidecar = _ruta_segura(base, captura.sidecar_key)
-    if not ruta_sidecar.is_file():
+    if not ruta_sidecar.is_file() or ruta_sidecar.is_symlink():
         raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
+    if ruta_sidecar.stat().st_size > MAX_SIDECAR_BYTES:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
     datos_sidecar = ruta_sidecar.read_bytes()
     if len(datos_sidecar) > MAX_SIDECAR_BYTES:
         raise CapturaInvalida("error.api.developer_archivo_invalido")

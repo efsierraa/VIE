@@ -151,9 +151,8 @@ class AdaptadorEmail:
 
         Cada adjunto es un dict con bytes, filename, maintype y subtype. Los
         adjuntos vienen validados por el llamador; aquí solo se ensambla el
-        mensaje y se envía por el mismo SMTP global. Las cabeceras X-* inválidas
-        se descartan con warning (no lanzan error), por lo que el llamador debe
-        validar sus propios nombres/valores si necesita garantía.
+        mensaje y se envía por el mismo SMTP global. Una cabecera X-* con nombre
+        o valor inválido lanza RuntimeError antes de abrir SMTP.
         """
         if not self.habilitado_global or not self.configurado:
             raise RuntimeError("canal_email_no_habilitado")
@@ -193,12 +192,9 @@ class AdaptadorEmail:
                 or len(valor) > 300
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in valor)
             ):
-                log.warning(
-                    "correo_cabecera_ignorada nombre=%s motivo=%s",
-                    str(nombre or "")[:80],
-                    "formato_invalido",
+                raise RuntimeError(
+                    f"cabecera_invalida:{str(nombre or '')[:80]}"
                 )
-                continue
             mensaje[nombre] = valor
         mensaje.set_content(texto)
         for adjunto in adjuntos or []:
