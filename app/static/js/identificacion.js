@@ -921,6 +921,7 @@
     motor.rafagaCanvas = null;
     motor.rafagaContexto = null;
     motor.rafagaBuffers = null;
+    motor.rafagaGeometria = null;
     motor.rafagaImagen = null;
   }
 
@@ -973,6 +974,7 @@
       rafagaCanvas: null,
       rafagaContexto: null,
       rafagaBuffers: null,
+      rafagaGeometria: null,
       rafagaImagen: null,
     };
   }
@@ -1015,72 +1017,85 @@
   }
 
   async function capturarRafagaDocumento(inst, video, motor) {
-    const api = apiEstabilizacionDocumento();
-    const medidas = api ? medidasDocumento(inst, video) : null;
-    if (!medidas) return null;
-    const { anchoRecorte, altoRecorte } = medidas;
-    const total = anchoRecorte * altoRecorte;
-    if (!motor.rafagaCanvas) motor.rafagaCanvas = document.createElement("canvas");
-    const temporal = motor.rafagaCanvas;
-    if (temporal.width !== anchoRecorte || temporal.height !== altoRecorte) {
-      temporal.width = anchoRecorte;
-      temporal.height = altoRecorte;
-      motor.rafagaContexto = null;
-    }
-    if (!motor.rafagaContexto) {
-      motor.rafagaContexto = temporal.getContext("2d", { willReadFrequently: true });
-    }
-    const ctx = motor.rafagaContexto;
-    if (!ctx) return null;
-    const buffers = motor.rafagaBuffers && motor.rafagaBuffers[0]
-      && motor.rafagaBuffers[0].length === total
-      ? motor.rafagaBuffers
-      : [new Uint8Array(total), new Uint8Array(total), new Uint8Array(total)];
-    motor.rafagaBuffers = buffers;
-    const capturar = (destino) => {
-      dibujarRecorteDocumento(ctx, video, medidas);
-      const imagen = ctx.getImageData(0, 0, anchoRecorte, altoRecorte);
-      const datos = imagen && imagen.data ? imagen.data : null;
-      if (!datos) return false;
-      for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-        destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+    try {
+      const api = apiEstabilizacionDocumento();
+      const medidas = api ? medidasDocumento(inst, video) : null;
+      if (!medidas) return null;
+      const { anchoRecorte, altoRecorte } = medidas;
+      const total = anchoRecorte * altoRecorte;
+      if (!motor.rafagaCanvas) motor.rafagaCanvas = document.createElement("canvas");
+      const temporal = motor.rafagaCanvas;
+      if (temporal.width !== anchoRecorte || temporal.height !== altoRecorte) {
+        temporal.width = anchoRecorte;
+        temporal.height = altoRecorte;
+        motor.rafagaContexto = null;
       }
-      return true;
-    };
-    const vistos = [];
-    if (!capturar(buffers[0])) return null;
-    vistos.push(buffers[0]);
-    for (let i = 1; i < buffers.length; i += 1) {
-      const hay = await api.siguienteFotograma(video);
+      if (!motor.rafagaContexto) {
+        motor.rafagaContexto = temporal.getContext("2d", { willReadFrequently: true });
+      }
+      const ctx = motor.rafagaContexto;
+      if (!ctx) return null;
+      const geometria = motor.rafagaGeometria;
+      const buffers = motor.rafagaBuffers && motor.rafagaBuffers[0]
+        && geometria && geometria.ancho === anchoRecorte && geometria.alto === altoRecorte
+        ? motor.rafagaBuffers
+        : [new Uint8Array(total), new Uint8Array(total), new Uint8Array(total)];
+      motor.rafagaBuffers = buffers;
+      motor.rafagaGeometria = { ancho: anchoRecorte, alto: altoRecorte };
+      const capturar = (destino) => {
+        dibujarRecorteDocumento(ctx, video, medidas);
+        const imagen = ctx.getImageData(0, 0, anchoRecorte, altoRecorte);
+        const datos = imagen && imagen.data ? imagen.data : null;
+        if (!datos) return false;
+        for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+          destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+        }
+        return true;
+      };
+      const vistos = [];
+      if (!capturar(buffers[0])) return null;
+      vistos.push(buffers[0]);
+      for (let i = 1; i < buffers.length; i += 1) {
+        const hay = await api.siguienteFotograma(video);
+        if (inst.motorDocumento !== motor || inst.destruido) return null;
+        if (!hay) break;
+        if (!capturar(buffers[i])) break;
+        vistos.push(buffers[i]);
+      }
       if (inst.motorDocumento !== motor || inst.destruido) return null;
-      if (!hay) break;
-      if (!capturar(buffers[i])) break;
-      vistos.push(buffers[i]);
+      let resultado = null;
+      try {
+        resultado = api.estabilizarRafaga(vistos, anchoRecorte, altoRecorte);
+      } catch (err) {
+        console.error("estabilizar ráfaga de documento:", err);
+        return null;
+      }
+      const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+      if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+        canvas.width = anchoRecorte;
+        canvas.height = altoRecorte;
+      }
+      const contexto = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+      if (!contexto) return null;
+      if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
+        motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
+      }
+      const imagen = motor.rafagaImagen;
+      const salida = imagen.data;
+      const gris = resultado.cuadro;
+      for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+        const valor = gris[i];
+        salida[j] = valor;
+        salida[j + 1] = valor;
+        salida[j + 2] = valor;
+        salida[j + 3] = 255;
+      }
+      contexto.putImageData(imagen, 0, 0);
+      return { canvas, imagen };
+    } catch (err) {
+      console.error("capturar ráfaga de documento:", err);
+      return null;
     }
-    if (inst.motorDocumento !== motor || inst.destruido) return null;
-    const resultado = api.estabilizarRafaga(vistos, anchoRecorte, altoRecorte);
-    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
-    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
-      canvas.width = anchoRecorte;
-      canvas.height = altoRecorte;
-    }
-    const contexto = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
-    if (!contexto) return null;
-    if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
-      motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
-    }
-    const imagen = motor.rafagaImagen;
-    const salida = imagen.data;
-    const gris = resultado.cuadro;
-    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-      const valor = gris[i];
-      salida[j] = valor;
-      salida[j + 1] = valor;
-      salida[j + 2] = valor;
-      salida[j + 3] = 255;
-    }
-    contexto.putImageData(imagen, 0, 0);
-    return { canvas, imagen };
   }
 
   function recortarDocumento(inst, video) {
@@ -1109,8 +1124,11 @@
 
   function textoQrDeResultado(qr) {
     if (!qr) return "";
+    if (typeof qr.data === "string" && qr.data) return qr.data;
     const bytes = qr.binaryData;
     if (bytes && typeof bytes.length === "number" && bytes.length) {
+      // Respaldo binario (QR de cédula): conserva cada byte como Latin-1 para
+      // que el analizador del servidor reciba el contenido original.
       let texto = "";
       for (let i = 0; i < bytes.length; i += 4096) {
         const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
@@ -1118,7 +1136,7 @@
       }
       return texto;
     }
-    return typeof qr.data === "string" ? qr.data : "";
+    return "";
   }
 
   function grisPixel(datos, indice) {
@@ -1287,10 +1305,12 @@
     const apiEst = apiEstabilizacionDocumento();
     if (apiEst && apiEst.estabilizacionActiva()) {
       const estable = await capturarRafagaDocumento(inst, video, motor);
-      if (!estable) return "";
-      canvas = estable.canvas;
-      imagen = estable.imagen;
-    } else {
+      if (estable) {
+        canvas = estable.canvas;
+        imagen = estable.imagen;
+      }
+    }
+    if (!canvas) {
       canvas = recortarDocumento(inst, video);
       if (!canvas) return "";
       try {
@@ -2640,5 +2660,7 @@
     get tipos() {
       return perfilDelDocumento().tipos || [];
     },
+    cargarJsQR,
+    textoQrDeResultado,
   };
 })();

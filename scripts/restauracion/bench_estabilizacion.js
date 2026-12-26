@@ -1,6 +1,10 @@
-// Banco v3: candidatos de estabilización de imagen para el lector de códigos.
+// Banco de estabilización de imagen para el lector de códigos.
 // Simula temblor de mano (tremor fisiológico ~9–11 Hz + deriva lenta), desenfoque
 // de movimiento durante la exposición, textura de fondo y ruido de sensor.
+// Salida por configuración: `ok` es el número de ráfagas con lectura exacta por
+// consenso de ≥2 filas; el TOTAL final añade `falso` (Code128 válido con otro
+// texto) y `fallo`. `TOTAL por candidato` usa el denominador común (756).
+// Uso: node scripts/restauracion/bench_estabilizacion.js
 "use strict";
 
 const path = require("path");
@@ -79,8 +83,11 @@ function crearFondo(rng, texturado) {
 }
 
 function crearCuadroLimpio(modulo, fase, texturado = true) {
-  const rng = azar32(0x51a7 + Math.round(modulo * 100) + Math.round(fase * 1000));
-  const base = crearFondo(rng, texturado);
+  const semilla = 0x51a7 + Math.round(modulo * 100) + Math.round(fase * 1000);
+  // Semillas separadas para fondo y código: cambiar el orden del dibujo no
+  // altera el ruido de ninguna de las dos capas.
+  const base = crearFondo(azar32(semilla), texturado);
+  const rng = azar32(semilla + 0x9e3779b9);
   const anchoCodigo = PATRON.length * modulo;
   const x0 = Math.round((W - anchoCodigo) / 2);
   const margenX = 22;
@@ -241,7 +248,7 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
       if (costo < mejor) { mejor = costo; bx = dx; by = dy; }
     }
   }
-  return { x: bx, y: by, costo: mejor };
+  return { x: bx, y: by, costo: Number.isFinite(mejor) ? mejor : 0 };
 }
 
 function gradientesReducidos(red) {
@@ -338,7 +345,9 @@ function prepararReducidos(cuadros) {
   });
 }
 
-// Devuelve desplazamiento del contenido de `objetivo` respecto de `referencia`.
+// Devuelve el desplazamiento del contenido de `objetivo` respecto de
+// `referencia`: `objetivo(x + dx, y + dy)` se parece a `referencia(x, y)`. El
+// signo es el mismo que usa `promediar` al muestrear cada cuadro en la referencia.
 function estimarDesplazamiento(refRed, objRed, radioPx) {
   prepararPiramide();
   const radioGrueso = Math.max(1, Math.ceil(radioPx / PIRAMIDE.grueso));
@@ -453,10 +462,9 @@ function crearCandidatos(cuadros, opciones = {}) {
     const est = medir("registro_par", () => estimarDesplazamiento(reducidos[refIdx], reducidos[k], radio));
     desplazamientos.push([est.dx, est.dy]);
   }
-  // Los desplazamientos se miden respecto de la referencia; para componer hay
-  // que llevar cada cuadro a las coordenadas de la referencia.
-  const aRef = desplazamientos.map(([dx, dy]) => [dx, dy]);
-  const armar = (pesos, subpixel = false) => promediar(cuadros, ref, aRef, pesos, subpixel);
+  // Los desplazamientos se miden respecto de la referencia y se aplican tal
+  // cual: `cuadro(x + dx, y + dy)` se muestrea en las coordenadas de la referencia.
+  const armar = (pesos, subpixel = false) => promediar(cuadros, ref, desplazamientos, pesos, subpixel);
   const igual = medir("alineado_medio", () => armar(pesosDe(puntajes, "igual")));
   const cuadratico = medir("alineado_ponderado", () => armar(pesosDe(puntajes, "cuadratico")));
   const top2 = medir("alineado_top2", () => armar(pesosDe(puntajes, "top2")));
@@ -557,73 +565,66 @@ function filaFba(cuadros, y, potencia) {
   return fila;
 }
 
-function decodificarCuadroFba(cuadros, potencia = 2) {
-  const cuentas = new Map();
-  for (let f = 0; f < 5; f += 1) {
-    const y = BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f));
-    const fila = filaFba(cuadros, y, potencia);
-    let mejor = null;
-    let mejorCalidad = -1;
-    for (const opciones of OPCIONES_DECODE) {
-      const r = util.decodificarCode128(fila, opciones);
-      if (!r || !r.texto) continue;
-      const calidad = util.calidadCode128(r.costo, r.simbolos);
-      if (calidad > mejorCalidad) {
-        mejorCalidad = calidad;
-        mejor = r;
-      }
+// Decodifica cinco filas del código con la misma familia de configuraciones
+// del lector y exige consenso de al menos dos filas. Cada fila se queda con
+// su lectura de mejor calidad (menor costo normalizado), como en el lector.
+function leerMejorFila(fila) {
+  let mejor = null;
+  let mejorCalidad = -1;
+  for (const opciones of OPCIONES_DECODE) {
+    const r = util.decodificarCode128(fila, opciones);
+    if (!r || !r.texto) continue;
+    const calidad = util.calidadCode128(r.costo, r.simbolos);
+    if (calidad > mejorCalidad) {
+      mejorCalidad = calidad;
+      mejor = r;
     }
-    if (!mejor) continue;
-    cuentas.set(mejor.texto, (cuentas.get(mejor.texto) || 0) + 1);
+  }
+  return mejor ? mejor.texto : null;
+}
+
+function evaluarConsenso(textos) {
+  const cuentas = new Map();
+  for (const texto of textos) {
+    if (!texto) continue;
+    cuentas.set(texto, (cuentas.get(texto) || 0) + 1);
   }
   let exacto = 0;
   let peor = 0;
+  // Solo se usan los conteos; un empate con texto incorrecto se clasifica como
+  // falso sin depender del orden de inserción del Map.
   for (const [texto, n] of cuentas) {
     if (texto === TEXTO) exacto = n;
     else if (n > peor) peor = n;
   }
   if (exacto >= 2 && exacto > peor) return "ok";
-  if (peor >= 2 && peor >= exacto) return "falso";
   if (peor > 0 && peor >= exacto) return "falso";
   return "fallo";
 }
 
-// --- Evaluación ---------------------------------------------------------
-
-// Decodifica cinco filas del código con la misma familia de configuraciones
-// del lector y exige consenso de al menos dos filas. Cada fila se queda con
-// su lectura de mejor calidad (menor costo normalizado), como en el lector.
-function decodificarCuadro(cuadro) {
-  const cuentas = new Map();
+function filasDeCuadro(cuadro) {
+  const filas = [];
   for (let f = 0; f < 5; f += 1) {
     const y = BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f));
     const fila = new Float32Array(W);
     const base = y * W;
     for (let x = 0; x < W; x += 1) fila[x] = cuadro[base + x];
-    let mejor = null;
-    let mejorCalidad = -1;
-    for (const opciones of OPCIONES_DECODE) {
-      const r = util.decodificarCode128(fila, opciones);
-      if (!r || !r.texto) continue;
-      const calidad = util.calidadCode128(r.costo, r.simbolos);
-      if (calidad > mejorCalidad) {
-        mejorCalidad = calidad;
-        mejor = r;
-      }
-    }
-    if (!mejor) continue;
-    cuentas.set(mejor.texto, (cuentas.get(mejor.texto) || 0) + 1);
+    filas.push(fila);
   }
-  let exacto = 0;
-  let peor = 0;
-  for (const [texto, n] of cuentas) {
-    if (texto === TEXTO) exacto = n;
-    else if (n > peor) peor = n;
+  return filas;
+}
+
+function decodificarCuadro(cuadro) {
+  return evaluarConsenso(filasDeCuadro(cuadro).map(leerMejorFila));
+}
+
+function decodificarCuadroFba(cuadros, potencia = 2) {
+  const textos = [];
+  for (let f = 0; f < 5; f += 1) {
+    const y = BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f));
+    textos.push(leerMejorFila(filaFba(cuadros, y, potencia)));
   }
-  if (exacto >= 2 && exacto > peor) return "ok";
-  if (peor >= 2 && peor >= exacto) return "falso";
-  if (peor > 0 && peor >= exacto) return "falso";
-  return "fallo";
+  return evaluarConsenso(textos);
 }
 
 function simular(cfg, opciones = {}) {
@@ -633,7 +634,8 @@ function simular(cfg, opciones = {}) {
   const inicial = opciones.inicial || 4;
   const ventana = opciones.ventana || 3;
   const fps = opciones.fps || 30;
-  const cuadrosTotales = Math.ceil((intentos * 0.15 * fps)) + ventana + 1;
+  const intervaloIntento = 0.15;
+  const cuadrosTotales = Math.ceil((intentos * intervaloIntento * fps)) + ventana + 1;
   const fotogramas = [];
   for (let i = 0; i < cuadrosTotales; i += 1) {
     fotogramas.push(capturar(base, i / fps, cfg, rng));
@@ -648,7 +650,7 @@ function simular(cfg, opciones = {}) {
     conteo[nombre][lectura] += 1;
   };
   for (let k = inicial; k < intentos; k += 1) {
-    const indice = Math.min(cuadrosTotales - 1, Math.round(k * 0.15 * fps));
+    const indice = Math.min(cuadrosTotales - 1, Math.round(k * intervaloIntento * fps));
     const ring = fotogramas.slice(indice - ventana + 1, indice + 1);
     const salidas = crearCandidatos(ring, opciones);
     for (const nombre of nombres) {
@@ -698,7 +700,11 @@ if (require.main === module) {
     }));
   }
   const nTotal = Object.values(total)[0];
-  console.log("TOTAL casos por candidato", nTotal.ok + nTotal.falso + nTotal.fallo, JSON.stringify(total, null, 2));
+  console.log(
+    "TOTAL ok=lectura exacta (consenso >=2 filas), falso=Code128 valido con otro texto, fallo=sin lectura; denominador comun:",
+    nTotal.ok + nTotal.falso + nTotal.fallo,
+  );
+  console.log("TOTAL por candidato", JSON.stringify(total, null, 2));
   imprimirTiempos();
   console.log("ms", Date.now() - t0);
 }

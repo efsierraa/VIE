@@ -59,6 +59,8 @@
     const paso = Number.isFinite(opciones.paso) && opciones.paso > 0
       ? Math.max(1, Math.round(opciones.paso))
       : Math.max(1, Math.round(Math.max(ancho, alto) / MAX_LADO_BUSQUEDA));
+    // `roiEntero` ya recorta al cuadro; se repite el límite para que un ROI
+    // externo inválido no produzca índices fuera de rango ni NaN.
     const xIni = Math.max(paso, roi.x0 + paso);
     const yIni = Math.max(paso, roi.y0 + paso);
     const xFin = Math.min(ancho - paso, roi.x1 - paso);
@@ -154,7 +156,7 @@
         }
       }
     }
-    return { x: mejorX, y: mejorY, costo: mejor };
+    return { x: mejorX, y: mejorY, costo: Number.isFinite(mejor) ? mejor : 0 };
   }
 
   function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5) {
@@ -240,7 +242,9 @@
     return { reducidos, factorGrueso, factorFino };
   }
 
-  // Desplazamiento del contenido de `objetivo` respecto de `referencia`.
+  // Desplazamiento del contenido de `objetivo` respecto de `referencia`:
+  // `objetivo(x + dx, y + dy)` se parece a `referencia(x, y)`. El signo es el
+  // mismo que usa `componerFusion` al muestrear cada cuadro en la referencia.
   function estimarDesplazamiento(refRed, objRed, radioPx, factorGrueso, factorFino) {
     const radioGrueso = Math.max(1, Math.ceil(radioPx / factorGrueso));
     const grueso = bloquesGruesos(refRed.grueso, objRed.grueso, radioGrueso, refRed.rejilla);
@@ -320,6 +324,7 @@
       puntajes,
       desplazamientos: validos.map(() => [0, 0]),
       nitidez: puntajes[indiceNitido],
+      nitidezFusion: null,
     };
     if (validos.length < 2 || opciones.sinAlineacion) return base;
     const maxLado = Math.max(ancho, alto);
@@ -338,7 +343,7 @@
     });
     const hayMovimiento = desplazamientos.some(([dx, dy]) => Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5);
     if (!hayMovimiento) {
-      return { ...base, desplazamientos };
+      return { ...base, desplazamientos, nitidezFusion: null };
     }
     const pesos = pesosDe(puntajes, indiceNitido);
     const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roi);
@@ -352,6 +357,7 @@
         puntajes,
         desplazamientos,
         nitidez: nitidezFusion,
+        nitidezFusion,
       };
     }
     return { ...base, desplazamientos, nitidezFusion };
@@ -361,9 +367,10 @@
   // no avanza o no existe la API, resuelve false y el lector sigue con lo que tenga.
   function siguienteFotograma(video, opciones = {}) {
     const timeoutMs = Number.isFinite(opciones.timeoutMs) ? opciones.timeoutMs : 120;
-    const esperaSinApi = Number.isFinite(opciones.esperaSinApi) ? opciones.esperaSinApi : 35;
     return new Promise((resolver) => {
-      if (!video) {
+      if (!video || typeof video.requestVideoFrameCallback !== "function") {
+        // Sin la API no se puede saber si el vídeo avanzó: es preferible no
+        // armar una ráfaga de cuadros repetidos y seguir con el cuadro actual.
         resolver(false);
         return;
       }
@@ -379,18 +386,16 @@
         }
         resolver(ok);
       };
-      if (typeof video.requestVideoFrameCallback === "function") {
-        try {
-          id = video.requestVideoFrameCallback(() => terminar(true));
-        } catch (err) {
-          id = null;
-        }
+      try {
+        id = video.requestVideoFrameCallback(() => terminar(true));
+      } catch (err) {
+        id = null;
       }
-      if (id !== null) {
-        temporizador = setTimeout(() => terminar(false), timeoutMs);
-      } else {
-        temporizador = setTimeout(() => terminar(true), esperaSinApi);
+      if (id === null) {
+        terminar(false);
+        return;
       }
+      temporizador = setTimeout(() => terminar(false), timeoutMs);
     });
   }
 

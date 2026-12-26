@@ -127,7 +127,6 @@ function guardarCamaraSeleccionada(deviceId) {
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
-const CLAVE_ESTABILIZACION_IMAGEN = "vie_estabilizacion_imagen";
 const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
 const TEXTO_SCRIPT_NO_DISPONIBLE = window.tSeguro("js.porteria.script_no_disponible");
 const MENSAJE_SCRIPT_NO_CARGADO = window.tSeguro("js.porteria.script_no_cargado");
@@ -323,29 +322,17 @@ function apiEstabilizacionImagen() {
 
 function claveEstabilizacionImagen() {
   const api = apiEstabilizacionImagen();
-  return api ? api.CLAVE_ESTABILIZACION : CLAVE_ESTABILIZACION_IMAGEN;
+  return api ? api.CLAVE_ESTABILIZACION : "";
 }
 
 function preferenciaEstabilizacionActiva() {
   const api = apiEstabilizacionImagen();
-  if (api) return Boolean(api.estabilizacionActiva());
-  try {
-    return localStorage.getItem(claveEstabilizacionImagen()) === "1";
-  } catch (err) {
-    return false;
-  }
+  return api ? Boolean(api.estabilizacionActiva()) : false;
 }
 
 function guardarPreferenciaEstabilizacion(activa) {
   const api = apiEstabilizacionImagen();
-  if (api) return Boolean(api.guardarEstabilizacion(activa));
-  try {
-    localStorage.setItem(claveEstabilizacionImagen(), activa ? "1" : "0");
-    return true;
-  } catch (err) {
-    console.error("guardar preferencia de estabilización:", err);
-    return false;
-  }
+  return api ? Boolean(api.guardarEstabilizacion(activa)) : false;
 }
 
 function sincronizarConfigEstabilizacion() {
@@ -353,8 +340,10 @@ function sincronizarConfigEstabilizacion() {
   if (!checkbox) return;
   const api = apiEstabilizacionImagen();
   checkbox.disabled = !api;
-  checkbox.checked = api ? Boolean(api.estabilizacionActiva()) : preferenciaEstabilizacionActiva();
+  checkbox.checked = api ? Boolean(api.estabilizacionActiva()) : false;
   delete checkbox.dataset.editado;
+  const aviso = document.getElementById("config-camara-estabilizacion-sin-modulo");
+  if (aviso) aviso.hidden = Boolean(api);
 }
 
 function sincronizarConfigPreferencias() {
@@ -869,6 +858,11 @@ function cargarJsQr() {
 
 function textoQrDeResultado(qr) {
   if (!qr) return "";
+  // Los QR de los visores son texto; `data` conserva UTF-8. El respaldo binario
+  // mantiene cada byte como Latin-1; la cámara de documentos comparte este helper.
+  const api = window.Identificacion;
+  if (api && typeof api.textoQrDeResultado === "function") return api.textoQrDeResultado(qr);
+  if (typeof qr.data === "string" && qr.data) return qr.data;
   const bytes = qr.binaryData;
   if (bytes && typeof bytes.length === "number" && bytes.length) {
     let texto = "";
@@ -878,17 +872,28 @@ function textoQrDeResultado(qr) {
     }
     return texto;
   }
-  return typeof qr.data === "string" ? qr.data : "";
+  return "";
 }
 
+const MS_ENTRE_QR_ESTABILIZADO = 300;
+let ultimaLecturaQrEstabilizadoMs = 0;
+
 // Decodifica QR sobre el cuadro estabilizado cuando no hay BarcodeDetector nativo
-// de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo.
+// de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo
+// y como máximo una vez cada 300 ms para no competir con el lector principal.
 async function decodificarQrEstabilizado(canvas) {
   if (!canvas || typeof canvas.width !== "number" || !canvas.width) return "";
   const api = window.EstabilizacionImagen;
   if (!api || typeof api.estabilizacionActiva !== "function" || !api.estabilizacionActiva()) return "";
+  const ahora = Date.now();
+  if (ahora - ultimaLecturaQrEstabilizadoMs < MS_ENTRE_QR_ESTABILIZADO) return "";
+  ultimaLecturaQrEstabilizadoMs = ahora;
   try {
-    await cargarJsQr();
+    if (window.Identificacion && typeof window.Identificacion.cargarJsQR === "function") {
+      await window.Identificacion.cargarJsQR();
+    } else {
+      await cargarJsQr();
+    }
   } catch (err) {
     console.warn("cargar jsQR para QR estabilizado:", err);
     return "";
@@ -1498,6 +1503,7 @@ function inicializarConfiguracionCamara() {
         }
         if (restauracionIa) delete restauracionIa.dataset.editado;
         if (estabilizacion) delete estabilizacion.dataset.editado;
+        sincronizarConfigEstabilizacion();
         actualizarEstadoRestauracion();
         dialogo.close();
       });
@@ -1589,8 +1595,9 @@ function inicializarConfiguracionCamara() {
       }
       if (!esLocal) return;
       // key === null corresponde a localStorage.clear() de otra pestaña.
+      const claveEst = claveEstabilizacionImagen();
       const esRestauracion = e.key === null || e.key === claveRestauracionIa();
-      const esEstabilizacion = e.key === null || e.key === claveEstabilizacionImagen();
+      const esEstabilizacion = e.key === null || (Boolean(claveEst) && e.key === claveEst);
       if (!esRestauracion && !esEstabilizacion) return;
       if (esRestauracion) {
         actualizarEstadoRestauracion();

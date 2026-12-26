@@ -110,7 +110,7 @@ salida.error_vacio = errorVacio.includes("faltan cuadros");
     cancelVideoFrameCallback() {},
   };
   salida.espera_timeout = await api.siguienteFotograma(sinRespuesta, { timeoutMs: 8 });
-  salida.espera_fallback = await api.siguienteFotograma({}, { esperaSinApi: 3, timeoutMs: 20 });
+  salida.espera_fallback = await api.siguienteFotograma({}, { timeoutMs: 20 });
   process.stdout.write(JSON.stringify(salida));
 })();
 """
@@ -131,7 +131,7 @@ salida.error_vacio = errorVacio.includes("faltan cuadros");
     assert datos["error_vacio"] is True
     assert datos["espera_api"] is True
     assert datos["espera_timeout"] is False
-    assert datos["espera_fallback"] is True
+    assert datos["espera_fallback"] is False
     # El registro debe acercarse al desplazamiento real de cada cuadro.
     reales = [(0, 0), (5, 2), (-3, 4)]
     ref = datos["rafaga_referencia"]
@@ -376,12 +376,16 @@ def test_estabilizacion_presente_en_todos_los_lectores_y_configuracion():
     porteria = Path("app/static/js/porteria.js").read_text(encoding="utf-8")
     for texto in (
         "EstabilizacionImagen",
-        "vie_estabilizacion_imagen",
+        "CLAVE_ESTABILIZACION",
         "config-camara-estabilizacion",
+        "config-camara-estabilizacion-sin-modulo",
         "decodificarQrEstabilizado",
         "cargarJsQr",
     ):
         assert texto in porteria
+    modulo = Path("app/static/js/estabilizacion_imagen.js").read_text(encoding="utf-8")
+    assert 'vie_estabilizacion_imagen' in modulo
+    assert 'CLAVE_ESTABILIZACION' in modulo
     escaneo = Path("app/static/js/escaneo_barras.js").read_text(encoding="utf-8")
     for texto in ("EstabilizacionImagen", "estabilizarRafaga", "decodificarQr", "capturarRafaga", "rafagas"):
         assert texto in escaneo

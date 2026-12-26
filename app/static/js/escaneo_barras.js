@@ -874,6 +874,13 @@
     return tieneLectura && tieneRafaga && tieneEspera ? api : null;
   }
 
+  function textoErrorRafaga() {
+    if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
+      return window.tSeguro("js.porteria.no_capturar_rafaga");
+    }
+    return "No se pudo capturar la ráfaga de la cámara; se usó el cuadro actual.";
+  }
+
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
   function crearPasadas() {
@@ -935,6 +942,7 @@
       rafagaCuadros: 0,
       rafagaElegida: 0,
       rafagaMetodo: "unico",
+      rafagaImagenPintar: null,
       rafagas: 0,
       rafagaActivaPrevia: false,
       linea: null,
@@ -1381,6 +1389,8 @@
       estado.rafagaCuadros = 0;
       estado.rafagaElegida = 0;
       estado.rafagaMetodo = "unico";
+      estado.rafagaImagenPintar = null;
+      estado.rafagas = 0;
       estado.rafagaActivaPrevia = false;
       estado.linea = null;
       estado.lineaRealce = null;
@@ -1457,6 +1467,7 @@
       estado.rafagaCuadros = 0;
       estado.rafagaElegida = 0;
       estado.rafagaMetodo = "unico";
+      estado.rafagaImagenPintar = null;
       estado.cuadroAnalisis = estado.cuadro;
       const bloquesX = Math.ceil(estado.ancho / BLOQUE_ESTABILIDAD);
       const bloquesY = Math.ceil(estado.alto / BLOQUE_ESTABILIDAD);
@@ -1508,7 +1519,13 @@
 
     function pintarCuadroEnCanvas() {
       if (!estado.contexto || !estado.cuadro) return;
-      const imagen = estado.contexto.createImageData(estado.ancho, estado.alto);
+      if (!estado.rafagaImagenPintar
+        || estado.rafagaImagenPintar.width !== estado.ancho
+        || estado.rafagaImagenPintar.height !== estado.alto) {
+        if (typeof estado.contexto.createImageData !== "function") return;
+        estado.rafagaImagenPintar = estado.contexto.createImageData(estado.ancho, estado.alto);
+      }
+      const imagen = estado.rafagaImagenPintar;
       if (!imagen || !imagen.data) return;
       const datos = imagen.data;
       const gris = estado.cuadro;
@@ -1544,9 +1561,31 @@
         capturarCuadro(encuadre, extras[i]);
         vistos.push(extras[i]);
       }
-      const resultado = api.estabilizarRafaga(vistos, estado.ancho, estado.alto, {
-        roi: roiRafaga(),
-      });
+      let resultado = null;
+      try {
+        resultado = api.estabilizarRafaga(vistos, estado.ancho, estado.alto, {
+          roi: roiRafaga(),
+        });
+      } catch (err) {
+        console.error("estabilizar ráfaga de guías:", err);
+      }
+      if (!resultado) {
+        // La ráfaga falló: se usa el primer cuadro capturado y no se aborta la
+        // lectura; el canvas vuelve a esa misma imagen si quedó otro cuadro.
+        if (vistos.length > 1) pintarCuadroEnCanvas();
+        estado.rafagaCuadros = vistos.length;
+        estado.rafagaElegida = 0;
+        estado.rafagaMetodo = "unico";
+        estado.rafagas += 1;
+        return {
+          cuadro: estado.cuadro,
+          indice: 0,
+          indiceNitido: 0,
+          metodo: "unico",
+          puntajes: [],
+          desplazamientos: [],
+        };
+      }
       estado.rafagaCuadros = vistos.length;
       estado.rafagaElegida = resultado.indice;
       estado.rafagaMetodo = resultado.metodo;
@@ -2117,13 +2156,13 @@
           if (estado.generacion !== generacion || !rafaga) {
             respuesta.ejecutado = false;
             respuesta.motivo = estado.generacion !== generacion ? "cancelado" : "error";
-            if (respuesta.motivo === "error") respuesta.error = "No se pudo capturar la ráfaga estabilizada";
+            if (respuesta.motivo === "error") respuesta.error = textoErrorRafaga();
             reiniciarFoco();
             publicarFoco(respuesta);
             return respuesta;
           }
           estado.cuadroAnalisis = estado.cuadro;
-          estado.establePrevio = false;
+          estado.establePrevio = Boolean(rafaga && rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2);
           if (estado.decodificarQr) {
             let textoQr = "";
             try {
@@ -2227,6 +2266,8 @@
     }
 
     function diagnostico() {
+      const apiEst = apiEstabilizacionImagen();
+      const estabilizacionActual = Boolean(apiEst && apiEst.estabilizacionActiva());
       return Object.freeze({
         ancho: estado.ancho,
         alto: estado.alto,
@@ -2241,7 +2282,7 @@
         estadoIndicador: estado.foco.estado,
         estable: estado.establePrevio,
         cuadrosPromediados: estado.cuadrosPromedio,
-        estabilizacion: estado.rafagaActivaPrevia,
+        estabilizacion: estabilizacionActual,
         rafagas: estado.rafagas,
         cuadrosRafaga: estado.rafagaCuadros,
         rafagaElegida: estado.rafagaElegida,

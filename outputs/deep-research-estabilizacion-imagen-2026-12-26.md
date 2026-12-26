@@ -96,26 +96,26 @@ liso o texturado, con módulo de `1,6`, `2,0` o `2,4 px`, amplitud de temblor de
 
 | Candidato | Método | Lectura exacta | Tasa | FP | Fallos | Costo por ráfaga* |
 |---|---|---:|---:|---:|---:|---:|
-| `nitido` | Selecciona el cuadro más nítido de la ráfaga | 576/756 | 76,2 % | 18 | 162 | ~0,1 ms |
-| `alineado_selector` | Elige entre `nitido` y la fusión alineada según nitidez | 579/756 | 76,6 % | 18 | 159 | ~10,5 ms |
-| `alineado_subpixel` | Bloques + gradiente (subpíxel) y promedio ponderado | 487/756 | 64,4 % | 16 | 253 | ~12,7 ms |
-| `alineado_top2` | Alinea y promedia los dos cuadros más nítidos | 481/756 | 63,6 % | 12 | 263 | ~9,1 ms |
-| `alineado_ponderado` | Alinea por bloques/gradiente y pondera por nitidez | 475/756 | 62,8 % | 11 | 270 | ~10,4 ms |
-| `alineado_medio` | Alinea por bloques/gradiente y promedia igual | 440/756 | 58,2 % | 12 | 304 | ~10,2 ms |
-| `crudo` | Un solo cuadro (línea base actual) | 412/756 | 54,5 % | 18 | 326 | 0 ms |
-| `promedio` | Promedio de los 3 cuadros sin alinear | 46/756 | 6,1 % | 4 | 706 | ~3,1 ms |
-| `fba` | Acumulación de ráfaga de Fourier 1D por fila (p=2) | 38/756 | 5,0 % | 2 | 716 | — |
+| `alineado_selector` | Elige entre `nitido` y la fusión alineada según nitidez | 577/756 | 76,3 % | 18 | 161 | ~12,9 ms |
+| `nitido` | Selecciona el cuadro más nítido de la ráfaga | 574/756 | 75,9 % | 18 | 164 | ~0,1 ms |
+| `alineado_subpixel` | Bloques + gradiente (subpíxel) y promedio ponderado | 495/756 | 65,5 % | 17 | 244 | ~15,7 ms |
+| `alineado_ponderado` | Alinea por bloques/gradiente y pondera por nitidez | 477/756 | 63,1 % | 12 | 267 | ~12,8 ms |
+| `alineado_top2` | Alinea y promedia los dos cuadros más nítidos | 477/756 | 63,1 % | 12 | 267 | ~11,1 ms |
+| `alineado_medio` | Alinea por bloques/gradiente y promedia igual | 442/756 | 58,5 % | 12 | 302 | ~12,5 ms |
+| `crudo` | Un solo cuadro (línea base actual) | 410/756 | 54,2 % | 16 | 330 | 0 ms |
+| `promedio` | Promedio de los 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~4,0 ms |
+| `fba` | Acumulación de ráfaga de Fourier 1D por fila (p=2) | 42/756 | 5,6 % | 1 | 713 | — |
 
 \* Tiempo orientativo medido en Node 24 sobre 640×360, sin decodificación; no
-es una medición en el navegador. En la rejilla completa, `nitido` sube la
-lectura exacta de `54,5 %` a `76,2 %` respecto del cuadro crudo, con los mismos
-18 falsos positivos. A exposición de `24 ms` la brecha es `39,7 %` → `68,0 %`;
-a `8 ms`, `69,3 %` → `84,4 %`. Con módulos de `1,6 px` (el caso más difícil) la
-brecha es `38,9 %` → `61,1 %`.
+es una medición en el navegador. En la rejilla completa, `alineado_selector`
+sube la lectura exacta de `54,2 %` a `76,3 %` respecto del cuadro crudo, con los
+mismos 18 falsos positivos. A exposición de `24 ms` la brecha es `39,7 %` →
+`68,3 %`; a `8 ms`, `68,8 %` → `84,4 %`. Con módulos de `1,6 px` (el caso más
+difícil) la brecha es `39,7 %` → `61,1 %`.
 
 El `alineado_selector` solo mejora 3 de 756 casos sobre `nitido` (0,4 puntos
-porcentuales), dentro de lo que puede explicar el ruido del banco, y añade
-registro, reducción y fusión en cada intento. Como el requisito es un método de
+porcentuales, `577/756` frente a `574/756`), dentro de lo que puede explicar el
+ruido del banco, y añade registro, reducción y fusión en cada intento. Como el requisito es un método de
 alineación para todos los lectores, **se implementa el `alineado_selector`**:
 alinea la ráfaga, construye la fusión ponderada por nitidez y usa el cuadro más
 nítido cuando la fusión no lo supera en nitidez. La restauración 1D con IA
@@ -134,7 +134,7 @@ independiente de esta preferencia.
   con IA.
 - **Ráfaga corta y alineación en cada lector.** Con el modo activo, cada intento
   de `EscaneoBarras` captura 3 cuadros separados por un fotograma de vídeo
-  (`requestVideoFrameCallback` si existe; si no, espera ~`35 ms`), estima la
+  (`requestVideoFrameCallback`; si no existe, sigue con el cuadro actual), estima la
   traslación global entre cuadros, arma la fusión alineada ponderada por
   nitidez y la usa si supera al cuadro más nítido; si no, usa el más nítido.
   El cuadro estabilizado alimenta el escaneo Code128 y demás formatos nativos

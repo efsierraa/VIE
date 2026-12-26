@@ -307,7 +307,7 @@ módulo `app/static/js/estabilizacion_imagen.js` se carga en `base.html`; si fal
 casilla queda deshabilitada y el lector conserva su camino actual.
 
 Con el modo activo, cada intento de lectura captura una ráfaga de 3 cuadros separados por
-un fotograma de vídeo (`requestVideoFrameCallback`; si no existe, espera ~35 ms). El
+un fotograma de vídeo (`requestVideoFrameCallback`; si no existe, sigue con el cuadro actual). El
 módulo puntúa la nitidez de cada cuadro por gradiente, estima la traslación global con
 una búsqueda gruesa por bloques y refinamiento por gradiente (Lucas–Kanade sobre pirámide
 reducida), arma la fusión alineada ponderada por nitidez en la zona de lectura y usa la
@@ -326,10 +326,10 @@ encendida; si está encendida, la restauración se aplica al cuadro ya estabiliz
 
 El banco reproducible `scripts/restauracion/bench_estabilizacion.js` (756 ráfagas
 sintéticas Code128 de 3 cuadros a 30 fps, módulos `1,6–2,4 px`, amplitud `2–6 px`,
-exposición `8–24 ms`, consenso de ≥2 filas de 5) da lectura exacta del `54,5 %` con un
-cuadro crudo, `76,2 %` con el mejor cuadro de la ráfaga y `76,6 %` con el selector
-alineado; las fusiones alineadas solas quedan en `58,2–64,4 %`, el promedio sin alinear
-en `6,1 %` y la acumulación de Fourier 1D en `5,0 %`. La gráfica está en
+exposición `8–24 ms`, consenso de ≥2 filas de 5) da lectura exacta del `54,2 %` con un
+cuadro crudo, `75,9 %` con el mejor cuadro de la ráfaga y `76,3 %` con el selector
+alineado; las fusiones alineadas solas quedan en `58,5–65,5 %`, el promedio sin alinear
+en `6,1 %` y la acumulación de Fourier 1D en `5,6 %`. La gráfica está en
 `docs/evidencia/estabilizacion-imagen-2026-12-26.png`; la bitácora en
 `docs/experimentos-restauracion.md` (E26). El costo del modo es una pausa de hasta ~70 ms
 por intento por los cuadros extra y el registro/fusión; es opt-in y no se activa por
