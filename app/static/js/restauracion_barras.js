@@ -15,6 +15,8 @@
     objetivo: 0.04,
   });
 
+  const PATRON_GUIA = /^[A-Za-z0-9-]{6,40}$/;
+
   let modeloCargado = null;
   let promesaCarga = null;
   let modelosCargados = null;
@@ -179,6 +181,33 @@
       else red[nombre].sesgo = datos;
     }
     if (pos !== flotantes.length) throw new Error("Tamaño de pesos no coincide con el modelo");
+    const arch = meta.arch || "Restaurador1D";
+    if (arch === "TCN1D") {
+      const ent = meta.layers.find((l) => l.name === "ent.weight");
+      const sal = meta.layers.find((l) => l.name === "sal.weight");
+      if (!ent || !sal || !red["ent"] || !red["sal"]) throw new Error("Modelo TCN1D incompleto");
+      const ch = ent.shape[0]; const inCh = ent.shape[1];
+      if (meta.ch && meta.ch !== ch) throw new Error("meta.ch no coincide con ent.weight");
+      if (meta.in_ch && meta.in_ch !== inCh) throw new Error("meta.in_ch no coincide con ent.weight");
+      if (sal.shape[1] !== ch) throw new Error("sal.weight no coincide con ent.weight");
+      const bloques = Object.keys(red).filter((k) => /^bloques\.\d+\.conv1$/.test(k));
+      if (!bloques.length) throw new Error("Modelo TCN1D sin bloques");
+      if (!Array.isArray(meta.dilations) || meta.dilations.length !== bloques.length) {
+        throw new Error("meta.dilations no coincide con los bloques exportados");
+      }
+      meta.ch = ch; meta.in_ch = inCh; meta.k = meta.k || ent.shape[2] || 5;
+    } else if (arch === "Restaurador1D") {
+      const e1 = meta.layers.find((l) => l.name === "e1.conv1.weight");
+      const out = meta.layers.find((l) => l.name === "out.weight");
+      if (!e1 || !out || !red["e1.conv1"] || !red["out"]) throw new Error("Modelo Restaurador1D incompleto");
+      const c = e1.shape[0]; const inCh = e1.shape[1];
+      if (meta.c && meta.c !== c) throw new Error("meta.c no coincide con e1.conv1.weight");
+      if (meta.in_ch && meta.in_ch !== inCh) throw new Error("meta.in_ch no coincide con e1.conv1.weight");
+      if (out.shape[1] !== c) throw new Error("out.weight no coincide con e1.conv1.weight");
+      meta.c = c; meta.in_ch = inCh; meta.dil_bot = meta.dil_bot || 2;
+    } else {
+      throw new Error("Arquitectura desconocida en el modelo: " + arch);
+    }
     return red;
   }
 
@@ -226,7 +255,7 @@
     entrada.set(perfilNormalizado);
     let t = { datos: entrada, canales: 1, largo: Lp };
     if (inCh === 2) {
-      const hp = altaFrecuencia(entrada);
+      const hp = altaFrecuencia(perfilNormalizado);
       const datos = new Float32Array(2 * Lp);
       datos.set(entrada, 0);
       datos.set(hp, Lp);
@@ -260,26 +289,34 @@
     const Lp = Math.ceil(L / 8) * 8;
     const ch = opciones.ch || 64;
     const inCh = opciones.in_ch || 1;
+    const k = opciones.k || 5;
     const dilaciones = opciones.dilations || [1, 2, 4, 8, 16, 32, 64, 1];
+    const bloques = Object.keys(red)
+      .filter((clave) => /^bloques\.\d+\.conv1$/.test(clave))
+      .map((clave) => Number(clave.split(".")[1]))
+      .sort((a, b) => a - b);
+    if (bloques.length !== dilaciones.length) {
+      throw new Error("Modelo TCN inconsistente: bloques y dilations no coinciden");
+    }
     const entrada = new Float32Array(Lp);
     entrada.set(perfilNormalizado);
     let t = { datos: entrada, canales: 1, largo: Lp };
     if (inCh === 2) {
-      const hp = altaFrecuencia(entrada);
+      const hp = altaFrecuencia(perfilNormalizado);
       const datos = new Float32Array(2 * Lp);
       datos.set(entrada, 0);
       datos.set(hp, Lp);
       t = { datos, canales: 2, largo: Lp };
     }
     const ent = red["ent"];
-    const h = conv1d(t, ent.peso, ent.sesgo, ch, 5, 1);
+    const h = conv1d(t, ent.peso, ent.sesgo, ch, k, 1);
     geluEnSitio(h.datos);
     let actual = h;
-    for (let i = 0; i < dilaciones.length; i += 1) {
-      const nombre = "bloques." + i;
+    for (let i = 0; i < bloques.length; i += 1) {
+      const nombre = "bloques." + bloques[i];
       const c1 = red[nombre + ".conv1"];
       const c2 = red[nombre + ".conv2"];
-      const a = conv1d(actual, c1.peso, c1.sesgo, ch, 5, dilaciones[i]);
+      const a = conv1d(actual, c1.peso, c1.sesgo, ch, k, dilaciones[i]);
       geluEnSitio(a.datos);
       const b = conv1d(a, c2.peso, c2.sesgo, ch, 3, 1);
       geluEnSitio(b.datos);
@@ -414,6 +451,7 @@
       return inferirTCN(modelo.red, normalizado, {
         ch: meta.ch || 64,
         in_ch: meta.in_ch || 1,
+        k: meta.k || 5,
         dilations: meta.dilations || [1, 2, 4, 8, 16, 32, 64, 1],
       });
     }
@@ -863,7 +901,7 @@
   function crearRestaurador(modelo) {
     const votos = new Map();
     const utils = () => window.EscaneoBarras && window.EscaneoBarras.utilidades;
-    const patronGuia = /^[A-Za-z0-9-]{6,40}$/;
+    const patronGuia = PATRON_GUIA;
     const radios = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30];
     const factores = [0.85, 0.90, 0.94, 0.97, 0.99];
     const ampliaciones = [1, 2, 4];
@@ -895,11 +933,14 @@
         }
       }
       let blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
-      if (!blando) {
+      if (!blando || (Number.isFinite(blando.resid) && blando.resid > 0.03)) {
         // Segunda pasada para módulos < 1,15 px (videos nuevos de baja resolución)
         // con umbral de residuo más estricto para no introducir falsos positivos.
-        blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
+        const bajo = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
           { wMin: 0.7, umbral: 0.03 });
+        if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
+          blando = bajo;
+        }
       }
       if (blando && blando.texto && patronGuia.test(blando.texto)) {
         const previo = encontrados.get(blando.texto)
@@ -1253,6 +1294,7 @@
     puntajeFilas,
     perfilDeBanda,
     procesarCuadro,
+    patronGuia: PATRON_GUIA,
     umbralesResiduo: UMBRALES_RESIDUO,
     reducirCuadroGris,
     mejorarCuadroGris,

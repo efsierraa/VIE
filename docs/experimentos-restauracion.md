@@ -616,8 +616,9 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Cambios**: `corteFuerte` baja a `0,030` (un candidato con residuo 0,040 ya no
   bloquea el respaldo; los fixtures históricos quedan 13/13 con v22) y
   `decodificarPerfilRestaurado` intenta una segunda pasada `{wMin: 0,7, umbral:
-  0,03}` si la primera no devuelve nada. Se conserva `fuerte = 0,048` y la búsqueda
-  por defecto desde 1,15 px.
+  0,03}` si la primera no devuelve nada o su residuo supera 0,03, y conserva el
+  candidato de menor residuo. Se conserva `fuerte = 0,048` y la búsqueda por defecto
+  desde 1,15 px.
 - **Métricas**: en los 251 perfiles nuevos, v22 pasa de 31 aciertos/0 FP con la
   pasada por defecto a 38 aciertos/4 FP con dos pasadas; en held-out 50, de 10/0 a
   11/0. En el test viejo (208) v22 mantiene 55/208 y sube FP de 2 a 3; con la cadena

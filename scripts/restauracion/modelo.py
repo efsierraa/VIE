@@ -60,9 +60,10 @@ class TCN1D(nn.Module):
         super().__init__()
         self.ch = ch
         self.in_ch = in_ch
+        self.k = 5
         self.dilations = tuple(dilations)
-        self.ent = nn.Conv1d(in_ch, ch, 5, padding=2)
-        self.bloques = nn.ModuleList([BloqueResidual(ch, 5, d) for d in self.dilations])
+        self.ent = nn.Conv1d(in_ch, ch, self.k, padding=self.k // 2)
+        self.bloques = nn.ModuleList([BloqueResidual(ch, self.k, d) for d in self.dilations])
         self.sal = nn.Conv1d(ch, 1, 3, padding=1)
 
     def forward(self, x):

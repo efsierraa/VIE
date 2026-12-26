@@ -6,7 +6,7 @@ Entrena candidatos con los mismos datos/épocas y evalúa:
 - peor grupo (video/etiqueta), predicción selectiva (AUGRC)
 - generalización a dominio no visto (videos nuevos excluidos de train)
 """
-import argparse, json, math, sys, time
+import argparse, json, sys, time
 from pathlib import Path
 import numpy as np
 import torch
@@ -34,7 +34,12 @@ def cargar_datos():
 def evaluar(net, in_ch, X, Y, batch=512):
     net.eval()
     n = len(X)
-    probs = np.empty((n, 640), np.float32)
+    L = X.shape[1]
+    if L % 8 != 0:
+        raise ValueError(f"La longitud del perfil debe ser múltiplo de 8; recibido {L}")
+    if Y.shape[-1] != L:
+        raise ValueError(f"Y tiene longitud {Y.shape[-1]} y X {L}")
+    probs = np.empty((n, L), np.float32)
     with torch.no_grad():
         for k in range(0, n, batch):
             xb = torch.from_numpy(X[k:k + batch]).to(DEV)
@@ -74,8 +79,10 @@ def evaluar(net, in_ch, X, Y, batch=512):
 def augrc(err, conf):
     """Área bajo la curva riesgo-cobertura (menor es mejor)."""
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
-    orden = np.argsort(-conf)
-    err = np.asarray(err)[orden]
+    if err.size == 0:
+        return float('nan')
+    orden = np.argsort(-conf, kind='stable')
+    err = err[orden]
     n = len(err)
     riesgo = np.cumsum(err) / np.arange(1, n + 1)
     return float(np.mean(riesgo))
@@ -83,16 +90,20 @@ def augrc(err, conf):
 
 def riesgo_cobertura(err, conf, cobertura=0.8):
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
-    orden = np.argsort(-conf)
-    err = np.asarray(err)[orden]
+    if err.size == 0:
+        return float('nan')
+    orden = np.argsort(-conf, kind='stable')
+    err = err[orden]
     k = max(1, int(round(len(err) * cobertura)))
     return float(err[:k].mean())
 
 
 def cobertura_riesgo(err, conf, riesgo_max=0.05):
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
-    orden = np.argsort(-conf)
-    err = np.asarray(err)[orden]
+    if err.size == 0:
+        return float('nan')
+    orden = np.argsort(-conf, kind='stable')
+    err = err[orden]
     acum = np.cumsum(err) / np.arange(1, len(err) + 1)
     ok = np.where(acum <= riesgo_max)[0]
     return float((ok[-1] + 1) / len(err)) if len(ok) else 0.0
@@ -130,6 +141,8 @@ def corromper(X, tipo, nivel, seed=123):
             ini = int(rng.integers(0, L - ancho))
             X[i, ini:ini + ancho] = 0
     elif tipo == 'combined':
+        # La condición combinada tiene una severidad fija; `nivel` solo identifica
+        # la condición en CORRUPCIONES.
         X = corromper(X, 'blur', 3.0, seed)
         X = corromper(X, 'noise', 0.08, seed + 1)
         X = corromper(X, 'contrast', 0.5, seed + 2)
@@ -195,6 +208,17 @@ def metricas_grupo(err, grupos):
             'media': float(arr.mean()), 'std': float(arr.std())}
 
 
+def meta_checkpoint(net, nombre, in_ch, ep, score):
+    arch = 'TCN1D' if nombre == 'tcn64' else 'Restaurador1D'
+    meta = {'state_dict': {k: p.detach().cpu().clone() for k, p in net.state_dict().items()},
+            'arch': arch, 'in_ch': int(in_ch), 'ep': int(ep), 'score': float(score)}
+    if arch == 'TCN1D':
+        meta.update({'ch': int(net.ch), 'dilations': list(net.dilations), 'k': int(net.k)})
+    else:
+        meta.update({'c': int(net.c), 'dil_bot': int(net.dil_bot)})
+    return meta
+
+
 def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
     torch.manual_seed(seed); np.random.seed(seed)
     net, in_ch = crear_modelo(nombre)
@@ -245,16 +269,15 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
         score = 0.5 * rv + 0.5 * sv
         if score < mejor:
             mejor = score; mejor_ep = ep + 1
-            torch.save({'state_dict': {k: p.detach().cpu().clone() for k, p in net.state_dict().items()},
-                        'arch': nombre, 'in_ch': in_ch, 'c': getattr(net, 'c', None),
-                        'ep': ep + 1, 'score': score}, CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt')
+            torch.save(meta_checkpoint(net, nombre, in_ch, ep + 1, score),
+                       CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt')
         print(f'{nombre}{"_old" if solo_viejos else ""} ep {ep+1}/{epocas} loss {tot/nb:.4f} valReal {rv:.4f} valSyn {sv:.4f} score {score:.4f} best {mejor:.4f} t {time.time()-t0:.1f}s', flush=True)
     return {'mejor_score': mejor, 'mejor_ep': mejor_ep, 'params': sum(p.numel() for p in net.parameters())}
 
 
 def evaluar_modelo(nombre, datos, solo_viejos=False):
     ck_path = CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt'
-    ck = torch.load(ck_path, map_location=DEV, weights_only=False)
+    ck = torch.load(ck_path, map_location=DEV, weights_only=True)
     net, in_ch = crear_modelo(nombre)
     net.load_state_dict(ck['state_dict']); net = net.to(DEV); net.eval()
     Xte, Yte = datos['Xte'], datos['Yte']
@@ -277,24 +300,16 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         'grupos_video': metricas_grupo(err, datos['Vte']),
         'grupos_etiqueta': metricas_grupo(err, datos['Tte']),
     }
-    if not solo_viejos:
-        # dominio no visto: videos nuevos (251 perfiles)
-        rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
-        out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
-        out['dominio_nuevo']['selectivo'] = {
-            'augrc': augrc(rnew['perfil_err'], rnew['perfil_conf']),
-            'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
-        }
-    else:
-        # modelo entrenado solo con videos viejos: evaluar en videos nuevos y en test viejo
-        rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
-        out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
-        out['dominio_nuevo']['selectivo'] = {
-            'augrc': augrc(rnew['perfil_err'], rnew['perfil_conf']),
-            'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
-        }
-        # test viejo (excluye videos nuevos)
-        mask_old = ~np.isin(datos['Vte'], ['2026-12-26 07-28-18.mp4', '2026-12-26 07-28-49.mp4', '2026-12-26 07-29-19.mp4'])
+    rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
+    out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
+    out['dominio_nuevo']['selectivo'] = {
+        'augrc': augrc(rnew['perfil_err'], rnew['perfil_conf']),
+        'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
+    }
+    if solo_viejos:
+        # test viejo: excluye los videos que aparecen en Xnew, sin nombres fijos
+        newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
+        mask_old = ~np.isin(datos['Vte'], list(newv))
         rold = evaluar(net, in_ch, Xte[mask_old], Yte[mask_old])
         out['test_viejo'] = {k: rold[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
     return out

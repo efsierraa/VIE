@@ -1,36 +1,56 @@
 // Decodifica un lote de perfiles restaurados con el decodificador real de la app.
-// Uso: node decode_batch.js entrada.json salida.json [modo]
-// modo: "gram" (decodificador blando DP, por defecto) o "full" (ruta completa).
+// Uso: node decode_batch.js entrada.json salida.json [gram|full]
 const fs = require('fs');
 const path = require('path');
-global.window = {};
+
+global.window = global.window || {};
 require(path.join(__dirname, '../../app/static/js/escaneo_barras.js'));
-const api = window.EscaneoBarras.utilidades;
 const RB = require(path.join(__dirname, '../../app/static/js/restauracion_barras.js'));
-const entrada = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const salida = process.argv[3];
-const modo = process.argv[4] || 'gram';
-const patron = /^[A-Za-z0-9-]{6,40}$/;
-const validador = (t) => patron.test(t);
-const t0 = Date.now();
-const res = [];
-for (const item of entrada.items) {
-  const perfil = Float64Array.from(item.perfil);
-  let r = null;
-  if (modo === 'full') {
-    const restaurador = RB.crearRestaurador({ red: null });
-    // crearRestaurador necesita un modelo; usamos decodificarPerfilRestaurado indirectamente
-    // no disponible sin red. En su lugar usamos la ruta soft + hard.
-    r = RB.decodificarPerfilGram(perfil, api, validador);
-  } else {
-    r = RB.decodificarPerfilGram(perfil, api, validador);
+const api = global.window.EscaneoBarras && global.window.EscaneoBarras.utilidades;
+if (!api) throw new Error('escaneo_barras.js no publicó window.EscaneoBarras.utilidades');
+const patron = RB.patronGuia || /^[A-Za-z0-9-]{6,40}$/;
+const validador = (texto) => patron.test(texto);
+
+function decodificarLote(entrada, modo = 'gram') {
+  if (!entrada || !Array.isArray(entrada.items)) {
+    throw new Error('La entrada debe tener un array "items"');
   }
-  res.push({
-    id: item.id,
-    texto: r ? r.texto : null,
-    resid: r && Number.isFinite(r.resid) ? r.resid : null,
-    costo: r && Number.isFinite(r.costo) ? r.costo : null,
-  });
+  if (modo !== 'gram' && modo !== 'full') {
+    throw new Error(`modo no soportado: ${modo}`);
+  }
+  const resultados = [];
+  for (const item of entrada.items) {
+    if (!item || !Array.isArray(item.perfil)) {
+      resultados.push({ id: item && item.id, texto: null, resid: null, costo: null, error: 'perfil inválido' });
+      continue;
+    }
+    const perfil = Float64Array.from(item.perfil);
+    // "full" requeriría un modelo cargado; el lote de perfiles ya viene restaurado.
+    const r = RB.decodificarPerfilGram(perfil, api, validador);
+    resultados.push({
+      id: item.id,
+      texto: r ? r.texto : null,
+      resid: r && Number.isFinite(r.resid) ? r.resid : null,
+      costo: r && Number.isFinite(r.costo) ? r.costo : null,
+    });
+  }
+  return resultados;
 }
-fs.writeFileSync(salida, JSON.stringify({ ms: Date.now() - t0, results: res }));
-console.log('decoded', res.length, 'ms', Date.now() - t0);
+
+function main() {
+  if (process.argv.length < 4) {
+    console.error('Uso: node decode_batch.js entrada.json salida.json [gram|full]');
+    process.exit(1);
+  }
+  const entrada = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+  const salida = process.argv[3];
+  const modo = process.argv[4] || 'gram';
+  const t0 = Date.now();
+  const results = decodificarLote(entrada, modo);
+  const ms = Date.now() - t0;
+  fs.writeFileSync(salida, JSON.stringify({ ms, results }));
+  console.log('decoded', results.length, 'ms', ms);
+}
+
+if (require.main === module) main();
+module.exports = { decodificarLote, main };

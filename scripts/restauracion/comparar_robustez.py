@@ -1,6 +1,8 @@
 """Genera la gráfica comparativa de robustez y generalización para la bitácora."""
 import json
+import sys
 from pathlib import Path
+
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -26,40 +28,59 @@ NOMBRES = {
 ORDEN = ['unet24', 'unet32', 'unet48', 'unet24_hp', 'unet24_dil4', 'tcn64', 'unet24_edge', 'clasico_wiener']
 
 
+def get_modelo(res, k):
+    return res.get(k) if k in res else res.get(k + '_old')
+
+
 def dominio_nuevo(res, k):
     if k + '_old' in res:
         return res[k + '_old'].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
-    return res[k].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
+    return res.get(k, {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
 
 
-def main():
-    res = json.loads(RES.read_text())
-    dec = json.loads(DEC.read_text()) if DEC.exists() else {}
-    claves = [k for k in ORDEN if k in res]
-    etiquetas = [NOMBRES.get(k, k) for k in claves]
-    metricas = [
-        ('Bits limpio', lambda k: res[k]['clean']['bit_acc']),
-        ('mCA', lambda k: res[k]['mCA']),
-        ('Peor corrupción', lambda k: res[k]['worst_acc']),
+def metricas(claves, res, dec):
+    defs = [
+        ('Bits limpio', lambda k: get_modelo(res, k)['clean']['bit_acc']),
+        ('mCA', lambda k: get_modelo(res, k)['mCA']),
+        ('Peor corrupción', lambda k: get_modelo(res, k)['worst_acc']),
         ('Dominio nuevo', lambda k: dominio_nuevo(res, k)),
         ('DSR limpio', lambda k: dec.get(k, {}).get('test', {}).get('clean', {}).get('dsr', float('nan'))),
     ]
-    x = np.arange(len(etiquetas)); ancho = 0.15
+    err = [
+        ('mCE', lambda k: get_modelo(res, k)['mCE']),
+        ('AUGRC', lambda k: get_modelo(res, k)['selectivo']['augrc']),
+    ]
+    return defs, err
+
+
+def main():
+    if not RES.is_file():
+        sys.exit(f"No existe {RES}; ejecuta primero scripts/restauracion/benchmark_robustez.py")
+    res = json.loads(RES.read_text())
+    dec = json.loads(DEC.read_text()) if DEC.exists() else {}
+    claves = [k for k in ORDEN if k in res or k + '_old' in res]
+    if not claves:
+        sys.exit("No hay modelos reconocibles en resultados_benchmark.json")
+    etiquetas = [NOMBRES.get(k, k) for k in claves]
+    defs, err = metricas(claves, res, dec)
+    x = np.arange(len(etiquetas))
+
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 8), gridspec_kw={'height_ratios': [3, 1.6]})
-    for i, (lab, fn) in enumerate(metricas):
-        ax1.bar(x + (i - 2) * ancho, [fn(k) for k in claves], ancho, label=lab)
+    ancho = 0.8 / len(defs)
+    for i, (lab, fn) in enumerate(defs):
+        vals = [fn(k) for k in claves]
+        if any(v != v for v in vals):
+            print(f"aviso: métrica {lab} con NaN; se omite la barra faltante", file=sys.stderr)
+        ax1.bar(x + (i - (len(defs) - 1) / 2) * ancho, vals, ancho, label=lab)
     ax1.set_xticks(x); ax1.set_xticklabels(etiquetas, rotation=22, ha='right')
     ax1.set_ylim(0, 1.02); ax1.set_ylabel('Mayor es mejor')
     ax1.set_title('Robustez y generalización de restauración Code128 1D (test real, 208 perfiles)')
     ax1.legend(ncol=5, loc='upper center', bbox_to_anchor=(0.5, -0.18), frameon=False)
     ax1.grid(axis='y', alpha=0.25)
-    err_metricas = [
-        ('mCE', lambda k: res[k]['mCE']),
-        ('AUGRC', lambda k: res[k]['selectivo']['augrc']),
-    ]
-    ancho2 = 0.34
-    for i, (lab, fn) in enumerate(err_metricas):
-        ax2.bar(x + (i - 0.5) * ancho2, [fn(k) for k in claves], ancho2, label=lab)
+
+    ancho2 = 0.7 / len(err)
+    for i, (lab, fn) in enumerate(err):
+        ax2.bar(x + (i - (len(err) - 1) / 2) * ancho2, [fn(k) for k in claves], ancho2, label=lab)
     ax2.set_xticks(x); ax2.set_xticklabels(etiquetas, rotation=22, ha='right')
     ax2.set_ylabel('Menor es mejor')
     ax2.set_title('Error medio de corrupción y riesgo selectivo')

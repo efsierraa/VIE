@@ -477,7 +477,8 @@ nuevos corresponden a `07-28-49` (IA0096322190; 38 de 98 cuadros); `07-28-18` (1
 y `07-29-19` (STI1) siguen en 0. `cargarModelos` prueba primero
 v22 y conserva la cadena `v21 → base → v19 → v17 → v12 → v11 → v9`; `corteFuerte`
 bajó a 0,030 y el decodificador intenta una segunda pasada `{wMin: 0,7, umbral:
-0,03}` si la primera no devuelve lectura. El límite sigue: 11/50 held-out y 38/251
+0,03}` si la primera no devuelve lectura o su residuo supera 0,03, conservando el
+candidato de menor residuo. El límite sigue: 11/50 held-out y 38/251
 en los videos nuevos; la precisión de bits global incluye el fondo y no equivale a
 lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
 plantilla/geometría.
