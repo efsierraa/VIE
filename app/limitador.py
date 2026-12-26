@@ -272,14 +272,14 @@ def ip_cliente(request: Request) -> str:
 
 
 def cabecera_borde_confiable(request: Request) -> bool:
-    """Indica si el peer puede dictar cabeceras confiables de su borde.
+    """Indica si el peer puede dictar cabeceras de ciudad de Cloudflare.
 
-    Reutiliza la misma política que `ip_cliente`: sin cabecera configurada no
-    hay borde; con `VIE_TRUSTED_PROXIES` solo esos peers; sin redes solo si
-    `VIE_PROXY_CONFIABLE=1` lo declara. Las cabeceras de ciudad se leen aparte
-    y únicamente cuando el modo de IP es `cf-connecting-ip`.
+    Solo aplica en modo `cf-connecting-ip`; reutiliza la misma política de
+    confianza que `ip_cliente`: con `VIE_TRUSTED_PROXIES` solo esos peers; sin
+    redes solo si `VIE_PROXY_CONFIABLE=1` lo declara. Las cabeceras de ciudad
+    además exigen `VIE_TRUSTED_PROXIES` en `estadisticas_web.datos_de_visita`.
     """
-    if not MODO_IP:
+    if MODO_IP != "cf-connecting-ip":
         return False
     peer = _peer(request)
     if not _peer_confiable(peer):

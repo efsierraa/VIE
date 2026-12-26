@@ -18,6 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import String, inspect, text
+from starlette.background import BackgroundTasks
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -2976,6 +2977,14 @@ async def limite_global(request: Request, call_next):
     return await call_next(request)
 
 
+def _registrar_visita_web_segura(ip: str, pais: str, ciudad: str) -> None:
+    """Respaldo final: una visita nunca propaga una excepción a la respuesta."""
+    try:
+        estadisticas_web.registrar_visita(ip, pais, ciudad)
+    except Exception as exc:
+        _vie_log.warning("visita_web_registro_error tipo=%s", type(exc).__name__)
+
+
 @app.middleware("http")
 async def registrar_visitas_web(request: Request, call_next):
     """Cuenta páginas públicas anónimas en segundo plano, sin bloquear.
@@ -2988,20 +2997,13 @@ async def registrar_visitas_web(request: Request, call_next):
     if estadisticas_web.debe_contar(request, respuesta):
         ip, pais, ciudad = estadisticas_web.datos_de_visita(request)
         anterior = respuesta.background
-        from starlette.background import BackgroundTask
-
-        async def _tareas_fondo():
-            try:
-                await asyncio.to_thread(
-                    estadisticas_web.registrar_visita, ip, pais, ciudad
-                )
-            except Exception:
-                pass
-            finally:
-                if anterior is not None:
-                    await anterior()
-
-        respuesta.background = BackgroundTask(_tareas_fondo)
+        tareas = BackgroundTasks()
+        if isinstance(anterior, BackgroundTasks):
+            tareas.tasks.extend(anterior.tasks)
+        elif anterior is not None:
+            tareas.tasks.append(anterior)
+        tareas.add_task(_registrar_visita_web_segura, ip, pais, ciudad)
+        respuesta.background = tareas
     return respuesta
 
 

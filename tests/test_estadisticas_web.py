@@ -350,7 +350,7 @@ def test_resumen_ventanas_ciudades_y_top_sin_nombres_publicos():
 
 def test_retencion_de_agregados_web_13_meses():
     ahora = datetime(2026, 12, 26, 12, 0, 0)
-    vieja = _fila(ciudad="Vieja", pais="CO", visitas=9, hora=ahora - timedelta(days=400))
+    vieja = _fila(ciudad="Vieja", pais="CO", visitas=9, hora=ahora - timedelta(days=430))
     reciente = _fila(ciudad="Nueva", pais="CO", visitas=2, hora=ahora - timedelta(days=30))
     _insertar_visitas([vieja, reciente])
     with SessionLocal() as db:

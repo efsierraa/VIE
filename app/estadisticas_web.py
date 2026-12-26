@@ -122,8 +122,9 @@ def _normalizar_pais(valor: Any) -> str:
 _geo_lock = threading.Lock()
 _geo_aviso_lock = threading.Lock()
 _geo_lector: Any = None
-_geo_intentado = False
+_geo_ultimo_intento = 0.0
 _geo_aviso_emitido = False
+_GEO_REINTENTO_SEGUNDOS = 30.0
 
 
 def _aviso_geo(mensaje: str, *args: Any) -> None:
@@ -136,18 +137,24 @@ def _aviso_geo(mensaje: str, *args: Any) -> None:
 
 
 def _obtener_lector() -> Any:
-    """Abre una sola vez la base local configurada en `VIE_GEOIP_DB`."""
-    global _geo_lector, _geo_intentado
+    """Abre la base local configurada en `VIE_GEOIP_DB` con reintento acotado."""
+    global _geo_lector, _geo_ultimo_intento
     with _geo_lock:
-        if _geo_intentado:
+        if _geo_lector is not None:
             return _geo_lector
-        _geo_intentado = True
         ruta = (os.environ.get("VIE_GEOIP_DB") or "").strip()
         if not ruta:
             return None
         if not os.path.isfile(ruta):
             _aviso_geo("geoip_db_no_encontrada")
             return None
+        ahora = time.monotonic()
+        if (
+            _geo_ultimo_intento
+            and ahora - _geo_ultimo_intento < _GEO_REINTENTO_SEGUNDOS
+        ):
+            return None
+        _geo_ultimo_intento = ahora
         try:
             import geoip2.database  # importación diferida: dependencia opcional
         except ImportError:
@@ -163,11 +170,11 @@ def _obtener_lector() -> Any:
 
 def restablecer_geo() -> None:
     """Cierra y olvida el lector de geo; para pruebas y rotación de archivo."""
-    global _geo_lector, _geo_intentado, _geo_aviso_emitido
+    global _geo_lector, _geo_ultimo_intento, _geo_aviso_emitido
     with _geo_lock:
         lector = _geo_lector
         _geo_lector = None
-        _geo_intentado = False
+        _geo_ultimo_intento = 0.0
         _geo_aviso_emitido = False
     if lector is not None:
         try:
@@ -288,10 +295,8 @@ def datos_de_visita(request: Any) -> tuple[str, str, str]:
     ip = limitador.ip_cliente(request)
     pais = ""
     ciudad = ""
-    if (
-        limitador.MODO_IP == "cf-connecting-ip"
-        and bool(limitador.PROXIES_CONFIABLES)
-        and limitador.cabecera_borde_confiable(request)
+    if bool(limitador.PROXIES_CONFIABLES) and limitador.cabecera_borde_confiable(
+        request
     ):
         paises = request.headers.getlist("cf-ipcountry")
         ciudades = request.headers.getlist("cf-ipcity")
@@ -682,7 +687,10 @@ def purgar_visitas_antiguas(
     momento = ahora or utcnow()
     if momento.tzinfo is not None:
         momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
-    corte = _sumar_meses(momento, -int(meses))
+    # Corte determinista al día 1 del mes: se conserva el mes en curso y se
+    # descartan completos los meses anteriores al plazo de retención.
+    primer_dia = momento.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    corte = _sumar_meses(primer_dia, -int(meses))
     eliminadas = (
         db.query(VisitaWebHora)
         .filter(VisitaWebHora.hora_utc < corte)
