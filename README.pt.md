@@ -208,10 +208,13 @@ recorte; detalhes e bitácora em [docs/zoom-camara.md](docs/zoom-camara.md) e
 **Configurações da câmera**: em `/guarda` e `/guarda/paquetes`, o menu flutuante inclui
 **Configurações da câmera** para escolher qual câmera de vídeo os três visores de portaria
 e pacotes, a câmera de documentos e o diálogo de foto no desktop (encomenda, documento e
-suporte) usam neste dispositivo, e para ativar ou desativar a **restauração experimental
+suporte) usam neste dispositivo, e para ativar ou desativar a **estabilização por rajada** e a **restauração experimental
 com IA**. O diálogo só existe em `/guarda` e `/guarda/paquetes`; a preferência de câmera é
-compartilhada neste navegador com a câmera de documentos e o diálogo de foto. Ambas as
-preferências ficam salvas no navegador. A restauração está desativada por padrão; ao
+compartilhada neste navegador com a câmera de documentos e o diálogo de foto. As três
+preferências ficam salvas no navegador. A estabilização está desativada por padrão: com
+ela ativa, o leitor de cada visor e a câmera de documentos capturam uma rajada curta,
+alinham os quadros e usam o mais nítido ou a fusão se melhorar; funciona com ou sem
+restauração. A restauração está desativada por padrão; ao
 ativá-la, o leitor baixa e executa os modelos quando a captura continua borrada. Enquanto
 está desativada, lê apenas com o leitor Code128 e o processamento de imagens, e a página
 mostra o aviso. Se a câmera salva desaparecer, o app usa a automática, avisa e conserva a
@@ -343,7 +346,9 @@ recupera perfis de barras alinhados, os passa por uma rede treinada com perfis
 Code128 sintéticos e reais e só entrega um texto quando ele se repete em dois quadros
 diferentes. Se essa restauração for desativada em **Configurações da câmera**, os
 modelos não são baixados nem a rede é executada; o leitor continua usando Code128 e as
-passadas de imagem. Nos três visualizadores de câmera (`/guarda` e `/guarda/paquetes`), um semáforo
+passadas de imagem. Com a **estabilização por rajada** ativa, cada tentativa dos visores e
+da câmera de documentos pega 3 quadros, alinha-os e usa o mais nítido ou a fusão se
+melhorar; aplica-se também a QR, PDF417 de cédula e ao respaldo QR com `html5-qrcode`. Nos três visualizadores de câmera (`/guarda` e `/guarda/paquetes`), um semáforo
 acima da moldura indica o foco da imagem antes que o leitor entregue o código:
 vermelho com «Aponte para o código» quando não reconhece um código na moldura, amarelo com
 «Segure, aproxime ou afaste» quando o código está à vista mas ainda parece borrado ou movido,

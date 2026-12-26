@@ -5,9 +5,10 @@
 Los tres visores de portería y paquetes, la cámara de documentos y el diálogo de foto de
 escritorio (paquete, documento y soporte) usan la cámara del dispositivo y comparten la
 preferencia de qué cámara usar.
-La preferencia de cámara y la de restauración experimental con IA son del dispositivo y
-del navegador, no de la cuenta; no se envían nombres de dispositivos al servidor. La
-restauración solo se aplica a los visores. Los visores aceptan tanto códigos QR como
+La preferencia de cámara, la de estabilización por ráfaga y la de restauración
+experimental con IA son del dispositivo y del navegador, no de la cuenta; no se envían
+nombres de dispositivos al servidor. La estabilización se aplica a los visores y a la
+cámara de documentos; la restauración solo se aplica a los visores. Los visores aceptan tanto códigos QR como
 códigos de barras; el formato de los pases y reclamos generados se elige en **Mi perfil**
 (ver [codigos-generados.md](codigos-generados.md)).
 
@@ -19,6 +20,10 @@ códigos de barras; el formato de los pases y reclamos generados se elige en **M
 
 Los tres visores comparten el mismo lector de cámara (`EscaneoBarras`), el mismo
 procesamiento de imagen, el zoom y el semáforo de foco/calidad sobre el marco de lectura.
+La **cámara de documentos** (`identificacion.js`) también usa la estabilización: con el
+modo activo arma la misma ráfaga antes de `jsQR`, `BarcodeDetector` (PDF417) y ZXing. En
+el respaldo QR de los visores, `jsQR` decodifica el cuadro estabilizado. La restauración
+experimental con IA es independiente: si está activa, se aplica al cuadro ya estabilizado.
 
 ## Cámara
 
@@ -33,6 +38,14 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
   `/guarda/paquetes`, `/soporte` y `/admin/historial`). En móvil los visores y la cámara
   de documentos siguen usando `getUserMedia` con esta preferencia; solo el diálogo de foto
   en móvil usa la cámara nativa (`input capture`).
+- **Estabilización por ráfaga**: casilla desactivada por defecto. Se guarda en
+  `localStorage` con la clave `vie_estabilizacion_imagen` (`"1"` activada, `"0"`
+  desactivada; si la clave no existe, está desactivada). Con el modo activo, cada intento
+  de lectura de los visores y de la cámara de documentos captura 3 cuadros, estima la
+  traslación entre ellos, arma la fusión alineada y usa el cuadro más nítido o la fusión
+  si queda más nítida. Funciona con la restauración experimental con IA activa o
+  desactivada; si está activa, la restauración se aplica sobre el cuadro estabilizado.
+  Detalle técnico en [escaneo-barras.md](escaneo-barras.md).
 - **Restauración experimental con IA**: casilla desactivada por defecto. Se guarda en
   `localStorage` con la clave `vie_restauracion_ia` (`"1"` activada, `"0"`
   desactivada; si la clave no existe, está desactivada). La preferencia es del dispositivo
@@ -49,8 +62,8 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
 
 El cambio de cámara se aplica la próxima vez que se inicia una cámara; no reinicia un
 visor que ya esté abierto. Si no hay cámara disponible o falla la enumeración, **Guardar**
-sigue habilitado cuando existe la casilla de restauración: aplica solo esa preferencia y
-no modifica `vie_camara_id`. El cambio de la restauración experimental se aplica en el
+sigue habilitado cuando existe alguna casilla de preferencias (restauración o
+estabilización): aplica solo esas preferencias y no modifica `vie_camara_id`. El cambio de la restauración experimental se aplica en el
 siguiente intento de respaldo del lector, también en un visor abierto. Cuando la
 restauración está desactivada, `/guarda` y `/guarda/paquetes` muestran la línea
 `#estado-restauracion`: «Restauración experimental con IA desactivada: el lector usa solo
@@ -63,7 +76,7 @@ La evidencia de QA del interruptor está en
 ```mermaid
 flowchart TD
   A[Menú flotante] -->|Configuración de cámara| B[Abrir diálogo]
-  B --> R[Leer localStorage vie_restauracion_ia]
+  B --> R[Leer localStorage vie_restauracion_ia y vie_estabilizacion_imagen]
   R --> C{¿API de cámara disponible?}
   C -->|No| D[Pedir HTTPS o localhost]
   C -->|Sí| E[enumerateDevices]
@@ -72,7 +85,7 @@ flowchart TD
   G -->|Permitir cámara| H[getUserMedia temporal y detener pistas]
   H --> E
   F -->|Lista disponible| I[Seleccionar cámara guardada o Automática]
-  I -->|Guardar| J[localStorage vie_camara_id y vie_restauracion_ia]
+  I -->|Guardar| J[localStorage vie_camara_id, vie_restauracion_ia y vie_estabilizacion_imagen]
   J --> K[Cerrar diálogo]
 ```
 

@@ -12,6 +12,14 @@
     <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
     <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
     <fieldset class="config-opcion-bloque">
+      <legend>{{ t('config_camara.estabilizacion_legend') }}</legend>
+      <div id="config-camara-estabilizacion-ayuda" class="hint">{{ t('config_camara.estabilizacion_ayuda') }}</div>
+      <label class="check" for="config-camara-estabilizacion">
+        <input type="checkbox" id="config-camara-estabilizacion" name="estabilizacion" disabled aria-describedby="config-camara-estabilizacion-ayuda">
+        {{ t('config_camara.estabilizacion') }}
+      </label>
+    </fieldset>
+    <fieldset class="config-opcion-bloque">
       <legend>{{ t('config_camara.restauracion_legend') }}</legend>
       <div id="config-camara-restauracion-ayuda" class="hint">{{ t('config_camara.restauracion_ayuda') }}</div>
       <label class="check" for="config-camara-restauracion-ia">

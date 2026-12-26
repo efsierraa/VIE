@@ -846,6 +846,7 @@
   const BLOQUE_ESTABILIDAD = 16;
   const DIFERENCIA_ESTABLE = 3;
   const MAX_CUADROS_PROMEDIO = 8;
+  const MAX_CUADROS_RAFAGA = 3;
   // Tope determinista de binarizaciones por pasada: acota el hilo principal sin
   // depender de la velocidad del equipo ni volver intermitente la lectura.
   const MAX_BINARIZACIONES_PASADA = 1400;
@@ -862,6 +863,15 @@
     // Mismo valor por defecto que el módulo (desactivada); si el módulo no existe,
     // intentarRestauracion ya retorna antes de llegar aquí.
     return false;
+  }
+
+  function apiEstabilizacionImagen() {
+    const api = typeof window !== "undefined" ? window.EstabilizacionImagen : null;
+    if (!api) return null;
+    const tieneLectura = typeof api.estabilizacionActiva === "function";
+    const tieneRafaga = typeof api.estabilizarRafaga === "function";
+    const tieneEspera = typeof api.siguienteFotograma === "function";
+    return tieneLectura && tieneRafaga && tieneEspera ? api : null;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
@@ -888,7 +898,14 @@
     ];
   }
 
-  function crearLector({ video, detector = null, maxLado = MAX_LADO, validarTexto = null, realceFilas = true } = {}) {
+  function crearLector({
+    video,
+    detector = null,
+    maxLado = MAX_LADO,
+    validarTexto = null,
+    realceFilas = true,
+    decodificarQr = null,
+  } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
     }
@@ -898,6 +915,7 @@
       maxLado,
       validarTexto,
       realceFilas,
+      decodificarQr: typeof decodificarQr === "function" ? decodificarQr : null,
       canvas: null,
       contexto: null,
       recorteCanvas: null,
@@ -913,6 +931,12 @@
       cuadrosPromedio: 0,
       establePrevio: false,
       ultimoZoom: 0,
+      rafagaExtras: null,
+      rafagaCuadros: 0,
+      rafagaElegida: 0,
+      rafagaMetodo: "unico",
+      rafagas: 0,
+      rafagaActivaPrevia: false,
       linea: null,
       lineaRealce: null,
       lineaEnfocada: null,
@@ -1353,6 +1377,11 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
+      estado.rafagaExtras = null;
+      estado.rafagaCuadros = 0;
+      estado.rafagaElegida = 0;
+      estado.rafagaMetodo = "unico";
+      estado.rafagaActivaPrevia = false;
       estado.linea = null;
       estado.lineaRealce = null;
       estado.lineaEnfocada = null;
@@ -1421,6 +1450,13 @@
       estado.cuadro = new Uint8Array(estado.ancho * estado.alto);
       estado.cuadroPromedio = new Uint8Array(estado.ancho * estado.alto);
       estado.promedioTemporal = new Float32Array(estado.ancho * estado.alto);
+      estado.rafagaExtras = [];
+      for (let i = 1; i < MAX_CUADROS_RAFAGA; i += 1) {
+        estado.rafagaExtras.push(new Uint8Array(estado.ancho * estado.alto));
+      }
+      estado.rafagaCuadros = 0;
+      estado.rafagaElegida = 0;
+      estado.rafagaMetodo = "unico";
       estado.cuadroAnalisis = estado.cuadro;
       const bloquesX = Math.ceil(estado.ancho / BLOQUE_ESTABILIDAD);
       const bloquesY = Math.ceil(estado.alto / BLOQUE_ESTABILIDAD);
@@ -1443,7 +1479,7 @@
       return true;
     }
 
-    function capturarCuadro(encuadre) {
+    function capturarCuadro(encuadre, destino = estado.cuadro) {
       if (encuadre.zoom > 1) {
         const anchoRecorte = encuadre.ancho / encuadre.zoom;
         const altoRecorte = encuadre.alto / encuadre.zoom;
@@ -1463,11 +1499,66 @@
       }
       const imagen = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
       const datos = imagen.data;
-      const cuadro = estado.cuadro;
+      const cuadro = destino;
       const total = estado.ancho * estado.alto;
       for (let i = 0, j = 0; i < total; i += 1, j += 4) {
         cuadro[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
       }
+    }
+
+    function pintarCuadroEnCanvas() {
+      if (!estado.contexto || !estado.cuadro) return;
+      const imagen = estado.contexto.createImageData(estado.ancho, estado.alto);
+      if (!imagen || !imagen.data) return;
+      const datos = imagen.data;
+      const gris = estado.cuadro;
+      for (let i = 0, j = 0; i < gris.length; i += 1, j += 4) {
+        const valor = gris[i];
+        datos[j] = valor;
+        datos[j + 1] = valor;
+        datos[j + 2] = valor;
+        datos[j + 3] = 255;
+      }
+      estado.contexto.putImageData(imagen, 0, 0);
+    }
+
+    function roiRafaga() {
+      return {
+        x0: Math.floor(estado.ancho * ROI_MARCO.x),
+        y0: Math.floor(estado.alto * ROI_MARCO.y),
+        x1: Math.ceil(estado.ancho * (ROI_MARCO.x + ROI_MARCO.ancho)),
+        y1: Math.ceil(estado.alto * (ROI_MARCO.y + ROI_MARCO.alto)),
+      };
+    }
+
+    async function capturarRafaga(encuadre, generacion) {
+      const api = apiEstabilizacionImagen();
+      if (!api) return null;
+      const extras = estado.rafagaExtras || [];
+      const vistos = [estado.cuadro];
+      capturarCuadro(encuadre, estado.cuadro);
+      for (let i = 0; i < extras.length; i += 1) {
+        const hay = await api.siguienteFotograma(video);
+        if (estado.generacion !== generacion) return null;
+        if (!hay) break;
+        capturarCuadro(encuadre, extras[i]);
+        vistos.push(extras[i]);
+      }
+      const resultado = api.estabilizarRafaga(vistos, estado.ancho, estado.alto, {
+        roi: roiRafaga(),
+      });
+      estado.rafagaCuadros = vistos.length;
+      estado.rafagaElegida = resultado.indice;
+      estado.rafagaMetodo = resultado.metodo;
+      estado.rafagas += 1;
+      if (resultado.cuadro !== estado.cuadro) estado.cuadro.set(resultado.cuadro);
+      // `capturarCuadro` dejó en el canvas el último cuadro capturado; si la
+      // ráfaga eligió otro o una fusión, se repinta para el detector nativo.
+      const ultimo = vistos.length - 1;
+      if (resultado.metodo === "fusion" || resultado.indice !== ultimo) {
+        pintarCuadroEnCanvas();
+      }
+      return resultado;
     }
 
     function bloquesDeCuadro(origen, destino) {
@@ -2013,8 +2104,46 @@
           return respuesta;
         }
         const encuadre = encuadreDigital(video, zoomRecorte);
-        capturarCuadro(encuadre);
-        actualizarPromedio(zoomRecorte);
+        const apiEst = apiEstabilizacionImagen();
+        const activaEst = Boolean(apiEst && apiEst.estabilizacionActiva());
+        if (estado.rafagaActivaPrevia !== activaEst) {
+          estado.rafagaActivaPrevia = activaEst;
+          estado.ultimoZoom = 0;
+          estado.cuadrosPromedio = 0;
+          estado.establePrevio = false;
+        }
+        if (activaEst) {
+          const rafaga = await capturarRafaga(encuadre, generacion);
+          if (estado.generacion !== generacion || !rafaga) {
+            respuesta.ejecutado = false;
+            respuesta.motivo = estado.generacion !== generacion ? "cancelado" : "error";
+            if (respuesta.motivo === "error") respuesta.error = "No se pudo capturar la ráfaga estabilizada";
+            reiniciarFoco();
+            publicarFoco(respuesta);
+            return respuesta;
+          }
+          estado.cuadroAnalisis = estado.cuadro;
+          estado.establePrevio = false;
+          if (estado.decodificarQr) {
+            let textoQr = "";
+            try {
+              textoQr = await estado.decodificarQr(estado.canvas, estado.ancho, estado.alto);
+            } catch (err) {
+              console.error("lectura QR estabilizada:", err);
+            }
+            if (estado.generacion !== generacion) {
+              respuesta.ejecutado = false;
+              respuesta.motivo = "cancelado";
+              return respuesta;
+            }
+            if (typeof textoQr === "string" && textoQr.trim()) {
+              return entregarLecturaDirecta(textoQr.trim(), respuesta);
+            }
+          }
+        } else {
+          capturarCuadro(encuadre);
+          actualizarPromedio(zoomRecorte);
+        }
         const estableCuadro = estado.establePrevio;
         respuesta.estable = estableCuadro;
         if (tieneDetector) {
@@ -2112,6 +2241,11 @@
         estadoIndicador: estado.foco.estado,
         estable: estado.establePrevio,
         cuadrosPromediados: estado.cuadrosPromedio,
+        estabilizacion: estado.rafagaActivaPrevia,
+        rafagas: estado.rafagas,
+        cuadrosRafaga: estado.rafagaCuadros,
+        rafagaElegida: estado.rafagaElegida,
+        rafagaMetodo: estado.rafagaMetodo,
       });
     }
 

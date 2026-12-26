@@ -13,6 +13,10 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
         assert "config-camara-tipo-codigo" not in page
         assert 'id="config-camara-restauracion-ia"' in page
         assert 'id="config-camara-restauracion-ayuda"' in page
+        assert 'id="config-camara-estabilizacion"' in page
+        assert 'id="config-camara-estabilizacion-ayuda"' in page
+        assert "/static/js/estabilizacion_imagen.js" in page
+        assert page.index("/static/js/estabilizacion_imagen.js") < page.index("/static/js/escaneo_barras.js")
         assert 'id="estado-restauracion"' in page
         assert "Restauración experimental con IA" in page
         assert "/static/js/escaneo_barras.js" in page

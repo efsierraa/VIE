@@ -914,6 +914,14 @@
     motor.contexto = null;
     motor.imagenMejorada = null;
     motor.histograma = null;
+    if (motor.rafagaCanvas) {
+      motor.rafagaCanvas.width = 0;
+      motor.rafagaCanvas.height = 0;
+    }
+    motor.rafagaCanvas = null;
+    motor.rafagaContexto = null;
+    motor.rafagaBuffers = null;
+    motor.rafagaImagen = null;
   }
 
   async function crearMotorDocumento(inst) {
@@ -962,25 +970,33 @@
       histograma: new Uint32Array(256),
       ultimoZxing: 0,
       ultimoMejorado: 0,
+      rafagaCanvas: null,
+      rafagaContexto: null,
+      rafagaBuffers: null,
+      rafagaImagen: null,
     };
   }
 
-  function recortarDocumento(inst, video) {
-    const motor = inst.motorDocumento;
-    if (!motor) return null;
+  function apiEstabilizacionDocumento() {
+    const api = window.EstabilizacionImagen;
+    if (!api || typeof api.estabilizacionActiva !== "function"
+      || typeof api.estabilizarRafaga !== "function"
+      || typeof api.siguienteFotograma !== "function") return null;
+    return api;
+  }
+
+  function medidasDocumento(inst, video) {
     const ancho = video.videoWidth || video.width || 0;
     const alto = video.videoHeight || video.height || 0;
     if (!ancho || !alto) return null;
     const nivel = zoomDigitalDocumento(inst.contenedorCamara);
     const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
     const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
-    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
-    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
-      canvas.width = anchoRecorte;
-      canvas.height = altoRecorte;
-    }
-    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
-    if (!ctx) return null;
+    return { ancho, alto, nivel, anchoRecorte, altoRecorte };
+  }
+
+  function dibujarRecorteDocumento(ctx, video, medidas) {
+    const { ancho, alto, nivel, anchoRecorte, altoRecorte } = medidas;
     if (nivel > 1) {
       ctx.drawImage(
         video,
@@ -996,6 +1012,91 @@
     } else {
       ctx.drawImage(video, 0, 0, anchoRecorte, altoRecorte);
     }
+  }
+
+  async function capturarRafagaDocumento(inst, video, motor) {
+    const api = apiEstabilizacionDocumento();
+    const medidas = api ? medidasDocumento(inst, video) : null;
+    if (!medidas) return null;
+    const { anchoRecorte, altoRecorte } = medidas;
+    const total = anchoRecorte * altoRecorte;
+    if (!motor.rafagaCanvas) motor.rafagaCanvas = document.createElement("canvas");
+    const temporal = motor.rafagaCanvas;
+    if (temporal.width !== anchoRecorte || temporal.height !== altoRecorte) {
+      temporal.width = anchoRecorte;
+      temporal.height = altoRecorte;
+      motor.rafagaContexto = null;
+    }
+    if (!motor.rafagaContexto) {
+      motor.rafagaContexto = temporal.getContext("2d", { willReadFrequently: true });
+    }
+    const ctx = motor.rafagaContexto;
+    if (!ctx) return null;
+    const buffers = motor.rafagaBuffers && motor.rafagaBuffers[0]
+      && motor.rafagaBuffers[0].length === total
+      ? motor.rafagaBuffers
+      : [new Uint8Array(total), new Uint8Array(total), new Uint8Array(total)];
+    motor.rafagaBuffers = buffers;
+    const capturar = (destino) => {
+      dibujarRecorteDocumento(ctx, video, medidas);
+      const imagen = ctx.getImageData(0, 0, anchoRecorte, altoRecorte);
+      const datos = imagen && imagen.data ? imagen.data : null;
+      if (!datos) return false;
+      for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+        destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+      }
+      return true;
+    };
+    const vistos = [];
+    if (!capturar(buffers[0])) return null;
+    vistos.push(buffers[0]);
+    for (let i = 1; i < buffers.length; i += 1) {
+      const hay = await api.siguienteFotograma(video);
+      if (inst.motorDocumento !== motor || inst.destruido) return null;
+      if (!hay) break;
+      if (!capturar(buffers[i])) break;
+      vistos.push(buffers[i]);
+    }
+    if (inst.motorDocumento !== motor || inst.destruido) return null;
+    const resultado = api.estabilizarRafaga(vistos, anchoRecorte, altoRecorte);
+    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+      canvas.width = anchoRecorte;
+      canvas.height = altoRecorte;
+    }
+    const contexto = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+    if (!contexto) return null;
+    if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
+      motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
+    }
+    const imagen = motor.rafagaImagen;
+    const salida = imagen.data;
+    const gris = resultado.cuadro;
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+      const valor = gris[i];
+      salida[j] = valor;
+      salida[j + 1] = valor;
+      salida[j + 2] = valor;
+      salida[j + 3] = 255;
+    }
+    contexto.putImageData(imagen, 0, 0);
+    return { canvas, imagen };
+  }
+
+  function recortarDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return null;
+    const medidas = medidasDocumento(inst, video);
+    if (!medidas) return null;
+    const { anchoRecorte, altoRecorte } = medidas;
+    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+      canvas.width = anchoRecorte;
+      canvas.height = altoRecorte;
+    }
+    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+    if (!ctx) return null;
+    dibujarRecorteDocumento(ctx, video, medidas);
     return canvas;
   }
 
@@ -1181,13 +1282,22 @@
   async function detectarTextoDocumento(inst, video) {
     const motor = inst.motorDocumento;
     if (!motor) return "";
-    const canvas = recortarDocumento(inst, video);
-    if (!canvas) return "";
+    let canvas = null;
     let imagen = null;
-    try {
-      imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
-    } catch (err) {
-      console.debug("cuadro de documento:", err);
+    const apiEst = apiEstabilizacionDocumento();
+    if (apiEst && apiEst.estabilizacionActiva()) {
+      const estable = await capturarRafagaDocumento(inst, video, motor);
+      if (!estable) return "";
+      canvas = estable.canvas;
+      imagen = estable.imagen;
+    } else {
+      canvas = recortarDocumento(inst, video);
+      if (!canvas) return "";
+      try {
+        imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
+      } catch (err) {
+        console.debug("cuadro de documento:", err);
+      }
     }
     actualizarFocoDocumento(inst, canvas, imagen);
 

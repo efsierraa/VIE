@@ -1,0 +1,271 @@
+{
+  "checks": [
+    {
+      "caso": "diálogo: casilla de estabilización visible y deshabilitada por defecto",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": false,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": null,
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "diálogo: etiqueta y ayuda accesibles",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": false,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": null,
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "pantalla escritorio: sin desborde horizontal",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": false,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": null,
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "diálogo: Guardar habilitado con cámaras simuladas",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": false,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": null,
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "diálogo: marcar la casilla la deja editada",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": true,
+        "disabled": false,
+        "editado": "1",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": null,
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "guardar: persiste vie_estabilizacion_imagen=1 sin tocar la restauración",
+      "ok": true,
+      "detalle": {
+        "est": "1",
+        "rest": "0",
+        "foco": "menu-toggle"
+      }
+    },
+    {
+      "caso": "reabrir: casilla marcada tras guardar",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": true,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": "1",
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "recarga: la preferencia sigue marcada tras recargar",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": true,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 570,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": "1",
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "sin cámaras: Guardar habilitado por la casilla de estabilización",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": true,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 336,
+          "y": 542,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 1100,
+          "h": 900
+        },
+        "scrollW": 1085,
+        "guardarDisabled": false,
+        "pref": "1",
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "sin cámaras: desactivar la casilla guarda 0 y conserva la preferencia de restauración",
+      "ok": true,
+      "detalle": {
+        "est": "0",
+        "rest": "0",
+        "cam": null
+      }
+    },
+    {
+      "caso": "móvil 390: casilla visible, marcada y sin desborde",
+      "ok": true,
+      "detalle": {
+        "existe": true,
+        "checked": true,
+        "disabled": false,
+        "editado": "",
+        "legible": true,
+        "ayuda": "Actívala si el pulso mueve la imagen: el lector toma una ráfaga corta, alinea los cuadros y usa el más nítido o la fusión si mejora. Se aplica a los visores de cámara y a la cámara de documentos, con o sin restauración con IA.",
+        "bloqueVisible": true,
+        "rect": {
+          "x": 26,
+          "y": 587,
+          "w": 13,
+          "h": 13
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "scrollW": 375,
+        "guardarDisabled": false,
+        "pref": "1",
+        "restauracion": "0"
+      }
+    },
+    {
+      "caso": "sin errores de consola",
+      "ok": true,
+      "detalle": []
+    }
+  ],
+  "errores_consola": []
+}

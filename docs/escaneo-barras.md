@@ -299,6 +299,58 @@ el lector conserva sus pruebas de QR y consenso en `tests/test_escaneo_barras.py
 restricción del formato a administración y su valor por defecto están en
 `tests/test_codigos_generados.py`.
 
+## Estabilización de imagen
+
+La preferencia `vie_estabilizacion_imagen` (casilla **Estabilización por ráfaga** en
+**Configuración de cámara**) está desactivada por defecto y es del dispositivo. El
+módulo `app/static/js/estabilizacion_imagen.js` se carga en `base.html`; si falta, la
+casilla queda deshabilitada y el lector conserva su camino actual.
+
+Con el modo activo, cada intento de lectura captura una ráfaga de 3 cuadros separados por
+un fotograma de vídeo (`requestVideoFrameCallback`; si no existe, espera ~35 ms). El
+módulo puntúa la nitidez de cada cuadro por gradiente, estima la traslación global con
+una búsqueda gruesa por bloques y refinamiento por gradiente (Lucas–Kanade sobre pirámide
+reducida), arma la fusión alineada ponderada por nitidez en la zona de lectura y usa la
+fusión si su nitidez no baja del mejor cuadro; si no, usa el mejor cuadro. Si la espera
+no entrega cuadros nuevos o el vídeo no está listo, sigue con el cuadro actual. El
+método no corrige rotación, escala ni desenfoque severo dentro de un cuadro; para eso
+sigue el respaldo de restauración 1D y las pasadas de zoom.
+
+`EscaneoBarras` usa el cuadro estabilizado para el semáforo de foco, el escaneo Code128,
+el respaldo de restauración y el canvas que lee `BarcodeDetector` (incluido QR). En el
+respaldo QR con `html5-qrcode` (`porteria.js`), `jsQR` decodifica ese canvas cuando no hay
+`BarcodeDetector` de QR. La cámara de documentos (`identificacion.js`) captura su propia
+ráfaga con el mismo módulo antes de `jsQR`, `BarcodeDetector` (PDF417) y ZXing. El modo
+es independiente de `vie_restauracion_ia`: funciona con la restauración apagada o
+encendida; si está encendida, la restauración se aplica al cuadro ya estabilizado.
+
+El banco reproducible `scripts/restauracion/bench_estabilizacion.js` (756 ráfagas
+sintéticas Code128 de 3 cuadros a 30 fps, módulos `1,6–2,4 px`, amplitud `2–6 px`,
+exposición `8–24 ms`, consenso de ≥2 filas de 5) da lectura exacta del `54,5 %` con un
+cuadro crudo, `76,2 %` con el mejor cuadro de la ráfaga y `76,6 %` con el selector
+alineado; las fusiones alineadas solas quedan en `58,2–64,4 %`, el promedio sin alinear
+en `6,1 %` y la acumulación de Fourier 1D en `5,0 %`. La gráfica está en
+`docs/evidencia/estabilizacion-imagen-2026-12-26.png`; la bitácora en
+`docs/experimentos-restauracion.md` (E26). El costo del modo es una pausa de hasta ~70 ms
+por intento por los cuadros extra y el registro/fusión; es opt-in y no se activa por
+defecto.
+
+Interfaz del módulo:
+
+```js
+window.EstabilizacionImagen.estabilizacionActiva(); // boolean
+window.EstabilizacionImagen.guardarEstabilizacion(true); // persisted in localStorage
+window.EstabilizacionImagen.evaluarNitidez(cuadro, ancho, alto, { roi, paso });
+window.EstabilizacionImagen.estabilizarRafaga(cuadros, ancho, alto, { roi });
+// { cuadro, indice, indiceNitido, metodo: "nitido" | "fusion", puntajes,
+//   desplazamientos, nitidez, nitidezFusion? }
+window.EstabilizacionImagen.siguienteFotograma(video, { timeoutMs, esperaSinApi });
+```
+
+`crearLector` acepta opcionalmente `decodificarQr` (usado por `porteria.js` en el
+respaldo `html5-qrcode`); `diagnostico()` expone `estabilizacion`, `rafagas`,
+`cuadrosRafaga`, `rafagaElegida` y `rafagaMetodo` además de sus campos anteriores.
+
 ## Confirmación y verificación
 
 Un texto solo se entrega si hay evidencia suficiente:

@@ -209,10 +209,14 @@ lecture de pièces, le même recadrage central atteint le décodeur.
 inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée sur cet appareil
 par les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue
 de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
-**restauration expérimentale par IA**. Le dialogue n’existe que dans `/guarda` et
-`/guarda/paquetes`; la préférence de caméra est partagée dans ce navigateur avec la caméra
-des pièces et le dialogue de photo. Les deux préférences sont enregistrées dans le
-navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
+**stabilisation par rafale** et la **restauration expérimentale par IA**. Le dialogue
+n’existe que dans `/guarda` et `/guarda/paquetes`; la préférence de caméra est partagée
+dans ce navigateur avec la caméra des pièces et le dialogue de photo. Les trois
+préférences sont enregistrées dans le navigateur. La stabilisation est désactivée par
+défaut : activée, le lecteur de chaque visionneuse et la caméra des pièces capturent une
+rafale courte, alignent les images et utilisent la plus nette ou la fusion si elle
+améliore le résultat; elle fonctionne avec ou sans restauration. La restauration est
+désactivée par défaut; activée, le lecteur télécharge et
 exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
 le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
 enregistrée disparaît, l’application utilise la caméra automatique, l’avertit et conserve
@@ -311,7 +315,11 @@ sous-pixel, gère les étiquettes tournées et exige un consensus de lignes avan
 le numéro de suivi. Quand la capture est encore floue et que la restauration expérimentale
 par IA est activée, un restaurateur 1D dans le navigateur récupère les profils de barres
 alignés, les passe par un réseau entraîné avec des profils Code128 synthétiques et réels,
-et ne livre le texte que lorsqu’il se répète dans deux images différentes.
+et ne livre le texte que lorsqu’il se répète dans deux images différentes. Avec la
+**stabilisation par rafale** activée, chaque tentative des visionneuses et de la caméra
+des pièces prend 3 images, les aligne et utilise la plus nette ou la fusion si elle
+améliore le résultat; elle s’applique aussi au QR, au PDF417 de pièce d’identité et au
+repli QR avec `html5-qrcode`.
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur

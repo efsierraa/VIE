@@ -68,7 +68,7 @@ flowchart TD
 
 ## What VIE does with each code type
 
-- **PDF417 from the yellow ID card:** the camera or a 2D reader extracts number, first and last names, and date of birth. If the name fields are empty, it fills them; if they already have names, it checks them and shows "coinciden" or "NO coinciden". Reading a real PDF417 by camera is pending validation with physical documents.
+- **PDF417 from the yellow ID card:** the camera or a 2D reader extracts number, first and last names, and date of birth. If the name fields are empty, it fills them; if they already have names, it checks them and shows "coinciden" or "NO coinciden". Reading a real PDF417 by camera is pending validation with physical documents. **Burst stabilization** in **Camera settings** also applies to this camera before reading PDF417, QR, and barcodes.
 - **QR from the digital ID and foreigner ID card:** VIE **does not decrypt** the QR or validate it against the Registraduría or Migración Colombia. The server calculates an **HMAC-SHA-256** of the content, stores it as a signature or evidence, and does not store the raw content. Then the number shown on the document is typed.
 - **MRZ:** when it arrives as text, VIE validates the check digits and extracts number and names; the interface does not OCR the MRZ.
 - **Passport:** the NFC chip (ICAO 9303) cannot be read from a web browser; that is why the number is typed and a photo of the data page is taken.
