@@ -125,15 +125,18 @@
     return { datos, w, h };
   }
 
-  function gradientesReducidos(red) {
+  function gradientesReducidos(red, factor = 1) {
     const { datos, w, h } = red;
     const gx = new Float32Array(w * h);
     const gy = new Float32Array(w * h);
+    const escala = factor * 0.5;
     for (let y = 1; y < h - 1; y += 1) {
       for (let x = 1; x < w - 1; x += 1) {
         const p = y * w + x;
-        gx[p] = (datos[p + 1] - datos[p - 1]) * 0.5;
-        gy[p] = (datos[p + w] - datos[p - w]) * 0.5;
+        // El gradiente se expresa en unidades de píxel original: multiplicar
+        // por el factor del nivel mantiene el umbral de muestras entre escalas.
+        gx[p] = (datos[p + 1] - datos[p - 1]) * escala;
+        gy[p] = (datos[p + w] - datos[p - w]) * escala;
       }
     }
     return { gx, gy };
@@ -160,7 +163,7 @@
       for (let dx = -radio; dx <= radio; dx += 1) {
         let suma = 0;
         let n = 0;
-        for (let i = 0; i < rejilla.length; i += 2) {
+        for (let i = 0; i < rejilla.length; i += 1) {
           const p = rejilla[i];
           const x = p % w;
           const y = (p - x) / w;
@@ -250,17 +253,15 @@
 
   function crearReducidos(cuadros, ancho, alto) {
     const maxLado = Math.max(ancho, alto);
-    const factorGrueso = Math.max(1, Math.round(maxLado / 160));
+    const factorGrueso = Math.max(2, Math.round(maxLado / 160));
     const factorFino = Math.max(1, Math.round(factorGrueso / 2));
     const reducidos = cuadros.map((cuadro) => {
       const grueso = reducirGris(cuadro, ancho, alto, factorGrueso);
-      const fino = factorFino === factorGrueso
-        ? grueso
-        : reducirGris(cuadro, ancho, alto, factorFino);
+      const fino = reducirGris(cuadro, ancho, alto, factorFino);
       return {
         grueso,
         fino,
-        grad: gradientesReducidos(fino),
+        grad: gradientesReducidos(fino, factorFino),
         rejilla: crearRejilla(grueso.w, grueso.h, 2),
       };
     });
@@ -309,7 +310,7 @@
     for (let k = 0; k < cuadros.length; k += 1) {
       const cuadro = cuadros[k];
       const peso = Number.isFinite(pesos[k]) ? pesos[k] : 0;
-      if (!cuadro || !cuadro.length || !(peso > 0)) continue;
+      if (!cuadro || typeof cuadro.length !== "number" || cuadro.length < ancho * alto || !(peso > 0)) continue;
       const despl = desplazamientos[k] || [0, 0];
       // Se redondea a píxel entero para no introducir el suavizado bilineal
       // que difumina módulos de 1,6–2,4 px; el banco mide que la fusión
@@ -454,7 +455,7 @@
       try {
         id = video.requestVideoFrameCallback(() => terminar(true));
       } catch (err) {
-        console.debug("esperar fotograma:", err);
+        console.warn("esperar fotograma:", err);
         id = null;
       }
       if (!Number.isFinite(id)) {

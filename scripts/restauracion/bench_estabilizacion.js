@@ -224,7 +224,7 @@ function crearRejilla(w, h, paso) {
   return puntos;
 }
 
-function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
+function bloquesGruesos(refRed, objRed, radioNivel, rejilla) {
   const w = refRed.w;
   const h = refRed.h;
   const ref = refRed.datos;
@@ -237,7 +237,7 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
     for (let dx = -radio; dx <= radio; dx += 1) {
       let suma = 0;
       let n = 0;
-      for (let i = 0; i < rejilla.length; i += paso) {
+      for (let i = 0; i < rejilla.length; i += 1) {
         const p = rejilla[i];
         const x = p % w;
         const y = (p - x) / w;
@@ -257,17 +257,18 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
   return { x: bx, y: by, costo: encontrado ? mejor : Infinity, encontrado };
 }
 
-function gradientesReducidos(red) {
+function gradientesReducidos(red, factor = 1) {
   const w = red.w;
   const h = red.h;
   const datos = red.datos;
   const gx = new Float32Array(w * h);
   const gy = new Float32Array(w * h);
+  const escala = factor * 0.5;
   for (let y = 1; y < h - 1; y += 1) {
     for (let x = 1; x < w - 1; x += 1) {
       const p = y * w + x;
-      gx[p] = (datos[p + 1] - datos[p - 1]) * 0.5;
-      gy[p] = (datos[p + w] - datos[p - w]) * 0.5;
+      gx[p] = (datos[p + 1] - datos[p - 1]) * escala;
+      gy[p] = (datos[p + w] - datos[p - w]) * escala;
     }
   }
   return { gx, gy };
@@ -345,7 +346,7 @@ function prepararReducidos(cuadros) {
   return cuadros.map((c) => {
     const grueso = reducir(c, PIRAMIDE.grueso);
     const fino = reducir(c, PIRAMIDE.fino);
-    return { grueso, fino, grad: gradientesReducidos(fino) };
+    return { grueso, fino, grad: gradientesReducidos(fino, PIRAMIDE.fino) };
   });
 }
 
@@ -360,7 +361,6 @@ function estimarDesplazamiento(refRed, objRed, radioPx) {
     objRed.grueso,
     radioGrueso,
     REJILLA_GRUESA.valor,
-    2,
   );
   if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
   const inicialX = (grueso.x * PIRAMIDE.grueso) / PIRAMIDE.fino;
@@ -465,7 +465,9 @@ function crearCandidatos(cuadros, opciones = {}) {
   const puntajes = medir("evaluar_nitidez", () => cuadros.map((c) => nitidez(c)));
   const refIdx = puntajes.indexOf(Math.max(...puntajes));
   const ref = cuadros[refIdx];
-  const radio = opciones.radio || Math.round(W * 0.03);
+  const radio = Number.isFinite(opciones.radio)
+    ? Math.max(1, Math.round(opciones.radio))
+    : Math.round(W * 0.03);
   const reducidos = medir("reduccion", () => prepararReducidos(cuadros));
   const desplazamientos = [];
   for (let k = 0; k < cuadros.length; k += 1) {
@@ -482,7 +484,7 @@ function crearCandidatos(cuadros, opciones = {}) {
   const igual = medir("alineado_medio", () => armar(pesosDe(puntajes, "igual")));
   const cuadratico = medir("alineado_ponderado", () => armar(pesosDe(puntajes, "cuadratico")));
   const top2 = medir("alineado_top2", () => armar(pesosDe(puntajes, "top2")));
-  const subpixel = medir("alineado_subpixel", () => armar(pesosDe(puntajes, "cuadratico"), true));
+  const alineadoSubpixel = medir("alineado_subpixel", () => armar(pesosDe(puntajes, "cuadratico"), true));
   // Se compara la nitidez en el interior del ROI, lejos de la costura entre la
   // fusión y la referencia, igual que hace el módulo de producción.
   let margen = 1;
@@ -512,7 +514,7 @@ function crearCandidatos(cuadros, opciones = {}) {
     alineado_medio: igual,
     alineado_ponderado: cuadratico,
     alineado_top2: top2,
-    alineado_subpixel: subpixel,
+    alineado_subpixel: alineadoSubpixel,
     alineado_selector: elegido,
     _desplazamientos: desplazamientos,
     _puntajes: puntajes,
@@ -564,7 +566,7 @@ function fft(re, im, inverso) {
 }
 
 function filaFba(cuadros, y, potencia) {
-  const N = 1024;
+  const N = 1 << Math.ceil(Math.log2(Math.max(2, W)));
   const sumR = new Float64Array(N);
   const sumI = new Float64Array(N);
   const sumW = new Float64Array(N);
@@ -633,8 +635,9 @@ function evaluarConsenso(textos) {
     else if (n > peor) peor = n;
   }
   if (exacto >= 2 && exacto > peor) return "ok";
-  // Empate exacto/incorrecto o uno solo sin segunda fila: el lector real
-  // descarta la lectura (elegirGanador devuelve null), así que cuenta fallo.
+  // El empate exacto/incorrecto se clasifica como fallo (el lector real
+  // descarta la lectura en elegirGanador); solo un texto incorrecto con más
+  // filas que el exacto y al menos dos filas cuenta como falso.
   if (peor >= 2 && peor > exacto) return "falso";
   return "fallo";
 }

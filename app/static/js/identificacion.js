@@ -1103,7 +1103,10 @@
       // blob trabajan sobre `canvas`, que ya tiene la imagen copiada.
       return { canvas, imagen };
     } catch (err) {
-      console.error("capturar ráfaga de documento:", err);
+      if (Date.now() - (inst.ultimaAlertaRafagaDocumento || 0) > 5000) {
+        console.error("capturar ráfaga de documento:", err);
+        inst.ultimaAlertaRafagaDocumento = Date.now();
+      }
       return null;
     }
   }

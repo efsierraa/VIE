@@ -843,6 +843,9 @@ async function decodificarQrEstabilizado(canvas) {
   if (!doc || typeof doc.cargarJsQR !== "function" || typeof doc.textoQrDeVisor !== "function") return "";
   const ahora = Date.now();
   if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
+  // El limitador es por canvas (cada lector tiene el suyo) y se aplica también
+  // a los fallos de carga/contexto/lectura para no reintentar en cada pasada.
+  ultimaQrPorCanvas.set(canvas, Date.now());
   try {
     await doc.cargarJsQR();
   } catch (err) {
@@ -850,9 +853,6 @@ async function decodificarQrEstabilizado(canvas) {
     return "";
   }
   if (typeof window.jsQR !== "function") return "";
-  // El limitador cubre también los fallos de contexto/lectura del canvas una
-  // vez cargado jsQR, para no reintentar en cada pasada del bucle.
-  ultimaQrPorCanvas.set(canvas, Date.now());
   let contexto = null;
   try {
     contexto = canvas.getContext("2d", { willReadFrequently: true });

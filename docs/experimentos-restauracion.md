@@ -678,23 +678,23 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 
 | Candidato | Método | Exacta | Tasa | FP | Fallos | Costo |
 |---|---|---:|---:|---:|---:|---:|
-| `alineado_selector` | alinea y elige la fusión solo si supera en ≥2 % al cuadro más nítido | 574/756 | 75,9 % | 18 | 164 | ~14,0 ms |
-| `nitido` | cuadro más nítido de los 3 | 574/756 | 75,9 % | 18 | 164 | ~0,1 ms |
-| `alineado_subpixel` | alineación subpíxel + promedio ponderado | 495/756 | 65,5 % | 15 | 246 | ~14,6 ms |
-| `alineado_ponderado` | alinea y pondera por nitidez | 477/756 | 63,1 % | 10 | 269 | ~11,9 ms |
-| `alineado_top2` | alinea y promedia los 2 más nítidos | 477/756 | 63,1 % | 10 | 269 | ~10,0 ms |
-| `alineado_medio` | alinea y promedia igual | 442/756 | 58,5 % | 12 | 302 | ~11,4 ms |
+| `alineado_selector` | alinea y elige la fusión solo si supera en ≥2 % al cuadro más nítido | 576/756 | 76,2 % | 18 | 162 | ~16,4 ms |
+| `nitido` | cuadro más nítido de los 3 | 574/756 | 75,9 % | 18 | 164 | ~0,2 ms |
+| `alineado_subpixel` | alineación subpíxel + promedio ponderado | 532/756 | 70,4 % | 18 | 206 | ~19,0 ms |
+| `alineado_top2` | alinea y promedia los 2 más nítidos | 527/756 | 69,7 % | 14 | 215 | ~14,7 ms |
+| `alineado_ponderado` | alinea y pondera por nitidez | 500/756 | 66,1 % | 14 | 242 | ~16,3 ms |
+| `alineado_medio` | alinea y promedia igual | 468/756 | 61,9 % | 12 | 276 | ~15,9 ms |
 | `crudo` | un solo cuadro actual | 410/756 | 54,2 % | 14 | 332 | 0 ms |
-| `promedio` | promedio de 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~4,3 ms |
+| `promedio` | promedio de 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~3,6 ms |
 | `fba` | Fourier burst 1D por fila (p=2) | 42/756 | 5,6 % | 0 | 714 | — |
 
 - **Resultado:** la ráfaga sube la lectura exacta de `54,2 %` a `75,9 %`
-  (`nitido` o `alineado_selector`); el selector conserva los 18 FP de `nitido`
-  y el crudo tiene 14. A exposición de `24 ms` la brecha es `39,7 %` → `67,5 %`;
-  con módulos de `1,6 px`, `39,7 %` → `61,1 %`. Las fusiones alineadas solas
-  bajan la lectura (58,5–65,5 %) por el arrastre de movimiento; FBA 1D y el
-  promedio sin alinear quedan casi inhabilitados. Con el margen del 2 %, el
-  selector iguala a `nitido` a cambio de registro y fusión; se conserva como método
+  (`nitido`) o `76,2 %` (`alineado_selector`); el selector conserva los 18 FP
+  de `nitido` y el crudo tiene 14. A exposición de `24 ms` la brecha es
+  `39,7 %` → `68,5 %`; con módulos de `1,6 px`, `39,7 %` → `61,1 %`. Las
+  fusiones alineadas solas quedan en 61,9–70,4 %; FBA 1D y el promedio sin
+  alinear quedan casi inhabilitados. Con el margen del 2 %, el selector mejora
+  2 de 756 casos sobre `nitido` a cambio de registro y fusión; se conserva como método
   de alineación y respaldo cuando la fusión supera en nitidez al mejor cuadro.
   Gráfica: `docs/evidencia/estabilizacion-imagen-2026-12-26.png`.
 - **Adaptación:** módulo `app/static/js/estabilizacion_imagen.js`
@@ -721,7 +721,7 @@ se resume aquí; el detalle y el banco están en E26 y
 
 | Método | Lectura exacta | Tasa | FP | Uso |
 |---|---:|---:|---:|---|
-| `alineado_selector` (implementado) | 574/756 | 75,9 % | 18 | Alinea la ráfaga y elige fusión solo si supera 2 % al mejor cuadro |
+| `alineado_selector` (implementado) | 576/756 | 76,2 % | 18 | Alinea la ráfaga y elige fusión solo si supera 2 % al mejor cuadro |
 | `nitido` | 574/756 | 75,9 % | 18 | Cuadro más nítido de la ráfaga |
 | `crudo` | 410/756 | 54,2 % | 14 | Línea base de un cuadro |
 

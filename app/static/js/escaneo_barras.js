@@ -1513,11 +1513,7 @@
         if (convertidos !== total) {
           // No dejar en el buffer restos del cuadro anterior si el RGBA vino corto.
           cuadro.fill(0, Math.max(0, convertidos));
-          const ahora = Date.now();
-          if (ahora - (estado.ultimaAlertaGris || 0) > 5000) {
-            console.error("cuadro RGBA incompleto para escala de grises");
-            estado.ultimaAlertaGris = ahora;
-          }
+          alertarConLimite("ultimaAlertaGris", () => console.error("cuadro RGBA incompleto para escala de grises"));
         }
         return;
       }
@@ -1525,6 +1521,13 @@
       for (let i = 0, j = 0; i < total; i += 1, j += 4) {
         cuadro[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
       }
+    }
+
+    function alertarConLimite(campo, fn) {
+      const ahora = Date.now();
+      if (ahora - (estado[campo] || 0) <= 5000) return;
+      estado[campo] = ahora;
+      fn();
     }
 
     function pintarCuadroEnCanvas() {
@@ -1623,19 +1626,11 @@
           roi: roiRafaga(),
         });
       } catch (err) {
-        const ahora = Date.now();
-        if (ahora - (estado.ultimaAlertaRafaga || 0) > 5000) {
-          console.error("estabilizar ráfaga de guías:", err);
-          estado.ultimaAlertaRafaga = ahora;
-        }
+        alertarConLimite("ultimaAlertaRafaga", () => console.error("estabilizar ráfaga de guías:", err));
       }
       const total = estado.ancho * estado.alto;
       if (resultado && !resultadoRafagaValido(resultado, total, vistos.length)) {
-        const ahora = Date.now();
-        if (ahora - (estado.ultimaAlertaRafaga || 0) > 5000) {
-          console.warn("resultado de ráfaga inválido; se usa el cuadro simple");
-          estado.ultimaAlertaRafaga = ahora;
-        }
+        alertarConLimite("ultimaAlertaRafaga", () => console.warn("resultado de ráfaga inválido; se usa el cuadro simple"));
         resultado = null;
       }
       if (!resultado) {
@@ -1646,7 +1641,9 @@
         registrarRafaga(vistos.length, 0, "unico");
         return resultadoRafagaSimple();
       }
-      if (resultado.cuadro !== estado.cuadro) estado.cuadro.set(resultado.cuadro);
+      if (resultado.cuadro !== estado.cuadro && resultado.cuadro.length === estado.cuadro.length) {
+        estado.cuadro.set(resultado.cuadro);
+      }
       const ultimo = vistos.length - 1;
       const indice = resultado.indice;
       const metodo = resultado.metodo;
@@ -2234,6 +2231,8 @@
             rafaga = resultadoRafagaSimple();
           }
           estado.cuadroAnalisis = estado.cuadro;
+          estado.ultimoZoom = 0;
+          estado.cuadrosPromedio = 0;
           estado.establePrevio = Boolean(rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2);
           if (estado.decodificarQr) {
             let textoQr = "";
