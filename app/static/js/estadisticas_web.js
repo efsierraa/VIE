@@ -237,6 +237,7 @@ function pintarSerieWeb() {
     return Number.isFinite(valor) ? valor : 0;
   };
   const maximo = serie.reduce((mayor, fila) => Math.max(mayor, visitasDeFila(fila)), 0);
+  if (maximo <= 0) return;
   const espacio = (ancho - margen * 2) / serie.length;
   const anchoBarra = Math.max(1, Math.min(22, espacio * 0.72));
   const indices = new Set(indicesEjeWeb(serie.length, ancho));
@@ -252,15 +253,16 @@ function pintarSerieWeb() {
   });
   const titulo = crearSvgWeb("title", {id: idTitulo});
   titulo.textContent = textoWeb("plataforma.web_series_subtitulo", {
-    unidad: textoWeb(`plataforma.web_unidad_${datosWeb.granularidad || "dia"}`),
+    unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
   });
   const descripcion = crearSvgWeb("desc", {id: idDesc});
+  const filaPico = maximo > 0
+    ? serie.find((fila) => visitasDeFila(fila) === maximo)
+    : null;
   descripcion.textContent = textoWeb("plataforma.web_series_desc", {
     total: formatearEnteroWeb(datosWeb.total),
     maximo: formatearEnteroWeb(maximo),
-    fecha: formatearPeriodoWeb(
-      (serie.find((fila) => visitasDeFila(fila) === maximo) || serie[0]).clave,
-    ),
+    fecha: formatearPeriodoWeb((filaPico || serie[0]).clave),
   });
   svg.appendChild(titulo);
   svg.appendChild(descripcion);
@@ -334,7 +336,7 @@ function pintarCiudadesWeb() {
   if (!ciudadesCuerpoWeb) return;
   ciudadesCuerpoWeb.replaceChildren();
   if (!datosWeb || !datosWeb.hay_datos) return;
-  (datosWeb.ciudades || []).forEach((fila) => {
+  (Array.isArray(datosWeb.ciudades) ? datosWeb.ciudades : []).forEach((fila) => {
     agregarFilaCiudadWeb(
       fila.ciudad || textoWeb("plataforma.web_sin_ciudad"),
       nombrePaisWeb(fila.pais),
@@ -452,7 +454,7 @@ function pintarDatosWeb(datos) {
     });
     rangoWeb.hidden = false;
   }
-  if (sinGeoWeb) sinGeoWeb.hidden = Boolean(datos.geo_disponible);
+  if (sinGeoWeb) sinGeoWeb.hidden = !hayDatos || Boolean(datos.geo_disponible);
   if (serieSubtituloWeb) {
     serieSubtituloWeb.textContent = textoWeb("plataforma.web_series_subtitulo", {
       unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
@@ -477,9 +479,7 @@ function pintarDatosWeb(datos) {
 function actualizarChipWeb() {
   if (!chipWeb || !selectorVentanaWeb) return;
   const opcion = selectorVentanaWeb.options[selectorVentanaWeb.selectedIndex];
-  if (opcion) {
-    chipWeb.textContent = (opcion.textContent || "").replace(/\s*\(UTC\)\s*$/i, " · UTC");
-  }
+  if (opcion) chipWeb.textContent = opcion.dataset.chip || opcion.textContent || "";
 }
 
 function mostrarEstadoWeb(texto) {
@@ -552,15 +552,15 @@ async function cargarEstadisticasWeb(ventana) {
     if (token !== solicitudWeb) return;
     pintarDatosWeb(datos);
     cargaCompletadaWeb = true;
-    cargaEnCursoWeb = false;
     mostrarEstadoWeb(textoWeb("plataforma.web_estado_actualizado"));
   } catch (error) {
     if (token !== solicitudWeb) return;
     cargaCompletadaWeb = false;
-    cargaEnCursoWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
     mostrarErrorWeb(error && error.claveError ? error.claveError : "plataforma.web_error_carga");
+  } finally {
+    if (token === solicitudWeb) cargaEnCursoWeb = false;
   }
 }
 
@@ -686,6 +686,9 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
+      if (respuesta.status === 401 || respuesta.status === 403) {
+        throw new Error(textoWeb(mensajeErrorHttpWeb(respuesta.status)));
+      }
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       throw new Error(detalle || `HTTP ${respuesta.status}`);
     }

@@ -743,7 +743,13 @@ def resumen_publico(
             expira_leido = float(_CACHE_PUBLICA["expira"] or 0.0)
             if time.monotonic() < expira_leido:
                 return _copiar_publico(_CACHE_PUBLICA["valor"])
-        valor = _calcular()
+        try:
+            valor = _calcular()
+        except Exception:
+            with _CACHE_PUBLICA_LOCK:
+                _CACHE_PUBLICA["valor"] = None
+                _CACHE_PUBLICA["expira"] = time.monotonic() + 5
+            return None
         with _CACHE_PUBLICA_LOCK:
             if float(_CACHE_PUBLICA["expira"] or 0.0) != expira_leido:
                 return None

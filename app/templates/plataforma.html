@@ -566,10 +566,10 @@
   <form class="form inline filters web-filtros" id="estadisticas-web-filtros">
     <label>{{ t('plataforma.web_ventana_label') }}
       <select name="web_ventana" id="estadisticas-web-ventana">
-        <option value="diario"{% if web_ventana == 'diario' %} selected{% endif %}>{{ t('plataforma.web_ventana_diario') }}</option>
-        <option value="semanal"{% if web_ventana == 'semanal' %} selected{% endif %}>{{ t('plataforma.web_ventana_semanal') }}</option>
-        <option value="mensual"{% if web_ventana == 'mensual' %} selected{% endif %}>{{ t('plataforma.web_ventana_mensual') }}</option>
-        <option value="anual"{% if web_ventana == 'anual' %} selected{% endif %}>{{ t('plataforma.web_ventana_anual') }}</option>
+        <option value="diario"{% if web_ventana == 'diario' %} selected{% endif %} data-chip="{{ t('plataforma.web_chip_diario') }}">{{ t('plataforma.web_ventana_diario') }}</option>
+        <option value="semanal"{% if web_ventana == 'semanal' %} selected{% endif %} data-chip="{{ t('plataforma.web_chip_semanal') }}">{{ t('plataforma.web_ventana_semanal') }}</option>
+        <option value="mensual"{% if web_ventana == 'mensual' %} selected{% endif %} data-chip="{{ t('plataforma.web_resumen_chip') }}">{{ t('plataforma.web_ventana_mensual') }}</option>
+        <option value="anual"{% if web_ventana == 'anual' %} selected{% endif %} data-chip="{{ t('plataforma.web_chip_anual') }}">{{ t('plataforma.web_ventana_anual') }}</option>
       </select>
     </label>
   </form>
