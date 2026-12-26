@@ -928,7 +928,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
 | `VIE_DEVELOPER_MATERIAL_DIR` | Carpeta de capturas del modo developer si `/plataforma` no define otra; ruta relativa al repo o absoluta | `ignored/test_material` |
-| `VIE_DEVELOPER_ALLOWED_ROOT` | Raíz permitida para la carpeta editable de capturas; vacío = raíz del repo | vacío |
+| `VIE_DEVELOPER_ALLOWED_ROOT` | Raíz permitida para la carpeta editable de capturas; vacío = `ignored/` del repo | vacío |
 | `VIE_DEVELOPER_EMAIL` | Correo que recibe las capturas enviadas a soporte desde `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Clave del modelo del asistente como respaldo si no hay una guardada en el panel; sin ninguna de las dos responde no disponible | vacío |
 | `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |

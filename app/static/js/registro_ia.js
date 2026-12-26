@@ -8,7 +8,7 @@
 
   const MAX_EVENTOS = 2000;
   const CLAVES_PERMITIDAS = new Set([
-    "t", "tipo", "backend", "gpu", "workers", "umbrales", "modelos",
+    "t", "tipo", "session_id", "backend", "gpu", "workers", "umbrales", "modelos",
     "arch", "c", "total", "ms", "perfiles", "candidatos", "sueltos",
     "texto", "calidad", "error", "ok", "veces", "resid",
     "origen", "fila", "ampliar", "enfoque",
@@ -20,20 +20,25 @@
   let truncado = false;
   const suscriptores = new Set();
 
-  function sanear(valor, profundidad = 0) {
+  function sanear(valor, profundidad = 0, clave = "") {
     if (valor === null || valor === undefined) return null;
-    if (typeof valor === "string") return valor.slice(0, 300);
+    if (typeof valor === "string") {
+      if (clave === "texto") {
+        return /^len:\d+$/.test(valor) ? valor.slice(0, 40) : "len:" + valor.length;
+      }
+      return valor.slice(0, clave === "error" ? 120 : 300);
+    }
     if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
     if (typeof valor === "boolean") return valor;
     if (profundidad >= 3) return "[objeto]";
     if (Array.isArray(valor)) {
-      return valor.slice(0, 10).map((item) => sanear(item, profundidad + 1));
+      return valor.slice(0, 10).map((item) => sanear(item, profundidad + 1, clave));
     }
     if (typeof valor === "object") {
       const salida = {};
-      for (const [clave, item] of Object.entries(valor).slice(0, 12)) {
-        if (!CLAVES_PERMITIDAS.has(clave)) continue;
-        salida[clave] = sanear(item, profundidad + 1);
+      for (const [subclave, item] of Object.entries(valor).slice(0, 12)) {
+        if (!CLAVES_PERMITIDAS.has(subclave)) continue;
+        salida[subclave] = sanear(item, profundidad + 1, subclave);
       }
       return salida;
     }
@@ -54,7 +59,8 @@
       }
     } catch (err) { /* sin crypto se usa marca de tiempo */ }
     secuenciaSesion += 1;
-    return "sesion-" + Date.now().toString(36) + "-" + secuenciaSesion.toString(36);
+    const azar = Math.random().toString(36).slice(2, 10);
+    return "sesion-" + Date.now().toString(36) + "-" + secuenciaSesion.toString(36) + "-" + azar;
   }
 
   function notificar(evento) {
@@ -90,7 +96,7 @@
     if (datos && typeof datos === "object") {
       for (const [clave, valor] of Object.entries(datos)) {
         if (!CLAVES_PERMITIDAS.has(clave)) continue;
-        evento[clave] = sanear(valor);
+        evento[clave] = sanear(valor, 0, clave);
       }
     }
     if (eventos.length >= MAX_EVENTOS) {
@@ -117,7 +123,8 @@
   function limpiar() {
     eventos = [];
     truncado = false;
-    notificar({ tipo: "sesion_limpiada", t: inicio ? Date.now() - inicio : 0 });
+    inicio = Date.now();
+    notificar({ tipo: "sesion_limpiada", t: 0, session_id: sessionId });
   }
 
   window.RegistroIA = Object.freeze({

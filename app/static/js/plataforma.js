@@ -421,17 +421,23 @@ document.addEventListener("submit", async evento => {
     }
 
     if (form.dataset.accion === "developer-credenciales") {
-      const username = String(datos.username || "").trim();
-      const conjuntoCodigo = String(datos.conjunto_codigo || "").trim();
+      const campoUsuario = form.querySelector("input[name=username]");
+      const campoCodigo = form.querySelector("input[name=conjunto_codigo]");
+      if (!campoUsuario || !campoCodigo) return;
+      const username = String(campoUsuario.value || "").trim();
+      const conjuntoCodigo = String(campoCodigo.value || "").trim();
       const valido = typeof form.checkValidity === "function"
         ? form.checkValidity()
         : Boolean(username && conjuntoCodigo);
       if (!valido) {
         if (typeof form.reportValidity === "function") form.reportValidity();
-        else alert(window.t("js.plataforma.developer_credenciales_requeridas"));
+        alert(window.t("js.plataforma.developer_credenciales_invalidas"));
         return;
       }
-      if (!username || !conjuntoCodigo) return;
+      if (!username || !conjuntoCodigo) {
+        alert(window.t("js.plataforma.developer_credenciales_requeridas"));
+        return;
+      }
       if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;
       await guardar("/api/plataforma/developer", "PATCH", {
         username,
@@ -443,6 +449,23 @@ document.addEventListener("submit", async evento => {
 
     if (form.dataset.accion === "developer-directorio") {
       const materialDir = String(datos.material_dir || "").trim();
+      if (materialDir.length > 500 || /[\u0000-\u001f\u007f]/.test(materialDir)) {
+        alert(window.t("error.api.developer_directorio_invalido"));
+        return;
+      }
+      const normalizado = materialDir.replace(/\\/g, "/");
+      const partes = normalizado.split("/").filter(Boolean);
+      if (partes.includes(".") || partes.includes("..")) {
+        alert(window.t("error.api.developer_directorio_invalido"));
+        return;
+      }
+      const minusculas = partes.map((parte) => parte.toLowerCase());
+      for (let i = 0; i < minusculas.length - 1; i += 1) {
+        if (minusculas[i] === "app" && minusculas[i + 1] === "static") {
+          alert(window.t("error.api.developer_directorio_invalido"));
+          return;
+        }
+      }
       await guardar("/api/plataforma/developer/config", "PATCH", {
         material_dir: materialDir
       }, "#modo-developer");

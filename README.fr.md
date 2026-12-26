@@ -903,7 +903,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_GITHUB_REPO` | Dépôt où les issues d’assistance sont créées | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes, hors de `app/static` | `data/feedback` |
 | `VIE_DEVELOPER_MATERIAL_DIR` | Dossier des captures du mode développeur si `/plataforma` n’en définit pas un autre ; chemin relatif au dépôt ou absolu | `ignored/test_material` |
-| `VIE_DEVELOPER_ALLOWED_ROOT` | Racine autorisée pour le dossier modifiable des captures ; vide = racine du dépôt | vide |
+| `VIE_DEVELOPER_ALLOWED_ROOT` | Racine autorisée pour le dossier modifiable des captures ; vide = dossier `ignored/` du dépôt | vide |
 | `VIE_DEVELOPER_EMAIL` | Adresse qui reçoit les captures envoyées au soutien depuis `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Clé du modèle de l’assistant en solution de rechange lorsqu’aucune n’est enregistrée dans le panneau; sans aucune des deux l’assistant répond indisponible | vide |
 | `VIE_AGENTE_MODELO` | Modèle de l’assistant | `deepseek-v4.1-flash` |

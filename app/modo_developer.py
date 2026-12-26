@@ -95,8 +95,9 @@ class EnvioEnCurso(RuntimeError):
 
 
 def _raiz_permitida() -> Path:
-    valor = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or str(RAIZ)).strip()
-    return Path(valor).expanduser().resolve()
+    valor = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or "").strip()
+    base = Path(valor).expanduser() if valor else RAIZ / "ignored"
+    return base.resolve()
 
 
 def _ruta_protegida() -> Path:
@@ -284,8 +285,15 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
     if claim not in MIMES_VIDEO and claim not in MIMES_OPCIONALES:
         raise CapturaInvalida("error.api.developer_mime_invalido")
     if datos[:4] == b"\x1aE\xdf\xa3":
+        # Cabecera EBML con DocType webm: descarta prefijos arbitrarios que
+        # solo imitan los primeros cuatro bytes.
+        if len(datos) < 32 or b"webm" not in datos[:64]:
+            raise CapturaInvalida("error.api.developer_mime_invalido")
         actual = "video/webm"
-    elif len(datos) >= 12 and datos[4:8] == b"ftyp":
+    elif len(datos) >= 16 and datos[4:8] == b"ftyp":
+        tamano_caja = int.from_bytes(datos[:4], "big")
+        if tamano_caja < 16 or tamano_caja > len(datos):
+            raise CapturaInvalida("error.api.developer_mime_invalido")
         # El brand mayor distingue QuickTime (“qt  ”) de MP4/ISOBMFF. No se
         # toma el MIME declarado para decidir el contenido real.
         brand = datos[8:12]
@@ -752,7 +760,7 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
     total = sum(len(item["bytes"]) for item in adjuntos)
     if total > MAX_TOTAL_CORREO:
         raise CapturaInvalida(
-            "error.api.developer_video_grande",
+            "error.api.developer_adjuntos_grande",
             estado_http=413,
             max=MAX_TOTAL_CORREO // (1024 * 1024),
         )

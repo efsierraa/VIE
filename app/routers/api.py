@@ -7359,15 +7359,22 @@ async def crear_captura_developer(
     origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     verificar_limite(request, "developer-captura", 30, 3600)
     registrar_intento(request, "developer-captura")
-    try:
-        largo_declarado = int(request.headers.get("content-length") or 0)
-    except (TypeError, ValueError):
-        largo_declarado = 0
-    if largo_declarado > 20 * 1024 * 1024:
-        raise HTTPException(
-            413,
-            i18n.t("error.api.developer_video_grande", max=20),
-        )
+    encabezado_largo = request.headers.get("content-length")
+    if encabezado_largo is not None:
+        try:
+            largo_declarado = int(encabezado_largo)
+        except ValueError:
+            largo_declarado = -1
+        if largo_declarado < 0:
+            raise HTTPException(
+                400,
+                i18n.t("error.api.developer_archivo_invalido"),
+            )
+        if largo_declarado > 20 * 1024 * 1024:
+            raise HTTPException(
+                413,
+                i18n.t("error.api.developer_video_grande", max=20),
+            )
     video_bytes = None
     video_mime = None
     if video is not None:

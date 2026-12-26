@@ -1502,7 +1502,7 @@ class IntegrationSetting(Base):
     plantilla_paquete_sid = Column(String(100), default="", nullable=False)
     # Carpeta editable desde /plataforma para las capturas del modo developer;
     # vacío hereda VIE_DEVELOPER_MATERIAL_DIR o ignored/test_material.
-    developer_material_dir = Column(String(500), nullable=False, default="", server_default="")
+    developer_material_dir = Column(String(500), nullable=False, default="", server_default=text("''"))
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 

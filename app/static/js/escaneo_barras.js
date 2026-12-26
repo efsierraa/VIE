@@ -868,22 +868,11 @@
     return false;
   }
 
-  function huellaTextoLog(texto) {
-    let hash = 2166136261;
-    for (let i = 0; i < texto.length; i += 1) {
-      hash ^= texto.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return (hash >>> 0).toString(16).padStart(8, "0");
-  }
-
   function resumirTextoLog(valor) {
     const texto = typeof valor === "string" ? valor : String(valor || "");
     if (!texto) return null;
-    // Solo longitud y huella FNV-1a (no criptográfica): minimiza el texto en
-    // logs, sidecar y correo; sirve para correlacionar intentos, no como hash
-    // de seguridad.
-    return "len:" + texto.length + ":" + huellaTextoLog(texto);
+    // Solo longitud: no se persiste el código ni un derivado determinista.
+    return "len:" + texto.length;
   }
 
   function infoAceleracionSeguro(api) {
@@ -892,10 +881,14 @@
       : {};
   }
 
+  let registroIARef = null;
+
   function emitirEventoIA(tipo, datos) {
     try {
-      const registro = typeof window !== "undefined" ? window.RegistroIA : null;
+      const registro = registroIARef
+        || (typeof window !== "undefined" ? window.RegistroIA : null);
       if (registro && typeof registro.registrar === "function" && registro.activo()) {
+        registroIARef = registro;
         registro.registrar(tipo, datos);
       }
     } catch (err) {

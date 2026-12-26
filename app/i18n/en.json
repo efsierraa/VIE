@@ -3592,8 +3592,8 @@
   "developer.confianza_alta": "High",
   "developer.confianza_media": "Medium",
   "developer.confianza_baja": "Low",
-  "developer.recorte_no_destructivo": "The complete original video is kept; the chosen range is saved as a range for curation.",
-  "developer.recorte_tramo": "Chosen range: {inicio} – {fin} of {duracion}. The complete original video is kept.",
+  "developer.recorte_no_destructivo": "The range is only a suggestion for the analyst: the file is not trimmed and the full original video is kept.",
+  "developer.recorte_tramo": "Suggested range: {inicio} – {fin} of {duracion}. It is not applied to the file: the full original video is kept.",
   "developer.lectura_sin_etiqueta": "Reading: {texto}. Enter the label in step 3 to compare it.",
   "developer.confirmar_reemplazar": "There is an unsaved capture. Discard it and record another one?",
   "developer.envio_estado_enviando": "Sending",
@@ -3602,5 +3602,8 @@
   "error.api.developer_confianza_invalida": "The label confidence is not valid.",
   "error.api.developer_envio_en_curso": "A send is already in progress for this capture; wait and try again.",
   "developer.confirmar_limpiar_guardada": "Clear the local view? The already saved capture stays in the list.",
-  "error.api.developer_conflicto_guardado": "The capture could not be saved; please try again."
+  "error.api.developer_conflicto_guardado": "The capture could not be saved; please try again.",
+  "error.api.developer_adjuntos_grande": "The video and sidecar together exceed the email limit ({max} MB).",
+  "js.plataforma.developer_credenciales_invalidas": "Check the username and community code: they do not match the required format.",
+  "developer.grabacion_incompleta": "Recording was interrupted by an error and discarded; please record again."
 }

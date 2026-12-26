@@ -135,7 +135,7 @@ La carpeta de capturas se resuelve en este orden:
 3. `ignored/test_material` dentro de la raíz del repositorio.
 
 La carpeta editable debe quedar dentro de `VIE_DEVELOPER_ALLOWED_ROOT` (por defecto,
-la raíz del repositorio). Para usar un volumen externo en Railway, define
+la carpeta `ignored/` del repositorio; nunca dentro de `app/static`). Para usar un volumen externo en Railway, define
 `VIE_DEVELOPER_ALLOWED_ROOT` con la raíz del volumen y configura allí la carpeta.
 
 En el checkout local principal, `ignored/test_material` corresponde a
@@ -156,7 +156,7 @@ respaldo de videos es una copia del volumen o de la carpeta configurada.
 Cada captura crea, con nombre generado por el servidor (nunca por el cliente):
 
 - `<fecha-hora-UTC>-<etiqueta>-<uuid8>.<ext>` para el video, con extensión según el
-  contenido real detectado por firma (WebM o MP4/MOV);
+  contenido real detectado por firma y estructura mínima (WebM con DocType `webm` o caja `ftyp` MP4/MOV coherente);
 - `<fecha-hora-UTC>-<etiqueta>-<uuid8>.json` para el sidecar.
 
 El sidecar contiene `schema_version`, `capture` (UUID, etiqueta, estado, fuente,
@@ -206,7 +206,7 @@ El endpoint `POST /api/developer/capturas` recibe `multipart/form-data`:
 | `confirmacion_etiqueta` | Obligatoria; misma regla que `consentimiento`. |
 | `notas_etiqueta` | Opcional; hasta 500 caracteres, sin caracteres de control salvo salto de línea o tabulador. |
 | `confianza_etiqueta` | Opcional; `alta` (1,0), `media` (0,6), `baja` (0,3) o vacío. |
-| `video` | Opcional; hasta 15 MB; MIME declarado permitido (`video/webm`, `video/mp4`, `video/quicktime`, vacío u `application/octet-stream`) y firma de contenido WebM (`1A 45 DF A3`) o ISO BMFF (`ftyp`). Un MIME que no coincide con el contenido se rechaza. |
+| `video` | Opcional; hasta 15 MB; MIME declarado permitido (`video/webm`, `video/mp4`, `video/quicktime`, vacío u `application/octet-stream`) y firma/estructura mínima de contenido WebM (EBML + DocType `webm`) o ISO BMFF (`ftyp` con tamaño de caja válido). Un MIME que no coincide con la familia del contenido se rechaza. |
 | `duracion_ms` | Entero entre 0 y 60 000; es la duración del video original. |
 | `logs` | JSON con lista de hasta 2 500 objetos y hasta 1 MB; también acepta `{ "eventos": [...] }`. |
 | `metadata` | JSON objeto de hasta 20 KB; se conservan `session_id`, `backend`, `modelos` (hasta 12 entradas con `arch`, `c`, `total`), `umbrales` numéricos, `ancho`, `alto` y `recorte` (`inicio_ms` < `fin_ms` dentro de 60 000). |

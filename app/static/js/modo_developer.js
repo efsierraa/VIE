@@ -107,8 +107,15 @@
     listenerTramo: null,
     bytesGrabados: 0,
     guardando: false,
+    grabacionIncompleta: false,
+    anchoPx: 0,
+    altoPx: 0,
   };
   const enviosEnCurso = new Set();
+
+  function flujoOcupado() {
+    return Boolean(estado.guardando || estado.enviando || enviosEnCurso.size > 0);
+  }
   let desuscribirRegistroIA = null;
 
   function texto(clave, datos) {
@@ -244,41 +251,42 @@
     const confirmado = hayConfirmacion();
     const grabadora = typeof window.MediaRecorder !== "undefined";
     const guardada = Boolean(estado.guardadaUuid);
+    const ocupado = flujoOcupado();
     if (botones.iniciar) {
-      botones.iniciar.disabled = estado.camara || estado.enviando;
+      botones.iniciar.disabled = estado.camara || ocupado;
       botones.iniciar.hidden = estado.camara;
     }
     if (botones.detener) {
       botones.detener.hidden = !estado.camara;
-      botones.detener.disabled = estado.grabando || estado.enviando;
+      botones.detener.disabled = estado.grabando || ocupado;
     }
     if (botones.grabar) {
-      botones.grabar.disabled = !estado.camara || estado.grabando || estado.enviando || !grabadora || !consentimiento;
+      botones.grabar.disabled = !estado.camara || estado.grabando || ocupado || !grabadora || !consentimiento;
     }
     if (botones.parar) botones.parar.disabled = !estado.grabando;
     if (botones.descartar) {
       botones.descartar.hidden = !estado.blob && !guardada;
-      botones.descartar.disabled = estado.grabando || estado.enviando;
+      botones.descartar.disabled = estado.grabando || ocupado;
     }
     if (botones.guardar) {
-      botones.guardar.disabled = estado.grabando || estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardar.disabled = estado.grabando || ocupado || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
     }
     if (botones.guardarEnviar) {
-      botones.guardarEnviar.disabled = estado.grabando || estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardarEnviar.disabled = estado.grabando || ocupado || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
     }
     if (botones.enviar) {
-      botones.enviar.disabled = estado.enviando;
+      botones.enviar.disabled = ocupado;
       botones.enviar.hidden = !guardada;
     }
     if (botones.soloLogs) {
       botones.soloLogs.hidden = !estado.sinGrabadora || !estado.camara;
-      botones.soloLogs.disabled = estado.enviando || !conEtiqueta || !confirmado || !consentimiento || guardada;
+      botones.soloLogs.disabled = ocupado || !conEtiqueta || !confirmado || !consentimiento || guardada;
     }
     if (sinGrabadoraEl) sinGrabadoraEl.hidden = !estado.sinGrabadora;
-    if (etiquetaInput) etiquetaInput.disabled = guardada || estado.enviando;
-    if (confirmacionCheck) confirmacionCheck.disabled = guardada || estado.enviando;
-    if (notasInput) notasInput.disabled = guardada || estado.enviando;
-    if (confianzaSelect) confianzaSelect.disabled = guardada || estado.enviando;
+    if (etiquetaInput) etiquetaInput.disabled = guardada || ocupado;
+    if (confirmacionCheck) confirmacionCheck.disabled = guardada || ocupado;
+    if (notasInput) notasInput.disabled = guardada || ocupado;
+    if (confianzaSelect) confianzaSelect.disabled = guardada || ocupado;
     actualizarControlesRecorte();
   }
 
@@ -290,11 +298,13 @@
   }
 
   function limpiarListenerTramo() {
-    if (!previa || !estado.listenerTramo) return;
+    if (!estado.listenerTramo) return;
     const {parar, limpiar} = estado.listenerTramo;
-    previa.removeEventListener("timeupdate", parar);
-    previa.removeEventListener("ended", limpiar);
-    previa.removeEventListener("pause", limpiar);
+    if (previa) {
+      previa.removeEventListener("timeupdate", parar);
+      previa.removeEventListener("ended", limpiar);
+      previa.removeEventListener("pause", limpiar);
+    }
     estado.listenerTramo = null;
   }
 
@@ -313,6 +323,7 @@
   }
 
   function reiniciarRevision() {
+    limpiarListenerTramo();
     liberarPreview();
     estado.blob = null;
     estado.mime = "";
@@ -323,6 +334,9 @@
     estado.guardadaUuid = null;
     estado.bytesGrabados = 0;
     estado.sobreLimite = false;
+    estado.grabacionIncompleta = false;
+    estado.anchoPx = 0;
+    estado.altoPx = 0;
     if (revision) revision.hidden = true;
     if (recorte) recorte.hidden = true;
     if (recorteEstado) recorteEstado.textContent = "";
@@ -544,7 +558,10 @@
     estado.chunks = [];
     estado.bytesGrabados = 0;
     estado.sobreLimite = false;
+    estado.grabacionIncompleta = false;
     estado.finalizandoGrabacion = false;
+    estado.anchoPx = video.videoWidth || 0;
+    estado.altoPx = video.videoHeight || 0;
     estado.mime = mime;
     estado.inicioGrabacion = Date.now();
     estado.durationMs = 0;
@@ -576,7 +593,8 @@
     };
     recorder.onerror = (evento) => {
       console.error("MediaRecorder error:", evento && evento.error);
-      mostrarError("developer.grabacion_error");
+      estado.grabacionIncompleta = true;
+      mostrarError("developer.grabacion_incompleta");
       finalizarGrabacion();
     };
     recorder.onstop = finalizarGrabacion;
@@ -624,25 +642,29 @@
     clearInterval(estado.intervaloIndicador);
     estado.intervaloIndicador = null;
     estado.durationMs = Math.min(MAX_DURACION_MS, Math.max(0, Date.now() - estado.inicioGrabacion));
+    estado.anchoPx = video.videoWidth || estado.anchoPx;
+    estado.altoPx = video.videoHeight || estado.altoPx;
     if (estado.sobreLimite) {
       estado.chunks = [];
       estado.bytesGrabados = 0;
-      estado.blob = null;
-      if (grabacionEl) { grabacionEl.hidden = true; grabacionEl.textContent = ""; }
+      reiniciarRevision();
       estado.finalizandoGrabacion = false;
-      actualizarBotones();
       return;
     }
     const mimeBase = (recorder && recorder.mimeType ? recorder.mimeType : estado.mime || "video/webm").split(";")[0];
     const blob = new Blob(estado.chunks, {type: mimeBase});
     estado.chunks = [];
     estado.bytesGrabados = 0;
+    if (estado.grabacionIncompleta) {
+      reiniciarRevision();
+      mostrarError("developer.grabacion_incompleta");
+      estado.finalizandoGrabacion = false;
+      return;
+    }
     if (!blob.size) {
       mostrarError("developer.grabacion_vacia");
-      estado.blob = null;
-      if (grabacionEl) { grabacionEl.hidden = true; grabacionEl.textContent = ""; }
+      reiniciarRevision();
       estado.finalizandoGrabacion = false;
-      actualizarBotones();
       return;
     }
     estado.blob = blob;
@@ -757,14 +779,15 @@
       backend: info.backend || "",
       modelos,
       umbrales: window.RestauracionBarras ? window.RestauracionBarras.umbralesResiduo || {} : {},
-      ancho: video.videoWidth || 0,
-      alto: video.videoHeight || 0,
+      ancho: estado.anchoPx || video.videoWidth || 0,
+      alto: estado.altoPx || video.videoHeight || 0,
       recorte: estado.blob && estado.durationMs > 0 && estado.trimEndMs > estado.trimStartMs
         ? {
           inicio_ms: estado.trimStartMs,
           fin_ms: estado.trimEndMs,
           origen: "humano_seleccion",
           aplicado: false,
+          conserva_original: true,
         }
         : null,
     };
@@ -785,7 +808,7 @@
   async function guardarCaptura(enviarDespues) {
     limpiarAvisos();
     if (estado.grabando) { mostrarError("developer.camara_no_lista"); return; }
-    if (estado.guardando || estado.enviando || enviosEnCurso.size > 0) return;
+    if (flujoOcupado()) return;
     const etiqueta = etiquetaValida();
     if (!etiqueta) { mostrarError("developer.etiqueta_invalida"); return; }
     if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
@@ -820,7 +843,7 @@
       mostrarAviso("developer.guardado_ok");
       mostrarEstado("developer.estado_guardada");
       if (enviarDespues && estado.guardadaUuid) {
-        await enviarCaptura(estado.guardadaUuid);
+        await enviarCaptura(estado.guardadaUuid, true);
         return;
       }
     } catch (err) {
@@ -956,8 +979,9 @@
     }
   }
 
-  async function enviarCaptura(uuid) {
+  async function enviarCaptura(uuid, desdeGuardado = false) {
     if (!uuid || enviosEnCurso.has(uuid)) return;
+    if (!desdeGuardado && flujoOcupado()) return;
     enviosEnCurso.add(uuid);
     limpiarAvisos();
     estado.enviando = true;
@@ -997,7 +1021,7 @@
       mostrarEstado("developer.estado_error_envio");
     } finally {
       enviosEnCurso.delete(uuid);
-      estado.enviando = enviosEnCurso.size > 0 || estado.guardando;
+      estado.enviando = enviosEnCurso.size > 0;
       const fila = filaDeCaptura(uuid);
       const boton = fila ? fila.querySelector("[data-enviar-captura]") : null;
       if (boton) boton.disabled = false;

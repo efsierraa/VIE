@@ -3592,8 +3592,8 @@
   "developer.confianza_alta": "Élevée",
   "developer.confianza_media": "Moyenne",
   "developer.confianza_baja": "Faible",
-  "developer.recorte_no_destructivo": "La vidéo d’origine complète est conservée ; la plage choisie est enregistrée comme plage pour la curation.",
-  "developer.recorte_tramo": "Plage choisie : {inicio} – {fin} sur {duracion}. La vidéo d’origine complète est conservée.",
+  "developer.recorte_no_destructivo": "La plage est seulement une suggestion pour l’analyste : le fichier n’est pas coupé et la vidéo originale complète est conservée.",
+  "developer.recorte_tramo": "Plage suggérée : {inicio} – {fin} sur {duracion}. Elle n’est pas appliquée au fichier : la vidéo originale complète est conservée.",
   "developer.lectura_sin_etiqueta": "Lecture : {texto}. Saisissez l’étiquette à l’étape 3 pour la comparer.",
   "developer.confirmar_reemplazar": "Il y a une capture non enregistrée. L’écarter et en enregistrer une autre ?",
   "developer.envio_estado_enviando": "Envoi en cours",
@@ -3602,5 +3602,8 @@
   "error.api.developer_confianza_invalida": "Le niveau de confiance de l’étiquette n’est pas valide.",
   "error.api.developer_envio_en_curso": "Un envoi est déjà en cours pour cette capture ; attendez et réessayez.",
   "developer.confirmar_limpiar_guardada": "Effacer la vue locale ? La capture déjà enregistrée reste dans la liste.",
-  "error.api.developer_conflicto_guardado": "Impossible d’enregistrer la capture ; veuillez réessayer."
+  "error.api.developer_conflicto_guardado": "Impossible d’enregistrer la capture ; veuillez réessayer.",
+  "error.api.developer_adjuntos_grande": "La vidéo et le sidecar dépassent ensemble la limite de courriel ({max} Mo).",
+  "js.plataforma.developer_credenciales_invalidas": "Vérifiez le nom d’utilisateur et le code de l’immeuble : ils ne respectent pas le format requis.",
+  "developer.grabacion_incompleta": "L’enregistrement a été interrompu par une erreur et supprimé ; veuillez réessayer."
 }

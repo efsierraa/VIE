@@ -1043,16 +1043,6 @@ def _purgar_datos_de_conjuntos(
             db.query(DeveloperAccessAudit).filter(
                 DeveloperAccessAudit.actor_id.in_(lote)
             ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
-        existe_actor = (
-            db.query(User.id)
-            .filter(User.id == DeveloperAccessAudit.actor_id)
-            .exists()
-        )
-        db.query(DeveloperAccessAudit).filter(
-            DeveloperAccessAudit.actor_id.isnot(None),
-            ~existe_actor,
-        ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
-
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
             db.query(SolicitudPagoManual)
@@ -1395,6 +1385,24 @@ def purgar_pruebas_vencidas(
         if resultado.get("pospuesta"):
             resumen["pruebas_pospuestas"] += 1
             continue
+        archivos_a_borrar = resultado.get("archivos") or []
+        base_developer = None
+        if any(isinstance(clave, tuple) for clave in archivos_a_borrar):
+            try:
+                base_developer = directorio_material(db).resolve()
+            except (OSError, ValueError, CapturaInvalida) as exc:
+                # Sin raíz válida no se confirma el borrado de las capturas:
+                # se reintenta en el siguiente barrido para no dejar archivos
+                # huérfanos en disco.
+                db.rollback()
+                log.warning(
+                    "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    str(exc)[:200],
+                    exc_info=True,
+                )
+                resumen["errores"] += 1
+                continue
         # Cada candidata se confirma por separado: un fallo de commit revierte
         # solo su transacción y las altas anteriores ya persistidas siguen
         # contabilizadas; los archivos se eliminan únicamente tras el commit.
@@ -1411,17 +1419,7 @@ def purgar_pruebas_vencidas(
             resumen["errores"] += 1
             continue
         _sumar(resumen, resultado["conteo"])
-        try:
-            base_developer = directorio_material(db).resolve()
-        except (OSError, ValueError, CapturaInvalida) as exc:
-            log.warning(
-                "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
-                type(exc).__name__,
-                str(exc)[:200],
-                exc_info=True,
-            )
-            base_developer = None
-        _eliminar_archivos(resultado.get("archivos") or [], resumen, base_developer)
+        _eliminar_archivos(archivos_a_borrar, resumen, base_developer)
 
     if resumen["pruebas"] or resumen["conjuntos"]:
         log.info(

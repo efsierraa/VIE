@@ -27,7 +27,7 @@ from app.models import (
 from app.utils import utcnow
 from conftest import conjunto_test_id, login
 
-WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 128
+WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 8 + b"webm" + b"\x00" * 128
 ETIQUETA = "JTC000282490061"
 
 

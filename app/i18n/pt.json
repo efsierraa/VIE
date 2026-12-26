@@ -3592,8 +3592,8 @@
   "developer.confianza_alta": "Alta",
   "developer.confianza_media": "Média",
   "developer.confianza_baja": "Baixa",
-  "developer.recorte_no_destructivo": "O vídeo original completo é conservado; o trecho escolhido é salvo como intervalo para a curadoria.",
-  "developer.recorte_tramo": "Trecho escolhido: {inicio} – {fin} de {duracion}. O vídeo original completo é conservado.",
+  "developer.recorte_no_destructivo": "O trecho é apenas uma sugestão para o analista: o arquivo não é cortado e o vídeo original completo é mantido.",
+  "developer.recorte_tramo": "Trecho sugerido: {inicio} – {fin} de {duracion}. Não é aplicado ao arquivo: o vídeo original completo é mantido.",
   "developer.lectura_sin_etiqueta": "Leitura: {texto}. Digite a etiqueta no passo 3 para compará-la.",
   "developer.confirmar_reemplazar": "Há uma captura não salva. Descartá-la e gravar outra?",
   "developer.envio_estado_enviando": "Enviando",
@@ -3602,5 +3602,8 @@
   "error.api.developer_confianza_invalida": "A confiança da etiqueta não é válida.",
   "error.api.developer_envio_en_curso": "Já há um envio em andamento para esta captura; aguarde e tente novamente.",
   "developer.confirmar_limpiar_guardada": "Limpar a visualização local? A captura já salva permanece na lista.",
-  "error.api.developer_conflicto_guardado": "Não foi possível salvar a captura; tente novamente."
+  "error.api.developer_conflicto_guardado": "Não foi possível salvar a captura; tente novamente.",
+  "error.api.developer_adjuntos_grande": "O vídeo e o sidecar juntos superam o limite de e-mail ({max} MB).",
+  "js.plataforma.developer_credenciales_invalidas": "Verifique o usuário e o código do condomínio: não atendem ao formato exigido.",
+  "developer.grabacion_incompleta": "A gravação foi interrompida por um erro e descartada; tente gravar novamente."
 }

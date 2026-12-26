@@ -1797,11 +1797,12 @@ def _asegurar_indice_developer_captures() -> None:
     except SQLAlchemyError as exc:
         if _error_de_conexion(exc):
             raise
-        # Se distingue del camino normal: si el índice no se crea, la base
-        # existente queda sin la unicidad parcial y se registra como error.
         _vie_log.error(
             "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
         )
+        raise RuntimeError(
+            "No se pudo crear el índice único de developer_captures"
+        ) from exc
 
 
 def _agregar_config_developer() -> None:
