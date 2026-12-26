@@ -790,6 +790,19 @@ pendientes y exentas; pruebas activas, por vencer y vencidas; y usuarios registr
 habilitados e inactivos. Son conteos agregados sin nombres ni identificadores y no se
 publican en la landing.
 
+En el bloque **Estado actual (UTC)**, los ocho bloques de suscripciones y pruebas con
+suscripción registrada abren la tabla de suscripciones filtrada por ese estado efectivo
+(`?suscripcion_estado=...#suscripciones-config`), aplicada en el servidor antes del recorte
+de 100; la tabla muestra el total de coincidencias, el filtro activo y el enlace para
+quitarlo, y en las pruebas añade la fecha de fin. «Activas» incluye las canceladas que
+conservan el periodo pagado, y «Pruebas por vencer» usa el mismo corte UTC y los mismos días
+de aviso que el resumen. «Exentas» y los conteos de usuarios quedan como texto informativo
+porque no tienen una pantalla propia sin exponer identificadores. En el tráfico web,
+«Páginas vistas» lleva a la evolución y «Ciudades distintas» y «Con ubicación» a la tabla de
+ciudades; promedio, pico y variación quedan informativos, y los enlaces de tráfico se
+desactivan cuando no hay datos. Los enlaces conservan la ventana, la búsqueda y los
+parámetros de organización y conjunto.
+
 La misma tarjeta activa o desactiva, apagado por defecto, un bloque público opcional en la
 landing (`/`). Encendido, la landing muestra solo el total de páginas vistas de los últimos
 30 días (UTC) y la cantidad de ciudades distintas, sin nombres de ciudades, sin JavaScript y

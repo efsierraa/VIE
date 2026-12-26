@@ -271,7 +271,8 @@
   }
 
   const abrirPanelSuscripciones = () => {
-    if (location.hash !== "#suscripciones-config") return;
+    const tieneFiltro = new URLSearchParams(location.search).has("suscripcion_estado");
+    if (location.hash !== "#suscripciones-config" && !tieneFiltro) return;
     const panel = document.getElementById("suscripciones-config");
     if (panel) panel.open = true;
   };

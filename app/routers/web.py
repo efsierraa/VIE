@@ -2373,22 +2373,82 @@ def _opciones_solicitud_manual() -> tuple:
     )
 
 
-def _contexto_suscripciones_plataforma(db: Session) -> dict:
-    """Configuración, suscripciones y solicitudes manuales para /plataforma."""
+def _url_plataforma_con_parametro(
+    request: Request, clave: str, valor: str | None, *, hash_: str = ""
+) -> str:
+    """URL de /plataforma que conserva la query actual y ajusta un parámetro."""
+    items: list[tuple[str, str]] = []
+    reemplazado = False
+    for nombre, actual in request.query_params.multi_items():
+        if nombre != clave:
+            items.append((nombre, actual))
+            continue
+        if reemplazado or valor is None:
+            continue
+        items.append((clave, valor))
+        reemplazado = True
+    if not reemplazado and valor is not None:
+        items.append((clave, valor))
+    consulta = urlencode(items)
+    sufijo = f"?{consulta}" if consulta else ""
+    ancla = f"#{hash_}" if hash_ else ""
+    return f"{request.url.path}{sufijo}{ancla}"
+
+
+def _contexto_suscripciones_plataforma(
+    db: Session, filtro_suscripcion: str | None = None
+) -> dict:
+    """Configuración, suscripciones y solicitudes manuales para /plataforma.
+
+    Con un filtro válido se aplica sobre todas las suscripciones antes del
+    recorte de 100 y se devuelve el total exacto de coincidencias.
+    """
     config = suscripciones.config_lectura(db)
-    filas = (
-        db.query(Suscripcion)
-        .options(
-            joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
-            joinedload(Suscripcion.admin),
-            joinedload(Suscripcion.prueba),
+    ahora = utcnow()
+    filtro = suscripciones.normalizar_filtro_suscripcion(filtro_suscripcion)
+    if filtro is not None:
+        ids_filtrados, suscripciones_total, suscripciones_truncadas = (
+            suscripciones.filtrar_suscripciones_plataforma(db, filtro, ahora=ahora)
         )
-        .order_by(Suscripcion.id.desc())
-        .limit(101)
-        .all()
-    )
-    suscripciones_truncadas = len(filas) > 100
-    filas = filas[:100]
+        if ids_filtrados:
+            filas = (
+                db.query(Suscripcion)
+                .options(
+                    joinedload(Suscripcion.conjunto).joinedload(
+                        Conjunto.organization
+                    ),
+                    joinedload(Suscripcion.admin),
+                    joinedload(Suscripcion.prueba),
+                )
+                .filter(Suscripcion.id.in_(ids_filtrados))
+                .all()
+            )
+            por_id = {fila.id: fila for fila in filas}
+            filas = [
+                por_id[fila_id] for fila_id in ids_filtrados if fila_id in por_id
+            ]
+        else:
+            filas = []
+    else:
+        filas = (
+            db.query(Suscripcion)
+            .options(
+                joinedload(Suscripcion.conjunto).joinedload(Conjunto.organization),
+                joinedload(Suscripcion.admin),
+                joinedload(Suscripcion.prueba),
+            )
+            .order_by(Suscripcion.id.desc())
+            .limit(101)
+            .all()
+        )
+        suscripciones_truncadas = len(filas) > 100
+        filas = filas[:100]
+        if suscripciones_truncadas:
+            suscripciones_total = int(
+                db.query(func.count(Suscripcion.id)).scalar() or 0
+            )
+        else:
+            suscripciones_total = len(filas)
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(
@@ -2476,7 +2536,7 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
                 "conjunto": conjunto,
                 "org": conjunto.organization if conjunto is not None else None,
                 "admin": suscripcion.admin,
-                "estado": suscripciones.estado_efectivo(suscripcion),
+                "estado": suscripciones.estado_efectivo(suscripcion, ahora),
                 "solicitud": pendientes_por_suscripcion.get(suscripcion.id),
                 "pagos": pagos_por_suscripcion.get(suscripcion.id, 0),
             }
@@ -2499,6 +2559,8 @@ def _contexto_suscripciones_plataforma(db: Session) -> dict:
         "config": config,
         "suscripciones": vista,
         "suscripciones_truncadas": suscripciones_truncadas,
+        "suscripciones_total": suscripciones_total,
+        "filtro_suscripcion": filtro,
         "solicitudes": solicitudes_vista,
         "solicitudes_truncadas": solicitudes_truncadas,
         "solicitudes_total": solicitudes_total,
@@ -2518,6 +2580,7 @@ def plataforma_page(
     org: str | None = None,
     conjunto: str | None = None,
     web_ventana: str | None = None,
+    suscripcion_estado: str | None = None,
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -2636,7 +2699,12 @@ def plataforma_page(
         # El conjunto recomendado siempre pertenece a la organización abierta.
         conjunto_recomendado = None
 
-    panel_suscripciones = _contexto_suscripciones_plataforma(db)
+    filtro_suscripcion = suscripciones.normalizar_filtro_suscripcion(
+        suscripcion_estado
+    )
+    panel_suscripciones = _contexto_suscripciones_plataforma(
+        db, filtro_suscripcion=filtro_suscripcion
+    )
     try:
         ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
     except estadisticas_web.VentanaInvalida:
@@ -2665,6 +2733,23 @@ def plataforma_page(
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
+            "filtro_suscripcion": panel_suscripciones["filtro_suscripcion"],
+            "suscripciones_total": panel_suscripciones["suscripciones_total"],
+            "urls_suscripcion_estado": {
+                clave: _url_plataforma_con_parametro(
+                    request,
+                    "suscripcion_estado",
+                    clave,
+                    hash_="suscripciones-config",
+                )
+                for clave in suscripciones.FILTROS_SUSCRIPCION_PLATAFORMA
+            },
+            "url_quitar_filtro_suscripcion": _url_plataforma_con_parametro(
+                request,
+                "suscripcion_estado",
+                None,
+                hash_="suscripciones-config",
+            ),
             "email_ventas": suscripciones.email_ventas(),
             "plantilla_suscripciones_csv_url": "/plataforma/suscripciones/plantilla.csv",
             "suscripciones_truncadas": panel_suscripciones["suscripciones_truncadas"],

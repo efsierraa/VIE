@@ -99,6 +99,48 @@ en su prueba vigente. No se guardan ni devuelven nombres, correos, usuarios ni
 identificadores; solo conteos agregados. La asamblea funcional de #365 decidió mantener
 estas métricas solo en la superadministración y no exponerlas en la landing.
 
+## Bloques clicables y filtro de suscripciones (#373)
+
+Los bloques de la tarjeta enlazan al lugar donde la superadministración actúa sobre el dato:
+
+| Bloque | Comportamiento | Destino |
+|---|---|---|
+| Suscripciones activas | Enlace | `#suscripciones-config` con `suscripcion_estado=activas` (`activa` y `cancelada_al_final`) |
+| En gracia | Enlace | `suscripcion_estado=gracia` |
+| Pruebas activas | Enlace | `suscripcion_estado=prueba` |
+| Pruebas por vencer | Enlace | `suscripcion_estado=prueba_por_vencer` (misma ventana `prueba_dias_aviso` y corte UTC que el resumen) |
+| Suscripciones vencidas | Enlace | `suscripcion_estado=vencida` |
+| Suscripciones canceladas | Enlace | `suscripcion_estado=cancelada` |
+| Suscripciones pendientes | Enlace | `suscripcion_estado=pendiente` |
+| Pruebas vencidas | Enlace | `suscripcion_estado=prueba_vencida` |
+| Exentas | Texto informativo | sin fila propia en la tabla de suscripciones |
+| Usuarios registrados, habilitados e inactivos | Texto informativo | no hay pantalla de plataforma sin exponer identificadores |
+| Páginas vistas | Enlace | `#estadisticas-web-serie-titulo` |
+| Ciudades distintas, Con ubicación | Enlace | `#estadisticas-web-ciudades-titulo` |
+| Promedio, pico, variación | Texto informativo | derivados de la serie contigua |
+
+- `?suscripcion_estado=` se valida por lista blanca (`FILTROS_SUSCRIPCION_PLATAFORMA`); un
+  valor desconocido se ignora. El filtro se aplica en el servidor sobre todas las
+  suscripciones antes del recorte de 100 filas, con `_estado_efectivo_hechos` y
+  `coincide_filtro_plataforma`, las mismas reglas y el mismo corte UTC que
+  `resumen_usuarios`.
+- La tabla filtrada nace abierta en el HTML, muestra el filtro activo, el total real de
+  coincidencias, el aviso `Se muestran 100 de N...` cuando hay truncamiento y el enlace
+  para quitar el filtro. El estado vacío es distinto de «Todavía no hay suscripciones
+  creadas desde la venta.». En filas de prueba la columna de vigencia muestra `Fin de prueba` con
+  `PruebaSuscripcion.fin_en`.
+- Los enlaces de estado conservan `org`, `conjunto`, `q` y `web_ventana`; el JS actualiza
+  los `href` cuando cambian la ventana o la búsqueda. `#suscripciones-config` también se
+  abre cuando la URL trae `suscripcion_estado`, y un clic sobre el mismo filtro ya activo
+  reabre el panel y enfoca el encabezado. Al navegar a un filtro distinto se guarda el
+  destino y, tras la recarga, se enfoca con `recordarDestino`/`irAlResultado`.
+- Los bloques clicables son `<a class="stat">`; los informativos siguen en `<div class="stat">`.
+  El CSS les da un fondo y borde suaves en reposo, `:focus-visible` y objetivo táctil de
+  44 px. Los enlaces de tráfico se desactivan con `aria-disabled="true"` y sin `href`
+  mientras no hay datos, y se reactivan al pintar la serie.
+- Sin JavaScript los enlaces de estado conservan su `href` y la tabla filtrada se sirve
+  renderizada; la tarjeta mantiene el aviso de que las estadísticas necesitan JS.
+
 ## Ciudades y geolocalización
 
 La ciudad se estima sin llamadas externas por visita:
@@ -187,12 +229,18 @@ meses del módulo.
 - `tests/test_estadisticas_usuarios_365.py`: definiciones de estados activos y no activos,
   prueba por vencer/vencida, usuarios registrados/habilitados/inactivos, exclusión de
   superadmin y contrato `estado_actual` de la API.
+- `tests/test_estadisticas_click_373.py`: coincidencia entre cada filtro y
+  `resumen_usuarios` (incluido el borde `<=` de `prueba_dias_aviso`), bloques clicables y
+  estáticos, parámetros de URL preservados, encabezado y fecha de fin de prueba,
+  truncamiento con más de 100 filas y permiso de superadmin.
 - `tests/test_idiomas.py` valida la paridad de los cuatro catálogos y
   `tests/test_sintaxis_js.py` la sintaxis de `app/static/js/estadisticas_web.js`.
 - Evidencia visual en `docs/qa/estadisticas-web-363/` (panel abierto/cerrado y landing en
   escritorio y móvil, con datos sintéticos), `docs/qa/estadisticas-usuarios-365/` (primera
-  versión del bloque de usuarios) y `docs/qa/estadisticas-usuarios-369/` (estado ampliado
-  con no activos y usuarios registrados/habilitados/inactivos en escritorio y móvil).
+  versión del bloque de usuarios), `docs/qa/estadisticas-usuarios-369/` (estado ampliado
+  con no activos y usuarios registrados/habilitados/inactivos en escritorio y móvil) y
+  `docs/qa/estadisticas-click-373/` (bloques clicables, filtro activo, truncamiento y
+  destinos de tráfico en escritorio y móvil).
 
 ## Reversión
 

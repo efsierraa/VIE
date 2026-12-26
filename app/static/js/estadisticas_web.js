@@ -11,6 +11,8 @@ const NS_SVG_WEB = "http://www.w3.org/2000/svg";
 const ANCHO_MINIMO_WEB = 280;
 const ANCHO_MAXIMO_WEB = 720;
 const ALTO_SERIE_WEB = 170;
+const SELECTOR_ENLACES_ESTADO_WEB = "#estadisticas-web a[data-suscripcion-estado]";
+const SELECTOR_ENLACES_TRAFICO_WEB = "#estadisticas-web a[data-web-destino]";
 
 const tarjetaWeb = document.getElementById("estadisticas-web");
 const selectorVentanaWeb = document.getElementById("estadisticas-web-ventana");
@@ -440,6 +442,7 @@ function limpiarDatosWeb() {
   if (rangoWeb) rangoWeb.hidden = true;
   if (sinGeoWeb) sinGeoWeb.hidden = true;
   if (serieSubtituloWeb) serieSubtituloWeb.hidden = true;
+  actualizarEnlacesTraficoWeb(false);
 }
 
 function pintarDatosWeb(datos) {
@@ -451,6 +454,7 @@ function pintarDatosWeb(datos) {
   actualizarChipWeb();
   const total = Number(datos.total) || 0;
   const hayDatos = Boolean(datos.hay_datos) && total > 0;
+  actualizarEnlacesTraficoWeb(hayDatos);
   const estadoActual = datos.estado_actual && typeof datos.estado_actual === "object"
     ? datos.estado_actual
     : null;
@@ -577,6 +581,98 @@ function mensajeErrorHttpWeb(status) {
   return "plataforma.web_error_carga";
 }
 
+function urlFiltroSuscripcionWeb(estado) {
+  const url = new URL(location.href);
+  url.searchParams.set("suscripcion_estado", estado);
+  url.hash = "suscripciones-config";
+  return url.toString();
+}
+
+function actualizarEnlacesEstadoWeb() {
+  document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
+    const estado = enlace.dataset.suscripcionEstado;
+    if (!estado) return;
+    enlace.setAttribute("href", urlFiltroSuscripcionWeb(estado));
+  });
+}
+
+function esClicPrimarioWeb(evento) {
+  return (
+    !evento.defaultPrevented &&
+    evento.button === 0 &&
+    !evento.metaKey &&
+    !evento.ctrlKey &&
+    !evento.shiftKey &&
+    !evento.altKey
+  );
+}
+
+function prepararEnlacesEstadoWeb() {
+  document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
+    enlace.addEventListener("click", (evento) => {
+      if (!esClicPrimarioWeb(evento)) return;
+      actualizarEnlacesEstadoWeb();
+      const destino = enlace.getAttribute("href");
+      if (!destino) return;
+      const destinoUrl = new URL(destino, location.href);
+      const actualUrl = new URL(location.href);
+      if (destinoUrl.pathname === actualUrl.pathname && destinoUrl.search === actualUrl.search) {
+        evento.preventDefault();
+        try {
+          history.replaceState(null, "", destino);
+        } catch (error) {
+          // Contextos restringidos: la apertura y el foco siguen funcionando.
+        }
+        const panel = document.getElementById("suscripciones-config");
+        if (panel) panel.open = true;
+        const destinoFiltro = document.querySelector("#suscripciones-filtro")
+          ? "#suscripciones-filtro"
+          : "#suscripciones-config";
+        if (typeof irAlResultado === "function") irAlResultado(destinoFiltro);
+        return;
+      }
+      if (typeof recordarDestino === "function") {
+        recordarDestino("#suscripciones-filtro", "#suscripciones-config");
+      }
+    });
+  });
+}
+
+function actualizarEnlacesTraficoWeb(activos) {
+  document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
+    if (!enlace.dataset.webHref) {
+      enlace.dataset.webHref = enlace.getAttribute("href") || "";
+    }
+    if (activos) {
+      enlace.removeAttribute("aria-disabled");
+      enlace.removeAttribute("tabindex");
+      if (enlace.dataset.webHref) enlace.setAttribute("href", enlace.dataset.webHref);
+      return;
+    }
+    enlace.setAttribute("aria-disabled", "true");
+    enlace.setAttribute("tabindex", "-1");
+    enlace.removeAttribute("href");
+  });
+}
+
+function prepararEnlacesTraficoWeb() {
+  document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
+    enlace.addEventListener("click", (evento) => {
+      if (enlace.getAttribute("aria-disabled") === "true") {
+        evento.preventDefault();
+        return;
+      }
+      if (!esClicPrimarioWeb(evento)) return;
+      const destino = enlace.getAttribute("href") || "";
+      if (!destino.startsWith("#")) return;
+      if (typeof irAlResultado === "function") {
+        evento.preventDefault();
+        irAlResultado(destino);
+      }
+    });
+  });
+}
+
 function actualizarUrlWeb(ventana) {
   const url = new URL(location.href);
   if (ventana === VENTANA_DEFECTO_WEB) {
@@ -589,6 +685,7 @@ function actualizarUrlWeb(ventana) {
   } catch (error) {
     // Contextos restringidos siguen cargando datos sin sincronizar la URL.
   }
+  actualizarEnlacesEstadoWeb();
 }
 
 function ventanaDeUrlWeb() {
@@ -613,6 +710,7 @@ async function cargarEstadisticasWeb(ventana) {
   const token = (solicitudWeb += 1);
   cargaEnCursoWeb = true;
   ocultarErrorWeb();
+  actualizarEnlacesTraficoWeb(false);
   mostrarEstadoWeb(textoWeb("plataforma.web_estado_cargando"));
   limpiarEstadoUsuariosWeb();
   if (totalWeb) totalWeb.textContent = sinDatoWeb();
@@ -650,6 +748,15 @@ function asegurarCargaWeb() {
 
 function iniciarEstadisticasWeb() {
   if (!tarjetaWeb) return;
+  prepararEnlacesEstadoWeb();
+  prepararEnlacesTraficoWeb();
+  actualizarEnlacesEstadoWeb();
+  actualizarEnlacesTraficoWeb(false);
+  window.addEventListener("popstate", actualizarEnlacesEstadoWeb);
+  const entradaBusquedaPlataforma = document.querySelector("#plataforma-busqueda");
+  if (entradaBusquedaPlataforma) {
+    entradaBusquedaPlataforma.addEventListener("input", actualizarEnlacesEstadoWeb);
+  }
   const desdeUrl = ventanaDeUrlWeb();
   if (desdeUrl) {
     ventanaActualWeb = desdeUrl;

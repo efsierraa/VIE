@@ -1,0 +1,103 @@
+{
+  "fecha": "2026-12-26",
+  "rama": "efsierraa/estadisticas-click-373",
+  "entorno": "Chrome headless por CDP, SQLite aislado ignored/qa-373/vie-qa.db, servidor local http://127.0.0.1:8797",
+  "datos_sinteticos": {
+    "organizaciones": 1,
+    "conjuntos": 10,
+    "usuarios_registrados": 13,
+    "usuarios_habilitados": 11,
+    "usuarios_inactivos": 2,
+    "estado_actual": {
+      "suscripciones_activas": 2,
+      "en_gracia": 1,
+      "pruebas_activas": 2,
+      "pruebas_por_vencer": 1,
+      "suscripciones_vencidas": 1,
+      "suscripciones_canceladas": 1,
+      "suscripciones_pendientes": 1,
+      "pruebas_vencidas": 1,
+      "exentas": 1
+    },
+    "paginas_vistas": 275,
+    "ciudades_distintas": 15,
+    "nota": "273 visitas sintéticas más 2 vistas de /login durante la QA; no se usaron producción ni PII real."
+  },
+  "escritorio_1280": {
+    "tarjetas_total": 18,
+    "enlaces_estado": 8,
+    "enlaces_trafico": 3,
+    "tarjetas_estaticas": 7,
+    "ancho_tarjeta": 225,
+    "alto_tarjetas": [62, 68],
+    "min_height_enlace": "44px",
+    "fondo_enlace": "rgb(240, 248, 241)",
+    "borde_enlace": "rgb(215, 234, 217)",
+    "fondo_estatico": "rgb(255, 255, 255)",
+    "borde_estatico": "rgb(215, 219, 221)",
+    "documento_scroll_width": 1280,
+    "documento_client_width": 1280,
+    "errores_consola": []
+  },
+  "movil_390": {
+    "ancho_tarjeta": 157,
+    "alto_tarjetas": [62, 77],
+    "documento_scroll_width": 390,
+    "documento_client_width": 390,
+    "total": "275",
+    "ciudades": "15",
+    "promedio": "9,17"
+  },
+  "movil_320": {
+    "ancho_tarjeta": 122,
+    "alto_tarjetas": [77],
+    "documento_scroll_width": 320,
+    "documento_client_width": 320,
+    "total": "275",
+    "ciudades": "15"
+  },
+  "interacciones": {
+    "clic_vencidas": {
+      "url": "/plataforma?suscripcion_estado=vencida#suscripciones-config",
+      "panel_abierto": true,
+      "foco": "suscripciones-filtro",
+      "filtro": "Filtro: Suscripciones vencidas 1 suscripción coincide.",
+      "filas": 1,
+      "quitar_href": "/plataforma#suscripciones-config"
+    },
+    "clic_prueba_por_vencer": {
+      "url": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config",
+      "foco": "suscripciones-filtro",
+      "filtro": "Filtro: Pruebas que vencen en los próximos 5 días 1 suscripción coincide.",
+      "ayuda": "Muestra pruebas activas cuyo fin cae dentro de los próximos 5 días, con el mismo corte UTC que el estado actual.",
+      "fila": "En prueba gratuita · Fin de prueba 28/12 11:37"
+    },
+    "teclado_enter_gracia": {
+      "elemento_enfocado_antes": "A (1 En gracia)",
+      "url": "/plataforma?suscripcion_estado=gracia#suscripciones-config",
+      "panel_abierto": true,
+      "foco": "suscripciones-filtro",
+      "filas": 1
+    },
+    "mismo_filtro_reapertura": {
+      "panel_cerrado_antes": false,
+      "panel_abierto_despues": true,
+      "foco": "suscripciones-filtro",
+      "url_sin_cambios": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config"
+    },
+    "destinos_trafico": {
+      "paginas_vistas": {"foco": "estadisticas-web-serie-titulo", "visible": true},
+      "ciudades": {"foco": "estadisticas-web-ciudades-titulo", "visible": true}
+    },
+    "sin_datos": {
+      "total": "0",
+      "vacio_visible": true,
+      "enlaces_trafico": [
+        {"href": null, "aria_disabled": "true", "tabindex": "-1"},
+        {"href": null, "aria_disabled": "true", "tabindex": "-1"},
+        {"href": null, "aria_disabled": "true", "tabindex": "-1"}
+      ],
+      "enlaces_estado": 8
+    }
+  }
+}
