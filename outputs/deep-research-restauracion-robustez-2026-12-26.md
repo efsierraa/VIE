@@ -196,3 +196,18 @@ mCE/mCA, peor corrupción, peor grupo, dominio nuevo, ECE y AUGRC; la literatura
 códigos (Shi et al., 2025; Li et al., 2026; Muallim et al., 2025; Do et al., 2020)
 justificó las pérdidas de bordes, la entrada de alta frecuencia, la evaluación por
 tasa de decodificación y la inclusión de TTA como variante de inferencia.
+
+
+## Actualización v22: fine-tune para baja resolución (2026-12-26)
+
+Después del benchmark se afinó U-Net 32 (v21) con 12 000 sintéticos de módulos
+`0,75–1,3 px` y 24 copias extra de los 201 perfiles nuevos de train. v22 mantiene el
+test casi igual (`bits 0.8343`, `mCA 0.7842`) y mejora la lectura de los videos nuevos:
+held-out 50 pasa de 8/50 (v21) a 10/50 con v22 y 11/50 con dos pasadas; en los 251
+perfiles nuevos pasa de 28/251 a 38/251 con dos pasadas. En el test viejo la cadena
+`v22 → v21 → base → v19 → v17 → v12 → v11 → v9` queda 35/48 (FP 3) frente a 34/48
+(FP 4) de v21. Se bajó `corteFuerte` a 0,030 y se añadió una segunda pasada
+`{wMin: 0,7, umbral: 0,03}` en el decodificador. El límite sigue: 11/50 held-out y
+38/251 en los videos nuevos (todas las lecturas de `07-28-49`, IA0096322190; `07-28-18`
+y `07-29-19` siguen en 0); el siguiente paso es burst 1D o un decodificador guiado por
+plantilla/geometría. Detalle en E23–E24 de `docs/experimentos-restauracion.md`.

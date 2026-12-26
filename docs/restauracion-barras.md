@@ -12,7 +12,7 @@ cuadros al servidor.
 
 La entrada es un cuadro gris de la cámara; la salida es un texto Code128 con checksum
 válido y evidencia repetida en dos cuadros distintos. El modelo y la inferencia corren en
-el navegador. El modelo principal v21 pesa unos 3,7 MB; la cadena de respaldo se carga
+el navegador. El modelo principal v22 pesa unos 3,7 MB; la cadena de respaldo se carga
 una sola vez por página.
 
 ## Interruptor de la restauración experimental
@@ -49,7 +49,7 @@ flowchart TD
   R --> B[Puntuar filas por transiciones y elegir bandas candidatas]
   B --> D[Extraer un perfil 1D por banda: recorte 0-78 %, alineación y promedio de filas]
   D --> N[Normalizar el perfil a la rejilla de 640 muestras]
-  N --> U[Restaurador v21: U-Net 1D de 32 canales y 918 465 parámetros]
+  N --> U[Restaurador v22: U-Net 1D de 32 canales y 918 465 parámetros]
   U --> P[Perfil restaurado a la rejilla de 640 muestras]
   P --> L[Decodificar Code128 con umbral adaptativo, ampliaciones 1x/2x/4x y barrido de radios y factores]
   L --> C[Candidato por perfil con veces y costo]
@@ -66,21 +66,20 @@ correlación cruzada normalizada (`≥ 0,8`) con desplazamientos de `±4` px y p
 filas alineadas. El resultado se invierte (barras claras sobre fondo oscuro) y se
 normaliza a media cero y desviación estándar uno.
 
-El modelo v21 es una U-Net 1D con cuatro niveles de reducción (`32`, `64`, `128` y
+El modelo v22 es una U-Net 1D con cuatro niveles de reducción (`32`, `64`, `128` y
 `192` canales), 918 465 parámetros, conexiones de salto y salida sigmoidea por muestra;
-la cadena de respaldo conserva los modelos históricos de 24 canales (`24`, `48`, `96` y
-`144`). Se entrenó con perfiles
-sintéticos de Code128 B con módulos de `1,15` a `3,0` px, desenfoque gaussiano, de disco,
-de movimiento y desalineación local, cambios de iluminación y ruido; además usa pares
-reales del video de cámara `ignored/test_material/2026-12-16 07-25-38.mp4` preparados por
-el cuaderno de investigación. La etiqueta de entrenamiento es el patrón binario limpio
-de Code128 B en la misma rejilla.
+la cadena de respaldo conserva v21 y los modelos históricos de 24 canales (`24`, `48`,
+`96` y `144`). v22 parte de v21 y añade 12 000 sintéticos con módulos de `0,75–1,3 px`
+y 24 copias extra de los perfiles nuevos de train; el generador acepta `w_min`/`w_max`
+sin cambiar la muestra determinista por defecto. La etiqueta de entrenamiento es el
+patrón binario limpio de Code128 B en la misma rejilla.
 
 ## Archivos e interfaz
 
 | Archivo | Papel |
 |---|---|
-| `app/static/modelo_restauracion_v21.json` / `.bin` | Modelo del dataset `2026-12-26.13` (U-Net 1D de 32 canales, 918 465 parámetros); primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion_v22.json` / `.bin` | Modelo del dataset `2026-12-26.13` afinado con sintéticos de baja resolución; primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion_v21.json` / `.bin` | Modelo del dataset `2026-12-26.13` (U-Net 1D de 32 canales, 918 465 parámetros); respaldo de la secuencia |
 | `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior y se conserva como respaldo |
 | `app/static/modelo_restauracion_v19.json` / `.bin` | Modelo del dataset `2026-12-16.8` con perfiles de `20-55-16`, `22-07-31` y videos previos; respaldo de la secuencia |
 | `app/static/modelo_restauracion_v17.json` / `.bin` | Modelo del video `20-55-16`; respaldo de la secuencia |
@@ -98,8 +97,8 @@ const activa = window.RestauracionBarras.restauracionIaActiva();
 window.RestauracionBarras.guardarRestauracionIa(false); // guarda "0" en vie_restauracion_ia
 const modelo = await window.RestauracionBarras.cargarModelo();
 const restaurador = window.RestauracionBarras.crearRestaurador(modelo);
-// En la app: carga los dos modelos y los prueba en orden; el segundo se usa si
-// el primero no da una lectura fuerte. Cadena de modelos de 2–3,7 MB cada uno.
+// En la app: carga la cadena y la prueba en orden; el siguiente se usa si el
+// anterior no da una lectura fuerte. Cadena v22 → v21 → base → v19 → v17 → v12 → v11 → v9.
 const modelos = await window.RestauracionBarras.cargarModelos();
 const multiple = window.RestauracionBarras.crearRestauradorMultiple(modelos);
 const perfil = window.RestauracionBarras.perfilDeBanda(gris, ancho, alto, yc, {
@@ -211,10 +210,10 @@ decodificador dejan de entregar `48751783997`, `JTC000272949224` o `JTC000282490
 
 La inferencia es JavaScript puro con `Float32Array` y `Uint8Array`; no requiere WebGL,
 WASM, servidor ni dependencias de red después de descargar los archivos del modelo.
-El modelo principal v21 pesa unos 3,7 MB y la cadena de respaldo agrega modelos de
-~2 MB cada uno; la memoria de trabajo se mantiene en unos pocos arrays de 640 muestras
-por perfil. En el equipo de desarrollo cada perfil tarda unos `166 ms` con v21 en Node
-(`80 ms` con v19); en un equipo viejo o un celular el costo puede ser varias veces
+El modelo principal v22 pesa unos 3,7 MB y la cadena incluye v22, v21 (3,7 MB cada
+uno) y modelos históricos de ~2 MB; la memoria de trabajo se mantiene en unos pocos
+arrays de 640 muestras por perfil. En el equipo de desarrollo cada perfil tarda unos
+`166 ms` con v22 en Node (`80 ms` con v19); en un equipo viejo o un celular el costo puede ser varias veces
 mayor, por lo que el respaldo se ejecuta con cadencia reducida y fuera de la primera
 lectura normal. Si el dispositivo es muy lento, la interfaz sigue funcionando con la
 cámara y el lector normal; la restauración es una segunda oportunidad, no un requisito
@@ -453,7 +452,7 @@ El dataset `2026-12-21.12` añade tres videos con tracking numbers nuevos:
 actualizados; no se reentrenó el modelo en este cambio.
 
 
-### Videos `2026-12-26 07-28-18.mp4`, `07-28-49.mp4` y `07-29-19.mp4` (dataset `.13`, modelo v21)
+### Videos `2026-12-26 07-28-18.mp4`, `07-28-49.mp4` y `07-29-19.mp4` (dataset `.13`, modelos v21 y v22)
 
 El dataset `2026-12-26.13` añade tres videos con tracking numbers nuevos:
 `07-28-18` (18,13 s, guía `6942103171574`, 37 perfiles), `07-28-49` (23,05 s,
@@ -467,12 +466,18 @@ El benchmark de robustez y generalización (E21–E22 de
 [`experimentos-restauracion.md`](experimentos-restauracion.md)) comparó 7
 arquitecturas neuronales y un clásico Wiener con 23 corrupciones controladas, peor
 grupo por video/etiqueta, dominio nuevo, ECE, AUGRC y tasa de decodificación real.
-El ganador fue **U-Net 32** (`modelo_restauracion_v21`), con test limpio 0.8344,
-mCA 0.7847, peor corrupción 0.7000, peor video 0.7739, dominio nuevo 0.7998 y DSR
-limpio 0.521 en el subconjunto estratificado. `cargarModelos` prueba primero v21 y
-conserva la cadena de respaldo `base → v19 → v17 → v12 → v11 → v9`. El límite
-conocido es que los perfiles nuevos siguen en 0/60 lecturas exactas con el
-decodificador blando: la precisión de bits no se traduce en lectura exacta cuando
-los módulos miden menos de 1,15 px; se añadió `wMin` opcional a
-`estimarGeometrias` y el siguiente paso es burst 1D o un decodificador guiado por
+El ganador del benchmark fue **U-Net 32** (`modelo_restauracion_v21`), con test
+limpio 0.8344, mCA 0.7847, peor corrupción 0.7000, peor video 0.7739, dominio nuevo
+0.7998 y DSR limpio 0.521 en el subconjunto estratificado. Después se afinó como
+**v22** con 12 000 sintéticos de módulos `0,75–1,3 px` y más peso en los videos
+nuevos: mantiene el test casi igual (0.8343 / 0.7842) y mejora la lectura de los
+videos nuevos (10/50 held-out con v22 y 11/50 con dos pasadas, frente a 8/50 de v21;
+38/251 en los 251 perfiles nuevos frente a 28/251). Todas las lecturas de los videos
+nuevos corresponden a `07-28-49` (IA0096322190; 38 de 98 cuadros); `07-28-18` (1005)
+y `07-29-19` (STI1) siguen en 0. `cargarModelos` prueba primero
+v22 y conserva la cadena `v21 → base → v19 → v17 → v12 → v11 → v9`; `corteFuerte`
+bajó a 0,030 y el decodificador intenta una segunda pasada `{wMin: 0,7, umbral:
+0,03}` si la primera no devuelve lectura. El límite sigue: 11/50 held-out y 38/251
+en los videos nuevos; la precisión de bits global incluye el fondo y no equivale a
+lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
 plantilla/geometría.

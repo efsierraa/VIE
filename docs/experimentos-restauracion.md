@@ -44,6 +44,26 @@ subconjunto: 0.521 (FP 0.021).
 
 ![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
 
+### Iteración v22: fine-tune para baja resolución (E23–E24)
+
+El benchmark anterior entrena desde cero. Después se afinó U-Net 32 con 12 000
+sintéticos de módulos `0,75–1,3 px` y 24 copias extra de los 201 perfiles nuevos de
+train (E23). v22 mantiene el test casi idéntico y mejora la lectura de los videos
+nuevos; se adopta como primer modelo de la cadena `v22 → v21 → base → v19 → v17 →
+v12 → v11 → v9`, con `corteFuerte = 0,030` y una segunda pasada `{wMin: 0,7,
+umbral: 0,03}` cuando la primera no devuelve lectura (E24).
+
+| Modelo | Bits test | mCA | Peor corrupción | Nuevos held-out (modelo) | Nuevos 251 (dos pasadas) | Test 48 (cadena) | FP test cadena | FP nuevos 251 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| v21 (U-Net 32) | 0.8344 | 0.7847 | 0.7000 | 8/50 (16 %) | 28/251 (11,2 %) | 34/48 | 4 | 4 |
+| **v22 (U-Net 32 baja res.)** | 0.8343 | 0.7842 | 0.6979 | 10/50 (20 %); 11/50 con dos pasadas | 38/251 (15,1 %) | 35/48 | 3 | 4 |
+
+Las lecturas se concentran en `07-28-49` (IA0096322190): 38 de 98 cuadros; `07-28-18`
+(1005) y `07-29-19` (STI1) siguen en 0. El límite sigue: 11/50 held-out y 38/251 en
+los videos nuevos; la precisión de bits global (~0,88) incluye el fondo y no equivale
+a lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
+plantilla/geometría.
+
 <!-- HEADLINE-COMPARATIVA-FIN -->
 
 ## Regla de mantenimiento
@@ -79,7 +99,8 @@ flowchart LR
   V17 --> V18[v18/v19 · dataset .8]
   V18 --> V20[v20 · descartado]
   V18 --> V21[v21 · este commit]
-  V21 --> PROD[Producción: base → v21 → v19 → v17 → v12 → v11 → v9]
+  V21 --> V22[v22 · este commit]
+  V22 --> PROD[Producción: v22 → v21 → base → v19 → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
@@ -90,15 +111,12 @@ flowchart LR
   D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
   D10[Dataset .11 · 1551 perfiles · 14-22-14/46] --> DATOS
   D11[Dataset .12 · 1821 perfiles · 21-39-53/11/49] --> DATOS
-  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
-  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
-  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
-  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V22
 ```
 
-La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
-consenso por carácter; la secuencia de respaldo prueba base histórico, v11 y v9 y solo
-pasa al siguiente si el anterior no da una lectura fuerte. Esta
+La ruta rápida de producción usa v22 y candidatos soft de umbral ampliado para el
+consenso por carácter; la secuencia de respaldo prueba v21, base histórico, v19, v17,
+v12, v11 y v9 y solo pasa al siguiente si el anterior no da una lectura fuerte. Esta
 selección secuencial existe para conservar los casos simples y evitar regresiones entre
 videos.
 
@@ -560,6 +578,53 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   el nuevo; `node --check` de `restauracion_barras.js` en verde.
 - **Decisión**: `keep`; se conserva la cadena de respaldo y la evaluación de
   regresión de los fixtures históricos.
+
+### E23. v22: fine-tune de U-Net 32 para baja resolución (2026-12-26)
+
+- **Commit**: el commit que añade `app/static/modelo_restauracion_v22.{json,bin}` y
+  este documento.
+- **Datos**: 12 000 sintéticos con módulos `0,75–1,3 px` (semilla 20261228; el
+  generador acepta `w_min`/`w_max` sin cambiar la muestra determinista por defecto) y
+  24 copias extra de los 201 perfiles nuevos de train, sumados a 48 000 sintéticos
+  base/fuerte y 38 712 reales aumentados; total 103 536 entradas de train. Validación:
+  251 reales + 3 500 sintéticos + 1 500 de baja resolución.
+- **Entrenamiento**: desde `unet32` (v21), 8 épocas, lr 2e-4, AdamW con coseno,
+  semilla 20261230; mejor época 4, score 0,2261.
+- **Métricas**: test limpio 0.8343 (v21 0.8344), mCA 0.7842 (v21 0.7847), peor
+  corrupción 0.6979 (v21 0.7000), peor video 0.7628 (v21 0.7739), ECE 0.0361, AUGRC
+  0.1035, bits nuevos 0.8867 (v21 0.8802). DSR en held-out nuevo (50): 10/50 con v22
+  (FP 0) frente a 8/50 de v21 (FP 1); con dos pasadas 11/50 (FP 0). DSR en los 251
+  perfiles nuevos: 38/251 con dos pasadas (FP 4) frente a 28/251 de v21; todas las
+  lecturas corresponden a `07-28-49` (38 de 98 cuadros), mientras `07-28-18` (1005) y
+  `07-29-19` (STI1) siguen en 0. Test 48 con la cadena: 35/48 (FP 3) frente a 34/48
+  (FP 4) de v21. Contrapartida: leve caída en el test viejo sin cadena (55 vs 57 de
+  208) y en peor video/ECE.
+- **Decisión**: `keep`; v22 se adopta como primer modelo de la cadena `v22 → v21 →
+  base → v19 → v17 → v12 → v11 → v9` (3,67 MB). El límite sigue: 11/50 held-out y
+  38/251 en los videos nuevos; el siguiente paso es burst 1D o un decodificador
+  guiado por plantilla/geometría.
+
+### E24. Calibración de residuo y segunda pasada para módulos < 1,15 px (2026-12-26)
+
+- **Commit**: el mismo de E23 (`app/static/js/restauracion_barras.js`).
+- **Idea**: el decodificador blando usa `corteFuerte = 0,045` para decidir si un
+  candidato bloquea el respaldo y `estimarGeometrias` busca `w >= 1,15 px`. En los
+  perfiles nuevos (`w` 0,82–1,0 px) los aciertos tienen residuo ~0,018–0,030 y los
+  falsos positivos ~0,033–0,048.
+- **Cambios**: `corteFuerte` baja a `0,030` (un candidato con residuo 0,040 ya no
+  bloquea el respaldo; los fixtures históricos quedan 13/13 con v22) y
+  `decodificarPerfilRestaurado` intenta una segunda pasada `{wMin: 0,7, umbral:
+  0,03}` si la primera no devuelve nada. Se conserva `fuerte = 0,048` y la búsqueda
+  por defecto desde 1,15 px.
+- **Métricas**: en los 251 perfiles nuevos, v22 pasa de 31 aciertos/0 FP con la
+  pasada por defecto a 38 aciertos/4 FP con dos pasadas; en held-out 50, de 10/0 a
+  11/0. En el test viejo (208) v22 mantiene 55/208 y sube FP de 2 a 3; con la cadena
+  v22 + v21 + base + v19 + v17 + v12 + v11 + v9 el test 48 queda 35/48 (FP 3) y los
+  nuevos held-out 11/50 (FP 2), todos de `07-28-49` (IA0096322190). Bajar el umbral a
+  0,03 sobre `wMin=0,7` reduce los FP de 27 a 1 en los 251 nuevos frente a aceptar con
+  0,048.
+- **Decisión**: `keep`; se documenta el trade-off y se conserva la cadena de
+  respaldo. El siguiente paso es burst 1D o un decodificador con plantilla/geometría.
 
 ## Parámetros e ideas para los siguientes intentos
 

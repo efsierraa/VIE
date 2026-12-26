@@ -53,6 +53,10 @@ genera la tabla y la gráfica comparativa de la bitácora; `decode_batch.js` apl
 decodificador blando real de la app a un lote de perfiles restaurados para medir la
 tasa de decodificación (DSR) y los falsos positivos.
 
+`dataset.py` acepta `w_min` y `w_max` (por defecto 1,15 y 3,0; la muestra determinista
+del dataset no cambia). El modelo v22 se afinó con `genera_lote(..., w_min=0.75,
+w_max=1.3)` y 24 copias extra de los perfiles nuevos de `train`.
+
 El benchmark usa `ignored/research167_v15/bench_data.npz` (48 000 perfiles sintéticos
 + 24 copias aumentadas de los perfiles reales de `train`) y escribe los checkpoints en
 `ignored/research167_v15/ckpts/`. Las métricas y resultados se documentan en

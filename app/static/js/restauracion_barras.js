@@ -11,7 +11,7 @@
   const UMBRALES_RESIDUO = Object.freeze({
     aceptable: 0.075,
     fuerte: 0.048,
-    corteFuerte: 0.045,
+    corteFuerte: 0.030,
     objetivo: 0.04,
   });
 
@@ -344,6 +344,7 @@
     if (promesaModelos) return promesaModelos;
     const generacion = generacionModelos;
     const urls = opciones.urls || [
+      { urlMeta: "/static/modelo_restauracion_v22.json", urlBin: "/static/modelo_restauracion_v22.bin" },
       { urlMeta: "/static/modelo_restauracion_v21.json", urlBin: "/static/modelo_restauracion_v21.bin" },
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
       { urlMeta: "/static/modelo_restauracion_v19.json", urlBin: "/static/modelo_restauracion_v19.bin" },
@@ -893,7 +894,13 @@
           }
         }
       }
-      const blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
+      let blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
+      if (!blando) {
+        // Segunda pasada para módulos < 1,15 px (videos nuevos de baja resolución)
+        // con umbral de residuo más estricto para no introducir falsos positivos.
+        blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
+          { wMin: 0.7, umbral: 0.03 });
+      }
       if (blando && blando.texto && patronGuia.test(blando.texto)) {
         const previo = encontrados.get(blando.texto)
           || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
