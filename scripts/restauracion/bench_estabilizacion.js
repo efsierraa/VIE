@@ -2,8 +2,8 @@
 // Simula temblor de mano (tremor fisiológico ~9–11 Hz + deriva lenta), desenfoque
 // de movimiento durante la exposición, textura de fondo y ruido de sensor.
 // Salida por configuración: `ok` es el número de ráfagas con lectura exacta por
-// consenso de ≥2 filas; el TOTAL final añade `falso` (Code128 válido con otro
-// texto) y `fallo`. `TOTAL por candidato` usa el denominador común (756).
+// consenso de >=2 filas; el TOTAL final añade `falso` (Code128 válido con otro
+// texto) y `fallo`. El denominador común se imprime en la línea TOTAL.
 // Uso: node scripts/restauracion/bench_estabilizacion.js
 "use strict";
 
@@ -164,12 +164,13 @@ function capturar(base, t, cfg, rng) {
 
 // --- Estabilización -----------------------------------------------------
 
-function nitidez(cuadro) {
+function nitidez(cuadro, roi = ROI) {
+  if (!roi || typeof roi !== "object") roi = ROI;
   let suma = 0;
   let n = 0;
-  for (let y = ROI.y0; y < ROI.y1; y += 3) {
+  for (let y = roi.y0; y < roi.y1; y += 3) {
     const base = y * W;
-    for (let x = ROI.x0 + 2; x < ROI.x1 - 2; x += 3) {
+    for (let x = roi.x0 + 2; x < roi.x1 - 2; x += 3) {
       suma += Math.abs(cuadro[base + x + 1] - cuadro[base + x - 1])
         + Math.abs(cuadro[base + x + W] - cuadro[base + x - W]);
       n += 1;
@@ -248,7 +249,8 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
       if (costo < mejor) { mejor = costo; bx = dx; by = dy; }
     }
   }
-  return { x: bx, y: by, costo: Number.isFinite(mejor) ? mejor : 0 };
+  const encontrado = Number.isFinite(mejor);
+  return { x: bx, y: by, costo: encontrado ? mejor : Infinity, encontrado };
 }
 
 function gradientesReducidos(red) {
@@ -321,20 +323,13 @@ function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5)
   return { x: sx, y: sy };
 }
 
-const PIRAMIDE = {
-  grueso: 4,
-  fino: 2,
-  rejillaGruesa: null,
-  rejillaFina: null,
-};
+const PIRAMIDE = Object.freeze({ grueso: 4, fino: 2 });
+const REJILLA_GRUESA = { valor: null };
 function prepararPiramide() {
-  if (PIRAMIDE.rejillaGruesa) return;
-  PIRAMIDE.gruesoW = Math.floor(W / PIRAMIDE.grueso);
-  PIRAMIDE.gruesoH = Math.floor(H / PIRAMIDE.grueso);
-  PIRAMIDE.finoW = Math.floor(W / PIRAMIDE.fino);
-  PIRAMIDE.finoH = Math.floor(H / PIRAMIDE.fino);
-  PIRAMIDE.rejillaGruesa = crearRejilla(PIRAMIDE.gruesoW, PIRAMIDE.gruesoH, 2);
-  PIRAMIDE.rejillaFina = crearRejilla(PIRAMIDE.finoW, PIRAMIDE.finoH, 2);
+  if (REJILLA_GRUESA.valor) return;
+  const w = Math.floor(W / PIRAMIDE.grueso);
+  const h = Math.floor(H / PIRAMIDE.grueso);
+  REJILLA_GRUESA.valor = crearRejilla(w, h, 2);
 }
 
 function prepararReducidos(cuadros) {
@@ -355,13 +350,19 @@ function estimarDesplazamiento(refRed, objRed, radioPx) {
     refRed.grueso,
     objRed.grueso,
     radioGrueso,
-    PIRAMIDE.rejillaGruesa,
+    REJILLA_GRUESA.valor,
     2,
   );
+  if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
   const inicialX = (grueso.x * PIRAMIDE.grueso) / PIRAMIDE.fino;
   const inicialY = (grueso.y * PIRAMIDE.grueso) / PIRAMIDE.fino;
   const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY, 5);
-  return { dx: fino.x * PIRAMIDE.fino, dy: fino.y * PIRAMIDE.fino, costo: grueso.costo };
+  return {
+    dx: fino.x * PIRAMIDE.fino,
+    dy: fino.y * PIRAMIDE.fino,
+    costo: grueso.costo,
+    encontrado: true,
+  };
 }
 
 function promediar(cuadros, referencia, desplazamientos, pesos, subpixel = false) {
@@ -448,7 +449,7 @@ function medir(nombre, fn) {
 }
 
 function crearCandidatos(cuadros, opciones = {}) {
-  const puntajes = medir("evaluar_nitidez", () => cuadros.map(nitidez));
+  const puntajes = medir("evaluar_nitidez", () => cuadros.map((c) => nitidez(c)));
   const refIdx = puntajes.indexOf(Math.max(...puntajes));
   const ref = cuadros[refIdx];
   const radio = opciones.radio || Math.round(W * 0.03);
@@ -460,7 +461,7 @@ function crearCandidatos(cuadros, opciones = {}) {
       continue;
     }
     const est = medir("registro_par", () => estimarDesplazamiento(reducidos[refIdx], reducidos[k], radio));
-    desplazamientos.push([est.dx, est.dy]);
+    desplazamientos.push(est.encontrado ? [est.dx, est.dy] : [0, 0]);
   }
   // Los desplazamientos se miden respecto de la referencia y se aplican tal
   // cual: `cuadro(x + dx, y + dy)` se muestrea en las coordenadas de la referencia.
@@ -469,7 +470,28 @@ function crearCandidatos(cuadros, opciones = {}) {
   const cuadratico = medir("alineado_ponderado", () => armar(pesosDe(puntajes, "cuadratico")));
   const top2 = medir("alineado_top2", () => armar(pesosDe(puntajes, "top2")));
   const subpixel = medir("alineado_subpixel", () => armar(pesosDe(puntajes, "cuadratico"), true));
-  const elegido = medir("alineado_selector", () => (nitidez(cuadratico) >= nitidez(ref) ? cuadratico : ref));
+  // Se compara la nitidez en el interior del ROI, lejos de la costura entre la
+  // fusión y la referencia, igual que hace el módulo de producción.
+  let margen = 1;
+  for (let k = 0; k < desplazamientos.length; k += 1) {
+    margen = Math.max(
+      margen,
+      Math.ceil(Math.abs(desplazamientos[k][0])),
+      Math.ceil(Math.abs(desplazamientos[k][1])),
+    );
+  }
+  let roiNitidez = ROI;
+  if (ROI.x1 - ROI.x0 > margen * 2 && ROI.y1 - ROI.y0 > margen * 2) {
+    roiNitidez = {
+      x0: ROI.x0 + margen,
+      y0: ROI.y0 + margen,
+      x1: ROI.x1 - margen,
+      y1: ROI.y1 - margen,
+    };
+  }
+  const elegido = medir("alineado_selector", () => (
+    nitidez(cuadratico, roiNitidez) >= nitidez(ref, roiNitidez) ? cuadratico : ref
+  ));
   return {
     crudo: cuadros[cuadros.length - 1],
     promedio: medir("promedio", () => promedioSimple(cuadros)),
@@ -598,14 +620,23 @@ function evaluarConsenso(textos) {
     else if (n > peor) peor = n;
   }
   if (exacto >= 2 && exacto > peor) return "ok";
-  if (peor > 0 && peor >= exacto) return "falso";
+  // Empate exacto/incorrecto o uno solo sin segunda fila: el lector real
+  // descarta la lectura (elegirGanador devuelve null), así que cuenta fallo.
+  if (peor >= 2 && peor > exacto) return "falso";
   return "fallo";
+}
+
+function posicionesFilas() {
+  const ys = [];
+  for (let f = 0; f < 5; f += 1) {
+    ys.push(BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f)));
+  }
+  return ys;
 }
 
 function filasDeCuadro(cuadro) {
   const filas = [];
-  for (let f = 0; f < 5; f += 1) {
-    const y = BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f));
+  for (const y of posicionesFilas()) {
     const fila = new Float32Array(W);
     const base = y * W;
     for (let x = 0; x < W; x += 1) fila[x] = cuadro[base + x];
@@ -619,21 +650,17 @@ function decodificarCuadro(cuadro) {
 }
 
 function decodificarCuadroFba(cuadros, potencia = 2) {
-  const textos = [];
-  for (let f = 0; f < 5; f += 1) {
-    const y = BANDA_Y0 + Math.round(BANDA_ALTO * (0.2 + 0.15 * f));
-    textos.push(leerMejorFila(filaFba(cuadros, y, potencia)));
-  }
+  const textos = posicionesFilas().map((y) => leerMejorFila(filaFba(cuadros, y, potencia)));
   return evaluarConsenso(textos);
 }
 
 function simular(cfg, opciones = {}) {
   const rng = azar32(cfg.semilla || 12345);
   const base = crearCuadroLimpio(cfg.modulo, cfg.fase || 0.3, cfg.texturado !== false);
-  const intentos = opciones.intentos || 25;
-  const inicial = opciones.inicial || 4;
-  const ventana = opciones.ventana || 3;
-  const fps = opciones.fps || 30;
+  const intentos = Math.max(1, Math.floor(Number.isFinite(opciones.intentos) ? opciones.intentos : 25));
+  const ventana = Math.max(1, Math.min(intentos, Math.floor(Number.isFinite(opciones.ventana) ? opciones.ventana : 3)));
+  const fps = Math.max(1, Math.floor(Number.isFinite(opciones.fps) ? opciones.fps : 30));
+  const inicial = Math.max(ventana, Math.floor(Number.isFinite(opciones.inicial) ? opciones.inicial : 4));
   const intervaloIntento = 0.15;
   const cuadrosTotales = Math.ceil((intentos * intervaloIntento * fps)) + ventana + 1;
   const fotogramas = [];
@@ -650,7 +677,10 @@ function simular(cfg, opciones = {}) {
     conteo[nombre][lectura] += 1;
   };
   for (let k = inicial; k < intentos; k += 1) {
-    const indice = Math.min(cuadrosTotales - 1, Math.round(k * intervaloIntento * fps));
+    const indice = Math.max(
+      ventana - 1,
+      Math.min(cuadrosTotales - 1, Math.round(k * intervaloIntento * fps)),
+    );
     const ring = fotogramas.slice(indice - ventana + 1, indice + 1);
     const salidas = crearCandidatos(ring, opciones);
     for (const nombre of nombres) {
@@ -695,13 +725,16 @@ if (require.main === module) {
     }
     const resumen = Object.fromEntries(Object.keys(r).map((n) => [n, r[n].ok]));
     console.log(JSON.stringify({
-      m: cfg.modulo, a: cfg.amplitud, e: cfg.exposicionMs,
-      t: cfg.texturado ? "tex" : "liso", ok: resumen,
+      modulo: cfg.modulo,
+      amplitud: cfg.amplitud,
+      exposicion_ms: cfg.exposicionMs,
+      texturado: cfg.texturado,
+      ok: resumen,
     }));
   }
   const nTotal = Object.values(total)[0];
   console.log(
-    "TOTAL ok=lectura exacta (consenso >=2 filas), falso=Code128 valido con otro texto, fallo=sin lectura; denominador comun:",
+    "TOTAL ok=lectura exacta (consenso >= 2 filas), falso=Code128 valido con otro texto, fallo=sin lectura; denominador comun:",
     nTotal.ok + nTotal.falso + nTotal.fallo,
   );
   console.log("TOTAL por candidato", JSON.stringify(total, null, 2));

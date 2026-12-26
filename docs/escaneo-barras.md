@@ -319,7 +319,7 @@ sigue el respaldo de restauración 1D y las pasadas de zoom.
 `EscaneoBarras` usa el cuadro estabilizado para el semáforo de foco, el escaneo Code128,
 el respaldo de restauración y el canvas que lee `BarcodeDetector` (incluido QR). En el
 respaldo QR con `html5-qrcode` (`porteria.js`), `jsQR` decodifica ese canvas cuando no hay
-`BarcodeDetector` de QR. La cámara de documentos (`identificacion.js`) captura su propia
+`BarcodeDetector` de QR, como máximo una vez cada `300 ms`. La cámara de documentos (`identificacion.js`) captura su propia
 ráfaga con el mismo módulo antes de `jsQR`, `BarcodeDetector` (PDF417) y ZXing. El modo
 es independiente de `vie_restauracion_ia`: funciona con la restauración apagada o
 encendida; si está encendida, la restauración se aplica al cuadro ya estabilizado.
@@ -327,7 +327,7 @@ encendida; si está encendida, la restauración se aplica al cuadro ya estabiliz
 El banco reproducible `scripts/restauracion/bench_estabilizacion.js` (756 ráfagas
 sintéticas Code128 de 3 cuadros a 30 fps, módulos `1,6–2,4 px`, amplitud `2–6 px`,
 exposición `8–24 ms`, consenso de ≥2 filas de 5) da lectura exacta del `54,2 %` con un
-cuadro crudo, `75,9 %` con el mejor cuadro de la ráfaga y `76,3 %` con el selector
+cuadro crudo, `75,9 %` con el mejor cuadro de la ráfaga y `76,2 %` con el selector
 alineado; las fusiones alineadas solas quedan en `58,5–65,5 %`, el promedio sin alinear
 en `6,1 %` y la acumulación de Fourier 1D en `5,6 %`. La gráfica está en
 `docs/evidencia/estabilizacion-imagen-2026-12-26.png`; la bitácora en
@@ -340,11 +340,22 @@ Interfaz del módulo:
 ```js
 window.EstabilizacionImagen.estabilizacionActiva(); // boolean
 window.EstabilizacionImagen.guardarEstabilizacion(true); // persisted in localStorage
+window.EstabilizacionImagen.grisDeRgba(datosRgba, destinoGris, total);
 window.EstabilizacionImagen.evaluarNitidez(cuadro, ancho, alto, { roi, paso });
-window.EstabilizacionImagen.estabilizarRafaga(cuadros, ancho, alto, { roi });
-// { cuadro, indice, indiceNitido, metodo: "nitido" | "fusion", puntajes,
-//   desplazamientos, nitidez, nitidezFusion? }
-window.EstabilizacionImagen.siguienteFotograma(video, { timeoutMs, esperaSinApi });
+window.EstabilizacionImagen.estabilizarRafaga(cuadros, ancho, alto, {
+  roi,                  // {x0, y0, x1, y1} en píxeles; por defecto, cuadro completo
+  paso,                 // paso de muestreo de nitidez; por defecto, según el tamaño
+  maxCuadros,           // tope de cuadros usados; por defecto, 4
+  radio,                // radio de búsqueda del registro; por defecto, 3 % del lado mayor
+  maxDesplazamiento,    // rechazo de desplazamientos mayores; por defecto, 25 % del lado
+  sinAlineacion,        // true = solo elige el mejor cuadro, sin registrar ni fusionar
+});
+// { cuadro, indice, indiceNitido, metodo: "nitido" | "fusion" | "unico",
+//   puntajes, desplazamientos, nitidez, nitidezFusion } (nitidezFusion null si
+//   no se probó la fusión)
+window.EstabilizacionImagen.siguienteFotograma(video, { timeoutMs });
+// Resuelve true al llegar un fotograma nuevo por requestVideoFrameCallback;
+// false si la API no existe o vence timeoutMs (no añade espera artificial).
 ```
 
 `crearLector` acepta opcionalmente `decodificarQr` (usado por `porteria.js` en el

@@ -1512,6 +1512,12 @@
       const datos = imagen.data;
       const cuadro = destino;
       const total = estado.ancho * estado.alto;
+      const apiGris = typeof window !== "undefined" ? window.EstabilizacionImagen : null;
+      if (apiGris && typeof apiGris.grisDeRgba === "function") {
+        apiGris.grisDeRgba(datos, cuadro, total);
+        return;
+      }
+      // Fallback para pruebas del lector que lo cargan sin el módulo.
       for (let i = 0, j = 0; i < total; i += 1, j += 4) {
         cuadro[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
       }
@@ -1591,8 +1597,9 @@
       estado.rafagaMetodo = resultado.metodo;
       estado.rafagas += 1;
       if (resultado.cuadro !== estado.cuadro) estado.cuadro.set(resultado.cuadro);
-      // `capturarCuadro` dejó en el canvas el último cuadro capturado; si la
-      // ráfaga eligió otro o una fusión, se repinta para el detector nativo.
+      // `estado.cuadro` ya contiene el elegido o la fusión; `capturarCuadro` dejó
+      // en el canvas el último cuadro capturado, así que se repinta si difiere
+      // para que canvas y análisis sean la misma imagen.
       const ultimo = vistos.length - 1;
       if (resultado.metodo === "fusion" || resultado.indice !== ultimo) {
         pintarCuadroEnCanvas();

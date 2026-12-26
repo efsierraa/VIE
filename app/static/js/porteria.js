@@ -887,7 +887,6 @@ async function decodificarQrEstabilizado(canvas) {
   if (!api || typeof api.estabilizacionActiva !== "function" || !api.estabilizacionActiva()) return "";
   const ahora = Date.now();
   if (ahora - ultimaLecturaQrEstabilizadoMs < MS_ENTRE_QR_ESTABILIZADO) return "";
-  ultimaLecturaQrEstabilizadoMs = ahora;
   try {
     if (window.Identificacion && typeof window.Identificacion.cargarJsQR === "function") {
       await window.Identificacion.cargarJsQR();
@@ -912,6 +911,7 @@ async function decodificarQrEstabilizado(canvas) {
   } catch (err) {
     return "";
   }
+  ultimaLecturaQrEstabilizadoMs = Date.now();
   try {
     const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
     return textoQrDeResultado(qr);

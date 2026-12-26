@@ -36,6 +36,16 @@
     return valor < minimo ? minimo : valor > maximo ? maximo : valor;
   }
 
+  // Convierte píxeles RGBA a gris con la luminancia compartida por los lectores.
+  function grisDeRgba(datos, destino, total = destino ? destino.length : 0) {
+    if (!datos || !destino || !total) return 0;
+    const n = Math.min(total, destino.length, Math.floor(datos.length / 4));
+    for (let i = 0, j = 0; i < n; i += 1, j += 4) {
+      destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+    }
+    return n;
+  }
+
   function roiEntero(roi, ancho, alto) {
     if (!roi || typeof roi !== "object") return { x0: 0, y0: 0, x1: ancho, y1: alto };
     const x0 = Number.isFinite(roi.x0) ? Math.floor(roi.x0) : 0;
@@ -156,7 +166,8 @@
         }
       }
     }
-    return { x: mejorX, y: mejorY, costo: Number.isFinite(mejor) ? mejor : 0 };
+    const encontrado = Number.isFinite(mejor);
+    return { x: mejorX, y: mejorY, costo: encontrado ? mejor : Infinity, encontrado };
   }
 
   function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5) {
@@ -250,13 +261,24 @@
     const grueso = bloquesGruesos(refRed.grueso, objRed.grueso, radioGrueso, refRed.rejilla);
     const inicialX = (grueso.x * factorGrueso) / factorFino;
     const inicialY = (grueso.y * factorGrueso) / factorFino;
+    if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
     const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY, 5);
-    return { dx: fino.x * factorFino, dy: fino.y * factorFino, costo: grueso.costo };
+    return {
+      dx: fino.x * factorFino,
+      dy: fino.y * factorFino,
+      costo: grueso.costo,
+      encontrado: true,
+    };
   }
 
   function pesosDe(puntajes, indiceReferencia) {
-    const maximo = Math.max(1e-6, ...puntajes);
-    return puntajes.map((s, i) => {
+    let maximo = 1e-6;
+    for (let i = 0; i < puntajes.length; i += 1) {
+      const valor = Number.isFinite(puntajes[i]) ? puntajes[i] : 0;
+      if (valor > maximo) maximo = valor;
+    }
+    return puntajes.map((valor, i) => {
+      const s = Number.isFinite(valor) ? valor : 0;
       const peso = Math.pow(Math.max(0.01, s / maximo), 2);
       return i === indiceReferencia ? Math.max(1, peso) : peso;
     });
@@ -271,6 +293,9 @@
     for (let k = 0; k < cuadros.length; k += 1) {
       const peso = pesos[k];
       if (!(peso > 0)) continue;
+      // Se redondea a píxel entero para no introducir el suavizado bilineal
+      // que difumina módulos de 1,6–2,4 px; el banco midió que la fusión
+      // subpíxel (65,5 %) queda por debajo del selector (76,3 %).
       const ix = Math.round(desplazamientos[k][0]);
       const iy = Math.round(desplazamientos[k][1]);
       const cuadro = cuadros[k];
@@ -308,10 +333,18 @@
     if (!Number.isInteger(ancho) || !Number.isInteger(alto) || ancho < 4 || alto < 4) {
       throw new Error("estabilizarRafaga: dimensiones inválidas");
     }
-    const validos = cuadros.filter((c) => c && typeof c.length === "number" && c.length >= ancho * alto);
+    const maxCuadros = Number.isFinite(opciones.maxCuadros) && opciones.maxCuadros >= 1
+      ? Math.floor(opciones.maxCuadros)
+      : 4;
+    const validos = cuadros
+      .filter((c) => c && typeof c.length === "number" && c.length >= ancho * alto)
+      .slice(0, maxCuadros);
     if (validos.length === 0) throw new Error("estabilizarRafaga: cuadros inválidos");
     const roi = roiEntero(opciones.roi, ancho, alto);
-    const puntajes = validos.map((cuadro) => evaluarNitidez(cuadro, ancho, alto, { ...opciones, roi }));
+    const puntajes = validos.map((cuadro) => {
+      const valor = evaluarNitidez(cuadro, ancho, alto, { ...opciones, roi });
+      return Number.isFinite(valor) ? Math.max(0, valor) : 0;
+    });
     let indiceNitido = 0;
     for (let i = 1; i < puntajes.length; i += 1) {
       if (puntajes[i] >= puntajes[indiceNitido]) indiceNitido = i;
@@ -338,7 +371,7 @@
     const desplazamientos = validos.map((_, i) => {
       if (i === indiceNitido) return [0, 0];
       const est = estimarDesplazamiento(reducidos[indiceNitido], reducidos[i], radio, factorGrueso, factorFino);
-      if (Math.abs(est.dx) > maxDesplazamiento || Math.abs(est.dy) > maxDesplazamiento) return [0, 0];
+      if (!est.encontrado || Math.abs(est.dx) > maxDesplazamiento || Math.abs(est.dy) > maxDesplazamiento) return [0, 0];
       return [est.dx, est.dy];
     });
     const hayMovimiento = desplazamientos.some(([dx, dy]) => Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5);
@@ -347,8 +380,20 @@
     }
     const pesos = pesosDe(puntajes, indiceNitido);
     const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roi);
-    const nitidezFusion = evaluarNitidez(fusion, ancho, alto, { ...opciones, roi });
-    if (nitidezFusion >= puntajes[indiceNitido]) {
+    // La costura entre la fusión y la referencia en el borde del ROI puede
+    // crear un gradiente artificial; se compara solo el interior estable.
+    let margen = 1;
+    for (let i = 0; i < desplazamientos.length; i += 1) {
+      margen = Math.max(margen, Math.ceil(Math.abs(desplazamientos[i][0])), Math.ceil(Math.abs(desplazamientos[i][1])));
+    }
+    let roiNitidez = roi;
+    if (roi.x1 - roi.x0 > margen * 2 && roi.y1 - roi.y0 > margen * 2) {
+      roiNitidez = { x0: roi.x0 + margen, y0: roi.y0 + margen, x1: roi.x1 - margen, y1: roi.y1 - margen };
+    }
+    const nitidezRefRoi = evaluarNitidez(validos[indiceNitido], ancho, alto, { ...opciones, roi: roiNitidez });
+    const nitidezFusionRoi = evaluarNitidez(fusion, ancho, alto, { ...opciones, roi: roiNitidez });
+    const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
+    if (nitidezFusion >= nitidezRefRoi) {
       return {
         cuadro: fusion,
         indice: indiceNitido,
@@ -406,5 +451,13 @@
     evaluarNitidez,
     estabilizarRafaga,
     siguienteFotograma,
+    grisDeRgba,
+    utilidades: Object.freeze({
+      crearReducidos,
+      estimarDesplazamiento,
+      refinarLK,
+      bloquesGruesos,
+      componerFusion,
+    }),
   });
 })();

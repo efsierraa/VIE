@@ -980,10 +980,12 @@
   }
 
   function apiEstabilizacionDocumento() {
+    if (typeof window === "undefined") return null;
     const api = window.EstabilizacionImagen;
     if (!api || typeof api.estabilizacionActiva !== "function"
       || typeof api.estabilizarRafaga !== "function"
-      || typeof api.siguienteFotograma !== "function") return null;
+      || typeof api.siguienteFotograma !== "function"
+      || typeof api.grisDeRgba !== "function") return null;
     return api;
   }
 
@@ -1047,10 +1049,7 @@
         const imagen = ctx.getImageData(0, 0, anchoRecorte, altoRecorte);
         const datos = imagen && imagen.data ? imagen.data : null;
         if (!datos) return false;
-        for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-          destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
-        }
-        return true;
+        return api.grisDeRgba(datos, destino, total) === total;
       };
       const vistos = [];
       if (!capturar(buffers[0])) return null;
@@ -1080,6 +1079,7 @@
       if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
         motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
       }
+      if (inst.motorDocumento !== motor || inst.destruido) return null;
       const imagen = motor.rafagaImagen;
       const salida = imagen.data;
       const gris = resultado.cuadro;
@@ -1136,7 +1136,7 @@
       }
       return texto;
     }
-    return "";
+    return typeof qr.data === "string" ? qr.data : "";
   }
 
   function grisPixel(datos, indice) {

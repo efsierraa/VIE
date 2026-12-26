@@ -96,25 +96,26 @@ liso o texturado, con módulo de `1,6`, `2,0` o `2,4 px`, amplitud de temblor de
 
 | Candidato | Método | Lectura exacta | Tasa | FP | Fallos | Costo por ráfaga* |
 |---|---|---:|---:|---:|---:|---:|
-| `alineado_selector` | Elige entre `nitido` y la fusión alineada según nitidez | 577/756 | 76,3 % | 18 | 161 | ~12,9 ms |
+| `alineado_selector` | Elige entre `nitido` y la fusión alineada según nitidez | 576/756 | 76,2 % | 18 | 162 | ~10,9 ms |
 | `nitido` | Selecciona el cuadro más nítido de la ráfaga | 574/756 | 75,9 % | 18 | 164 | ~0,1 ms |
-| `alineado_subpixel` | Bloques + gradiente (subpíxel) y promedio ponderado | 495/756 | 65,5 % | 17 | 244 | ~15,7 ms |
-| `alineado_ponderado` | Alinea por bloques/gradiente y pondera por nitidez | 477/756 | 63,1 % | 12 | 267 | ~12,8 ms |
-| `alineado_top2` | Alinea y promedia los dos cuadros más nítidos | 477/756 | 63,1 % | 12 | 267 | ~11,1 ms |
-| `alineado_medio` | Alinea por bloques/gradiente y promedia igual | 442/756 | 58,5 % | 12 | 302 | ~12,5 ms |
-| `crudo` | Un solo cuadro (línea base actual) | 410/756 | 54,2 % | 16 | 330 | 0 ms |
-| `promedio` | Promedio de los 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~4,0 ms |
-| `fba` | Acumulación de ráfaga de Fourier 1D por fila (p=2) | 42/756 | 5,6 % | 1 | 713 | — |
+| `alineado_subpixel` | Bloques + gradiente (subpíxel) y promedio ponderado | 495/756 | 65,5 % | 15 | 246 | ~13,1 ms |
+| `alineado_ponderado` | Alinea por bloques/gradiente y pondera por nitidez | 477/756 | 63,1 % | 10 | 269 | ~10,8 ms |
+| `alineado_top2` | Alinea y promedia los dos cuadros más nítidos | 477/756 | 63,1 % | 10 | 269 | ~9,4 ms |
+| `alineado_medio` | Alinea por bloques/gradiente y promedia igual | 442/756 | 58,5 % | 12 | 302 | ~10,5 ms |
+| `crudo` | Un solo cuadro (línea base actual) | 410/756 | 54,2 % | 14 | 332 | 0 ms |
+| `promedio` | Promedio de los 3 cuadros sin alinear | 46/756 | 6,1 % | 2 | 708 | ~3,2 ms |
+| `fba` | Acumulación de ráfaga de Fourier 1D por fila (p=2) | 42/756 | 5,6 % | 0 | 714 | — |
 
 \* Tiempo orientativo medido en Node 24 sobre 640×360, sin decodificación; no
 es una medición en el navegador. En la rejilla completa, `alineado_selector`
-sube la lectura exacta de `54,2 %` a `76,3 %` respecto del cuadro crudo, con los
-mismos 18 falsos positivos. A exposición de `24 ms` la brecha es `39,7 %` →
-`68,3 %`; a `8 ms`, `68,8 %` → `84,4 %`. Con módulos de `1,6 px` (el caso más
-difícil) la brecha es `39,7 %` → `61,1 %`.
+sube la lectura exacta de `54,2 %` a `76,2 %` respecto del cuadro crudo. A
+exposición de `24 ms` la brecha es `39,7 %` → `68,5 %`; a `8 ms`, `68,8 %` →
+`84,4 %`. Con módulos de `1,6 px` (el caso más difícil) la brecha es `39,7 %` →
+`61,1 %`. El banco clasifica un empate exacto/incorrecto como fallo, igual que
+`elegirGanador` del lector real.
 
-El `alineado_selector` solo mejora 3 de 756 casos sobre `nitido` (0,4 puntos
-porcentuales, `577/756` frente a `574/756`), dentro de lo que puede explicar el
+El `alineado_selector` solo mejora 2 de 756 casos sobre `nitido` (0,3 puntos
+porcentuales, `576/756` frente a `574/756`), dentro de lo que puede explicar el
 ruido del banco, y añade registro, reducción y fusión en cada intento. Como el requisito es un método de
 alineación para todos los lectores, **se implementa el `alineado_selector`**:
 alinea la ráfaga, construye la fusión ponderada por nitidez y usa el cuadro más
