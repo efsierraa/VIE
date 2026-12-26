@@ -2536,13 +2536,23 @@ def _contexto_suscripciones_plataforma(
     vista = []
     for suscripcion in filas:
         conjunto = suscripcion.conjunto
+        estado = suscripciones.estado_efectivo(suscripcion, ahora)
+        prueba = suscripcion.prueba
+        prueba_abierta = (
+            estado in ("prueba", "prueba_vencida")
+            and prueba is not None
+            and prueba.fin_en is not None
+            and prueba.convertida_en is None
+            and prueba.purgada_en is None
+        )
         vista.append(
             {
                 "s": suscripcion,
                 "conjunto": conjunto,
                 "org": conjunto.organization if conjunto is not None else None,
                 "admin": suscripcion.admin,
-                "estado": suscripciones.estado_efectivo(suscripcion, ahora),
+                "estado": estado,
+                "prueba_fin": prueba.fin_en if prueba_abierta else None,
                 "solicitud": pendientes_por_suscripcion.get(suscripcion.id),
                 "pagos": pagos_por_suscripcion.get(suscripcion.id, 0),
             }
