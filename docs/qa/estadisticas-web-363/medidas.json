@@ -40,10 +40,10 @@
     "url": "http://127.0.0.1:8796/plataforma"
   },
   "plataforma_diario_escritorio": {
-    "ventana": "diario",
     "total": "162",
     "subtitulo": "Páginas vistas por hora (UTC)",
-    "url": "http://127.0.0.1:8796/plataforma?web_ventana=diario"
+    "url": "http://127.0.0.1:8796/plataforma?web_ventana=diario",
+    "select": "diario"
   },
   "error_red": {
     "texto": "No se pudieron cargar las estadísticas. Intenta de nuevo.",

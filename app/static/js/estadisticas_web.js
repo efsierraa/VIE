@@ -20,7 +20,7 @@ const errorTextoWeb = document.getElementById("estadisticas-web-error-texto");
 const reintentarWeb = document.getElementById("estadisticas-web-reintentar");
 const totalWeb = document.getElementById("estadisticas-web-total");
 const ciudadesWeb = document.getElementById("estadisticas-web-ciudades");
-const serieTituloWeb = document.getElementById("estadisticas-web-serie-titulo");
+
 const serieSubtituloWeb = document.getElementById("estadisticas-web-serie-subtitulo");
 const vacioWeb = document.getElementById("estadisticas-web-vacio");
 const serieWeb = document.getElementById("estadisticas-web-serie");
@@ -117,7 +117,7 @@ function formatearPeriodoWeb(clave, corto = false) {
     }
     return new Intl.DateTimeFormat(localeWeb(), {
       day: "2-digit",
-      month: corto ? "short" : "short",
+      month: "short",
       ...(corto ? {} : {year: "numeric"}),
       timeZone: "UTC",
     }).format(fecha);

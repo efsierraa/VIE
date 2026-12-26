@@ -2517,6 +2517,7 @@ def plataforma_page(
     request: Request,
     org: str | None = None,
     conjunto: str | None = None,
+    web_ventana: str | None = None,
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -2636,6 +2637,10 @@ def plataforma_page(
         conjunto_recomendado = None
 
     panel_suscripciones = _contexto_suscripciones_plataforma(db)
+    try:
+        ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
+    except estadisticas_web.VentanaInvalida:
+        ventana_web = estadisticas_web.VENTANA_DEFECTO
     response = templates.TemplateResponse(
         request,
         "plataforma.html",
@@ -2679,6 +2684,7 @@ def plataforma_page(
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "temas": marca.opciones_tema(),
             "estadisticas_web_landing": estadisticas_web.mostrar_en_landing(db),
+            "web_ventana": ventana_web,
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

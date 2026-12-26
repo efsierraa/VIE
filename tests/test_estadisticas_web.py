@@ -478,6 +478,12 @@ def test_plantilla_panel_ids_claves_csp_y_orden(cliente_superadmin):
     assert " open" not in etiqueta
     assert "estadisticas_web.js?v=" in panel
     assert "style=" not in panel
+    assert '<option value="mensual" selected>' in panel
+    diario = cliente_superadmin.get("/plataforma?web_ventana=diario").text
+    assert '<option value="diario" selected>' in diario
+    assert '<option value="mensual" selected>' not in diario
+    invalida = cliente_superadmin.get("/plataforma?web_ventana=siglo").text
+    assert '<option value="mensual" selected>' in invalida
 
     class _SinInline(HTMLParser):
         def __init__(self):

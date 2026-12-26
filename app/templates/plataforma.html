@@ -562,13 +562,13 @@
   </summary>
   <p class="hint">{{ t('plataforma.web_ayuda') }}</p>
   <noscript><p class="hint">{{ t('plataforma.web_sin_js') }}</p></noscript>
-  <form class="form inline filters web-filtros" id="estadisticas-web-filtros" method="get" action="/plataforma#estadisticas-web">
+  <form class="form inline filters web-filtros" id="estadisticas-web-filtros">
     <label>{{ t('plataforma.web_ventana_label') }}
       <select name="web_ventana" id="estadisticas-web-ventana">
-        <option value="diario">{{ t('plataforma.web_ventana_diario') }}</option>
-        <option value="semanal">{{ t('plataforma.web_ventana_semanal') }}</option>
-        <option value="mensual" selected>{{ t('plataforma.web_ventana_mensual') }}</option>
-        <option value="anual">{{ t('plataforma.web_ventana_anual') }}</option>
+        <option value="diario"{% if web_ventana == 'diario' %} selected{% endif %}>{{ t('plataforma.web_ventana_diario') }}</option>
+        <option value="semanal"{% if web_ventana == 'semanal' %} selected{% endif %}>{{ t('plataforma.web_ventana_semanal') }}</option>
+        <option value="mensual"{% if web_ventana == 'mensual' %} selected{% endif %}>{{ t('plataforma.web_ventana_mensual') }}</option>
+        <option value="anual"{% if web_ventana == 'anual' %} selected{% endif %}>{{ t('plataforma.web_ventana_anual') }}</option>
       </select>
     </label>
   </form>

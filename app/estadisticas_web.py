@@ -315,12 +315,17 @@ def _hora_bucket(momento: datetime | None = None) -> datetime:
 
 def _encolar(hora: datetime, pais: str, ciudad: str) -> bool:
     global _descartadas
+    descartadas = 0
     with _pendientes_lock:
         if len(_pendientes) >= MAX_PENDIENTES:
             _descartadas += 1
-            return False
-        _pendientes.append((hora, pais, ciudad))
-        return True
+            descartadas = _descartadas
+        else:
+            _pendientes.append((hora, pais, ciudad))
+            return True
+    if descartadas == 1 or descartadas % 256 == 0:
+        _log.warning("visita_web_buffer_lleno descartadas=%s", descartadas)
+    return False
 
 
 def registrar_visita(
