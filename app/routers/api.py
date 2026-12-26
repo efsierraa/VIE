@@ -7434,6 +7434,7 @@ async def enviar_captura_developer(
 @router.get("/developer/capturas/{uuid}/video")
 def descargar_video_developer(
     uuid: str,
+    request: Request,
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
@@ -7443,7 +7444,7 @@ def descargar_video_developer(
     try:
         ruta = modo_developer.ruta_archivo(captura, "video", db=db)
     except modo_developer.CapturaInvalida as exc:
-        raise HTTPException(404, i18n.t(exc.clave)) from exc
+        raise HTTPException(404, i18n.tr(request, exc.clave)) from exc
     return FileResponse(
         ruta,
         media_type=captura.video_mime or "application/octet-stream",
@@ -7455,6 +7456,7 @@ def descargar_video_developer(
 @router.get("/developer/capturas/{uuid}/json")
 def descargar_json_developer(
     uuid: str,
+    request: Request,
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
@@ -7464,7 +7466,7 @@ def descargar_json_developer(
     try:
         ruta = modo_developer.ruta_archivo(captura, "sidecar", db=db)
     except modo_developer.CapturaInvalida as exc:
-        raise HTTPException(404, i18n.tr(i18n.idioma_contexto(), exc.clave)) from exc
+        raise HTTPException(404, i18n.tr(request, exc.clave)) from exc
     return FileResponse(
         ruta,
         media_type="application/json",

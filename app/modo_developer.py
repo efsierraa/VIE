@@ -129,26 +129,56 @@ def info_directorio(db: Session | None = None) -> dict:
 
 
 def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> dict:
-    """Guarda la carpeta editable (vacía vuelve al entorno/defecto)."""
+    """Guarda la carpeta editable (vacía vuelve al entorno/defecto).
+
+    La validación en esta capa es de texto: longitud, controles, segmentos
+    ``..`` y la carpeta pública ``app/static``. Las operaciones de archivo
+    reales ocurren al guardar una captura, donde un fallo de disco se traduce
+    en error de validación sin exponer rutas.
+    """
     texto = (valor or "").strip()
     if len(texto) > 500 or any(ord(ch) < 32 or ord(ch) == 127 for ch in texto):
         raise CapturaInvalida("error.api.developer_directorio_invalido")
     if texto:
-        ruta = _resolver_directorio(texto)
-        estatica = (RAIZ / "app" / "static").resolve()
-        if ruta.is_relative_to(estatica):
+        normalizado = texto.replace("\\", "/")
+        partes = [parte for parte in normalizado.split("/") if parte]
+        if any(parte == ".." for parte in partes):
             raise CapturaInvalida("error.api.developer_directorio_invalido")
-        if ruta.exists() and not ruta.is_dir():
-            raise CapturaInvalida("error.api.developer_directorio_invalido")
-        normalized = ruta.as_posix()
+        minusculas = [parte.lower() for parte in partes]
+        for indice in range(len(minusculas) - 1):
+            if minusculas[indice] == "app" and minusculas[indice + 1] == "static":
+                raise CapturaInvalida("error.api.developer_directorio_invalido")
     else:
-        normalized = ""
+        normalizado = ""
     reg = integraciones.obtener(db, crear=True)
-    reg.developer_material_dir = normalized
+    reg.developer_material_dir = normalizado
     reg.actualizado_por = actor
     reg.actualizado_at = utcnow()
     db.commit()
-    return info_directorio(db)
+    # Respuesta construida con texto: el endpoint no resuelve aquí la ruta
+    # recibida; las operaciones de archivo ocurren al guardar una captura.
+    env = (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
+    if normalizado:
+        if normalizado.startswith(("/", "\\")) or (
+            len(normalizado) >= 2 and normalizado[1] == ":"
+        ):
+            efectivo = normalizado
+        else:
+            efectivo = RAIZ.as_posix().rstrip("/") + "/" + normalizado.lstrip("/")
+        origen = "plataforma"
+    elif env:
+        efectivo = env
+        origen = "entorno"
+    else:
+        efectivo = MATERIAL_DIR_DEFECTO.as_posix()
+        origen = "defecto"
+    return {
+        "configurado": normalizado,
+        "entorno": env,
+        "efectivo": efectivo,
+        "defecto": str(MATERIAL_DIR_DEFECTO),
+        "origen": origen,
+    }
 
 
 def email_desarrolladores() -> str:
@@ -593,7 +623,6 @@ def captura_dict(captura: DeveloperCapture) -> dict:
             else None
         ),
         "email_status": captura.email_status,
-        "email_error": captura.email_error or "",
         "email_enviado_at": _fecha_iso(captura.email_enviado_at) if captura.email_enviado_at else None,
         "created_at": _fecha_iso(captura.created_at),
         "duration_ms": captura.duration_ms,

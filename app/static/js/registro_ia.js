@@ -25,8 +25,9 @@
     }
     if (typeof valor === "object") {
       const salida = {};
+      const sensibles = /^(token|password|passwd|secret|email|e_mail|cookie|authorization|api_key|apikey|access_token|refresh_token|session)$/i;
       for (const [clave, item] of Object.entries(valor).slice(0, 12)) {
-        if (!/^[A-Za-z0-9_-]{1,40}$/.test(clave)) continue;
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(clave) || sensibles.test(clave)) continue;
         salida[clave] = sanear(item, profundidad + 1);
       }
       return salida;
@@ -34,13 +35,21 @@
     return null;
   }
 
+  let secuenciaSesion = 0;
+
   function nuevoSessionId() {
     try {
       if (window.crypto && typeof window.crypto.randomUUID === "function") {
         return window.crypto.randomUUID();
       }
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        const bytes = new Uint8Array(8);
+        window.crypto.getRandomValues(bytes);
+        return "sesion-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
     } catch (err) { /* sin crypto se usa marca de tiempo */ }
-    return "sesion-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    secuenciaSesion += 1;
+    return "sesion-" + Date.now().toString(36) + "-" + secuenciaSesion.toString(36);
   }
 
   function notificar(evento) {
@@ -80,7 +89,6 @@
       }
     }
     if (eventos.length >= MAX_EVENTOS) {
-      eventos.shift();
       eventos.shift();
       truncado = true;
     }

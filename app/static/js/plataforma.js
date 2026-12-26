@@ -421,13 +421,13 @@ document.addEventListener("submit", async evento => {
     }
 
     if (form.dataset.accion === "developer-credenciales") {
-      const username = String(datos.username || "").trim().toLowerCase();
-      const conjuntoCodigo = String(datos.conjunto_codigo || "").trim().toLowerCase();
+      const username = String(datos.username || "").trim();
+      const conjuntoCodigo = String(datos.conjunto_codigo || "").trim();
       if (!username || !conjuntoCodigo) {
         alert(window.t("js.plataforma.developer_credenciales_requeridas"));
         return;
       }
-      if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username, conjunto: conjuntoCodigo}))) return;
+      if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;
       await guardar("/api/plataforma/developer", "PATCH", {
         username,
         conjunto_codigo: conjuntoCodigo,

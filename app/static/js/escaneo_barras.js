@@ -876,6 +876,7 @@
       }
     } catch (err) {
       // El registro de developer nunca puede tumbar el lector.
+      if (typeof console !== "undefined" && console.debug) console.debug("RegistroIA error:", err);
     }
   }
 
@@ -1147,7 +1148,7 @@
           restauracion.modelo = modelos;
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           const lista = Array.isArray(modelos) ? modelos : [modelos];
-          const info = typeof api.informacionAceleracion === "function"
+          const info = api && typeof api.informacionAceleracion === "function"
             ? api.informacionAceleracion()
             : {};
           emitirEventoIA("modelos_cargados", {
@@ -1159,7 +1160,7 @@
             backend: (info && info.backend) || "js",
             gpu: Boolean(info && info.gpu),
             workers: (info && info.workers) || 0,
-            umbrales: api.umbralesResiduo ? api.umbralesResiduo : {},
+            umbrales: api && api.umbralesResiduo ? { ...api.umbralesResiduo } : {},
           });
           return modelos;
         })
@@ -1501,22 +1502,20 @@
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
-        if (perfilesResumen > 0 || errorIntento) {
-          const info = typeof api.informacionAceleracion === "function"
-            ? api.informacionAceleracion()
-            : {};
-          emitirEventoIA("restauracion", {
-            ok: Boolean(resumenTexto) && !errorIntento,
-            ms: Date.now() - inicioIntento,
-            perfiles: perfilesResumen,
-            candidatos: candidatosResumen,
-            sueltos: sueltosResumen,
-            texto: resumenTexto,
-            calidad: resumenCalidad,
-            error: errorIntento,
-            backend: (info && info.backend) || "js",
-          });
-        }
+        const info = api && typeof api.informacionAceleracion === "function"
+          ? api.informacionAceleracion()
+          : {};
+        emitirEventoIA("restauracion", {
+          ok: Boolean(resumenTexto) && !errorIntento,
+          ms: Date.now() - inicioIntento,
+          perfiles: perfilesResumen,
+          candidatos: candidatosResumen,
+          sueltos: sueltosResumen,
+          texto: resumenTexto,
+          calidad: resumenCalidad,
+          error: errorIntento,
+          backend: (info && info.backend) || "js",
+        });
       }
     }
 

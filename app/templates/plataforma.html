@@ -93,7 +93,7 @@
       <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" autocapitalize="none" spellcheck="false" autocomplete="off">
     </label>
     <label>{{ t('plataforma.developer_codigo_conjunto') }}
-      <input name="conjunto_codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" autocomplete="off">
+      <input name="conjunto_codigo" type="password" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" autocomplete="off">
     </label>
     <button type="submit">{{ t('plataforma.developer_habilitar') }}</button>
   </form>

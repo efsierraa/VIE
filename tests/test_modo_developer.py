@@ -409,7 +409,17 @@ def test_directorio_editable_desde_plataforma(client, entorno, monkeypatch):
         "/api/plataforma/developer/config",
         json={"material_dir": str(archivo)},
     )
+    assert r.status_code == 200
+    client.get("/logout")
+    login(client, username)
+    r = client.post(
+        "/api/developer/capturas",
+        data=_payload(),
+        files={"video": ("captura.webm", WEBM, "video/webm")},
+    )
     assert r.status_code == 400
+    client.get("/logout")
+    _login_super(client, entorno)
     nuevo = entorno["dir"] / "capturas-editadas"
     r = client.patch("/api/plataforma/developer/config", json={"material_dir": str(nuevo)})
     assert r.status_code == 200, r.text

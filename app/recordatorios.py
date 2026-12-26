@@ -152,6 +152,8 @@ class AdaptadorEmail:
         adjuntos vienen validados por el llamador; aquí solo se ensambla el
         mensaje y se envía por el mismo SMTP global.
         """
+        if not self.habilitado_global or not self.configurado:
+            raise RuntimeError("canal_email_no_habilitado")
         return await asyncio.to_thread(
             self._enviar_con_adjuntos_sync,
             destinatario,
@@ -175,15 +177,25 @@ class AdaptadorEmail:
         mensaje["Subject"] = asunto
         message_id = make_msgid(domain="vie-app.co")
         mensaje["Message-ID"] = message_id
+        reservadas = {"from", "to", "subject", "message-id", "bcc", "cc", "reply-to"}
         for nombre, valor in (cabeceras or {}).items():
-            if not nombre or not valor or "\n" in nombre or "\r" in nombre or "\n" in valor or "\r" in valor:
+            if (
+                not nombre
+                or not valor
+                or nombre.lower() in reservadas
+                or "\n" in nombre
+                or "\r" in nombre
+                or "\n" in valor
+                or "\r" in valor
+            ):
+                log.warning("correo_cabecera_ignorada")
                 continue
             mensaje[nombre] = valor
         mensaje.set_content(texto)
         for adjunto in adjuntos or []:
             datos = adjunto.get("bytes") or b""
             if not datos:
-                continue
+                raise RuntimeError("adjunto_vacio")
             mensaje.add_attachment(
                 datos,
                 maintype=adjunto.get("maintype") or "application",

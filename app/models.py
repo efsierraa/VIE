@@ -643,7 +643,14 @@ class DeveloperCapture(Base):
     __tablename__ = "developer_captures"
     __table_args__ = (
         Index("ix_developer_captures_user_creado", "user_id", "created_at"),
-        Index("ix_developer_captures_sha_label", "sha256", "label", unique=True),
+        Index(
+            "ix_developer_captures_sha_label",
+            "sha256",
+            "label",
+            unique=True,
+            sqlite_where=text("sha256 IS NOT NULL"),
+            postgresql_where=text("sha256 IS NOT NULL"),
+        ),
     )
 
     id = Column(Integer, primary_key=True)

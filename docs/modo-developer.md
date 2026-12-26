@@ -137,9 +137,10 @@ La carpeta de capturas se resuelve en este orden:
 En el checkout local principal, `ignored/test_material` corresponde a
 `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material`. La ruta guardada en la
 base se resuelve a absoluta; una ruta relativa configurada en el entorno se resuelve
-contra la raíz del repositorio. El panel rechaza rutas vacías con caracteres de
-control, rutas dentro de `app/static` (contenido público) y rutas que apunten a un
-archivo existente. La carpeta se crea al guardar la primera captura si no existe.
+contra la raíz del repositorio. El panel rechaza rutas con caracteres de control,
+segmentos `..` y rutas dentro de `app/static` (contenido público). La carpeta se crea
+al guardar la primera captura si no existe; si la ruta configurada no se puede usar
+como carpeta, guardar responde un error de validación.
 
 Si el despliegue usa un sistema de archivos efímero, esta carpeta debe apuntar a un
 volumen persistente; si no, los videos se pierden en el siguiente despliegue aunque la

@@ -735,10 +735,10 @@ def _purgar_datos_de_conjuntos(
     conjunto_ids: list[int],
     user_ids: list[int],
     suscripcion_ids: list[int],
-) -> tuple[dict[str, int], list[str]]:
+) -> tuple[dict[str, int], list[str | tuple[str, str]]]:
     """Borra datos operativos, cuentas ligadas y feedback de los Conjuntos."""
     conteo = _resumen_vacio()
-    archivos: list = []
+    archivos: list[str | tuple[str, str]] = []
 
     # Paquetes propios y paquetes de otros conjuntos que referencian a un
     # residente/usuario que se elimina: sus avisos y cotejos se borran antes.
@@ -1015,14 +1015,13 @@ def _purgar_datos_de_conjuntos(
                 .all()
             )
     if capturas_ids:
-        base_capturas = directorio_material(db)
         for lote in _lotes(sorted(capturas_ids)):
             for video_key, sidecar_key in db.query(
                 DeveloperCapture.video_key, DeveloperCapture.sidecar_key
             ).filter(DeveloperCapture.id.in_(lote)).all():
                 for clave in (video_key, sidecar_key):
                     if clave:
-                        archivos.append((base_capturas, clave))
+                        archivos.append(("developer", clave))
             conteo["capturas_developer"] += (
                 db.query(DeveloperCapture)
                 .filter(DeveloperCapture.id.in_(lote))
@@ -1036,11 +1035,20 @@ def _purgar_datos_de_conjuntos(
         )
     if user_ids:
         for lote in _lotes(user_ids):
+            # Las capturas propias o del conjunto ya se borraron; si por una
+            # referencia cruzada queda alguna, se desvincula antes de borrar
+            # usuarios para no dejar claves huérfanas.
+            db.query(DeveloperCapture).filter(
+                DeveloperCapture.user_id.in_(lote)
+            ).update({DeveloperCapture.user_id: None}, synchronize_session=False)
             conteo["auditoria_developer"] += (
                 db.query(DeveloperAccessAudit)
                 .filter(DeveloperAccessAudit.target_user_id.in_(lote))
                 .delete(synchronize_session=False)
             )
+            db.query(DeveloperAccessAudit).filter(
+                DeveloperAccessAudit.actor_id.in_(lote)
+            ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
 
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
@@ -1283,12 +1291,22 @@ def _purgar_una_prueba(
     return {"conteo": conteo, "archivos": archivos}
 
 
-def _eliminar_archivos(claves: list, resumen: dict[str, int]) -> None:
+def _eliminar_archivos(
+    claves: list[str | tuple[str, str]],
+    resumen: dict[str, int],
+    db: Session | None = None,
+) -> None:
     base_feedback = directorio_adjuntos().resolve()
+    base_developer = directorio_material(db).resolve()
     for clave in claves:
         try:
             if isinstance(clave, tuple) and len(clave) == 2:
-                base, nombre = Path(clave[0]).resolve(), str(clave[1])
+                origen, nombre = str(clave[0]), str(clave[1])
+                if origen != "developer":
+                    log.warning("prueba_purga_archivo_origen_invalido")
+                    resumen["archivos_adjuntos_error"] += 1
+                    continue
+                base = base_developer
             else:
                 base, nombre = base_feedback, str(clave)
             if not nombre or nombre != Path(nombre).name:
@@ -1381,7 +1399,7 @@ def purgar_pruebas_vencidas(
             resumen["errores"] += 1
             continue
         _sumar(resumen, resultado["conteo"])
-        _eliminar_archivos(resultado.get("archivos") or [], resumen)
+        _eliminar_archivos(resultado.get("archivos") or [], resumen, db=db)
 
     if resumen["pruebas"] or resumen["conjuntos"]:
         log.info(
