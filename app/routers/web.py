@@ -2439,10 +2439,6 @@ def _contexto_suscripciones_plataforma(
             filas = [
                 por_id[fila_id] for fila_id in ids_filtrados if fila_id in por_id
             ]
-            faltantes = len(ids_filtrados) - len(filas)
-            if faltantes > 0:
-                suscripciones_total = max(0, suscripciones_total - faltantes)
-                suscripciones_truncadas = suscripciones_total > len(filas)
         else:
             filas = []
     else:
@@ -2459,9 +2455,8 @@ def _contexto_suscripciones_plataforma(
         )
         suscripciones_truncadas = len(filas) > 100
         filas = filas[:100]
-        # Sin filtro la plantilla no usa suscripciones_total; aquí es el tamaño
-        # mostrado, no el total real. Con filtro es el total exacto.
-        suscripciones_total = len(filas)
+        # Sin filtro no se expone un total de coincidencias.
+        suscripciones_total = None
     ids = [suscripcion.id for suscripcion in filas]
     pagos_por_suscripcion = (
         dict(

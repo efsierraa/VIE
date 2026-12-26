@@ -1,103 +1,105 @@
 {
-  "fecha": "2026-12-26",
-  "rama": "efsierraa/estadisticas-click-373",
-  "entorno": "Chrome headless por CDP, SQLite aislado ignored/qa-373/vie-qa.db, servidor local http://127.0.0.1:8797",
-  "datos_sinteticos": {
-    "organizaciones": 1,
-    "conjuntos": 10,
-    "usuarios_registrados": 13,
-    "usuarios_habilitados": 11,
-    "usuarios_inactivos": 2,
-    "estado_actual": {
-      "suscripciones_activas": 2,
-      "en_gracia": 1,
-      "pruebas_activas": 2,
-      "pruebas_por_vencer": 1,
-      "suscripciones_vencidas": 1,
-      "suscripciones_canceladas": 1,
-      "suscripciones_pendientes": 1,
-      "pruebas_vencidas": 1,
-      "exentas": 1
+  "date": "2026-12-26",
+  "branch": "efsierraa/estadisticas-click-373",
+  "environment": "Chrome headless por CDP, SQLite aislado ignored/qa-373/vie-qa.db, servidor local http://127.0.0.1:8797",
+  "synthetic_data": {
+    "organizations": 1,
+    "communities": 10,
+    "registered_users": 13,
+    "enabled_users": 11,
+    "inactive_users": 2,
+    "current_status": {
+      "active_subscriptions": 2,
+      "grace": 1,
+      "active_trials": 2,
+      "trials_ending_soon": 1,
+      "expired_subscriptions": 1,
+      "canceled_subscriptions": 1,
+      "pending_subscriptions": 1,
+      "expired_trials": 1,
+      "exempt": 1
     },
-    "paginas_vistas": 275,
-    "ciudades_distintas": 15,
-    "nota": "273 visitas sintéticas más 2 vistas de /login durante la QA; no se usaron producción ni PII real."
+    "page_views": 275,
+    "distinct_cities": 15,
+    "note": "273 visitas sintéticas más 2 vistas de /login durante la QA; no se usaron producción ni PII real."
   },
-  "escritorio_1280": {
-    "tarjetas_total": 18,
-    "enlaces_estado": 8,
-    "enlaces_trafico": 3,
-    "tarjetas_estaticas": 7,
-    "ancho_tarjeta": 225,
-    "alto_tarjetas": [62, 68],
-    "min_height_enlace": "44px",
-    "fondo_enlace": "rgb(240, 248, 241)",
-    "borde_enlace": "rgb(215, 234, 217)",
-    "fondo_estatico": "rgb(255, 255, 255)",
-    "borde_estatico": "rgb(215, 219, 221)",
-    "documento_scroll_width": 1280,
-    "documento_client_width": 1280,
-    "errores_consola": []
+  "desktop_1280": {
+    "cards_total": 18,
+    "status_links": 8,
+    "traffic_links": 3,
+    "static_cards": 7,
+    "card_width": 225,
+    "card_heights": [62, 68],
+    "link_min_height": "44px",
+    "link_background": "rgb(240, 248, 241)",
+    "link_border": "rgb(215, 234, 217)",
+    "static_background": "rgb(255, 255, 255)",
+    "static_border": "rgb(215, 219, 221)",
+    "scroll_width": 1280,
+    "client_width": 1280,
+    "console_errors": []
   },
-  "movil_390": {
-    "ancho_tarjeta": 157,
-    "alto_tarjetas": [62, 77],
-    "documento_scroll_width": 390,
-    "documento_client_width": 390,
-    "total": "275",
-    "ciudades": "15",
-    "promedio": "9,17"
+  "mobile_390": {
+    "card_width": 157,
+    "card_heights": [62, 77],
+    "scroll_width": 390,
+    "client_width": 390,
+    "total": 275,
+    "cities": 15,
+    "average": 9.17
   },
-  "movil_320": {
-    "ancho_tarjeta": 122,
-    "alto_tarjetas": [77],
-    "documento_scroll_width": 320,
-    "documento_client_width": 320,
-    "total": "275",
-    "ciudades": "15"
+  "mobile_320": {
+    "card_width": 122,
+    "card_heights": [77],
+    "scroll_width": 320,
+    "client_width": 320,
+    "total": 275,
+    "cities": 15
   },
-  "interacciones": {
-    "clic_vencidas": {
+  "interactions": {
+    "click_expired": {
       "url": "/plataforma?suscripcion_estado=vencida#suscripciones-config",
-      "panel_abierto": true,
-      "foco": "suscripciones-filtro",
-      "filtro": "Filtro: Suscripciones vencidas 1 suscripción coincide.",
-      "filas": 1,
-      "quitar_href": "/plataforma#suscripciones-config"
+      "panel_open": true,
+      "focus": "suscripciones-filtro",
+      "filter_label": "Filtro: Suscripciones vencidas",
+      "result": "1 suscripción coincide.",
+      "rows": 1,
+      "clear_href": "/plataforma#suscripciones-config"
     },
-    "clic_prueba_por_vencer": {
+    "click_trials_ending_soon": {
       "url": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config",
-      "foco": "suscripciones-filtro",
-      "filtro": "Filtro: Pruebas que vencen en los próximos 5 días 1 suscripción coincide.",
-      "ayuda": "Muestra pruebas activas cuyo fin cae dentro de los próximos 5 días, con el mismo corte UTC que el estado actual.",
-      "fila": "En prueba gratuita · Fin de prueba 28/12 11:37"
+      "focus": "suscripciones-filtro",
+      "filter_label": "Filtro: Pruebas que vencen en los próximos 5 días",
+      "result": "1 suscripción coincide.",
+      "help": "Muestra pruebas activas cuyo fin cae dentro de los próximos 5 días, con el mismo corte UTC que el estado actual.",
+      "row": "En prueba gratuita · Fin de prueba 28/12 11:37"
     },
-    "teclado_enter_gracia": {
-      "elemento_enfocado_antes": "A (1 En gracia)",
+    "keyboard_enter_grace": {
+      "focused_before": "A (1 En gracia)",
       "url": "/plataforma?suscripcion_estado=gracia#suscripciones-config",
-      "panel_abierto": true,
-      "foco": "suscripciones-filtro",
-      "filas": 1
+      "panel_open": true,
+      "focus": "suscripciones-filtro",
+      "rows": 1
     },
-    "mismo_filtro_reapertura": {
-      "panel_cerrado_antes": false,
-      "panel_abierto_despues": true,
-      "foco": "suscripciones-filtro",
-      "url_sin_cambios": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config"
+    "same_filter_reopen": {
+      "open_after_close": false,
+      "open_after_click": true,
+      "focus": "suscripciones-filtro",
+      "url_unchanged": "/plataforma?suscripcion_estado=prueba_por_vencer#suscripciones-config"
     },
-    "destinos_trafico": {
-      "paginas_vistas": {"foco": "estadisticas-web-serie-titulo", "visible": true},
-      "ciudades": {"foco": "estadisticas-web-ciudades-titulo", "visible": true}
+    "traffic_destinations": {
+      "page_views": {"focus": "estadisticas-web-serie-titulo", "visible": true},
+      "cities": {"focus": "estadisticas-web-ciudades-titulo", "visible": true}
     },
-    "sin_datos": {
-      "total": "0",
-      "vacio_visible": true,
-      "enlaces_trafico": [
+    "no_data": {
+      "total": 0,
+      "empty_visible": true,
+      "traffic_links": [
         {"href": null, "aria_disabled": "true", "tabindex": "-1"},
         {"href": null, "aria_disabled": "true", "tabindex": "-1"},
         {"href": null, "aria_disabled": "true", "tabindex": "-1"}
       ],
-      "enlaces_estado": 8
+      "status_links": 8
     }
   }
 }
