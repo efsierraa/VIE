@@ -482,6 +482,12 @@ Todo intento de datos, modelo o decodificador se registra en
 decisión. La bitácora se actualiza en cada intento y el intento debe tener su propio
 commit de código, datos o modelo antes de cerrarse; los fracasos también se registran.
 
+El **headline** de `docs/experimentos-restauracion.md` (tabla comparativa y gráfica de
+robustez/generalización) es la vista vigente: se actualiza en el mismo commit que añade
+o cambia un modelo, dataset, métrica o experimento comparativo. Debe reflejar el modelo
+vigente y las métricas más recientes; si faltan mediciones, se marca como provisional
+en lugar de dejar la tabla anterior como si fuera la actual.
+
 Reglas de investigación del proyecto:
 
 - **Dataset como artefacto de primera clase.** Todo dataset está versionado y mantiene
