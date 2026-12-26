@@ -78,11 +78,18 @@ function decodificar(mensaje) {
     ? mensaje.restaurado
     : Float32Array.from(mensaje.restaurado || []);
   if (mensaje.modo === "legado") {
-    return { resultado: RB.decodificarPerfilLegado(restaurado) };
+    return {
+      resultado: RB.decodificarPerfilLegado(restaurado, {
+        api: util,
+        patron: mensaje.patron,
+        patronFlags: mensaje.patronFlags,
+      }),
+    };
   }
   const resultado = RB.decodificarPerfilCompleto(restaurado, {
     umbral: mensaje.umbral,
     patron: mensaje.patron,
+    patronFlags: mensaje.patronFlags,
     longitudAutomatica: mensaje.longitudAutomatica !== false,
     api: util,
   });

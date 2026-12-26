@@ -853,6 +853,7 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  const VOTOS_RESTAURACION_BLANDA = 20;
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
 
@@ -1213,7 +1214,8 @@
         const sueltos = [];
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
-        const patronGuia = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
+        const patronBase = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
+        const patronGuia = new RegExp(patronBase.source, patronBase.flags.replace(/g/g, ""));
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
@@ -1245,7 +1247,9 @@
               : lotePerfiles.map((item) => api.restaurarPerfil(restauracion.modeloPrincipal, item.perfil));
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
-              throw new Error("La restauración devolvió un lote incompleto");
+              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+              console.warn("La restauración devolvió un lote incompleto; se omite este lote");
+              continue;
             }
             if (typeof api.prepararAceleracion === "function") {
               await api.prepararAceleracion();
@@ -1256,6 +1260,8 @@
                 return api.decodificarBlandoAsync(restaurado, {
                   umbral: umbrales.aceptable,
                   patron: patronGuia.source,
+                  patronFlags: patronGuia.flags,
+                  longitudAutomatica: true,
                 });
               }
               if (typeof api.decodificarPerfilCompleto === "function") {
@@ -1274,7 +1280,7 @@
                 const calidad = calidadResiduo(blando.resid);
                 const previo = candidatos.get(blando.texto)
                   || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
-                previo.veces += 20;
+                previo.veces += VOTOS_RESTAURACION_BLANDA;
                 if (Number.isFinite(blando.costo)) {
                   previo.costo = Math.min(previo.costo, blando.costo);
                 }
@@ -1284,7 +1290,7 @@
               } else if (blando.resid <= umbrales.aceptable) {
                 sueltos.push({
                   texto: blando.texto,
-                  veces: 20,
+                  veces: VOTOS_RESTAURACION_BLANDA,
                   costo: blando.costo,
                   resid: blando.resid,
                   calidad: calidadResiduo(blando.resid),
@@ -1300,7 +1306,16 @@
           restauracion.indiceLegacy += 1;
           let salida;
           if (typeof api.restaurarCadenaAsync === "function" && restauracion.modelo) {
-            salida = await api.restaurarCadenaAsync(restauracion.modelo, elegido.perfil);
+            try {
+              salida = await api.restaurarCadenaAsync(restauracion.modelo, elegido.perfil, {
+                patron: patronGuia.source,
+                patronFlags: patronGuia.flags,
+              });
+            } catch (err) {
+              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+              console.warn("restauración en cadena async falló; se usa el restaurador síncrono:", err);
+              salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+            }
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
           } else {
             salida = restauracion.restaurador.cargarPerfil(elegido.perfil);

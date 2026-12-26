@@ -535,6 +535,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       roto: false,
       razon: "",
       adaptador: null,
+      reintentoEn: 0,
       cola: Promise.resolve(),
       pesos: new WeakMap(),
       grafos: new WeakMap(),
@@ -555,7 +556,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       rotacion: 0,
       cachePorWorker: [],
       razon: "",
+      reintentoEn: 0,
     },
+    opciones: {},
     info: {
       backend: "js", gpu: false, workers: 0, razon: "", razonWorkers: "", gpuInfo: null,
     },
@@ -634,13 +637,21 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function iniciarWebGPU() {
     const g = estadoAceleracion.gpu;
-    if (g.probado) return g.disponible;
     if (g.inicializando) return g.inicializando;
+    if (g.probado && (!g.reintentoEn || Date.now() < g.reintentoEn)) return g.disponible;
+    if (g.probado && g.reintentoEn && Date.now() >= g.reintentoEn) {
+      g.probado = false;
+      g.reintentoEn = 0;
+      g.disponible = false;
+      g.roto = false;
+    }
     const generacion = estadoAceleracion.generacion;
     g.inicializando = (async () => {
+      let definitivo = false;
       try {
         if (typeof navigator === "undefined" || !navigator.gpu) {
           g.razon = "sin-navigator-gpu";
+          definitivo = true;
           return false;
         }
         let adapter = null;
@@ -731,6 +742,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           g.device = null;
           g.pipelines = null;
           g.razon = "dispositivo-perdido" + (info && info.message ? ": " + info.message : "");
+          g.reintentoEn = Date.now() + 30000;
         }).catch(() => {});
         g.device = device;
         g.layout = layout;
@@ -756,6 +768,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (generacion === estadoAceleracion.generacion) {
           g.probado = true;
           g.inicializando = null;
+          if (g.disponible) g.reintentoEn = 0;
+          else if (!definitivo) g.reintentoEn = Date.now() + 30000;
         }
       }
     })();
@@ -810,6 +824,17 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     g.disponible = false;
     g.roto = true;
     g.razon = String(err && err.message ? err.message : err);
+    g.reintentoEn = Date.now() + 30000;
+  }
+
+  function esperarConLimite(promesa, ms, mensaje) {
+    let temporizador = null;
+    const limite = new Promise((resolve, reject) => {
+      temporizador = setTimeout(() => reject(new Error(mensaje)), ms);
+    });
+    return Promise.race([promesa, limite]).finally(() => {
+      clearTimeout(temporizador);
+    });
   }
 
   function encolarGpu(tarea) {
@@ -857,7 +882,11 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const g = estadoAceleracion.gpu;
     const cache = g.espacios;
     let espacio = cache.get(clave);
-    if (espacio) return espacio;
+    if (espacio) {
+      cache.delete(clave);
+      cache.set(clave, espacio);
+      return espacio;
+    }
     if (cache.size >= 4) {
       const [claveVieja, espacioViejo] = cache.entries().next().value;
       cache.delete(claveVieja);
@@ -1117,6 +1146,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       : `unet:${meta.c}:${meta.in_ch || 1}:${meta.dil_bot || 2}:${Lp}`;
     let grafo = porModelo.get(clave);
     if (grafo) return grafo;
+    if (!Number.isInteger(Lp) || Lp < 8 || Lp % 8 !== 0) {
+      throw new Error("Lp inválido para WebGPU: " + Lp);
+    }
     if (arch === "TCN1D") grafo = crearGrafoTcnGpu(device, modelo, Lp);
     else if (arch === "Restaurador1D" && meta.c) grafo = crearGrafoUnetGpu(device, modelo, Lp);
     else throw errorModeloGpu("Modelo sin arquitectura/canales normalizados: " + arch);
@@ -1144,6 +1176,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const grafo = obtenerGrafoGpu(device, modelo, Lp);
     const espacio = grafo.espacio;
     let fallo = null;
+    let errorScope = null;
     device.pushErrorScope("validation");
     try {
       device.queue.writeBuffer(espacio.buffers.get("entrada"), 0, entrada);
@@ -1159,12 +1192,25 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       encoder.copyBufferToBuffer(espacio.buffers.get("salida"), 0, espacio.staging, 0, L * 4);
       device.queue.submit([encoder.finish()]);
     } finally {
-      fallo = await device.popErrorScope().catch(() => null);
+      try {
+        fallo = await esperarConLimite(
+          device.popErrorScope().catch(() => null),
+          5000,
+          "tiempo agotado al cerrar el scope de WebGPU",
+        );
+      } catch (err) {
+        errorScope = err;
+      }
     }
+    if (errorScope) throw errorScope;
     if (fallo) throw new Error("Error de validación WebGPU: " + fallo.message);
     let mapeado = false;
     try {
-      await espacio.staging.mapAsync(GPUMapMode.READ);
+      await esperarConLimite(
+        espacio.staging.mapAsync(GPUMapMode.READ),
+        10000,
+        "tiempo agotado al leer el resultado de WebGPU",
+      );
       mapeado = true;
       return new Float32Array(espacio.staging.getMappedRange(0, L * 4).slice(0));
     } finally {
@@ -1212,7 +1258,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const w = estadoAceleracion.workers;
     if (!mensaje || typeof mensaje !== "object") return;
     const tarea = w.tareas.get(mensaje.id);
-    if (!tarea) return;
+    if (!tarea || tarea.indice !== indice) return;
     w.tareas.delete(mensaje.id);
     if (mensaje.ok === false || mensaje.tipo === "error") {
       tarea.reject(new Error(mensaje.error || "El worker de restauración falló"));
@@ -1252,8 +1298,24 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function iniciarWorkers(opciones = {}) {
     const w = estadoAceleracion.workers;
-    if (w.probado) return w.disponibles;
+    const opc = { ...estadoAceleracion.opciones, ...opciones };
+    estadoAceleracion.opciones = opc;
     if (w.inicializando) return w.inicializando;
+    if (w.probado && (!w.reintentoEn || Date.now() < w.reintentoEn)) return w.disponibles;
+    if (w.probado && w.reintentoEn && Date.now() >= w.reintentoEn) {
+      for (const worker of w.lista) {
+        try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
+      }
+      for (const [id, tarea] of w.tareas) {
+        w.tareas.delete(id);
+        try { tarea.reject(new Error("worker pool reiniciado")); } catch (err) { /* ya rechazada */ }
+      }
+      w.lista = [];
+      w.cachePorWorker = [];
+      w.disponibles = false;
+      w.probado = false;
+      w.reintentoEn = 0;
+    }
     const generacion = estadoAceleracion.generacion;
     w.inicializando = (async () => {
       let lista = [];
@@ -1263,7 +1325,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           w.razon = "sin-Worker";
           return false;
         }
-        const urls = obtenerUrlsAceleracion(opciones);
+        const urls = obtenerUrlsAceleracion(opc);
         if (!urls.urlWorker || !urls.urlModulo || !urls.urlEscaneo) {
           w.razon = "urls-incompletas";
           return false;
@@ -1276,8 +1338,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           : null;
         let cuantos = Math.max(1, Math.min(4, cores));
         if (memoria !== null && memoria <= 2) cuantos = Math.min(cuantos, 2);
-        if (Number.isFinite(opciones.maxWorkers) && opciones.maxWorkers > 0) {
-          cuantos = Math.min(cuantos, Math.floor(opciones.maxWorkers));
+        if (Number.isFinite(opc.maxWorkers) && opc.maxWorkers > 0) {
+          cuantos = Math.min(cuantos, Math.floor(opc.maxWorkers));
         }
         for (let i = 0; i < cuantos; i += 1) {
           const worker = new Worker(urls.urlWorker);
@@ -1288,6 +1350,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
             fallarWorker(i, new Error(texto));
             w.disponibles = false;
             w.razon = texto;
+            w.reintentoEn = Date.now() + 30000;
           };
           worker.onmessageerror = () => {
             fallarWorker(i, new Error("mensaje inválido del worker"));
@@ -1331,6 +1394,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (generacion === estadoAceleracion.generacion) {
           w.probado = true;
           w.inicializando = null;
+          if (w.disponibles) w.reintentoEn = 0;
+          else w.reintentoEn = Date.now() + 30000;
         }
       }
     })();
@@ -1371,6 +1436,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const w = estadoAceleracion.workers;
     w.disponibles = false;
     w.razon = String(err && err.message ? err.message : err);
+    w.reintentoEn = Date.now() + 30000;
   }
 
   async function decodificarEnWorkers(mensaje) {
@@ -1387,23 +1453,31 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return respuesta.resultado === undefined ? null : respuesta.resultado;
   }
 
+  function crearValidadorPatron(opciones = {}) {
+    if (typeof opciones.validador === "function") return opciones.validador;
+    let patron = PATRON_GUIA;
+    if (typeof opciones.patron === "string" && opciones.patron) {
+      const flags = typeof opciones.patronFlags === "string"
+        ? opciones.patronFlags.replace(/g/g, "")
+        : "";
+      try {
+        patron = new RegExp(opciones.patron, flags);
+      } catch (err) {
+        patron = PATRON_GUIA;
+      }
+    }
+    return (texto) => patron.test(texto);
+  }
+
+  // `opciones.patron` (source) y `opciones.patronFlags` (sin `g`) permiten que el
+  // worker use el mismo patrón que el hilo principal; `opciones.validador` tiene
+  // prioridad cuando se decodifica en el hilo principal.
   function decodificarPerfilCompleto(restaurado, opciones = {}) {
     const api = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
       ? window.EscaneoBarras.utilidades
       : null);
     if (!api) return null;
-    let validador = opciones.validador;
-    if (!validador) {
-      let patron = PATRON_GUIA;
-      if (typeof opciones.patron === "string" && opciones.patron) {
-        try {
-          patron = new RegExp(opciones.patron);
-        } catch (err) {
-          patron = PATRON_GUIA;
-        }
-      }
-      validador = (texto) => patron.test(texto);
-    }
+    const validador = crearValidadorPatron(opciones);
     const umbral = opciones.umbral ?? UMBRALES_RESIDUO.aceptable;
     let blando = decodificarPerfilGram(restaurado, api, validador, { umbral });
     if (opciones.longitudAutomatica !== false) {
@@ -1414,16 +1488,18 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { texto: blando.texto, costo: blando.costo, resid: blando.resid };
   }
 
-  function decodificarPerfilLegado(restaurado) {
+  function decodificarPerfilLegado(restaurado, opciones = {}) {
     // Misma exploración de radios/factores que el restaurador síncrono; no
     // depende de un modelo porque recibe el perfil ya restaurado.
-    return decodificarPerfilRestaurado(restaurado);
+    return decodificarPerfilRestaurado(restaurado, opciones);
   }
 
   async function prepararAceleracion(opciones = {}) {
     const g = estadoAceleracion.gpu;
     const w = estadoAceleracion.workers;
     if (g.probado && w.probado
+      && (!g.reintentoEn || Date.now() < g.reintentoEn)
+      && (!w.reintentoEn || Date.now() < w.reintentoEn)
       && estadoAceleracion.info.gpu === g.disponible
       && estadoAceleracion.info.workers === w.lista.length
       && (estadoAceleracion.info.workers > 0) === w.disponibles) {
@@ -1510,6 +1586,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           restaurado: new Float32Array(restaurado),
           umbral: opciones.umbral ?? UMBRALES_RESIDUO.aceptable,
           patron: opciones.patron,
+          patronFlags: opciones.patronFlags,
           longitudAutomatica: opciones.longitudAutomatica !== false,
         });
       } catch (err) {
@@ -1534,6 +1611,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           tipo: "decodificar",
           modo: "legado",
           restaurado: new Float32Array(restaurado),
+          patron: opciones.patron,
+          patronFlags: opciones.patronFlags,
         });
       } catch (err) {
         if (err && err.liberada) return [];
@@ -1543,7 +1622,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
       }
     }
-    return decodificarPerfilLegado(restaurado);
+    return decodificarPerfilLegado(restaurado, opciones);
   }
 
   async function restaurarCadenaAsync(modelos, perfil, opciones = {}) {
@@ -1589,6 +1668,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     g.roto = false;
     g.razon = "";
     g.adaptador = null;
+    g.reintentoEn = 0;
     g.cola = Promise.resolve();
 
     const w = estadoAceleracion.workers;
@@ -1609,6 +1689,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     w.rotacion = 0;
     w.cachePorWorker = [];
     w.razon = "";
+    w.reintentoEn = 0;
+    estadoAceleracion.opciones = {};
     estadoAceleracion.info = {
       backend: "js", gpu: false, workers: 0, razon: "", razonWorkers: "", gpuInfo: null,
     };
@@ -2195,11 +2277,12 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { ...res, largo: mejorLargo };
   }
 
-  function decodificarPerfilRestaurado(restaurado) {
-    const api = typeof window !== "undefined" && window.EscaneoBarras
+  function decodificarPerfilRestaurado(restaurado, opciones = {}) {
+    const api = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
       ? window.EscaneoBarras.utilidades
-      : null;
+      : null);
     if (!api || typeof api.decodificarCode128 !== "function") return [];
+    const validador = crearValidadorPatron(opciones);
     const radios = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30];
     const factores = [0.85, 0.90, 0.94, 0.97, 0.99];
     const ampliaciones = [1, 2, 4];
@@ -2214,9 +2297,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           for (const factor of factores) {
             const r = api.decodificarCode128(gris, {
               radio, factor, ampliar, subpixel,
-              validarTexto: (texto) => PATRON_GUIA.test(texto),
+              validarTexto: (texto) => validador(texto),
             });
-            if (r && r.texto && PATRON_GUIA.test(r.texto)) {
+            if (r && r.texto && validador(r.texto)) {
               const previo = encontrados.get(r.texto)
                 || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
               previo.veces += 1;
@@ -2227,17 +2310,17 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
       }
     }
-    let blando = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto));
+    let blando = decodificarPerfilGram(restaurado, api, validador);
     if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
       // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
       // con umbral de residuo estricto para no introducir falsos positivos.
-      const bajo = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto),
+      const bajo = decodificarPerfilGram(restaurado, api, validador,
         { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
       if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
         blando = bajo;
       }
     }
-    if (blando && blando.texto && PATRON_GUIA.test(blando.texto)) {
+    if (blando && blando.texto && validador(blando.texto)) {
       const previo = encontrados.get(blando.texto)
         || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
       previo.veces = Math.max(previo.veces, 6);
