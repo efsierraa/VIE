@@ -173,6 +173,39 @@ class AdaptadorEmail:
         adjuntos: list[dict],
         cabeceras: dict[str, str] | None,
     ) -> str:
+        if (
+            not isinstance(destinatario, str)
+            or not isinstance(asunto, str)
+            or not destinatario.strip()
+            or not asunto.strip()
+            or any(c in destinatario + asunto for c in "\r\n")
+            or len(asunto) > 998
+        ):
+            raise RuntimeError("correo_campos_invalidos")
+        adjuntos_validados = []
+        for adjunto in adjuntos or []:
+            if not isinstance(adjunto, dict):
+                raise RuntimeError("adjunto_invalido")
+            datos = adjunto.get("bytes") or b""
+            if not datos:
+                raise RuntimeError(
+                    f"adjunto_vacio:{adjunto.get('filename') or 'sin_nombre'}"
+                )
+            nombre = adjunto.get("filename") or "adjunto.bin"
+            maintype = adjunto.get("maintype") or "application"
+            subtype = adjunto.get("subtype") or "octet-stream"
+            if (
+                not isinstance(nombre, str)
+                or not nombre
+                or len(nombre) > 200
+                or any(c in nombre for c in "/\\\r\n")
+                or not isinstance(maintype, str)
+                or not isinstance(subtype, str)
+                or not re.fullmatch(r"[A-Za-z0-9.+-]{1,80}", maintype)
+                or not re.fullmatch(r"[A-Za-z0-9.+-]{1,80}", subtype)
+            ):
+                raise RuntimeError("adjunto_invalido")
+            adjuntos_validados.append((datos, maintype, subtype, nombre))
         mensaje = EmailMessage()
         mensaje["From"] = self.remitente
         mensaje["To"] = destinatario
@@ -199,16 +232,12 @@ class AdaptadorEmail:
                 )
             mensaje[nombre] = valor
         mensaje.set_content(texto)
-        for adjunto in adjuntos or []:
-            datos = adjunto.get("bytes") or b""
-            if not datos:
-                nombre = adjunto.get("filename") or "sin_nombre"
-                raise RuntimeError(f"adjunto_vacio:{nombre}")
+        for datos, maintype, subtype, nombre in adjuntos_validados:
             mensaje.add_attachment(
                 datos,
-                maintype=adjunto.get("maintype") or "application",
-                subtype=adjunto.get("subtype") or "octet-stream",
-                filename=adjunto.get("filename") or "adjunto.bin",
+                maintype=maintype,
+                subtype=subtype,
+                filename=nombre,
             )
         smtp = self._abrir_smtp()
         try:

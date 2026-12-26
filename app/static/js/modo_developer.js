@@ -1025,7 +1025,7 @@
         }
       } else {
         actualizarEstadoEnvioFila(uuid, "error");
-        mostrarError("developer.error_red", true);
+        mostrarError("developer.error_red");
         mostrarEstado("developer.estado_error_envio");
         return;
       }
@@ -1121,6 +1121,8 @@
     }
     estado.recorder = null;
     estado.grabando = false;
+    estado.camara = false;
+    estado.reader = null;
     estado.chunks = [];
     liberarPreview();
     detenerStream();

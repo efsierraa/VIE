@@ -7212,6 +7212,7 @@ class DirectorioDeveloperIn(BaseModel):
 def _usuario_objetivo_developer(
     db: Session,
     data: ModoDeveloperIn,
+    permitir_revocar: bool = False,
 ) -> User:
     """Resuelve la cuenta por id o por usuario + código sin filtrar PII."""
     if data.user_id is not None:
@@ -7243,7 +7244,8 @@ def _usuario_objetivo_developer(
     if objetivo is None:
         raise HTTPException(404, i18n.t("error.api.developer_cuenta_no_encontrada"))
     if objetivo.role == ROLE_SUPERADMIN or objetivo.conjunto_id is None or objetivo.conjunto is None:
-        raise HTTPException(400, i18n.t("error.api.developer_cuenta_no_permitida"))
+        if not (permitir_revocar and bool(objetivo.developer_mode)):
+            raise HTTPException(400, i18n.t("error.api.developer_cuenta_no_permitida"))
     return objetivo
 
 
@@ -7257,7 +7259,7 @@ def actualizar_modo_developer(
     origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     verificar_limite(request, "plataforma-developer", 60, 60)
     registrar_intento(request, "plataforma-developer")
-    objetivo = _usuario_objetivo_developer(db, data)
+    objetivo = _usuario_objetivo_developer(db, data, permitir_revocar=not bool(data.habilitado))
     estado_anterior = bool(objetivo.developer_mode)
     cambios = []
     if estado_anterior != bool(data.habilitado):

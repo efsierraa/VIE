@@ -1052,6 +1052,18 @@ def _purgar_datos_de_conjuntos(
             conteo["auditoria_developer"] += consulta_target.delete(
                 synchronize_session=False
             )
+            db.query(DeveloperAccessAudit).filter(
+                DeveloperAccessAudit.target_user_id.in_(lote)
+            ).update(
+                {DeveloperAccessAudit.target_user_id: None, DeveloperAccessAudit.target_username: ""},
+                synchronize_session=False,
+            )
+            db.query(DeveloperAccessAudit).filter(
+                DeveloperAccessAudit.actor_id.in_(lote)
+            ).update(
+                {DeveloperAccessAudit.actor_id: None, DeveloperAccessAudit.actor_username: ""},
+                synchronize_session=False,
+            )
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
             db.query(SolicitudPagoManual)

@@ -3596,7 +3596,7 @@
   "developer.confirmar_limpiar_guardada": "Clear the local view? The already saved capture stays in the list.",
   "error.api.developer_conflicto_guardado": "The capture could not be saved; please try again.",
   "error.api.developer_adjuntos_grande": "The video and sidecar together exceed the email limit ({max} MB).",
-  "js.plataforma.developer_credenciales_invalidas": "Check the username and community code: they do not match the required format.",
+  "js.plataforma.developer_credenciales_invalidas": "Check the username and building code: they do not match the required format.",
   "developer.grabacion_incompleta": "Recording was interrupted by an error and discarded; please record again.",
   "error.api.developer_cuota_capturas": "You reached the saved captures limit; remove some before uploading another.",
   "error.api.developer_guardado_fallido": "The developer mode change could not be saved; please try again.",

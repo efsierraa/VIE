@@ -17,7 +17,6 @@
     "lectura", "restauracion", "modelos_cargados", "modelo_error",
   ]);
   let eventos = [];
-  let inicioBuffer = 0;
   let totalEmitidos = 0;
   let inicio = 0;
   let sessionId = "";
@@ -41,7 +40,11 @@
     if (typeof valor === "boolean") return valor;
     if (profundidad >= 3) return "[objeto]";
     if (Array.isArray(valor)) {
-      return valor.slice(0, 10).map((item) => sanear(item, profundidad + 1, ""));
+      return valor.slice(0, 10).map((item) => sanear(
+        item,
+        profundidad + 1,
+        item !== null && typeof item === "object" ? "" : clave,
+      ));
     }
     if (typeof valor === "object") {
       const salida = {};
@@ -75,7 +78,7 @@
   }
 
   function notificar(evento) {
-    for (const fn of suscriptores.keys()) {
+    for (const fn of Array.from(suscriptores.keys())) {
       try {
         fn(evento);
       } catch (err) {
@@ -88,7 +91,6 @@
     sessionId = nuevoSessionId();
     inicio = Date.now();
     eventos = [];
-    inicioBuffer = 0;
     totalEmitidos = 0;
     truncado = false;
     activo = true;
@@ -106,8 +108,7 @@
   }
 
   function eventosEnOrden() {
-    if (eventos.length < MAX_EVENTOS) return eventos;
-    return eventos.slice(inicioBuffer).concat(eventos.slice(0, inicioBuffer));
+    return eventos;
   }
 
   function registrar(tipo, datos = {}) {
@@ -124,11 +125,9 @@
       }
     }
     totalEmitidos += 1;
-    if (eventos.length < MAX_EVENTOS) {
-      eventos.push(evento);
-    } else {
-      eventos[inicioBuffer] = evento;
-      inicioBuffer = (inicioBuffer + 1) % MAX_EVENTOS;
+    eventos.push(evento);
+    if (eventos.length > MAX_EVENTOS) {
+      eventos.shift();
       truncado = true;
     }
     notificar(evento);
@@ -136,8 +135,6 @@
 
   function exportar(desde = 0) {
     const lista = eventosEnOrden();
-    // totalEmitidos se reinicia con el buffer (iniciar/limpiar); tras desbordar,
-    // el evento más antiguo retenido tiene índice totalEmitidos - MAX_EVENTOS.
     const primerIndice = Math.max(0, totalEmitidos - lista.length);
     const desdeSolicitado = Number.isFinite(Number(desde)) ? Math.max(0, Number(desde)) : 0;
     const offset = Math.max(0, desdeSolicitado - primerIndice);
@@ -147,14 +144,13 @@
       started_at: inicio ? new Date(inicio).toISOString() : null,
       ended_at: new Date().toISOString(),
       truncado,
-      total: lista.length,
+      total: totalEmitidos,
       eventos: lista.slice(offset),
     };
   }
 
   function limpiar() {
     eventos = [];
-    inicioBuffer = 0;
     totalEmitidos = 0;
     truncado = false;
     inicio = Date.now();
