@@ -229,11 +229,12 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla, paso) {
   const h = refRed.h;
   const ref = refRed.datos;
   const obj = objRed.datos;
+  const radio = Math.max(1, Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)));
   let mejor = Infinity;
   let bx = 0;
   let by = 0;
-  for (let dy = -radioNivel; dy <= radioNivel; dy += 1) {
-    for (let dx = -radioNivel; dx <= radioNivel; dx += 1) {
+  for (let dy = -radio; dy <= radio; dy += 1) {
+    for (let dx = -radio; dx <= radio; dx += 1) {
       let suma = 0;
       let n = 0;
       for (let i = 0; i < rejilla.length; i += paso) {
