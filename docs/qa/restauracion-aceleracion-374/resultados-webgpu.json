@@ -1,0 +1,123 @@
+{
+ "resultado": {
+  "errores": [],
+  "info": {
+   "backend": "webgpu",
+   "gpu": true,
+   "workers": 4,
+   "razon": "",
+   "razonWorkers": "",
+   "gpuInfo": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": ""
+   }
+  },
+  "hardware": {
+   "cores": 24,
+   "memoria": 32
+  },
+  "lote_restaurar": {
+   "ms": [
+    16,
+    12,
+    15.6,
+    14.1,
+    13.5,
+    17.1
+   ],
+   "mediana": 15.6
+  },
+  "individual_restaurar": {
+   "ms": [
+    3.9,
+    4,
+    4,
+    3.5
+   ],
+   "mediana": 4
+  },
+  "sync_individual": {
+   "ms": [
+    156,
+    159.9,
+    159.1,
+    157
+   ],
+   "mediana": 159.1
+  },
+  "sync_lote": {
+   "ms": [
+    628.4,
+    670.2
+   ],
+   "mediana": 670.2
+  },
+  "max_abs_diff": 1.3113021850585938e-06,
+  "lote_decodificar": {
+   "ms": [
+    55.9,
+    54.9
+   ],
+   "mediana": 55.9
+  },
+  "sync_decodificar": {
+   "ms": [
+    174.3
+   ],
+   "mediana": 174.3
+  },
+  "total_por_cuadro": {
+   "ms": [
+    74.1,
+    78.1,
+    70.7,
+    76.8
+   ],
+   "mediana": 76.8
+  },
+  "lecturas": [
+   {
+    "esperado": "48751783997",
+    "texto": "48751783997",
+    "ok": true
+   },
+   {
+    "esperado": "JTC000272949224",
+    "texto": "JTC000272949224",
+    "ok": true
+   },
+   {
+    "esperado": "JTC000282490061",
+    "texto": "JTC000282490061",
+    "ok": true
+   },
+   {
+    "esperado": null,
+    "texto": "LTSFOOC5UNRQNRKTW8KXNL2",
+    "ok": true
+   }
+  ],
+  "sinteticos": [
+   {
+    "nombre": "unet-c4-in2-dil3",
+    "max_abs_diff": 5.960464477539063e-08,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in1",
+    "max_abs_diff": 8.940696716308594e-08,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in2",
+    "max_abs_diff": 8.940696716308594e-08,
+    "ok": true
+   }
+  ],
+  "cadena_ok": true,
+  "ok": true
+ },
+ "consola": []
+}

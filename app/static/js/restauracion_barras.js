@@ -29,6 +29,20 @@
   let promesaModelos = null;
   let generacionModelos = 0;
 
+  // URL versionada del script cuando corre en un navegador; el worker la
+  // necesita para importar este mismo módulo con el hash correcto.
+  const URL_MODULO_ACTUAL = (() => {
+    try {
+      if (typeof document !== "undefined" && document.currentScript
+        && typeof document.currentScript.src === "string") {
+        return document.currentScript.src;
+      }
+    } catch (err) {
+      // Sin document (Node o worker) no hay URL que capturar.
+    }
+    return "";
+  })();
+
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
@@ -74,6 +88,7 @@
     modelosCargados = null;
     promesaCarga = null;
     promesaModelos = null;
+    liberarAceleracion();
   }
 
   function erf(x) {
@@ -412,6 +427,1417 @@
     return out;
   }
 
+  // --- Aceleración por hardware (WebGPU y workers de CPU) ---
+  // La inferencia síncrona de arriba sigue siendo el respaldo exacto. En el
+  // navegador se usa WebGPU cuando existe y, si no, un pool de workers que
+  // reparte las bandas entre los núcleos del CPU. El decodificador blando se
+  // ejecuta en workers aunque la inferencia vaya por GPU, para usar CPU y GPU
+  // a la vez y devolver el hilo principal cuanto antes.
+
+  const WGSL_RESTAURACION = `
+struct Parametros {
+  in_c: u32,
+  out_c: u32,
+  len: u32,
+  in_len: u32,
+  k: u32,
+  dil: u32,
+  pad: u32,
+  modo: u32,
+};
+
+@group(0) @binding(0) var<storage, read> entrada: array<f32>;
+@group(0) @binding(1) var<storage, read_write> salida: array<f32>;
+@group(0) @binding(2) var<storage, read> pesos: array<f32>;
+@group(0) @binding(3) var<storage, read> sesgo: array<f32>;
+@group(0) @binding(4) var<uniform> p: Parametros;
+@group(0) @binding(5) var<storage, read> residual: array<f32>;
+
+fn erfAprox(x: f32) -> f32 {
+  let signo = select(-1.0, 1.0, x >= 0.0);
+  let ax = abs(x);
+  let t = 1.0 / (1.0 + 0.3275911 * ax);
+  let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) * exp(-ax * ax);
+  return signo * y;
+}
+
+fn gelu(v: f32) -> f32 {
+  return 0.5 * v * (1.0 + erfAprox(v * 0.7071067811865475));
+}
+
+@compute @workgroup_size(64)
+fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = gid.x;
+  let oc = gid.y;
+  if (x >= p.len || oc >= p.out_c) { return; }
+  var suma = sesgo[oc];
+  let in_c = p.in_c;
+  let k = p.k;
+  let dil = p.dil;
+  let pad = i32(p.pad);
+  let len_in = i32(p.in_len);
+  let xi = i32(x);
+  for (var ic: u32 = 0u; ic < in_c; ic = ic + 1u) {
+    let base_entrada = ic * p.in_len;
+    let base_peso = (oc * in_c + ic) * k;
+    for (var kk: u32 = 0u; kk < k; kk = kk + 1u) {
+      let ix = xi + i32(kk * dil) - pad;
+      if (ix >= 0 && ix < len_in) {
+        suma = suma + entrada[base_entrada + u32(ix)] * pesos[base_peso + kk];
+      }
+    }
+  }
+  var v = suma;
+  if (p.modo == 1u) {
+    v = gelu(v);
+  } else if (p.modo == 2u) {
+    v = 1.0 / (1.0 + exp(-clamp(v, -40.0, 40.0)));
+  } else if (p.modo == 3u) {
+    v = gelu(v) + residual[oc * p.len + x];
+  }
+  salida[oc * p.len + x] = v;
+}
+
+@compute @workgroup_size(64)
+fn pool(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = gid.x;
+  let c = gid.y;
+  if (x >= p.len || c >= p.out_c) { return; }
+  let base = c * p.in_len;
+  let a = entrada[base + x * 2u];
+  let b = entrada[base + x * 2u + 1u];
+  salida[c * p.len + x] = select(b, a, a >= b);
+}
+
+@compute @workgroup_size(64)
+fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = gid.x;
+  let oc = gid.y;
+  if (x >= p.len || oc >= p.out_c) { return; }
+  if (oc < p.in_c) {
+    salida[oc * p.len + x] = entrada[oc * p.in_len + (x >> 1u)];
+  } else {
+    let cs = oc - p.in_c;
+    salida[oc * p.len + x] = residual[cs * p.len + x];
+  }
+}
+`;
+
+  const TIMEOUT_WORKER_MS = 15000;
+  const TIMEOUT_WORKER_CARGA_MS = 30000;
+  const TIMEOUT_WORKER_LEGADO_MS = 30000;
+  const MAX_WORKERS_RESTAURACION = 4;
+  const MAX_WORKERS_MEMORIA_BAJA = 2;
+  const MEMORIA_BAJA_GB = 2;
+
+  function errorCancelacionAceleracion() {
+    const error = new Error("aceleración liberada");
+    error.liberada = true;
+    return error;
+  }
+
+  const estadoAceleracion = {
+    gpu: {
+      probado: false,
+      disponible: false,
+      inicializando: null,
+      device: null,
+      layout: null,
+      pipelines: null,
+      dummy: null,
+      roto: false,
+      razon: "",
+      adaptador: null,
+      reintentoEn: 0,
+      cola: Promise.resolve(),
+      pesos: new WeakMap(),
+      grafos: new WeakMap(),
+      espacios: new Map(),
+      buffersPesos: new Set(),
+      listaGrafos: new Set(),
+      modelosFallidos: new WeakSet(),
+    },
+    generacion: 0,
+    workers: {
+      probado: false,
+      disponibles: false,
+      inicializando: null,
+      lista: [],
+      urls: null,
+      tareas: new Map(),
+      siguienteId: 1,
+      rotacion: 0,
+      cachePorWorker: [],
+      pendientesPorWorker: [],
+      razon: "",
+      reintentoEn: 0,
+    },
+    opciones: {},
+    info: {
+      backend: "js", gpu: false, workers: 0, razon: "", razonWorkers: "", gpuInfo: null,
+    },
+  };
+  const idsModelo = new WeakMap();
+  let siguienteIdModelo = 1;
+  const pesosEmpaquetados = new WeakMap();
+
+  function urlModuloSegura(valor, rutaEsperada) {
+    if (!valor || typeof valor !== "string") return "";
+    try {
+      if (typeof window === "undefined" || !window.location || !window.location.origin) return "";
+      const destino = new URL(valor, window.location.origin);
+      if (destino.origin !== window.location.origin) return "";
+      if (destino.pathname !== rutaEsperada) return "";
+      const version = destino.searchParams.get("v");
+      if (version !== null && !/^[0-9a-f]{10}$/.test(version)) return "";
+      return rutaEsperada + (version !== null ? "?v=" + version : "");
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function baseScriptsRestauracion() {
+    try {
+      if (typeof window !== "undefined" && window.location && window.location.origin
+        && URL_MODULO_ACTUAL) {
+        const actual = new URL(URL_MODULO_ACTUAL, window.location.origin);
+        if (actual.origin === window.location.origin) {
+          return actual.pathname.replace(/\/[^/]*$/, "");
+        }
+      }
+    } catch (err) {
+      // Sin URL del módulo se conserva la ruta de montaje habitual.
+    }
+    return "/static/js";
+  }
+
+  function buscarUrlScript(nombreArchivo) {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return "";
+    let nodos = [];
+    try {
+      nodos = Array.from(document.querySelectorAll("script[src]"));
+    } catch (err) {
+      return "";
+    }
+    for (const nodo of nodos) {
+      const crudo = nodo.src || (typeof nodo.getAttribute === "function" ? nodo.getAttribute("src") : "");
+      const segura = urlModuloSegura(crudo, nombreArchivo);
+      if (segura) return segura;
+    }
+    return "";
+  }
+
+  function obtenerUrlsAceleracion(opciones = {}) {
+    const base = baseScriptsRestauracion();
+    let urlWorker = opciones.urlWorker || "";
+    let urlModulo = opciones.urlModulo || URL_MODULO_ACTUAL || "";
+    let urlEscaneo = opciones.urlEscaneo || "";
+    if (typeof document !== "undefined") {
+      if (!urlWorker && typeof document.getElementById === "function") {
+        const estado = document.getElementById("estado-restauracion");
+        if (estado) {
+          if (estado.dataset && estado.dataset.workerRestauracion) {
+            urlWorker = estado.dataset.workerRestauracion;
+          } else if (typeof estado.getAttribute === "function") {
+            urlWorker = estado.getAttribute("data-worker-restauracion") || "";
+          }
+        }
+      }
+      if (!urlEscaneo) urlEscaneo = buscarUrlScript(base + "/escaneo_barras.js");
+      if (!urlModulo) urlModulo = buscarUrlScript(base + "/restauracion_barras.js");
+    }
+    return {
+      urlWorker: urlModuloSegura(urlWorker, base + "/restauracion_worker.js"),
+      urlModulo: urlModuloSegura(urlModulo, base + "/restauracion_barras.js"),
+      urlEscaneo: urlModuloSegura(urlEscaneo, base + "/escaneo_barras.js"),
+    };
+  }
+
+  function crearPipelineGpu(device, layout, modulo, entryPoint) {
+    const descripcion = {
+      layout,
+      compute: { module: modulo, entryPoint },
+      label: "restauracion:" + entryPoint,
+    };
+    if (typeof device.createComputePipelineAsync === "function") {
+      return device.createComputePipelineAsync(descripcion);
+    }
+    return Promise.resolve(device.createComputePipeline(descripcion));
+  }
+
+  async function iniciarWebGPU() {
+    const g = estadoAceleracion.gpu;
+    if (g.inicializando) return g.inicializando;
+    if (g.probado && (!g.reintentoEn || Date.now() < g.reintentoEn)) return g.disponible;
+    if (g.probado && g.reintentoEn && Date.now() >= g.reintentoEn) {
+      g.probado = false;
+      g.reintentoEn = 0;
+      g.disponible = false;
+      g.roto = false;
+    }
+    const generacion = estadoAceleracion.generacion;
+    g.inicializando = (async () => {
+      let definitivo = false;
+      try {
+        if (typeof navigator === "undefined" || !navigator.gpu) {
+          g.razon = "sin-navigator-gpu";
+          definitivo = true;
+          return false;
+        }
+        let adapter = null;
+        try {
+          adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+        } catch (err) {
+          adapter = null;
+        }
+        if (!adapter) {
+          try {
+            adapter = await navigator.gpu.requestAdapter();
+          } catch (err) {
+            adapter = null;
+          }
+        }
+        if (generacion !== estadoAceleracion.generacion) return false;
+        if (!adapter) {
+          g.razon = "sin-adaptador";
+          return false;
+        }
+        let infoAdaptador = null;
+        try {
+          if (adapter.info) {
+            infoAdaptador = {
+              vendor: adapter.info.vendor || "",
+              architecture: adapter.info.architecture || "",
+              device: adapter.info.device || "",
+              description: adapter.info.description || "",
+            };
+          } else if (typeof adapter.requestAdapterInfo === "function") {
+            const info = await adapter.requestAdapterInfo();
+            infoAdaptador = {
+              vendor: info.vendor || "",
+              architecture: info.architecture || "",
+              device: info.device || "",
+              description: info.description || "",
+            };
+          }
+        } catch (err) {
+          infoAdaptador = null;
+        }
+        const device = await adapter.requestDevice();
+        if (!device) {
+          g.razon = "sin-dispositivo";
+          return false;
+        }
+        if (generacion !== estadoAceleracion.generacion) {
+          try { device.destroy(); } catch (err) { /* inicialización descartada */ }
+          return false;
+        }
+        const modulo = device.createShaderModule({ code: WGSL_RESTAURACION, label: "restauracion-1d" });
+        if (typeof modulo.getCompilationInfo === "function") {
+          const informacion = await modulo.getCompilationInfo();
+          const errores = (informacion.messages || []).filter((m) => m.type === "error");
+          if (errores.length) {
+            throw new Error("WGSL inválido: " + errores.map((m) => m.message).join("; "));
+          }
+        }
+        const layout = device.createBindGroupLayout({
+          label: "restauracion-layout",
+          entries: [
+            { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+            { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+            {
+              binding: 4,
+              visibility: GPUShaderStage.COMPUTE,
+              buffer: { type: "uniform", minBindingSize: 32 },
+            },
+            { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+          ],
+        });
+        const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+        const [conv, pool, concat] = await Promise.all([
+          crearPipelineGpu(device, pipelineLayout, modulo, "conv"),
+          crearPipelineGpu(device, pipelineLayout, modulo, "pool"),
+          crearPipelineGpu(device, pipelineLayout, modulo, "concat_up"),
+        ]);
+        if (generacion !== estadoAceleracion.generacion) {
+          try { device.destroy(); } catch (err) { /* inicialización descartada */ }
+          return false;
+        }
+        device.lost.then((info) => {
+          if (g.device !== device) return;
+          g.roto = true;
+          g.disponible = false;
+          g.device = null;
+          g.pipelines = null;
+          g.razon = "dispositivo-perdido" + (info && info.message ? ": " + info.message : "");
+          g.reintentoEn = Date.now() + 30000;
+        }).catch(() => {});
+        g.device = device;
+        g.layout = layout;
+        g.pipelines = { conv, pool, concat };
+        g.dummy = device.createBuffer({
+          size: 16,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+          label: "restauracion-dummy",
+        });
+        g.disponible = true;
+        g.roto = false;
+        g.razon = "";
+        g.adaptador = infoAdaptador;
+        return true;
+      } catch (err) {
+        console.warn("WebGPU no disponible para restauración:", err);
+        if (generacion === estadoAceleracion.generacion) {
+          g.razon = String(err && err.message ? err.message : err);
+          g.disponible = false;
+        }
+        return false;
+      } finally {
+        if (generacion === estadoAceleracion.generacion) {
+          g.probado = true;
+          g.inicializando = null;
+          if (g.disponible) g.reintentoEn = 0;
+          else if (!definitivo) g.reintentoEn = Date.now() + 30000;
+        }
+      }
+    })();
+    return g.inicializando;
+  }
+
+  function destruirBufferGpu(buffer) {
+    if (buffer && typeof buffer.destroy === "function") {
+      try { buffer.destroy(); } catch (err) { /* buffer ya liberado */ }
+    }
+  }
+
+  function destruirEspacioGpu(espacio) {
+    if (!espacio) return;
+    if (espacio.buffers) {
+      for (const buffer of espacio.buffers.values()) destruirBufferGpu(buffer);
+    }
+    destruirBufferGpu(espacio.staging);
+  }
+
+  function invalidarGrafosGpu(espacio = null) {
+    const g = estadoAceleracion.gpu;
+    if (!espacio) {
+      for (const grafo of g.listaGrafos) destruirBufferGpu(grafo.paramsBuffer);
+      g.listaGrafos = new Set();
+      g.grafos = new WeakMap();
+      return;
+    }
+    // La cola de GPU serializa las inferencias: solo los grafos del espacio
+    // desalojado quedan inválidos y se reconstruyen en la siguiente inferencia.
+    for (const grafo of Array.from(g.listaGrafos)) {
+      if (grafo.espacio !== espacio) continue;
+      destruirBufferGpu(grafo.paramsBuffer);
+      grafo.invalido = true;
+      g.listaGrafos.delete(grafo);
+    }
+  }
+
+  function destruirRecursosGpu() {
+    const g = estadoAceleracion.gpu;
+    invalidarGrafosGpu();
+    for (const espacio of g.espacios.values()) destruirEspacioGpu(espacio);
+    for (const buffer of g.buffersPesos) destruirBufferGpu(buffer);
+    destruirBufferGpu(g.dummy);
+    if (g.device) {
+      try { g.device.destroy(); } catch (err) { /* dispositivo ya cerrado */ }
+    }
+    g.espacios = new Map();
+    g.buffersPesos = new Set();
+    g.listaGrafos = new Set();
+    g.pesos = new WeakMap();
+    g.grafos = new WeakMap();
+    g.modelosFallidos = new WeakSet();
+    g.dummy = null;
+    g.device = null;
+    g.layout = null;
+    g.pipelines = null;
+  }
+
+  function marcarGpuFallida(err) {
+    const g = estadoAceleracion.gpu;
+    destruirRecursosGpu();
+    g.disponible = false;
+    g.roto = true;
+    g.razon = String(err && err.message ? err.message : err);
+    g.reintentoEn = Date.now() + 30000;
+  }
+
+  function esperarConLimite(promesa, ms, mensaje) {
+    let temporizador = null;
+    Promise.resolve(promesa).catch(() => {});
+    const limite = new Promise((resolve, reject) => {
+      temporizador = setTimeout(() => reject(new Error(mensaje)), ms);
+    });
+    return Promise.race([promesa, limite]).finally(() => {
+      clearTimeout(temporizador);
+    });
+  }
+
+  function encolarGpu(tarea) {
+    const g = estadoAceleracion.gpu;
+    const siguiente = g.cola.then(tarea, tarea);
+    g.cola = siguiente.catch(() => {});
+    return siguiente;
+  }
+
+  function subirBufferGpu(device, datos, etiqueta) {
+    const bytes = Math.max(4, datos.byteLength || datos.length * 4);
+    const buffer = device.createBuffer({
+      size: (bytes + 3) & ~3,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      label: "restauracion:" + etiqueta,
+    });
+    device.queue.writeBuffer(buffer, 0, datos);
+    return buffer;
+  }
+
+  function obtenerPesosGpu(device, red) {
+    const cache = estadoAceleracion.gpu.pesos;
+    let mapa = cache.get(red);
+    if (mapa) return mapa;
+    const g = estadoAceleracion.gpu;
+    mapa = new Map();
+    for (const nombre of Object.keys(red)) {
+      const capa = red[nombre];
+      if (!capa || !capa.peso || !capa.sesgo) continue;
+      const peso = subirBufferGpu(device, capa.peso, nombre + ".peso");
+      const sesgo = subirBufferGpu(device, capa.sesgo, nombre + ".sesgo");
+      g.buffersPesos.add(peso);
+      g.buffersPesos.add(sesgo);
+      mapa.set(nombre, {
+        peso,
+        sesgo,
+        out_c: capa.sesgo.length,
+      });
+    }
+    cache.set(red, mapa);
+    return mapa;
+  }
+
+  function obtenerEspacioGpu(device, clave, tamanos) {
+    const g = estadoAceleracion.gpu;
+    const cache = g.espacios;
+    let espacio = cache.get(clave);
+    if (espacio) {
+      cache.delete(clave);
+      cache.set(clave, espacio);
+      return espacio;
+    }
+    if (cache.size >= 4) {
+      const [claveVieja, espacioViejo] = cache.entries().next().value;
+      cache.delete(claveVieja);
+      invalidarGrafosGpu(espacioViejo);
+      destruirEspacioGpu(espacioViejo);
+    }
+    const uso = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+    espacio = { buffers: new Map(), staging: null };
+    for (const [nombre, elementos] of Object.entries(tamanos)) {
+      espacio.buffers.set(nombre, device.createBuffer({
+        size: Math.max(4, elementos * 4),
+        usage: uso,
+        label: "restauracion:" + nombre,
+      }));
+    }
+    const maxLargo = Math.max(1, ...Object.values(tamanos));
+    espacio.staging = device.createBuffer({
+      size: Math.max(256, maxLargo * 4),
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      label: "restauracion:staging",
+    });
+    cache.set(clave, espacio);
+    return espacio;
+  }
+
+  function construirPeticionesGpu(device, layout, dummy, ops, espacio) {
+    const paramsBuffer = device.createBuffer({
+      size: Math.max(256, ops.length * 256),
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      label: "restauracion:params",
+    });
+    const relleno = new ArrayBuffer(ops.length * 256);
+    const palabras = new Uint32Array(relleno);
+    ops.forEach((op, indice) => {
+      palabras.set(op.params, indice * 64);
+    });
+    device.queue.writeBuffer(paramsBuffer, 0, relleno);
+    const entradas = ops.map((op, indice) => device.createBindGroup({
+      layout,
+      label: "restauracion:op-" + indice,
+      entries: [
+        { binding: 0, resource: { buffer: espacio.buffers.get(op.entrada) } },
+        { binding: 1, resource: { buffer: espacio.buffers.get(op.salida) } },
+        {
+          binding: 2,
+          resource: { buffer: op.capa ? op.capa.peso : dummy },
+        },
+        {
+          binding: 3,
+          resource: { buffer: op.capa ? op.capa.sesgo : dummy },
+        },
+        { binding: 4, resource: { buffer: paramsBuffer, offset: indice * 256, size: 32 } },
+        {
+          binding: 5,
+          resource: { buffer: op.residual ? espacio.buffers.get(op.residual) : dummy },
+        },
+      ],
+    }));
+    return {
+      peticiones: ops.map((op, indice) => ({
+        pipeline: op.pipeline,
+        bindGroup: entradas[indice],
+        len: op.len,
+        out_c: op.out_c,
+      })),
+      paramsBuffer,
+    };
+  }
+
+  function errorModeloGpu(mensaje) {
+    const error = new Error(mensaje);
+    error.modelo = true;
+    return error;
+  }
+
+  function crearGrafoUnetGpu(device, modelo, Lp) {
+    const g = estadoAceleracion.gpu;
+    const meta = modelo.meta;
+    const red = modelo.red;
+    const c = meta.c;
+    const inCh = meta.in_ch || 1;
+    const dilBot = meta.dil_bot || 2;
+    const la = Lp;
+    const lb = Lp >> 1;
+    const lc = Lp >> 2;
+    const ld = Lp >> 3;
+    const largos = {
+      entrada: la,
+      e1: la, e1a: la,
+      e2in: lb, e2: lb, e2a: lb,
+      e3in: lc, e3: lc, e3a: lc,
+      e4in: ld, e4: ld, e4a: ld,
+      bot: ld, bota: ld,
+      d3in: lc, d3: lc, d3a: lc,
+      d2in: lb, d2: lb, d2a: lb,
+      d1in: la, d1: la, d1a: la,
+      salida: la,
+    };
+    const tamanos = {};
+    for (const [nombre, largo] of Object.entries(largos)) {
+      const canales = {
+        entrada: inCh,
+        e1: c, e1a: c,
+        e2in: c, e2: 2 * c, e2a: 2 * c,
+        e3in: 2 * c, e3: 4 * c, e3a: 4 * c,
+        e4in: 4 * c, e4: 6 * c, e4a: 6 * c,
+        bot: 6 * c, bota: 6 * c,
+        d3in: 10 * c, d3: 4 * c, d3a: 4 * c,
+        d2in: 6 * c, d2: 2 * c, d2a: 2 * c,
+        d1in: 3 * c, d1: c, d1a: c,
+        salida: 1,
+      }[nombre];
+      tamanos[nombre] = canales * largo;
+    }
+    const espacio = obtenerEspacioGpu(device, `unet:${c}:${inCh}:${dilBot}:${Lp}`, tamanos);
+    const pesos = obtenerPesosGpu(device, red);
+    const ops = [];
+    const canalesDe = (nombre) => tamanos[nombre] / largos[nombre];
+    const agregarConv = (entrada, salida, nombreCapa, k, dil, modo, residual) => {
+      const capa = pesos.get(nombreCapa);
+      if (!capa) throw errorModeloGpu("Falta la capa GPU " + nombreCapa);
+      const outC = capa.out_c;
+      const largo = largos[salida];
+      ops.push({
+        pipeline: "conv",
+        entrada,
+        salida,
+        capa,
+        residual: residual || null,
+        len: largo,
+        out_c: outC,
+        params: [canalesDe(entrada), outC, largo, largos[entrada], k, dil, dil * ((k - 1) >> 1), modo],
+      });
+    };
+    const agregarPool = (entrada, salida) => {
+      ops.push({
+        pipeline: "pool",
+        entrada,
+        salida,
+        capa: null,
+        residual: null,
+        len: largos[salida],
+        out_c: canalesDe(salida),
+        params: [0, canalesDe(salida), largos[salida], largos[entrada], 0, 0, 0, 0],
+      });
+    };
+    const agregarConcat = (baja, salto, salida) => {
+      const cBaja = canalesDe(baja);
+      const cAlta = canalesDe(salto);
+      ops.push({
+        pipeline: "concat",
+        entrada: baja,
+        salida,
+        capa: null,
+        residual: salto,
+        len: largos[salida],
+        out_c: cBaja + cAlta,
+        params: [cBaja, cBaja + cAlta, largos[salida], largos[baja], 0, 0, 0, 0],
+      });
+    };
+    agregarConv("entrada", "e1a", "e1.conv1", 7, 1, 1);
+    agregarConv("e1a", "e1", "e1.conv2", 3, 1, 1);
+    agregarPool("e1", "e2in");
+    agregarConv("e2in", "e2a", "e2.conv1", 5, 1, 1);
+    agregarConv("e2a", "e2", "e2.conv2", 3, 1, 1);
+    agregarPool("e2", "e3in");
+    agregarConv("e3in", "e3a", "e3.conv1", 5, 1, 1);
+    agregarConv("e3a", "e3", "e3.conv2", 3, 1, 1);
+    agregarPool("e3", "e4in");
+    agregarConv("e4in", "e4a", "e4.conv1", 5, 1, 1);
+    agregarConv("e4a", "e4", "e4.conv2", 3, 1, 1);
+    agregarConv("e4", "bota", "bot.conv1", 3, dilBot, 1);
+    agregarConv("bota", "bot", "bot.conv2", 3, 1, 1);
+    agregarConcat("bot", "e3", "d3in");
+    agregarConv("d3in", "d3a", "d3.conv1", 5, 1, 1);
+    agregarConv("d3a", "d3", "d3.conv2", 3, 1, 1);
+    agregarConcat("d3", "e2", "d2in");
+    agregarConv("d2in", "d2a", "d2.conv1", 5, 1, 1);
+    agregarConv("d2a", "d2", "d2.conv2", 3, 1, 1);
+    agregarConcat("d2", "e1", "d1in");
+    agregarConv("d1in", "d1a", "d1.conv1", 5, 1, 1);
+    agregarConv("d1a", "d1", "d1.conv2", 3, 1, 1);
+    agregarConv("d1", "salida", "out", 3, 1, 2);
+    const { peticiones, paramsBuffer } = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
+    return { ops: peticiones, espacio, Lp, paramsBuffer };
+  }
+
+  function crearGrafoTcnGpu(device, modelo, Lp) {
+    const g = estadoAceleracion.gpu;
+    const meta = modelo.meta;
+    const red = modelo.red;
+    const ch = meta.ch || 64;
+    const inCh = meta.in_ch || 1;
+    const k = meta.k || 5;
+    const dilaciones = meta.dilations || DILATACIONES_TCN;
+    const bloques = Object.keys(red)
+      .filter((clave) => /^bloques\.\d+\.conv1$/.test(clave))
+      .map((clave) => Number(clave.split(".")[1]))
+      .sort((a, b) => a - b);
+    if (bloques.length !== dilaciones.length) {
+      throw errorModeloGpu("Modelo TCN inconsistente: bloques y dilations no coinciden");
+    }
+    const largos = { entrada: Lp, h0: Lp, h1: Lp, a: Lp, salida: Lp };
+    const tamanos = {
+      entrada: inCh * Lp,
+      h0: ch * Lp,
+      h1: ch * Lp,
+      a: ch * Lp,
+      salida: Lp,
+    };
+    const espacio = obtenerEspacioGpu(device, `tcn:${ch}:${inCh}:${k}:${Lp}`, tamanos);
+    const pesos = obtenerPesosGpu(device, red);
+    const ops = [];
+    const agregarConv = (entrada, salida, nombreCapa, kernel, dil, modo, residual) => {
+      const capa = pesos.get(nombreCapa);
+      if (!capa) throw errorModeloGpu("Falta la capa GPU " + nombreCapa);
+      const outC = capa.out_c;
+      const inC = tamanos[entrada] / largos[entrada];
+      ops.push({
+        pipeline: "conv",
+        entrada,
+        salida,
+        capa,
+        residual: residual || null,
+        len: largos[salida],
+        out_c: outC,
+        params: [inC, outC, largos[salida], largos[entrada], kernel, dil, dil * ((kernel - 1) >> 1), modo],
+      });
+    };
+    agregarConv("entrada", "h0", "ent", k, 1, 1);
+    let actual = "h0";
+    let siguiente = "h1";
+    for (let i = 0; i < bloques.length; i += 1) {
+      const nombre = "bloques." + bloques[i];
+      agregarConv(actual, "a", nombre + ".conv1", k, dilaciones[i], 1);
+      agregarConv("a", siguiente, nombre + ".conv2", 3, 1, 3, actual);
+      const temporal = actual;
+      actual = siguiente;
+      siguiente = temporal;
+    }
+    agregarConv(actual, "salida", "sal", 3, 1, 2);
+    const { peticiones, paramsBuffer } = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
+    return { ops: peticiones, espacio, Lp, paramsBuffer };
+  }
+
+  function obtenerGrafoGpu(device, modelo, Lp) {
+    const g = estadoAceleracion.gpu;
+    let porModelo = g.grafos.get(modelo);
+    if (!porModelo) {
+      porModelo = new Map();
+      g.grafos.set(modelo, porModelo);
+    }
+    const meta = modelo.meta || {};
+    const arch = meta.arch || "Restaurador1D";
+    const clave = arch === "TCN1D"
+      ? `tcn:${Lp}`
+      : `unet:${meta.c}:${meta.in_ch || 1}:${meta.dil_bot || 2}:${Lp}`;
+    let grafo = porModelo.get(clave);
+    if (grafo && !grafo.invalido) return grafo;
+    if (!Number.isInteger(Lp) || Lp < 8 || Lp % 8 !== 0) {
+      throw new Error("Lp inválido para WebGPU: " + Lp);
+    }
+    if (arch === "TCN1D") grafo = crearGrafoTcnGpu(device, modelo, Lp);
+    else if (arch === "Restaurador1D" && meta.c) grafo = crearGrafoUnetGpu(device, modelo, Lp);
+    else throw errorModeloGpu("Modelo sin arquitectura/canales normalizados: " + arch);
+    grafo.invalido = false;
+    g.listaGrafos.add(grafo);
+    porModelo.set(clave, grafo);
+    return grafo;
+  }
+
+  async function inferirGpu(modelo, perfilNormalizado) {
+    const g = estadoAceleracion.gpu;
+    if (!g.disponible || !g.device || g.roto) throw new Error("WebGPU no disponible");
+    const device = g.device;
+    const meta = modelo.meta || {};
+    const L = perfilNormalizado.length;
+    if (!Number.isFinite(L) || L < 8) {
+      const error = new Error("Perfil demasiado corto para WebGPU: " + L);
+      error.perfil = true;
+      throw error;
+    }
+    const Lp = Math.ceil(L / 8) * 8;
+    const inCh = meta.in_ch || 1;
+    const entrada = new Float32Array(inCh * Lp);
+    entrada.set(perfilNormalizado);
+    if (inCh === 2) {
+      const hp = altaFrecuencia(perfilNormalizado);
+      entrada.set(hp, Lp);
+    }
+    const grafo = obtenerGrafoGpu(device, modelo, Lp);
+    const espacio = grafo.espacio;
+    let fallo = null;
+    let errorScope = null;
+    let scopeAbierto = false;
+    try {
+      device.pushErrorScope("validation");
+      scopeAbierto = true;
+      device.queue.writeBuffer(espacio.buffers.get("entrada"), 0, entrada);
+      const encoder = device.createCommandEncoder({ label: "restauracion" });
+      // Un pase por operación: la siguiente lee lo que escribió la anterior.
+      for (const op of grafo.ops) {
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(g.pipelines[op.pipeline]);
+        pass.setBindGroup(0, op.bindGroup);
+        pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
+        pass.end();
+      }
+      encoder.copyBufferToBuffer(espacio.buffers.get("salida"), 0, espacio.staging, 0, L * 4);
+      device.queue.submit([encoder.finish()]);
+    } finally {
+      if (scopeAbierto) {
+        try {
+          fallo = await esperarConLimite(
+            device.popErrorScope().catch(() => null),
+            5000,
+            "tiempo agotado al cerrar el scope de WebGPU",
+          );
+        } catch (err) {
+          errorScope = err;
+        }
+      }
+    }
+    if (errorScope) throw errorScope;
+    if (fallo) {
+      const error = new Error("Error de validación WebGPU: " + fallo.message);
+      error.validacion = true;
+      throw error;
+    }
+    let mapeado = false;
+    try {
+      await esperarConLimite(
+        espacio.staging.mapAsync(GPUMapMode.READ),
+        10000,
+        "tiempo agotado al leer el resultado de WebGPU",
+      );
+      mapeado = true;
+      return new Float32Array(espacio.staging.getMappedRange(0, L * 4).slice(0));
+    } finally {
+      if (mapeado) {
+        try { espacio.staging.unmap(); } catch (err) { /* ya desmapeado */ }
+      }
+    }
+  }
+
+  function idNumericoModelo(modelo) {
+    if (!modelo || typeof modelo !== "object") return 0;
+    let id = idsModelo.get(modelo);
+    if (!id) {
+      id = siguienteIdModelo;
+      siguienteIdModelo += 1;
+      idsModelo.set(modelo, id);
+    }
+    return id;
+  }
+
+  // El ArrayBuffer que devuelve esta función queda cacheado en
+  // `pesosEmpaquetados`; no debe transferirse en postMessage (solo clonarse)
+  // mientras siga en la caché.
+  function empaquetarPesos(modelo) {
+    if (!modelo || !modelo.meta || !modelo.red) throw new Error("Modelo incompleto para el worker");
+    const cache = pesosEmpaquetados.get(modelo);
+    if (cache) return cache;
+    const meta = modelo.meta;
+    if (!Array.isArray(meta.layers)) throw new Error("Modelo sin meta.layers");
+    const total = meta.layers.reduce((suma, capa) => suma + capa.shape.reduce((a, b) => a * b, 1), 0);
+    const salida = new Float32Array(total);
+    let pos = 0;
+    for (const capa of meta.layers) {
+      const coincide = /^(.*)\.(weight|bias)$/.exec(capa.name);
+      if (!coincide) throw new Error("Capa desconocida en el modelo: " + capa.name);
+      const datos = modelo.red[coincide[1]];
+      const arreglo = datos && (coincide[2] === "weight" ? datos.peso : datos.sesgo);
+      if (!arreglo) throw new Error("Falta la capa " + coincide[1] + " en el modelo");
+      salida.set(arreglo, pos);
+      pos += arreglo.length;
+    }
+    const buffer = salida.buffer;
+    pesosEmpaquetados.set(modelo, buffer);
+    return buffer;
+  }
+
+  function rechazarTareasWorker(w, err, filtro = null) {
+    for (const [id, tarea] of w.tareas) {
+      if (filtro && !filtro(tarea)) continue;
+      w.tareas.delete(id);
+      clearTimeout(tarea.temporizador);
+      try { tarea.reject(err); } catch (error) { /* ya rechazada */ }
+    }
+  }
+
+  function manejarMensajeWorker(indice, mensaje) {
+    const w = estadoAceleracion.workers;
+    if (!mensaje || typeof mensaje !== "object") return;
+    const tarea = w.tareas.get(mensaje.id);
+    if (!tarea || tarea.indice !== indice) return;
+    w.tareas.delete(mensaje.id);
+    clearTimeout(tarea.temporizador);
+    if (mensaje.ok === false || mensaje.tipo === "error") {
+      const error = new Error(mensaje.error || "El worker de restauración falló");
+      if (mensaje.codigo) error.codigo = mensaje.codigo;
+      tarea.reject(error);
+      return;
+    }
+    tarea.resolve(mensaje);
+  }
+
+  function fallarWorker(indice, err) {
+    const w = estadoAceleracion.workers;
+    rechazarTareasWorker(w, err, (tarea) => tarea.indice === indice);
+  }
+
+  function enviarMensajeWorker(indice, mensaje, listaOverride = null, timeoutMs = TIMEOUT_WORKER_MS) {
+    const w = estadoAceleracion.workers;
+    const id = w.siguienteId;
+    w.siguienteId += 1;
+    return new Promise((resolve, reject) => {
+      const worker = (listaOverride || w.lista)[indice];
+      if (!worker) {
+        reject(new Error("Worker de restauración no disponible"));
+        return;
+      }
+      const temporizador = setTimeout(() => {
+        const tarea = w.tareas.get(id);
+        if (!tarea) return;
+        w.tareas.delete(id);
+        const error = new Error("tiempo agotado esperando al worker de restauración");
+        error.transitorio = true;
+        tarea.reject(error);
+      }, timeoutMs);
+      w.tareas.set(id, { resolve, reject, indice, temporizador });
+      try {
+        worker.postMessage({ ...mensaje, id });
+      } catch (err) {
+        w.tareas.delete(id);
+        clearTimeout(temporizador);
+        reject(err);
+      }
+    });
+  }
+
+  async function iniciarWorkers(opciones = {}) {
+    const w = estadoAceleracion.workers;
+    const opc = { ...estadoAceleracion.opciones, ...opciones };
+    estadoAceleracion.opciones = opc;
+    if (w.inicializando) return w.inicializando;
+    if (w.probado && (!w.reintentoEn || Date.now() < w.reintentoEn)) return w.disponibles;
+    if (w.probado && w.reintentoEn && Date.now() >= w.reintentoEn) {
+      for (const worker of w.lista) {
+        try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
+      }
+      rechazarTareasWorker(w, new Error("worker pool reiniciado"));
+      w.lista = [];
+      w.cachePorWorker = [];
+      w.pendientesPorWorker = [];
+      w.disponibles = false;
+      w.probado = false;
+      w.reintentoEn = 0;
+    }
+    const generacion = estadoAceleracion.generacion;
+    w.inicializando = (async () => {
+      let lista = [];
+      let cachePorWorker = [];
+      let pendientesPorWorker = [];
+      try {
+        if (typeof Worker === "undefined") {
+          w.razon = "sin-Worker";
+          return false;
+        }
+        const urls = obtenerUrlsAceleracion(opc);
+        if (!urls.urlWorker || !urls.urlModulo || !urls.urlEscaneo) {
+          w.razon = "urls-incompletas";
+          console.warn("No se pudo inicializar la aceleración por workers: URLs versionadas incompletas");
+          return false;
+        }
+        const cores = typeof navigator !== "undefined" && Number.isFinite(navigator.hardwareConcurrency)
+          ? navigator.hardwareConcurrency
+          : 2;
+        const memoria = typeof navigator !== "undefined" && Number.isFinite(navigator.deviceMemory)
+          ? navigator.deviceMemory
+          : null;
+        let cuantos = Math.max(1, Math.min(MAX_WORKERS_RESTAURACION, cores));
+        if (memoria !== null && memoria <= MEMORIA_BAJA_GB) {
+          cuantos = Math.min(cuantos, MAX_WORKERS_MEMORIA_BAJA);
+        }
+        if (Number.isFinite(opc.maxWorkers) && opc.maxWorkers > 0) {
+          cuantos = Math.min(cuantos, Math.floor(opc.maxWorkers));
+        }
+        for (let i = 0; i < cuantos; i += 1) {
+          const worker = new Worker(urls.urlWorker);
+          worker.onmessage = (evento) => manejarMensajeWorker(i, evento.data);
+          worker.onerror = (evento) => {
+            const texto = evento && evento.message ? evento.message : "error de worker";
+            console.warn("Worker de restauración falló:", texto);
+            fallarWorker(i, new Error(texto));
+            w.disponibles = false;
+            w.razon = texto;
+            w.reintentoEn = Date.now() + 30000;
+          };
+          worker.onmessageerror = () => {
+            fallarWorker(i, new Error("mensaje inválido del worker"));
+          };
+          lista.push(worker);
+          cachePorWorker.push(new Set());
+          pendientesPorWorker.push(new Set());
+        }
+        await Promise.all(lista.map((_, indice) => enviarMensajeWorker(indice, {
+          tipo: "init",
+          urlEscaneo: urls.urlEscaneo,
+          urlModulo: urls.urlModulo,
+        }, lista)));
+        if (generacion !== estadoAceleracion.generacion) {
+          for (const worker of lista) {
+            try { worker.terminate(); } catch (err) { /* inicialización descartada */ }
+          }
+          return false;
+        }
+        w.urls = urls;
+        w.lista = lista;
+        w.cachePorWorker = cachePorWorker;
+        w.pendientesPorWorker = pendientesPorWorker;
+        w.disponibles = true;
+        w.razon = "";
+        return true;
+      } catch (err) {
+        for (const worker of lista) {
+          try { worker.terminate(); } catch (error) { /* ya terminado */ }
+        }
+        rechazarTareasWorker(w, err);
+        if (generacion === estadoAceleracion.generacion) {
+          w.lista = [];
+          w.cachePorWorker = [];
+          w.pendientesPorWorker = [];
+          w.disponibles = false;
+          w.razon = err && err.codigo === "modulo-no-carga"
+            ? "modulo-no-carga"
+            : String(err && err.message ? err.message : err);
+        }
+        return false;
+      } finally {
+        if (generacion === estadoAceleracion.generacion) {
+          w.probado = true;
+          w.inicializando = null;
+          if (w.disponibles) w.reintentoEn = 0;
+          else w.reintentoEn = Date.now() + 30000;
+        }
+      }
+    })();
+    return w.inicializando;
+  }
+
+  async function restaurarEnWorkers(modelo, perfiles) {
+    await iniciarWorkers();
+    const w = estadoAceleracion.workers;
+    if (!w.disponibles || !w.lista.length) return null;
+    const clave = idNumericoModelo(modelo);
+    let pesos = null;
+    const tareas = perfiles.map((perfil, indice) => {
+      const indiceWorker = (w.rotacion + indice) % w.lista.length;
+      // `perfil` ya llega normalizado; el worker no vuelve a normalizar.
+      const mensaje = { tipo: "restaurar", clave, perfil };
+      const cache = w.cachePorWorker[indiceWorker];
+      const pendiente = w.pendientesPorWorker[indiceWorker];
+      const yaEnviado = Boolean(cache && cache.has(clave));
+      const enPendiente = Boolean(pendiente && pendiente.has(clave));
+      const enviarPesos = !yaEnviado && !enPendiente;
+      if (enviarPesos) {
+        if (!pesos) pesos = empaquetarPesos(modelo);
+        // Los pesos se envían una sola vez por worker y modelo: el clon
+        // estructurado ocurre al cargar el modelo, no en cada cuadro. Se manda
+        // una copia para que una futura transferencia no detache la caché.
+        mensaje.meta = modelo.meta;
+        mensaje.pesos = pesos.slice(0);
+        if (pendiente) pendiente.add(clave);
+      }
+      const espera = enviarPesos ? TIMEOUT_WORKER_CARGA_MS : TIMEOUT_WORKER_MS;
+      return enviarMensajeWorker(indiceWorker, mensaje, null, espera).then((respuesta) => {
+        let restaurado = null;
+        if (respuesta.restaurado instanceof Float32Array) restaurado = respuesta.restaurado;
+        else if (respuesta.restaurado instanceof ArrayBuffer) restaurado = new Float32Array(respuesta.restaurado);
+        else restaurado = new Float32Array(respuesta.restaurado || []);
+        if (restaurado.length !== perfil.length) {
+          if (enviarPesos && pendiente) pendiente.delete(clave);
+          throw new Error("El worker devolvió un perfil restaurado inválido");
+        }
+        if (enviarPesos) {
+          if (pendiente) pendiente.delete(clave);
+          if (cache) cache.add(clave);
+        }
+        return restaurado;
+      }, (err) => {
+        if (enviarPesos && pendiente) pendiente.delete(clave);
+        throw err;
+      });
+    });
+    w.rotacion = (w.rotacion + perfiles.length) % w.lista.length;
+    return Promise.all(tareas);
+  }
+
+  function marcarWorkersFallidos(err) {
+    const w = estadoAceleracion.workers;
+    w.disponibles = false;
+    w.razon = String(err && err.message ? err.message : err);
+    w.reintentoEn = Date.now() + 30000;
+  }
+
+  async function decodificarEnWorkers(mensaje) {
+    await iniciarWorkers();
+    const w = estadoAceleracion.workers;
+    if (!w.disponibles || !w.lista.length) {
+      const error = new Error("workers no disponibles");
+      error.sinWorkers = true;
+      throw error;
+    }
+    const indice = w.rotacion;
+    w.rotacion = (w.rotacion + 1) % w.lista.length;
+    const espera = mensaje.modo === "legado" ? TIMEOUT_WORKER_LEGADO_MS : TIMEOUT_WORKER_MS;
+    const respuesta = await enviarMensajeWorker(indice, mensaje, null, espera);
+    return respuesta.resultado === undefined ? null : respuesta.resultado;
+  }
+
+  function normalizarPatron(valor) {
+    let fuente = PATRON_GUIA.source;
+    let flags = PATRON_GUIA.flags.replace(/[gy]/g, "");
+    if (valor instanceof RegExp) {
+      fuente = valor.source;
+      flags = valor.flags.replace(/[gy]/g, "");
+    } else if (typeof valor === "string" && valor) {
+      fuente = valor;
+      flags = "";
+    }
+    try {
+      return new RegExp(fuente, flags);
+    } catch (err) {
+      console.warn("Patrón de restauración inválido; se usa PATRON_GUIA:", err);
+      return new RegExp(PATRON_GUIA.source, PATRON_GUIA.flags.replace(/[gy]/g, ""));
+    }
+  }
+
+  function crearValidadorPatron(opciones = {}) {
+    if (typeof opciones.validador === "function") return opciones.validador;
+    let patron = normalizarPatron(PATRON_GUIA);
+    if (typeof opciones.patron === "string" && opciones.patron) {
+      const flags = typeof opciones.patronFlags === "string"
+        ? opciones.patronFlags.replace(/[gy]/g, "")
+        : "";
+      try {
+        patron = normalizarPatron(new RegExp(opciones.patron, flags));
+      } catch (err) {
+        console.warn("Patrón de restauración inválido; se usa PATRON_GUIA:", err);
+        patron = normalizarPatron(PATRON_GUIA);
+      }
+    }
+    return (texto) => patron.test(texto);
+  }
+
+  // `opciones.patron` (source) y `opciones.patronFlags` (sin `g`) permiten que el
+  // worker use el mismo patrón que el hilo principal; `opciones.validador` tiene
+  // prioridad cuando se decodifica en el hilo principal.
+  function decodificarPerfilCompleto(restaurado, opciones = {}) {
+    const api = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
+      ? window.EscaneoBarras.utilidades
+      : null);
+    if (!api) return null;
+    const validador = crearValidadorPatron(opciones);
+    const umbral = opciones.umbral ?? UMBRALES_RESIDUO.aceptable;
+    let blando = decodificarPerfilGram(restaurado, api, validador, { umbral });
+    if (opciones.longitudAutomatica !== false) {
+      const porLongitud = decodificarLongitudAutomatica(restaurado, api, validador, { umbral });
+      if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+    }
+    if (!blando || !blando.texto) return null;
+    return { texto: blando.texto, costo: blando.costo, resid: blando.resid };
+  }
+
+  function decodificarPerfilLegado(restaurado, opciones = {}) {
+    // Alias de la API pública que usan el worker y restaurarCadenaAsync; el
+    // trabajo real es el mismo decodificador síncrono del restaurador legado.
+    return decodificarPerfilRestaurado(restaurado, opciones);
+  }
+
+  async function prepararAceleracion(opciones = {}) {
+    const g = estadoAceleracion.gpu;
+    const w = estadoAceleracion.workers;
+    if (g.probado && w.probado
+      && (!g.reintentoEn || Date.now() < g.reintentoEn)
+      && (!w.reintentoEn || Date.now() < w.reintentoEn)
+      && estadoAceleracion.info.gpu === g.disponible
+      && estadoAceleracion.info.workers === w.lista.length
+      && (estadoAceleracion.info.workers > 0) === w.disponibles) {
+      return { ...estadoAceleracion.info };
+    }
+    const gpu = await esperarConLimite(
+      iniciarWebGPU(),
+      8000,
+      "tiempo agotado inicializando WebGPU",
+    ).catch(() => false);
+    const workers = await esperarConLimite(
+      iniciarWorkers(opciones),
+      8000,
+      "tiempo agotado inicializando workers",
+    ).catch(() => false);
+    estadoAceleracion.info = {
+      backend: gpu ? "webgpu" : (workers ? "workers" : "js"),
+      gpu,
+      workers: workers ? estadoAceleracion.workers.lista.length : 0,
+      razon: gpu ? "" : estadoAceleracion.gpu.razon,
+      razonWorkers: workers ? "" : estadoAceleracion.workers.razon,
+      gpuInfo: gpu ? estadoAceleracion.gpu.adaptador : null,
+    };
+    return { ...estadoAceleracion.info };
+  }
+
+  function informacionAceleracion() {
+    return { ...estadoAceleracion.info };
+  }
+
+  function verificarLoteRestaurado(resultados, lista) {
+    if (!Array.isArray(resultados) || resultados.length !== lista.length) {
+      throw new Error("La restauración devolvió un lote de tamaño inesperado");
+    }
+    return resultados.map((restaurado, indice) => {
+      if (!(restaurado instanceof Float32Array) || restaurado.length !== lista[indice].length) {
+        throw new Error("Perfil restaurado con longitud inesperada en el índice " + indice);
+      }
+      return restaurado;
+    });
+  }
+
+  // Devuelve null si la generación cambió o la aceleración fue liberada; los
+  // llamadores tratan null como cancelación y no como lectura válida.
+  async function restaurarPerfilesAsync(modelo, perfiles, opciones = {}) {
+    const lista = Array.isArray(perfiles) ? perfiles : [perfiles];
+    if (!modelo) return null;
+    if (!lista.length) return [];
+    if (lista.some((perfil) => !perfil || typeof perfil.length !== "number" || !perfil.length)) {
+      throw new Error("Perfil vacío en el lote de restauración");
+    }
+    const generacion = estadoAceleracion.generacion;
+    await prepararAceleracion(opciones);
+    if (generacion !== estadoAceleracion.generacion) return null;
+    const normalizados = lista.map((perfil) => normalizar(perfil));
+    const g = estadoAceleracion.gpu;
+    if (g.disponible && !g.roto && !g.modelosFallidos.has(modelo)) {
+      try {
+        const tareas = normalizados.map((normalizado) => encolarGpu(() => inferirGpu(modelo, normalizado)));
+        return verificarLoteRestaurado(await Promise.all(tareas), lista);
+      } catch (err) {
+        if (err && err.modelo) {
+          g.modelosFallidos.add(modelo);
+          console.warn("Modelo sin soporte WebGPU; se usa el respaldo:", err);
+        } else if (err && err.perfil) {
+          console.warn("Perfil no válido para WebGPU; se usa el respaldo:", err);
+        } else if (err && err.validacion) {
+          console.warn("Error de validación WebGPU; se usa el respaldo para este lote:", err);
+        } else {
+          console.warn("Inferencia WebGPU falló; se usa el respaldo:", err);
+          marcarGpuFallida(err);
+        }
+      }
+    }
+    if (estadoAceleracion.workers.disponibles) {
+      try {
+        const salida = await restaurarEnWorkers(modelo, normalizados);
+        if (salida) return verificarLoteRestaurado(salida, lista);
+      } catch (err) {
+        if (err && err.liberada) return null;
+        if (!(err && err.transitorio)) marcarWorkersFallidos(err);
+        console.warn("Workers de restauración fallaron; se usa JS:", err);
+      }
+    }
+    if (generacion !== estadoAceleracion.generacion) return null;
+    const salida = normalizados.map((normalizado) => restaurarPerfilNormalizado(modelo, normalizado));
+    return verificarLoteRestaurado(salida, lista);
+  }
+
+  async function intentarDecodificarEnWorkers(mensaje, etiqueta) {
+    if (!estadoAceleracion.workers.disponibles) return { intentado: false, cancelado: false };
+    try {
+      return {
+        intentado: true,
+        cancelado: false,
+        valor: await decodificarEnWorkers(mensaje),
+      };
+    } catch (err) {
+      if (err && err.liberada) return { intentado: true, cancelado: true };
+      if (!err || !err.sinWorkers) {
+        if (!(err && err.transitorio)) marcarWorkersFallidos(err);
+        console.warn(etiqueta, err);
+      }
+      return { intentado: false, cancelado: false };
+    }
+  }
+
+  // Devuelve null si no hay lectura; lanza un error con `liberada` si la
+  // generación cambió o la aceleración fue liberada.
+  async function decodificarBlandoAsync(restaurado, opciones = {}) {
+    const generacion = estadoAceleracion.generacion;
+    if (!(restaurado instanceof Float32Array) || !restaurado.length) return null;
+    await prepararAceleracion(opciones);
+    if (generacion !== estadoAceleracion.generacion) throw errorCancelacionAceleracion();
+    const validadorPropio = typeof opciones.validador === "function";
+    if (!validadorPropio) {
+      const intento = await intentarDecodificarEnWorkers({
+        tipo: "decodificar",
+        modo: "blando",
+        restaurado: new Float32Array(restaurado),
+        umbral: opciones.umbral ?? UMBRALES_RESIDUO.aceptable,
+        patron: opciones.patron,
+        patronFlags: opciones.patronFlags,
+        longitudAutomatica: opciones.longitudAutomatica !== false,
+      }, "Decodificación en worker falló; se usa el hilo principal:");
+      if (intento.cancelado) throw errorCancelacionAceleracion();
+      if (intento.intentado) return intento.valor;
+    }
+    const hayUtil = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
+      ? window.EscaneoBarras.utilidades
+      : null);
+    if (!hayUtil) {
+      throw new Error("Utilidades de escaneo no disponibles para decodificar la restauración");
+    }
+    return decodificarPerfilCompleto(restaurado, opciones);
+  }
+
+  // Devuelve null si la generación cambió o la aceleración fue liberada; ese
+  // caso es cancelación y el llamador debe comprobar la generación antes de
+  // interpretarlo como ausencia de lectura.
+  async function decodificarLegadoAsync(restaurado, opciones = {}) {
+    const generacion = estadoAceleracion.generacion;
+    if (!(restaurado instanceof Float32Array) || !restaurado.length) return [];
+    await prepararAceleracion(opciones);
+    if (generacion !== estadoAceleracion.generacion) return null;
+    const intento = await intentarDecodificarEnWorkers({
+      tipo: "decodificar",
+      modo: "legado",
+      restaurado: new Float32Array(restaurado),
+      patron: opciones.patron,
+      patronFlags: opciones.patronFlags,
+    }, "Decodificación legado en worker falló; se usa el hilo principal:");
+    if (intento.cancelado) return null;
+    if (intento.intentado) return intento.valor;
+    return decodificarPerfilLegado(restaurado, opciones);
+  }
+
+  async function restaurarCadenaAsync(modelos, perfil, opciones = {}) {
+    const lista = (Array.isArray(modelos) ? modelos : [modelos]).filter(Boolean);
+    const generacion = estadoAceleracion.generacion;
+    const vacio = () => ({ restaurado: null, candidatos: [], restauradoAcumulador: null });
+    if (!lista.length) return vacio();
+    await prepararAceleracion(opciones);
+    if (generacion !== estadoAceleracion.generacion) return null;
+    let primero = null;
+    let respaldo = null;
+    let restauradoAcumulador = null;
+    for (let i = 0; i < lista.length; i += 1) {
+      if (generacion !== estadoAceleracion.generacion) return null;
+      const lote = await restaurarPerfilesAsync(lista[i], [perfil], opciones);
+      if (generacion !== estadoAceleracion.generacion) return null;
+      if (lote === null) return null;
+      const restaurado = Array.isArray(lote) ? lote[0] : null;
+      if (!restaurado) throw new Error("La restauración en cadena no devolvió perfil");
+      if (i === 1) restauradoAcumulador = restaurado;
+      const candidatos = await decodificarLegadoAsync(restaurado, opciones);
+      if (generacion !== estadoAceleracion.generacion) return null;
+      if (candidatos === null) return null;
+      const salida = { restaurado, candidatos: Array.isArray(candidatos) ? candidatos : [] };
+      if (!primero) primero = salida;
+      if (salida.candidatos.some(esCandidatoFuerte)) return { ...salida, restauradoAcumulador };
+      if (!respaldo && salida.candidatos.length) respaldo = salida;
+    }
+    if (respaldo) return { ...respaldo, restauradoAcumulador };
+    const base = primero || vacio();
+    return { ...base, restauradoAcumulador };
+  }
+
+  function liberarAceleracion() {
+    estadoAceleracion.generacion += 1;
+    const g = estadoAceleracion.gpu;
+    destruirRecursosGpu();
+    g.probado = false;
+    g.disponible = false;
+    g.inicializando = null;
+    g.roto = false;
+    g.razon = "";
+    g.adaptador = null;
+    g.reintentoEn = 0;
+    g.cola = Promise.resolve();
+
+    const w = estadoAceleracion.workers;
+    for (const worker of w.lista) {
+      try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
+    }
+    rechazarTareasWorker(w, errorCancelacionAceleracion());
+    w.probado = false;
+    w.disponibles = false;
+    w.inicializando = null;
+    w.lista = [];
+    w.urls = null;
+    w.rotacion = 0;
+    w.cachePorWorker = [];
+    w.pendientesPorWorker = [];
+    w.razon = "";
+    w.reintentoEn = 0;
+    estadoAceleracion.opciones = {};
+    estadoAceleracion.info = {
+      backend: "js", gpu: false, workers: 0, razon: "", razonWorkers: "", gpuInfo: null,
+    };
+  }
+
   async function cargarModelo(opciones = {}) {
     if (!restauracionIaActiva()) {
       modeloCargado = null;
@@ -442,6 +1868,7 @@
         return null;
       }
       modeloCargado = modelo;
+      prepararAceleracion().catch(() => {});
       return modelo;
     }).catch((err) => {
       if (promesaCarga === promesa) promesaCarga = null;
@@ -489,6 +1916,7 @@
         return null;
       }
       modelosCargados = modelos;
+      prepararAceleracion().catch(() => {});
       return modelos;
     }).catch((err) => {
       if (promesaModelos === promesa) promesaModelos = null;
@@ -498,12 +1926,14 @@
     return promesa;
   }
 
+  function esCandidatoFuerte(c) {
+    return Boolean(c && (c.veces >= 20
+      || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada)));
+  }
+
   function crearRestauradorMultiple(modelos) {
     const lista = Array.isArray(modelos) ? modelos : [modelos];
     const restauradores = lista.map((m) => crearRestaurador(m));
-    function esFuerte(c) {
-      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada));
-    }
     return {
       cargarPerfil(perfil) {
         let primero = null;
@@ -513,7 +1943,7 @@
           const out = restauradores[i].cargarPerfil(perfil);
           if (i === 1) restauradoAcumulador = out.restaurado;
           if (!primero) primero = out;
-          if (out.candidatos.some(esFuerte)) return { ...out, restauradoAcumulador };
+          if (out.candidatos.some(esCandidatoFuerte)) return { ...out, restauradoAcumulador };
           if (!respaldo && out.candidatos.length) respaldo = out;
         }
         if (respaldo) return { ...respaldo, restauradoAcumulador };
@@ -524,8 +1954,7 @@
     };
   }
 
-  function restaurarPerfil(modelo, perfil) {
-    const normalizado = normalizar(perfil);
+  function restaurarPerfilNormalizado(modelo, normalizado) {
     const meta = modelo && modelo.meta ? modelo.meta : {};
     if (meta.arch === "TCN1D") {
       return inferirTCN(modelo.red, normalizado, {
@@ -543,6 +1972,10 @@
       in_ch: meta.in_ch || 1,
       dil_bot: meta.dil_bot || 2,
     });
+  }
+
+  function restaurarPerfil(modelo, perfil) {
+    return restaurarPerfilNormalizado(modelo, normalizar(perfil));
   }
 
 
@@ -986,60 +2419,63 @@
     return { ...res, largo: mejorLargo };
   }
 
-  function crearRestaurador(modelo) {
-    const votos = new Map();
-    const utils = () => window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  function decodificarPerfilRestaurado(restaurado, opciones = {}) {
+    const api = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
+      ? window.EscaneoBarras.utilidades
+      : null);
+    if (!api || typeof api.decodificarCode128 !== "function") return [];
+    const validador = crearValidadorPatron(opciones);
     const radios = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30];
     const factores = [0.85, 0.90, 0.94, 0.97, 0.99];
     const ampliaciones = [1, 2, 4];
-    function decodificarPerfilRestaurado(restaurado) {
-      const api = utils();
-      if (!api || typeof api.decodificarCode128 !== "function") return [];
-      const gris = new Float64Array(restaurado.length);
-      for (let i = 0; i < restaurado.length; i += 1) {
-        gris[i] = 255 * (1 - Math.max(0, Math.min(1, restaurado[i])));
-      }
-      const encontrados = new Map();
-      for (const ampliar of ampliaciones) {
-        for (const subpixel of [true, false]) {
-          for (const radio of radios) {
-            for (const factor of factores) {
-              const r = api.decodificarCode128(gris, {
-                radio, factor, ampliar, subpixel,
-                validarTexto: (texto) => PATRON_GUIA.test(texto),
-              });
-              if (r && r.texto && PATRON_GUIA.test(r.texto)) {
-                const previo = encontrados.get(r.texto)
-                  || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
-                previo.veces += 1;
-                aplicarMejorDuro(previo, r.costo, r.simbolos);
-                encontrados.set(r.texto, previo);
-              }
+    const gris = new Float64Array(restaurado.length);
+    for (let i = 0; i < restaurado.length; i += 1) {
+      gris[i] = 255 * (1 - Math.max(0, Math.min(1, restaurado[i])));
+    }
+    const encontrados = new Map();
+    for (const ampliar of ampliaciones) {
+      for (const subpixel of [true, false]) {
+        for (const radio of radios) {
+          for (const factor of factores) {
+            const r = api.decodificarCode128(gris, {
+              radio, factor, ampliar, subpixel,
+              validarTexto: (texto) => validador(texto),
+            });
+            if (r && r.texto && validador(r.texto)) {
+              const previo = encontrados.get(r.texto)
+                || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
+              previo.veces += 1;
+              aplicarMejorDuro(previo, r.costo, r.simbolos);
+              encontrados.set(r.texto, previo);
             }
           }
         }
       }
-      let blando = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto));
-      if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
-        // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
-        // con umbral de residuo estricto para no introducir falsos positivos.
-        const bajo = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto),
-          { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
-        if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
-          blando = bajo;
-        }
-      }
-      if (blando && blando.texto && PATRON_GUIA.test(blando.texto)) {
-        const previo = encontrados.get(blando.texto)
-          || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
-        previo.veces = Math.max(previo.veces, 6);
-        if (Number.isFinite(blando.resid)) {
-          previo.resid = Math.min(Number.isFinite(previo.resid) ? previo.resid : Infinity, blando.resid);
-        }
-        encontrados.set(blando.texto, previo);
-      }
-      return Array.from(encontrados.values());
     }
+    let blando = decodificarPerfilGram(restaurado, api, validador);
+    if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
+      // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
+      // con umbral de residuo estricto para no introducir falsos positivos.
+      const bajo = decodificarPerfilGram(restaurado, api, validador,
+        { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
+      if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
+        blando = bajo;
+      }
+    }
+    if (blando && blando.texto && validador(blando.texto)) {
+      const previo = encontrados.get(blando.texto)
+        || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
+      previo.veces = Math.max(previo.veces, 6);
+      if (Number.isFinite(blando.resid)) {
+        previo.resid = Math.min(Number.isFinite(previo.resid) ? previo.resid : Infinity, blando.resid);
+      }
+      encontrados.set(blando.texto, previo);
+    }
+    return Array.from(encontrados.values());
+  }
+
+  function crearRestaurador(modelo) {
+    const votos = new Map();
     function registrar(candidatos) {
       for (const c of candidatos) {
         const actual = votos.get(c.texto)
@@ -1388,8 +2824,18 @@
     bandasConDesplazamiento,
     decodificarPerfilGram,
     decodificarLongitudAutomatica,
+    decodificarPerfilCompleto,
+    decodificarPerfilLegado,
+    normalizarPatron,
+    restaurarPerfilesAsync,
+    decodificarBlandoAsync,
+    decodificarLegadoAsync,
+    restaurarCadenaAsync,
+    prepararAceleracion,
+    informacionAceleracion,
+    liberarAceleracion,
     estimarGeometrias,
-    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada },
+    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada, WGSL_RESTAURACION, restaurarPerfilNormalizado },
   };
   if (typeof window !== "undefined") window.RestauracionBarras = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

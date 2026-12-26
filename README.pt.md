@@ -344,7 +344,9 @@ consenso de linhas antes de entregar o rastreio. Quando a captura continua borra
 restauração experimental com IA está ativada, um restaurador 1D no navegador
 recupera perfis de barras alinhados, os passa por uma rede treinada com perfis
 Code128 sintéticos e reais e só entrega um texto quando ele se repete em dois quadros
-diferentes. Se essa restauração for desativada em **Configurações da câmera**, os
+diferentes. A rede usa WebGPU quando o navegador o oferece e, caso contrário, reparte as
+bandas entre workers da CPU; os modelos são baixados uma vez e a inferência não sai do
+dispositivo. Se essa restauração for desativada em **Configurações da câmera**, os
 modelos não são baixados nem a rede é executada; o leitor continua usando Code128 e as
 passadas de imagem. Com a **estabilização por rajada** ativa, cada tentativa dos visores e
 da câmera de documentos pega 3 quadros, alinha-os e usa o mais nítido ou a fusão se
@@ -786,6 +788,18 @@ web mostra um bloco «Estado atual (UTC)» com assinaturas ativas, em carência,
 canceladas, pendentes e isentas; testes ativos, a vencer e vencidos; e usuários
 registrados, habilitados e inativos. São contagens agregadas sem nomes nem identificadores
 e não são publicadas na landing.
+
+No bloco **Estado atual (UTC)**, os oito blocos de assinaturas e testes com assinatura
+registrada abrem a tabela de assinaturas filtrada por esse estado efetivo
+(`?suscripcion_estado=...#suscripciones-config`), aplicado no servidor antes do corte de
+100; a tabela mostra o total de correspondências, o filtro ativo e o link para removê-lo, e
+nas linhas de teste inclui a data de fim. «Ativas» inclui as canceladas que mantêm o
+período pago, e «Testes a vencer» usa o mesmo corte UTC e os mesmos dias de aviso do
+resumo. «Isentas» e as contagens de usuários ficam como texto informativo porque não têm
+uma tela própria sem expor identificadores. No tráfego web, «Páginas vistas» leva à
+evolução e «Cidades distintas» e «Com localização» à tabela de cidades; média, pico e
+variação ficam informativos, e os links de tráfego ficam desativados quando não há dados.
+Os links preservam a janela, a busca e os parâmetros de organização e condomínio.
 
 O mesmo cartão ativa ou desativa, desligado por padrão, um bloco público opcional na landing
 (`/`). Ligado, a landing mostra apenas o total de páginas vistas dos últimos 30 dias (UTC) e

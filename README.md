@@ -346,7 +346,9 @@ consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa y 
 restauración experimental con IA está activada, un restaurador 1D en el navegador
 recupera perfiles de barras alineados, los pasa por una red entrenada con perfiles
 Code128 sintéticos y reales y solo entrega un texto cuando se repite en dos cuadros
-distintos. Si esa restauración se desactiva en **Configuración de cámara**, no se
+distintos. La red usa WebGPU cuando el navegador lo ofrece y, si no, reparte las bandas
+entre workers del CPU; los modelos se descargan una sola vez y la inferencia no sale del
+dispositivo. Si esa restauración se desactiva en **Configuración de cámara**, no se
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
 de imagen. Con la **estabilización por ráfaga** activa, cada intento de los visores y de
 la cámara de documentos toma 3 cuadros, los alinea y usa el más nítido o la fusión si
@@ -792,6 +794,19 @@ un bloque «Estado actual (UTC)» con suscripciones activas, en gracia, vencidas
 pendientes y exentas; pruebas activas, por vencer y vencidas; y usuarios registrados,
 habilitados e inactivos. Son conteos agregados sin nombres ni identificadores y no se
 publican en la landing.
+
+En el bloque **Estado actual (UTC)**, los ocho bloques de suscripciones y pruebas con
+suscripción registrada abren la tabla de suscripciones filtrada por ese estado efectivo
+(`?suscripcion_estado=...#suscripciones-config`), aplicada en el servidor antes del recorte
+de 100; la tabla muestra el total de coincidencias, el filtro activo y el enlace para
+quitarlo, y en las pruebas añade la fecha de fin. «Activas» incluye las canceladas que
+conservan el periodo pagado, y «Pruebas por vencer» usa el mismo corte UTC y los mismos días
+de aviso que el resumen. «Exentas» y los conteos de usuarios quedan como texto informativo
+porque no tienen una pantalla propia sin exponer identificadores. En el tráfico web,
+«Páginas vistas» lleva a la evolución y «Ciudades distintas» y «Con ubicación» a la tabla de
+ciudades; promedio, pico y variación quedan informativos, y los enlaces de tráfico se
+desactivan cuando no hay datos. Los enlaces conservan la ventana, la búsqueda y los
+parámetros de organización y conjunto.
 
 La misma tarjeta activa o desactiva, apagado por defecto, un bloque público opcional en la
 landing (`/`). Encendido, la landing muestra solo el total de páginas vistas de los últimos

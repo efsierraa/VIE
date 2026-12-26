@@ -332,7 +332,7 @@ alineado (la fusión solo se elige si supera en 2 % la nitidez del mejor cuadro)
 fusiones alineadas solas quedan en `61,9–70,4 %`, el promedio sin alinear en `6,1 %` y
 la acumulación de Fourier 1D en `5,6 %`. La gráfica está en
 `docs/evidencia/estabilizacion-imagen-2026-12-26.png`; la bitácora en
-`docs/experimentos-restauracion.md` (E26). El costo del modo es una pausa de hasta ~70 ms
+`docs/experimentos-restauracion.md` (E27). El costo del modo es una pausa de hasta ~70 ms
 por intento por los cuadros extra y el registro/fusión; es opt-in y no se activa por
 defecto.
 

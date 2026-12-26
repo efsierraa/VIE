@@ -209,14 +209,10 @@ lecture de pièces, le même recadrage central atteint le décodeur.
 inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée sur cet appareil
 par les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue
 de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
-**stabilisation par rafale** et la **restauration expérimentale par IA**. Le dialogue
-n’existe que dans `/guarda` et `/guarda/paquetes`; la préférence de caméra est partagée
-dans ce navigateur avec la caméra des pièces et le dialogue de photo. Les trois
-préférences sont enregistrées dans le navigateur. La stabilisation est désactivée par
-défaut : activée, le lecteur de chaque visionneuse et la caméra des pièces capturent une
-rafale courte, alignent les images et utilisent la plus nette ou la fusion si elle
-améliore le résultat; elle fonctionne avec ou sans restauration. La restauration est
-désactivée par défaut; activée, le lecteur télécharge et
+**restauration expérimentale par IA**. Le dialogue n’existe que dans `/guarda` et
+`/guarda/paquetes`; la préférence de caméra est partagée dans ce navigateur avec la caméra
+des pièces et le dialogue de photo. Les deux préférences sont enregistrées dans le
+navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
 exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
 le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
 enregistrée disparaît, l’application utilise la caméra automatique, l’avertit et conserve
@@ -315,7 +311,10 @@ sous-pixel, gère les étiquettes tournées et exige un consensus de lignes avan
 le numéro de suivi. Quand la capture est encore floue et que la restauration expérimentale
 par IA est activée, un restaurateur 1D dans le navigateur récupère les profils de barres
 alignés, les passe par un réseau entraîné avec des profils Code128 synthétiques et réels,
-et ne livre le texte que lorsqu’il se répète dans deux images différentes. Avec la
+et ne livre le texte que lorsqu’il se répète dans deux images différentes. Le réseau
+utilise WebGPU lorsque le navigateur le propose et, sinon, répartit les bandes entre des
+workers du processeur; les modèles sont téléchargés une fois et l’inférence ne quitte
+pas l’appareil. Avec la
 **stabilisation par rafale** activée, chaque tentative des visionneuses et de la caméra
 des pièces prend 3 images, les aligne et utilise la plus nette ou la fusion si elle
 améliore le résultat; elle s’applique aussi au QR, au PDF417 de pièce d’identité et au
@@ -767,6 +766,20 @@ bloc « État actuel (UTC) » avec les abonnements actifs, en grâce, expirés, 
 attente et exempts ; les essais actifs, bientôt terminés et expirés ; et les utilisateurs
 inscrits, activés et inactifs. Ce sont des comptages agrégés sans noms ni identifiants,
 non publiés sur la page d’accueil.
+
+Dans le bloc **État actuel (UTC)**, les huit blocs d’abonnements et d’essais avec abonnement
+enregistré ouvrent le tableau des abonnements filtré par cet état effectif
+(`?suscripcion_estado=...#suscripciones-config`), appliqué côté serveur avant la limite de
+100 ; le tableau affiche le total des correspondances, le filtre actif et un lien pour le
+retirer, et les lignes d’essai indiquent la date de fin. « Actifs » comprend les abonnements
+résiliés qui conservent la période payée, et « Essais bientôt terminés » utilise le même
+instant UTC et les mêmes jours d’avis que le résumé. « Exempts » et les comptages
+d’utilisateurs restent du texte informatif, car ils n’ont pas d’écran dédié sans exposer
+d’identifiants. Dans le trafic web, « Pages vues » mène à l’évolution et « Villes
+distinctes » et « Avec localisation » au tableau des villes ; moyenne, pic et variation
+restent informatifs, et les liens de trafic sont désactivés lorsqu’il n’y a pas de données.
+Les liens conservent la fenêtre, la recherche et les paramètres d’organisation et
+d’immeuble.
 
 La même carte active ou désactive, désactivé par défaut, un bloc public facultatif sur la
 page d’accueil (`/`). Activé, la page d’accueil affiche seulement le total de pages vues des

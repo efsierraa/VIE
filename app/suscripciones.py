@@ -434,32 +434,189 @@ def _dias_restantes(fin_en: datetime, ahora: datetime) -> int:
     return restante.days + (1 if restante.seconds or restante.microseconds else 0)
 
 
+FILTROS_SUSCRIPCION_PLATAFORMA = (
+    "activas",
+    "gracia",
+    "prueba",
+    "prueba_por_vencer",
+    "vencida",
+    "cancelada",
+    "pendiente",
+    "prueba_vencida",
+)
+
+
+def normalizar_filtro_suscripcion(valor: str | None) -> str | None:
+    clave = (valor or "").strip().lower()
+    return clave if clave in FILTROS_SUSCRIPCION_PLATAFORMA else None
+
+
+def _momento_utc(ahora: datetime | None = None) -> datetime:
+    momento = ahora or utcnow()
+    if momento.tzinfo is not None:
+        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    return momento
+
+
+def _estado_efectivo_hechos(
+    *,
+    estado: str,
+    periodo_fin: datetime | None,
+    cancelar_al_final: bool,
+    gracia_hasta: datetime | None,
+    inicio_en: datetime | None,
+    fin_en: datetime | None,
+    convertida_en: datetime | None,
+    purgada_en: datetime | None,
+    ahora: datetime,
+) -> str:
+    """Clasificador único de estados efectivos a partir de hechos escalares.
+
+    Lo comparten ``estado_efectivo``, ``resumen_usuarios`` y el filtro de la
+    tabla de plataforma para que un conteo y su subconjunto no se separen.
+    """
+    if estado == ESTADO_PENDIENTE:
+        prueba_abierta = (
+            inicio_en is not None
+            and fin_en is not None
+            and convertida_en is None
+            and purgada_en is None
+        )
+        if prueba_abierta:
+            if inicio_en <= ahora < fin_en:
+                return "prueba"
+            if ahora >= fin_en:
+                return "prueba_vencida"
+        return "pendiente"
+    if periodo_fin is not None and ahora < periodo_fin:
+        if estado == ESTADO_CANCELADA or cancelar_al_final:
+            return "cancelada_al_final"
+        return "activa"
+    if (
+        estado == ESTADO_ACTIVA
+        and gracia_hasta is not None
+        and ahora < gracia_hasta
+    ):
+        return "gracia"
+    if estado == ESTADO_CANCELADA:
+        return "cancelada"
+    return "vencida"
+
+
+def coincide_filtro_plataforma(
+    filtro: str,
+    estado: str,
+    fin_en: datetime | None,
+    *,
+    ahora: datetime,
+    dias_aviso: int,
+) -> bool:
+    """Compara un estado efectivo con un filtro de la tabla de plataforma."""
+    if filtro == "activas":
+        return estado in ("activa", "cancelada_al_final")
+    if filtro == "prueba_por_vencer":
+        return (
+            estado == "prueba"
+            and fin_en is not None
+            and fin_en <= ahora + timedelta(days=dias_aviso)
+        )
+    return estado == filtro
+
+
 def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = None) -> str:
     """Estado visible derivado; ``exenta`` si el Conjunto no tiene suscripción."""
     if suscripcion is None:
         return "exenta"
-    momento = ahora or utcnow()
-    if suscripcion.estado == ESTADO_PENDIENTE:
-        prueba = _prueba_de(suscripcion)
-        if _prueba_sin_cerrar(prueba):
-            if prueba.inicio_en <= momento < prueba.fin_en:
-                return "prueba"
-            if momento >= prueba.fin_en:
-                return "prueba_vencida"
-        return "pendiente"
-    if suscripcion.periodo_fin is not None and momento < suscripcion.periodo_fin:
-        if suscripcion.estado == ESTADO_CANCELADA or suscripcion.cancelar_al_final:
-            return "cancelada_al_final"
-        return "activa"
-    if (
-        suscripcion.estado == ESTADO_ACTIVA
-        and suscripcion.gracia_hasta is not None
-        and momento < suscripcion.gracia_hasta
-    ):
-        return "gracia"
-    if suscripcion.estado == ESTADO_CANCELADA:
-        return "cancelada"
-    return "vencida"
+    prueba = _prueba_de(suscripcion)
+    return _estado_efectivo_hechos(
+        estado=suscripcion.estado,
+        periodo_fin=suscripcion.periodo_fin,
+        cancelar_al_final=bool(suscripcion.cancelar_al_final),
+        gracia_hasta=suscripcion.gracia_hasta,
+        inicio_en=prueba.inicio_en if prueba is not None else None,
+        fin_en=prueba.fin_en if prueba is not None else None,
+        convertida_en=prueba.convertida_en if prueba is not None else None,
+        purgada_en=prueba.purgada_en if prueba is not None else None,
+        ahora=_momento_utc(ahora),
+    )
+
+
+def filtrar_suscripciones_plataforma(
+    db: Session,
+    filtro: str | None,
+    *,
+    ahora: datetime | None = None,
+    limite: int = 100,
+    dias_aviso: int | None = None,
+) -> tuple[list[int], int, bool]:
+    """IDs coincidentes (hasta ``limite``), total y si hay más, para /plataforma.
+
+    Aplica el filtro antes de recortar y usa las mismas reglas y el mismo corte
+    UTC que ``resumen_usuarios``, para que la tabla no contradiga al bloque.
+    Recorre las suscripciones para reutilizar ese clasificador; el catálogo
+    previsto es de ~200 conjuntos, así que el coste crece con el total. Si el
+    catálogo crece, habrá que filtrar/paginar en SQL o derivar el estado.
+    """
+    clave = normalizar_filtro_suscripcion(filtro)
+    if clave is None:
+        return [], 0, False
+    limite = max(0, int(limite))
+    momento = _momento_utc(ahora)
+    if dias_aviso is None:
+        dias_aviso = int(config_lectura(db).prueba_dias_aviso)
+    else:
+        dias_aviso = int(dias_aviso)
+    filas = (
+        db.query(
+            Suscripcion.id,
+            Suscripcion.estado,
+            Suscripcion.periodo_fin,
+            Suscripcion.cancelar_al_final,
+            Suscripcion.gracia_hasta,
+            PruebaSuscripcion.inicio_en,
+            PruebaSuscripcion.fin_en,
+            PruebaSuscripcion.convertida_en,
+            PruebaSuscripcion.purgada_en,
+        )
+        .outerjoin(
+            PruebaSuscripcion,
+            PruebaSuscripcion.suscripcion_id == Suscripcion.id,
+        )
+        .order_by(Suscripcion.id.desc())
+        .yield_per(500)
+    )
+    ids: list[int] = []
+    total = 0
+    for (
+        suscripcion_id,
+        estado_raw,
+        periodo_fin,
+        cancelar_al_final,
+        gracia_hasta,
+        inicio_en,
+        fin_en,
+        convertida_en,
+        purgada_en,
+    ) in filas:
+        estado = _estado_efectivo_hechos(
+            estado=estado_raw,
+            periodo_fin=periodo_fin,
+            cancelar_al_final=bool(cancelar_al_final),
+            gracia_hasta=gracia_hasta,
+            inicio_en=inicio_en,
+            fin_en=fin_en,
+            convertida_en=convertida_en,
+            purgada_en=purgada_en,
+            ahora=momento,
+        )
+        if not coincide_filtro_plataforma(
+            clave, estado, fin_en, ahora=momento, dias_aviso=dias_aviso
+        ):
+            continue
+        total += 1
+        if len(ids) < limite:
+            ids.append(suscripcion_id)
+    return ids, total, total > limite
 
 
 def acceso_permitido(conjunto, ahora: datetime | None = None) -> bool:
@@ -488,9 +645,7 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
       ``usuarios_habilitados`` (`active=True`) y ``usuarios_inactivos``;
       excluyen al superadmin y no miden sesiones.
     """
-    momento = ahora or utcnow()
-    if momento.tzinfo is not None:
-        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    momento = _momento_utc(ahora)
     cfg = config_lectura(db)
     dias_aviso = int(cfg.prueba_dias_aviso)
     filas = (
@@ -519,7 +674,7 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
     por_vencer = 0
     pruebas_vencidas = 0
     for (
-        estado,
+        estado_raw,
         periodo_fin,
         cancelar_al_final,
         gracia_hasta,
@@ -528,32 +683,38 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
         convertida_en,
         purgada_en,
     ) in filas:
-        if estado == ESTADO_PENDIENTE:
-            prueba_abierta = (
-                fin_en is not None
-                and inicio_en is not None
-                and convertida_en is None
-                and purgada_en is None
-            )
-            if prueba_abierta and inicio_en <= momento < fin_en:
-                pruebas += 1
-                if fin_en <= momento + timedelta(days=dias_aviso):
-                    por_vencer += 1
-            elif prueba_abierta and momento >= fin_en:
-                pruebas_vencidas += 1
-            else:
-                pendientes += 1
-            continue
-        if periodo_fin is not None and momento < periodo_fin:
-            if estado in (ESTADO_ACTIVA, ESTADO_CANCELADA):
-                activas += 1
-            continue
-        if estado == ESTADO_ACTIVA:
-            if gracia_hasta is not None and momento < gracia_hasta:
-                en_gracia += 1
-            else:
-                vencidas += 1
-        elif estado == ESTADO_CANCELADA:
+        estado = _estado_efectivo_hechos(
+            estado=estado_raw,
+            periodo_fin=periodo_fin,
+            cancelar_al_final=bool(cancelar_al_final),
+            gracia_hasta=gracia_hasta,
+            inicio_en=inicio_en,
+            fin_en=fin_en,
+            convertida_en=convertida_en,
+            purgada_en=purgada_en,
+            ahora=momento,
+        )
+        if estado == "prueba":
+            pruebas += 1
+            if coincide_filtro_plataforma(
+                "prueba_por_vencer",
+                estado,
+                fin_en,
+                ahora=momento,
+                dias_aviso=dias_aviso,
+            ):
+                por_vencer += 1
+        elif estado == "prueba_vencida":
+            pruebas_vencidas += 1
+        elif estado == "pendiente":
+            pendientes += 1
+        elif estado in ("activa", "cancelada_al_final"):
+            activas += 1
+        elif estado == "gracia":
+            en_gracia += 1
+        elif estado == "vencida":
+            vencidas += 1
+        elif estado == "cancelada":
             canceladas += 1
     exentas = int(
         db.query(func.count(Conjunto.id))
