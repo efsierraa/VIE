@@ -23,9 +23,9 @@ Medianas de las corridas registradas en los JSON; el detalle de cada muestra est
 
 | Ruta | Backend | Restaurar 1 | Restaurar 4 | Decodificar 4 | Cuadro completo | Diferencia máxima vs JS |
 |---|---|---:|---:|---:|---:|---:|
-| `resultados-webgpu.json` | `webgpu` + 4 workers de CPU | 4,5 ms | 14,5 ms | 69 ms | 81 ms | `1,31e-6` |
-| `resultados-workers.json` | 4 workers de CPU | 225 ms | 243 ms | 72 ms | 332 ms | `0` |
-| Referencia síncrona | JS en el hilo principal | 180 ms | 756 ms | 191 ms | ~947 ms | — |
+| `resultados-webgpu.json` | `webgpu` + 4 workers de CPU | 4 ms | 15,6 ms | 56 ms | 77 ms | `1,31e-6` |
+| `resultados-workers.json` | 4 workers de CPU | 174 ms | 169 ms | 78 ms | 251 ms | `0` |
+| Referencia síncrona | JS en el hilo principal | 159 ms | 670 ms | 174 ms | ~844 ms | — |
 
 En ambos JSON `ok` es `true`, no hay errores ni advertencias de consola, los tres perfiles
 con texto esperado se leen correctamente y los tres modelos sintéticos (U-Net con dos

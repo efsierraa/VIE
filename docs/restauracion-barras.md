@@ -281,9 +281,9 @@ equipo ni para un celular.
 
 | Ruta | Restaurar 1 perfil | Restaurar 4 perfiles | Decodificar 4 perfiles | Cuadro completo (4 bandas) |
 |---|---:|---:|---:|---:|
-| JS síncrona en el hilo principal | 180 ms | 756 ms | 191 ms | ~947 ms |
-| Workers de CPU (4 workers) | 225 ms | 243 ms | 72 ms | 332 ms |
-| WebGPU + workers de CPU | 4,5 ms | 14,5 ms | 69 ms | 81 ms |
+| JS síncrona en el hilo principal | 159 ms | 670 ms | 174 ms | ~844 ms |
+| Workers de CPU (4 workers) | 174 ms | 169 ms | 78 ms | 251 ms |
+| WebGPU + workers de CPU | 4 ms | 15,6 ms | 56 ms | 77 ms |
 
 Restaurar un solo perfil en un worker no es más rápido que la función síncrona: incluye
 el viaje de ida y vuelta y el worker no reparte un solo perfil entre núcleos. La ventaja
@@ -295,7 +295,7 @@ perfiles reales y menor que `1e-7` en pruebas sintéticas de U-Net con dos canal
 entrada, dilatación y TCN con residuos. Los workers devuelven diferencia `0` porque usan
 la misma función. Con la ruta de GPU el intento completo cabe en una fracción del
 intervalo de `400 ms` del escáner; con workers de CPU el hilo principal queda libre y el
-mismo intento tarda unos `332 ms` en el equipo medido.
+mismo intento tarda unos `251 ms` en el equipo medido.
 
 ### Dispositivos limitados
 

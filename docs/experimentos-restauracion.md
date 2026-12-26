@@ -674,11 +674,11 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Métricas**: Chrome headless sobre Windows, RTX 5070 Ti Laptop, 24 hilos, modelo
   v22 y cuatro perfiles de 640 muestras (medianas de varias corridas; evidencia en
   [`docs/qa/restauracion-aceleracion-374/`](qa/restauracion-aceleracion-374/README.md)).
-  Restaurar un perfil: `180 ms` JS síncrono, `225 ms` worker de CPU, `4,5 ms` WebGPU.
-  Restaurar cuatro perfiles: `756 ms` síncrono, `243 ms` con 4 workers, `14,5 ms` con
-  WebGPU. Decodificar cuatro perfiles: `191 ms` síncrono, `72 ms` en workers. Cuadro
-  completo (restaurar y decodificar cuatro bandas): `~947 ms` síncrono, `332 ms` con
-  workers y `81 ms` con WebGPU. Diferencia máxima WebGPU frente a JS: `1,31e-6` en
+  Restaurar un perfil: `159 ms` JS síncrono, `174 ms` worker de CPU, `4 ms` WebGPU.
+  Restaurar cuatro perfiles: `670 ms` síncrono, `169 ms` con 4 workers, `15,6 ms` con
+  WebGPU. Decodificar cuatro perfiles: `174 ms` síncrono, `78 ms` en workers. Cuadro
+  completo (restaurar y decodificar cuatro bandas): `~844 ms` síncrono, `251 ms` con
+  workers y `77 ms` con WebGPU. Diferencia máxima WebGPU frente a JS: `1,31e-6` en
   perfiles reales y menor que `1e-7` en U-Net sintética con dos canales de entrada y
   dilatación y en TCN con residuos; workers: `0`. Fixtures de regresión y
   `restaurarCadenaAsync` conservan las lecturas `48751783997`, `JTC000272949224` y

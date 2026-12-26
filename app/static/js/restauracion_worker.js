@@ -4,6 +4,9 @@
 // hilo principal; así el worker usa exactamente los mismos archivos que la app.
 "use strict";
 
+const RUTA_ESCANEO = "/static/js/escaneo_barras.js";
+const RUTA_MODULO = "/static/js/restauracion_barras.js";
+
 let RB = null;
 let util = null;
 const modelos = new Map();
@@ -13,18 +16,35 @@ function responderError(id, err) {
   self.postMessage({ tipo: "error", id, ok: false, error: texto });
 }
 
+function urlModuloVersionada(valor, rutaEsperada) {
+  if (typeof valor !== "string" || !valor) return "";
+  try {
+    const destino = new URL(valor, self.location.origin);
+    if (destino.origin !== self.location.origin) return "";
+    if (destino.pathname !== rutaEsperada) return "";
+    const version = destino.searchParams.get("v");
+    if (version !== null && !/^[0-9a-f]{10}$/.test(version)) return "";
+    return rutaEsperada + (version !== null ? "?v=" + version : "");
+  } catch (err) {
+    return "";
+  }
+}
+
 function cargarModulos(mensaje) {
   if (RB && util) return;
-  if (!mensaje.urlEscaneo || !mensaje.urlModulo) {
-    throw new Error("Faltan las URLs versionadas de los módulos de restauración");
+  const urlEscaneo = urlModuloVersionada(mensaje.urlEscaneo, RUTA_ESCANEO);
+  const urlModulo = urlModuloVersionada(mensaje.urlModulo, RUTA_MODULO);
+  if (!urlEscaneo || !urlModulo) {
+    throw new Error("Faltan las URLs versionadas válidas de los módulos de restauración");
   }
   // Los dos módulos son scripts clásicos que publican su API en window.
   self.window = self;
-  importScripts(mensaje.urlEscaneo, mensaje.urlModulo);
+  importScripts(urlEscaneo, urlModulo);
   RB = self.RestauracionBarras;
   util = self.EscaneoBarras && self.EscaneoBarras.utilidades;
   if (!RB || !util) throw new Error("Los módulos de restauración no se cargaron en el worker");
-  if (typeof RB.restaurarPerfil !== "function" || typeof RB.decodificarPerfilCompleto !== "function") {
+  if (typeof RB._privado.restaurarPerfilNormalizado !== "function"
+    || typeof RB.decodificarPerfilCompleto !== "function") {
     throw new Error("La API del worker de restauración está incompleta");
   }
 }
@@ -37,6 +57,8 @@ function criarModeloWorker(mensaje) {
   }
   const red = RB._privado.leerPesos(mensaje.meta, mensaje.pesos);
   const modelo = { meta: mensaje.meta, red };
+  // La memoria de modelos vive lo mismo que el pool: liberarAceleracion termina
+  // estos workers y el siguiente pool empieza con el mapa vacío.
   modelos.set(mensaje.clave, modelo);
   return modelo;
 }
@@ -46,7 +68,7 @@ function restaurar(mensaje) {
   const perfil = mensaje.perfil instanceof Float32Array
     ? mensaje.perfil
     : Float32Array.from(mensaje.perfil || []);
-  const restaurado = RB.restaurarPerfil(modelo, perfil);
+  const restaurado = RB._privado.restaurarPerfilNormalizado(modelo, perfil);
   return { restaurado, transferir: [restaurado.buffer] };
 }
 

@@ -16,110 +16,89 @@
   },
   "hardware": {
    "cores": 24,
-   "memoria": 32,
-   "webgpu": true
+   "memoria": 32
   },
   "lote_restaurar": {
    "ms": [
-    15.7,
-    14.2,
-    13.9,
-    17.5,
-    14.5,
-    14.4
+    16,
+    12,
+    15.6,
+    14.1,
+    13.5,
+    17.1
    ],
-   "mediana": 14.5,
-   "media": 15.03
+   "mediana": 15.6
   },
   "individual_restaurar": {
    "ms": [
-    4.2,
-    4.5,
-    6.9,
-    4.1
+    3.9,
+    4,
+    4,
+    3.5
    ],
-   "mediana": 4.5,
-   "media": 4.93
+   "mediana": 4
   },
   "sync_individual": {
    "ms": [
-    220.7,
-    180.1,
-    171.6,
-    168.4
+    156,
+    159.9,
+    159.1,
+    157
    ],
-   "mediana": 180.1,
-   "media": 185.2
+   "mediana": 159.1
   },
   "sync_lote": {
    "ms": [
-    756,
-    668.9
+    628.4,
+    670.2
    ],
-   "mediana": 756,
-   "media": 712.45
+   "mediana": 670.2
   },
   "max_abs_diff": 1.3113021850585938e-06,
-  "mean_abs_diff": 1.2715371679259496e-07,
   "lote_decodificar": {
    "ms": [
-    68.9,
-    64.9
+    55.9,
+    54.9
    ],
-   "mediana": 68.9,
-   "media": 66.9
+   "mediana": 55.9
   },
   "sync_decodificar": {
    "ms": [
-    191.2
+    174.3
    ],
-   "mediana": 191.2,
-   "media": 191.2
+   "mediana": 174.3
   },
   "total_por_cuadro": {
    "ms": [
-    78.5,
-    83.5,
+    74.1,
     78.1,
-    80.9
+    70.7,
+    76.8
    ],
-   "mediana": 80.9,
-   "media": 80.25
+   "mediana": 76.8
   },
   "lecturas": [
    {
     "esperado": "48751783997",
     "texto": "48751783997",
-    "resid": 0.013234850639338483,
-    "mismo_que_sync": true,
     "ok": true
    },
    {
     "esperado": "JTC000272949224",
     "texto": "JTC000272949224",
-    "resid": 0.019798734083698543,
-    "mismo_que_sync": true,
     "ok": true
    },
    {
     "esperado": "JTC000282490061",
     "texto": "JTC000282490061",
-    "resid": 0.04311490930657727,
-    "mismo_que_sync": true,
     "ok": true
    },
    {
     "esperado": null,
     "texto": "LTSFOOC5UNRQNRKTW8KXNL2",
-    "resid": 0.07285279482420787,
-    "mismo_que_sync": true,
     "ok": true
    }
   ],
-  "cadena_candidatos": [
-   "48751783997"
-  ],
-  "cadena_ok": true,
   "sinteticos": [
    {
     "nombre": "unet-c4-in2-dil3",
@@ -137,6 +116,7 @@
     "ok": true
    }
   ],
+  "cadena_ok": true,
   "ok": true
  },
  "consola": []

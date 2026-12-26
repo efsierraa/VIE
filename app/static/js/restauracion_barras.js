@@ -539,6 +539,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       pesos: new WeakMap(),
       grafos: new WeakMap(),
       espacios: new Map(),
+      buffersPesos: new Set(),
+      modelosFallidos: new WeakSet(),
     },
     generacion: 0,
     workers: {
@@ -561,14 +563,16 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   let siguienteIdModelo = 1;
   const pesosEmpaquetados = new WeakMap();
 
-  function urlEstaticaSegura(valor) {
+  function urlModuloSegura(valor, rutaEsperada) {
     if (!valor || typeof valor !== "string") return "";
     try {
       if (typeof window === "undefined" || !window.location || !window.location.origin) return "";
       const destino = new URL(valor, window.location.origin);
       if (destino.origin !== window.location.origin) return "";
-      if (!destino.pathname.startsWith("/static/")) return "";
-      return destino.pathname + destino.search;
+      if (destino.pathname !== rutaEsperada) return "";
+      const version = destino.searchParams.get("v");
+      if (version !== null && !/^[0-9a-f]{10}$/.test(version)) return "";
+      return rutaEsperada + (version !== null ? "?v=" + version : "");
     } catch (err) {
       return "";
     }
@@ -584,14 +588,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     for (const nodo of nodos) {
       const crudo = nodo.src || (typeof nodo.getAttribute === "function" ? nodo.getAttribute("src") : "");
-      const segura = urlEstaticaSegura(crudo);
-      if (!segura) continue;
-      try {
-        const ruta = new URL(segura, "http://local").pathname;
-        if (ruta.endsWith(nombreArchivo)) return segura;
-      } catch (err) {
-        // URL inválida: se ignora y se prueba con el siguiente script.
-      }
+      const segura = urlModuloSegura(crudo, nombreArchivo);
+      if (segura) return segura;
     }
     return "";
   }
@@ -615,9 +613,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!urlModulo) urlModulo = buscarUrlScript("/static/js/restauracion_barras.js");
     }
     return {
-      urlWorker: urlEstaticaSegura(urlWorker),
-      urlModulo: urlEstaticaSegura(urlModulo),
-      urlEscaneo: urlEstaticaSegura(urlEscaneo),
+      urlWorker: urlModuloSegura(urlWorker, "/static/js/restauracion_worker.js"),
+      urlModulo: urlModuloSegura(urlModulo, "/static/js/restauracion_barras.js"),
+      urlEscaneo: urlModuloSegura(urlEscaneo, "/static/js/escaneo_barras.js"),
     };
   }
 
@@ -754,16 +752,46 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return g.inicializando;
   }
 
+  function destruirBufferGpu(buffer) {
+    if (buffer && typeof buffer.destroy === "function") {
+      try { buffer.destroy(); } catch (err) { /* buffer ya liberado */ }
+    }
+  }
+
+  function destruirEspacioGpu(espacio) {
+    if (!espacio) return;
+    if (espacio.buffers) {
+      for (const buffer of espacio.buffers.values()) destruirBufferGpu(buffer);
+    }
+    for (const buffer of espacio.paramsBuffers || []) destruirBufferGpu(buffer);
+    destruirBufferGpu(espacio.staging);
+  }
+
+  function destruirRecursosGpu() {
+    const g = estadoAceleracion.gpu;
+    for (const espacio of g.espacios.values()) destruirEspacioGpu(espacio);
+    for (const buffer of g.buffersPesos) destruirBufferGpu(buffer);
+    destruirBufferGpu(g.dummy);
+    if (g.device) {
+      try { g.device.destroy(); } catch (err) { /* dispositivo ya cerrado */ }
+    }
+    g.espacios = new Map();
+    g.buffersPesos = new Set();
+    g.pesos = new WeakMap();
+    g.grafos = new WeakMap();
+    g.modelosFallidos = new WeakSet();
+    g.dummy = null;
+    g.device = null;
+    g.layout = null;
+    g.pipelines = null;
+  }
+
   function marcarGpuFallida(err) {
     const g = estadoAceleracion.gpu;
-    if (g.device) {
-      try { g.device.destroy(); } catch (error) { /* dispositivo ya perdido */ }
-    }
+    destruirRecursosGpu();
     g.disponible = false;
     g.roto = true;
     g.razon = String(err && err.message ? err.message : err);
-    g.device = null;
-    g.pipelines = null;
   }
 
   function encolarGpu(tarea) {
@@ -788,13 +816,18 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const cache = estadoAceleracion.gpu.pesos;
     let mapa = cache.get(red);
     if (mapa) return mapa;
+    const g = estadoAceleracion.gpu;
     mapa = new Map();
     for (const nombre of Object.keys(red)) {
       const capa = red[nombre];
       if (!capa || !capa.peso || !capa.sesgo) continue;
+      const peso = subirBufferGpu(device, capa.peso, nombre + ".peso");
+      const sesgo = subirBufferGpu(device, capa.sesgo, nombre + ".sesgo");
+      g.buffersPesos.add(peso);
+      g.buffersPesos.add(sesgo);
       mapa.set(nombre, {
-        peso: subirBufferGpu(device, capa.peso, nombre + ".peso"),
-        sesgo: subirBufferGpu(device, capa.sesgo, nombre + ".sesgo"),
+        peso,
+        sesgo,
         out_c: capa.sesgo.length,
       });
     }
@@ -803,11 +836,20 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function obtenerEspacioGpu(device, clave, tamanos) {
-    const cache = estadoAceleracion.gpu.espacios;
+    const g = estadoAceleracion.gpu;
+    const cache = g.espacios;
     let espacio = cache.get(clave);
     if (espacio) return espacio;
+    if (cache.size >= 4) {
+      const [claveVieja, espacioViejo] = cache.entries().next().value;
+      cache.delete(claveVieja);
+      destruirEspacioGpu(espacioViejo);
+      // Los grafos existentes pueden apuntar a los buffers destruidos; se
+      // reconstruyen con su espacio en la siguiente inferencia.
+      g.grafos = new WeakMap();
+    }
     const uso = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
-    espacio = { buffers: new Map(), staging: null };
+    espacio = { buffers: new Map(), paramsBuffers: [], staging: null };
     for (const [nombre, elementos] of Object.entries(tamanos)) {
       espacio.buffers.set(nombre, device.createBuffer({
         size: Math.max(4, elementos * 4),
@@ -831,6 +873,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       label: "restauracion:params",
     });
+    if (!espacio.paramsBuffers) espacio.paramsBuffers = [];
+    espacio.paramsBuffers.push(paramsBuffer);
     const relleno = new ArrayBuffer(ops.length * 256);
     const palabras = new Uint32Array(relleno);
     ops.forEach((op, indice) => {
@@ -864,6 +908,12 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       len: op.len,
       out_c: op.out_c,
     }));
+  }
+
+  function errorModeloGpu(mensaje) {
+    const error = new Error(mensaje);
+    error.modelo = true;
+    return error;
   }
 
   function crearGrafoUnetGpu(device, modelo, Lp) {
@@ -905,13 +955,13 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       }[nombre];
       tamanos[nombre] = canales * largo;
     }
-    const espacio = obtenerEspacioGpu(device, `unet:${c}:${inCh}:${Lp}`, tamanos);
+    const espacio = obtenerEspacioGpu(device, `unet:${c}:${inCh}:${dilBot}:${Lp}`, tamanos);
     const pesos = obtenerPesosGpu(device, red);
     const ops = [];
     const canalesDe = (nombre) => tamanos[nombre] / largos[nombre];
     const agregarConv = (entrada, salida, nombreCapa, k, dil, modo, residual) => {
       const capa = pesos.get(nombreCapa);
-      if (!capa) throw new Error("Falta la capa GPU " + nombreCapa);
+      if (!capa) throw errorModeloGpu("Falta la capa GPU " + nombreCapa);
       const outC = capa.out_c;
       const largo = largos[salida];
       ops.push({
@@ -991,7 +1041,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       .map((clave) => Number(clave.split(".")[1]))
       .sort((a, b) => a - b);
     if (bloques.length !== dilaciones.length) {
-      throw new Error("Modelo TCN inconsistente: bloques y dilations no coinciden");
+      throw errorModeloGpu("Modelo TCN inconsistente: bloques y dilations no coinciden");
     }
     const largos = { entrada: Lp, h0: Lp, h1: Lp, a: Lp, salida: Lp };
     const tamanos = {
@@ -1001,12 +1051,12 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       a: ch * Lp,
       salida: Lp,
     };
-    const espacio = obtenerEspacioGpu(device, `tcn:${ch}:${inCh}:${Lp}`, tamanos);
+    const espacio = obtenerEspacioGpu(device, `tcn:${ch}:${inCh}:${k}:${Lp}`, tamanos);
     const pesos = obtenerPesosGpu(device, red);
     const ops = [];
     const agregarConv = (entrada, salida, nombreCapa, kernel, dil, modo, residual) => {
       const capa = pesos.get(nombreCapa);
-      if (!capa) throw new Error("Falta la capa GPU " + nombreCapa);
+      if (!capa) throw errorModeloGpu("Falta la capa GPU " + nombreCapa);
       const outC = capa.out_c;
       const inC = tamanos[entrada] / largos[entrada];
       ops.push({
@@ -1052,7 +1102,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (grafo) return grafo;
     if (arch === "TCN1D") grafo = crearGrafoTcnGpu(device, modelo, Lp);
     else if (arch === "Restaurador1D" && meta.c) grafo = crearGrafoUnetGpu(device, modelo, Lp);
-    else throw new Error("Modelo sin arquitectura/canales normalizados: " + arch);
+    else throw errorModeloGpu("Modelo sin arquitectura/canales normalizados: " + arch);
     porModelo.set(clave, grafo);
     return grafo;
   }
@@ -1073,24 +1123,35 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const grafo = obtenerGrafoGpu(device, modelo, Lp);
     const espacio = grafo.espacio;
+    let fallo = null;
     device.pushErrorScope("validation");
-    device.queue.writeBuffer(espacio.buffers.get("entrada"), 0, entrada);
-    const encoder = device.createCommandEncoder({ label: "restauracion" });
-    const pass = encoder.beginComputePass();
-    for (const op of grafo.ops) {
-      pass.setPipeline(g.pipelines[op.pipeline]);
-      pass.setBindGroup(0, op.bindGroup);
-      pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
+    try {
+      device.queue.writeBuffer(espacio.buffers.get("entrada"), 0, entrada);
+      const encoder = device.createCommandEncoder({ label: "restauracion" });
+      // Un pase por operación: la siguiente lee lo que escribió la anterior.
+      for (const op of grafo.ops) {
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(g.pipelines[op.pipeline]);
+        pass.setBindGroup(0, op.bindGroup);
+        pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
+        pass.end();
+      }
+      encoder.copyBufferToBuffer(espacio.buffers.get("salida"), 0, espacio.staging, 0, L * 4);
+      device.queue.submit([encoder.finish()]);
+    } finally {
+      fallo = await device.popErrorScope().catch(() => null);
     }
-    pass.end();
-    encoder.copyBufferToBuffer(espacio.buffers.get("salida"), 0, espacio.staging, 0, L * 4);
-    device.queue.submit([encoder.finish()]);
-    const fallo = await device.popErrorScope();
     if (fallo) throw new Error("Error de validación WebGPU: " + fallo.message);
-    await espacio.staging.mapAsync(GPUMapMode.READ);
-    const copia = new Float32Array(espacio.staging.getMappedRange(0, L * 4).slice(0));
-    espacio.staging.unmap();
-    return copia;
+    let mapeado = false;
+    try {
+      await espacio.staging.mapAsync(GPUMapMode.READ);
+      mapeado = true;
+      return new Float32Array(espacio.staging.getMappedRange(0, L * 4).slice(0));
+    } finally {
+      if (mapeado) {
+        try { espacio.staging.unmap(); } catch (err) { /* ya desmapeado */ }
+      }
+    }
   }
 
   function idNumericoModelo(modelo) {
@@ -1261,11 +1322,14 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pesos = null;
     const tareas = perfiles.map((perfil, indice) => {
       const indiceWorker = (w.rotacion + indice) % w.lista.length;
+      // `perfil` ya llega normalizado; el worker no vuelve a normalizar.
       const mensaje = { tipo: "restaurar", clave, perfil };
       const cache = w.cachePorWorker[indiceWorker];
       if (!cache || !cache.has(clave)) {
         if (cache) cache.add(clave);
         if (!pesos) pesos = empaquetarPesos(modelo);
+        // Los pesos se envían una sola vez por worker y modelo: el clon
+        // estructurado ocurre al cargar el modelo, no en cada cuadro.
         mensaje.meta = modelo.meta;
         mensaje.pesos = pesos;
       }
@@ -1315,13 +1379,20 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { texto: blando.texto, costo: blando.costo, resid: blando.resid };
   }
 
-  let restauradorLegado = null;
   function decodificarPerfilLegado(restaurado) {
-    if (!restauradorLegado) restauradorLegado = crearRestaurador(null);
-    return restauradorLegado.decodificarRestaurado(restaurado);
+    // Misma exploración de radios/factores que el restaurador síncrono; no
+    // depende de un modelo porque recibe el perfil ya restaurado.
+    return decodificarPerfilRestaurado(restaurado);
   }
 
   async function prepararAceleracion(opciones = {}) {
+    const g = estadoAceleracion.gpu;
+    const w = estadoAceleracion.workers;
+    if (g.probado && w.probado
+      && estadoAceleracion.info.gpu === g.disponible
+      && (estadoAceleracion.info.workers > 0) === w.disponibles) {
+      return { ...estadoAceleracion.info };
+    }
     const gpu = await iniciarWebGPU();
     const workers = await iniciarWorkers(opciones);
     estadoAceleracion.info = {
@@ -1339,42 +1410,63 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { ...estadoAceleracion.info };
   }
 
+  function verificarLoteRestaurado(resultados, lista) {
+    if (!Array.isArray(resultados) || resultados.length !== lista.length) {
+      throw new Error("La restauración devolvió un lote de tamaño inesperado");
+    }
+    return resultados.map((restaurado, indice) => {
+      if (!(restaurado instanceof Float32Array) || restaurado.length !== lista[indice].length) {
+        throw new Error("Perfil restaurado con longitud inesperada en el índice " + indice);
+      }
+      return restaurado;
+    });
+  }
+
   async function restaurarPerfilesAsync(modelo, perfiles, opciones = {}) {
     const lista = Array.isArray(perfiles) ? perfiles : [perfiles];
-    if (!modelo || !lista.length) return [];
+    if (!modelo) return null;
+    if (!lista.length) return [];
     const generacion = estadoAceleracion.generacion;
     await prepararAceleracion(opciones);
-    if (generacion !== estadoAceleracion.generacion) {
-      return lista.map((perfil) => new Float32Array(perfil.length));
-    }
-    if (estadoAceleracion.gpu.disponible && !estadoAceleracion.gpu.roto) {
+    if (generacion !== estadoAceleracion.generacion) return null;
+    const normalizados = lista.map((perfil) => normalizar(perfil));
+    const g = estadoAceleracion.gpu;
+    if (g.disponible && !g.roto && !g.modelosFallidos.has(modelo)) {
       try {
-        const normalizados = lista.map((perfil) => normalizar(perfil));
         const tareas = normalizados.map((normalizado) => encolarGpu(() => inferirGpu(modelo, normalizado)));
-        return await Promise.all(tareas);
+        return verificarLoteRestaurado(await Promise.all(tareas), lista);
       } catch (err) {
-        console.warn("Inferencia WebGPU falló; se usa el respaldo:", err);
-        marcarGpuFallida(err);
+        if (err && err.modelo) {
+          g.modelosFallidos.add(modelo);
+          console.warn("Modelo sin soporte WebGPU; se usa el respaldo:", err);
+        } else {
+          console.warn("Inferencia WebGPU falló; se usa el respaldo:", err);
+          marcarGpuFallida(err);
+        }
       }
     }
     if (estadoAceleracion.workers.disponibles) {
       try {
-        const salida = await restaurarEnWorkers(modelo, lista);
-        if (salida) return salida;
+        const salida = await restaurarEnWorkers(modelo, normalizados);
+        if (salida) return verificarLoteRestaurado(salida, lista);
       } catch (err) {
-        if (err && err.liberada) return lista.map((perfil) => new Float32Array(perfil.length));
-        marcaWorkersFallidos(err);
+        if (err && err.liberada) return null;
+        marcarWorkersFallidos(err);
         console.warn("Workers de restauración fallaron; se usa JS:", err);
       }
     }
-    return lista.map((perfil) => restaurarPerfil(modelo, perfil));
+    if (generacion !== estadoAceleracion.generacion) return null;
+    const salida = normalizados.map((normalizado) => restaurarPerfilNormalizado(modelo, normalizado));
+    return verificarLoteRestaurado(salida, lista);
   }
 
   async function decodificarBlandoAsync(restaurado, opciones = {}) {
     const generacion = estadoAceleracion.generacion;
+    if (!(restaurado instanceof Float32Array) || !restaurado.length) return null;
     await prepararAceleracion(opciones);
     if (generacion !== estadoAceleracion.generacion) return null;
-    if (estadoAceleracion.workers.disponibles) {
+    const validadorPropio = typeof opciones.validador === "function";
+    if (!validadorPropio && estadoAceleracion.workers.disponibles) {
       try {
         return await decodificarEnWorkers({
           tipo: "decodificar",
@@ -1396,6 +1488,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function decodificarLegadoAsync(restaurado, opciones = {}) {
     const generacion = estadoAceleracion.generacion;
+    if (!(restaurado instanceof Float32Array) || !restaurado.length) return [];
     await prepararAceleracion(opciones);
     if (generacion !== estadoAceleracion.generacion) return [];
     if (estadoAceleracion.workers.disponibles) {
@@ -1417,28 +1510,31 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   async function restaurarCadenaAsync(modelos, perfil, opciones = {}) {
-    const lista = Array.isArray(modelos) ? modelos : [modelos];
+    const lista = (Array.isArray(modelos) ? modelos : [modelos]).filter(Boolean);
     const generacion = estadoAceleracion.generacion;
     const vacio = () => ({
       restaurado: new Float32Array(perfil.length),
       candidatos: [],
       restauradoAcumulador: null,
     });
+    if (!lista.length) return vacio();
+    await prepararAceleracion(opciones);
+    if (generacion !== estadoAceleracion.generacion) return vacio();
     let primero = null;
     let respaldo = null;
     let restauradoAcumulador = null;
     for (let i = 0; i < lista.length; i += 1) {
       if (generacion !== estadoAceleracion.generacion) return vacio();
-      const restaurado = (await restaurarPerfilesAsync(lista[i], [perfil], opciones))[0];
+      const lote = await restaurarPerfilesAsync(lista[i], [perfil], opciones);
       if (generacion !== estadoAceleracion.generacion) return vacio();
+      const restaurado = Array.isArray(lote) ? lote[0] : null;
+      if (!restaurado) return vacio();
       if (i === 1) restauradoAcumulador = restaurado;
       const candidatos = await decodificarLegadoAsync(restaurado, opciones);
       if (generacion !== estadoAceleracion.generacion) return vacio();
       const salida = { restaurado, candidatos: Array.isArray(candidatos) ? candidatos : [] };
       if (!primero) primero = salida;
-      const fuerte = salida.candidatos.some((c) => c
-        && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada)));
-      if (fuerte) return { ...salida, restauradoAcumulador };
+      if (salida.candidatos.some(esCandidatoFuerte)) return { ...salida, restauradoAcumulador };
       if (!respaldo && salida.candidatos.length) respaldo = salida;
     }
     if (respaldo) return { ...respaldo, restauradoAcumulador };
@@ -1449,26 +1545,14 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   function liberarAceleracion() {
     estadoAceleracion.generacion += 1;
     const g = estadoAceleracion.gpu;
-    if (g.device) {
-      try { g.device.destroy(); } catch (err) { /* dispositivo ya cerrado */ }
-    }
-    if (g.dummy && typeof g.dummy.destroy === "function") {
-      try { g.dummy.destroy(); } catch (err) { /* buffer ya liberado */ }
-    }
+    destruirRecursosGpu();
     g.probado = false;
     g.disponible = false;
     g.inicializando = null;
-    g.device = null;
-    g.layout = null;
-    g.pipelines = null;
-    g.dummy = null;
     g.roto = false;
     g.razon = "";
     g.adaptador = null;
     g.cola = Promise.resolve();
-    g.pesos = new WeakMap();
-    g.grafos = new WeakMap();
-    g.espacios = new Map();
 
     const w = estadoAceleracion.workers;
     for (const worker of w.lista) {
@@ -1581,12 +1665,14 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return promesa;
   }
 
+  function esCandidatoFuerte(c) {
+    return Boolean(c && (c.veces >= 20
+      || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada)));
+  }
+
   function crearRestauradorMultiple(modelos) {
     const lista = Array.isArray(modelos) ? modelos : [modelos];
     const restauradores = lista.map((m) => crearRestaurador(m));
-    function esFuerte(c) {
-      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada));
-    }
     return {
       cargarPerfil(perfil) {
         let primero = null;
@@ -1596,7 +1682,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           const out = restauradores[i].cargarPerfil(perfil);
           if (i === 1) restauradoAcumulador = out.restaurado;
           if (!primero) primero = out;
-          if (out.candidatos.some(esFuerte)) return { ...out, restauradoAcumulador };
+          if (out.candidatos.some(esCandidatoFuerte)) return { ...out, restauradoAcumulador };
           if (!respaldo && out.candidatos.length) respaldo = out;
         }
         if (respaldo) return { ...respaldo, restauradoAcumulador };
@@ -1607,8 +1693,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     };
   }
 
-  function restaurarPerfil(modelo, perfil) {
-    const normalizado = normalizar(perfil);
+  function restaurarPerfilNormalizado(modelo, normalizado) {
     const meta = modelo && modelo.meta ? modelo.meta : {};
     if (meta.arch === "TCN1D") {
       return inferirTCN(modelo.red, normalizado, {
@@ -1626,6 +1711,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       in_ch: meta.in_ch || 1,
       dil_bot: meta.dil_bot || 2,
     });
+  }
+
+  function restaurarPerfil(modelo, perfil) {
+    return restaurarPerfilNormalizado(modelo, normalizar(perfil));
   }
 
 
@@ -2069,60 +2158,62 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { ...res, largo: mejorLargo };
   }
 
-  function crearRestaurador(modelo) {
-    const votos = new Map();
-    const utils = () => window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  function decodificarPerfilRestaurado(restaurado) {
+    const api = typeof window !== "undefined" && window.EscaneoBarras
+      ? window.EscaneoBarras.utilidades
+      : null;
+    if (!api || typeof api.decodificarCode128 !== "function") return [];
     const radios = [2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 30];
     const factores = [0.85, 0.90, 0.94, 0.97, 0.99];
     const ampliaciones = [1, 2, 4];
-    function decodificarPerfilRestaurado(restaurado) {
-      const api = utils();
-      if (!api || typeof api.decodificarCode128 !== "function") return [];
-      const gris = new Float64Array(restaurado.length);
-      for (let i = 0; i < restaurado.length; i += 1) {
-        gris[i] = 255 * (1 - Math.max(0, Math.min(1, restaurado[i])));
-      }
-      const encontrados = new Map();
-      for (const ampliar of ampliaciones) {
-        for (const subpixel of [true, false]) {
-          for (const radio of radios) {
-            for (const factor of factores) {
-              const r = api.decodificarCode128(gris, {
-                radio, factor, ampliar, subpixel,
-                validarTexto: (texto) => PATRON_GUIA.test(texto),
-              });
-              if (r && r.texto && PATRON_GUIA.test(r.texto)) {
-                const previo = encontrados.get(r.texto)
-                  || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
-                previo.veces += 1;
-                aplicarMejorDuro(previo, r.costo, r.simbolos);
-                encontrados.set(r.texto, previo);
-              }
+    const gris = new Float64Array(restaurado.length);
+    for (let i = 0; i < restaurado.length; i += 1) {
+      gris[i] = 255 * (1 - Math.max(0, Math.min(1, restaurado[i])));
+    }
+    const encontrados = new Map();
+    for (const ampliar of ampliaciones) {
+      for (const subpixel of [true, false]) {
+        for (const radio of radios) {
+          for (const factor of factores) {
+            const r = api.decodificarCode128(gris, {
+              radio, factor, ampliar, subpixel,
+              validarTexto: (texto) => PATRON_GUIA.test(texto),
+            });
+            if (r && r.texto && PATRON_GUIA.test(r.texto)) {
+              const previo = encontrados.get(r.texto)
+                || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
+              previo.veces += 1;
+              aplicarMejorDuro(previo, r.costo, r.simbolos);
+              encontrados.set(r.texto, previo);
             }
           }
         }
       }
-      let blando = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto));
-      if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
-        // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
-        // con umbral de residuo estricto para no introducir falsos positivos.
-        const bajo = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto),
-          { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
-        if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
-          blando = bajo;
-        }
-      }
-      if (blando && blando.texto && PATRON_GUIA.test(blando.texto)) {
-        const previo = encontrados.get(blando.texto)
-          || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
-        previo.veces = Math.max(previo.veces, 6);
-        if (Number.isFinite(blando.resid)) {
-          previo.resid = Math.min(Number.isFinite(previo.resid) ? previo.resid : Infinity, blando.resid);
-        }
-        encontrados.set(blando.texto, previo);
-      }
-      return Array.from(encontrados.values());
     }
+    let blando = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto));
+    if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
+      // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
+      // con umbral de residuo estricto para no introducir falsos positivos.
+      const bajo = decodificarPerfilGram(restaurado, api, (texto) => PATRON_GUIA.test(texto),
+        { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
+      if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
+        blando = bajo;
+      }
+    }
+    if (blando && blando.texto && PATRON_GUIA.test(blando.texto)) {
+      const previo = encontrados.get(blando.texto)
+        || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
+      previo.veces = Math.max(previo.veces, 6);
+      if (Number.isFinite(blando.resid)) {
+        previo.resid = Math.min(Number.isFinite(previo.resid) ? previo.resid : Infinity, blando.resid);
+      }
+      encontrados.set(blando.texto, previo);
+    }
+    return Array.from(encontrados.values());
+  }
+
+  function crearRestaurador(modelo) {
+    const votos = new Map();
     function registrar(candidatos) {
       for (const c of candidatos) {
         const actual = votos.get(c.texto)
@@ -2481,7 +2572,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     informacionAceleracion,
     liberarAceleracion,
     estimarGeometrias,
-    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada, WGSL_RESTAURACION },
+    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada, WGSL_RESTAURACION, restaurarPerfilNormalizado },
   };
   if (typeof window !== "undefined") window.RestauracionBarras = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
