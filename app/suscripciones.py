@@ -451,6 +451,13 @@ def normalizar_filtro_suscripcion(valor: str | None) -> str | None:
     return clave if clave in FILTROS_SUSCRIPCION_PLATAFORMA else None
 
 
+def _momento_utc(ahora: datetime | None = None) -> datetime:
+    momento = ahora or utcnow()
+    if momento.tzinfo is not None:
+        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    return momento
+
+
 def _estado_efectivo_hechos(
     *,
     estado: str,
@@ -530,7 +537,7 @@ def estado_efectivo(suscripcion: Suscripcion | None, ahora: datetime | None = No
         fin_en=prueba.fin_en if prueba is not None else None,
         convertida_en=prueba.convertida_en if prueba is not None else None,
         purgada_en=prueba.purgada_en if prueba is not None else None,
-        ahora=ahora or utcnow(),
+        ahora=_momento_utc(ahora),
     )
 
 
@@ -552,9 +559,7 @@ def filtrar_suscripciones_plataforma(
     clave = normalizar_filtro_suscripcion(filtro)
     if clave is None:
         return [], 0, False
-    momento = ahora or utcnow()
-    if momento.tzinfo is not None:
-        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    momento = _momento_utc(ahora)
     if dias_aviso is None:
         dias_aviso = int(config_lectura(db).prueba_dias_aviso)
     else:
@@ -638,9 +643,7 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
       ``usuarios_habilitados`` (`active=True`) y ``usuarios_inactivos``;
       excluyen al superadmin y no miden sesiones.
     """
-    momento = ahora or utcnow()
-    if momento.tzinfo is not None:
-        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    momento = _momento_utc(ahora)
     cfg = config_lectura(db)
     dias_aviso = int(cfg.prueba_dias_aviso)
     filas = (

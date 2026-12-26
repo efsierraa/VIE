@@ -273,9 +273,14 @@
   const abrirPanelSuscripciones = () => {
     const panel = document.getElementById("suscripciones-config");
     if (!panel) return;
-    const filtro = new URLSearchParams(location.search).get("suscripcion_estado");
+    const filtro = new URLSearchParams(location.search).get("suscripcion_estado") || "";
     const filtrosValidos = (panel.dataset.filtrosSuscripcion || "").split(/\s+/).filter(Boolean);
-    if (location.hash !== `#${panel.id}` && !filtrosValidos.includes(filtro)) return;
+    if (location.hash !== `#${panel.id}` && !filtrosValidos.includes(filtro)) {
+      if (filtro && filtrosValidos.length === 0) {
+        console.warn("suscripciones_filtros_sin_datos");
+      }
+      return;
+    }
     panel.open = true;
   };
 

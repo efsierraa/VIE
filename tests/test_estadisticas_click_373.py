@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html as html_lib
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -319,6 +319,28 @@ def test_filtros_cubren_los_mismos_conteos_que_resumen_usuarios(crear_entorno):
         assert len(ids) == 2
         assert total - filtros_antes["activas"] == 3
         assert truncado is True
+
+
+def test_estado_efectivo_y_filtro_aceptan_ahora_con_zona(crear_entorno):
+    ahora = datetime(2026, 12, 26, 12, 0, 0)
+    dato = crear_entorno(
+        "tz",
+        estado="activa",
+        periodo_fin=ahora + timedelta(days=5),
+    )
+    with SessionLocal() as db:
+        suscripcion = db.get(Suscripcion, dato["suscripcion_id"])
+        aware = ahora.replace(tzinfo=timezone.utc)
+        assert suscripciones.estado_efectivo(suscripcion, ahora=aware) == "activa"
+        assert suscripciones.estado_efectivo(suscripcion, ahora=ahora) == "activa"
+        assert suscripciones.resumen_usuarios(db, ahora=aware) == (
+            suscripciones.resumen_usuarios(db, ahora=ahora)
+        )
+        assert suscripciones.filtrar_suscripciones_plataforma(
+            db, "activas", ahora=aware
+        ) == suscripciones.filtrar_suscripciones_plataforma(
+            db, "activas", ahora=ahora
+        )
 
 
 def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
