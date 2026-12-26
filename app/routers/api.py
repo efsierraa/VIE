@@ -7401,7 +7401,8 @@ async def crear_captura_developer(
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_archivo_vacio"))
     try:
-        captura, creada = modo_developer.guardar_captura(
+        captura, creada = await run_in_threadpool(
+            modo_developer.guardar_captura,
             db,
             user,
             label=label,

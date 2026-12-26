@@ -1786,7 +1786,11 @@ def _indice_developer_valido(conn, dialecto: str) -> bool:
             or ""
         ).lower()
         predicado = " ".join(
-            definicion.partition(" where ")[2].replace("(", " ").replace(")", " ").split()
+            definicion.partition(" where ")[2]
+            .replace("developer_captures.", "")
+            .replace("(", " ")
+            .replace(")", " ")
+            .split()
         )
         return bool(
             coincidencia[0][2] == 1
@@ -1855,8 +1859,9 @@ def _asegurar_indice_developer_captures() -> None:
             with engine.connect() as conn:
                 if _indice_developer_valido(conn, dialecto):
                     return
-        except SQLAlchemyError:
-            pass
+        except SQLAlchemyError as recuperacion:
+            if _error_de_conexion(recuperacion):
+                raise
         _vie_log.error(
             "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
         )

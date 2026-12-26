@@ -1045,6 +1045,10 @@ def _purgar_datos_de_conjuntos(
                         ~DeveloperAccessAudit.conjunto_id.in_(conjunto_ids),
                     )
                 )
+            else:
+                consulta_target = consulta_target.filter(
+                    DeveloperAccessAudit.conjunto_id.is_(None)
+                )
             conteo["auditoria_developer"] += consulta_target.delete(
                 synchronize_session=False
             )
@@ -1314,12 +1318,7 @@ def _eliminar_archivos(
                     resumen["archivos_adjuntos_error"] += 1
                     continue
                 if base_developer is None:
-                    log.warning(
-                        "prueba_purga_directorio_developer_no_disponible nombre=%s",
-                        str(clave[1])[:120],
-                    )
-                    resumen["archivos_adjuntos_error"] += 1
-                    continue
+                    raise RuntimeError("directorio_developer_no_disponible")
                 nombre = str(clave[1])
                 base = base_developer
             else:

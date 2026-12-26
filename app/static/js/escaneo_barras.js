@@ -869,14 +869,12 @@
   }
 
   function resumirTextoLog(valor) {
-    const texto = typeof valor === "string" ? valor : String(valor || "");
-    if (!texto) return null;
+    if (valor === null || valor === undefined) return null;
+    const texto = typeof valor === "string" ? valor : String(valor);
     // Solo se registra la longitud como metainformación mínima; no se persiste
     // el código ni un hash/derivado del contenido.
     return "len:" + texto.length;
   }
-
-  let infoAceleracionCache = null;
 
   const TIPOS_EVENTO_IA = Object.freeze({
     lectura: "lectura",
@@ -886,12 +884,10 @@
   });
 
   function infoAceleracionSeguro(api) {
-    if (infoAceleracionCache && infoAceleracionCache.backend) return infoAceleracionCache;
     const actual = api && typeof api.informacionAceleracion === "function"
       ? api.informacionAceleracion()
       : {};
-    infoAceleracionCache = actual && typeof actual === "object" ? actual : {};
-    return infoAceleracionCache;
+    return actual && typeof actual === "object" ? actual : {};
   }
 
   function emitirEventoIA(tipo, datos) {

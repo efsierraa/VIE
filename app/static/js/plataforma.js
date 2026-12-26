@@ -426,14 +426,21 @@ document.addEventListener("submit", async evento => {
       if (!campoUsuario || !campoCodigo) return;
       const username = String(campoUsuario.value || "").trim();
       const conjuntoCodigo = String(campoCodigo.value || "").trim();
-      const usuarioValido = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(username)
+      const patronUsuario = form.dataset.usuarioPattern
+        ? new RegExp("^(?:" + form.dataset.usuarioPattern + ")$")
+        : /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+      const patronCodigo = form.dataset.codigoPattern
+        ? new RegExp("^(?:" + form.dataset.codigoPattern + ")$")
+        : /^[a-z0-9][a-z0-9-]{2,39}$/;
+      const usuarioValido = patronUsuario.test(username)
         && username.length >= 3 && username.length <= 50;
-      const codigoValido = /^[a-z0-9][a-z0-9-]{2,39}$/.test(conjuntoCodigo);
+      const codigoValido = patronCodigo.test(conjuntoCodigo);
       if (!usuarioValido || !codigoValido) {
         alert(window.t("js.plataforma.developer_credenciales_invalidas"));
         return;
       }
       if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;
+      campoCodigo.value = "";
       await guardar("/api/plataforma/developer", "PATCH", {
         username,
         conjunto_codigo: conjuntoCodigo,
@@ -444,7 +451,8 @@ document.addEventListener("submit", async evento => {
 
     if (form.dataset.accion === "developer-directorio") {
       const campoDir = form.querySelector("input[name=material_dir]");
-      const materialDir = String((campoDir ? campoDir.value : datos.material_dir) || "").trim();
+      if (!campoDir) return;
+      const materialDir = String(campoDir.value || "").trim();
       if (materialDir.length > 500 || /[\u0000-\u001f\u007f]/.test(materialDir)) {
         alert(window.t("error.api.developer_directorio_invalido"));
         return;

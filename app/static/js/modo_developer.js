@@ -554,7 +554,6 @@
     if (!estado.camara || !estado.stream) { mostrarError("developer.camara_no_lista"); return; }
     const mime = elegirMime();
     if (!mime) { mostrarError("developer.sin_grabadora"); return; }
-    if (estado.grabando || flujoOcupado()) return;
     if ((estado.blob || estado.logsSnapshot) && !estado.guardadaUuid && !confirm(texto("developer.confirmar_reemplazar"))) return;
     let recorder;
     try {

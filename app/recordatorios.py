@@ -178,8 +178,10 @@ class AdaptadorEmail:
         mensaje["To"] = destinatario
         mensaje["Subject"] = asunto
         direccion = parseaddr(self.remitente)[1] or self.remitente
-        dominio = direccion.rsplit("@", 1)[-1] if "@" in direccion else "vie-app.co"
-        message_id = make_msgid(domain=dominio or "vie-app.co")
+        dominio = direccion.rsplit("@", 1)[-1] if "@" in direccion else ""
+        if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", dominio or ""):
+            dominio = "vie-app.co"
+        message_id = make_msgid(domain=dominio)
         mensaje["Message-ID"] = message_id
         for nombre, valor in (cabeceras or {}).items():
             if (

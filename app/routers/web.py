@@ -2767,7 +2767,11 @@ def plataforma_page(
         fila_auditoria = auditoria_developer.get(cuenta.id)
         lista_developer.append(
             {
-                "u": cuenta,
+                "u": {
+                    "id": cuenta.id,
+                    "username": cuenta.username,
+                    "role": cuenta.role,
+                },
                 "conjunto_codigo": codigo_visible,
                 "desde": getattr(fila_auditoria, "created_at", None),
                 "por": getattr(fila_auditoria, "actor_username", "") or "",

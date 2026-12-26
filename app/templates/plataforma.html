@@ -88,7 +88,7 @@
   }.get(directorio_developer.origen, 'plataforma.developer_origen_defecto') %}
   <p class="hint">{{ t('plataforma.developer_directorio_ayuda') }} <code>{{ directorio_developer.efectivo|e }}</code> · {{ t('plataforma.developer_directorio_origen') }}: {{ t(clave_origen) }}</p>
   <h3>{{ t('plataforma.developer_habilitar_titulo') }}</h3>
-  <form class="form inline" data-accion="developer-credenciales">
+  <form class="form inline" data-accion="developer-credenciales" data-usuario-pattern="{{ USUARIO_PATTERN }}" data-codigo-pattern="{{ CODIGO_PATTERN }}">
     <label>{{ t('plataforma.developer_usuario') }}
       <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" autocapitalize="none" spellcheck="false" autocomplete="off">
     </label>
