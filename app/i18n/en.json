@@ -490,6 +490,7 @@
   "plataforma.suscripciones_filtro_resultado_uno": "1 subscription matches.",
   "plataforma.suscripciones_filtro_resultado_muchos": "{total} subscriptions match.",
   "plataforma.suscripciones_filtro_quitar": "Clear filter",
+  "plataforma.suscripciones_filtro_invalido": "The status filter is not valid; showing all subscriptions.",
   "plataforma.suscripciones_filtro_activas_ayuda": "Includes canceled subscriptions that keep the paid period until it ends.",
   "plataforma.suscripciones_filtro_prueba_por_vencer": "Trials ending in the next {dias} days",
   "plataforma.suscripciones_filtro_prueba_por_vencer_ayuda": "Shows active trials ending within the next {dias} days, using the same UTC snapshot as the current status.",

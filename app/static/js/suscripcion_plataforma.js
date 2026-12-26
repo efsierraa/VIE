@@ -271,8 +271,18 @@
   }
 
   const abrirPanelSuscripciones = () => {
-    const tieneFiltro = new URLSearchParams(location.search).has("suscripcion_estado");
-    if (location.hash !== "#suscripciones-config" && !tieneFiltro) return;
+    const filtro = new URLSearchParams(location.search).get("suscripcion_estado");
+    const filtrosValidos = [
+      "activas",
+      "gracia",
+      "prueba",
+      "prueba_por_vencer",
+      "vencida",
+      "cancelada",
+      "pendiente",
+      "prueba_vencida",
+    ];
+    if (location.hash !== "#suscripciones-config" && !filtrosValidos.includes(filtro)) return;
     const panel = document.getElementById("suscripciones-config");
     if (panel) panel.open = true;
   };

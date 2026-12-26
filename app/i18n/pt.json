@@ -490,6 +490,7 @@
   "plataforma.suscripciones_filtro_resultado_uno": "1 assinatura corresponde.",
   "plataforma.suscripciones_filtro_resultado_muchos": "{total} assinaturas correspondem.",
   "plataforma.suscripciones_filtro_quitar": "Remover filtro",
+  "plataforma.suscripciones_filtro_invalido": "O filtro de estado não é válido; mostrando todas as assinaturas.",
   "plataforma.suscripciones_filtro_activas_ayuda": "Inclui assinaturas canceladas que mantêm o período pago até o vencimento.",
   "plataforma.suscripciones_filtro_prueba_por_vencer": "Testes que vencem nos próximos {dias} dias",
   "plataforma.suscripciones_filtro_prueba_por_vencer_ayuda": "Mostra testes ativos cujo término cai nos próximos {dias} dias, com o mesmo corte UTC do estado atual.",

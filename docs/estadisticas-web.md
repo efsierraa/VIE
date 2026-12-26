@@ -120,7 +120,7 @@ Los bloques de la tarjeta enlazan al lugar donde la superadministración actúa 
 | Promedio, pico, variación | Texto informativo | derivados de la serie contigua |
 
 - `?suscripcion_estado=` se valida por lista blanca (`FILTROS_SUSCRIPCION_PLATAFORMA`); un
-  valor desconocido se ignora. El filtro se aplica en el servidor sobre todas las
+  valor desconocido muestra un aviso visible y deja la tabla sin filtrar. El filtro se aplica en el servidor sobre todas las
   suscripciones antes del recorte de 100 filas, con `_estado_efectivo_hechos` y
   `coincide_filtro_plataforma`, las mismas reglas y el mismo corte UTC que
   `resumen_usuarios`.

@@ -2408,7 +2408,12 @@ def _contexto_suscripciones_plataforma(
     filtro = suscripciones.normalizar_filtro_suscripcion(filtro_suscripcion)
     if filtro is not None:
         ids_filtrados, suscripciones_total, suscripciones_truncadas = (
-            suscripciones.filtrar_suscripciones_plataforma(db, filtro, ahora=ahora)
+            suscripciones.filtrar_suscripciones_plataforma(
+                db,
+                filtro,
+                ahora=ahora,
+                dias_aviso=config.prueba_dias_aviso,
+            )
         )
         if ids_filtrados:
             filas = (
@@ -2702,6 +2707,7 @@ def plataforma_page(
     filtro_suscripcion = suscripciones.normalizar_filtro_suscripcion(
         suscripcion_estado
     )
+    filtro_suscripcion_invalido = bool(suscripcion_estado) and filtro_suscripcion is None
     panel_suscripciones = _contexto_suscripciones_plataforma(
         db, filtro_suscripcion=filtro_suscripcion
     )
@@ -2734,6 +2740,7 @@ def plataforma_page(
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
             "filtro_suscripcion": panel_suscripciones["filtro_suscripcion"],
+            "filtro_suscripcion_invalido": filtro_suscripcion_invalido,
             "suscripciones_total": panel_suscripciones["suscripciones_total"],
             "urls_suscripcion_estado": {
                 clave: _url_plataforma_con_parametro(

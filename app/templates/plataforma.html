@@ -1038,6 +1038,9 @@
   </form>
 
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
+  {% if filtro_suscripcion_invalido %}
+  <p class="alert alerta" role="alert">{{ t('plataforma.suscripciones_filtro_invalido') }}</p>
+  {% endif %}
   {% if filtro_suscripcion %}
   {% set etiquetas_filtro = {
     'activas': t('plataforma.web_estado_suscripciones'),

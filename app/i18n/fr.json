@@ -490,6 +490,7 @@
   "plataforma.suscripciones_filtro_resultado_uno": "1 abonnement correspond.",
   "plataforma.suscripciones_filtro_resultado_muchos": "{total} abonnements correspondent.",
   "plataforma.suscripciones_filtro_quitar": "Retirer le filtre",
+  "plataforma.suscripciones_filtro_invalido": "Le filtre d’état n’est pas valide ; tous les abonnements sont affichés.",
   "plataforma.suscripciones_filtro_activas_ayuda": "Comprend les abonnements résiliés qui conservent la période payée jusqu’à son échéance.",
   "plataforma.suscripciones_filtro_prueba_por_vencer": "Essais qui se terminent dans les {dias} prochains jours",
   "plataforma.suscripciones_filtro_prueba_por_vencer_ayuda": "Affiche les essais actifs dont la fin tombe dans les {dias} prochains jours, avec le même instant UTC que l’état actuel.",

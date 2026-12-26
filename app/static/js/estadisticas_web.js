@@ -67,6 +67,7 @@ let cargaCompletadaWeb = false;
 let cargaEnCursoWeb = false;
 let temporizadorResizeWeb = null;
 let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
+let iniciadaWeb = false;
 
 function localeWeb() {
   return typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
@@ -610,12 +611,16 @@ function esClicPrimarioWeb(evento) {
 function prepararEnlacesEstadoWeb() {
   document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
     enlace.addEventListener("click", (evento) => {
+      const estado = enlace.dataset.suscripcionEstado;
+      if (!estado) return;
+      const destino = urlFiltroSuscripcionWeb(estado);
+      enlace.setAttribute("href", destino);
       if (!esClicPrimarioWeb(evento)) return;
-      actualizarEnlacesEstadoWeb();
-      const destino = enlace.getAttribute("href");
-      if (!destino) return;
       const destinoUrl = new URL(destino, location.href);
       const actualUrl = new URL(location.href);
+      // Solo es navegación interna si la URL actual ya trae este mismo query:
+      // en ese caso el servidor ya renderizó la tabla y el panel de ese filtro.
+      // Cualquier cambio de filtro deja navegar para que el servidor lo aplique.
       if (destinoUrl.pathname === actualUrl.pathname && destinoUrl.search === actualUrl.search) {
         evento.preventDefault();
         try {
@@ -747,11 +752,13 @@ function asegurarCargaWeb() {
 }
 
 function iniciarEstadisticasWeb() {
-  if (!tarjetaWeb) return;
+  if (!tarjetaWeb || iniciadaWeb) return;
+  iniciadaWeb = true;
   prepararEnlacesEstadoWeb();
   prepararEnlacesTraficoWeb();
   actualizarEnlacesEstadoWeb();
   actualizarEnlacesTraficoWeb(false);
+  // Los href se mantienen al día si la URL cambia sin recargar (historial o búsqueda).
   window.addEventListener("popstate", actualizarEnlacesEstadoWeb);
   const entradaBusquedaPlataforma = document.querySelector("#plataforma-busqueda");
   if (entradaBusquedaPlataforma) {

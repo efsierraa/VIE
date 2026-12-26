@@ -540,11 +540,14 @@ def filtrar_suscripciones_plataforma(
     *,
     ahora: datetime | None = None,
     limite: int = 100,
+    dias_aviso: int | None = None,
 ) -> tuple[list[int], int, bool]:
     """IDs coincidentes (hasta ``limite``), total y si hay más, para /plataforma.
 
     Aplica el filtro antes de recortar y usa las mismas reglas y el mismo corte
     UTC que ``resumen_usuarios``, para que la tabla no contradiga al bloque.
+    Recorre las suscripciones para reutilizar ese clasificador; el catálogo
+    previsto es de ~200 conjuntos, así que el coste crece con el total.
     """
     clave = normalizar_filtro_suscripcion(filtro)
     if clave is None:
@@ -552,7 +555,10 @@ def filtrar_suscripciones_plataforma(
     momento = ahora or utcnow()
     if momento.tzinfo is not None:
         momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
-    dias_aviso = int(config_lectura(db).prueba_dias_aviso)
+    if dias_aviso is None:
+        dias_aviso = int(config_lectura(db).prueba_dias_aviso)
+    else:
+        dias_aviso = int(dias_aviso)
     filas = (
         db.query(
             Suscripcion.id,
@@ -570,7 +576,7 @@ def filtrar_suscripciones_plataforma(
             PruebaSuscripcion.suscripcion_id == Suscripcion.id,
         )
         .order_by(Suscripcion.id.desc())
-        .all()
+        .yield_per(500)
     )
     ids: list[int] = []
     total = 0

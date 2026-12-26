@@ -490,6 +490,7 @@
   "plataforma.suscripciones_filtro_resultado_uno": "1 suscripción coincide.",
   "plataforma.suscripciones_filtro_resultado_muchos": "{total} suscripciones coinciden.",
   "plataforma.suscripciones_filtro_quitar": "Quitar filtro",
+  "plataforma.suscripciones_filtro_invalido": "El filtro de estado no es válido; se muestran todas las suscripciones.",
   "plataforma.suscripciones_filtro_activas_ayuda": "Incluye suscripciones canceladas que conservan el periodo pagado hasta su vencimiento.",
   "plataforma.suscripciones_filtro_prueba_por_vencer": "Pruebas que vencen en los próximos {dias} días",
   "plataforma.suscripciones_filtro_prueba_por_vencer_ayuda": "Muestra pruebas activas cuyo fin cae dentro de los próximos {dias} días, con el mismo corte UTC que el estado actual.",
