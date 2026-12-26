@@ -295,9 +295,7 @@ def datos_de_visita(request: Any) -> tuple[str, str, str]:
     ip = limitador.ip_cliente(request)
     pais = ""
     ciudad = ""
-    if bool(limitador.PROXIES_CONFIABLES) and limitador.cabecera_borde_confiable(
-        request
-    ):
+    if limitador.cabecera_borde_confiable(request):
         paises = request.headers.getlist("cf-ipcountry")
         ciudades = request.headers.getlist("cf-ipcity")
         if len(paises) == 1:
@@ -380,15 +378,6 @@ def _insertar_por_dialecto(db: Session, dialecto: str, clave: tuple, cantidad: i
         fila.visitas = int(fila.visitas or 0) + cantidad
 
 
-def _devolver_a_cola(lote: list[tuple[datetime, str, str]]) -> None:
-    with _pendientes_lock:
-        espacio = MAX_PENDIENTES - len(_pendientes)
-        if espacio <= 0:
-            return
-        for elemento in reversed(lote[-espacio:]):
-            _pendientes.appendleft(elemento)
-
-
 def restablecer_buffer() -> None:
     """Vacía el búfer en memoria sin tocar la base (pruebas y mantenimiento)."""
     global _descartadas
@@ -400,9 +389,11 @@ def restablecer_buffer() -> None:
 def volcar_pendientes() -> int:
     """Vuelca el búfer acotado en una sesión propia y upsert por lotes.
 
-    Devuelve las visitas escritas; los errores de base dejan el lote de vuelta
-    (hasta el tope) y se registran sin IP ni ciudad.
+    Devuelve las visitas escritas. Ante un error de base descarta el lote y lo
+    registra (fail-open): un commit ambiguo no se reintenta para no duplicar
+    visitas. No guarda ni registra IP, ciudad ni ruta.
     """
+    global _descartadas
     with _volcado_lock:
         with _pendientes_lock:
             if not _pendientes:
@@ -421,9 +412,12 @@ def volcar_pendientes() -> int:
                     db.rollback()
                 except Exception:
                     pass
-                _devolver_a_cola(lote)
+                with _pendientes_lock:
+                    _descartadas += len(lote)
                 _log.warning(
-                    "visita_web_volcado_error tipo=%s", type(error).__name__
+                    "visita_web_volcado_error tipo=%s descartadas=%s",
+                    type(error).__name__,
+                    len(lote),
                 )
                 return 0
         return len(lote)
@@ -652,7 +646,9 @@ def resumen_publico(
 
     No publica nombres de ciudades, rutas, IP ni identificadores. Devuelve None
     si no hay datos; el llamador oculta la sección. Con `ahora` explícito no usa
-    la caché en memoria (pruebas deterministas).
+    la caché en memoria (pruebas deterministas). La caché de 60 s es intencional:
+    las visitas nuevas aparecen al expirar y el interruptor la invalida al
+    cambiar.
     """
     if ahora is None:
         with _CACHE_PUBLICA_LOCK:

@@ -39,6 +39,7 @@ let solicitudWeb = 0;
 let datosWeb = null;
 let ultimoAnchoSerieWeb = 0;
 let ventanaActualWeb = VENTANA_DEFECTO_WEB;
+let observadorSerieWeb = null;
 let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
 
 function localeWeb() {
@@ -277,6 +278,7 @@ function pintarTablaSerieWeb() {
 }
 
 function agregarFilaCiudadWeb(ciudad, pais, visitas, porcentaje, especial) {
+  if (!ciudadesCuerpoWeb) return;
   const tr = document.createElement("tr");
   if (especial) tr.className = "web-fila-especial";
   const celdas = [
@@ -489,13 +491,23 @@ function iniciarEstadisticasWeb() {
     cargarEstadisticasWeb(ventanaActualWeb);
   }
   if (typeof ResizeObserver === "function" && serieWeb) {
-    const observador = new ResizeObserver(() => {
+    observadorSerieWeb = new ResizeObserver(() => {
       if (!datosWeb || !datosWeb.hay_datos) return;
       const ancho = anchoMedidoWeb();
       if (Math.abs(ancho - ultimoAnchoSerieWeb) < 8) return;
       pintarSerieWeb();
     });
-    observador.observe(serieWeb);
+    observadorSerieWeb.observe(serieWeb);
+    window.addEventListener(
+      "pagehide",
+      () => {
+        if (observadorSerieWeb) {
+          observadorSerieWeb.disconnect();
+          observadorSerieWeb = null;
+        }
+      },
+      {once: true},
+    );
   } else {
     window.addEventListener("resize", () => {
       if (!datosWeb || !datosWeb.hay_datos) return;

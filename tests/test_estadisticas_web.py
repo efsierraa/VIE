@@ -214,6 +214,33 @@ def test_registrar_visita_agrupa_por_hora_pais_y_ciudad_sin_duplicar():
     assert "ip" not in {columna.name for columna in VisitaWebHora.__table__.columns}
 
 
+def test_volcado_fallido_descarta_lote_sin_duplicar(monkeypatch):
+    estadisticas_web.registrar_visita(
+        ip="", pais_cabecera="CO", ciudad_cabecera="Bogotá"
+    )
+
+    def _falla(*args, **kwargs):
+        raise RuntimeError("base caida")
+
+    monkeypatch.setattr(estadisticas_web, "_insertar_por_dialecto", _falla)
+    assert estadisticas_web.volcar_pendientes() == 0
+    assert estadisticas_web._descartadas == 1
+    monkeypatch.undo()
+    assert estadisticas_web.volcar_pendientes() == 0
+    assert _total_visitas() == 0
+
+
+def test_lector_geo_reintenta_si_el_archivo_aparece(monkeypatch, tmp_path):
+    ruta = tmp_path / "geo.mmdb"
+    monkeypatch.setenv("VIE_GEOIP_DB", str(ruta))
+    estadisticas_web.restablecer_geo()
+    assert estadisticas_web._obtener_lector() is None
+    assert estadisticas_web._geo_ultimo_intento == 0.0
+    ruta.write_bytes(b"no es una base mmdb")
+    assert estadisticas_web._obtener_lector() is None
+    assert estadisticas_web._geo_ultimo_intento > 0.0
+
+
 def test_resolver_ciudad_usa_base_local_y_no_llama_para_ip_privada(monkeypatch):
     llamadas = []
 

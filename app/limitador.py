@@ -274,19 +274,14 @@ def ip_cliente(request: Request) -> str:
 def cabecera_borde_confiable(request: Request) -> bool:
     """Indica si el peer puede dictar cabeceras de ciudad de Cloudflare.
 
-    Solo aplica en modo `cf-connecting-ip`; reutiliza la misma política de
-    confianza que `ip_cliente`: con `VIE_TRUSTED_PROXIES` solo esos peers; sin
-    redes solo si `VIE_PROXY_CONFIABLE=1` lo declara. Las cabeceras de ciudad
-    además exigen `VIE_TRUSTED_PROXIES` en `estadisticas_web.datos_de_visita`.
+    Es la autoridad única de confianza: exige modo `cf-connecting-ip` y
+    `VIE_TRUSTED_PROXIES` definido, y que el peer pertenezca a esas redes.
+    `VIE_PROXY_CONFIABLE=1` sin redes no basta para cabeceras de ciudad porque
+    un cliente directo podría falsificarlas.
     """
-    if MODO_IP != "cf-connecting-ip":
+    if MODO_IP != "cf-connecting-ip" or not PROXIES_CONFIABLES:
         return False
-    peer = _peer(request)
-    if not _peer_confiable(peer):
-        return False
-    if CONFIAR_PROXY and not PROXIES_CONFIABLES:
-        _advertir_uso_sin_redes()
-    return True
+    return _peer_confiable(_peer(request))
 
 
 def ruta_sin_limite(path: str) -> bool:
