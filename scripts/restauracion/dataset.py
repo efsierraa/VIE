@@ -64,7 +64,9 @@ def genera_perfil(rng, texto=None, L=640, w_min=1.15, w_max=3.0):
     maxw = max(0.9, (L - 60.0) / nmod)
     w = float(rng.uniform(w_min, max(w_min, min(w_max, maxw))))
     ancho = nmod * w
-    x0 = float(rng.uniform(22, max(23, L - 22 - ancho)))
+    if ancho > L - 44:
+        raise ValueError(f"El perfil no cabe en L={L}: ancho={ancho:.1f}, nmod={nmod}, w={w:.2f}")
+    x0 = float(rng.uniform(22, L - 22 - ancho))
     # warp suave (etiqueta curva/tilt)
     amp1 = rng.uniform(-1.8, 1.8); amp2 = rng.uniform(-1.2, 1.2)
     def borde(j):

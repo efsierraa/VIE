@@ -16,13 +16,12 @@ from scipy.ndimage import gaussian_filter1d
 AQUI = Path(__file__).resolve().parent
 ROOT = AQUI.parents[1]
 sys.path.insert(0, str(AQUI))
-from modelos_candidatos import crear_modelo, preparar_entrada, perdida
+from modelos_candidatos import CANDIDATOS, crear_modelo, preparar_entrada, perdida
 from modelo import Restaurador1D, TCN1D
 
 DEV = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 DATA = ROOT / 'ignored/research167_v15/bench_data.npz'
 CKPT = ROOT / 'ignored/research167_v15/ckpts'
-CKPT.mkdir(exist_ok=True)
 RES = ROOT / 'ignored/research167_v15/resultados_benchmark.json'
 
 
@@ -55,7 +54,8 @@ def evaluar(net, in_ch, X, Y, batch=512):
             xb = preparar_entrada(xb, in_ch)
             probs[k:k + batch] = torch.sigmoid(net(xb)).cpu().numpy()
     y = Y.astype(np.float32)
-    bce = float(F.binary_cross_entropy(torch.from_numpy(probs), torch.from_numpy(y)).item())
+    p = torch.from_numpy(probs).clamp(1e-6, 1 - 1e-6)
+    bce = float(F.binary_cross_entropy(p, torch.from_numpy(y)).item())
     l1 = float(np.abs(probs - y).mean())
     bit_acc = float(((probs > 0.5) == (y > 0.5)).mean())
     # correlación media por perfil
@@ -298,6 +298,8 @@ def _como_texto(arr):
     a = np.asarray(arr)
     if a.dtype.kind == 'S':
         a = np.char.decode(a, 'utf-8')
+    elif a.dtype.kind == 'O':
+        a = np.array([v.decode('utf-8') if isinstance(v, bytes) else str(v) for v in a.ravel()]).reshape(a.shape)
     return a.astype(str)
 
 
@@ -316,6 +318,11 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
             raise ValueError(f"Checkpoint {ck_path} con ch={ck['ch']} y red ch={net.ch}")
         if ck.get('dilations') is not None and list(ck['dilations']) != list(net.dilations):
             raise ValueError(f"Checkpoint {ck_path} con dilations distintas a la red")
+    else:
+        if ck.get('c') is not None and int(ck['c']) != int(net.c):
+            raise ValueError(f"Checkpoint {ck_path} con c={ck['c']} y red c={net.c}")
+        if ck.get('dil_bot') is not None and int(ck['dil_bot']) != int(net.dil_bot):
+            raise ValueError(f"Checkpoint {ck_path} con dil_bot={ck['dil_bot']} y red dil_bot={net.dil_bot}")
     sd = ck.get('state_dict')
     if not isinstance(sd, dict):
         raise ValueError(f"Checkpoint {ck_path} sin state_dict")
@@ -355,8 +362,8 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
             'riesgo_80': riesgo_cobertura(err, conf, 0.8),
             'cobertura_5': cobertura_riesgo(err, conf, 0.05),
         },
-        'grupos_video': metricas_grupo(err, Veval),
-        'grupos_etiqueta': metricas_grupo(err, Teval),
+        'grupos_video': metricas_grupo(err, _como_texto(Veval)),
+        'grupos_etiqueta': metricas_grupo(err, _como_texto(Teval)),
         'entrenado_sin_dominio_nuevo': bool(solo_viejos),
     }
     rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
@@ -375,11 +382,12 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--modo', choices=['train', 'eval', 'all'], default='all')
-    ap.add_argument('--modelos', nargs='*', default=['unet24', 'unet32', 'unet48', 'unet24_hp', 'unet24_dil4', 'tcn64', 'unet24_edge'])
+    ap.add_argument('--modelos', nargs='*', default=list(CANDIDATOS))
     ap.add_argument('--epocas', type=int, default=10)
     ap.add_argument('--solo-viejos', action='store_true')
     ap.add_argument('--seed', type=int, default=2026)
     args = ap.parse_args()
+    CKPT.mkdir(parents=True, exist_ok=True)
     datos = cargar_datos()
     if args.modo in ('train', 'all'):
         for nombre in args.modelos:

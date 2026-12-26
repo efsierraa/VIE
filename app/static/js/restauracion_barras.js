@@ -222,11 +222,19 @@
       if (!Array.isArray(meta.dilations) || meta.dilations.length !== bloques.length) {
         throw new Error("meta.dilations no coincide con los bloques exportados");
       }
+      const biasEnt = meta.layers.find((l) => l.name === "ent.bias");
+      const biasSal = meta.layers.find((l) => l.name === "sal.bias");
+      if (!biasEnt || biasEnt.shape[0] !== ch || !biasSal || biasSal.shape[0] !== 1) {
+        throw new Error("Sesgos de ent/sal inesperados en TCN1D");
+      }
       for (const indice of bloques) {
         const c1 = meta.layers.find((l) => l.name === `bloques.${indice}.conv1.weight`);
         const c2 = meta.layers.find((l) => l.name === `bloques.${indice}.conv2.weight`);
-        if (!c1 || !c2 || c1.shape[0] !== ch || c1.shape[1] !== ch || c1.shape[2] !== k
-          || c2.shape[0] !== ch || c2.shape[1] !== ch || c2.shape[2] !== 3) {
+        const b1 = meta.layers.find((l) => l.name === `bloques.${indice}.conv1.bias`);
+        const b2 = meta.layers.find((l) => l.name === `bloques.${indice}.conv2.bias`);
+        if (!c1 || !c2 || !b1 || !b2 || c1.shape[0] !== ch || c1.shape[1] !== ch || c1.shape[2] !== k
+          || c2.shape[0] !== ch || c2.shape[1] !== ch || c2.shape[2] !== 3
+          || b1.shape[0] !== ch || b2.shape[0] !== ch) {
           throw new Error(`Forma inesperada en bloques.${indice}`);
         }
       }
