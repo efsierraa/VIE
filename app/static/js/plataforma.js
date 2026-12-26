@@ -427,6 +427,10 @@ document.addEventListener("submit", async evento => {
         alert(window.t("js.plataforma.developer_credenciales_requeridas"));
         return;
       }
+      if (typeof form.checkValidity === "function" && !form.checkValidity()) {
+        if (typeof form.reportValidity === "function") form.reportValidity();
+        return;
+      }
       if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;
       await guardar("/api/plataforma/developer", "PATCH", {
         username,

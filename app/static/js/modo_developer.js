@@ -54,8 +54,10 @@
 
   let PATRON_ETIQUETA = /^[A-Za-z0-9-]{6,40}$/;
   try {
-    const patronDom = etiquetaInput.getAttribute("pattern");
-    if (patronDom) PATRON_ETIQUETA = new RegExp(patronDom);
+    let fuente = etiquetaInput.getAttribute("pattern") || "^[A-Za-z0-9-]{6,40}$";
+    if (!fuente.startsWith("^")) fuente = "^" + fuente;
+    if (!fuente.endsWith("$")) fuente += "$";
+    PATRON_ETIQUETA = new RegExp(fuente);
   } catch (err) {
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
   }
@@ -245,10 +247,10 @@
       botones.descartar.disabled = estado.grabando || estado.enviando;
     }
     if (botones.guardar) {
-      botones.guardar.disabled = estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardar.disabled = estado.grabando || estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
     }
     if (botones.guardarEnviar) {
-      botones.guardarEnviar.disabled = estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardarEnviar.disabled = estado.grabando || estado.enviando || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
     }
     if (botones.enviar) {
       botones.enviar.disabled = estado.enviando;
@@ -273,7 +275,17 @@
     previa.load();
   }
 
+  function limpiarListenerTramo() {
+    if (!previa || !estado.listenerTramo) return;
+    const {parar, limpiar} = estado.listenerTramo;
+    previa.removeEventListener("timeupdate", parar);
+    previa.removeEventListener("ended", limpiar);
+    previa.removeEventListener("pause", limpiar);
+    estado.listenerTramo = null;
+  }
+
   function liberarPreview() {
+    limpiarListenerTramo();
     if (estado.previewUrl) {
       try { URL.revokeObjectURL(estado.previewUrl); } catch (err) { /* sin URL */ }
     }
@@ -287,10 +299,6 @@
   }
 
   function reiniciarRevision() {
-    if (previa && estado.listenerTramo) {
-      previa.removeEventListener("timeupdate", estado.listenerTramo);
-      estado.listenerTramo = null;
-    }
     liberarPreview();
     estado.blob = null;
     estado.mime = "";
@@ -679,10 +687,7 @@
 
   function restablecerTramo() {
     if (!estado.blob) return;
-    if (previa && estado.listenerTramo) {
-      previa.removeEventListener("timeupdate", estado.listenerTramo);
-      estado.listenerTramo = null;
-    }
+    limpiarListenerTramo();
     estado.trimStartMs = 0;
     estado.trimEndMs = estado.durationMs;
     if (recorteInicio) recorteInicio.value = "0";
@@ -697,10 +702,7 @@
 
   function reproducirTramo() {
     if (!previa || !estado.blob) return;
-    if (estado.listenerTramo) {
-      previa.removeEventListener("timeupdate", estado.listenerTramo);
-      estado.listenerTramo = null;
-    }
+    limpiarListenerTramo();
     const inicio = estado.trimStartMs;
     let fin = Math.max(inicio + 100, estado.trimEndMs);
     if (Number.isFinite(previa.duration) && previa.duration > 0) {
@@ -710,20 +712,14 @@
     try {
       previa.currentTime = Math.max(0, inicio / 1000);
     } catch (err) { /* sin búsqueda: reproduce desde el inicio */ }
-    const limpiar = () => {
-      if (!previa) return;
-      previa.removeEventListener("timeupdate", parar);
-      previa.removeEventListener("ended", limpiar);
-      previa.removeEventListener("pause", limpiar);
-      if (estado.listenerTramo === parar) estado.listenerTramo = null;
-    };
+    const limpiar = () => limpiarListenerTramo();
     const parar = () => {
       if (previa.currentTime * 1000 >= fin || previa.ended) {
         previa.pause();
-        limpiar();
+        limpiarListenerTramo();
       }
     };
-    estado.listenerTramo = parar;
+    estado.listenerTramo = {parar, limpiar};
     previa.addEventListener("timeupdate", parar);
     previa.addEventListener("ended", limpiar);
     previa.addEventListener("pause", limpiar);
@@ -774,6 +770,7 @@
 
   async function guardarCaptura(enviarDespues) {
     limpiarAvisos();
+    if (estado.grabando) { mostrarError("developer.camara_no_lista"); return; }
     if (estado.guardando || estado.enviando || enviosEnCurso.size > 0) return;
     const etiqueta = etiquetaValida();
     if (!etiqueta) { mostrarError("developer.etiqueta_invalida"); return; }
@@ -823,11 +820,11 @@
     }
   }
 
-  function guardarSoloLogs() {
+  async function guardarSoloLogs() {
     const snapshot = asegurarLogsSnapshot();
     if (!snapshot) { mostrarError("developer.nada_para_guardar"); return; }
     estado.logsSnapshot = snapshot;
-    guardarCaptura(false);
+    await guardarCaptura(false);
   }
 
   function vaciarTablaSiVacia() {
@@ -1019,7 +1016,12 @@
   if (botones.enviar) botones.enviar.addEventListener("click", () => {
     if (estado.guardadaUuid) enviarCaptura(estado.guardadaUuid);
   });
-  if (botones.soloLogs) botones.soloLogs.addEventListener("click", guardarSoloLogs);
+  if (botones.soloLogs) botones.soloLogs.addEventListener("click", () => {
+    guardarSoloLogs().catch((err) => {
+      console.error("guardar solo logs:", err);
+      mostrarError("developer.error_generico");
+    });
+  });
   if (botones.limpiarLogs) botones.limpiarLogs.addEventListener("click", () => {
     prepararPanelLogs();
     if (window.RegistroIA && typeof window.RegistroIA.limpiar === "function") window.RegistroIA.limpiar();
@@ -1053,6 +1055,14 @@
   window.addEventListener("pagehide", () => {
     clearInterval(estado.intervaloIndicador);
     clearTimeout(estado.bucle);
+    if (estado.recorder) {
+      try { estado.recorder.onstop = null; } catch (err) { /* sin grabadora */ }
+      try { if (estado.recorder.state !== "inactive") estado.recorder.stop(); } catch (err) { /* ya detenida */ }
+    }
+    estado.recorder = null;
+    estado.grabando = false;
+    estado.chunks = [];
+    liberarPreview();
     detenerStream();
     if (typeof desuscribirRegistroIA === "function") {
       desuscribirRegistroIA();

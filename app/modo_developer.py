@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -39,6 +40,7 @@ EMAIL_DESARROLLADORES_DEFECTO = "soporte@vie-app.co"
 PATRON_ETIQUETA = re.compile(r"^[A-Za-z0-9-]{6,40}$")
 MAX_VIDEO_BYTES = 15 * 1024 * 1024
 MAX_LOGS_BYTES = 1_000_000
+MAX_SIDECAR_BYTES = 2 * 1024 * 1024
 MAX_LOGS_EVENTOS = 2500
 MAX_METADATA_BYTES = 20_000
 MAX_DURACION_MS = 60_000
@@ -194,10 +196,14 @@ def email_desarrolladores() -> str:
     """Destino del correo de capturas; no se controla desde el cliente."""
     valor = (os.environ.get("VIE_DEVELOPER_EMAIL") or "").strip() or EMAIL_DESARROLLADORES_DEFECTO
     try:
-        return normalizar_email(valor) or EMAIL_DESARROLLADORES_DEFECTO
+        correo = normalizar_email(valor) or EMAIL_DESARROLLADORES_DEFECTO
     except ContactoInvalido:
         log.warning("developer_email_invalido; se usa el destino por defecto")
         return EMAIL_DESARROLLADORES_DEFECTO
+    dominio = correo.rsplit("@", 1)[-1] if "@" in correo else ""
+    if dominio != "vie-app.co":
+        log.warning("developer_email_fuera_dominio dominio=%s", dominio)
+    return correo
 
 
 def version_app() -> str:
@@ -278,6 +284,13 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
     return actual, extension
 
 
+def _json_estricto(texto: str):
+    """Rechaza NaN/Infinity, que Python acepta pero JSON no admite."""
+    def constante_invalida(valor):
+        raise ValueError(f"constante JSON no permitida: {valor}")
+    return json.loads(texto, parse_constant=constante_invalida)
+
+
 def validar_logs(raw: str | None) -> list[dict]:
     if raw is None or not str(raw).strip():
         return []
@@ -285,7 +298,7 @@ def validar_logs(raw: str | None) -> list[dict]:
     if len(texto.encode("utf-8")) > MAX_LOGS_BYTES:
         raise CapturaInvalida("error.api.developer_logs_invalidos")
     try:
-        datos = json.loads(texto)
+        datos = _json_estricto(texto)
     except ValueError as exc:
         raise CapturaInvalida("error.api.developer_logs_invalidos") from exc
     if isinstance(datos, dict) and isinstance(datos.get("eventos"), list):
@@ -295,6 +308,9 @@ def validar_logs(raw: str | None) -> list[dict]:
     for evento in datos:
         if not isinstance(evento, dict):
             raise CapturaInvalida("error.api.developer_logs_invalidos")
+    compacto = json.dumps(datos, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(compacto) > MAX_LOGS_BYTES:
+        raise CapturaInvalida("error.api.developer_logs_invalidos")
     return datos
 
 
@@ -309,7 +325,7 @@ def validar_metadata(raw: str | None) -> dict:
     if len(texto.encode("utf-8")) > MAX_METADATA_BYTES:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
     try:
-        datos = json.loads(texto)
+        datos = _json_estricto(texto)
     except ValueError as exc:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos") from exc
     if not isinstance(datos, dict):
@@ -337,7 +353,11 @@ def validar_metadata(raw: str | None) -> dict:
     umbrales = {
         _texto_corto(clave, 40): valor
         for clave, valor in list(umbrales.items())[:20]
-        if isinstance(valor, (int, float)) and not isinstance(valor, bool)
+        if (
+            isinstance(valor, (int, float))
+            and not isinstance(valor, bool)
+            and math.isfinite(valor)
+        )
     }
     def entero_positivo(valor) -> int:
         try:
@@ -549,6 +569,8 @@ def guardar_captura(
         video_archivo=video_key,
     )
     sidecar_datos = json.dumps(sidecar, ensure_ascii=False, indent=2).encode("utf-8")
+    if len(sidecar_datos) > MAX_SIDECAR_BYTES:
+        raise CapturaInvalida("error.api.developer_logs_invalidos")
 
     base = directorio_material(db)
     escritos: list[Path] = []
@@ -565,7 +587,7 @@ def guardar_captura(
         db.commit()
         db.refresh(captura)
         return captura, True
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
         for ruta in escritos:
             ruta.unlink(missing_ok=True)
@@ -575,9 +597,11 @@ def guardar_captura(
                 .filter(DeveloperCapture.sha256 == sha, DeveloperCapture.label == etiqueta)
                 .first()
             )
-            if existente is not None and existente.user_id == user.id:
-                return existente, False
-        raise CapturaInvalida("error.api.developer_captura_duplicada")
+            if existente is not None:
+                if existente.user_id == user.id:
+                    return existente, False
+                raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
+        raise
     except Exception as exc:
         db.rollback()
         for ruta in escritos:

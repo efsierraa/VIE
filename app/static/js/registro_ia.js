@@ -7,6 +7,11 @@
   if (typeof window === "undefined" || window.RegistroIA) return;
 
   const MAX_EVENTOS = 2000;
+  const CLAVES_PERMITIDAS = new Set([
+    "t", "tipo", "backend", "gpu", "workers", "umbrales", "modelos",
+    "arch", "c", "total", "ms", "perfiles", "candidatos", "sueltos",
+    "texto", "calidad", "error", "ok", "veces", "resid",
+  ]);
   let eventos = [];
   let inicio = 0;
   let sessionId = "";
@@ -25,9 +30,8 @@
     }
     if (typeof valor === "object") {
       const salida = {};
-      const sensibles = /(token|password|passwd|secret|email|e_mail|cookie|authorization|api_?key|session|sesion|cedula|documento|celular|telefono)/i;
       for (const [clave, item] of Object.entries(valor).slice(0, 12)) {
-        if (!/^[A-Za-z0-9_-]{1,40}$/.test(clave) || sensibles.test(clave)) continue;
+        if (!CLAVES_PERMITIDAS.has(clave)) continue;
         salida[clave] = sanear(item, profundidad + 1);
       }
       return salida;

@@ -1035,12 +1035,6 @@ def _purgar_datos_de_conjuntos(
         )
     if user_ids:
         for lote in _lotes(user_ids):
-            # Las capturas propias o del conjunto ya se borraron; si por una
-            # referencia cruzada queda alguna, se desvincula antes de borrar
-            # usuarios para no dejar claves huérfanas.
-            db.query(DeveloperCapture).filter(
-                DeveloperCapture.user_id.in_(lote)
-            ).update({DeveloperCapture.user_id: None}, synchronize_session=False)
             conteo["auditoria_developer"] += (
                 db.query(DeveloperAccessAudit)
                 .filter(DeveloperAccessAudit.target_user_id.in_(lote))
@@ -1300,7 +1294,12 @@ def _eliminar_archivos(
     try:
         base_developer = directorio_material(db).resolve()
     except Exception as exc:
-        log.warning("prueba_purga_directorio_developer_error tipo=%s", type(exc).__name__)
+        log.warning(
+            "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
+            type(exc).__name__,
+            str(exc)[:200],
+            exc_info=True,
+        )
         base_developer = None
         resumen["archivos_adjuntos_error"] += len(
             [clave for clave in claves if isinstance(clave, tuple)]

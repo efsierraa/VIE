@@ -149,7 +149,7 @@
           <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
           <td><span class="chip" data-estado-envio="{{ c.email_status }}">{{ t(clave_envio) }}</span></td>
           <td class="developer-acciones">
-            {% if c.has_video %}<a class="small" href="/api/developer/capturas/{{ c.uuid }}/video">{{ t('developer.descargar_video') }}</a>{% endif %}
+            {% if c.video_key %}<a class="small" href="/api/developer/capturas/{{ c.uuid }}/video">{{ t('developer.descargar_video') }}</a>{% endif %}
             <a class="small" href="/api/developer/capturas/{{ c.uuid }}/json">{{ t('developer.descargar_json') }}</a>
             {% if c.email_status != 'enviado' and c.email_status != 'enviando' %}
             <button type="button" class="small" data-enviar-captura="{{ c.uuid }}">{{ t('developer.reenviar') }}</button>

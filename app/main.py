@@ -1762,6 +1762,29 @@ def _agregar_modo_developer_usuario() -> None:
         _vie_log.warning("users_developer_mode_columna_ya_existente error=%s", exc)
 
 
+def _asegurar_indice_developer_captures() -> None:
+    """Reafirma el índice único parcial de capturas en bases existentes."""
+    insp = inspect(engine)
+    if "developer_captures" not in insp.get_table_names():
+        return
+    if engine.dialect.name not in ("sqlite", "postgresql"):
+        return
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_developer_captures_sha_label "
+                "ON developer_captures (sha256, label) WHERE sha256 IS NOT NULL"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        _vie_log.exception("developer_captures_indice_migracion_fallo original=%s", exc)
+        raise RuntimeError(
+            "No se pudo asegurar el índice único de developer_captures"
+        ) from exc
+
+
 def _agregar_config_developer() -> None:
     """Carpeta editable de capturas del modo developer en integration_settings."""
     insp = inspect(engine)
@@ -2151,6 +2174,7 @@ def _ensure_schema():
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
     _agregar_modo_developer_usuario()  # #379: captura IA por cuenta designada
     _agregar_config_developer()  # #379: carpeta editable de capturas
+    _asegurar_indice_developer_captures()  # #379: índice único parcial
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto

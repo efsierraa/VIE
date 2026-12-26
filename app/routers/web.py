@@ -2864,7 +2864,7 @@ def developer_page(
         {
             "user": user,
             "tabs": _nav_con_disputas(db, user, None),
-            "capturas": [modo_developer.captura_dict(captura) for captura in capturas],
+            "capturas": capturas,
             "directorio_developer": modo_developer.info_directorio(db),
             "email_developer": modo_developer.email_desarrolladores(),
             "max_video_mb": modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),

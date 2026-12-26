@@ -868,6 +868,13 @@
     return false;
   }
 
+  function resumirTextoLog(valor) {
+    const texto = typeof valor === "string" ? valor : String(valor || "");
+    if (!texto) return null;
+    if (texto.length <= 8) return texto.slice(0, 3) + "…";
+    return texto.slice(0, 4) + "…" + texto.slice(-2);
+  }
+
   function emitirEventoIA(tipo, datos) {
     try {
       const registro = typeof window !== "undefined" ? window.RegistroIA : null;
@@ -1401,7 +1408,7 @@
           .sort((a, b) => b.calidad - a.calidad || b.veces - a.veces || a.costo - b.costo)
           .slice(0, 3)
           .map((c) => ({
-            texto: c.texto,
+            texto: resumirTextoLog(c.texto),
             veces: c.veces,
             resid: Number.isFinite(c.resid) ? c.resid : null,
             calidad: c.calidad,
@@ -2237,7 +2244,7 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
-      emitirEventoIA("lectura", { origen: "directa", texto: crudo, calidad: 0 });
+      emitirEventoIA("lectura", { origen: "directa", texto: resumirTextoLog(crudo), calidad: 0 });
       // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto
       // si el llamador mantiene la cámara abierta para mostrar un error.
       reiniciarFoco();
@@ -2295,7 +2302,7 @@
       respuesta.calidad = candidato.calidad;
       emitirEventoIA("lectura", {
         origen: "clasica",
-        texto: candidato.texto,
+        texto: resumirTextoLog(candidato.texto),
         calidad: candidato.calidad,
         fila: candidato.fila,
         ampliar: candidato.ampliar,
@@ -2474,7 +2481,7 @@
           respuesta.calidad = restaurado.calidad || 0;
           emitirEventoIA("lectura", {
             origen: "restauracion",
-            texto: restaurado.texto,
+            texto: resumirTextoLog(restaurado.texto),
             calidad: restaurado.calidad || 0,
           });
           reiniciarFoco();

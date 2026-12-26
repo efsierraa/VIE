@@ -5,9 +5,9 @@
       "estado": "Abre la cámara para empezar.",
       "scrollWidth": 1280,
       "clientWidth": 1280,
+      "pasosTotales": 3,
       "etiquetaVisible": true,
-      "confirmacionVisible": true,
-      "pasosTotales": 3
+      "confirmacionVisible": true
     },
     "revision": {
       "estado": "Revisa el video y guarda o descarta la captura.",
@@ -15,8 +15,8 @@
       "previewSrcBlob": true,
       "recorteVisible": true,
       "inicioMin": "0",
-      "inicioMax": "2.208",
-      "finMax": "2.208",
+      "inicioMax": "2.214",
+      "finMax": "2.214",
       "recorteTexto": "Tramo elegido: 0,0 s – 2,2 s de 2,2 s. Se conserva el video original completo.",
       "scrollWidth": 1280,
       "clientWidth": 1280
