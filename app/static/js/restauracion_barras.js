@@ -555,6 +555,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       siguienteId: 1,
       rotacion: 0,
       cachePorWorker: [],
+      pendientesPorWorker: [],
       razon: "",
       reintentoEn: 0,
     },
@@ -1254,12 +1255,22 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return buffer;
   }
 
+  function rechazarTareasWorker(w, err, filtro = null) {
+    for (const [id, tarea] of w.tareas) {
+      if (filtro && !filtro(tarea)) continue;
+      w.tareas.delete(id);
+      clearTimeout(tarea.temporizador);
+      try { tarea.reject(err); } catch (error) { /* ya rechazada */ }
+    }
+  }
+
   function manejarMensajeWorker(indice, mensaje) {
     const w = estadoAceleracion.workers;
     if (!mensaje || typeof mensaje !== "object") return;
     const tarea = w.tareas.get(mensaje.id);
     if (!tarea || tarea.indice !== indice) return;
     w.tareas.delete(mensaje.id);
+    clearTimeout(tarea.temporizador);
     if (mensaje.ok === false || mensaje.tipo === "error") {
       tarea.reject(new Error(mensaje.error || "El worker de restauración falló"));
       return;
@@ -1269,11 +1280,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   function fallarWorker(indice, err) {
     const w = estadoAceleracion.workers;
-    for (const [id, tarea] of w.tareas) {
-      if (tarea.indice !== indice) continue;
-      w.tareas.delete(id);
-      tarea.reject(err);
-    }
+    rechazarTareasWorker(w, err, (tarea) => tarea.indice === indice);
   }
 
   function enviarMensajeWorker(indice, mensaje, listaOverride = null) {
@@ -1286,11 +1293,18 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         reject(new Error("Worker de restauración no disponible"));
         return;
       }
-      w.tareas.set(id, { resolve, reject, indice });
+      const temporizador = setTimeout(() => {
+        const tarea = w.tareas.get(id);
+        if (!tarea) return;
+        w.tareas.delete(id);
+        tarea.reject(new Error("tiempo agotado esperando al worker de restauración"));
+      }, 15000);
+      w.tareas.set(id, { resolve, reject, indice, temporizador });
       try {
         worker.postMessage({ ...mensaje, id });
       } catch (err) {
         w.tareas.delete(id);
+        clearTimeout(temporizador);
         reject(err);
       }
     });
@@ -1306,12 +1320,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       for (const worker of w.lista) {
         try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
       }
-      for (const [id, tarea] of w.tareas) {
-        w.tareas.delete(id);
-        try { tarea.reject(new Error("worker pool reiniciado")); } catch (err) { /* ya rechazada */ }
-      }
+      rechazarTareasWorker(w, new Error("worker pool reiniciado"));
       w.lista = [];
       w.cachePorWorker = [];
+      w.pendientesPorWorker = [];
       w.disponibles = false;
       w.probado = false;
       w.reintentoEn = 0;
@@ -1320,6 +1332,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     w.inicializando = (async () => {
       let lista = [];
       let cachePorWorker = [];
+      let pendientesPorWorker = [];
       try {
         if (typeof Worker === "undefined") {
           w.razon = "sin-Worker";
@@ -1357,6 +1370,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           };
           lista.push(worker);
           cachePorWorker.push(new Set());
+          pendientesPorWorker.push(new Set());
         }
         await Promise.all(lista.map((_, indice) => enviarMensajeWorker(indice, {
           tipo: "init",
@@ -1372,6 +1386,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         w.urls = urls;
         w.lista = lista;
         w.cachePorWorker = cachePorWorker;
+        w.pendientesPorWorker = pendientesPorWorker;
         w.disponibles = true;
         w.razon = "";
         return true;
@@ -1379,13 +1394,11 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         for (const worker of lista) {
           try { worker.terminate(); } catch (error) { /* ya terminado */ }
         }
-        for (const tarea of w.tareas.values()) {
-          try { tarea.reject(err); } catch (error) { /* ya rechazada */ }
-        }
-        w.tareas.clear();
+        rechazarTareasWorker(w, err);
         if (generacion === estadoAceleracion.generacion) {
           w.lista = [];
           w.cachePorWorker = [];
+          w.pendientesPorWorker = [];
           w.disponibles = false;
           w.razon = String(err && err.message ? err.message : err);
         }
@@ -1413,19 +1426,29 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       // `perfil` ya llega normalizado; el worker no vuelve a normalizar.
       const mensaje = { tipo: "restaurar", clave, perfil };
       const cache = w.cachePorWorker[indiceWorker];
-      const enviarPesos = !cache || !cache.has(clave);
+      const pendiente = w.pendientesPorWorker[indiceWorker];
+      const yaEnviado = Boolean(cache && cache.has(clave));
+      const enPendiente = Boolean(pendiente && pendiente.has(clave));
+      const enviarPesos = !yaEnviado && !enPendiente;
       if (enviarPesos) {
         if (!pesos) pesos = empaquetarPesos(modelo);
         // Los pesos se envían una sola vez por worker y modelo: el clon
         // estructurado ocurre al cargar el modelo, no en cada cuadro.
         mensaje.meta = modelo.meta;
         mensaje.pesos = pesos;
+        if (pendiente) pendiente.add(clave);
       }
       return enviarMensajeWorker(indiceWorker, mensaje).then((respuesta) => {
-        if (enviarPesos && cache) cache.add(clave);
+        if (enviarPesos) {
+          if (pendiente) pendiente.delete(clave);
+          if (cache) cache.add(clave);
+        }
         if (respuesta.restaurado instanceof Float32Array) return respuesta.restaurado;
         if (respuesta.restaurado instanceof ArrayBuffer) return new Float32Array(respuesta.restaurado);
         return new Float32Array(respuesta.restaurado || []);
+      }, (err) => {
+        if (enviarPesos && pendiente) pendiente.delete(clave);
+        throw err;
       });
     });
     w.rotacion = (w.rotacion + perfiles.length) % w.lista.length;
@@ -1458,7 +1481,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     let patron = PATRON_GUIA;
     if (typeof opciones.patron === "string" && opciones.patron) {
       const flags = typeof opciones.patronFlags === "string"
-        ? opciones.patronFlags.replace(/g/g, "")
+        ? opciones.patronFlags.replace(/[gy]/g, "")
         : "";
       try {
         patron = new RegExp(opciones.patron, flags);
@@ -1505,8 +1528,16 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       && (estadoAceleracion.info.workers > 0) === w.disponibles) {
       return { ...estadoAceleracion.info };
     }
-    const gpu = await iniciarWebGPU();
-    const workers = await iniciarWorkers(opciones);
+    const gpu = await esperarConLimite(
+      iniciarWebGPU(),
+      8000,
+      "tiempo agotado inicializando WebGPU",
+    ).catch(() => false);
+    const workers = await esperarConLimite(
+      iniciarWorkers(opciones),
+      8000,
+      "tiempo agotado inicializando workers",
+    ).catch(() => false);
     estadoAceleracion.info = {
       backend: gpu ? "webgpu" : (workers ? "workers" : "js"),
       gpu,
@@ -1534,6 +1565,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     });
   }
 
+  // Devuelve null si la generación cambió o la aceleración fue liberada; los
+  // llamadores tratan null como cancelación y no como lectura válida.
   async function restaurarPerfilesAsync(modelo, perfiles, opciones = {}) {
     const lista = Array.isArray(perfiles) ? perfiles : [perfiles];
     if (!modelo) return null;
@@ -1572,6 +1605,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return verificarLoteRestaurado(salida, lista);
   }
 
+  // Devuelve null si no hay lectura o si la generación cambió; el llamador debe
+  // comprobar la generación del escáner antes de interpretar el null.
   async function decodificarBlandoAsync(restaurado, opciones = {}) {
     const generacion = estadoAceleracion.generacion;
     if (!(restaurado instanceof Float32Array) || !restaurado.length) return null;
@@ -1600,11 +1635,14 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return decodificarPerfilCompleto(restaurado, opciones);
   }
 
+  // Devuelve null si la generación cambió o la aceleración fue liberada; ese
+  // caso es cancelación y el llamador debe comprobar la generación antes de
+  // interpretarlo como ausencia de lectura.
   async function decodificarLegadoAsync(restaurado, opciones = {}) {
     const generacion = estadoAceleracion.generacion;
     if (!(restaurado instanceof Float32Array) || !restaurado.length) return [];
     await prepararAceleracion(opciones);
-    if (generacion !== estadoAceleracion.generacion) return [];
+    if (generacion !== estadoAceleracion.generacion) return null;
     if (estadoAceleracion.workers.disponibles) {
       try {
         return await decodificarEnWorkers({
@@ -1615,7 +1653,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           patronFlags: opciones.patronFlags,
         });
       } catch (err) {
-        if (err && err.liberada) return [];
+        if (err && err.liberada) return null;
         if (!err || !err.sinWorkers) {
           marcarWorkersFallidos(err);
           console.warn("Decodificación legado en worker falló; se usa el hilo principal:", err);
@@ -1628,33 +1666,30 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   async function restaurarCadenaAsync(modelos, perfil, opciones = {}) {
     const lista = (Array.isArray(modelos) ? modelos : [modelos]).filter(Boolean);
     const generacion = estadoAceleracion.generacion;
-    const vacio = () => ({
-      restaurado: new Float32Array(perfil.length),
-      candidatos: [],
-      restauradoAcumulador: null,
-    });
+    const vacio = () => ({ restaurado: null, candidatos: [], restauradoAcumulador: null });
     if (!lista.length) return vacio();
     await prepararAceleracion(opciones);
-    if (generacion !== estadoAceleracion.generacion) return vacio();
+    if (generacion !== estadoAceleracion.generacion) return null;
     let primero = null;
     let respaldo = null;
     let restauradoAcumulador = null;
     for (let i = 0; i < lista.length; i += 1) {
-      if (generacion !== estadoAceleracion.generacion) return vacio();
+      if (generacion !== estadoAceleracion.generacion) return null;
       const lote = await restaurarPerfilesAsync(lista[i], [perfil], opciones);
-      if (generacion !== estadoAceleracion.generacion) return vacio();
+      if (generacion !== estadoAceleracion.generacion) return null;
       const restaurado = Array.isArray(lote) ? lote[0] : null;
-      if (!restaurado) return vacio();
+      if (!restaurado) return null;
       if (i === 1) restauradoAcumulador = restaurado;
       const candidatos = await decodificarLegadoAsync(restaurado, opciones);
-      if (generacion !== estadoAceleracion.generacion) return vacio();
+      if (generacion !== estadoAceleracion.generacion) return null;
+      if (candidatos === null) return null;
       const salida = { restaurado, candidatos: Array.isArray(candidatos) ? candidatos : [] };
       if (!primero) primero = salida;
       if (salida.candidatos.some(esCandidatoFuerte)) return { ...salida, restauradoAcumulador };
       if (!respaldo && salida.candidatos.length) respaldo = salida;
     }
     if (respaldo) return { ...respaldo, restauradoAcumulador };
-    const base = primero || { restaurado: new Float32Array(perfil.length), candidatos: [] };
+    const base = primero || vacio();
     return { ...base, restauradoAcumulador };
   }
 
@@ -1675,12 +1710,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (const worker of w.lista) {
       try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
     }
-    for (const tarea of w.tareas.values()) {
-      const error = new Error("aceleración liberada");
-      error.liberada = true;
-      try { tarea.reject(error); } catch (err) { /* promesa ya resuelta */ }
-    }
-    w.tareas.clear();
+    const error = new Error("aceleración liberada");
+    error.liberada = true;
+    rechazarTareasWorker(w, error);
     w.probado = false;
     w.disponibles = false;
     w.inicializando = null;
@@ -1688,6 +1720,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     w.urls = null;
     w.rotacion = 0;
     w.cachePorWorker = [];
+    w.pendientesPorWorker = [];
     w.razon = "";
     w.reintentoEn = 0;
     estadoAceleracion.opciones = {};

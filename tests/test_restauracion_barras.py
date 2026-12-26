@@ -88,6 +88,7 @@ def test_paginas_declaran_restaurador_diferido_antes_del_lector():
     for nombre in ("guarda.html", "guarda_paquetes.html"):
         html = (RAIZ / "app" / "templates" / nombre).read_text(encoding="utf-8")
         assert 'data-modulo-restauracion="{{ estatico(\'/static/js/restauracion_barras.js\') }}"' in html
+        assert 'data-worker-restauracion="{{ estatico(\'/static/js/restauracion_worker.js\') }}"' in html
         assert '<script src="{{ estatico(\'/static/js/restauracion_barras.js\') }}"' not in html
         pos_rest = html.find("estatico('/static/js/restauracion_barras.js')")
         pos_lector = html.find("estatico('/static/js/escaneo_barras.js')")

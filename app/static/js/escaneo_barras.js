@@ -853,6 +853,8 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  // Peso de voto de un candidato blando en el consenso por texto: equivale a
+  // 20 lecturas duras, igual que antes de extraer la constante.
   const VOTOS_RESTAURACION_BLANDA = 20;
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
@@ -1215,7 +1217,7 @@
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
         const patronBase = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
-        const patronGuia = new RegExp(patronBase.source, patronBase.flags.replace(/g/g, ""));
+        const patronGuia = new RegExp(patronBase.source, patronBase.flags.replace(/[gy]/g, ""));
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
@@ -1239,21 +1241,24 @@
             && (typeof api.restaurarPerfil === "function" || typeof api.restaurarPerfilesAsync === "function");
           const lotePerfiles = puedeRestaurar ? perfiles.slice(inicioPerfiles) : [];
           if (lotePerfiles.length) {
-            const restaurados = typeof api.restaurarPerfilesAsync === "function"
-              ? await api.restaurarPerfilesAsync(
-                restauracion.modeloPrincipal,
-                lotePerfiles.map((item) => item.perfil),
-              )
-              : lotePerfiles.map((item) => api.restaurarPerfil(restauracion.modeloPrincipal, item.perfil));
-            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-            if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
+            let restaurados = null;
+            try {
+              restaurados = typeof api.restaurarPerfilesAsync === "function"
+                ? await api.restaurarPerfilesAsync(
+                  restauracion.modeloPrincipal,
+                  lotePerfiles.map((item) => item.perfil),
+                )
+                : lotePerfiles.map((item) => api.restaurarPerfil(restauracion.modeloPrincipal, item.perfil));
+            } catch (err) {
               if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-              console.warn("La restauración devolvió un lote incompleto; se omite este lote");
+              console.warn("La restauración async falló; se omite este lote:", err);
               continue;
             }
-            if (typeof api.prepararAceleracion === "function") {
-              await api.prepararAceleracion();
-              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (restaurados === null) continue;
+            if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
+              console.warn("La restauración devolvió un lote incompleto; se omite este lote");
+              continue;
             }
             const decodificados = await Promise.all(restaurados.map((restaurado) => {
               if (typeof api.decodificarBlandoAsync === "function") {
@@ -1269,13 +1274,17 @@
                   umbral: umbrales.aceptable,
                   api: util,
                   validador,
+                  patron: patronGuia.source,
+                  patronFlags: patronGuia.flags,
+                  longitudAutomatica: true,
                 }));
               }
               return Promise.resolve(null);
             }));
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             for (const blando of decodificados) {
-              if (!blando || !blando.texto || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
+              if (!blando || typeof blando !== "object" || typeof blando.texto !== "string"
+                || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
               if (blando.resid <= umbrales.fuerte) {
                 const calidad = calidadResiduo(blando.resid);
                 const previo = candidatos.get(blando.texto)
