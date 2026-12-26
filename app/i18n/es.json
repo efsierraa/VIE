@@ -3605,5 +3605,7 @@
   "error.api.developer_conflicto_guardado": "No se pudo guardar la captura; vuelve a intentarlo.",
   "error.api.developer_adjuntos_grande": "El video y el sidecar juntos superan el límite de correo ({max} MB).",
   "js.plataforma.developer_credenciales_invalidas": "Revisa el usuario y el código del conjunto: no cumplen el formato requerido.",
-  "developer.grabacion_incompleta": "La grabación se interrumpió por un error y se descartó; intenta grabar de nuevo."
+  "developer.grabacion_incompleta": "La grabación se interrumpió por un error y se descartó; intenta grabar de nuevo.",
+  "error.api.developer_cuota_capturas": "Alcanzaste el límite de capturas guardadas; elimina alguna antes de subir otra.",
+  "error.api.developer_guardado_fallido": "No se pudo guardar el cambio del modo developer; inténtalo de nuevo."
 }

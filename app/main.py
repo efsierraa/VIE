@@ -1801,24 +1801,35 @@ def _asegurar_indice_developer_captures() -> None:
                         coincidencia[0][2] == 1
                         and coincidencia[0][4] == 1
                         and columnas == ["sha256", "label"]
-                        and "where" in definicion
-                        and "sha256 is not null" in definicion
+                        and "where" in " ".join(definicion.split())
+                        and "sha256 is not null" in " ".join(definicion.split())
                     )
             else:
                 fila = conn.exec_driver_sql(
                     "SELECT i.indisunique, i.indpred IS NOT NULL, "
-                    "pg_get_indexdef(i.indexrelid) "
+                    "pg_get_expr(i.indpred, i.indrelid) "
                     "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
                     "WHERE c.relname = 'ix_developer_captures_sha_label'"
                 ).first()
                 if fila is not None:
                     existe = True
-                    definicion = str(fila[2]).lower()
+                    columnas = [
+                        str(item[0]).lower()
+                        for item in conn.exec_driver_sql(
+                            "SELECT a.attname FROM pg_index i "
+                            "JOIN pg_class c ON c.oid = i.indexrelid "
+                            "JOIN pg_attribute a ON a.attrelid = i.indrelid "
+                            "AND a.attnum = ANY(i.indkey) "
+                            "WHERE c.relname = 'ix_developer_captures_sha_label' "
+                            "ORDER BY array_position(i.indkey, a.attnum)"
+                        ).all()
+                    ]
+                    predicado = " ".join(str(fila[2] or "").lower().split())
                     correcto = bool(
                         fila[0]
                         and fila[1]
-                        and "(sha256, label)" in definicion
-                        and "sha256 is not null" in definicion
+                        and columnas == ["sha256", "label"]
+                        and predicado == "sha256 is not null"
                     )
             if correcto:
                 return

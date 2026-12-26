@@ -240,6 +240,10 @@ sesión y que el archivo resuelto quede dentro de la carpeta configurada.
   SMTP; un reintento sobre `error` o `no_configurado` reutiliza la misma fila y los
   mismos archivos.
 
+Cuota: cada cuenta puede conservar hasta 100 capturas activas; al superar el tope
+el servidor rechaza nuevas capturas (`error.api.developer_cuota_capturas`) para evitar
+agotar el disco. El límite se aplica por `user_id` en `developer_captures`.
+
 Límite operativo: el video máximo (15 MB) más el sidecar (hasta ~1 MB) queda por
 debajo de 20 MB, dentro del límite global de solicitud de 32 MiB y del límite típico
 de adjuntos SMTP de 25 MB. Si el proveedor de correo configurado tiene un límite menor,
@@ -272,7 +276,7 @@ propone mover el video a un almacenamiento con enlace firmado.
 | `PATCH /api/plataforma/developer/config` | `superadmin` | `{material_dir}`; vacío vuelve al entorno/defecto. Devuelve `configurado`, `entorno`, `efectivo`, `defecto` y `origen`. |
 | `GET /developer` | cuenta con `developer_mode` | Página del laboratorio y lista de capturas propias. |
 | `GET /api/developer/capturas` | cuenta con `developer_mode` | Últimas 50 capturas propias. |
-| `POST /api/developer/capturas` | cuenta con `developer_mode` | Crea una captura; límite de 30 por hora por IP. |
+| `POST /api/developer/capturas` | cuenta con `developer_mode` | Crea una captura; límite de 30 por hora por IP y 100 capturas activas por cuenta. |
 | `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Envía o reintenta el correo; límite de 20 por hora por IP. |
 | `GET /api/developer/capturas/{uuid}/video` | dueño de la captura | Descarga autenticada del video. |
 | `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga autenticada del sidecar JSON. |

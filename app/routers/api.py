@@ -7275,7 +7275,14 @@ def actualizar_modo_developer(
             )
         )
         cambios.append(f"modo developer {accion}")
-        db.commit()
+        try:
+            db.commit()
+        except SQLAlchemyError as exc:
+            db.rollback()
+            log.exception("plataforma_developer_commit_fallo")
+            raise HTTPException(
+                500, i18n.t("error.api.developer_guardado_fallido")
+            ) from exc
         log.info(
             "plataforma_developer_%s usuario=%s rol=%s conjunto=%s por=%s",
             accion,
@@ -7284,8 +7291,6 @@ def actualizar_modo_developer(
             getattr(objetivo.conjunto, "code", ""),
             admin.username,
         )
-    else:
-        db.rollback()
     return {
         "ok": True,
         "cambiado": bool(cambios),
@@ -7344,7 +7349,7 @@ def listar_capturas_developer(
 @router.post("/developer/capturas")
 async def crear_captura_developer(
     request: Request,
-    label: str = Form(...),
+    label: str = Form(""),
     consentimiento: str = Form(""),
     confirmacion_etiqueta: str = Form(""),
     notas_etiqueta: str = Form(""),

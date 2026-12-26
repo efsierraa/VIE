@@ -3605,5 +3605,7 @@
   "error.api.developer_conflicto_guardado": "Impossible d’enregistrer la capture ; veuillez réessayer.",
   "error.api.developer_adjuntos_grande": "La vidéo et le sidecar dépassent ensemble la limite de courriel ({max} Mo).",
   "js.plataforma.developer_credenciales_invalidas": "Vérifiez le nom d’utilisateur et le code de l’immeuble : ils ne respectent pas le format requis.",
-  "developer.grabacion_incompleta": "L’enregistrement a été interrompu par une erreur et supprimé ; veuillez réessayer."
+  "developer.grabacion_incompleta": "L’enregistrement a été interrompu par une erreur et supprimé ; veuillez réessayer.",
+  "error.api.developer_cuota_capturas": "Vous avez atteint la limite de captures enregistrées ; supprimez-en une avant d’en envoyer une autre.",
+  "error.api.developer_guardado_fallido": "La modification du mode développeur n’a pas pu être enregistrée ; veuillez réessayer."
 }

@@ -101,7 +101,7 @@
     logsSnapshot: null,
     guardadaUuid: null,
     intervaloIndicador: null,
-    ocupado: false,
+    detectando: false,
     sobreLimite: false,
     finalizandoGrabacion: false,
     listenerTramo: null,
@@ -391,15 +391,15 @@
     if (!estado.camara) return;
     estado.bucle = setTimeout(async () => {
       if (!estado.camara || !estado.reader) return;
-      if (!estado.ocupado) {
-        estado.ocupado = true;
+      if (!estado.detectando) {
+        estado.detectando = true;
         try {
           const resultado = await estado.reader.detectar();
           if (estado.camara && resultado && resultado.valor) mostrarLectura(resultado.valor);
         } catch (err) {
           console.debug("lector developer:", err);
         } finally {
-          estado.ocupado = false;
+          estado.detectando = false;
         }
       }
       programarTick();
@@ -584,7 +584,6 @@
       estado.chunks.push(evento.data);
       estado.bytesGrabados += evento.data.size;
       if (estado.bytesGrabados > MAX_VIDEO_BYTES) {
-        mostrarError("developer.limite_tamano");
         estado.sobreLimite = true;
         estado.chunks = [];
         detenerGrabacion();
@@ -649,6 +648,8 @@
       estado.chunks = [];
       estado.bytesGrabados = 0;
       reiniciarRevision();
+      mostrarError("developer.limite_tamano");
+      mostrarEstado("developer.estado_error");
       estado.finalizandoGrabacion = false;
       return;
     }
@@ -763,7 +764,7 @@
     previa.play().catch((err) => console.debug("reproducir tramo:", err));
   }
 
-  function datosMetadata() {
+  function datosMetadata(incluirVideo = true) {
     const info = window.RestauracionBarras && typeof window.RestauracionBarras.informacionAceleracion === "function"
       ? window.RestauracionBarras.informacionAceleracion()
       : {};
@@ -782,7 +783,7 @@
       umbrales: window.RestauracionBarras ? window.RestauracionBarras.umbralesResiduo || {} : {},
       ancho: estado.anchoPx || video.videoWidth || 0,
       alto: estado.altoPx || video.videoHeight || 0,
-      recorte: estado.blob && estado.durationMs > 0 && estado.trimEndMs > estado.trimStartMs
+      recorte: incluirVideo && estado.blob && estado.durationMs > 0 && estado.trimEndMs > estado.trimStartMs
         ? {
           inicio_ms: estado.trimStartMs,
           fin_ms: estado.trimEndMs,
@@ -806,7 +807,7 @@
     return estado.logsSnapshot || {schema_version: "1.0", session_id: "", started_at: null, ended_at: new Date().toISOString(), truncado: false, total: 0, eventos: []};
   }
 
-  async function guardarCaptura(enviarDespues) {
+  async function guardarCaptura(enviarDespues, incluirVideo = true) {
     limpiarAvisos();
     if (estado.grabando) { mostrarError("developer.camara_no_lista"); return; }
     if (flujoOcupado()) return;
@@ -814,7 +815,8 @@
     if (!etiqueta) { mostrarError("developer.etiqueta_invalida"); return; }
     if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
     if (!hayConfirmacion()) { mostrarError("developer.confirmacion_requerida"); return; }
-    if (!estado.blob && !estado.logsSnapshot) { mostrarError("developer.nada_para_guardar"); return; }
+    const conVideo = Boolean(incluirVideo && estado.blob);
+    if (!conVideo && !estado.logsSnapshot) { mostrarError("developer.nada_para_guardar"); return; }
     const snapshot = asegurarLogsSnapshot();
     const form = new FormData();
     form.append("label", etiqueta);
@@ -822,14 +824,15 @@
     form.append("confirmacion_etiqueta", "1");
     form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
     form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
-    form.append("duracion_ms", String(estado.blob ? estado.durationMs : 0));
-    form.append("metadata", JSON.stringify(datosMetadata()));
+    form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
+    form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
     form.append("logs", JSON.stringify(snapshot.eventos || []));
-    if (estado.blob) form.append("video", estado.blob, nombreArchivoVideo());
+    if (conVideo) form.append("video", estado.blob, nombreArchivoVideo());
     estado.guardando = true;
     estado.enviando = true;
     actualizarBotones();
     mostrarEstado("developer.estado_guardando");
+    let uuidParaEnviar = null;
     try {
       const respuesta = await fetch("/api/developer/capturas", {method: "POST", body: form});
       const datos = await respuesta.json().catch(() => ({}));
@@ -843,10 +846,7 @@
       agregarFilaCaptura(captura);
       mostrarAviso("developer.guardado_ok");
       mostrarEstado("developer.estado_guardada");
-      if (enviarDespues && estado.guardadaUuid) {
-        await enviarCaptura(estado.guardadaUuid, true);
-        return;
-      }
+      if (enviarDespues && estado.guardadaUuid) uuidParaEnviar = estado.guardadaUuid;
     } catch (err) {
       console.error("guardar captura:", err);
       mostrarError("developer.error_red");
@@ -856,13 +856,14 @@
       estado.enviando = enviosEnCurso.size > 0;
       actualizarBotones();
     }
+    if (uuidParaEnviar) await enviarCaptura(uuidParaEnviar);
   }
 
   async function guardarSoloLogs() {
     const snapshot = asegurarLogsSnapshot();
     if (!snapshot) { mostrarError("developer.nada_para_guardar"); return; }
     estado.logsSnapshot = snapshot;
-    await guardarCaptura(false);
+    await guardarCaptura(false, false);
   }
 
   function vaciarTablaSiVacia() {
@@ -1068,6 +1069,7 @@
     prepararPanelLogs();
     if (window.RegistroIA && typeof window.RegistroIA.limpiar === "function") window.RegistroIA.limpiar();
     estado.sesionEventosDesde = window.RegistroIA ? window.RegistroIA.cantidad() : 0;
+    estado.logsSnapshot = null;
   });
   if (recorteInicio) recorteInicio.addEventListener("input", leerRecorteSliders);
   if (recorteFin) recorteFin.addEventListener("input", leerRecorteSliders);

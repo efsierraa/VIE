@@ -1368,8 +1368,7 @@ def purgar_pruebas_vencidas(
             str(exc)[:200],
             exc_info=True,
         )
-        resumen["errores"] += 1
-        return resumen
+        base_developer = None
 
     for prueba_id, suscripcion_id, conjunto_id in candidatas:
         resultado: dict | None = None

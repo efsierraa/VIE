@@ -887,7 +887,12 @@
     try {
       const registro = registroIARef
         || (typeof window !== "undefined" ? window.RegistroIA : null);
-      if (registro && typeof registro.registrar === "function" && registro.activo()) {
+      if (
+        registro
+        && typeof registro.registrar === "function"
+        && typeof registro.activo === "function"
+        && registro.activo()
+      ) {
         registroIARef = registro;
         registro.registrar(tipo, datos);
       }

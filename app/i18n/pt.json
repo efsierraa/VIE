@@ -3605,5 +3605,7 @@
   "error.api.developer_conflicto_guardado": "Não foi possível salvar a captura; tente novamente.",
   "error.api.developer_adjuntos_grande": "O vídeo e o sidecar juntos superam o limite de e-mail ({max} MB).",
   "js.plataforma.developer_credenciales_invalidas": "Verifique o usuário e o código do condomínio: não atendem ao formato exigido.",
-  "developer.grabacion_incompleta": "A gravação foi interrompida por um erro e descartada; tente gravar novamente."
+  "developer.grabacion_incompleta": "A gravação foi interrompida por um erro e descartada; tente gravar novamente.",
+  "error.api.developer_cuota_capturas": "Você atingiu o limite de capturas salvas; remova alguma antes de enviar outra.",
+  "error.api.developer_guardado_fallido": "Não foi possível salvar a alteração do modo desenvolvedor; tente novamente."
 }

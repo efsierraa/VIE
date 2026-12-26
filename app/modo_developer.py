@@ -40,6 +40,7 @@ EMAIL_DESARROLLADORES_DEFECTO = "soporte@vie-app.co"
 PATRON_ETIQUETA = re.compile(r"^[A-Za-z0-9-]{6,40}$")
 MAX_VIDEO_BYTES = 15 * 1024 * 1024
 MAX_LOGS_BYTES = 1_000_000
+MAX_CAPTURAS_POR_USUARIO = 100
 MAX_SIDECAR_BYTES = 2 * 1024 * 1024
 MAX_LOGS_EVENTOS = 2500
 MAX_METADATA_BYTES = 20_000
@@ -300,7 +301,12 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
         # El brand mayor distingue QuickTime (“qt  ”) de MP4/ISOBMFF. No se
         # toma el MIME declarado para decidir el contenido real.
         brand = datos[8:12]
-        actual = "video/quicktime" if brand.startswith(b"qt") else "video/mp4"
+        if brand.startswith(b"qt"):
+            actual = "video/quicktime"
+        elif brand in (b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"msnv", b"dash"):
+            actual = "video/mp4"
+        else:
+            raise CapturaInvalida("error.api.developer_mime_invalido")
     else:
         raise CapturaInvalida("error.api.developer_mime_invalido")
     if claim not in MIMES_OPCIONALES and MIMES_VIDEO[claim][1] != MIMES_VIDEO[actual][1]:
@@ -548,6 +554,13 @@ def guardar_captura(
             if existente.user_id == user.id:
                 return existente, False
             raise CapturaInvalida("error.api.developer_captura_duplicada")
+    total_usuario = (
+        db.query(DeveloperCapture)
+        .filter(DeveloperCapture.user_id == user.id)
+        .count()
+    )
+    if total_usuario >= MAX_CAPTURAS_POR_USUARIO:
+        raise CapturaInvalida("error.api.developer_cuota_capturas")
 
     ahora = utcnow()
     uuid = str(uuid4())
@@ -784,7 +797,7 @@ def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) ->
                 db.query(DeveloperCapture)
                 .filter(
                     DeveloperCapture.id == captura.id,
-                    DeveloperCapture.email_status != "enviado",
+                    DeveloperCapture.email_status == "enviando",
                 )
                 .update(
                     {
@@ -834,7 +847,7 @@ async def enviar_correo_captura(
     ):
         db.query(DeveloperCapture).filter(
             DeveloperCapture.id == captura.id,
-            DeveloperCapture.email_status != "enviado",
+            ~DeveloperCapture.email_status.in_(("enviado", "enviando")),
         ).update(
             {"email_status": "no_configurado", "email_error": None},
             synchronize_session=False,
@@ -849,6 +862,8 @@ async def enviar_correo_captura(
                 "ya_enviado": True,
                 "message_id": captura.email_message_id or "",
             }
+        if captura.email_status == "enviando":
+            raise EnvioEnCurso()
         raise SMTPNoDisponible()
 
     # Reclamo atómico antes de abrir SMTP: dos pestañas no pueden duplicar el
@@ -860,6 +875,7 @@ async def enviar_correo_captura(
         db.query(DeveloperCapture)
         .filter(
             DeveloperCapture.id == captura.id,
+            DeveloperCapture.email_status != "enviado",
             or_(
                 DeveloperCapture.email_status != "enviando",
                 DeveloperCapture.updated_at < limite_viejo,
