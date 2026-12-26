@@ -13,7 +13,13 @@ const modelos = new Map();
 
 function responderError(id, err) {
   const texto = err && err.message ? err.message : String(err);
-  self.postMessage({ tipo: "error", id, ok: false, error: texto });
+  self.postMessage({
+    tipo: "error",
+    id,
+    ok: false,
+    error: texto,
+    codigo: err && err.codigo ? err.codigo : "",
+  });
 }
 
 function urlModuloVersionada(valor, rutaEsperada) {
@@ -40,7 +46,14 @@ function cargarModulos(mensaje) {
   // Los dos módulos son scripts clásicos que publican su API en window; en
   // este worker dedicado window es el propio global y no hace falta restaurarlo.
   self.window = self;
-  importScripts(urlEscaneo, urlModulo);
+  try {
+    importScripts(urlEscaneo, urlModulo);
+  } catch (err) {
+    const error = new Error("No se pudieron cargar los módulos de restauración: "
+      + (err && err.message ? err.message : err));
+    error.codigo = "modulo-no-carga";
+    throw error;
+  }
   RB = self.RestauracionBarras;
   util = self.EscaneoBarras && self.EscaneoBarras.utilidades;
   if (!RB || !util) throw new Error("Los módulos de restauración no se cargaron en el worker");
@@ -50,7 +63,7 @@ function cargarModulos(mensaje) {
   }
 }
 
-function criarModeloWorker(mensaje) {
+function crearModeloWorker(mensaje) {
   const existente = modelos.get(mensaje.clave);
   if (existente) return existente;
   if (!mensaje.meta || !mensaje.pesos) {
@@ -65,7 +78,7 @@ function criarModeloWorker(mensaje) {
 }
 
 function restaurar(mensaje) {
-  const modelo = criarModeloWorker(mensaje);
+  const modelo = crearModeloWorker(mensaje);
   const perfil = mensaje.perfil instanceof Float32Array
     ? mensaje.perfil
     : Float32Array.from(mensaje.perfil || []);

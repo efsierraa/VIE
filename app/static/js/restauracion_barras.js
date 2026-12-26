@@ -554,7 +554,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       grafos: new WeakMap(),
       espacios: new Map(),
       buffersPesos: new Set(),
-      buffersParams: new Set(),
+      listaGrafos: new Set(),
       modelosFallidos: new WeakSet(),
     },
     generacion: 0,
@@ -596,6 +596,21 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
+  function baseScriptsRestauracion() {
+    try {
+      if (typeof window !== "undefined" && window.location && window.location.origin
+        && URL_MODULO_ACTUAL) {
+        const actual = new URL(URL_MODULO_ACTUAL, window.location.origin);
+        if (actual.origin === window.location.origin) {
+          return actual.pathname.replace(/\/[^/]*$/, "");
+        }
+      }
+    } catch (err) {
+      // Sin URL del módulo se conserva la ruta de montaje habitual.
+    }
+    return "/static/js";
+  }
+
   function buscarUrlScript(nombreArchivo) {
     if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return "";
     let nodos = [];
@@ -613,6 +628,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function obtenerUrlsAceleracion(opciones = {}) {
+    const base = baseScriptsRestauracion();
     let urlWorker = opciones.urlWorker || "";
     let urlModulo = opciones.urlModulo || URL_MODULO_ACTUAL || "";
     let urlEscaneo = opciones.urlEscaneo || "";
@@ -627,13 +643,13 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           }
         }
       }
-      if (!urlEscaneo) urlEscaneo = buscarUrlScript("/static/js/escaneo_barras.js");
-      if (!urlModulo) urlModulo = buscarUrlScript("/static/js/restauracion_barras.js");
+      if (!urlEscaneo) urlEscaneo = buscarUrlScript(base + "/escaneo_barras.js");
+      if (!urlModulo) urlModulo = buscarUrlScript(base + "/restauracion_barras.js");
     }
     return {
-      urlWorker: urlModuloSegura(urlWorker, "/static/js/restauracion_worker.js"),
-      urlModulo: urlModuloSegura(urlModulo, "/static/js/restauracion_barras.js"),
-      urlEscaneo: urlModuloSegura(urlEscaneo, "/static/js/escaneo_barras.js"),
+      urlWorker: urlModuloSegura(urlWorker, base + "/restauracion_worker.js"),
+      urlModulo: urlModuloSegura(urlModulo, base + "/restauracion_barras.js"),
+      urlEscaneo: urlModuloSegura(urlEscaneo, base + "/escaneo_barras.js"),
     };
   }
 
@@ -804,27 +820,36 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     destruirBufferGpu(espacio.staging);
   }
 
-  function invalidarGrafosGpu() {
+  function invalidarGrafosGpu(espacio = null) {
     const g = estadoAceleracion.gpu;
-    for (const buffer of g.buffersParams) destruirBufferGpu(buffer);
-    g.buffersParams = new Set();
-    // La cola de GPU serializa las inferencias: cuando se invalida un grafo no
-    // hay otra inferencia en curso que use un bind group anterior.
-    g.grafos = new WeakMap();
+    if (!espacio) {
+      for (const grafo of g.listaGrafos) destruirBufferGpu(grafo.paramsBuffer);
+      g.listaGrafos = new Set();
+      g.grafos = new WeakMap();
+      return;
+    }
+    // La cola de GPU serializa las inferencias: solo los grafos del espacio
+    // desalojado quedan inválidos y se reconstruyen en la siguiente inferencia.
+    for (const grafo of Array.from(g.listaGrafos)) {
+      if (grafo.espacio !== espacio) continue;
+      destruirBufferGpu(grafo.paramsBuffer);
+      grafo.invalido = true;
+      g.listaGrafos.delete(grafo);
+    }
   }
 
   function destruirRecursosGpu() {
     const g = estadoAceleracion.gpu;
+    invalidarGrafosGpu();
     for (const espacio of g.espacios.values()) destruirEspacioGpu(espacio);
     for (const buffer of g.buffersPesos) destruirBufferGpu(buffer);
-    for (const buffer of g.buffersParams) destruirBufferGpu(buffer);
     destruirBufferGpu(g.dummy);
     if (g.device) {
       try { g.device.destroy(); } catch (err) { /* dispositivo ya cerrado */ }
     }
     g.espacios = new Map();
     g.buffersPesos = new Set();
-    g.buffersParams = new Set();
+    g.listaGrafos = new Set();
     g.pesos = new WeakMap();
     g.grafos = new WeakMap();
     g.modelosFallidos = new WeakSet();
@@ -845,6 +870,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   function esperarConLimite(promesa, ms, mensaje) {
     let temporizador = null;
+    Promise.resolve(promesa).catch(() => {});
     const limite = new Promise((resolve, reject) => {
       temporizador = setTimeout(() => reject(new Error(mensaje)), ms);
     });
@@ -906,13 +932,11 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (cache.size >= 4) {
       const [claveVieja, espacioViejo] = cache.entries().next().value;
       cache.delete(claveVieja);
+      invalidarGrafosGpu(espacioViejo);
       destruirEspacioGpu(espacioViejo);
-      // Los grafos existentes pueden apuntar a los buffers destruidos; se
-      // reconstruyen con su espacio en la siguiente inferencia.
-      invalidarGrafosGpu();
     }
     const uso = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
-    espacio = { buffers: new Map(), paramsBuffers: [], staging: null };
+    espacio = { buffers: new Map(), staging: null };
     for (const [nombre, elementos] of Object.entries(tamanos)) {
       espacio.buffers.set(nombre, device.createBuffer({
         size: Math.max(4, elementos * 4),
@@ -936,7 +960,6 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       label: "restauracion:params",
     });
-    estadoAceleracion.gpu.buffersParams.add(paramsBuffer);
     const relleno = new ArrayBuffer(ops.length * 256);
     const palabras = new Uint32Array(relleno);
     ops.forEach((op, indice) => {
@@ -964,12 +987,15 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         },
       ],
     }));
-    return ops.map((op, indice) => ({
-      pipeline: op.pipeline,
-      bindGroup: entradas[indice],
-      len: op.len,
-      out_c: op.out_c,
-    }));
+    return {
+      peticiones: ops.map((op, indice) => ({
+        pipeline: op.pipeline,
+        bindGroup: entradas[indice],
+        len: op.len,
+        out_c: op.out_c,
+      })),
+      paramsBuffer,
+    };
   }
 
   function errorModeloGpu(mensaje) {
@@ -1086,8 +1112,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     agregarConv("d1in", "d1a", "d1.conv1", 5, 1, 1);
     agregarConv("d1a", "d1", "d1.conv2", 3, 1, 1);
     agregarConv("d1", "salida", "out", 3, 1, 2);
-    const peticiones = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
-    return { ops: peticiones, espacio, Lp };
+    const { peticiones, paramsBuffer } = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
+    return { ops: peticiones, espacio, Lp, paramsBuffer };
   }
 
   function crearGrafoTcnGpu(device, modelo, Lp) {
@@ -1144,8 +1170,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       siguiente = temporal;
     }
     agregarConv(actual, "salida", "sal", 3, 1, 2);
-    const peticiones = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
-    return { ops: peticiones, espacio, Lp };
+    const { peticiones, paramsBuffer } = construirPeticionesGpu(device, g.layout, g.dummy, ops, espacio);
+    return { ops: peticiones, espacio, Lp, paramsBuffer };
   }
 
   function obtenerGrafoGpu(device, modelo, Lp) {
@@ -1161,13 +1187,15 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       ? `tcn:${Lp}`
       : `unet:${meta.c}:${meta.in_ch || 1}:${meta.dil_bot || 2}:${Lp}`;
     let grafo = porModelo.get(clave);
-    if (grafo) return grafo;
+    if (grafo && !grafo.invalido) return grafo;
     if (!Number.isInteger(Lp) || Lp < 8 || Lp % 8 !== 0) {
       throw new Error("Lp inválido para WebGPU: " + Lp);
     }
     if (arch === "TCN1D") grafo = crearGrafoTcnGpu(device, modelo, Lp);
     else if (arch === "Restaurador1D" && meta.c) grafo = crearGrafoUnetGpu(device, modelo, Lp);
     else throw errorModeloGpu("Modelo sin arquitectura/canales normalizados: " + arch);
+    grafo.invalido = false;
+    g.listaGrafos.add(grafo);
     porModelo.set(clave, grafo);
     return grafo;
   }
@@ -1195,8 +1223,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const espacio = grafo.espacio;
     let fallo = null;
     let errorScope = null;
-    device.pushErrorScope("validation");
+    let scopeAbierto = false;
     try {
+      device.pushErrorScope("validation");
+      scopeAbierto = true;
       device.queue.writeBuffer(espacio.buffers.get("entrada"), 0, entrada);
       const encoder = device.createCommandEncoder({ label: "restauracion" });
       // Un pase por operación: la siguiente lee lo que escribió la anterior.
@@ -1210,20 +1240,22 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       encoder.copyBufferToBuffer(espacio.buffers.get("salida"), 0, espacio.staging, 0, L * 4);
       device.queue.submit([encoder.finish()]);
     } finally {
-      try {
-        fallo = await esperarConLimite(
-          device.popErrorScope().catch(() => null),
-          5000,
-          "tiempo agotado al cerrar el scope de WebGPU",
-        );
-      } catch (err) {
-        errorScope = err;
+      if (scopeAbierto) {
+        try {
+          fallo = await esperarConLimite(
+            device.popErrorScope().catch(() => null),
+            5000,
+            "tiempo agotado al cerrar el scope de WebGPU",
+          );
+        } catch (err) {
+          errorScope = err;
+        }
       }
     }
     if (errorScope) throw errorScope;
     if (fallo) {
       const error = new Error("Error de validación WebGPU: " + fallo.message);
-      error.modelo = true;
+      error.validacion = true;
       throw error;
     }
     let mapeado = false;
@@ -1293,7 +1325,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     w.tareas.delete(mensaje.id);
     clearTimeout(tarea.temporizador);
     if (mensaje.ok === false || mensaje.tipo === "error") {
-      tarea.reject(new Error(mensaje.error || "El worker de restauración falló"));
+      const error = new Error(mensaje.error || "El worker de restauración falló");
+      if (mensaje.codigo) error.codigo = mensaje.codigo;
+      tarea.reject(error);
       return;
     }
     tarea.resolve(mensaje);
@@ -1423,7 +1457,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           w.cachePorWorker = [];
           w.pendientesPorWorker = [];
           w.disponibles = false;
-          w.razon = String(err && err.message ? err.message : err);
+          w.razon = err && err.codigo === "modulo-no-carga"
+            ? "modulo-no-carga"
+            : String(err && err.message ? err.message : err);
         }
         return false;
       } finally {
@@ -1517,6 +1553,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       try {
         patron = new RegExp(opciones.patron, flags);
       } catch (err) {
+        console.warn("Patrón de restauración inválido; se usa PATRON_GUIA:", err);
         patron = PATRON_GUIA;
       }
     }
@@ -1602,6 +1639,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const lista = Array.isArray(perfiles) ? perfiles : [perfiles];
     if (!modelo) return null;
     if (!lista.length) return [];
+    if (lista.some((perfil) => !perfil || typeof perfil.length !== "number" || !perfil.length)) {
+      throw new Error("Perfil vacío en el lote de restauración");
+    }
     const generacion = estadoAceleracion.generacion;
     await prepararAceleracion(opciones);
     if (generacion !== estadoAceleracion.generacion) return null;
@@ -1617,6 +1657,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           console.warn("Modelo sin soporte WebGPU; se usa el respaldo:", err);
         } else if (err && err.perfil) {
           console.warn("Perfil no válido para WebGPU; se usa el respaldo:", err);
+        } else if (err && err.validacion) {
+          console.warn("Error de validación WebGPU; se usa el respaldo para este lote:", err);
         } else {
           console.warn("Inferencia WebGPU falló; se usa el respaldo:", err);
           marcarGpuFallida(err);
@@ -1710,8 +1752,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (generacion !== estadoAceleracion.generacion) return null;
       const lote = await restaurarPerfilesAsync(lista[i], [perfil], opciones);
       if (generacion !== estadoAceleracion.generacion) return null;
+      if (lote === null) return null;
       const restaurado = Array.isArray(lote) ? lote[0] : null;
-      if (!restaurado) return null;
+      if (!restaurado) throw new Error("La restauración en cadena no devolvió perfil");
       if (i === 1) restauradoAcumulador = restaurado;
       const candidatos = await decodificarLegadoAsync(restaurado, opciones);
       if (generacion !== estadoAceleracion.generacion) return null;
