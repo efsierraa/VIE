@@ -174,7 +174,7 @@ La tabla y la gráfica están en el headline de
 (E20–E22) y en `docs/evidencia/restauracion-robustez-2026-12-26.png`.
 
 - **Ganador por robustez compuesta (incluida la tasa de decodificación real)**:
-  **U-Net 32** (`modelo_restauracion_v21`), con test limpio 0.8344, mCA 0.7847,
+  **U-Net 32** (`modelo_restauracion_v21`), con test limpio 0.8344, mCA 0.7855,
   peor corrupción 0.7000, peor video 0.7739, peor etiqueta 0.7937, dominio nuevo
   0.7998, ECE 0.0337, AUGRC 0.1054 y DSR limpio 0.521 (FP 0.021) en el subconjunto
   estratificado de 48 perfiles. Tiene 918 465 parámetros.
@@ -202,7 +202,7 @@ tasa de decodificación y la inclusión de TTA como variante de inferencia.
 
 Después del benchmark se afinó U-Net 32 (v21) con 12 000 sintéticos de módulos
 `0,75–1,3 px` y 24 copias extra de los 201 perfiles nuevos de train. v22 mantiene el
-test casi igual (`bits 0.8343`, `mCA 0.7842`) y mejora la lectura de los videos nuevos:
+test casi igual (`bits 0.8343`, `mCA 0.7851`) y mejora la lectura de los videos nuevos:
 held-out 50 pasa de 8/50 (v21) a 10/50 con v22 y 11/50 con dos pasadas; en los 251
 perfiles nuevos pasa de 28/251 a 38/251 con dos pasadas. En el test viejo la cadena
 `v22 → v21 → base → v19 → v17 → v12 → v11 → v9` queda 35/48 (FP 3) frente a 34/48

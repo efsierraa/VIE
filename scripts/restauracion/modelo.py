@@ -56,11 +56,11 @@ class BloqueResidual(nn.Module):
 
 class TCN1D(nn.Module):
     """Red temporal convolucional dilatada con campo receptivo amplio."""
-    def __init__(self, ch=64, in_ch=1, dilations=(1, 2, 4, 8, 16, 32, 64, 1)):
+    def __init__(self, ch=64, in_ch=1, dilations=(1, 2, 4, 8, 16, 32, 64, 1), k=5):
         super().__init__()
         self.ch = ch
         self.in_ch = in_ch
-        self.k = 5
+        self.k = int(k)
         self.dilations = tuple(dilations)
         self.ent = nn.Conv1d(in_ch, ch, self.k, padding=self.k // 2)
         self.bloques = nn.ModuleList([BloqueResidual(ch, self.k, d) for d in self.dilations])

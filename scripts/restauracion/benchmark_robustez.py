@@ -28,6 +28,12 @@ RES = ROOT / 'ignored/research167_v15/resultados_benchmark.json'
 def cargar_datos():
     z = np.load(DATA)
     d = {k: z[k] for k in z.files}
+    requeridas = ('Xsyn', 'Ysyn', 'Xvsyn', 'Yvsyn', 'Xtr_aug', 'Ytr_aug',
+                  'Xtr_aug_old', 'Ytr_aug_old', 'Xva', 'Yva', 'Xte', 'Yte',
+                  'Xnew', 'Ynew', 'Vte', 'Tte', 'Vnew', 'Tnew')
+    faltan = [k for k in requeridas if k not in d]
+    if faltan:
+        raise ValueError(f"Faltan claves en {DATA}: {', '.join(faltan)}")
     return d
 
 
@@ -164,9 +170,9 @@ CORRUPCIONES = [
 def evaluar_robustez(net, in_ch, X, Y):
     base = evaluar(net, in_ch, X, Y)
     condiciones = {}
-    for tipo, niveles in CORRUPCIONES:
-        for niv in niveles:
-            Xc = corromper(X, tipo, niv)
+    for ci, (tipo, niveles) in enumerate(CORRUPCIONES):
+        for ni, niv in enumerate(niveles):
+            Xc = corromper(X, tipo, niv, seed=123 + 1000 * ci + ni)
             r = evaluar(net, in_ch, Xc, Y)
             condiciones[f'{tipo}:{niv}'] = {
                 'bit_acc': r['bit_acc'], 'bce': r['bce'], 'l1': r['l1'], 'ece': r['ece'],
@@ -185,7 +191,8 @@ def evaluar_robustez(net, in_ch, X, Y):
         if len(vals) == 1:
             aucs.append(vals[0])
         else:
-            aucs.append(float(np.trapezoid(vals, dx=1.0 / (len(vals) - 1))))
+            fn = getattr(np, 'trapezoid', None) or np.trapz
+            aucs.append(float(fn(vals, dx=1.0 / (len(vals) - 1))))
     return {
         'clean': {k: base[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')},
         'condiciones': condiciones,
@@ -237,10 +244,14 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
         Xva_real, Yva_real = datos['Xva'], datos['Yva']
     Xtr_t = torch.from_numpy(Xtr).to(DEV); Ytr_t = torch.from_numpy(Ytr).to(DEV)
     Xva_t = torch.from_numpy(Xva).to(DEV); Yva_t = torch.from_numpy(Yva).to(DEV)
+    Xva_real_t = torch.from_numpy(Xva_real[:, None, :].astype(np.float32)).to(DEV)
+    Yva_real_t = torch.from_numpy(Yva_real.astype(np.float32)).to(DEV)
+    Xvsyn_t = torch.from_numpy(datos['Xvsyn']).to(DEV)
+    Yvsyn_t = torch.from_numpy(datos['Yvsyn']).to(DEV)
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epocas)
     tipo_loss = 'edge' if nombre == 'unet24_edge' else 'base'
-    mejor = 1e9; mejor_ep = 0; t0 = time.time()
+    mejor = float('inf'); mejor_ep = 0; t0 = time.time()
     for ep in range(epocas):
         net.train()
         idx = torch.randperm(len(Xtr_t), device=DEV)
@@ -264,8 +275,8 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
                     lo += float(F.binary_cross_entropy_with_logits(lg, Ys[k:k + 512]).item()) * len(xb)
                     n += len(xb)
             return lo / n
-        rv = val_loss(torch.from_numpy(Xva_real[:, None, :]).to(DEV), torch.from_numpy(Yva_real).to(DEV))
-        sv = val_loss(torch.from_numpy(datos['Xvsyn']).to(DEV), torch.from_numpy(datos['Yvsyn']).to(DEV))
+        rv = val_loss(Xva_real_t, Yva_real_t)
+        sv = val_loss(Xvsyn_t, Yvsyn_t)
         score = 0.5 * rv + 0.5 * sv
         if score < mejor:
             mejor = score; mejor_ep = ep + 1
@@ -281,7 +292,15 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
     net, in_ch = crear_modelo(nombre)
     net.load_state_dict(ck['state_dict']); net = net.to(DEV); net.eval()
     Xte, Yte = datos['Xte'], datos['Yte']
-    rob = evaluar_robustez(net, in_ch, Xte, Yte)
+    newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
+    mask_old = ~np.isin(datos['Vte'], list(newv))
+    if solo_viejos:
+        Xeval, Yeval = Xte[mask_old], Yte[mask_old]
+        Veval, Teval = datos['Vte'][mask_old], datos['Tte'][mask_old]
+    else:
+        Xeval, Yeval = Xte, Yte
+        Veval, Teval = datos['Vte'], datos['Tte']
+    rob = evaluar_robustez(net, in_ch, Xeval, Yeval)
     err = rob['perfil_err']; conf = rob['perfil_conf']
     out = {
         'modelo': nombre + ('_old' if solo_viejos else ''),
@@ -297,8 +316,8 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
             'riesgo_80': riesgo_cobertura(err, conf, 0.8),
             'cobertura_5': cobertura_riesgo(err, conf, 0.05),
         },
-        'grupos_video': metricas_grupo(err, datos['Vte']),
-        'grupos_etiqueta': metricas_grupo(err, datos['Tte']),
+        'grupos_video': metricas_grupo(err, Veval),
+        'grupos_etiqueta': metricas_grupo(err, Teval),
     }
     rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
     out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
@@ -307,11 +326,7 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
     }
     if solo_viejos:
-        # test viejo: excluye los videos que aparecen en Xnew, sin nombres fijos
-        newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
-        mask_old = ~np.isin(datos['Vte'], list(newv))
-        rold = evaluar(net, in_ch, Xte[mask_old], Yte[mask_old])
-        out['test_viejo'] = {k: rold[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
+        out['test_viejo'] = out['clean']
     return out
 
 

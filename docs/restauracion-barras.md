@@ -467,10 +467,10 @@ El benchmark de robustez y generalización (E21–E22 de
 arquitecturas neuronales y un clásico Wiener con 23 corrupciones controladas, peor
 grupo por video/etiqueta, dominio nuevo, ECE, AUGRC y tasa de decodificación real.
 El ganador del benchmark fue **U-Net 32** (`modelo_restauracion_v21`), con test
-limpio 0.8344, mCA 0.7847, peor corrupción 0.7000, peor video 0.7739, dominio nuevo
+limpio 0.8344, mCA 0.7855, peor corrupción 0.7000, peor video 0.7739, dominio nuevo
 0.7998 y DSR limpio 0.521 en el subconjunto estratificado. Después se afinó como
 **v22** con 12 000 sintéticos de módulos `0,75–1,3 px` y más peso en los videos
-nuevos: mantiene el test casi igual (0.8343 / 0.7842) y mejora la lectura de los
+nuevos: mantiene el test casi igual (0.8343 / 0.7851) y mejora la lectura de los
 videos nuevos (10/50 held-out con v22 y 11/50 con dos pasadas, frente a 8/50 de v21;
 38/251 en los 251 perfiles nuevos frente a 28/251). Todas las lecturas de los videos
 nuevos corresponden a `07-28-49` (IA0096322190; 38 de 98 cuadros); `07-28-18` (1005)

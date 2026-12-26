@@ -27,18 +27,18 @@ válidas pero incorrectas.
 
 | Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AUGRC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| U-Net 32 | 918,465 | 0.8344 | 0.7847 | 0.2153 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7439 | 0.521 | 0.676 | 0.000 | 0.021 |
-| U-Net 48 | 2,065,057 | 0.8339 | 0.7834 | 0.2166 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7367 | 0.479 | 0.639 | 0.000 | 0.021 |
-| U-Net 24 dilatada | 517,009 | 0.8307 | 0.7844 | 0.2156 | 0.6980 | 0.7664 | 0.7887 | 0.8762 | 0.8017 | 0.0304 | 0.1081 | 0.7296 | 0.438 | 0.600 | 0.000 | 0.021 |
-| U-Net 24 + alta frec. | 517,177 | 0.8301 | 0.7810 | 0.2190 | 0.7006 | 0.7659 | 0.7887 | 0.8724 | 0.7974 | 0.0295 | 0.1111 | 0.7228 | 0.396 | 0.559 | 0.000 | 0.021 |
-| TCN 64 | 263,745 | 0.8273 | 0.7822 | 0.2178 | 0.7052 | 0.7590 | 0.7835 | 0.8759 | 0.8241 | 0.0259 | 0.1084 | 0.7223 | 0.375 | 0.537 | 0.000 | 0.021 |
-| U-Net 24 + bordes | 517,009 | 0.8277 | 0.7805 | 0.2195 | 0.6988 | 0.7613 | 0.7864 | 0.8709 | 0.7963 | 0.0269 | 0.1113 | 0.7180 | 0.375 | 0.545 | 0.000 | 0.000 |
-| U-Net 24 | 517,009 | 0.8258 | 0.7796 | 0.2204 | 0.7005 | 0.7593 | 0.7839 | 0.8717 | 0.7926 | 0.0310 | 0.1149 | 0.7107 | 0.333 | 0.500 | 0.000 | 0.000 |
+| U-Net 32 | 918,465 | 0.8344 | 0.7855 | 0.2145 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7440 | 0.521 | 0.676 | 0.000 | 0.021 |
+| U-Net 48 | 2,065,057 | 0.8339 | 0.7841 | 0.2159 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7368 | 0.479 | 0.639 | 0.000 | 0.021 |
+| U-Net 24 dilatada | 517,009 | 0.8307 | 0.7850 | 0.2150 | 0.6980 | 0.7664 | 0.7887 | 0.8762 | 0.8017 | 0.0304 | 0.1081 | 0.7297 | 0.438 | 0.600 | 0.000 | 0.021 |
+| U-Net 24 + alta frec. | 517,177 | 0.8301 | 0.7814 | 0.2186 | 0.7006 | 0.7659 | 0.7887 | 0.8724 | 0.7974 | 0.0295 | 0.1111 | 0.7228 | 0.396 | 0.559 | 0.000 | 0.021 |
+| TCN 64 | 263,745 | 0.8273 | 0.7829 | 0.2171 | 0.7052 | 0.7590 | 0.7835 | 0.8759 | 0.8241 | 0.0259 | 0.1084 | 0.7224 | 0.375 | 0.537 | 0.000 | 0.021 |
+| U-Net 24 + bordes | 517,009 | 0.8277 | 0.7812 | 0.2188 | 0.6988 | 0.7613 | 0.7864 | 0.8709 | 0.7963 | 0.0269 | 0.1113 | 0.7181 | 0.375 | 0.545 | 0.000 | 0.000 |
+| U-Net 24 | 517,009 | 0.8258 | 0.7801 | 0.2199 | 0.7005 | 0.7593 | 0.7839 | 0.8717 | 0.7926 | 0.0310 | 0.1149 | 0.7108 | 0.333 | 0.500 | 0.000 | 0.000 |
 | Clásico Wiener | 0 | 0.6205 | 0.6188 | 0.3812 | 0.5904 | 0.5312 | 0.5312 | 0.6554 | 0.6554 | 0.0000 | 0.3742 | 0.5913 | — | — | — | — |
-| v19 producción (referencia) | 517,009 | 0.8183 | 0.7724 | 0.2276 | 0.6953 | 0.6852 | 0.6852 | 0.7805 | 0.7805 | 0.0539 | 0.1361 | 0.6695 | 0.250 | 0.393 | 0.000 | 0.021 |
+| v19 producción (referencia) | 517,009 | 0.8183 | 0.7728 | 0.2272 | 0.6953 | 0.6852 | 0.6852 | 0.7805 | 0.7805 | 0.0539 | 0.1361 | 0.6696 | 0.250 | 0.393 | 0.000 | 0.021 |
 
 **Ganador por robustez compuesta: U-Net 32** (`unet32`),
-con Compuesta 0.7439, mCA 0.7847, Peor corrupción
+con Compuesta 0.7440, mCA 0.7855, Peor corrupción
 0.7000, Peor video 0.7739, Peor etiqueta
 0.7937 y Dominio nuevo
 0.7998. DSR limpio en el
@@ -57,8 +57,8 @@ umbral: 0,03}` cuando la primera no devuelve lectura (E24).
 
 | Modelo | Bits test | mCA | Peor corrupción | Nuevos held-out (modelo) | Nuevos 251 (dos pasadas) | Test 48 (cadena) | F1 test 48 (cadena) | FP test cadena | FP nuevos 251 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| v21 (U-Net 32) | 0.8344 | 0.7847 | 0.7000 | 8/50 (16 %) | 28/251 (11,2 %) | 34/48 | 0.791 | 4 | 4 |
-| **v22 (U-Net 32 baja res.)** | 0.8343 | 0.7842 | 0.6979 | 10/50 (20 %); 11/50 con dos pasadas | 38/251 (15,1 %) | 35/48 | 0.814 | 3 | 4 |
+| v21 (U-Net 32) | 0.8344 | 0.7855 | 0.7000 | 8/50 (16 %) | 28/251 (11,2 %) | 34/48 | 0.791 | 4 | 4 |
+| **v22 (U-Net 32 baja res.)** | 0.8343 | 0.7851 | 0.6979 | 10/50 (20 %); 11/50 con dos pasadas | 38/251 (15,1 %) | 35/48 | 0.814 | 3 | 4 |
 
 Las lecturas se concentran en `07-28-49` (IA0096322190): 38 de 98 cuadros; `07-28-18`
 (1005) y `07-29-19` (STI1) siguen en 0. El límite sigue: 11/50 held-out y 38/251 en
@@ -535,12 +535,12 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   tiene 23 condiciones (blur, ruido, baja resolución, contraste, desplazamiento,
   oclusión y combinada).
 - **Resultados**: ver la tabla del headline. El mejor puntaje compuesto fue
-  **U-Net 32** con 0.7439; el test limpio quedó en
-  0.8344, mCA 0.7847, peor corrupción
+  **U-Net 32** con 0.7440; el test limpio quedó en
+  0.8344, mCA 0.7855, peor corrupción
   0.7000, peor video 0.7739, peor
   etiqueta 0.7937 y dominio nuevo
   0.7998. La referencia v19 de
-  producción obtuvo 0.7724 de mCA y
+  producción obtuvo 0.7728 de mCA y
   0.7805
   en dominio nuevo. El clásico Wiener quedó en
   0.6188 de mCA, con menor
@@ -570,7 +570,7 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   el canal de alta frecuencia cuando hace falta; se añade `inferirTCN` para el
   candidato TCN 64 y `wMin`/`wMax` opcionales a `estimarGeometrias`; `cargarModelos`
   prueba v21 primero y conserva la cadena de respaldo base → v19 → v17 → v12 → v11 → v9.
-- **Métricas**: test limpio 0.8344; mCA 0.7847; peor
+- **Métricas**: test limpio 0.8344; mCA 0.7855; peor
   corrupción 0.7000; peor video 0.7739;
   peor etiqueta 0.7937; dominio nuevo
   0.7998; ECE
@@ -592,7 +592,7 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   251 reales + 3 500 sintéticos + 1 500 de baja resolución.
 - **Entrenamiento**: desde `unet32` (v21), 8 épocas, lr 2e-4, AdamW con coseno,
   semilla 20261230; mejor época 4, score 0,2261.
-- **Métricas**: test limpio 0.8343 (v21 0.8344), mCA 0.7842 (v21 0.7847), peor
+- **Métricas**: test limpio 0.8343 (v21 0.8344), mCA 0.7851 (v21 0.7855), peor
   corrupción 0.6979 (v21 0.7000), peor video 0.7628 (v21 0.7739), ECE 0.0361, AUGRC
   0.1035, bits nuevos 0.8867 (v21 0.8802). DSR en held-out nuevo (50): 10/50 con v22
   (FP 0) frente a 8/50 de v21 (FP 1); con dos pasadas 11/50 (FP 0). DSR en los 251

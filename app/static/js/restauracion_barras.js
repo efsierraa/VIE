@@ -16,6 +16,10 @@
   });
 
   const PATRON_GUIA = /^[A-Za-z0-9-]{6,40}$/;
+  const DILATACIONES_TCN = [1, 2, 4, 8, 16, 32, 64, 1];
+  // Ventana de 17 px (radio 8), contrato compartido con
+  // modelos_candidatos.alta_frecuencia; si se cambia, actualizar ambos.
+  const RADIO_ALTA_FRECUENCIA = 8;
 
   let modeloCargado = null;
   let promesaCarga = null;
@@ -187,23 +191,53 @@
       const sal = meta.layers.find((l) => l.name === "sal.weight");
       if (!ent || !sal || !red["ent"] || !red["sal"]) throw new Error("Modelo TCN1D incompleto");
       const ch = ent.shape[0]; const inCh = ent.shape[1];
+      if (inCh !== 1 && inCh !== 2) throw new Error("in_ch no soportado: " + inCh);
       if (meta.ch && meta.ch !== ch) throw new Error("meta.ch no coincide con ent.weight");
       if (meta.in_ch && meta.in_ch !== inCh) throw new Error("meta.in_ch no coincide con ent.weight");
-      if (sal.shape[1] !== ch) throw new Error("sal.weight no coincide con ent.weight");
-      const bloques = Object.keys(red).filter((k) => /^bloques\.\d+\.conv1$/.test(k));
+      if (sal.shape[1] !== ch || sal.shape[2] !== 3) throw new Error("sal.weight no coincide con ent.weight");
+      const k = meta.k || ent.shape[2] || 5;
+      if (ent.shape[2] !== k) throw new Error("meta.k no coincide con ent.weight");
+      const bloques = Object.keys(red).filter((clave) => /^bloques\.\d+\.conv1$/.test(clave));
       if (!bloques.length) throw new Error("Modelo TCN1D sin bloques");
       if (!Array.isArray(meta.dilations) || meta.dilations.length !== bloques.length) {
         throw new Error("meta.dilations no coincide con los bloques exportados");
       }
-      meta.ch = ch; meta.in_ch = inCh; meta.k = meta.k || ent.shape[2] || 5;
+      for (const clave of bloques) {
+        const indice = clave.split(".")[1];
+        const c1 = meta.layers.find((l) => l.name === `bloques.${indice}.conv1.weight`);
+        const c2 = meta.layers.find((l) => l.name === `bloques.${indice}.conv2.weight`);
+        if (!c1 || !c2 || c1.shape[0] !== ch || c1.shape[1] !== ch || c1.shape[2] !== k
+          || c2.shape[0] !== ch || c2.shape[1] !== ch || c2.shape[2] !== 3) {
+          throw new Error(`Forma inesperada en bloques.${indice}`);
+        }
+      }
+      meta.ch = ch; meta.in_ch = inCh; meta.k = k;
     } else if (arch === "Restaurador1D") {
       const e1 = meta.layers.find((l) => l.name === "e1.conv1.weight");
       const out = meta.layers.find((l) => l.name === "out.weight");
       if (!e1 || !out || !red["e1.conv1"] || !red["out"]) throw new Error("Modelo Restaurador1D incompleto");
       const c = e1.shape[0]; const inCh = e1.shape[1];
+      if (inCh !== 1 && inCh !== 2) throw new Error("in_ch no soportado: " + inCh);
       if (meta.c && meta.c !== c) throw new Error("meta.c no coincide con e1.conv1.weight");
       if (meta.in_ch && meta.in_ch !== inCh) throw new Error("meta.in_ch no coincide con e1.conv1.weight");
       if (out.shape[1] !== c) throw new Error("out.weight no coincide con e1.conv1.weight");
+      const esperadas = [
+        ["e1.conv1.weight", [c, inCh, 7]],
+        ["e2.conv1.weight", [2 * c, c, 5]],
+        ["e3.conv1.weight", [4 * c, 2 * c, 5]],
+        ["e4.conv1.weight", [6 * c, 4 * c, 5]],
+        ["bot.conv1.weight", [6 * c, 6 * c, 3]],
+        ["d3.conv1.weight", [4 * c, 10 * c, 5]],
+        ["d2.conv1.weight", [2 * c, 6 * c, 5]],
+        ["d1.conv1.weight", [c, 3 * c, 5]],
+        ["out.weight", [1, c, 3]],
+      ];
+      for (const [nombre, forma] of esperadas) {
+        const capa = meta.layers.find((l) => l.name === nombre);
+        if (!capa || JSON.stringify(capa.shape) !== JSON.stringify(forma)) {
+          throw new Error("Forma inesperada en " + nombre);
+        }
+      }
       meta.c = c; meta.in_ch = inCh; meta.dil_bot = meta.dil_bot || 2;
     } else {
       throw new Error("Arquitectura desconocida en el modelo: " + arch);
@@ -233,7 +267,7 @@
     // con replicación en los bordes.
     const L = entrada.length;
     const out = new Float32Array(L);
-    const radio = 8;
+    const radio = RADIO_ALTA_FRECUENCIA;
     for (let i = 0; i < L; i += 1) {
       let suma = 0;
       for (let k = -radio; k <= radio; k += 1) {
@@ -290,7 +324,7 @@
     const ch = opciones.ch || 64;
     const inCh = opciones.in_ch || 1;
     const k = opciones.k || 5;
-    const dilaciones = opciones.dilations || [1, 2, 4, 8, 16, 32, 64, 1];
+    const dilaciones = opciones.dilations || DILATACIONES_TCN;
     const bloques = Object.keys(red)
       .filter((clave) => /^bloques\.\d+\.conv1$/.test(clave))
       .map((clave) => Number(clave.split(".")[1]))
@@ -452,7 +486,7 @@
         ch: meta.ch || 64,
         in_ch: meta.in_ch || 1,
         k: meta.k || 5,
-        dilations: meta.dilations || [1, 2, 4, 8, 16, 32, 64, 1],
+        dilations: meta.dilations || DILATACIONES_TCN,
       });
     }
     return inferir(modelo.red, normalizado, {
@@ -580,7 +614,8 @@
   }
 
   function decodificarConGeometria(r, x0, w, nData, bits, api, validador, opciones = {}) {
-    if (!(w > 0.5) || !(nData >= 1)) return null;
+    const wMin = opciones.wMin ?? 0.5;
+    if (!(w >= wMin) || !(nData >= 1)) return null;
     const totalMods = 11 * (nData + 2) + 13;
     if (x0 < -1 || x0 + totalMods * w > r.length + 3) return null;
     const sigma = opciones.sigma ?? SIGMA_BASE_LECTURA;
@@ -855,7 +890,8 @@
       }
       return encontrado;
     };
-    const extraDp = opciones.sigma ? { sigma: opciones.sigma } : {};
+    const extraDp = { wMin: opciones.wMin ?? 0.5 };
+    if (opciones.sigma) extraDp.sigma = opciones.sigma;
     let mejor = intentar({ simbolos: bits.guia, inicios: [104], ...extraDp });
     if (!mejor || mejor.resid > umbral) {
       const general = intentar({ ...extraDp });
@@ -933,11 +969,11 @@
         }
       }
       let blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
-      if (!blando || (Number.isFinite(blando.resid) && blando.resid > 0.03)) {
-        // Segunda pasada para módulos < 1,15 px (videos nuevos de baja resolución)
-        // con umbral de residuo más estricto para no introducir falsos positivos.
+      if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.corteFuerte)) {
+        // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
+        // con umbral de residuo estricto para no introducir falsos positivos.
         const bajo = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
-          { wMin: 0.7, umbral: 0.03 });
+          { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.corteFuerte });
         if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
           blando = bajo;
         }

@@ -15,7 +15,6 @@ if str(AQUI) not in sys.path:
 
 from modelo import Restaurador1D, TCN1D  # noqa: E402
 
-UNet1D = Restaurador1D
 
 
 def alta_frecuencia(x):

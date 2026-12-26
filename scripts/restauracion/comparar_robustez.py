@@ -25,7 +25,7 @@ NOMBRES = {
     'unet24_edge': 'U-Net 24 + bordes',
     'v19_prod': 'v19 producción',
 }
-ORDEN = ['unet24', 'unet32', 'unet48', 'unet24_hp', 'unet24_dil4', 'tcn64', 'unet24_edge', 'clasico_wiener']
+ORDEN = ['unet24', 'unet32', 'unet48', 'unet24_hp', 'unet24_dil4', 'tcn64', 'unet24_edge', 'v19_prod', 'clasico_wiener']
 
 
 def get_modelo(res, k):
@@ -38,17 +38,25 @@ def dominio_nuevo(res, k):
     return res.get(k, {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
 
 
-def metricas(claves, res, dec):
+def _g(d, *keys):
+    for k in keys:
+        if not isinstance(d, dict):
+            return float('nan')
+        d = d.get(k)
+    return float('nan') if d is None else d
+
+
+def metricas(res, dec):
     defs = [
-        ('Bits limpio', lambda k: get_modelo(res, k)['clean']['bit_acc']),
-        ('mCA', lambda k: get_modelo(res, k)['mCA']),
-        ('Peor corrupción', lambda k: get_modelo(res, k)['worst_acc']),
+        ('Bits limpio', lambda k: _g(get_modelo(res, k), 'clean', 'bit_acc')),
+        ('mCA', lambda k: _g(get_modelo(res, k), 'mCA')),
+        ('Peor corrupción', lambda k: _g(get_modelo(res, k), 'worst_acc')),
         ('Dominio nuevo', lambda k: dominio_nuevo(res, k)),
-        ('DSR limpio', lambda k: dec.get(k, {}).get('test', {}).get('clean', {}).get('dsr', float('nan'))),
+        ('DSR limpio', lambda k: _g(dec.get(k), 'test', 'clean', 'dsr')),
     ]
     err = [
-        ('mCE', lambda k: get_modelo(res, k)['mCE']),
-        ('AUGRC', lambda k: get_modelo(res, k)['selectivo']['augrc']),
+        ('mCE', lambda k: _g(get_modelo(res, k), 'mCE')),
+        ('AUGRC', lambda k: _g(get_modelo(res, k), 'selectivo', 'augrc')),
     ]
     return defs, err
 
@@ -62,7 +70,7 @@ def main():
     if not claves:
         sys.exit("No hay modelos reconocibles en resultados_benchmark.json")
     etiquetas = [NOMBRES.get(k, k) for k in claves]
-    defs, err = metricas(claves, res, dec)
+    defs, err = metricas(res, dec)
     x = np.arange(len(etiquetas))
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 8), gridspec_kw={'height_ratios': [3, 1.6]})
