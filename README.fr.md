@@ -763,6 +763,20 @@ attente et exempts ; les essais actifs, bientôt terminés et expirés ; et les 
 inscrits, activés et inactifs. Ce sont des comptages agrégés sans noms ni identifiants,
 non publiés sur la page d’accueil.
 
+Dans le bloc **État actuel (UTC)**, les huit blocs d’abonnements et d’essais avec abonnement
+enregistré ouvrent le tableau des abonnements filtré par cet état effectif
+(`?suscripcion_estado=...#suscripciones-config`), appliqué côté serveur avant la limite de
+100 ; le tableau affiche le total des correspondances, le filtre actif et un lien pour le
+retirer, et les lignes d’essai indiquent la date de fin. « Actifs » comprend les abonnements
+résiliés qui conservent la période payée, et « Essais bientôt terminés » utilise le même
+instant UTC et les mêmes jours d’avis que le résumé. « Exempts » et les comptages
+d’utilisateurs restent du texte informatif, car ils n’ont pas d’écran dédié sans exposer
+d’identifiants. Dans le trafic web, « Pages vues » mène à l’évolution et « Villes
+distinctes » et « Avec localisation » au tableau des villes ; moyenne, pic et variation
+restent informatifs, et les liens de trafic sont désactivés lorsqu’il n’y a pas de données.
+Les liens conservent la fenêtre, la recherche et les paramètres d’organisation et
+d’immeuble.
+
 La même carte active ou désactive, désactivé par défaut, un bloc public facultatif sur la
 page d’accueil (`/`). Activé, la page d’accueil affiche seulement le total de pages vues des
 30 derniers jours (UTC) et le nombre de villes distinctes, sans noms de villes, sans

@@ -353,6 +353,18 @@ pending, and exempt subscriptions; active, ending-soon, and expired trials; and 
 enabled, and inactive users. All are aggregate counts without names or identifiers and are
 not published on the landing page.
 
+In the **Current status (UTC)** block, the eight subscription and trial blocks that have a
+recorded subscription open the subscriptions table filtered by that effective state
+(`?suscripcion_estado=...#suscripciones-config`), applied on the server before the 100-row
+cut; the table shows the matching total, the active filter, and a link to clear it, and
+trial rows include the trial end date. “Active” includes canceled subscriptions that keep
+the paid period, and “Trials ending soon” uses the same UTC snapshot and notice days as the
+summary. “Exempt” and user counts stay as informational text because they have no dedicated
+screen that avoids exposing identifiers. In web traffic, “Page views” leads to the trend
+and “Distinct cities” and “With location” lead to the cities table; average, peak, and
+change remain informational, and traffic links are disabled when there is no data. Links
+keep the selected window, search text, and organization/community parameters.
+
 The same card enables or disables, off by default, an optional public block on the landing
 page (`/`). When enabled, the landing page shows only the total page views for the last 30
 days (UTC) and the number of distinct cities, without city names, without JavaScript, and

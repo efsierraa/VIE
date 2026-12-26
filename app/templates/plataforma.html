@@ -569,14 +569,14 @@
     <p id="estadisticas-web-estado-corte" class="hint web-estado-corte" hidden></p>
     <h4>{{ t('plataforma.web_estado_subtitulo_suscripciones') }}</h4>
     <div class="stats">
-      <div class="stat"><strong id="estadisticas-web-suscripciones">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_suscripciones') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-gracia">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_gracia') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-pruebas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pruebas') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-pruebas-por-vencer">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_por_vencer') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-suscripciones-vencidas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_vencidas') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-suscripciones-canceladas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_canceladas') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-suscripciones-pendientes">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pendientes') }}</span></div>
-      <div class="stat"><strong id="estadisticas-web-pruebas-vencidas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pruebas_vencidas') }}</span></div>
+      <a class="stat" href="{{ urls_suscripcion_estado['activas'] }}" data-suscripcion-estado="activas"><strong id="estadisticas-web-suscripciones">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_suscripciones') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['gracia'] }}" data-suscripcion-estado="gracia"><strong id="estadisticas-web-gracia">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_gracia') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['prueba'] }}" data-suscripcion-estado="prueba"><strong id="estadisticas-web-pruebas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pruebas') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['prueba_por_vencer'] }}" data-suscripcion-estado="prueba_por_vencer"><strong id="estadisticas-web-pruebas-por-vencer">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_por_vencer') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['vencida'] }}" data-suscripcion-estado="vencida"><strong id="estadisticas-web-suscripciones-vencidas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_vencidas') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['cancelada'] }}" data-suscripcion-estado="cancelada"><strong id="estadisticas-web-suscripciones-canceladas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_canceladas') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['pendiente'] }}" data-suscripcion-estado="pendiente"><strong id="estadisticas-web-suscripciones-pendientes">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pendientes') }}</span></a>
+      <a class="stat" href="{{ urls_suscripcion_estado['prueba_vencida'] }}" data-suscripcion-estado="prueba_vencida"><strong id="estadisticas-web-pruebas-vencidas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pruebas_vencidas') }}</span></a>
       <div class="stat"><strong id="estadisticas-web-exentas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_exentas') }}</span></div>
     </div>
     <h4>{{ t('plataforma.web_estado_subtitulo_usuarios') }}</h4>
@@ -606,12 +606,12 @@
   </div>
   <p id="estadisticas-web-sin-geo" class="alert alerta" role="status" hidden>{{ t('plataforma.web_sin_geo') }}</p>
   <div class="stats">
-    <div class="stat"><strong id="estadisticas-web-total">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_paginas') }}</span></div>
-    <div class="stat"><strong id="estadisticas-web-ciudades">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ciudades') }}</span></div>
+    <a class="stat" href="#estadisticas-web-serie-titulo" data-web-destino="serie"><strong id="estadisticas-web-total">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_paginas') }}</span></a>
+    <a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ciudades"><strong id="estadisticas-web-ciudades">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ciudades') }}</span></a>
     <div class="stat"><strong id="estadisticas-web-promedio">{{ t('comun.sin_dato') }}</strong><span id="estadisticas-web-promedio-label">{{ t('plataforma.web_stat_promedio', unidad=t('plataforma.web_unidad_dia')) }}</span></div>
     <div class="stat"><strong id="estadisticas-web-pico">{{ t('comun.sin_dato') }}</strong><span id="estadisticas-web-pico-label">{{ t('plataforma.web_stat_pico') }}</span></div>
     <div class="stat"><strong id="estadisticas-web-variacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_variacion') }}</span></div>
-    <div class="stat"><strong id="estadisticas-web-ubicacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ubicacion') }}</span></div>
+    <a class="stat" href="#estadisticas-web-ciudades-titulo" data-web-destino="ubicacion"><strong id="estadisticas-web-ubicacion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_stat_ubicacion') }}</span></a>
   </div>
   <section aria-labelledby="estadisticas-web-serie-titulo">
     <h3 id="estadisticas-web-serie-titulo">{{ t('plataforma.web_series_titulo') }}</h3>
@@ -973,7 +973,7 @@
     <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>
   </div>
 </dialog>
-<details class="card" id="suscripciones-config">
+<details class="card" id="suscripciones-config"{% if filtro_suscripcion or filtro_suscripcion_invalido %} open{% endif %}>
   <summary>
     <span class="integracion-linea">
       <span>{{ t('plataforma.suscripciones_titulo') }}</span>
@@ -1038,6 +1038,35 @@
   </form>
 
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
+  {% if filtro_suscripcion_invalido %}
+  <p class="alert alerta" role="alert">{{ t('plataforma.suscripciones_filtro_invalido') }}</p>
+  <a class="small" href="{{ url_quitar_filtro_suscripcion }}">{{ t('plataforma.suscripciones_filtro_quitar') }}</a>
+  {% endif %}
+  {% if filtro_suscripcion %}
+  {% set etiquetas_filtro = {
+    'activas': t('plataforma.web_estado_suscripciones'),
+    'gracia': t('plataforma.web_estado_gracia'),
+    'prueba': t('plataforma.web_estado_pruebas'),
+    'prueba_por_vencer': t('plataforma.suscripciones_filtro_prueba_por_vencer', dias=suscripcion_config.prueba_dias_aviso),
+    'vencida': t('plataforma.web_estado_vencidas'),
+    'cancelada': t('plataforma.web_estado_canceladas'),
+    'pendiente': t('plataforma.web_estado_pendientes'),
+    'prueba_vencida': t('plataforma.web_estado_pruebas_vencidas'),
+  } %}
+  {% set etiqueta_filtro = etiquetas_filtro.get(filtro_suscripcion, '') %}
+  <div class="suscripciones-filtro" id="suscripciones-filtro">
+    <p id="suscripciones-filtro-estado" class="hint" role="status" aria-live="polite">
+      <span class="chip">{{ t('plataforma.suscripciones_filtro_activo', estado=etiqueta_filtro) }}</span>
+      {% if suscripciones_total == 0 %}{{ t('plataforma.suscripciones_sin_coincidencias') }}{% elif suscripciones_total == 1 %}{{ t('plataforma.suscripciones_filtro_resultado_uno') }}{% else %}{{ t('plataforma.suscripciones_filtro_resultado_muchos', total=suscripciones_total) }}{% endif %}
+    </p>
+    {% if filtro_suscripcion == 'activas' %}
+    <p class="hint">{{ t('plataforma.suscripciones_filtro_activas_ayuda') }}</p>
+    {% elif filtro_suscripcion == 'prueba_por_vencer' %}
+    <p class="hint">{{ t('plataforma.suscripciones_filtro_prueba_por_vencer_ayuda', dias=suscripcion_config.prueba_dias_aviso) }}</p>
+    {% endif %}
+    <a class="small" href="{{ url_quitar_filtro_suscripcion }}">{{ t('plataforma.suscripciones_filtro_quitar') }}</a>
+  </div>
+  {% endif %}
   {% if suscripciones_plataforma %}
   <div class="table-wrap tabla-wrap-cartas" role="region" tabindex="0" aria-label="{{ t('plataforma.suscripciones_lista_titulo')|e }}">
     <table class="tabla-cartas tabla-suscripciones">
@@ -1069,7 +1098,13 @@
             {% if item.solicitud %}<span class="chip pendiente">{{ t('plataforma.suscripciones_solicitud_pendiente') }}</span>{% endif %}
           </td>
           <td data-etiqueta="{{ t('plataforma.suscripciones_col_precio') }}">{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
-          <td data-etiqueta="{{ t('plataforma.suscripciones_col_vigencia') }}">{{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}</td>
+          <td data-etiqueta="{{ t('plataforma.suscripciones_col_vigencia') }}">
+            {% if item.prueba_fin %}
+            <span class="hint">{{ t('plataforma.suscripciones_prueba_fin') }}</span> {{ item.prueba_fin|dt }}
+            {% else %}
+            {{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}
+            {% endif %}
+          </td>
           <td data-etiqueta="{{ t('comun.acciones') }}">
             {% if item.solicitud %}
             <a class="small" href="#pagos-manuales" aria-label="{{ t('plataforma.pagos_manuales_ver_en_panel_aria', conjunto=conjunto_suscripcion, codigo=codigo_suscripcion)|e }}">{{ t('plataforma.pagos_manuales_ver_en_panel') }}</a>
@@ -1080,11 +1115,17 @@
       </tbody>
     </table>
   </div>
+  {% elif filtro_suscripcion %}
+  <p class="hint">{{ t('plataforma.suscripciones_sin_coincidencias') }}</p>
   {% else %}
   <p class="hint">{{ t('plataforma.suscripciones_sin_registros') }}</p>
   {% endif %}
   {% if suscripciones_truncadas %}
+  {% if filtro_suscripcion %}
+  <p class="hint">{{ t('plataforma.suscripciones_lista_truncada_filtro', mostradas=suscripciones_plataforma|length, total=suscripciones_total) }}</p>
+  {% else %}
   <p class="hint">{{ t('plataforma.suscripciones_lista_truncada') }}</p>
+  {% endif %}
   {% endif %}
 </details>
 {% endif %}

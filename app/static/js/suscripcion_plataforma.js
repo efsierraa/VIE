@@ -271,9 +271,19 @@
   }
 
   const abrirPanelSuscripciones = () => {
-    if (location.hash !== "#suscripciones-config") return;
     const panel = document.getElementById("suscripciones-config");
-    if (panel) panel.open = true;
+    if (!panel) return;
+    let idAncla = "";
+    if (location.hash.length > 1) {
+      try {
+        idAncla = decodeURIComponent(location.hash.slice(1)).trim();
+      } catch (error) {
+        idAncla = location.hash.slice(1).trim();
+      }
+    }
+    const ancla = idAncla ? document.getElementById(idAncla) : null;
+    const dentro = Boolean(ancla && (ancla === panel || panel.contains(ancla)));
+    if (location.hash === `#${panel.id}` || dentro) panel.open = true;
   };
 
   if (document.readyState === "complete") abrirPanelSuscripciones();

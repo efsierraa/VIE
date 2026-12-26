@@ -2651,6 +2651,28 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 #estadisticas-web .web-estado .stat { padding: 0.55rem; }
 #estadisticas-web .web-estado .stat strong { font-size: 1.25rem; }
 #estadisticas-web .web-estado .stat span { font-size: 0.72rem; }
+#estadisticas-web .stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+}
+#estadisticas-web a.stat {
+  border-color: var(--verde-borde);
+  background: var(--verde-fondo-suave);
+  color: var(--texto-oscuro);
+}
+#estadisticas-web a.stat:hover {
+  border-color: var(--verde);
+  background: var(--superficie);
+}
+#estadisticas-web a.stat[aria-disabled="true"] {
+  border-color: var(--gris-borde);
+  background: var(--superficie);
+  cursor: default;
+  opacity: 0.75;
+  pointer-events: none;
+}
 #estadisticas-web .web-estado-corte { margin: 0.2rem 0 0.5rem; }
 #estadisticas-web .web-estado-nota { margin: 0; }
 #estadisticas-web .web-filtros { flex-wrap: wrap; }
@@ -4837,6 +4859,10 @@ button.foto-paquete-ampliar:hover { background: none; }
   margin-right: 0;
   white-space: nowrap;
 }
+.suscripciones-filtro { margin: 0.4rem 0 0.8rem; }
+.suscripciones-filtro p { margin: 0.2rem 0; }
+/* Los nombres de estado y la ventana de prueba pueden superar el ancho del chip. */
+.suscripciones-filtro .chip { white-space: normal; }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }
 .condiciones p { margin: 0.4rem 0; }
