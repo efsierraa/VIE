@@ -71,7 +71,7 @@ inmediatamente anterior de igual duración (`null` si aquel tenía cero) y `con_
 la cobertura de ubicación conocida. Los porcentajes se calculan sobre el total de la
 ventana, incluidas las visitas sin ciudad y las agrupadas en «Otras ciudades».
 
-## Estado actual de usuarios y suscripciones (#365)
+## Estado actual de usuarios y suscripciones (#365, #369)
 
 La tarjeta `#estadisticas-web` incluye el bloque **«Estado actual (UTC)»**, una foto
 independiente de la ventana de tráfico. Se calcula con un único `ahora` UTC y se expone en
@@ -81,15 +81,23 @@ independiente de la ventana de tráfico. Se calcula con un único `ahora` UTC y 
 |---|---|
 | `corte_utc` | Momento de la foto en ISO UTC |
 | `suscripciones_activas` | Conjuntos con estado efectivo `activa` o `cancelada_al_final` (pagos vigentes; la cancelación conserva el periodo pagado) |
+| `suscripciones_vencidas` | Conjuntos con estado efectivo `vencida` |
+| `suscripciones_canceladas` | Conjuntos con estado efectivo `cancelada` |
+| `suscripciones_pendientes` | Conjuntos con estado efectivo `pendiente` (sin prueba activa ni vencida) |
 | `pruebas_activas` | Conjuntos con estado efectivo `prueba` (`inicio_en <= ahora < fin_en`, prueba no convertida ni purgada) |
 | `pruebas_por_vencer` | Pruebas activas cuyo `fin_en` cae dentro de `prueba_dias_aviso` días |
+| `pruebas_vencidas` | Conjuntos con estado efectivo `prueba_vencida` |
 | `en_gracia` | Conjuntos con estado efectivo `gracia`; se muestra aparte y no suma a las activas |
-| `cuentas_habilitadas` | Usuarios con `active=True` y `conjunto_id` no nulo (excluye al superadmin); no mide sesiones |
+| `exentas` | Conjuntos sin fila en `Suscripcion` (estado efectivo `exenta`) |
+| `usuarios_registrados` | Usuarios con `conjunto_id` no nulo, activos e inactivos; excluye al superadmin |
+| `usuarios_habilitados` | Usuarios con `active=True` y `conjunto_id` no nulo; no mide sesiones |
+| `usuarios_inactivos` | Usuarios con `active=False` y `conjunto_id` no nulo |
 
-Quedan fuera de «activas»: `exenta`, `pendiente`, `prueba_vencida`, `vencida` y `cancelada`.
-No se guardan ni devuelven nombres, correos, usuarios ni identificadores; solo conteos
-agregados. La asamblea funcional de #365 decidió mantener estas métricas solo en la
-superadministración y no exponerlas en la landing.
+Los estados no activos se muestran separados y no se suman a `suscripciones_activas`; una
+suscripción `pendiente` con `cancelar_al_final=True` sigue siendo pendiente salvo que esté
+en su prueba vigente. No se guardan ni devuelven nombres, correos, usuarios ni
+identificadores; solo conteos agregados. La asamblea funcional de #365 decidió mantener
+estas métricas solo en la superadministración y no exponerlas en la landing.
 
 ## Ciudades y geolocalización
 
@@ -128,8 +136,9 @@ agrupan en «Sin ciudad»; el panel lo explica con un aviso. La base debe descar
   promedio por hora/día/mes, pico del periodo, variación frente al periodo anterior y
   porcentaje con ubicación conocida, además de la serie, el top 10 de ciudades y el
   interruptor de la landing con botón **Guardar** explícito. Encima del bloque de tráfico
-  muestra el estado actual UTC con suscripciones activas, pruebas activas, pruebas por
-  vencer, periodos en gracia y cuentas habilitadas.
+  muestra el estado actual UTC agrupado en **Suscripciones y pruebas** (activas, en gracia,
+  pruebas activas/por vencer/vencidas, vencidas, canceladas, pendientes y exentas) y
+  **Usuarios** (registrados, habilitados e inactivos).
 
 ## Versión pública en la landing
 
@@ -175,13 +184,15 @@ meses del módulo.
 - `tests/test_estadisticas_web.py`: permiso 401/403, ventanas y series, top 10 + otras + sin
   ciudad, búfer/fail-open, cabeceras confiables, privacidad, retención, landing opcional,
   CSP, IDs y claves i18n.
-- `tests/test_estadisticas_usuarios_365.py`: definiciones de estados, prueba por vencer,
-  cobertura, exclusión de superadmin y contrato `estado_actual` de la API.
+- `tests/test_estadisticas_usuarios_365.py`: definiciones de estados activos y no activos,
+  prueba por vencer/vencida, usuarios registrados/habilitados/inactivos, exclusión de
+  superadmin y contrato `estado_actual` de la API.
 - `tests/test_idiomas.py` valida la paridad de los cuatro catálogos y
   `tests/test_sintaxis_js.py` la sintaxis de `app/static/js/estadisticas_web.js`.
 - Evidencia visual en `docs/qa/estadisticas-web-363/` (panel abierto/cerrado y landing en
-  escritorio y móvil, con datos sintéticos) y `docs/qa/estadisticas-usuarios-365/` (bloque
-  de estado actual de usuarios y suscripciones en escritorio y móvil).
+  escritorio y móvil, con datos sintéticos), `docs/qa/estadisticas-usuarios-365/` (primera
+  versión del bloque de usuarios) y `docs/qa/estadisticas-usuarios-369/` (estado ampliado
+  con no activos y usuarios registrados/habilitados/inactivos en escritorio y móvil).
 
 ## Reversión
 

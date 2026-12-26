@@ -755,9 +755,10 @@ moyenne par heure/jour/mois, le pic de la période, la variation par rapport à 
 précédente et le pourcentage avec localisation connue, ainsi que le top 10 des villes +
 « Autres villes » + « Sans ville », avec des pourcentages sur le total ; rétention de
 13 mois avec purge quotidienne et au démarrage. Au-dessus du trafic web, elle affiche un
-bloc « État actuel (UTC) » avec les abonnements actifs, les essais actifs, les essais
-bientôt terminés, les périodes de grâce et les comptes activés ; ce sont des comptages
-agrégés sans noms ni identifiants, non publiés sur la page d’accueil.
+bloc « État actuel (UTC) » avec les abonnements actifs, en grâce, expirés, résiliés, en
+attente et exempts ; les essais actifs, bientôt terminés et expirés ; et les utilisateurs
+inscrits, activés et inactifs. Ce sont des comptages agrégés sans noms ni identifiants,
+non publiés sur la page d’accueil.
 
 La même carte active ou désactive, désactivé par défaut, un bloc public facultatif sur la
 page d’accueil (`/`). Activé, la page d’accueil affiche seulement le total de pages vues des

@@ -194,6 +194,22 @@ def test_resumen_usuarios_define_estados_y_excluye_superadmin(crear_entorno):
             "fin_en": ahora - timedelta(days=1),
         },
     )
+    crear_entorno(
+        sufijo + "w",
+        estado="activa",
+        periodo_fin=ahora - timedelta(days=1),
+    )
+    crear_entorno(
+        sufijo + "y",
+        estado="cancelada",
+        periodo_fin=ahora - timedelta(days=1),
+    )
+    crear_entorno(
+        sufijo + "z",
+        estado="pendiente",
+        periodo_fin=ahora + timedelta(days=10),
+        cancelar_al_final=True,
+    )
     crear_entorno(sufijo + "n", estado="pendiente")
     crear_entorno(sufijo + "e")
     crear_entorno(
@@ -208,9 +224,16 @@ def test_resumen_usuarios_define_estados_y_excluye_superadmin(crear_entorno):
     assert despues["corte_utc"] == "2026-12-26T12:00:00Z"
     assert despues["suscripciones_activas"] - base["suscripciones_activas"] == 3
     assert despues["en_gracia"] - base["en_gracia"] == 1
+    assert despues["suscripciones_vencidas"] - base["suscripciones_vencidas"] == 1
+    assert despues["suscripciones_canceladas"] - base["suscripciones_canceladas"] == 1
+    assert despues["suscripciones_pendientes"] - base["suscripciones_pendientes"] == 2
     assert despues["pruebas_activas"] - base["pruebas_activas"] == 2
     assert despues["pruebas_por_vencer"] - base["pruebas_por_vencer"] == 1
-    assert despues["cuentas_habilitadas"] - base["cuentas_habilitadas"] == 2
+    assert despues["pruebas_vencidas"] - base["pruebas_vencidas"] == 1
+    assert despues["exentas"] - base["exentas"] == 2
+    assert despues["usuarios_registrados"] - base["usuarios_registrados"] == 3
+    assert despues["usuarios_habilitados"] - base["usuarios_habilitados"] == 2
+    assert despues["usuarios_inactivos"] - base["usuarios_inactivos"] == 1
 
 
 def test_resumen_usuarios_no_se_expone_en_resumen_publico(monkeypatch):
@@ -220,10 +243,17 @@ def test_resumen_usuarios_no_se_expone_en_resumen_publico(monkeypatch):
         lambda *args, **kwargs: {
             "corte_utc": "2026-12-26T12:00:00Z",
             "suscripciones_activas": 99,
+            "suscripciones_vencidas": 99,
+            "suscripciones_canceladas": 99,
+            "suscripciones_pendientes": 99,
+            "en_gracia": 99,
             "pruebas_activas": 99,
             "pruebas_por_vencer": 99,
-            "en_gracia": 99,
-            "cuentas_habilitadas": 99,
+            "pruebas_vencidas": 99,
+            "exentas": 99,
+            "usuarios_registrados": 99,
+            "usuarios_habilitados": 99,
+            "usuarios_inactivos": 99,
         },
     )
     with SessionLocal() as db:
@@ -258,12 +288,20 @@ def test_api_estadisticas_incluye_estado_actual_solo_superadmin():
         assert estado["corte_utc"].endswith("Z")
         for clave in (
             "suscripciones_activas",
+            "suscripciones_vencidas",
+            "suscripciones_canceladas",
+            "suscripciones_pendientes",
+            "en_gracia",
             "pruebas_activas",
             "pruebas_por_vencer",
-            "en_gracia",
-            "cuentas_habilitadas",
+            "pruebas_vencidas",
+            "exentas",
+            "usuarios_registrados",
+            "usuarios_habilitados",
+            "usuarios_inactivos",
         ):
             assert isinstance(estado[clave], int)
+        assert "cuentas_habilitadas" not in estado
         assert "PII" not in estado
     finally:
         with SessionLocal() as db:

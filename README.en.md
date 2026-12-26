@@ -348,9 +348,10 @@ without a source, visits are grouped as “No city”. The card shows total page
 cities, average per hour/day/month, period peak, change from the previous period, and the
 percentage with known location, plus the top 10 cities + “Other cities” + “No city”, with
 percentages over the total; 13-month retention with daily and startup purge. Above web
-traffic it shows a “Current status (UTC)” block with active subscriptions, active trials,
-trials ending soon, grace periods, and enabled accounts; all are aggregate counts without
-names or identifiers and are not published on the landing page.
+traffic it shows a “Current status (UTC)” block with active, grace, expired, canceled,
+pending, and exempt subscriptions; active, ending-soon, and expired trials; and registered,
+enabled, and inactive users. All are aggregate counts without names or identifiers and are
+not published on the landing page.
 
 The same card enables or disables, off by default, an optional public block on the landing
 page (`/`). When enabled, the landing page shows only the total page views for the last 30
