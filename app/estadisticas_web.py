@@ -656,6 +656,7 @@ def resumen(
         else None
     )
     con_ciudad = max(0, total - sin_ciudad)
+    geo = geo_disponible()
     return {
         "ventana": clave_ventana,
         "desde": _iso_utc(inicio),
@@ -676,11 +677,9 @@ def resumen(
         "variacion_porcentaje": variacion,
         "con_ciudad": {
             "visitas": con_ciudad,
-            "porcentaje": _porcentaje(con_ciudad, total)
-            if geo_disponible()
-            else 0.0,
+            "porcentaje": _porcentaje(con_ciudad, total) if geo else 0.0,
         },
-        "geo_disponible": geo_disponible(),
+        "geo_disponible": geo,
         "hay_datos": total > 0,
     }
 
@@ -696,6 +695,11 @@ def invalidar_cache_publica() -> None:
     with _CACHE_PUBLICA_LOCK:
         _CACHE_PUBLICA["expira"] = 0.0
         _CACHE_PUBLICA["valor"] = None
+
+
+def _copiar_publico(valor: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Entrega una copia para que el llamador no mute la caché compartida."""
+    return dict(valor) if isinstance(valor, dict) else valor
 
 
 def resumen_publico(
@@ -732,19 +736,20 @@ def resumen_publico(
     with _CACHE_PUBLICA_LOCK:
         si_vigente = time.monotonic() < float(_CACHE_PUBLICA["expira"] or 0.0)
         if si_vigente:
-            return _CACHE_PUBLICA["valor"]
+            return _copiar_publico(_CACHE_PUBLICA["valor"])
     # Un solo hilo recalcula al expirar; los demás esperan y reutilizan el valor.
     with _CACHE_PUBLICA_RECARGA_LOCK:
         with _CACHE_PUBLICA_LOCK:
             expira_leido = float(_CACHE_PUBLICA["expira"] or 0.0)
             if time.monotonic() < expira_leido:
-                return _CACHE_PUBLICA["valor"]
+                return _copiar_publico(_CACHE_PUBLICA["valor"])
         valor = _calcular()
         with _CACHE_PUBLICA_LOCK:
-            if float(_CACHE_PUBLICA["expira"] or 0.0) == expira_leido:
-                _CACHE_PUBLICA["valor"] = valor
-                _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
-        return valor
+            if float(_CACHE_PUBLICA["expira"] or 0.0) != expira_leido:
+                return None
+            _CACHE_PUBLICA["valor"] = _copiar_publico(valor)
+            _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
+        return _copiar_publico(valor)
 
 
 def purgar_visitas_antiguas(

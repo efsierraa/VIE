@@ -5,6 +5,7 @@
 const API_ESTADISTICAS_WEB = "/api/plataforma/estadisticas-web";
 const API_ESTADISTICAS_WEB_CONFIG = "/api/plataforma/estadisticas-web/config";
 const VENTANAS_WEB = ["diario", "semanal", "mensual", "anual"];
+// Sincronizar con estadisticas_web.VENTANA_DEFECTO (el backend sirve el select).
 const VENTANA_DEFECTO_WEB = "mensual";
 const NS_SVG_WEB = "http://www.w3.org/2000/svg";
 const ANCHO_MINIMO_WEB = 280;
@@ -13,6 +14,7 @@ const ALTO_SERIE_WEB = 170;
 
 const tarjetaWeb = document.getElementById("estadisticas-web");
 const selectorVentanaWeb = document.getElementById("estadisticas-web-ventana");
+const chipWeb = document.getElementById("estadisticas-web-chip");
 const rangoWeb = document.getElementById("estadisticas-web-rango");
 const estadoWeb = document.getElementById("estadisticas-web-estado");
 const errorWeb = document.getElementById("estadisticas-web-error");
@@ -397,6 +399,7 @@ function pintarDatosWeb(datos) {
   if (selectorVentanaWeb && VENTANAS_WEB.includes(ventanaActualWeb)) {
     selectorVentanaWeb.value = ventanaActualWeb;
   }
+  actualizarChipWeb();
   const total = Number(datos.total) || 0;
   const hayDatos = Boolean(datos.hay_datos) && total > 0;
   if (totalWeb) totalWeb.textContent = formatearEnteroWeb(total);
@@ -464,8 +467,18 @@ function pintarDatosWeb(datos) {
     pintarSerieWeb();
     pintarTablaSerieWeb();
     pintarCiudadesWeb();
-  } else if (serieWeb) {
-    serieWeb.replaceChildren();
+  } else {
+    if (serieWeb) serieWeb.replaceChildren();
+    if (serieCuerpoWeb) serieCuerpoWeb.replaceChildren();
+    if (ciudadesCuerpoWeb) ciudadesCuerpoWeb.replaceChildren();
+  }
+}
+
+function actualizarChipWeb() {
+  if (!chipWeb || !selectorVentanaWeb) return;
+  const opcion = selectorVentanaWeb.options[selectorVentanaWeb.selectedIndex];
+  if (opcion) {
+    chipWeb.textContent = (opcion.textContent || "").replace(/\s*\(UTC\)\s*$/i, " · UTC");
   }
 }
 
@@ -565,6 +578,7 @@ function iniciarEstadisticasWeb() {
     ventanaActualWeb = selectorVentanaWeb.value;
   }
   if (selectorVentanaWeb) selectorVentanaWeb.value = ventanaActualWeb;
+  actualizarChipWeb();
   if (desdeUrl || location.hash === "#estadisticas-web") tarjetaWeb.open = true;
   window.addEventListener("hashchange", () => {
     if (location.hash !== "#estadisticas-web") return;
