@@ -540,6 +540,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       grafos: new WeakMap(),
       espacios: new Map(),
       buffersPesos: new Set(),
+      buffersParams: new Set(),
       modelosFallidos: new WeakSet(),
     },
     generacion: 0,
@@ -655,6 +656,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
             adapter = null;
           }
         }
+        if (generacion !== estadoAceleracion.generacion) return false;
         if (!adapter) {
           g.razon = "sin-adaptador";
           return false;
@@ -683,6 +685,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         const device = await adapter.requestDevice();
         if (!device) {
           g.razon = "sin-dispositivo";
+          return false;
+        }
+        if (generacion !== estadoAceleracion.generacion) {
+          try { device.destroy(); } catch (err) { /* inicialización descartada */ }
           return false;
         }
         const modulo = device.createShaderModule({ code: WGSL_RESTAURACION, label: "restauracion-1d" });
@@ -741,12 +747,16 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         return true;
       } catch (err) {
         console.warn("WebGPU no disponible para restauración:", err);
-        g.razon = String(err && err.message ? err.message : err);
-        g.disponible = false;
+        if (generacion === estadoAceleracion.generacion) {
+          g.razon = String(err && err.message ? err.message : err);
+          g.disponible = false;
+        }
         return false;
       } finally {
-        g.probado = true;
-        g.inicializando = null;
+        if (generacion === estadoAceleracion.generacion) {
+          g.probado = true;
+          g.inicializando = null;
+        }
       }
     })();
     return g.inicializando;
@@ -763,20 +773,28 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (espacio.buffers) {
       for (const buffer of espacio.buffers.values()) destruirBufferGpu(buffer);
     }
-    for (const buffer of espacio.paramsBuffers || []) destruirBufferGpu(buffer);
     destruirBufferGpu(espacio.staging);
+  }
+
+  function invalidarGrafosGpu() {
+    const g = estadoAceleracion.gpu;
+    for (const buffer of g.buffersParams) destruirBufferGpu(buffer);
+    g.buffersParams = new Set();
+    g.grafos = new WeakMap();
   }
 
   function destruirRecursosGpu() {
     const g = estadoAceleracion.gpu;
     for (const espacio of g.espacios.values()) destruirEspacioGpu(espacio);
     for (const buffer of g.buffersPesos) destruirBufferGpu(buffer);
+    for (const buffer of g.buffersParams) destruirBufferGpu(buffer);
     destruirBufferGpu(g.dummy);
     if (g.device) {
       try { g.device.destroy(); } catch (err) { /* dispositivo ya cerrado */ }
     }
     g.espacios = new Map();
     g.buffersPesos = new Set();
+    g.buffersParams = new Set();
     g.pesos = new WeakMap();
     g.grafos = new WeakMap();
     g.modelosFallidos = new WeakSet();
@@ -846,7 +864,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       destruirEspacioGpu(espacioViejo);
       // Los grafos existentes pueden apuntar a los buffers destruidos; se
       // reconstruyen con su espacio en la siguiente inferencia.
-      g.grafos = new WeakMap();
+      invalidarGrafosGpu();
     }
     const uso = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
     espacio = { buffers: new Map(), paramsBuffers: [], staging: null };
@@ -873,8 +891,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       label: "restauracion:params",
     });
-    if (!espacio.paramsBuffers) espacio.paramsBuffers = [];
-    espacio.paramsBuffers.push(paramsBuffer);
+    estadoAceleracion.gpu.buffersParams.add(paramsBuffer);
     const relleno = new ArrayBuffer(ops.length * 256);
     const palabras = new Uint32Array(relleno);
     ops.forEach((op, indice) => {
@@ -1113,6 +1130,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const device = g.device;
     const meta = modelo.meta || {};
     const L = perfilNormalizado.length;
+    if (!Number.isFinite(L) || L < 8) {
+      throw new Error("Perfil demasiado corto para WebGPU: " + L);
+    }
     const Lp = Math.ceil(L / 8) * 8;
     const inCh = meta.in_ch || 1;
     const entrada = new Float32Array(inCh * Lp);
@@ -1210,12 +1230,12 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
   }
 
-  function enviarMensajeWorker(indice, mensaje) {
+  function enviarMensajeWorker(indice, mensaje, listaOverride = null) {
     const w = estadoAceleracion.workers;
     const id = w.siguienteId;
     w.siguienteId += 1;
     return new Promise((resolve, reject) => {
-      const worker = w.lista[indice];
+      const worker = (listaOverride || w.lista)[indice];
       if (!worker) {
         reject(new Error("Worker de restauración no disponible"));
         return;
@@ -1236,6 +1256,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (w.inicializando) return w.inicializando;
     const generacion = estadoAceleracion.generacion;
     w.inicializando = (async () => {
+      let lista = [];
+      let cachePorWorker = [];
       try {
         if (typeof Worker === "undefined") {
           w.razon = "sin-Worker";
@@ -1257,8 +1279,6 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (Number.isFinite(opciones.maxWorkers) && opciones.maxWorkers > 0) {
           cuantos = Math.min(cuantos, Math.floor(opciones.maxWorkers));
         }
-        const lista = [];
-        const cachePorWorker = [];
         for (let i = 0; i < cuantos; i += 1) {
           const worker = new Worker(urls.urlWorker);
           worker.onmessage = (evento) => manejarMensajeWorker(i, evento.data);
@@ -1275,40 +1295,43 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           lista.push(worker);
           cachePorWorker.push(new Set());
         }
-        w.urls = urls;
-        w.lista = lista;
-        w.cachePorWorker = cachePorWorker;
         await Promise.all(lista.map((_, indice) => enviarMensajeWorker(indice, {
           tipo: "init",
           urlEscaneo: urls.urlEscaneo,
           urlModulo: urls.urlModulo,
-        })));
+        }, lista)));
         if (generacion !== estadoAceleracion.generacion) {
           for (const worker of lista) {
             try { worker.terminate(); } catch (err) { /* inicialización descartada */ }
           }
           return false;
         }
+        w.urls = urls;
+        w.lista = lista;
+        w.cachePorWorker = cachePorWorker;
         w.disponibles = true;
         w.razon = "";
         return true;
       } catch (err) {
-        const w = estadoAceleracion.workers;
-        for (const worker of w.lista) {
+        for (const worker of lista) {
           try { worker.terminate(); } catch (error) { /* ya terminado */ }
         }
         for (const tarea of w.tareas.values()) {
           try { tarea.reject(err); } catch (error) { /* ya rechazada */ }
         }
         w.tareas.clear();
-        w.lista = [];
-        w.cachePorWorker = [];
-        w.disponibles = false;
-        w.razon = String(err && err.message ? err.message : err);
+        if (generacion === estadoAceleracion.generacion) {
+          w.lista = [];
+          w.cachePorWorker = [];
+          w.disponibles = false;
+          w.razon = String(err && err.message ? err.message : err);
+        }
         return false;
       } finally {
-        w.probado = true;
-        w.inicializando = null;
+        if (generacion === estadoAceleracion.generacion) {
+          w.probado = true;
+          w.inicializando = null;
+        }
       }
     })();
     return w.inicializando;
@@ -1325,8 +1348,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       // `perfil` ya llega normalizado; el worker no vuelve a normalizar.
       const mensaje = { tipo: "restaurar", clave, perfil };
       const cache = w.cachePorWorker[indiceWorker];
-      if (!cache || !cache.has(clave)) {
-        if (cache) cache.add(clave);
+      const enviarPesos = !cache || !cache.has(clave);
+      if (enviarPesos) {
         if (!pesos) pesos = empaquetarPesos(modelo);
         // Los pesos se envían una sola vez por worker y modelo: el clon
         // estructurado ocurre al cargar el modelo, no en cada cuadro.
@@ -1334,6 +1357,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         mensaje.pesos = pesos;
       }
       return enviarMensajeWorker(indiceWorker, mensaje).then((respuesta) => {
+        if (enviarPesos && cache) cache.add(clave);
         if (respuesta.restaurado instanceof Float32Array) return respuesta.restaurado;
         if (respuesta.restaurado instanceof ArrayBuffer) return new Float32Array(respuesta.restaurado);
         return new Float32Array(respuesta.restaurado || []);
@@ -1368,7 +1392,18 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       ? window.EscaneoBarras.utilidades
       : null);
     if (!api) return null;
-    const validador = opciones.validador || ((texto) => PATRON_GUIA.test(texto));
+    let validador = opciones.validador;
+    if (!validador) {
+      let patron = PATRON_GUIA;
+      if (typeof opciones.patron === "string" && opciones.patron) {
+        try {
+          patron = new RegExp(opciones.patron);
+        } catch (err) {
+          patron = PATRON_GUIA;
+        }
+      }
+      validador = (texto) => patron.test(texto);
+    }
     const umbral = opciones.umbral ?? UMBRALES_RESIDUO.aceptable;
     let blando = decodificarPerfilGram(restaurado, api, validador, { umbral });
     if (opciones.longitudAutomatica !== false) {
@@ -1390,6 +1425,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const w = estadoAceleracion.workers;
     if (g.probado && w.probado
       && estadoAceleracion.info.gpu === g.disponible
+      && estadoAceleracion.info.workers === w.lista.length
       && (estadoAceleracion.info.workers > 0) === w.disponibles) {
       return { ...estadoAceleracion.info };
     }
@@ -1473,6 +1509,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           modo: "blando",
           restaurado: new Float32Array(restaurado),
           umbral: opciones.umbral ?? UMBRALES_RESIDUO.aceptable,
+          patron: opciones.patron,
           longitudAutomatica: opciones.longitudAutomatica !== false,
         });
       } catch (err) {

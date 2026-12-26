@@ -1213,7 +1213,7 @@
         const sueltos = [];
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
-        const patronGuia = api.patronGuia || PATRON_TEXTO_GUIA;
+        const patronGuia = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
@@ -1253,15 +1253,19 @@
             }
             const decodificados = await Promise.all(restaurados.map((restaurado) => {
               if (typeof api.decodificarBlandoAsync === "function") {
-                return api.decodificarBlandoAsync(restaurado, { umbral: umbrales.aceptable });
+                return api.decodificarBlandoAsync(restaurado, {
+                  umbral: umbrales.aceptable,
+                  patron: patronGuia.source,
+                });
               }
-              if (!util || typeof api.decodificarPerfilGram !== "function") return null;
-              let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: umbrales.aceptable });
-              if (typeof api.decodificarLongitudAutomatica === "function") {
-                const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: umbrales.aceptable });
-                if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+              if (typeof api.decodificarPerfilCompleto === "function") {
+                return Promise.resolve(api.decodificarPerfilCompleto(restaurado, {
+                  umbral: umbrales.aceptable,
+                  api: util,
+                  validador,
+                }));
               }
-              return blando ? { texto: blando.texto, costo: blando.costo, resid: blando.resid } : null;
+              return Promise.resolve(null);
             }));
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             for (const blando of decodificados) {

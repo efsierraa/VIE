@@ -37,7 +37,8 @@ function cargarModulos(mensaje) {
   if (!urlEscaneo || !urlModulo) {
     throw new Error("Faltan las URLs versionadas válidas de los módulos de restauración");
   }
-  // Los dos módulos son scripts clásicos que publican su API en window.
+  // Los dos módulos son scripts clásicos que publican su API en window; en
+  // este worker dedicado window es el propio global y no hace falta restaurarlo.
   self.window = self;
   importScripts(urlEscaneo, urlModulo);
   RB = self.RestauracionBarras;
@@ -81,6 +82,7 @@ function decodificar(mensaje) {
   }
   const resultado = RB.decodificarPerfilCompleto(restaurado, {
     umbral: mensaje.umbral,
+    patron: mensaje.patron,
     longitudAutomatica: mensaje.longitudAutomatica !== false,
     api: util,
   });
@@ -109,6 +111,11 @@ self.onmessage = (evento) => {
     if (mensaje.tipo === "decodificar") {
       const salida = decodificar(mensaje);
       self.postMessage({ tipo: "resultado", id, ok: true, resultado: salida.resultado });
+      return;
+    }
+    if (mensaje.tipo === "liberar") {
+      modelos.clear();
+      self.postMessage({ tipo: "resultado", id, ok: true });
       return;
     }
     throw new Error("Mensaje desconocido para el worker: " + mensaje.tipo);
