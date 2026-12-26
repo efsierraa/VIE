@@ -2392,7 +2392,11 @@ def _url_plataforma_con_parametro(
     consulta = urlencode(items)
     sufijo = f"?{consulta}" if consulta else ""
     ancla = f"#{hash_}" if hash_ else ""
-    return f"{request.url.path}{sufijo}{ancla}"
+    raiz = (request.scope.get("root_path") or "").rstrip("/")
+    ruta = request.url.path
+    if raiz and not ruta.startswith(raiz):
+        ruta = f"{raiz}{ruta}"
+    return f"{ruta}{sufijo}{ancla}"
 
 
 def _contexto_suscripciones_plataforma(
@@ -2435,6 +2439,10 @@ def _contexto_suscripciones_plataforma(
             filas = [
                 por_id[fila_id] for fila_id in ids_filtrados if fila_id in por_id
             ]
+            faltantes = len(ids_filtrados) - len(filas)
+            if faltantes > 0:
+                suscripciones_total = max(0, suscripciones_total - faltantes)
+                suscripciones_truncadas = suscripciones_total > len(filas)
         else:
             filas = []
     else:

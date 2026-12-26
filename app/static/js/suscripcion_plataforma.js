@@ -272,20 +272,7 @@
 
   const abrirPanelSuscripciones = () => {
     const panel = document.getElementById("suscripciones-config");
-    if (!panel) return;
-    const abrePorHash = location.hash === `#${panel.id}`;
-    const filtro = (new URLSearchParams(location.search).get("suscripcion_estado") || "")
-      .trim()
-      .toLowerCase();
-    const filtrosValidos = (panel.dataset.filtrosSuscripcion || "").split(/\s+/).filter(Boolean);
-    const abrePorFiltro = filtrosValidos.includes(filtro);
-    if (!abrePorHash && !abrePorFiltro) {
-      if (filtro && filtrosValidos.length === 0) {
-        console.warn("suscripciones_filtros_sin_datos");
-      }
-      return;
-    }
-    panel.open = true;
+    if (panel && location.hash === `#${panel.id}`) panel.open = true;
   };
 
   if (document.readyState === "complete") abrirPanelSuscripciones();

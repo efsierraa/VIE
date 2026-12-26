@@ -973,7 +973,7 @@
     <button type="button" class="secundario" id="dialogo-enlaces-organizacion-cancelar">{{ t('comun.cerrar') }}</button>
   </div>
 </dialog>
-<details class="card" id="suscripciones-config" data-filtros-suscripcion="{{ urls_suscripcion_estado.keys()|list|join(' ') }}"{% if filtro_suscripcion %} open{% endif %}>
+<details class="card" id="suscripciones-config"{% if filtro_suscripcion or filtro_suscripcion_invalido %} open{% endif %}>
   <summary>
     <span class="integracion-linea">
       <span>{{ t('plataforma.suscripciones_titulo') }}</span>

@@ -376,9 +376,6 @@ def test_bloques_clicables_y_estaticos_en_el_panel(cliente_superadmin):
 
     assert '<div class="stat"><strong id="estadisticas-web-exentas"' in panel
     assert 'data-suscripcion-estado="exenta"' not in panel
-    data_filtros = re.search(r'data-filtros-suscripcion="([^"]+)"', panel)
-    assert data_filtros is not None
-    assert set(data_filtros.group(1).split()) == set(FILTROS_A_CAMPO)
     for ident in (
         "estadisticas-web-usuarios-registrados",
         "estadisticas-web-usuarios-habilitados",
@@ -508,7 +505,7 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
     etiqueta_invalida = re.search(
         r'<details class="card" id="suscripciones-config"[^>]*>', panel_invalido
     )
-    assert etiqueta_invalida is not None and " open" not in etiqueta_invalida.group(0)
+    assert etiqueta_invalida is not None and " open" in etiqueta_invalida.group(0)
 
     espacios = html_lib.unescape(
         cliente_superadmin.get("/plataforma?suscripcion_estado=%20").text
