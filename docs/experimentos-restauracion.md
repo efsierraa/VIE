@@ -5,6 +5,69 @@ códigos. Sirve para saber qué se probó, qué commit y modelo se usaron, qué 
 métricas salieron y por qué se conservó o descartó un cambio. También registra los
 fracasos: un experimento descartado es información útil y no se borra.
 
+<!-- HEADLINE-COMPARATIVA-INICIO -->
+## Headline: comparativa de modelos (2026-12-26)
+
+La tabla y la gráfica comparan los modelos y variantes evaluados con el mismo
+protocolo de robustez y generalización (detalle en E20–E22). **Bits limpio** es la
+precisión de bits en el test real (208 perfiles); **mCA** es la precisión media sobre
+la rejilla de 23 corrupciones; **mCE** es el error medio de corrupción (menor es
+mejor); **Peor corrupción** es la mínima precisión sobre todas las condiciones;
+**Peor video** y **Peor etiqueta** son la mínima precisión por grupo; **Bits nuevos**
+es la precisión en los 251 perfiles de los tres videos del 2026-12-26 con el modelo
+estándar (entrenado con ellos); **Dominio nuevo** es la precisión en esos mismos
+perfiles con el modelo entrenado solo con los videos viejos; **ECE** y **AURC**
+miden calibración y riesgo selectivo (menor es mejor); **Compuesta** es el promedio de
+Bits limpio, mCA, Peor
+corrupción, Peor video, Peor etiqueta, Dominio nuevo y DSR limpio; **DSR** es la tasa de
+decodificación real con el decodificador blando de la app en un subconjunto
+estratificado; **F1 test 48** es `2·TP / (2·TP + FP + FN)` sobre esos 48 perfiles
+(TP = acierto, FP = texto incorrecto, FN = no leído o incorrecto); **FP** son lecturas
+válidas pero incorrectas.
+
+| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AURC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| U-Net 32 | 918,465 | 0.8344 | 0.7855 | 0.2145 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7440 | 0.521 | 0.676 | 0.000 | 0.021 |
+| U-Net 48 | 2,065,057 | 0.8339 | 0.7841 | 0.2159 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7368 | 0.479 | 0.639 | 0.000 | 0.021 |
+| U-Net 24 dilatada | 517,009 | 0.8307 | 0.7850 | 0.2150 | 0.6980 | 0.7664 | 0.7887 | 0.8762 | 0.8017 | 0.0304 | 0.1081 | 0.7297 | 0.438 | 0.600 | 0.000 | 0.021 |
+| U-Net 24 + alta frec. | 517,177 | 0.8301 | 0.7814 | 0.2186 | 0.7006 | 0.7659 | 0.7887 | 0.8724 | 0.7974 | 0.0295 | 0.1111 | 0.7228 | 0.396 | 0.559 | 0.000 | 0.021 |
+| TCN 64 | 263,745 | 0.8273 | 0.7829 | 0.2171 | 0.7052 | 0.7590 | 0.7835 | 0.8759 | 0.8241 | 0.0259 | 0.1084 | 0.7224 | 0.375 | 0.537 | 0.000 | 0.021 |
+| U-Net 24 + bordes | 517,009 | 0.8277 | 0.7812 | 0.2188 | 0.6988 | 0.7613 | 0.7864 | 0.8709 | 0.7963 | 0.0269 | 0.1113 | 0.7181 | 0.375 | 0.545 | 0.000 | 0.000 |
+| U-Net 24 | 517,009 | 0.8258 | 0.7801 | 0.2199 | 0.7005 | 0.7593 | 0.7839 | 0.8717 | 0.7926 | 0.0310 | 0.1149 | 0.7108 | 0.333 | 0.500 | 0.000 | 0.000 |
+| Clásico Wiener | 0 | 0.6205 | 0.6188 | 0.3812 | 0.5904 | 0.5312 | 0.5312 | 0.6554 | 0.6554 | 0.0000 | 0.3742 | 0.5913 | — | — | — | — |
+| v19 producción (referencia) | 517,009 | 0.8183 | 0.7728 | 0.2272 | 0.6953 | 0.6852 | 0.6852 | 0.7805 | 0.7805 | 0.0539 | 0.1361 | 0.6696 | 0.250 | 0.393 | 0.000 | 0.021 |
+
+**Ganador por robustez compuesta: U-Net 32** (`unet32`),
+con Compuesta 0.7440, mCA 0.7855, Peor corrupción
+0.7000, Peor video 0.7739, Peor etiqueta
+0.7937 y Dominio nuevo
+0.7998. DSR limpio en el
+subconjunto: 0.521 (FP 0.021; F1 0.676).
+
+![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
+
+### Iteración v22: fine-tune para baja resolución (E23–E24)
+
+El benchmark anterior entrena desde cero. Después se afinó U-Net 32 con 12 000
+sintéticos de módulos `0,75–1,3 px` y 24 copias extra de los 201 perfiles nuevos de
+train (E23). v22 mantiene el test casi idéntico y mejora la lectura de los videos
+nuevos; se adopta como primer modelo de la cadena `v22 → v21 → base → v19 → v17 →
+v12 → v11 → v9`, con `corteFuerte = 0,030` y una segunda pasada `{wMin: 0,7,
+umbral: 0,03}` cuando la primera no devuelve lectura (E24).
+
+| Modelo | Bits test | mCA | Peor corrupción | Nuevos held-out (modelo) | Nuevos 251 (dos pasadas) | Test 48 (cadena) | F1 test 48 (cadena) | FP test cadena | FP nuevos 251 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| v21 (U-Net 32) | 0.8344 | 0.7855 | 0.7000 | 8/50 (16 %) | 28/251 (11,2 %) | 34/48 | 0.791 | 4 | 4 |
+| **v22 (U-Net 32 baja res.)** | 0.8343 | 0.7851 | 0.6979 | 10/50 (20 %); 11/50 con dos pasadas | 38/251 (15,1 %) | 35/48 | 0.814 | 3 | 4 |
+
+Las lecturas se concentran en `07-28-49` (IA0096322190): 38 de 98 cuadros; `07-28-18`
+(1005) y `07-29-19` (STI1) siguen en 0. El límite sigue: 11/50 held-out y 38/251 en
+los videos nuevos; la precisión de bits global (~0,88) incluye el fondo y no equivale
+a lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
+plantilla/geometría.
+
+<!-- HEADLINE-COMPARATIVA-FIN -->
+
 ## Regla de mantenimiento
 
 1. Todo intento se anota aquí **en el mismo commit** que añade o cambia código, datos,
@@ -37,7 +100,9 @@ flowchart LR
   V12 --> V17[v17 · este commit]
   V17 --> V18[v18/v19 · dataset .8]
   V18 --> V20[v20 · descartado]
-  V18 --> PROD[Producción: base → v19 → v17 → v12 → v11 → v9]
+  V18 --> V21[v21 · este commit]
+  V21 --> V22[v22 · este commit]
+  V22 --> PROD[Producción: v22 → v21 → base → v19 → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
@@ -48,11 +113,12 @@ flowchart LR
   D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
   D10[Dataset .11 · 1551 perfiles · 14-22-14/46] --> DATOS
   D11[Dataset .12 · 1821 perfiles · 21-39-53/11/49] --> DATOS
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V22
 ```
 
-La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
-consenso por carácter; la secuencia de respaldo prueba base histórico, v11 y v9 y solo
-pasa al siguiente si el anterior no da una lectura fuerte. Esta
+La ruta rápida de producción usa v22 y candidatos soft de umbral ampliado para el
+consenso por carácter; la secuencia de respaldo prueba v21, base histórico, v19, v17,
+v12, v11 y v9 y solo pasa al siguiente si el anterior no da una lectura fuerte. Esta
 selección secuencial existe para conservar los casos simples y evitar regresiones entre
 videos.
 
@@ -438,12 +504,159 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión**: `keep`; toda entrada futura debe actualizar este archivo y tener su
   propio commit.
 
+### E20. Dataset `2026-12-26.13`: videos `07-28-18`, `07-28-49` y `07-29-19`
+
+- **Commit**: el commit que añade el dataset `.13`, este documento y las pruebas.
+- **Datos**: tres videos OBS 1920×1080@60 con una etiqueta cada uno:
+  `2026-12-26 07-28-18.mp4` (18,13 s, guía `6942103171574`, 37 perfiles),
+  `2026-12-26 07-28-49.mp4` (23,05 s, guía `IA0096322190`, 98 perfiles) y
+  `2026-12-26 07-29-19.mp4` (26,03 s, guía `48886087118`, 116 perfiles). Tras
+  filtro de calidad y guarda de vecinos: 251 perfiles nuevos, total **2 072
+  perfiles reales** de dieciocho videos (`1 613 train / 251 val / 208 test`).
+  Criterio propio para módulos de 0,8–1,0 px: `width >= 100 px`, `filas >= 5`,
+  `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`.
+- **Métricas**: validador de dataset OK; no se entrenó modelo en este intento.
+- **Decisión**: `keep`; nuevas guías disponibles para el benchmark de robustez.
+
+### E21. Benchmark de robustez y generalización (2026-12-26)
+
+- **Commit**: el commit que añade este documento; los scripts del benchmark están en
+  `scripts/restauracion/` (`benchmark_robustez.py`, `modelos_candidatos.py`,
+  `comparar_robustez.py`, `decode_batch.js`), y los resultados y checkpoints en
+  `ignored/research167_v15/`.
+- **Dataset**: `2026-12-26.13`, 2 072 perfiles reales; test 208 perfiles y dominio
+  nuevo 251 perfiles de los tres videos del 2026-12-26.
+- **Protocolo**: se entrenaron desde cero 7 candidatos (U-Net 24, U-Net 32, U-Net 48,
+  U-Net 24 + entrada de alta frecuencia, U-Net 24 con cuello dilatado, TCN 64 y U-Net
+  24 + pérdida de bordes) con 48 000 sintéticos + 24 copias de los 1 613 perfiles de
+  train, 10 épocas, AdamW con coseno y semilla 2026; validación 3 500 sintéticos +
+  251 reales. Se añadieron el clásico Wiener (sin entrenamiento) y la referencia v19
+  de producción (no reentrenada con el dataset `.13`). La rejilla de corrupciones
+  tiene 23 condiciones (blur, ruido, baja resolución, contraste, desplazamiento,
+  oclusión y combinada).
+- **Resultados**: ver la tabla del headline. El mejor puntaje compuesto fue
+  **U-Net 32** con 0.7440; el test limpio quedó en
+  0.8344, mCA 0.7855, peor corrupción
+  0.7000, peor video 0.7739, peor
+  etiqueta 0.7937 y dominio nuevo
+  0.7998. La referencia v19 de
+  producción obtuvo 0.7728 de mCA y
+  nan
+  en dominio nuevo. El clásico Wiener quedó en
+  0.6188 de mCA, con menor
+  precisión absoluta pero sin degradación apreciable.
+- **Límite de lectura**: en los 251 perfiles nuevos, el mejor modelo tiene 0/60
+  aciertos exactos con el decodificador blando; incluso con la geometría verdadera el
+  DP devuelve cadenas válidas pero incorrectas. La precisión de bits (~0,80–0,82 en
+  dominio nuevo) no se traduce en lectura exacta porque los módulos miden 0,8–1,0 px
+  y el estimador de geometría/decodificador no recupera la fase. Se añadió `wMin`
+  opcional a `estimarGeometrias` (por defecto 1,15; probado desde 0,7) y la lectura
+  sigue en 0/60; el siguiente paso es burst 1D o un decodificador guiado por
+  plantilla/geometría.
+- **Decisión**: `keep` para **U-Net 32**; se exporta como v21
+  en la cadena de producción. Los demás candidatos quedan como referencia y los
+  descartes se conservan para no repetir arquitecturas sin mejora.
+
+### E22. v21: U-Net 32 como modelo principal (2026-12-26)
+
+- **Commit**: el commit que añade `app/static/modelo_restauracion_v21.{json,bin}`,
+  la generalización de `inferir` en `app/static/js/restauracion_barras.js`, este
+  documento y las pruebas.
+- **Modelo**: U-Net 32, 918,465 parámetros;
+  checkpoint `ignored/restauracion_proto/modelo_restaurador_v21.pt`; exportado a
+  `modelo_restauracion_v21.json` y `.bin`.
+- **Cambios**: `Restaurador1D` acepta `in_ch` y `dil_bot`; `exportar_web.py` los
+  escribe en el manifiesto; `inferir` lee `c`, `in_ch` y `dil_bot` del meta y calcula
+  el canal de alta frecuencia cuando hace falta; se añade `inferirTCN` para el
+  candidato TCN 64 y `wMin`/`wMax` opcionales a `estimarGeometrias`; `cargarModelos`
+  prueba v21 primero y conserva la cadena de respaldo base → v19 → v17 → v12 → v11 → v9.
+- **Métricas**: test limpio 0.8344; mCA 0.7855; peor
+  corrupción 0.7000; peor video 0.7739;
+  peor etiqueta 0.7937; dominio nuevo
+  0.7998; ECE
+  0.0337; AURC 0.1054; DSR limpio
+  0.521 y FP 0.021.
+- **QA**: `tests/test_restauracion_barras.py` en verde con los modelos históricos y
+  el nuevo; `node --check` de `restauracion_barras.js` en verde.
+- **Decisión**: `keep`; se conserva la cadena de respaldo y la evaluación de
+  regresión de los fixtures históricos.
+
+### E23. v22: fine-tune de U-Net 32 para baja resolución (2026-12-26)
+
+- **Commit**: el commit que añade `app/static/modelo_restauracion_v22.{json,bin}` y
+  este documento.
+- **Datos**: 12 000 sintéticos con módulos `0,75–1,3 px` (semilla 20261228; el
+  generador acepta `w_min`/`w_max` sin cambiar la muestra determinista por defecto) y
+  24 copias extra de los 201 perfiles nuevos de train, sumados a 48 000 sintéticos
+  base/fuerte y 38 712 reales aumentados; total 103 536 entradas de train. Validación:
+  251 reales + 3 500 sintéticos + 1 500 de baja resolución.
+- **Entrenamiento**: desde `unet32` (v21), 8 épocas, lr 2e-4, AdamW con coseno,
+  semilla 20261230; mejor época 4, score 0,2261.
+- **Métricas**: test limpio 0.8343 (v21 0.8344), mCA 0.7851 (v21 0.7855), peor
+  corrupción 0.6979 (v21 0.7000), peor video 0.7628 (v21 0.7739), ECE 0.0361, AURC
+  0.1035, bits nuevos 0.8867 (v21 0.8802). DSR en held-out nuevo (50): 10/50 con v22
+  (FP 0) frente a 8/50 de v21 (FP 1); con dos pasadas 11/50 (FP 0). DSR en los 251
+  perfiles nuevos: 38/251 con dos pasadas (FP 4) frente a 28/251 de v21; todas las
+  lecturas corresponden a `07-28-49` (38 de 98 cuadros), mientras `07-28-18` (1005) y
+  `07-29-19` (STI1) siguen en 0. Test 48 con la cadena: 35/48 (FP 3) frente a 34/48
+  (FP 4) de v21. Contrapartida: leve caída en el test viejo sin cadena (55 vs 57 de
+  208) y en peor video/ECE.
+- **Decisión**: `keep`; v22 se adopta como primer modelo de la cadena `v22 → v21 →
+  base → v19 → v17 → v12 → v11 → v9` (3,67 MB). El límite sigue: 11/50 held-out y
+  38/251 en los videos nuevos; el siguiente paso es burst 1D o un decodificador
+  guiado por plantilla/geometría.
+
+### E24. Calibración de residuo y segunda pasada para módulos < 1,15 px (2026-12-26)
+
+- **Commit**: el mismo de E23 (`app/static/js/restauracion_barras.js`).
+- **Idea**: el decodificador blando usa `corteFuerte = 0,045` para decidir si un
+  candidato bloquea el respaldo y `estimarGeometrias` busca `w >= 1,15 px`. En los
+  perfiles nuevos (`w` 0,82–1,0 px) los aciertos tienen residuo ~0,018–0,030 y los
+  falsos positivos ~0,033–0,048.
+- **Cambios**: `corteFuerte` baja a `0,030` (un candidato con residuo 0,040 ya no
+  bloquea el respaldo; los fixtures históricos quedan 13/13 con v22) y
+  `decodificarPerfilRestaurado` intenta una segunda pasada `{wMin: 0,7, umbral:
+  0,03}` si la primera no devuelve nada o su residuo supera 0,03, y conserva el
+  candidato de menor residuo. Se conserva `fuerte = 0,048` y la búsqueda por defecto
+  desde 1,15 px.
+- **Métricas**: en los 251 perfiles nuevos, v22 pasa de 31 aciertos/0 FP con la
+  pasada por defecto a 38 aciertos/4 FP con dos pasadas; en held-out 50, de 10/0 a
+  11/0. En el test viejo (208) v22 mantiene 55/208 y sube FP de 2 a 3; con la cadena
+  v22 + v21 + base + v19 + v17 + v12 + v11 + v9 el test 48 queda 35/48 (FP 3) y los
+  nuevos held-out 11/50 (FP 2), todos de `07-28-49` (IA0096322190). Bajar el umbral a
+  0,03 sobre `wMin=0,7` reduce los FP de 27 a 1 en los 251 nuevos frente a aceptar con
+  0,048.
+- **Decisión**: `keep`; se documenta el trade-off y se conserva la cadena de
+  respaldo. El siguiente paso es burst 1D o un decodificador con plantilla/geometría.
+
+### E25. Burst 1D con promedio de perfiles restaurados; descartado (2026-12-26)
+
+- **Commit**: el mismo de E23; artefactos en `ignored/research167_v15/burstiter_*`.
+- **Idea**: alinear cada perfil restaurado con su geometría `g`, iterar `x0`/`w` por
+  correlación con el promedio y promediar por video; inspirado en burst/multi-frame SR.
+- **Métricas**: en `07-28-49` (IA0096322190) la precisión de módulos del promedio
+  iterado subió a 0,904 en held-out (20 cuadros) y 0,868 con los 98; sin embargo el
+  perfil promedio no decodifica (el DP con geometría conocida devuelve una cadena
+  incorrecta). En `07-28-18` (1005) y `07-29-19` (STI1) la precisión de módulos del
+  burst quedó en 0,54–0,57, cerca de azar. El promedio de perfiles crudos dio
+  0,50–0,56 en los tres videos.
+- **Decisión**: `descartado`; el promedio de perfiles no sustituye la lectura por
+  cuadro. Se conserva v22 + consenso temporal, que lee 11/20 cuadros held-out de
+  `07-28-49`. Los videos `07-28-18` y `07-29-19` siguen bloqueados; el siguiente paso
+  es un decodificador guiado por plantilla o superresolución con PSF por cuadro, no
+  promedio directo.
+
 ## Parámetros e ideas para los siguientes intentos
 
 Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.
 
 ### Datos
 
+- Ampliar el generador sintético a módulos de `0,75–1,15 px`: hoy
+  `scripts/restauracion/dataset.py` muestrea `w` desde `1,15 px`, mientras los videos
+  nuevos tienen `w ≈ 0,85–0,95 px`. El modelo vio ese ancho solo en 201 perfiles reales
+  de train; incluirlo en la base sintética y en la rejilla de corrupciones es la vía
+  directa para que la precisión de bits se traduzca en lecturas exactas.
 - Extraer perfiles de **todos los cuadros** de cada video y mantener el split temporal
   por bloques; ya se hizo con `17-08-34` (91 perfiles) y `16-38-59` (254 en la versión
   anterior).

@@ -44,3 +44,34 @@ Su README indica no entrenar con `eval`; el script lo usa como referencia extern
 se versiona. Otras fuentes públicas útiles: `mapo80/barcodes` (CC-BY-SA-4.0),
 [BenSouchet/barcode-datasets](https://github.com/BenSouchet/barcode-datasets) y
 [ArteLab Medium Barcode 1D](https://artelab.dista.uninsubria.it/downloads/datasets/barcode/medium_barcode_1d/medium_barcode_1d.html).
+
+## Benchmark de robustez y generalización
+
+`benchmark_robustez.py` entrena y evalúa los candidatos de
+`modelos_candidatos.py` con los mismos datos, épocas y semilla. `comparar_robustez.py`
+genera la tabla y la gráfica comparativa de la bitácora; `decode_batch.js` aplica el
+decodificador blando real de la app a un lote de perfiles restaurados para medir la
+tasa de decodificación (DSR) y los falsos positivos.
+
+`dataset.py` acepta `w_min` y `w_max` (por defecto 1,15 y 3,0; la muestra determinista
+del dataset no cambia). El modelo v22 se afinó con `genera_lote(..., w_min=0.75,
+w_max=1.3)` y 24 copias extra de los perfiles nuevos de `train`.
+
+El benchmark usa `ignored/research167_v15/bench_data.npz` (48 000 perfiles sintéticos
++ 24 copias aumentadas de los perfiles reales de `train`) y escribe los checkpoints en
+`ignored/research167_v15/ckpts/`. Las métricas y resultados se documentan en
+`docs/experimentos-restauracion.md` (E21–E22) y en
+`outputs/deep-research-restauracion-robustez-2026-12-26.md`.
+
+```powershell
+# Entrenar y evaluar un candidato
+ignored\rest-venv\Scripts\python.exe scripts\restauracion\benchmark_robustez.py `
+  --modo all --modelos unet24
+
+# Generalización a dominio nuevo (videos del 2026-12-26 fuera de train)
+ignored\rest-venv\Scripts\python.exe scripts\restauracion\benchmark_robustez.py `
+  --modo all --solo-viejos --modelos unet24
+
+# Tabla y gráfica
+ignored\rest-venv\Scripts\python.exe scripts\restauracion\comparar_robustez.py
+```

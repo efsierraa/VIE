@@ -22,7 +22,7 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-21.12`: añade tres videos nuevos, `2026-12-21 21-39-53.mp4` (18,72 s, guía `48861231231`, 97 perfiles), `2026-12-21 21-45-11.mp4` (17,93 s, guía `48869477736`, 90 perfiles) y `2026-12-21 21-45-49.mp4` (25,58 s, guía `JTC000270453477`, 83 perfiles); **270 perfiles reales nuevos** y total de **1 821 observaciones reales** (1 412 train / 219 val / 190 test) de quince videos. Los videos nuevos usan bloques temporales de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. El video principal actual es `21-45-49.mp4`.
+`2026-12-26.13`: añade tres videos nuevos, `2026-12-26 07-28-18.mp4` (18,13 s, guía `6942103171574`, 37 perfiles), `2026-12-26 07-28-49.mp4` (23,05 s, guía `IA0096322190`, 98 perfiles) y `2026-12-26 07-29-19.mp4` (26,03 s, guía `48886087118`, 116 perfiles); **251 perfiles reales nuevos** y total de **2 072 observaciones reales** (1 613 train / 251 val / 208 test) de dieciocho videos. Los videos nuevos usan bloques temporales de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. El video principal actual es `07-29-19.mp4`.
 
 ## Contenido
 
@@ -32,7 +32,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 1 821 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 2 072 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -43,11 +43,12 @@ datasets/escaneo-guias/
 
 Los videos de entrada se capturaron con OBS a 1920×1080 y 60 fps; la cámara útil
 ocupa `640×480` en `(618, 319)`. El video principal actual es
-`ignored/test_material/2026-12-21 21-45-49.mp4` (25,58 s) con la guía
-`JTC000270453477` y 83 perfiles; los videos anteriores `21-39-53` (97), `21-45-11` (90),
-`14-22-46` (169), `14-22-14` (45), `19-12-39` (151), `22-33-30` (183), `22-07-31` (237),
-`20-55-16` (284), `17-31-53` (137), `17-08-34` (91), `16-38-59` (63), `14-39-59` (81),
-`11-37-41` (74) y `07-25-38` (36) conservan sus perfiles. Las guías son:
+`ignored/test_material/2026-12-26 07-29-19.mp4` (26,03 s) con la guía
+`48886087118` y 116 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
+`21-45-49` (83), `21-45-11` (90), `21-39-53` (97), `14-22-46` (169), `14-22-14` (45),
+`19-12-39` (151), `22-33-30` (183), `22-07-31` (237), `20-55-16` (284), `17-31-53` (137),
+`17-08-34` (91), `16-38-59` (63), `14-39-59` (81), `11-37-41` (74) y `07-25-38` (36)
+conservan sus perfiles. Las guías son:
 
 - `48751783997`
 - `JTC000272949224`
@@ -58,7 +59,14 @@ ocupa `640×480` en `(618, 319)`. El video principal actual es
 - `48861231231` (video `21-39-53`)
 - `48869477736` (video `21-45-11`)
 - `JTC000270453477` (video `21-45-49`)
+- `6942103171574` (video `07-28-18`)
+- `IA0096322190` (video `07-28-49`)
+- `48886087118` (video `07-29-19`)
 
+En `2026-12-26.13` se admitieron perfiles de los tres videos nuevos con criterio
+propio para códigos pequeños y de baja resolución (`width >= 100 px`, `filas >= 5`,
+`corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`), porque sus módulos miden
+0,8–1,0 px y solo se alinean 5–9 filas por cuadro.
 En `2026-12-16.9` se añadieron perfiles de `22-33-30` con el mismo criterio relajado
 (`w >= 0.8`, `width >= 120`, `filas >= 10`, `corr_hp >= 0.36`, `corr_xy >= 0.30`).
 En `2026-12-16.6`/`.7` se admitieron perfiles del video `20-55-16` con criterio
@@ -75,7 +83,7 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (1 190), `val` (189) o `test` (172); en videos previos por bloques
+- `split`: `train` (1 613), `val` (251) o `test` (208); en videos previos por bloques
 temporales y en los videos nuevos por bloques alternos con guarda de vecinos,
 descritos en `manifest.json`
   orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
