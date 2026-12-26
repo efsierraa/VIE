@@ -9,6 +9,8 @@ const RUTA_MODULO = "/static/js/restauracion_barras.js";
 
 let RB = null;
 let util = null;
+let cargadoEscaneo = false;
+let cargadoModulo = false;
 const modelos = new Map();
 
 function responderError(id, err) {
@@ -38,16 +40,22 @@ function urlModuloVersionada(valor, rutaEsperada) {
 
 function cargarModulos(mensaje) {
   if (RB && util) return;
-  const urlEscaneo = urlModuloVersionada(mensaje.urlEscaneo, RUTA_ESCANEO);
-  const urlModulo = urlModuloVersionada(mensaje.urlModulo, RUTA_MODULO);
-  if (!urlEscaneo || !urlModulo) {
-    throw new Error("Faltan las URLs versionadas válidas de los módulos de restauración");
-  }
   // Los dos módulos son scripts clásicos que publican su API en window; en
   // este worker dedicado window es el propio global y no hace falta restaurarlo.
   self.window = self;
   try {
-    importScripts(urlEscaneo, urlModulo);
+    if (!cargadoEscaneo) {
+      const urlEscaneo = urlModuloVersionada(mensaje.urlEscaneo, RUTA_ESCANEO);
+      if (!urlEscaneo) throw new Error("URL versionada de escaneo inválida");
+      importScripts(urlEscaneo);
+      cargadoEscaneo = true;
+    }
+    if (!cargadoModulo) {
+      const urlModulo = urlModuloVersionada(mensaje.urlModulo, RUTA_MODULO);
+      if (!urlModulo) throw new Error("URL versionada de restauración inválida");
+      importScripts(urlModulo);
+      cargadoModulo = true;
+    }
   } catch (err) {
     const error = new Error("No se pudieron cargar los módulos de restauración: "
       + (err && err.message ? err.message : err));

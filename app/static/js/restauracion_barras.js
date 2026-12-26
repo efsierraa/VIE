@@ -1285,6 +1285,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return id;
   }
 
+  // El ArrayBuffer que devuelve esta función queda cacheado en
+  // `pesosEmpaquetados`; no debe transferirse en postMessage (solo clonarse)
+  // mientras siga en la caché.
   function empaquetarPesos(modelo) {
     if (!modelo || !modelo.meta || !modelo.red) throw new Error("Modelo incompleto para el worker");
     const cache = pesosEmpaquetados.get(modelo);
@@ -1352,7 +1355,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         const tarea = w.tareas.get(id);
         if (!tarea) return;
         w.tareas.delete(id);
-        tarea.reject(new Error("tiempo agotado esperando al worker de restauración"));
+        const error = new Error("tiempo agotado esperando al worker de restauración");
+        error.transitorio = true;
+        tarea.reject(error);
       }, timeoutMs);
       w.tareas.set(id, { resolve, reject, indice, temporizador });
       try {
@@ -1396,6 +1401,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         const urls = obtenerUrlsAceleracion(opc);
         if (!urls.urlWorker || !urls.urlModulo || !urls.urlEscaneo) {
           w.razon = "urls-incompletas";
+          console.warn("No se pudo inicializar la aceleración por workers: URLs versionadas incompletas");
           return false;
         }
         const cores = typeof navigator !== "undefined" && Number.isFinite(navigator.hardwareConcurrency)
@@ -1671,13 +1677,31 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (salida) return verificarLoteRestaurado(salida, lista);
       } catch (err) {
         if (err && err.liberada) return null;
-        marcarWorkersFallidos(err);
+        if (!(err && err.transitorio)) marcarWorkersFallidos(err);
         console.warn("Workers de restauración fallaron; se usa JS:", err);
       }
     }
     if (generacion !== estadoAceleracion.generacion) return null;
     const salida = normalizados.map((normalizado) => restaurarPerfilNormalizado(modelo, normalizado));
     return verificarLoteRestaurado(salida, lista);
+  }
+
+  async function intentarDecodificarEnWorkers(mensaje, etiqueta) {
+    if (!estadoAceleracion.workers.disponibles) return { intentado: false, cancelado: false };
+    try {
+      return {
+        intentado: true,
+        cancelado: false,
+        valor: await decodificarEnWorkers(mensaje),
+      };
+    } catch (err) {
+      if (err && err.liberada) return { intentado: true, cancelado: true };
+      if (!err || !err.sinWorkers) {
+        if (!(err && err.transitorio)) marcarWorkersFallidos(err);
+        console.warn(etiqueta, err);
+      }
+      return { intentado: false, cancelado: false };
+    }
   }
 
   // Devuelve null si no hay lectura; lanza un error con `liberada` si la
@@ -1688,24 +1712,24 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     await prepararAceleracion(opciones);
     if (generacion !== estadoAceleracion.generacion) throw errorCancelacionAceleracion();
     const validadorPropio = typeof opciones.validador === "function";
-    if (!validadorPropio && estadoAceleracion.workers.disponibles) {
-      try {
-        return await decodificarEnWorkers({
-          tipo: "decodificar",
-          modo: "blando",
-          restaurado: new Float32Array(restaurado),
-          umbral: opciones.umbral ?? UMBRALES_RESIDUO.aceptable,
-          patron: opciones.patron,
-          patronFlags: opciones.patronFlags,
-          longitudAutomatica: opciones.longitudAutomatica !== false,
-        });
-      } catch (err) {
-        if (err && err.liberada) throw err;
-        if (!err || !err.sinWorkers) {
-          marcarWorkersFallidos(err);
-          console.warn("Decodificación en worker falló; se usa el hilo principal:", err);
-        }
-      }
+    if (!validadorPropio) {
+      const intento = await intentarDecodificarEnWorkers({
+        tipo: "decodificar",
+        modo: "blando",
+        restaurado: new Float32Array(restaurado),
+        umbral: opciones.umbral ?? UMBRALES_RESIDUO.aceptable,
+        patron: opciones.patron,
+        patronFlags: opciones.patronFlags,
+        longitudAutomatica: opciones.longitudAutomatica !== false,
+      }, "Decodificación en worker falló; se usa el hilo principal:");
+      if (intento.cancelado) throw errorCancelacionAceleracion();
+      if (intento.intentado) return intento.valor;
+    }
+    const hayUtil = opciones.api || (typeof window !== "undefined" && window.EscaneoBarras
+      ? window.EscaneoBarras.utilidades
+      : null);
+    if (!hayUtil) {
+      throw new Error("Utilidades de escaneo no disponibles para decodificar la restauración");
     }
     return decodificarPerfilCompleto(restaurado, opciones);
   }
@@ -1718,23 +1742,15 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (!(restaurado instanceof Float32Array) || !restaurado.length) return [];
     await prepararAceleracion(opciones);
     if (generacion !== estadoAceleracion.generacion) return null;
-    if (estadoAceleracion.workers.disponibles) {
-      try {
-        return await decodificarEnWorkers({
-          tipo: "decodificar",
-          modo: "legado",
-          restaurado: new Float32Array(restaurado),
-          patron: opciones.patron,
-          patronFlags: opciones.patronFlags,
-        });
-      } catch (err) {
-        if (err && err.liberada) return null;
-        if (!err || !err.sinWorkers) {
-          marcarWorkersFallidos(err);
-          console.warn("Decodificación legado en worker falló; se usa el hilo principal:", err);
-        }
-      }
-    }
+    const intento = await intentarDecodificarEnWorkers({
+      tipo: "decodificar",
+      modo: "legado",
+      restaurado: new Float32Array(restaurado),
+      patron: opciones.patron,
+      patronFlags: opciones.patronFlags,
+    }, "Decodificación legado en worker falló; se usa el hilo principal:");
+    if (intento.cancelado) return null;
+    if (intento.intentado) return intento.valor;
     return decodificarPerfilLegado(restaurado, opciones);
   }
 

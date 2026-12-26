@@ -1298,6 +1298,9 @@
               continue;
             }
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (decodificados.length && decodificados.every((item) => item === null)) {
+              console.debug("La restauración no produjo lecturas en este lote");
+            }
             for (const blando of decodificados) {
               if (!blando || typeof blando !== "object" || typeof blando.texto !== "string"
                 || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
