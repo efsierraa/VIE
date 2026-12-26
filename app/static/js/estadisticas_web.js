@@ -600,6 +600,15 @@ function actualizarEnlacesEstadoWeb() {
   });
 }
 
+function mismaQueryWeb(primera, segunda) {
+  const izquierda = Array.from(primera.searchParams.entries()).sort();
+  const derecha = Array.from(segunda.searchParams.entries()).sort();
+  if (izquierda.length !== derecha.length) return false;
+  return izquierda.every(
+    ([clave, valor], indice) => clave === derecha[indice][0] && valor === derecha[indice][1],
+  );
+}
+
 function esClicPrimarioWeb(evento) {
   return (
     !evento.defaultPrevented &&
@@ -622,7 +631,7 @@ function prepararEnlacesEstadoWeb() {
       // Solo es navegación interna si la URL actual ya trae este mismo query:
       // en ese caso el servidor ya renderizó la tabla y el panel de ese filtro.
       // Cualquier cambio de filtro deja navegar para que el servidor lo aplique.
-      if (destinoUrl.pathname === actualUrl.pathname && destinoUrl.search === actualUrl.search) {
+      if (destinoUrl.pathname === actualUrl.pathname && mismaQueryWeb(destinoUrl, actualUrl)) {
         evento.preventDefault();
         try {
           history.replaceState(null, "", destino);
@@ -647,7 +656,7 @@ function prepararEnlacesEstadoWeb() {
 
 function actualizarEnlacesTraficoWeb(activos) {
   document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
-    if (!enlace.dataset.webHref) {
+    if (!enlace.hasAttribute("data-web-href")) {
       enlace.dataset.webHref = enlace.getAttribute("href") || "";
     }
     if (activos) {

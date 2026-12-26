@@ -2707,7 +2707,9 @@ def plataforma_page(
     filtro_suscripcion = suscripciones.normalizar_filtro_suscripcion(
         suscripcion_estado
     )
-    filtro_suscripcion_invalido = bool(suscripcion_estado) and filtro_suscripcion is None
+    filtro_suscripcion_invalido = (
+        bool((suscripcion_estado or "").strip()) and filtro_suscripcion is None
+    )
     panel_suscripciones = _contexto_suscripciones_plataforma(
         db, filtro_suscripcion=filtro_suscripcion
     )

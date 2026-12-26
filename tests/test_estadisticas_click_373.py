@@ -510,6 +510,11 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
     )
     assert etiqueta_invalida is not None and " open" not in etiqueta_invalida.group(0)
 
+    espacios = html_lib.unescape(
+        cliente_superadmin.get("/plataforma?suscripcion_estado=%20").text
+    )
+    assert "El filtro de estado no es válido" not in espacios
+
 
 def test_filtro_trunca_con_total_real(cliente_superadmin, crear_lote_vencidas):
     with SessionLocal() as db:
