@@ -1,4 +1,4 @@
-| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AUGRC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
+| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AURC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | U-Net 32 | 918,465 | 0.8344 | 0.7855 | 0.2145 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7440 | 0.521 | 0.676 | 0.000 | 0.021 |
 | U-Net 48 | 2,065,057 | 0.8339 | 0.7841 | 0.2159 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7368 | 0.479 | 0.639 | 0.000 | 0.021 |

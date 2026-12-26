@@ -11,7 +11,8 @@
   const UMBRALES_RESIDUO = Object.freeze({
     aceptable: 0.075,
     fuerte: 0.048,
-    corteFuerte: 0.030,
+    corteFuerte: 0.045,
+    segundaPasada: 0.03,
     objetivo: 0.04,
   });
 
@@ -251,11 +252,21 @@
         ["d1.conv1.weight", [c, 3 * c, 5]],
         ["out.weight", [1, c, 3]],
       ];
+      for (const [nombre, salida] of [["e1", c], ["e2", 2 * c], ["e3", 4 * c], ["e4", 6 * c],
+        ["bot", 6 * c], ["d3", 4 * c], ["d2", 2 * c], ["d1", c]]) {
+        esperadas.push([nombre + ".conv2.weight", [salida, salida, 3]]);
+        esperadas.push([nombre + ".conv1.bias", [salida]]);
+        esperadas.push([nombre + ".conv2.bias", [salida]]);
+      }
+      esperadas.push(["out.bias", [1]]);
       for (const [nombre, forma] of esperadas) {
         const capa = meta.layers.find((l) => l.name === nombre);
         if (!capa || JSON.stringify(capa.shape) !== JSON.stringify(forma)) {
           throw new Error("Forma inesperada en " + nombre);
         }
+      }
+      if (meta.dil_bot !== undefined && (!Number.isInteger(meta.dil_bot) || meta.dil_bot < 1)) {
+        throw new Error("meta.dil_bot inválido: " + meta.dil_bot);
       }
       meta.c = c; meta.in_ch = inCh; meta.dil_bot = meta.dil_bot || 2;
     } else {
@@ -301,6 +312,7 @@
 
   function inferir(red, perfilNormalizado, opciones = {}) {
     const L = perfilNormalizado.length;
+    if (L % 8 !== 0) throw new Error("El perfil debe ser múltiplo de 8");
     const Lp = Math.ceil(L / 8) * 8;
     const c = opciones.c || 24;
     const inCh = opciones.in_ch || 1;
@@ -340,6 +352,7 @@
 
   function inferirTCN(red, perfilNormalizado, opciones = {}) {
     const L = perfilNormalizado.length;
+    if (L % 8 !== 0) throw new Error("El perfil debe ser múltiplo de 8");
     const Lp = Math.ceil(L / 8) * 8;
     const ch = opciones.ch || 64;
     const inCh = opciones.in_ch || 1;
@@ -484,7 +497,7 @@
     const lista = Array.isArray(modelos) ? modelos : [modelos];
     const restauradores = lista.map((m) => crearRestaurador(m));
     function esFuerte(c) {
-      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.corteFuerte));
+      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.segundaPasada));
     }
     return {
       cargarPerfil(perfil) {
@@ -806,7 +819,8 @@
       if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
     }
     const centro = mejorW;
-    for (let w = Math.max(wMin, centro - 0.01); w <= centro + 0.01; w += 0.00025) {
+    const wFin = Math.min(wMax, centro + 0.01);
+    for (let w = Math.max(wMin, centro - 0.01); w <= wFin; w += 0.00025) {
       const { rho } = concentracion(w);
       if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
     }
@@ -1002,11 +1016,11 @@
         }
       }
       let blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
-      if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.corteFuerte)) {
+      if (!blando || (Number.isFinite(blando.resid) && blando.resid > UMBRALES_RESIDUO.segundaPasada)) {
         // Segunda pasada solo para la zona no explorada de módulos < 1,15 px,
         // con umbral de residuo estricto para no introducir falsos positivos.
         const bajo = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto),
-          { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.corteFuerte });
+          { wMin: 0.7, wMax: 1.15, umbral: UMBRALES_RESIDUO.segundaPasada });
         if (bajo && (!blando || !Number.isFinite(blando.resid) || bajo.resid < blando.resid)) {
           blando = bajo;
         }

@@ -41,7 +41,8 @@ def dominio_nuevo(res, k):
     """
     if k + '_old' in res:
         return res[k + '_old'].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
-    return (res.get(k) or {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
+    r = res.get(k) or {}
+    return (r.get('dominio_nuevo') or r.get('bits_nuevos') or {}).get('bit_acc', float('nan'))
 
 
 def _g(d, *keys):
@@ -57,12 +58,12 @@ def metricas(res, dec):
         ('Bits limpio', lambda k: _g(get_modelo(res, k), 'clean', 'bit_acc')),
         ('mCA', lambda k: _g(get_modelo(res, k), 'mCA')),
         ('Peor corrupción', lambda k: _g(get_modelo(res, k), 'worst_acc')),
-        ('Dominio nuevo', lambda k: dominio_nuevo(res, k)),
+        ('Dominio nuevo (old)', lambda k: dominio_nuevo(res, k)),
         ('DSR limpio', lambda k: _g(dec.get(k), 'test', 'clean', 'dsr')),
     ]
     err = [
         ('mCE', lambda k: _g(get_modelo(res, k), 'mCE')),
-        ('AUGRC', lambda k: _g(get_modelo(res, k), 'selectivo', 'augrc')),
+        ('AURC', lambda k: _g(get_modelo(res, k), 'selectivo', 'aurc')),
     ]
     return defs, err
 

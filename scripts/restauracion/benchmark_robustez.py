@@ -83,8 +83,8 @@ def evaluar(net, in_ch, X, Y, batch=512):
     }
 
 
-def augrc(err, conf):
-    """Área bajo la curva riesgo-cobertura (menor es mejor)."""
+def aurc(err, conf):
+    """Área bajo la curva riesgo-cobertura (AURC): riesgo medio selectivo, menor es mejor."""
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
@@ -129,8 +129,8 @@ def corromper(X, tipo, nivel, seed=123):
         n = max(8, int(round(L / nivel)))
         xs = np.linspace(0, L - 1, n)
         xo = np.linspace(0, L - 1, L)
+        idx = np.clip(np.round(xs).astype(int), 0, L - 1)
         for i in range(len(X)):
-            idx = np.clip(np.round(xs).astype(int), 0, L - 1)
             X[i] = np.interp(xo, xs, X[i][idx]).astype(np.float32)
     elif tipo == 'contrast':
         X = np.clip((X - 0.5) * nivel + 0.5, 0, 1.3)
@@ -222,10 +222,11 @@ def metricas_grupo(err, grupos):
             'media': float(arr.mean()), 'std': float(arr.std())}
 
 
-def meta_checkpoint(net, nombre, in_ch, ep, score):
+def meta_checkpoint(net, nombre, in_ch, ep, score, solo_viejos=False):
     arch = 'TCN1D' if isinstance(net, TCN1D) else 'Restaurador1D'
     meta = {'state_dict': {k: p.detach().cpu().clone() for k, p in net.state_dict().items()},
-            'arch': arch, 'in_ch': int(in_ch), 'ep': int(ep), 'score': float(score)}
+            'arch': arch, 'nombre': nombre, 'solo_viejos': bool(solo_viejos),
+            'in_ch': int(in_ch), 'ep': int(ep), 'score': float(score)}
     if arch == 'TCN1D':
         meta.update({'ch': int(net.ch), 'dilations': list(net.dilations), 'k': int(net.k)})
     else:
@@ -282,7 +283,7 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
         score = 0.5 * rv + 0.5 * sv
         if score < mejor:
             mejor = score; mejor_ep = ep + 1
-            torch.save(meta_checkpoint(net, nombre, in_ch, ep + 1, score),
+            torch.save(meta_checkpoint(net, nombre, in_ch, ep + 1, score, solo_viejos),
                        CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt')
         print(f'{nombre}{"_old" if solo_viejos else ""} ep {ep+1}/{epocas} loss {tot/nb:.4f} valReal {rv:.4f} valSyn {sv:.4f} score {score:.4f} best {mejor:.4f} t {time.time()-t0:.1f}s', flush=True)
     return {'mejor_score': mejor, 'mejor_ep': mejor_ep, 'params': sum(p.numel() for p in net.parameters())}
@@ -296,6 +297,8 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
     arch_esperada = 'TCN1D' if isinstance(net, TCN1D) else 'Restaurador1D'
     if arch_ck in ('Restaurador1D', 'TCN1D') and arch_ck != arch_esperada:
         raise ValueError(f"Checkpoint {ck_path} declara arch {arch_ck} y se construyó {arch_esperada}")
+    if ck.get('in_ch') is not None and int(ck['in_ch']) != int(in_ch):
+        raise ValueError(f"Checkpoint {ck_path} con in_ch={ck['in_ch']} y red in_ch={in_ch}")
     if isinstance(net, TCN1D):
         if ck.get('ch') is not None and int(ck['ch']) != int(net.ch):
             raise ValueError(f"Checkpoint {ck_path} con ch={ck['ch']} y red ch={net.ch}")
@@ -303,8 +306,9 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
             raise ValueError(f"Checkpoint {ck_path} con dilations distintas a la red")
     net.load_state_dict(ck['state_dict']); net = net.to(DEV); net.eval()
     Xte, Yte = datos['Xte'], datos['Yte']
+    vte = np.asarray(datos['Vte']).astype(str)
     newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
-    mask_old = ~np.isin(datos['Vte'], list(newv))
+    mask_old = ~np.isin(vte, list(newv))
     if solo_viejos:
         Xeval, Yeval = Xte[mask_old], Yte[mask_old]
         Veval, Teval = datos['Vte'][mask_old], datos['Tte'][mask_old]
@@ -323,7 +327,7 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         'auc_severidad': rob['auc_severidad'],
         'condiciones': rob['condiciones'],
         'selectivo': {
-            'augrc': augrc(err, conf),
+            'aurc': aurc(err, conf),
             'riesgo_80': riesgo_cobertura(err, conf, 0.8),
             'cobertura_5': cobertura_riesgo(err, conf, 0.05),
         },
@@ -332,11 +336,15 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         'entrenado_sin_dominio_nuevo': bool(solo_viejos),
     }
     rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
-    out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
-    out['dominio_nuevo']['selectivo'] = {
-        'augrc': augrc(rnew['perfil_err'], rnew['perfil_conf']),
+    rnew_res = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
+    rnew_res['selectivo'] = {
+        'aurc': aurc(rnew['perfil_err'], rnew['perfil_conf']),
         'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
     }
+    if solo_viejos:
+        out['dominio_nuevo'] = rnew_res
+    else:
+        out['bits_nuevos'] = rnew_res
     return out
 
 
@@ -362,7 +370,7 @@ def main():
             res[out['modelo']] = out
             print('EVAL', out['modelo'], 'clean', round(out['clean']['bit_acc'], 4),
                   'mCA', round(out['mCA'], 4), 'worst', round(out['worst_acc'], 4),
-                  'augrc', round(out['selectivo']['augrc'], 4), flush=True)
+                  'aurc', round(out['selectivo']['aurc'], 4), flush=True)
         tmp = RES.with_suffix('.json.tmp')
         tmp.write_text(json.dumps(res, indent=1, ensure_ascii=False) + '\n')
         tmp.replace(RES)

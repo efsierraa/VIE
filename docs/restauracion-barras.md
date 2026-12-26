@@ -465,7 +465,7 @@ dieciocho videos (`1 613 train / 251 val / 208 test`). Los módulos miden
 El benchmark de robustez y generalización (E21–E22 de
 [`experimentos-restauracion.md`](experimentos-restauracion.md)) comparó 7
 arquitecturas neuronales y un clásico Wiener con 23 corrupciones controladas, peor
-grupo por video/etiqueta, dominio nuevo, ECE, AUGRC y tasa de decodificación real.
+grupo por video/etiqueta, dominio nuevo, ECE, AURC y tasa de decodificación real.
 El ganador del benchmark fue **U-Net 32** (`modelo_restauracion_v21`), con test
 limpio 0.8344, mCA 0.7855, peor corrupción 0.7000, peor video 0.7739, dominio nuevo
 0.7998 y DSR limpio 0.521 en el subconjunto estratificado. Después se afinó como

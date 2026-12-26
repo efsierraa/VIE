@@ -44,6 +44,8 @@ def genera_perfil(rng, texto=None, L=640, w_min=1.15, w_max=3.0):
     máximo que cabe (`maxw`) es menor que `w_min`, se usa `w_min` como ancho único
     para ese texto (el límite superior efectivo es `max(w_min, min(w_max, maxw))`).
     """
+    if w_min <= 0 or w_max < w_min:
+        raise ValueError(f"Rango de ancho de módulo inválido: w_min={w_min}, w_max={w_max}")
     if texto is None:
         tipo = rng.random()
         if tipo < 0.22:
@@ -113,15 +115,15 @@ def genera_perfil(rng, texto=None, L=640, w_min=1.15, w_max=3.0):
     y = np.clip((y - lo) / (hiq - lo + 1e-6), 0, 1.3)
     return y.astype(np.float32), clean.astype(np.float32), texto
 
-def genera_lote(n, seed=0, fijos=None, fijos_frac=0.08, w_min=1.15, w_max=3.0):
+def genera_lote(n, seed=0, fijos=None, fijos_frac=0.08, w_min=1.15, w_max=3.0, L=640):
     rng = np.random.default_rng(seed)
-    X = np.zeros((n, 1, 640), dtype=np.float32)
-    Y = np.zeros((n, 640), dtype=np.float32)
+    X = np.zeros((n, 1, L), dtype=np.float32)
+    Y = np.zeros((n, L), dtype=np.float32)
     T = []
     for i in range(n):
         texto = None
         if fijos and rng.random() < fijos_frac:
             texto = fijos[int(rng.integers(0, len(fijos)))]
-        x, y, texto = genera_perfil(rng, texto=texto, w_min=w_min, w_max=w_max)
+        x, y, texto = genera_perfil(rng, texto=texto, L=L, w_min=w_min, w_max=w_max)
         X[i, 0] = x; Y[i] = y; T.append(texto)
     return X, Y, T

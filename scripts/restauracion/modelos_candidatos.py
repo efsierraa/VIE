@@ -58,8 +58,11 @@ def crear_modelo(nombre):
 
 def perdida(logits, y, tipo='base'):
     if y.shape != logits.shape:
-        raise ValueError(f"y tiene forma {tuple(y.shape)} y logits {tuple(logits.shape)}")
-    y = y.reshape(logits.shape)
+        if (y.ndim == logits.ndim + 1 and y.shape[1] == 1
+                and y.shape[0] == logits.shape[0] and y.shape[2] == logits.shape[1]):
+            y = y[:, 0]
+        else:
+            raise ValueError(f"y tiene forma {tuple(y.shape)} y logits {tuple(logits.shape)}")
     p = torch.sigmoid(logits)
     bce = F.binary_cross_entropy_with_logits(logits, y)
     l1 = torch.abs(p - y).mean()

@@ -1,5 +1,5 @@
 // Decodifica un lote de perfiles restaurados con el decodificador real de la app.
-// Uso: node decode_batch.js entrada.json salida.json gram
+// Uso: node decode_batch.js entrada.json salida.json [modo=gram]
 const fs = require('fs');
 const path = require('path');
 
@@ -24,13 +24,14 @@ function decodificarLote(entrada, modo = 'gram') {
   }
   const resultados = [];
   for (const item of entrada.items) {
-    const invalido = !item || !Array.isArray(item.perfil) || item.perfil.length < 80
-      || item.perfil.some((v) => typeof v !== 'number' || !Number.isFinite(v));
-    if (invalido) {
-      resultados.push({ id: item && item.id, texto: null, resid: null, costo: null, error: 'perfil inválido' });
-      continue;
-    }
     try {
+      // estimarGeometrias exige al menos 80 muestras para un perfil válido.
+      const invalido = !item || !Array.isArray(item.perfil) || item.perfil.length < 80
+        || item.perfil.some((v) => typeof v !== 'number' || !Number.isFinite(v));
+      if (invalido) {
+        resultados.push({ id: item && item.id, texto: null, resid: null, costo: null, error: 'perfil inválido' });
+        continue;
+      }
       const perfil = Float64Array.from(item.perfil);
       // El lote de perfiles ya viene restaurado; se usa el decodificador blando.
       const r = RB.decodificarPerfilGram(perfil, api, validador);
@@ -39,9 +40,10 @@ function decodificarLote(entrada, modo = 'gram') {
         texto: r ? r.texto : null,
         resid: r && Number.isFinite(r.resid) ? r.resid : null,
         costo: r && Number.isFinite(r.costo) ? r.costo : null,
+        error: r ? undefined : 'sin lectura',
       });
     } catch (err) {
-      resultados.push({ id: item.id, texto: null, resid: null, costo: null, error: err.message });
+      resultados.push({ id: item && item.id, texto: null, resid: null, costo: null, error: err.message });
     }
   }
   return resultados;
@@ -50,8 +52,8 @@ function decodificarLote(entrada, modo = 'gram') {
 function main() {
   try {
     if (process.argv.length < 4) {
-      console.error('Uso: node decode_batch.js entrada.json salida.json gram');
-      process.exit(1);
+      console.error('Uso: node decode_batch.js entrada.json salida.json [modo=gram]');
+      return 1;
     }
     const entrada = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     const salida = process.argv[3];
@@ -61,11 +63,12 @@ function main() {
     const ms = Date.now() - t0;
     fs.writeFileSync(salida, JSON.stringify({ ms, results }));
     console.log('decoded', results.length, 'ms', ms);
+    return 0;
   } catch (err) {
     console.error('decode_batch:', err.message);
-    process.exit(1);
+    return 1;
   }
 }
 
-if (require.main === module) main();
+if (require.main === module) process.exitCode = main();
 module.exports = { decodificarLote, main };

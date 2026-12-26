@@ -57,7 +57,7 @@ Para este problema, la consecuencia práctica es comparar los candidatos con
 cuatro bloques de métricas: (a) lectura y precisión de bits en el test real;
 (b) robustez ante corrupciones controladas (mCE, mCA, peor corrupción, AUC de
 severidad); (c) generalización a videos/etiquetas no vistas (peor grupo y
-dominio nuevo); y (d) fiabilidad (ECE, AUGRC, riesgo a cobertura fija).
+dominio nuevo); y (d) fiabilidad (ECE, AURC, riesgo a cobertura fija).
 
 ## Literatura consultada y qué aporta
 
@@ -97,7 +97,7 @@ dominio nuevo); y (d) fiabilidad (ECE, AUGRC, riesgo a cobertura fija).
 | Peor grupo | Mínima precisión por video y por etiqueta | Koh et al. (2021), WILDS, arXiv:2012.07421 | Generalización entre dominios de cámara/etiqueta |
 | Dominio nuevo | Precisión en los tres videos nuevos cuando el modelo se entrenó solo con videos viejos | Protocolo de generalización de dominio (Liu et al., 2026, arXiv:2609.39934; arXiv:2405.19703) | Mide generalización a cámara/etiqueta no vistas |
 | ECE | Error esperado de calibración en 15 bins | Guo et al. (2017), ICML | Calidad de la probabilidad por píxel |
-| AUGRC | Área bajo la curva riesgo-cobertura al ordenar por confianza | Traub et al. (2024), NeurIPS; Geifman y El-Yaniv (2017) | Riesgo cuando el lector se abstiene |
+| AURC | Área bajo la curva riesgo-cobertura al ordenar por confianza | Traub et al. (2024), NeurIPS; Geifman y El-Yaniv (2017) | Riesgo cuando el lector se abstiene |
 | Riesgo a cobertura 80 % | Error medio del 80 % de perfiles más confiables | Predicción selectiva | Riesgo operativo con abstención |
 | Tasa de decodificación (DSR) | Fracción de perfiles cuyo texto esperado devuelve el decodificador real | Métrica del dominio (Li et al., 2026; Muallim et al., 2025) | Lectura real con el DP blando de la app |
 | Falsos positivos | Texto válido pero incorrecto devuelto por el decodificador | Práctica del repo y de códigos con checksum | Control de lecturas erróneas |
@@ -141,7 +141,7 @@ decodificador blando real de la app sobre un subconjunto estratificado.
 - **Grupos**: peor precisión por video y por etiqueta en el test limpio.
 - **Dominio nuevo**: modelos entrenados solo con los 15 videos viejos,
   evaluados en los 251 perfiles de los tres videos nuevos.
-- **Fiabilidad**: ECE por píxel, AUGRC y riesgo a cobertura 80 %.
+- **Fiabilidad**: ECE por píxel, AURC y riesgo a cobertura 80 %.
 - **Lectura**: DSR, falsos positivos y CER con el decodificador real.
 
 ## Límites
@@ -176,7 +176,7 @@ La tabla y la gráfica están en el headline de
 - **Ganador por robustez compuesta (incluida la tasa de decodificación real)**:
   **U-Net 32** (`modelo_restauracion_v21`), con test limpio 0.8344, mCA 0.7855,
   peor corrupción 0.7000, peor video 0.7739, peor etiqueta 0.7937, dominio nuevo
-  0.7998, ECE 0.0337, AUGRC 0.1054 y DSR limpio 0.521 (FP 0.021) en el subconjunto
+  0.7998, ECE 0.0337, AURC 0.1054 y DSR limpio 0.521 (FP 0.021) en el subconjunto
   estratificado de 48 perfiles. Tiene 918 465 parámetros.
 - **Mejor generalización en precisión de bits y peor corrupción**: **TCN 64**
   (dominio nuevo 0.8241, peor corrupción 0.7052, ECE 0.0259, 263 745 parámetros),
@@ -192,7 +192,7 @@ La tabla y la gráfica están en el headline de
 
 La literatura de robustez consultada (Hendrycks y Dietterich, 2019; Koh et al.,
 2021; Traub et al., 2024; Guo et al., 2017; Liu et al., 2026) se materializó en
-mCE/mCA, peor corrupción, peor grupo, dominio nuevo, ECE y AUGRC; la literatura de
+mCE/mCA, peor corrupción, peor grupo, dominio nuevo, ECE y AURC; la literatura de
 códigos (Shi et al., 2025; Li et al., 2026; Muallim et al., 2025; Do et al., 2020)
 justificó las pérdidas de bordes, la entrada de alta frecuencia, la evaluación por
 tasa de decodificación y la inclusión de TTA como variante de inferencia.

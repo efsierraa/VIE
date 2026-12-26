@@ -16,7 +16,7 @@ mejor); **Peor corrupción** es la mínima precisión sobre todas las condicione
 **Peor video** y **Peor etiqueta** son la mínima precisión por grupo; **Bits nuevos**
 es la precisión en los 251 perfiles de los tres videos del 2026-12-26 con el modelo
 estándar (entrenado con ellos); **Dominio nuevo** es la precisión en esos mismos
-perfiles con el modelo entrenado solo con los videos viejos; **ECE** y **AUGRC**
+perfiles con el modelo entrenado solo con los videos viejos; **ECE** y **AURC**
 miden calibración y riesgo selectivo (menor es mejor); **Compuesta** es el promedio de
 Bits limpio, mCA, Peor
 corrupción, Peor video, Peor etiqueta, Dominio nuevo y DSR limpio; **DSR** es la tasa de
@@ -25,7 +25,7 @@ estratificado; **F1 test 48** es `2·TP / (2·TP + FP + FN)` sobre esos 48 perfi
 (TP = acierto, FP = texto incorrecto, FN = no leído o incorrecto); **FP** son lecturas
 válidas pero incorrectas.
 
-| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AUGRC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
+| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AURC | Compuesta | DSR limpio | F1 test 48 | DSR combinado | FP |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | U-Net 32 | 918,465 | 0.8344 | 0.7855 | 0.2145 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7440 | 0.521 | 0.676 | 0.000 | 0.021 |
 | U-Net 48 | 2,065,057 | 0.8339 | 0.7841 | 0.2159 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7368 | 0.479 | 0.639 | 0.000 | 0.021 |
@@ -541,7 +541,7 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   etiqueta 0.7937 y dominio nuevo
   0.7998. La referencia v19 de
   producción obtuvo 0.7728 de mCA y
-  0.7805
+  nan
   en dominio nuevo. El clásico Wiener quedó en
   0.6188 de mCA, con menor
   precisión absoluta pero sin degradación apreciable.
@@ -574,7 +574,7 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   corrupción 0.7000; peor video 0.7739;
   peor etiqueta 0.7937; dominio nuevo
   0.7998; ECE
-  0.0337; AUGRC 0.1054; DSR limpio
+  0.0337; AURC 0.1054; DSR limpio
   0.521 y FP 0.021.
 - **QA**: `tests/test_restauracion_barras.py` en verde con los modelos históricos y
   el nuevo; `node --check` de `restauracion_barras.js` en verde.
@@ -593,7 +593,7 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Entrenamiento**: desde `unet32` (v21), 8 épocas, lr 2e-4, AdamW con coseno,
   semilla 20261230; mejor época 4, score 0,2261.
 - **Métricas**: test limpio 0.8343 (v21 0.8344), mCA 0.7851 (v21 0.7855), peor
-  corrupción 0.6979 (v21 0.7000), peor video 0.7628 (v21 0.7739), ECE 0.0361, AUGRC
+  corrupción 0.6979 (v21 0.7000), peor video 0.7628 (v21 0.7739), ECE 0.0361, AURC
   0.1035, bits nuevos 0.8867 (v21 0.8802). DSR en held-out nuevo (50): 10/50 con v22
   (FP 0) frente a 8/50 de v21 (FP 1); con dos pasadas 11/50 (FP 0). DSR en los 251
   perfiles nuevos: 38/251 con dos pasadas (FP 4) frente a 28/251 de v21; todas las
