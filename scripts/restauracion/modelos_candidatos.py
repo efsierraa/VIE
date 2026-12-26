@@ -18,7 +18,12 @@ from modelo import Restaurador1D, TCN1D  # noqa: E402
 
 
 def alta_frecuencia(x):
-    """Canal auxiliar de alta frecuencia: x menos su media móvil de 17 px."""
+    """Canal auxiliar de alta frecuencia: x menos su media móvil de 17 px.
+
+    Ventana fija de 17 px (radio 8): contrato compartido con
+    RADIO_ALTA_FRECUENCIA en app/static/js/restauracion_barras.js. Si se cambia,
+    hay que actualizar ambos lados.
+    """
     k = 17
     p = F.pad(x, (k // 2, k // 2), mode='replicate')
     sm = F.avg_pool1d(p, k, stride=1)
