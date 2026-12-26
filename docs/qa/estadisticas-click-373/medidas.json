@@ -99,9 +99,9 @@
       "total": 0,
       "vacio_visible": true,
       "enlaces_trafico": [
-        {"href": null, "aria_disabled": "true", "tabindex": "-1"},
-        {"href": null, "aria_disabled": "true", "tabindex": "-1"},
-        {"href": null, "aria_disabled": "true", "tabindex": "-1"}
+        {"href": "#estadisticas-web-serie-titulo", "aria_disabled": "true", "tabindex": "-1"},
+        {"href": "#estadisticas-web-ciudades-titulo", "aria_disabled": "true", "tabindex": "-1"},
+        {"href": "#estadisticas-web-ciudades-titulo", "aria_disabled": "true", "tabindex": "-1"}
       ],
       "enlaces_estado": 8
     }

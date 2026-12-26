@@ -2651,11 +2651,13 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 #estadisticas-web .web-estado .stat { padding: 0.55rem; }
 #estadisticas-web .web-estado .stat strong { font-size: 1.25rem; }
 #estadisticas-web .web-estado .stat span { font-size: 0.72rem; }
-#estadisticas-web a.stat {
+#estadisticas-web .stat {
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-height: 44px;
+}
+#estadisticas-web a.stat {
   border-color: var(--verde-borde);
   background: var(--verde-fondo-suave);
   color: var(--texto-oscuro);
@@ -4858,6 +4860,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 .suscripciones-filtro { margin: 0.4rem 0 0.8rem; }
 .suscripciones-filtro p { margin: 0.2rem 0; }
+/* Los nombres de estado y la ventana de prueba pueden superar el ancho del chip. */
 .suscripciones-filtro .chip { white-space: normal; }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }

@@ -665,19 +665,13 @@ function prepararEnlacesEstadoWeb() {
 
 function actualizarEnlacesTraficoWeb(activos) {
   document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
-    if (!enlace.hasAttribute("data-web-href")) {
-      enlace.setAttribute("data-web-href", enlace.getAttribute("href") || "");
-    }
-    const destino = enlace.getAttribute("data-web-href") || "";
     if (activos) {
       enlace.removeAttribute("aria-disabled");
       enlace.removeAttribute("tabindex");
-      if (destino) enlace.setAttribute("href", destino);
       return;
     }
     enlace.setAttribute("aria-disabled", "true");
     enlace.setAttribute("tabindex", "-1");
-    enlace.removeAttribute("href");
   });
 }
 

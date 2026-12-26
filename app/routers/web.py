@@ -2428,6 +2428,7 @@ def _contexto_suscripciones_plataforma(
                 )
                 .filter(Suscripcion.id.in_(ids_filtrados))
                 .order_by(Suscripcion.id.desc())
+                .limit(max(0, len(ids_filtrados)))
                 .all()
             )
             # La consulta anterior ya decidió el orden y los IDs; aquí solo se

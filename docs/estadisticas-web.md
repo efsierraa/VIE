@@ -136,8 +136,9 @@ Los bloques de la tarjeta enlazan al lugar donde la superadministración actúa 
   destino y, tras la recarga, se enfoca con `recordarDestino`/`irAlResultado`.
 - Los bloques clicables son `<a class="stat">`; los informativos siguen en `<div class="stat">`.
   El CSS les da un fondo y borde suaves en reposo, `:focus-visible` y objetivo táctil de
-  44 px. Los enlaces de tráfico se desactivan con `aria-disabled="true"` y sin `href`
-  mientras no hay datos, y se reactivan al pintar la serie.
+  44 px. Los enlaces de tráfico se desactivan con `aria-disabled="true"` y fuera del
+  orden de tabulación mientras no hay datos (el clic se cancela), y se reactivan al
+  pintar la serie.
 - Sin JavaScript los enlaces de estado conservan su `href` y la tabla filtrada se sirve
   renderizada; la tarjeta mantiene el aviso de que las estadísticas necesitan JS.
 

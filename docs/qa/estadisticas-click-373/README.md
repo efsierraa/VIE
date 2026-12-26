@@ -44,7 +44,7 @@
 - **Tráfico:** **Páginas vistas** enfoca `#estadisticas-web-serie-titulo` y **Ciudades
   distintas** enfoca `#estadisticas-web-ciudades-titulo`, ambos visibles tras el desplazamiento.
 - **Sin datos:** con la API respondiendo `hay_datos: false`, los 3 enlaces de tráfico quedan
-  con `aria-disabled="true"`, sin `href` y fuera del orden de tabulación; los 8 de estado
-  siguen disponibles.
+  con `aria-disabled="true"`, fuera del orden de tabulación y con el clic cancelado; los 8
+  de estado siguen disponibles.
 - **Layout y consola:** `documento_scroll_width == documento_client_width` en 1280, 390 y
   320; 0 errores de consola y 0 estilos inline.

@@ -272,7 +272,10 @@
 
   const abrirPanelSuscripciones = () => {
     const panel = document.getElementById("suscripciones-config");
-    if (panel && location.hash === `#${panel.id}`) panel.open = true;
+    if (!panel) return;
+    const ancla = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    const dentro = Boolean(ancla && (ancla === panel || panel.contains(ancla)));
+    if (location.hash === `#${panel.id}` || dentro) panel.open = true;
   };
 
   if (document.readyState === "complete") abrirPanelSuscripciones();
