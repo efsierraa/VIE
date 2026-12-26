@@ -31,6 +31,7 @@ from app import (
     integraciones,
     marca,
     mercadopago,
+    modo_developer,
     pii,
     prueba_correo,
     pruebas_gratuitas,
@@ -39,6 +40,7 @@ from app import (
 )
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
+    require_developer_page,
     PLATAFORMA_ORG_COOKIE,
     SESSION_COOKIE,
     LoginRequired,
@@ -98,6 +100,8 @@ from app.models import (
     VISIT_STATUS,
     VISITOR_ROLES,
     Conjunto,
+    DeveloperAccessAudit,
+    DeveloperCapture,
     EditLog,
     Invitation,
     Organization,
@@ -2724,6 +2728,56 @@ def plataforma_page(
     panel_suscripciones = _contexto_suscripciones_plataforma(
         db, filtro_suscripcion=filtro_suscripcion
     )
+    cuentas_developer = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.developer_mode.is_(True))
+        .order_by(User.username)
+        .limit(200)
+        .all()
+    )
+    auditoria_developer = {}
+    if cuentas_developer:
+        ids_developer = [cuenta.id for cuenta in cuentas_developer]
+        ultimo_por_usuario = (
+            db.query(
+                DeveloperAccessAudit.target_user_id.label("target"),
+                func.max(DeveloperAccessAudit.id).label("ultimo"),
+            )
+            .filter(
+                DeveloperAccessAudit.target_user_id.in_(ids_developer),
+                DeveloperAccessAudit.accion == "habilitado",
+            )
+            .group_by(DeveloperAccessAudit.target_user_id)
+            .subquery()
+        )
+        filas_auditoria = (
+            db.query(DeveloperAccessAudit)
+            .join(ultimo_por_usuario, DeveloperAccessAudit.id == ultimo_por_usuario.c.ultimo)
+            .all()
+        )
+        for fila in filas_auditoria:
+            auditoria_developer[fila.target_user_id] = fila
+    lista_developer = []
+    for cuenta in cuentas_developer:
+        codigo = getattr(cuenta.conjunto, "code", "") or ""
+        codigo_visible = (
+            f"{codigo[:2]}…{codigo[-2:]}" if len(codigo) > 4 else ""
+        )
+        fila_auditoria = auditoria_developer.get(cuenta.id)
+        lista_developer.append(
+            {
+                "u": {
+                    "id": cuenta.id,
+                    "username": cuenta.username,
+                    "role": cuenta.role,
+                },
+                "conjunto_codigo": codigo_visible,
+                "desde": getattr(fila_auditoria, "created_at", None),
+                "por": getattr(fila_auditoria, "actor_username", "") or "",
+            }
+        )
+    directorio_developer = modo_developer.info_directorio(db)
     try:
         ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
     except estadisticas_web.VentanaInvalida:
@@ -2749,6 +2803,8 @@ def plataforma_page(
             "integracion": integraciones.contexto_ui(
                 db, base_peticion=str(request.base_url)
             ),
+            "cuentas_developer": lista_developer,
+            "directorio_developer": directorio_developer,
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
@@ -2804,6 +2860,39 @@ def plataforma_page(
         org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
         recordar_plataforma(response, org_guardada, conjunto_valido_query)
     return response
+
+
+@router.get("/developer", response_class=HTMLResponse)
+def developer_page(
+    request: Request,
+    user: User = Depends(require_developer_page()),
+    db: Session = Depends(get_db),
+):
+    """Laboratorio de captura del restaurador experimental (solo modo developer)."""
+    capturas = (
+        db.query(DeveloperCapture)
+        .filter(DeveloperCapture.user_id == user.id)
+        .order_by(DeveloperCapture.created_at.desc(), DeveloperCapture.id.desc())
+        .limit(30)
+        .all()
+    )
+    return templates.TemplateResponse(
+        request,
+        "developer.html",
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user, None),
+            "capturas": capturas,
+            "directorio_developer": modo_developer.info_directorio(db),
+            "email_developer": modo_developer.email_desarrolladores(),
+            "max_video_mb": modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+            "max_duracion_s": modo_developer.MAX_DURACION_MS // 1000,
+            "max_video_bytes": modo_developer.MAX_VIDEO_BYTES,
+            "max_duracion_ms": modo_developer.MAX_DURACION_MS,
+            "max_notas_etiqueta": modo_developer.MAX_NOTAS_ETIQUETA,
+            "patron_etiqueta": modo_developer.PATRON_ETIQUETA.pattern,
+        },
+    )
 
 
 @router.get(

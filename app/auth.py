@@ -222,6 +222,40 @@ def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> boo
     return not acceso_permitido(conjunto)
 
 
+def require_developer_api():
+    """API del modo developer: sesión válida y flag vigente en cada petición.
+
+    El flag se relee de la cuenta en cada request con current_user_or_none; una
+    revocación surte efecto inmediato sin esperar a cambiar la cookie de sesión.
+    La suscripción vencida no bloquea esta superficie interna: el laboratorio no
+    usa datos operativos y todos sus endpoints pasan por esta dependencia.
+    """
+
+    def dep(request: Request, db: Session = Depends(get_db)) -> User:
+        user = current_user_or_none(request, db)
+        if user is None:
+            raise HTTPException(status_code=401, detail="No autenticado")
+        if not user.developer_mode:
+            raise HTTPException(status_code=403, detail="No autorizado")
+        return user
+
+    return dep
+
+
+def require_developer_page():
+    """Página HTML del modo developer; mismo criterio que la API."""
+
+    def dep(request: Request, db: Session = Depends(get_db)) -> User:
+        user = current_user_or_none(request, db)
+        if user is None:
+            raise LoginRequired
+        if not user.developer_mode:
+            raise PageForbidden(user)
+        return user
+
+    return dep
+
+
 def require_api(*roles, permitir_vencida: bool = False):
     """Dependencia para endpoints JSON: 401 sin sesión, 403 sin el rol.
 

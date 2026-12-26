@@ -1357,6 +1357,8 @@ _PII_TABLAS = {
     "edit_logs": {"texto": ("cambios",)},
     "feedback": {"texto": ("username", "title", "description", "page_url", "error")},
     "feedback_attachments": {"texto": ("filename",)},
+    "developer_captures": {"texto": ("username", "email_error", "label_notes")},
+    "developer_access_audit": {"texto": ("actor_username", "target_username")},
     "asistente_config": {"texto": ("actualizado_por",)},
     "asistente_precio": {"texto": ("actualizado_por",)},
     "asistente_usuario_politica": {
@@ -1727,6 +1729,176 @@ def _agregar_idioma_usuario() -> None:
         _vie_log.warning("users_idioma_columna_ya_existente error=%s", exc)
 
 
+def _agregar_modo_developer_usuario() -> None:
+    """Flag por cuenta para el modo developer de captura IA.
+
+    Idempotente en SQLite y PostgreSQL; las cuentas existentes quedan en
+    false y solo superadministración puede cambiarlo.
+    """
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    columnas = {c["name"] for c in insp.get_columns("users")}
+    if "developer_mode" in columnas:
+        return
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE users {agregar} developer_mode BOOLEAN DEFAULT {falso} NOT NULL"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("users")}
+        if not _error_columna_existente(exc, "developer_mode") or "developer_mode" not in actuales:
+            _vie_log.exception("users_developer_mode_migracion_fallo original=%s", exc)
+            raise RuntimeError(
+                "No se pudo agregar la columna developer_mode a users"
+            ) from exc
+        _vie_log.warning("users_developer_mode_columna_ya_existente error=%s", exc)
+
+
+def _indice_developer_valido(conn, dialecto: str) -> bool:
+    if dialecto == "sqlite":
+        filas = conn.exec_driver_sql("PRAGMA index_list('developer_captures')").all()
+        coincidencia = [
+            fila for fila in filas
+            if len(fila) > 4 and fila[1] == "ix_developer_captures_sha_label"
+        ]
+        if not coincidencia:
+            return False
+        columnas = [
+            str(fila[2]).lower()
+            for fila in conn.exec_driver_sql(
+                "PRAGMA index_info('ix_developer_captures_sha_label')"
+            ).all()
+            if len(fila) > 2
+        ]
+        definicion = str(
+            conn.exec_driver_sql(
+                "SELECT sql FROM sqlite_master WHERE type='index' "
+                "AND name='ix_developer_captures_sha_label'"
+            ).scalar()
+            or ""
+        ).lower()
+        predicado = " ".join(
+            definicion.partition(" where ")[2]
+            .replace("developer_captures.", "")
+            .replace("(", " ")
+            .replace(")", " ")
+            .split()
+        )
+        return bool(
+            coincidencia[0][2] == 1
+            and coincidencia[0][4] == 1
+            and columnas == ["sha256", "label"]
+            and (not definicion or predicado == "sha256 is not null")
+        )
+    fila = conn.exec_driver_sql(
+        "SELECT i.indisunique, i.indpred IS NOT NULL, pg_get_indexdef(i.indexrelid) "
+        "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+        "WHERE c.relname = 'ix_developer_captures_sha_label'"
+    ).first()
+    if fila is None:
+        return False
+    definicion = " ".join(str(fila[2] or "").lower().split()).replace(", ", ",")
+    predicado = " ".join(
+        definicion.partition(" where ")[2].replace("(", " ").replace(")", " ").split()
+    )
+    return bool(
+        fila[0]
+        and fila[1]
+        and "(sha256,label)" in definicion
+        and predicado == "sha256 is not null"
+    )
+
+
+def _asegurar_indice_developer_captures() -> None:
+    """Crea el índice único parcial de capturas solo si falta o no coincide."""
+    insp = inspect(engine)
+    if "developer_captures" not in insp.get_table_names():
+        return
+    dialecto = engine.dialect.name
+    if dialecto not in ("sqlite", "postgresql"):
+        return
+    try:
+        with engine.begin() as conn:
+            if _indice_developer_valido(conn, dialecto):
+                return
+            duplicados = conn.exec_driver_sql(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM developer_captures "
+                "WHERE sha256 IS NOT NULL GROUP BY sha256, label HAVING COUNT(*) > 1) d"
+            ).scalar()
+            if duplicados:
+                mensaje = (
+                    "developer_captures tiene pares (sha256, label) duplicados; "
+                    "depúralos antes de arrancar para crear el índice único parcial"
+                )
+                _vie_log.error("developer_captures_indice_duplicados detalle=%s", mensaje)
+                raise RuntimeError(mensaje)
+            existe = conn.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='index' "
+                "AND name='ix_developer_captures_sha_label'"
+                if dialecto == "sqlite"
+                else "SELECT 1 FROM pg_indexes WHERE indexname='ix_developer_captures_sha_label'"
+            ).first() is not None
+            if existe:
+                conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_developer_captures_sha_label "
+                "ON developer_captures (sha256, label) WHERE sha256 IS NOT NULL"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        try:
+            with engine.connect() as conn:
+                if _indice_developer_valido(conn, dialecto):
+                    return
+        except SQLAlchemyError as recuperacion:
+            if _error_de_conexion(recuperacion):
+                raise
+        _vie_log.error(
+            "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
+        )
+        raise RuntimeError(
+            "No se pudo crear el índice único de developer_captures (revisa duplicados "
+            "de sha256+label o permisos DDL)"
+        ) from exc
+
+
+def _agregar_config_developer() -> None:
+    """Carpeta editable de capturas del modo developer en integration_settings."""
+    insp = inspect(engine)
+    if "integration_settings" not in insp.get_table_names():
+        return
+    columnas = {c["name"] for c in insp.get_columns("integration_settings")}
+    if "developer_material_dir" in columnas:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE integration_settings {agregar} developer_material_dir VARCHAR(500) NOT NULL DEFAULT ''"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("integration_settings")}
+        if not _error_columna_existente(exc, "developer_material_dir") or "developer_material_dir" not in actuales:
+            _vie_log.exception("integration_settings_developer_dir_migracion_fallo original=%s", exc)
+            raise RuntimeError(
+                "No se pudo agregar developer_material_dir a integration_settings"
+            ) from exc
+        _vie_log.warning("integration_settings_developer_dir_ya_existente error=%s", exc)
+
+
 def _agregar_columnas_contingencia_paquetes() -> None:
     """Columnas e índice de la importación CSV de contingencia (#244).
 
@@ -2086,6 +2258,9 @@ def _ensure_schema():
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
     _agregar_marca_organizacion_conjunto()  # #341: tema y logo por Organización/Conjunto
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
+    _agregar_modo_developer_usuario()  # #379: captura IA por cuenta designada
+    _agregar_config_developer()  # #379: carpeta editable de capturas
+    _asegurar_indice_developer_captures()  # #379: índice único parcial
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
@@ -3054,8 +3229,8 @@ async def cabeceras_seguridad(request: Request, call_next):
     h.setdefault("Permissions-Policy", "camera=(self), geolocation=(), payment=()")
     h.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
-        "script-src 'self'; connect-src 'self'; "
+        "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+        "style-src 'self'; script-src 'self'; connect-src 'self'; "
         "font-src 'self'; object-src 'none'; base-uri 'self'; "
         "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
         "https://mercadopago.com https://*.mercadopago.com; "

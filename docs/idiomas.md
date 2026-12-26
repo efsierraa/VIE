@@ -231,6 +231,8 @@ excepciones bilingües indicadas. Son documentos de trabajo técnico, no guías 
   (detalle técnico y de proveedores);
 - `docs/estadisticas-web.md` (guía técnica de operador para `VIE_GEOIP_DB`, retención
   y API; la wiki y los README sí se traducen en los cuatro idiomas);
+- `docs/modo-developer.md` (guía técnica interna del modo developer de captura IA; la
+  sección de plataforma de la wiki y los README sí se traducen en los cuatro idiomas);
 - `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`, `docs/respaldos-evidencia.md`,
   `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
 

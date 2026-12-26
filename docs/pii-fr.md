@@ -144,6 +144,9 @@ existant non réversible, **Exception** documentée ci-dessous.
 | `estadisticas_web_config` | `actualizado_por` | P | Texte chiffré | Chiffré | `superadmin` seulement ; interrupteur `mostrar_en_landing` désactivé par défaut |
 | `marca_logos` | `imagen` | — | Binaire PNG | Sans PII ; `creado_por_id` est dissocié lors de la purge des utilisateurs | Logo servi avec session ou jeton de réclamation ; la rétention payante le conserve ; la purge d’essai le supprime selon la portée |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texte chiffré / entier | Nom chiffré ; anonymisé lors de la suppression de l’Organisation par la purge d’essai | BD uniquement ; `detalle` contient thèmes et hashes ; sans binaires |
+| `developer_captures` | `username`, `email_error` | P | Texte chiffré | Chiffré | Propriétaire de la capture uniquement ; `email_error` est un détail expurgé sans destinataire ni secret |
+| `developer_access_audit` | `actor_username`, `target_username` | P | Texte chiffré | Chiffré | Journal d’audit de la plateforme ; supprimé lors de la purge d’essai de l’immeuble ou de l’utilisateur cible |
+| `developer_captures` + dossier des captures | vidéo, sidecar JSON avec journaux et métadonnées | P/Se | Fichiers hors de `app/static` ; `label` et `sha256` en base | Accès uniquement avec la session du propriétaire ; dossier modifiable hors Git ; journaux sans cookies, jetons ni PII | Téléchargement authentifié par UUID ; conservation définie par le responsable (TBD d’ingestion) |
 
 ### Exports, notifications et journaux
 

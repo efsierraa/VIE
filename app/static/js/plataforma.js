@@ -420,6 +420,62 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
+    if (form.dataset.accion === "developer-credenciales") {
+      const campoUsuario = form.querySelector("input[name=username]");
+      const campoCodigo = form.querySelector("input[name=conjunto_codigo]");
+      if (!campoUsuario || !campoCodigo) return;
+      const username = String(campoUsuario.value || "").trim();
+      const conjuntoCodigo = String(campoCodigo.value || "").trim();
+      const patronUsuario = form.dataset.usuarioPattern
+        ? new RegExp("^(?:" + form.dataset.usuarioPattern + ")$")
+        : /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+      const patronCodigo = form.dataset.codigoPattern
+        ? new RegExp("^(?:" + form.dataset.codigoPattern + ")$")
+        : /^[a-z0-9][a-z0-9-]{2,39}$/;
+      const usuarioValido = patronUsuario.test(username)
+        && username.length >= 3 && username.length <= 50;
+      const codigoValido = patronCodigo.test(conjuntoCodigo);
+      if (!usuarioValido || !codigoValido) {
+        alert(window.t("js.plataforma.developer_credenciales_invalidas"));
+        return;
+      }
+      if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;
+      campoCodigo.value = "";
+      await guardar("/api/plataforma/developer", "PATCH", {
+        username,
+        conjunto_codigo: conjuntoCodigo,
+        habilitado: true
+      }, "#modo-developer");
+      return;
+    }
+
+    if (form.dataset.accion === "developer-directorio") {
+      const campoDir = form.querySelector("input[name=material_dir]");
+      if (!campoDir) return;
+      const materialDir = String(campoDir.value || "").trim();
+      if (materialDir.length > 500 || /[\u0000-\u001f\u007f]/.test(materialDir)) {
+        alert(window.t("error.api.developer_directorio_invalido"));
+        return;
+      }
+      const normalizado = materialDir.replace(/\\/g, "/");
+      const partes = normalizado.split("/").filter(Boolean);
+      if (partes.includes(".") || partes.includes("..")) {
+        alert(window.t("error.api.developer_directorio_invalido"));
+        return;
+      }
+      const minusculas = partes.map((parte) => parte.toLowerCase());
+      for (let i = 0; i < minusculas.length - 1; i += 1) {
+        if (minusculas[i] === "app" && minusculas[i + 1] === "static") {
+          alert(window.t("error.api.developer_directorio_invalido"));
+          return;
+        }
+      }
+      await guardar("/api/plataforma/developer/config", "PATCH", {
+        material_dir: materialDir
+      }, "#modo-developer");
+      return;
+    }
+
     if (form.dataset.accion === "url-publica") {
       await guardar("/api/plataforma/integraciones", "PATCH", {public_url: datos.public_url || ""}, "#integraciones");
       return;
@@ -535,6 +591,21 @@ document.addEventListener("click", async evento => {
       if (!confirm(pregunta)) return;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar},
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
+      return;
+    }
+
+    if (boton.dataset.accion === "developer-toggle") {
+      const userId = idObligatorio(boton.dataset.id);
+      if (!userId) return;
+      const habilitar = boton.dataset.habilitadoDestino === "1";
+      const pregunta = habilitar
+        ? window.t("js.plataforma.confirmar_habilitar_developer_cuenta")
+        : window.t("js.plataforma.confirmar_revocar_developer");
+      if (!confirm(pregunta)) return;
+      await guardar("/api/plataforma/developer", "PATCH", {
+        user_id: userId,
+        habilitado: habilitar
+      }, "#modo-developer");
       return;
     }
 

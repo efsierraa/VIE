@@ -24,10 +24,12 @@ import html
 import inspect
 import json
 import logging
+import re
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import make_msgid, parseaddr
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -135,6 +137,128 @@ class AdaptadorEmail:
         mensaje.set_content(texto)
         with self._abrir_smtp() as smtp:
             smtp.send_message(mensaje, to_addrs=[destinatario])
+
+    async def enviar_con_adjuntos(
+        self,
+        destinatario: str,
+        asunto: str,
+        texto: str,
+        adjuntos: list[dict],
+        *,
+        cabeceras: dict[str, str] | None = None,
+    ) -> str:
+        """Envía texto con adjuntos binarios y devuelve el Message-ID generado.
+
+        Cada adjunto es un dict con bytes, filename, maintype y subtype. Los
+        adjuntos vienen validados por el llamador; aquí solo se ensambla el
+        mensaje y se envía por el mismo SMTP global. Una cabecera X-* con nombre
+        o valor inválido lanza RuntimeError antes de abrir SMTP.
+        """
+        if not self.habilitado_global or not self.configurado:
+            raise RuntimeError("canal_email_no_habilitado")
+        return await asyncio.to_thread(
+            self._enviar_con_adjuntos_sync,
+            destinatario,
+            asunto,
+            texto,
+            adjuntos,
+            cabeceras,
+        )
+
+    def _enviar_con_adjuntos_sync(
+        self,
+        destinatario: str,
+        asunto: str,
+        texto: str,
+        adjuntos: list[dict],
+        cabeceras: dict[str, str] | None,
+    ) -> str:
+        if (
+            not isinstance(destinatario, str)
+            or not isinstance(asunto, str)
+            or not destinatario.strip()
+            or not asunto.strip()
+            or any(c in destinatario + asunto for c in "\r\n")
+            or len(asunto) > 998
+        ):
+            raise RuntimeError("correo_campos_invalidos")
+        adjuntos_validados = []
+        for adjunto in adjuntos or []:
+            if not isinstance(adjunto, dict):
+                raise RuntimeError("adjunto_invalido")
+            datos = adjunto.get("bytes") or b""
+            if not datos:
+                raise RuntimeError(
+                    f"adjunto_vacio:{adjunto.get('filename') or 'sin_nombre'}"
+                )
+            nombre = adjunto.get("filename") or "adjunto.bin"
+            maintype = adjunto.get("maintype") or "application"
+            subtype = adjunto.get("subtype") or "octet-stream"
+            if (
+                not isinstance(nombre, str)
+                or not nombre
+                or len(nombre) > 200
+                or any(c in nombre for c in "/\\\r\n")
+                or not isinstance(maintype, str)
+                or not isinstance(subtype, str)
+                or not re.fullmatch(r"[A-Za-z0-9.+-]{1,80}", maintype)
+                or not re.fullmatch(r"[A-Za-z0-9.+-]{1,80}", subtype)
+            ):
+                raise RuntimeError("adjunto_invalido")
+            adjuntos_validados.append((datos, maintype, subtype, nombre))
+        mensaje = EmailMessage()
+        mensaje["From"] = self.remitente
+        mensaje["To"] = destinatario
+        mensaje["Subject"] = asunto
+        direccion = parseaddr(self.remitente)[1] or self.remitente
+        dominio = direccion.rsplit("@", 1)[-1] if "@" in direccion else ""
+        if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", dominio or ""):
+            dominio = "vie-app.co"
+        message_id = make_msgid(domain=dominio)
+        mensaje["Message-ID"] = message_id
+        for nombre, valor in (cabeceras or {}).items():
+            if (
+                not nombre
+                or not valor
+                or not nombre.lower().startswith("x-")
+                or not re.fullmatch(r"X-[A-Za-z0-9-]{1,80}", nombre, re.IGNORECASE)
+                or "\n" in nombre
+                or "\r" in nombre
+                or len(valor) > 300
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in valor)
+            ):
+                raise RuntimeError(
+                    f"cabecera_invalida:{str(nombre or '')[:80]}"
+                )
+            mensaje[nombre] = valor
+        mensaje.set_content(texto)
+        for datos, maintype, subtype, nombre in adjuntos_validados:
+            mensaje.add_attachment(
+                datos,
+                maintype=maintype,
+                subtype=subtype,
+                filename=nombre,
+            )
+        smtp = self._abrir_smtp()
+        try:
+            smtp.send_message(mensaje, to_addrs=[destinatario])
+        except Exception:
+            try:
+                smtp.close()
+            except Exception:
+                pass
+            raise
+        try:
+            smtp.quit()
+        except Exception as exc:
+            log.warning(
+                "correo_cierre_smtp_error tipo=%s", type(exc).__name__
+            )
+            try:
+                smtp.close()
+            except Exception:
+                pass
+        return message_id
 
     async def enviar_aviso(
         self,

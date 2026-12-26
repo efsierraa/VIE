@@ -63,6 +63,67 @@
   <p id="plataforma-vacio-texto" aria-live="polite">{{ t('plataforma.vacio') }}</p>
 </div>
 
+<details class="card" id="modo-developer">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.developer_titulo') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip">{{ cuentas_developer|length }} {{ t('plataforma.developer_cuentas') }}</span>
+        <span class="chip {{ 'estado-activo' if cuentas_developer else 'estado-inactivo' }}">{{ t('plataforma.developer_activo_chip') if cuentas_developer else t('plataforma.developer_inactivo_chip') }}</span>
+      </span>
+    </span>
+  </summary>
+  <p class="hint">{{ t('plataforma.developer_ayuda')|html_catalogo }}</p>
+  <h3>{{ t('plataforma.developer_directorio_titulo') }}</h3>
+  <form class="form inline" data-accion="developer-directorio">
+    <label>{{ t('plataforma.developer_directorio_label') }}
+      <input name="material_dir" maxlength="500" value="{{ (directorio_developer.configurado or directorio_developer.efectivo)|e }}" placeholder="{{ directorio_developer.defecto|e }}" autocomplete="off" spellcheck="false">
+    </label>
+    <button type="submit">{{ t('comun.guardar') }}</button>
+  </form>
+  {% set clave_origen = {
+    'plataforma': 'plataforma.developer_origen_plataforma',
+    'entorno': 'plataforma.developer_origen_entorno',
+    'defecto': 'plataforma.developer_origen_defecto',
+  }.get(directorio_developer.origen, 'plataforma.developer_origen_defecto') %}
+  <p class="hint">{{ t('plataforma.developer_directorio_ayuda') }} <code>{{ directorio_developer.efectivo|e }}</code> · {{ t('plataforma.developer_directorio_origen') }}: {{ t(clave_origen) }}</p>
+  <h3>{{ t('plataforma.developer_habilitar_titulo') }}</h3>
+  <form class="form inline" data-accion="developer-credenciales" data-usuario-pattern="{{ USUARIO_PATTERN }}" data-codigo-pattern="{{ CODIGO_PATTERN }}">
+    <label>{{ t('plataforma.developer_usuario') }}
+      <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" autocapitalize="none" spellcheck="false" autocomplete="off">
+    </label>
+    <label>{{ t('plataforma.developer_codigo_conjunto') }}
+      <input name="conjunto_codigo" type="password" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" autocomplete="off">
+    </label>
+    <button type="submit">{{ t('plataforma.developer_habilitar') }}</button>
+  </form>
+  <p class="hint">{{ t('plataforma.developer_habilitar_ayuda') }}</p>
+  <h3>{{ t('plataforma.developer_lista_titulo') }}</h3>
+  {% if cuentas_developer %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.rol') }}</th><th>{{ t('plataforma.developer_conjunto') }}</th><th>{{ t('plataforma.developer_por') }}</th><th>{{ t('plataforma.developer_desde') }}</th><th></th></tr></thead>
+      <tbody>
+      {% for item in cuentas_developer %}
+      <tr data-developer-usuario="{{ item.u.username }}">
+        <td>{{ item.u.username }}</td>
+        <td>{{ rol_label(item.u.role) }}</td>
+        <td><code>{{ item.conjunto_codigo|e or '—' }}</code></td>
+        <td>{{ item.por or '—' }}</td>
+        <td>{{ item.desde|dt if item.desde else '—' }}</td>
+        <td>
+          <button type="button" class="small danger" data-accion="developer-toggle" data-id="{{ item.u.id }}" data-habilitado-destino="0">{{ t('plataforma.developer_revocar') }}</button>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">{{ t('plataforma.developer_sin_cuentas') }}</p>
+  {% endif %}
+</details>
+
 <details class="card" id="integraciones">
   <summary>
     <span class="integracion-linea">
@@ -1221,6 +1282,12 @@
             <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">{{ t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion') }}</button>
             <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}">
               {{ t('comun.desactivar') if a.u.active else t('comun.activar') }}
+            </button>
+            {% if a.u.developer_mode %}
+            <span class="chip estado-activo">{{ t('plataforma.developer_chip') }}</span>
+            {% endif %}
+            <button type="button" class="small {{ 'danger' if a.u.developer_mode else '' }}" data-accion="developer-toggle" data-id="{{ a.u.id }}" data-habilitado-destino="{{ '0' if a.u.developer_mode else '1' }}">
+              {{ t('plataforma.developer_revocar') if a.u.developer_mode else t('plataforma.developer_habilitar_cuenta') }}
             </button>
           </td>
         </tr>

@@ -22,13 +22,14 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, origen, pii, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
     hash_password,
     require_api,
+    require_developer_api,
     verify_password,
 )
 from app.configuracion_conjunto import (
@@ -117,6 +118,8 @@ from app.models import (
     VALID_HOURS,
     VISITOR_ROLES,
     Conjunto,
+    DeveloperAccessAudit,
+    DeveloperCapture,
     DocumentEvidencePhoto,
     etiqueta_rol_visitante,
     EditLog,
@@ -153,7 +156,7 @@ from app.codigos import (
     separar_codigo_barras,
     timestamp_codigo_valido,
 )
-from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
+from app.tenancy import conjunto_por_codigo, exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
 from app.utils import format_duration, patron_like, utcnow
 
 router = APIRouter(prefix="/api")
@@ -7189,4 +7192,348 @@ def descargar_adjunto_feedback(
         content_disposition_type=(
             "inline" if adjunto.mime.startswith("image/") else "attachment"
         ),
+    )
+
+
+# --- Modo developer: activación por superadmin y capturas de IA --------------
+
+
+class ModoDeveloperIn(BaseModel):
+    habilitado: bool
+    user_id: int | None = None
+    username: str | None = None
+    conjunto_codigo: str | None = None
+
+
+class DirectorioDeveloperIn(BaseModel):
+    material_dir: str = ""
+
+
+def _usuario_objetivo_developer(
+    db: Session,
+    data: ModoDeveloperIn,
+    permitir_revocar: bool = False,
+) -> User:
+    """Resuelve la cuenta por id o por usuario + código sin filtrar PII."""
+    if data.user_id is not None:
+        objetivo = (
+            db.query(User)
+            .options(joinedload(User.conjunto))
+            .filter(User.id == data.user_id)
+            .first()
+        )
+    else:
+        username = (data.username or "").strip().lower()
+        codigo = (data.conjunto_codigo or "").strip().lower()
+        if not username or not codigo:
+            raise HTTPException(404, i18n.t("error.api.developer_cuenta_no_encontrada"))
+        try:
+            username = validar_usuario(username)
+            codigo = validar_codigo(codigo)
+        except ValueError:
+            raise HTTPException(404, i18n.t("error.api.developer_cuenta_no_encontrada"))
+        conjunto = conjunto_por_codigo(db, codigo)
+        if conjunto is None:
+            raise HTTPException(404, i18n.t("error.api.developer_cuenta_no_encontrada"))
+        objetivo = (
+            db.query(User)
+            .options(joinedload(User.conjunto))
+            .filter(User.conjunto_id == conjunto.id, User.username == username)
+            .first()
+        )
+    if objetivo is None:
+        raise HTTPException(404, i18n.t("error.api.developer_cuenta_no_encontrada"))
+    if objetivo.role == ROLE_SUPERADMIN or objetivo.conjunto_id is None or objetivo.conjunto is None:
+        if not (permitir_revocar and bool(objetivo.developer_mode)):
+            raise HTTPException(400, i18n.t("error.api.developer_cuenta_no_permitida"))
+    return objetivo
+
+
+@router.patch("/plataforma/developer")
+def actualizar_modo_developer(
+    data: ModoDeveloperIn,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "plataforma-developer", 60, 60)
+    registrar_intento(request, "plataforma-developer")
+    objetivo = _usuario_objetivo_developer(db, data, permitir_revocar=not bool(data.habilitado))
+    estado_anterior = bool(objetivo.developer_mode)
+    cambios = []
+    if estado_anterior != bool(data.habilitado):
+        objetivo.developer_mode = bool(data.habilitado)
+        accion = "habilitado" if objetivo.developer_mode else "revocado"
+        db.add(
+            DeveloperAccessAudit(
+                actor_id=admin.id,
+                actor_username=admin.username,
+                target_user_id=objetivo.id,
+                target_username=objetivo.username,
+                accion=accion,
+                conjunto_id=objetivo.conjunto_id,
+                created_at=utcnow(),
+            )
+        )
+        cambios.append(f"modo developer {accion}")
+        try:
+            db.commit()
+        except SQLAlchemyError as exc:
+            db.rollback()
+            log.exception("plataforma_developer_commit_fallo")
+            raise HTTPException(
+                500, i18n.t("error.api.developer_guardado_fallido")
+            ) from exc
+        log.info(
+            "plataforma_developer_%s usuario=%s rol=%s conjunto=%s por=%s",
+            accion,
+            objetivo.username,
+            objetivo.role,
+            getattr(objetivo.conjunto, "code", ""),
+            admin.username,
+        )
+    return {
+        "ok": True,
+        "cambiado": bool(cambios),
+        "habilitado": bool(objetivo.developer_mode),
+        "user": {
+            "id": objetivo.id,
+            "username": objetivo.username,
+            "role": objetivo.role,
+            "conjunto_codigo": getattr(objetivo.conjunto, "code", ""),
+            "developer_mode": bool(objetivo.developer_mode),
+        },
+    }
+
+
+@router.patch("/plataforma/developer/config")
+def actualizar_directorio_developer(
+    data: DirectorioDeveloperIn,
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "plataforma-developer-config", 30, 60)
+    registrar_intento(request, "plataforma-developer-config")
+    try:
+        info = modo_developer.configurar_directorio(db, data.material_dir, admin.username)
+    except modo_developer.CapturaInvalida as exc:
+        raise _captura_http_error(exc, request) from exc
+    log.info("plataforma_developer_directorio por=%s", admin.username)
+    return {"ok": True, **info}
+
+
+def _captura_http_error(exc: modo_developer.CapturaInvalida, request: Request):
+    return HTTPException(
+        getattr(exc, "estado_http", 400),
+        i18n.tr(request, exc.clave, **exc.parametros),
+    )
+
+
+@router.get("/developer/capturas")
+def listar_capturas_developer(
+    user: User = Depends(require_developer_api()),
+    db: Session = Depends(get_db),
+):
+    capturas = (
+        db.query(DeveloperCapture)
+        .filter(DeveloperCapture.user_id == user.id)
+        .order_by(DeveloperCapture.created_at.desc(), DeveloperCapture.id.desc())
+        .limit(50)
+        .all()
+    )
+    return {
+        "ok": True,
+        "capturas": [modo_developer.captura_dict(captura) for captura in capturas],
+    }
+
+
+@router.post("/developer/capturas")
+async def crear_captura_developer(
+    request: Request,
+    label: str = Form(""),
+    consentimiento: str = Form(""),
+    confirmacion_etiqueta: str = Form(""),
+    notas_etiqueta: str = Form(""),
+    confianza_etiqueta: str = Form(""),
+    duracion_ms: str = Form("0"),
+    metadata: str = Form("{}"),
+    logs: str = Form("[]"),
+    video: UploadFile | None = File(None),
+    user: User = Depends(require_developer_api()),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-captura", 30, 3600)
+    registrar_intento(request, "developer-captura")
+    encabezado_largo = request.headers.get("content-length")
+    if encabezado_largo is not None:
+        try:
+            largo_declarado = int(encabezado_largo)
+        except ValueError:
+            largo_declarado = -1
+        if largo_declarado < 0:
+            raise HTTPException(
+                400,
+                i18n.t("error.api.developer_archivo_invalido"),
+            )
+        limite_declarado = (
+            modo_developer.MAX_VIDEO_BYTES
+            + modo_developer.MAX_LOGS_BYTES
+            + 512 * 1024
+        )
+        if largo_declarado > limite_declarado:
+            raise HTTPException(
+                413,
+                i18n.t(
+                    "error.api.developer_video_grande",
+                    max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+                ),
+            )
+    video_bytes = None
+    video_mime = None
+    if video is not None:
+        video_mime = (video.content_type or "").split(";", 1)[0].strip().lower()
+        try:
+            video_bytes = await modo_developer.leer_video(video)
+        except modo_developer.CapturaInvalida as exc:
+            raise _captura_http_error(exc, request) from exc
+        if not video_bytes:
+            raise HTTPException(400, i18n.t("error.api.developer_archivo_vacio"))
+    try:
+        captura, creada = await run_in_threadpool(
+            modo_developer.guardar_captura,
+            db,
+            user,
+            label=label,
+            video_bytes=video_bytes,
+            video_mime=video_mime,
+            duracion_ms=duracion_ms,
+            metadata_raw=metadata,
+            logs_raw=logs,
+            consentimiento=consentimiento,
+            confirmacion_etiqueta=confirmacion_etiqueta,
+            notas_etiqueta=notas_etiqueta,
+            confianza_etiqueta=confianza_etiqueta,
+        )
+    except modo_developer.CapturaInvalida as exc:
+        raise _captura_http_error(exc, request) from exc
+    log.info(
+        "developer_captura_guardada uuid=%s etiqueta=%s usuario=%s creada=%s",
+        captura.uuid,
+        captura.label,
+        user.username,
+        creada,
+    )
+    return {
+        "ok": True,
+        "creada": creada,
+        "captura": modo_developer.captura_dict(captura),
+    }
+
+
+@router.post("/developer/capturas/{uuid}/enviar")
+async def enviar_captura_developer(
+    uuid: str,
+    request: Request,
+    user: User = Depends(require_developer_api()),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-envio", 20, 3600)
+    registrar_intento(request, "developer-envio")
+    captura = modo_developer.captura_de_usuario(db, uuid, user)
+    if captura is None:
+        raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
+    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
+    try:
+        resultado = await modo_developer.enviar_correo_captura(
+            db,
+            captura,
+            username=user.username,
+            role=user.role,
+            conjunto_codigo=conjunto_codigo,
+        )
+    except modo_developer.SMTPNoDisponible as exc:
+        raise HTTPException(503, i18n.tr(request, exc.clave)) from exc
+    except modo_developer.EnvioFallido as exc:
+        raise HTTPException(502, i18n.tr(request, exc.clave)) from exc
+    except modo_developer.EnvioEnCurso as exc:
+        raise HTTPException(409, i18n.tr(request, exc.clave)) from exc
+    except modo_developer.CapturaInvalida as exc:
+        raise _captura_http_error(exc, request) from exc
+    return {"ok": True, **resultado, "captura": modo_developer.captura_dict(captura)}
+
+
+@router.get("/developer/capturas/{uuid}/video")
+def descargar_video_developer(
+    uuid: str,
+    request: Request,
+    user: User = Depends(require_developer_api()),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-descarga", 120, 3600)
+    registrar_intento(request, "developer-descarga")
+    captura = modo_developer.captura_de_usuario(db, uuid, user)
+    if captura is None:
+        raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
+    try:
+        ruta = modo_developer.ruta_archivo(captura, "video", db=db)
+        tamano = ruta.stat().st_size
+    except (modo_developer.CapturaInvalida, OSError) as exc:
+        clave = (
+            exc.clave
+            if isinstance(exc, modo_developer.CapturaInvalida)
+            else "error.api.developer_archivo_no_encontrado"
+        )
+        raise HTTPException(404, i18n.tr(request, clave)) from exc
+    if tamano > modo_developer.MAX_VIDEO_BYTES:
+        raise HTTPException(
+            413,
+            i18n.t(
+                "error.api.developer_video_grande",
+                max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+            ),
+        )
+    return FileResponse(
+        ruta,
+        media_type=captura.video_mime or "application/octet-stream",
+        filename=f"captura-{captura.uuid[:8]}{ruta.suffix}",
+        content_disposition_type="attachment",
+    )
+
+
+@router.get("/developer/capturas/{uuid}/json")
+def descargar_json_developer(
+    uuid: str,
+    request: Request,
+    user: User = Depends(require_developer_api()),
+    db: Session = Depends(get_db),
+):
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    verificar_limite(request, "developer-descarga", 120, 3600)
+    registrar_intento(request, "developer-descarga")
+    captura = modo_developer.captura_de_usuario(db, uuid, user)
+    if captura is None:
+        raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
+    try:
+        ruta = modo_developer.ruta_archivo(captura, "sidecar", db=db)
+        tamano = ruta.stat().st_size
+    except (modo_developer.CapturaInvalida, OSError) as exc:
+        clave = (
+            exc.clave
+            if isinstance(exc, modo_developer.CapturaInvalida)
+            else "error.api.developer_archivo_no_encontrado"
+        )
+        raise HTTPException(404, i18n.tr(request, clave)) from exc
+    if tamano > modo_developer.MAX_SIDECAR_BYTES:
+        raise HTTPException(413, i18n.tr(request, "error.api.developer_archivo_invalido"))
+    return FileResponse(
+        ruta,
+        media_type="application/json",
+        filename=f"captura-{captura.uuid[:8]}.json",
+        content_disposition_type="attachment",
     )

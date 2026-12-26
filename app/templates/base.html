@@ -31,6 +31,7 @@
     {% endif %}
     <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="{{ t('base.ir_inicio') }}">{{ user.nombre_completo }} · {{ rol_label(user.role) }}</a>
     {% if user.role == 'admin' %}<a class="link" href="/suscripcion">{{ t('base.suscripcion') }}</a>{% endif %}
+    {% if user.developer_mode %}<a class="link" href="/developer">{{ t('base.developer') }}</a>{% endif %}
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
     {% elif ruta_actual not in ('/login', '/login/2fa', '/login/2fa-setup') %}
