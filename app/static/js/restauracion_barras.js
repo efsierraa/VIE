@@ -523,6 +523,19 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
+  const TIMEOUT_WORKER_MS = 15000;
+  const TIMEOUT_WORKER_CARGA_MS = 30000;
+  const TIMEOUT_WORKER_LEGADO_MS = 30000;
+  const MAX_WORKERS_RESTAURACION = 4;
+  const MAX_WORKERS_MEMORIA_BAJA = 2;
+  const MEMORIA_BAJA_GB = 2;
+
+  function errorCancelacionAceleracion() {
+    const error = new Error("aceleración liberada");
+    error.liberada = true;
+    return error;
+  }
+
   const estadoAceleracion = {
     gpu: {
       probado: false,
@@ -795,6 +808,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const g = estadoAceleracion.gpu;
     for (const buffer of g.buffersParams) destruirBufferGpu(buffer);
     g.buffersParams = new Set();
+    // La cola de GPU serializa las inferencias: cuando se invalida un grafo no
+    // hay otra inferencia en curso que use un bind group anterior.
     g.grafos = new WeakMap();
   }
 
@@ -1164,7 +1179,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const meta = modelo.meta || {};
     const L = perfilNormalizado.length;
     if (!Number.isFinite(L) || L < 8) {
-      throw new Error("Perfil demasiado corto para WebGPU: " + L);
+      const error = new Error("Perfil demasiado corto para WebGPU: " + L);
+      error.perfil = true;
+      throw error;
     }
     const Lp = Math.ceil(L / 8) * 8;
     const inCh = meta.in_ch || 1;
@@ -1204,7 +1221,11 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     }
     if (errorScope) throw errorScope;
-    if (fallo) throw new Error("Error de validación WebGPU: " + fallo.message);
+    if (fallo) {
+      const error = new Error("Error de validación WebGPU: " + fallo.message);
+      error.modelo = true;
+      throw error;
+    }
     let mapeado = false;
     try {
       await esperarConLimite(
@@ -1283,7 +1304,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     rechazarTareasWorker(w, err, (tarea) => tarea.indice === indice);
   }
 
-  function enviarMensajeWorker(indice, mensaje, listaOverride = null) {
+  function enviarMensajeWorker(indice, mensaje, listaOverride = null, timeoutMs = TIMEOUT_WORKER_MS) {
     const w = estadoAceleracion.workers;
     const id = w.siguienteId;
     w.siguienteId += 1;
@@ -1298,7 +1319,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (!tarea) return;
         w.tareas.delete(id);
         tarea.reject(new Error("tiempo agotado esperando al worker de restauración"));
-      }, 15000);
+      }, timeoutMs);
       w.tareas.set(id, { resolve, reject, indice, temporizador });
       try {
         worker.postMessage({ ...mensaje, id });
@@ -1349,8 +1370,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         const memoria = typeof navigator !== "undefined" && Number.isFinite(navigator.deviceMemory)
           ? navigator.deviceMemory
           : null;
-        let cuantos = Math.max(1, Math.min(4, cores));
-        if (memoria !== null && memoria <= 2) cuantos = Math.min(cuantos, 2);
+        let cuantos = Math.max(1, Math.min(MAX_WORKERS_RESTAURACION, cores));
+        if (memoria !== null && memoria <= MEMORIA_BAJA_GB) {
+          cuantos = Math.min(cuantos, MAX_WORKERS_MEMORIA_BAJA);
+        }
         if (Number.isFinite(opc.maxWorkers) && opc.maxWorkers > 0) {
           cuantos = Math.min(cuantos, Math.floor(opc.maxWorkers));
         }
@@ -1438,14 +1461,21 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         mensaje.pesos = pesos;
         if (pendiente) pendiente.add(clave);
       }
-      return enviarMensajeWorker(indiceWorker, mensaje).then((respuesta) => {
+      const espera = enviarPesos ? TIMEOUT_WORKER_CARGA_MS : TIMEOUT_WORKER_MS;
+      return enviarMensajeWorker(indiceWorker, mensaje, null, espera).then((respuesta) => {
+        let restaurado = null;
+        if (respuesta.restaurado instanceof Float32Array) restaurado = respuesta.restaurado;
+        else if (respuesta.restaurado instanceof ArrayBuffer) restaurado = new Float32Array(respuesta.restaurado);
+        else restaurado = new Float32Array(respuesta.restaurado || []);
+        if (restaurado.length !== perfil.length) {
+          if (enviarPesos && pendiente) pendiente.delete(clave);
+          throw new Error("El worker devolvió un perfil restaurado inválido");
+        }
         if (enviarPesos) {
           if (pendiente) pendiente.delete(clave);
           if (cache) cache.add(clave);
         }
-        if (respuesta.restaurado instanceof Float32Array) return respuesta.restaurado;
-        if (respuesta.restaurado instanceof ArrayBuffer) return new Float32Array(respuesta.restaurado);
-        return new Float32Array(respuesta.restaurado || []);
+        return restaurado;
       }, (err) => {
         if (enviarPesos && pendiente) pendiente.delete(clave);
         throw err;
@@ -1472,7 +1502,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const indice = w.rotacion;
     w.rotacion = (w.rotacion + 1) % w.lista.length;
-    const respuesta = await enviarMensajeWorker(indice, mensaje);
+    const espera = mensaje.modo === "legado" ? TIMEOUT_WORKER_LEGADO_MS : TIMEOUT_WORKER_MS;
+    const respuesta = await enviarMensajeWorker(indice, mensaje, null, espera);
     return respuesta.resultado === undefined ? null : respuesta.resultado;
   }
 
@@ -1512,8 +1543,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function decodificarPerfilLegado(restaurado, opciones = {}) {
-    // Misma exploración de radios/factores que el restaurador síncrono; no
-    // depende de un modelo porque recibe el perfil ya restaurado.
+    // Alias de la API pública que usan el worker y restaurarCadenaAsync; el
+    // trabajo real es el mismo decodificador síncrono del restaurador legado.
     return decodificarPerfilRestaurado(restaurado, opciones);
   }
 
@@ -1584,6 +1615,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (err && err.modelo) {
           g.modelosFallidos.add(modelo);
           console.warn("Modelo sin soporte WebGPU; se usa el respaldo:", err);
+        } else if (err && err.perfil) {
+          console.warn("Perfil no válido para WebGPU; se usa el respaldo:", err);
         } else {
           console.warn("Inferencia WebGPU falló; se usa el respaldo:", err);
           marcarGpuFallida(err);
@@ -1605,13 +1638,13 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return verificarLoteRestaurado(salida, lista);
   }
 
-  // Devuelve null si no hay lectura o si la generación cambió; el llamador debe
-  // comprobar la generación del escáner antes de interpretar el null.
+  // Devuelve null si no hay lectura; lanza un error con `liberada` si la
+  // generación cambió o la aceleración fue liberada.
   async function decodificarBlandoAsync(restaurado, opciones = {}) {
     const generacion = estadoAceleracion.generacion;
     if (!(restaurado instanceof Float32Array) || !restaurado.length) return null;
     await prepararAceleracion(opciones);
-    if (generacion !== estadoAceleracion.generacion) return null;
+    if (generacion !== estadoAceleracion.generacion) throw errorCancelacionAceleracion();
     const validadorPropio = typeof opciones.validador === "function";
     if (!validadorPropio && estadoAceleracion.workers.disponibles) {
       try {
@@ -1625,7 +1658,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
           longitudAutomatica: opciones.longitudAutomatica !== false,
         });
       } catch (err) {
-        if (err && err.liberada) return null;
+        if (err && err.liberada) throw err;
         if (!err || !err.sinWorkers) {
           marcarWorkersFallidos(err);
           console.warn("Decodificación en worker falló; se usa el hilo principal:", err);
@@ -1710,9 +1743,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (const worker of w.lista) {
       try { worker.terminate(); } catch (err) { /* worker ya terminado */ }
     }
-    const error = new Error("aceleración liberada");
-    error.liberada = true;
-    rechazarTareasWorker(w, error);
+    rechazarTareasWorker(w, errorCancelacionAceleracion());
     w.probado = false;
     w.disponibles = false;
     w.inicializando = null;

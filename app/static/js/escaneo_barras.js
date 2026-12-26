@@ -1237,7 +1237,11 @@
             const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
             perfiles.push({ yc, perfil });
           }
-          const puedeRestaurar = Boolean(restauracion.modeloPrincipal)
+          const modeloPrincipal = restauracion.modeloPrincipal
+            || (Array.isArray(restauracion.modelo)
+              ? (restauracion.modelo[1] || restauracion.modelo[0])
+              : restauracion.modelo);
+          const puedeRestaurar = Boolean(modeloPrincipal)
             && (typeof api.restaurarPerfil === "function" || typeof api.restaurarPerfilesAsync === "function");
           const lotePerfiles = puedeRestaurar ? perfiles.slice(inicioPerfiles) : [];
           if (lotePerfiles.length) {
@@ -1245,42 +1249,54 @@
             try {
               restaurados = typeof api.restaurarPerfilesAsync === "function"
                 ? await api.restaurarPerfilesAsync(
-                  restauracion.modeloPrincipal,
+                  modeloPrincipal,
                   lotePerfiles.map((item) => item.perfil),
                 )
-                : lotePerfiles.map((item) => api.restaurarPerfil(restauracion.modeloPrincipal, item.perfil));
+                : lotePerfiles.map((item) => api.restaurarPerfil(modeloPrincipal, item.perfil));
             } catch (err) {
               if (estado.generacion !== generacion) return resultadoRestauracionVacio();
               console.warn("La restauración async falló; se omite este lote:", err);
               continue;
             }
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-            if (restaurados === null) continue;
+            if (restaurados === null) {
+              console.debug("La restauración no devolvió lote (cancelación); se omite este cuadro");
+              continue;
+            }
             if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
               console.warn("La restauración devolvió un lote incompleto; se omite este lote");
               continue;
             }
-            const decodificados = await Promise.all(restaurados.map((restaurado) => {
-              if (typeof api.decodificarBlandoAsync === "function") {
-                return api.decodificarBlandoAsync(restaurado, {
-                  umbral: umbrales.aceptable,
-                  patron: patronGuia.source,
-                  patronFlags: patronGuia.flags,
-                  longitudAutomatica: true,
-                });
+            let decodificados;
+            try {
+              decodificados = await Promise.all(restaurados.map((restaurado) => {
+                if (typeof api.decodificarBlandoAsync === "function") {
+                  return api.decodificarBlandoAsync(restaurado, {
+                    umbral: umbrales.aceptable,
+                    patron: patronGuia.source,
+                    patronFlags: patronGuia.flags,
+                    longitudAutomatica: true,
+                  });
+                }
+                if (typeof api.decodificarPerfilCompleto === "function") {
+                  return Promise.resolve(api.decodificarPerfilCompleto(restaurado, {
+                    umbral: umbrales.aceptable,
+                    api: util,
+                    validador,
+                    patron: patronGuia.source,
+                    patronFlags: patronGuia.flags,
+                    longitudAutomatica: true,
+                  }));
+                }
+                return Promise.resolve(null);
+              }));
+            } catch (err) {
+              if (estado.generacion !== generacion || (err && err.liberada)) {
+                return resultadoRestauracionVacio();
               }
-              if (typeof api.decodificarPerfilCompleto === "function") {
-                return Promise.resolve(api.decodificarPerfilCompleto(restaurado, {
-                  umbral: umbrales.aceptable,
-                  api: util,
-                  validador,
-                  patron: patronGuia.source,
-                  patronFlags: patronGuia.flags,
-                  longitudAutomatica: true,
-                }));
-              }
-              return Promise.resolve(null);
-            }));
+              console.warn("La decodificación de la restauración falló; se omite este lote:", err);
+              continue;
+            }
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             for (const blando of decodificados) {
               if (!blando || typeof blando !== "object" || typeof blando.texto !== "string"
