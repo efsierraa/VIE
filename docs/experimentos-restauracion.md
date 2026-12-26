@@ -84,6 +84,11 @@ plantilla/geometría.
 5. Ningún experimento se valida con cuadros de `train`; los splits de validación son por
    video y tiempo. Una mejora que rompe una guía simple o un caso histórico se descarta
    o se compensa con un respaldo explícito.
+6. El **headline** de esta bitácora (tabla comparativa y gráfica de robustez y
+   generalización) se actualiza en el mismo commit que añade o cambia un modelo, un
+   dataset, una métrica o un experimento comparable. Debe reflejar el modelo vigente y
+   las métricas más recientes; si faltan mediciones, se marca como provisional en vez
+   de dejar la tabla anterior como actual.
 
 ## Línea de versiones
 
