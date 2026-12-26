@@ -122,7 +122,7 @@ def _normalizar_pais(valor: Any) -> str:
 _geo_lock = threading.Lock()
 _geo_aviso_lock = threading.Lock()
 _geo_lector: Any = None
-_geo_ultimo_intento = 0.0
+_geo_ultimo_intento: float | None = None
 _geo_aviso_emitido = False
 _GEO_REINTENTO_SEGUNDOS = 30.0
 
@@ -150,7 +150,7 @@ def _obtener_lector() -> Any:
             return None
         ahora = time.monotonic()
         if (
-            _geo_ultimo_intento
+            _geo_ultimo_intento is not None
             and ahora - _geo_ultimo_intento < _GEO_REINTENTO_SEGUNDOS
         ):
             return None
@@ -174,7 +174,7 @@ def restablecer_geo() -> None:
     with _geo_lock:
         lector = _geo_lector
         _geo_lector = None
-        _geo_ultimo_intento = 0.0
+        _geo_ultimo_intento = None
     with _geo_aviso_lock:
         _geo_aviso_emitido = False
     if lector is not None:
@@ -253,7 +253,11 @@ def geo_disponible() -> bool:
 
 
 def es_ruta_publica(path: str) -> bool:
-    """Solo las páginas públicas anónimas cuentan como visitas web."""
+    """Solo las páginas públicas anónimas cuentan como visitas web.
+
+    La lista blanca es de coincidencia exacta: una barra final la redirige
+    FastAPI antes de responder y no llega a `debe_contar` como 200.
+    """
     return path in RUTAS_PUBLICAS
 
 
@@ -661,10 +665,13 @@ def resumen_publico(
     las visitas nuevas aparecen al expirar y el interruptor la invalida al
     cambiar.
     """
+    expira_leido: float | None = None
     if ahora is None:
         with _CACHE_PUBLICA_LOCK:
-            if time.monotonic() < float(_CACHE_PUBLICA["expira"] or 0.0):
+            expira_actual = float(_CACHE_PUBLICA["expira"] or 0.0)
+            if time.monotonic() < expira_actual:
                 return _CACHE_PUBLICA["valor"]
+            expira_leido = expira_actual
     datos = resumen(db, VENTANA_DEFECTO, ahora=ahora)
     valor: dict[str, Any] | None = None
     if datos["hay_datos"]:
@@ -682,7 +689,7 @@ def resumen_publico(
         }
     if ahora is None:
         with _CACHE_PUBLICA_LOCK:
-            if time.monotonic() >= float(_CACHE_PUBLICA["expira"] or 0.0):
+            if float(_CACHE_PUBLICA["expira"] or 0.0) == expira_leido:
                 _CACHE_PUBLICA["valor"] = valor
                 _CACHE_PUBLICA["expira"] = time.monotonic() + CACHE_PUBLICA_SEGUNDOS
     return valor

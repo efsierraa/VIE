@@ -3004,7 +3004,8 @@ async def registrar_visitas_web(request: Request, call_next):
         anterior = respuesta.background
         tareas = BackgroundTasks()
         if isinstance(anterior, BackgroundTasks):
-            tareas.tasks.extend(anterior.tasks)
+            # Copia la lista para no mutar un BackgroundTasks compartido.
+            tareas.tasks = list(anterior.tasks)
         elif anterior is not None:
             tareas.tasks.append(anterior)
         tareas.add_task(_registrar_visita_web_segura, ip, pais, ciudad)
