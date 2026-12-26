@@ -24,7 +24,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote, urlencode
 from uuid import uuid4
@@ -470,6 +470,96 @@ def acceso_permitido(conjunto, ahora: datetime | None = None) -> bool:
 def en_prueba(suscripcion, ahora: datetime | None = None) -> bool:
     """True durante la prueba y en la ventana vencida antes de la purga."""
     return estado_efectivo(suscripcion, ahora) in ("prueba", "prueba_vencida")
+
+
+def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
+    """Foto agregada de suscripciones, pruebas y cuentas habilitadas (UTC).
+
+    No devuelve nombres, correos ni identificadores. Las definiciones replican
+    `estado_efectivo` con un único corte UTC:
+    - ``suscripciones_activas``: pagos vigentes (`activa` o
+      `cancelada_al_final`); `exenta`, `pendiente`, `prueba`, `vencida` y
+      `cancelada` no suman aquí.
+    - ``pruebas_activas``: `estado_efectivo == "prueba"` (ventana vigente, no
+      convertida ni purgada); `prueba_vencida` no cuenta.
+    - ``pruebas_por_vencer``: pruebas activas con `fin_en` dentro de
+      `prueba_dias_aviso` días.
+    - ``en_gracia``: `estado_efectivo == "gracia"`, contado aparte.
+    - ``cuentas_habilitadas``: usuarios con `active=True` y `conjunto_id` no
+      nulo (excluye al superadmin); no mide sesiones.
+    """
+    momento = ahora or utcnow()
+    if momento.tzinfo is not None:
+        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    cfg = config_lectura(db)
+    dias_aviso = int(cfg.prueba_dias_aviso)
+    filas = (
+        db.query(
+            Suscripcion.estado,
+            Suscripcion.periodo_fin,
+            Suscripcion.cancelar_al_final,
+            Suscripcion.gracia_hasta,
+            PruebaSuscripcion.inicio_en,
+            PruebaSuscripcion.fin_en,
+            PruebaSuscripcion.convertida_en,
+            PruebaSuscripcion.purgada_en,
+        )
+        .outerjoin(
+            PruebaSuscripcion,
+            PruebaSuscripcion.suscripcion_id == Suscripcion.id,
+        )
+        .all()
+    )
+    activas = 0
+    en_gracia = 0
+    pruebas = 0
+    por_vencer = 0
+    for (
+        estado,
+        periodo_fin,
+        cancelar_al_final,
+        gracia_hasta,
+        inicio_en,
+        fin_en,
+        convertida_en,
+        purgada_en,
+    ) in filas:
+        if estado == ESTADO_PENDIENTE:
+            prueba_abierta = (
+                inicio_en is not None
+                and fin_en is not None
+                and convertida_en is None
+                and purgada_en is None
+            )
+            if prueba_abierta and inicio_en <= momento < fin_en:
+                pruebas += 1
+                if fin_en <= momento + timedelta(days=dias_aviso):
+                    por_vencer += 1
+            continue
+        if periodo_fin is not None and momento < periodo_fin:
+            if estado in (ESTADO_ACTIVA, ESTADO_CANCELADA) or cancelar_al_final:
+                activas += 1
+            continue
+        if (
+            estado == ESTADO_ACTIVA
+            and gracia_hasta is not None
+            and momento < gracia_hasta
+        ):
+            en_gracia += 1
+    cuentas = int(
+        db.query(func.count(User.id))
+        .filter(User.active.is_(True), User.conjunto_id.isnot(None))
+        .scalar()
+        or 0
+    )
+    return {
+        "corte_utc": momento.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "suscripciones_activas": activas,
+        "pruebas_activas": pruebas,
+        "pruebas_por_vencer": por_vencer,
+        "en_gracia": en_gracia,
+        "cuentas_habilitadas": cuentas,
+    }
 
 
 def _pagos_recientes(db: Session, suscripcion: Suscripcion | None) -> list[dict]:

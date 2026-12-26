@@ -1,0 +1,110 @@
+{
+  "plataforma-estado-usuarios-escritorio-1280.png": {
+    "suscripciones": "4",
+    "pruebas": "2",
+    "por_vencer": "1",
+    "gracia": "1",
+    "cuentas": "7",
+    "corte": "Corte de la foto: 26 de dic de 2026, 02:11 p. m. (UTC).",
+    "web_total": "273",
+    "web_ciudades": "15",
+    "estado": "Estadísticas actualizadas.",
+    "documento_scroll_width": 1280,
+    "documento_client_width": 1280,
+    "errores_consola": [],
+    "cards": 11,
+    "nota_rect": {
+      "x": 293,
+      "width": 694,
+      "right": 987,
+      "scrollWidth": 694,
+      "clientWidth": 694
+    },
+    "card_rect": {
+      "x": 276,
+      "width": 728,
+      "right": 1004
+    }
+  },
+  "plataforma-estado-usuarios-movil-390.png": {
+    "suscripciones": "4",
+    "pruebas": "2",
+    "por_vencer": "1",
+    "gracia": "1",
+    "cuentas": "7",
+    "corte": "Corte de la foto: 26 de dic de 2026, 02:11 p. m. (UTC).",
+    "web_total": "273",
+    "web_ciudades": "15",
+    "estado": "Estadísticas actualizadas.",
+    "documento_scroll_width": 390,
+    "documento_client_width": 390,
+    "errores_consola": [],
+    "cards": 11,
+    "nota_rect": {
+      "x": 33,
+      "width": 324,
+      "right": 357,
+      "scrollWidth": 324,
+      "clientWidth": 324
+    },
+    "card_rect": {
+      "x": 16,
+      "width": 358,
+      "right": 374
+    }
+  },
+  "plataforma-estado-usuarios-movil-320.png": {
+    "suscripciones": "4",
+    "pruebas": "2",
+    "por_vencer": "1",
+    "gracia": "1",
+    "cuentas": "7",
+    "corte": "Corte de la foto: 26 de dic de 2026, 02:11 p. m. (UTC).",
+    "web_total": "273",
+    "web_ciudades": "15",
+    "estado": "Estadísticas actualizadas.",
+    "documento_scroll_width": 320,
+    "documento_client_width": 320,
+    "errores_consola": [],
+    "cards": 11,
+    "nota_rect": {
+      "x": 33,
+      "width": 254,
+      "right": 287,
+      "scrollWidth": 254,
+      "clientWidth": 254
+    },
+    "card_rect": {
+      "x": 16,
+      "width": 288,
+      "right": 304
+    }
+  },
+  "plataforma-error-escritorio-1280.png": {
+    "suscripciones": "—",
+    "pruebas": "—",
+    "por_vencer": "—",
+    "gracia": "—",
+    "cuentas": "—",
+    "corte": "",
+    "web_total": "—",
+    "web_ciudades": "—",
+    "estado": "",
+    "documento_scroll_width": 1280,
+    "documento_client_width": 1280,
+    "errores_consola": [],
+    "cards": 11,
+    "nota_rect": {
+      "x": 293,
+      "width": 694,
+      "right": 987,
+      "scrollWidth": 694,
+      "clientWidth": 694
+    },
+    "card_rect": {
+      "x": 276,
+      "width": 728,
+      "right": 1004
+    }
+  }
+}

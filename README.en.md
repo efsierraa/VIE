@@ -335,7 +335,7 @@ The first superadministrator is created from the console; everything else is don
 
 Sign in with code `plataforma` and that username. If the superadministrator loses the phone and backup codes, recovery is also from the console: `seed_platform.py --reset-2fa --usuario jefe`.
 
-### Web statistics
+### Web and user statistics
 
 In `/plataforma → Web statistics`, platform superadministration views public page views
 grouped by city with rolling UTC windows: last 24 hours (by hour), last 7 days, last 30
@@ -347,7 +347,10 @@ country, and city. City is estimated from a local database configured in `VIE_GE
 without a source, visits are grouped as “No city”. The card shows total page views, distinct
 cities, average per hour/day/month, period peak, change from the previous period, and the
 percentage with known location, plus the top 10 cities + “Other cities” + “No city”, with
-percentages over the total; 13-month retention with daily and startup purge.
+percentages over the total; 13-month retention with daily and startup purge. Above web
+traffic it shows a “Current status (UTC)” block with active subscriptions, active trials,
+trials ending soon, grace periods, and enabled accounts; all are aggregate counts without
+names or identifiers and are not published on the landing page.
 
 The same card enables or disables, off by default, an optional public block on the landing
 page (`/`). When enabled, the landing page shows only the total page views for the last 30

@@ -563,6 +563,20 @@
   </summary>
   <p class="hint">{{ t('plataforma.web_ayuda') }}</p>
   <noscript><p class="hint">{{ t('plataforma.web_sin_js') }}</p></noscript>
+  <section class="web-estado" aria-labelledby="estadisticas-web-estado-titulo">
+    <h3 id="estadisticas-web-estado-titulo">{{ t('plataforma.web_estado_titulo') }}</h3>
+    <p class="hint">{{ t('plataforma.web_estado_ayuda') }}</p>
+    <p id="estadisticas-web-estado-corte" class="hint web-estado-corte" hidden></p>
+    <div class="stats">
+      <div class="stat"><strong id="estadisticas-web-suscripciones">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_suscripciones') }}</span></div>
+      <div class="stat"><strong id="estadisticas-web-pruebas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_pruebas') }}</span></div>
+      <div class="stat"><strong id="estadisticas-web-pruebas-por-vencer">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_por_vencer') }}</span></div>
+      <div class="stat"><strong id="estadisticas-web-gracia">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_gracia') }}</span></div>
+      <div class="stat"><strong id="estadisticas-web-cuentas">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.web_estado_cuentas') }}</span></div>
+    </div>
+    <p class="hint web-estado-nota">{{ t('plataforma.web_estado_nota') }}</p>
+  </section>
+  <h3 id="estadisticas-web-trafico-titulo">{{ t('plataforma.web_trafico_titulo') }}</h3>
   <form class="form inline filters web-filtros" id="estadisticas-web-filtros">
     <label>{{ t('plataforma.web_ventana_label') }}
       <select name="web_ventana" id="estadisticas-web-ventana">

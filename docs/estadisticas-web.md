@@ -1,8 +1,9 @@
-# Estadísticas web y versión pública en la landing (#363)
+# Estadísticas web y de usuarios, y versión pública en la landing (#363, #365)
 
 VIE registra páginas públicas vistas para que la superadministración de plataforma consulte
-el tráfico del sitio por ciudad y ventana temporal. La landing puede mostrar una versión
-mínima **opcional y apagada por defecto**, activada desde el panel.
+el tráfico del sitio por ciudad y ventana temporal, junto con una foto agregada del estado
+de usuarios, suscripciones y pruebas. La landing puede mostrar una versión mínima
+**opcional y apagada por defecto**, activada desde el panel.
 
 ## Qué se cuenta
 
@@ -70,6 +71,26 @@ inmediatamente anterior de igual duración (`null` si aquel tenía cero) y `con_
 la cobertura de ubicación conocida. Los porcentajes se calculan sobre el total de la
 ventana, incluidas las visitas sin ciudad y las agrupadas en «Otras ciudades».
 
+## Estado actual de usuarios y suscripciones (#365)
+
+La tarjeta `#estadisticas-web` incluye el bloque **«Estado actual (UTC)»**, una foto
+independiente de la ventana de tráfico. Se calcula con un único `ahora` UTC y se expone en
+`estado_actual` de la API de superadministración; la landing pública no lo muestra.
+
+| Campo | Definición |
+|---|---|
+| `corte_utc` | Momento de la foto en ISO UTC |
+| `suscripciones_activas` | Conjuntos con estado efectivo `activa` o `cancelada_al_final` (pagos vigentes; la cancelación conserva el periodo pagado) |
+| `pruebas_activas` | Conjuntos con estado efectivo `prueba` (`inicio_en <= ahora < fin_en`, prueba no convertida ni purgada) |
+| `pruebas_por_vencer` | Pruebas activas cuyo `fin_en` cae dentro de `prueba_dias_aviso` días |
+| `en_gracia` | Conjuntos con estado efectivo `gracia`; se muestra aparte y no suma a las activas |
+| `cuentas_habilitadas` | Usuarios con `active=True` y `conjunto_id` no nulo (excluye al superadmin); no mide sesiones |
+
+Quedan fuera de «activas»: `exenta`, `pendiente`, `prueba_vencida`, `vencida` y `cancelada`.
+No se guardan ni devuelven nombres, correos, usuarios ni identificadores; solo conteos
+agregados. La asamblea funcional de #365 decidió mantener estas métricas solo en la
+superadministración y no exponerlas en la landing.
+
 ## Ciudades y geolocalización
 
 La ciudad se estima sin llamadas externas por visita:
@@ -93,7 +114,8 @@ agrupan en «Sin ciudad»; el panel lo explica con un aviso. La base debe descar
 
 - `GET /api/plataforma/estadisticas-web?ventana=diario|semanal|mensual|anual`:
   solo `superadmin` (`require_api(ROLE_SUPERADMIN)`), `Cache-Control: no-store`, valida la
-  ventana por lista blanca (400 en caso contrario) y vuelca el búfer antes de leer.
+  ventana por lista blanca (400 en caso contrario), vuelca el búfer antes de leer y añade
+  `estado_actual` calculado con el mismo corte UTC.
 - `PATCH /api/plataforma/estadisticas-web/config` con
   `{"mostrar_en_landing": true|false}`: solo `superadmin`, valida `Origin`/`Referer`/
   `Sec-Fetch-Site` con `exigir_origen`, guarda el actor cifrado y devuelve el estado.
@@ -105,7 +127,9 @@ agrupan en «Sin ciudad»; el panel lo explica con un aviso. La base debe descar
   `conjunto` ni otros parámetros. Muestra páginas vistas totales, ciudades distintas,
   promedio por hora/día/mes, pico del periodo, variación frente al periodo anterior y
   porcentaje con ubicación conocida, además de la serie, el top 10 de ciudades y el
-  interruptor de la landing con botón **Guardar** explícito.
+  interruptor de la landing con botón **Guardar** explícito. Encima del bloque de tráfico
+  muestra el estado actual UTC con suscripciones activas, pruebas activas, pruebas por
+  vencer, periodos en gracia y cuentas habilitadas.
 
 ## Versión pública en la landing
 
@@ -151,10 +175,13 @@ meses del módulo.
 - `tests/test_estadisticas_web.py`: permiso 401/403, ventanas y series, top 10 + otras + sin
   ciudad, búfer/fail-open, cabeceras confiables, privacidad, retención, landing opcional,
   CSP, IDs y claves i18n.
+- `tests/test_estadisticas_usuarios_365.py`: definiciones de estados, prueba por vencer,
+  cobertura, exclusión de superadmin y contrato `estado_actual` de la API.
 - `tests/test_idiomas.py` valida la paridad de los cuatro catálogos y
   `tests/test_sintaxis_js.py` la sintaxis de `app/static/js/estadisticas_web.js`.
 - Evidencia visual en `docs/qa/estadisticas-web-363/` (panel abierto/cerrado y landing en
-  escritorio y móvil, con datos sintéticos).
+  escritorio y móvil, con datos sintéticos) y `docs/qa/estadisticas-usuarios-365/` (bloque
+  de estado actual de usuarios y suscripciones en escritorio y móvil).
 
 ## Reversión
 

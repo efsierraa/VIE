@@ -5972,18 +5972,21 @@ def estadisticas_web_plataforma(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Visitas agregadas por ciudad y ventana; solo superadministración.
+    """Visitas por ciudad/ventana y estado agregado de usuarios; solo superadmin.
 
     Vuelca el búfer antes de leer para incluir las visitas recientes; el handler
     sincrónico corre en el threadpool y puede esperar el lock del volcado sin
-    bloquear el event loop. No acepta bearer de exportación ni cachea datos.
+    bloquear el event loop. `estado_actual` es una foto UTC independiente de la
+    ventana y no incluye nombres ni identificadores. No cachea datos.
     """
     try:
         clave = estadisticas_web.normalizar_ventana(ventana)
     except estadisticas_web.VentanaInvalida:
         raise HTTPException(400, "error.estadisticas.ventana_invalida")
     estadisticas_web.volcar_pendientes()
-    datos = estadisticas_web.resumen(db, clave)
+    momento = utcnow()
+    datos = estadisticas_web.resumen(db, clave, ahora=momento)
+    datos["estado_actual"] = suscripciones.resumen_usuarios(db, ahora=momento)
     return JSONResponse(datos, headers={"Cache-Control": "no-store"})
 
 
