@@ -24,11 +24,12 @@ import html
 import inspect
 import json
 import logging
+import re
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import make_msgid, parseaddr
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -175,14 +176,16 @@ class AdaptadorEmail:
         mensaje["From"] = self.remitente
         mensaje["To"] = destinatario
         mensaje["Subject"] = asunto
-        message_id = make_msgid(domain="vie-app.co")
+        direccion = parseaddr(self.remitente)[1] or self.remitente
+        dominio = direccion.rsplit("@", 1)[-1] if "@" in direccion else "vie-app.co"
+        message_id = make_msgid(domain=dominio or "vie-app.co")
         mensaje["Message-ID"] = message_id
-        reservadas = {"from", "to", "subject", "message-id", "bcc", "cc", "reply-to"}
         for nombre, valor in (cabeceras or {}).items():
             if (
                 not nombre
                 or not valor
-                or nombre.lower() in reservadas
+                or not nombre.lower().startswith("x-")
+                or not re.fullmatch(r"X-[A-Za-z0-9-]{1,80}", nombre)
                 or "\n" in nombre
                 or "\r" in nombre
                 or "\n" in valor
@@ -195,7 +198,8 @@ class AdaptadorEmail:
         for adjunto in adjuntos or []:
             datos = adjunto.get("bytes") or b""
             if not datos:
-                raise RuntimeError("adjunto_vacio")
+                nombre = adjunto.get("filename") or "sin_nombre"
+                raise RuntimeError(f"adjunto_vacio:{nombre}")
             mensaje.add_attachment(
                 datos,
                 maintype=adjunto.get("maintype") or "application",

@@ -56,6 +56,7 @@ class AdaptadorFalso:
 @pytest.fixture
 def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("VIE_DEVELOPER_MATERIAL_DIR", str(tmp_path))
+    monkeypatch.setenv("VIE_DEVELOPER_ALLOWED_ROOT", str(tmp_path))
     monkeypatch.delenv("VIE_DEVELOPER_EMAIL", raising=False)
     monkeypatch.delenv("VIE_APP_VERSION", raising=False)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
@@ -493,7 +494,7 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     with SessionLocal() as db:
         fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
         fila.email_status = "enviando"
-        fila.updated_at = utcnow() - timedelta(minutes=10)
+        fila.updated_at = utcnow() - timedelta(minutes=70)
         db.commit()
     r4 = client.post(f"/api/developer/capturas/{uuid}/enviar")
     assert r4.status_code == 200

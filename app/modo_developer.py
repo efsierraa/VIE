@@ -11,6 +11,7 @@ de la confirmación agéntica que se definirá en el TBD de ingesta de correos.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -46,7 +47,7 @@ CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
 CONFIRMACIONES_ETIQUETA = CONSENTIMIENTOS
 CONFIANZAS_ETIQUETA = {"alta": 1.0, "media": 0.6, "baja": 0.3}
 MAX_NOTAS_ETIQUETA = 500
-CLAIM_ENVIO_MINUTOS = 5
+CLAIM_ENVIO_MINUTOS = 60
 BLOQUE = 64 * 1024
 # mime declarado: (extensión, familia de contenido)
 MIMES_VIDEO = {
@@ -139,14 +140,22 @@ def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> 
     texto = (valor or "").strip()
     if len(texto) > 500 or any(ord(ch) < 32 or ord(ch) == 127 for ch in texto):
         raise CapturaInvalida("error.api.developer_directorio_invalido")
+    raiz_permitida = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or str(RAIZ)).strip()
+    raiz_texto = raiz_permitida.replace("\\", "/").rstrip("/")
     if texto:
         normalizado = texto.replace("\\", "/")
         partes = [parte for parte in normalizado.split("/") if parte]
-        if any(parte == ".." for parte in partes):
+        if any(parte in (".", "..") for parte in partes):
             raise CapturaInvalida("error.api.developer_directorio_invalido")
         minusculas = [parte.lower() for parte in partes]
         for indice in range(len(minusculas) - 1):
             if minusculas[indice] == "app" and minusculas[indice + 1] == "static":
+                raise CapturaInvalida("error.api.developer_directorio_invalido")
+        if raiz_texto not in ("", "/"):
+            absoluto = normalizado if (normalizado.startswith("/") or (len(normalizado) >= 2 and normalizado[1] == ":")) else f"{raiz_texto}/{normalizado.lstrip('/')}"
+            compara_abs = absoluto.lower() if os.name == "nt" else absoluto
+            compara_raiz = raiz_texto.lower() if os.name == "nt" else raiz_texto
+            if not (compara_abs == compara_raiz or compara_abs.startswith(compara_raiz + "/")):
                 raise CapturaInvalida("error.api.developer_directorio_invalido")
     else:
         normalizado = ""
@@ -164,7 +173,7 @@ def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> 
         ):
             efectivo = normalizado
         else:
-            efectivo = RAIZ.as_posix().rstrip("/") + "/" + normalizado.lstrip("/")
+            efectivo = raiz_texto.rstrip("/") + "/" + normalizado.lstrip("/")
         origen = "plataforma"
     elif env:
         efectivo = env
@@ -662,6 +671,57 @@ def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto
     return "\n".join(lineas)
 
 
+def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict], int]:
+    """Lee video/sidecar fuera del event loop y arma los adjuntos del correo."""
+    adjuntos: list[dict] = []
+    if captura.video_key:
+        ruta_video = _ruta_segura(base, captura.video_key)
+        if not ruta_video.is_file():
+            raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
+        datos_video = ruta_video.read_bytes()
+        if len(datos_video) > MAX_VIDEO_BYTES:
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                max=MAX_VIDEO_BYTES // (1024 * 1024),
+            )
+        mime = captura.video_mime or "video/webm"
+        maintype, _, subtype = mime.partition("/")
+        adjuntos.append(
+            {
+                "bytes": datos_video,
+                "filename": f"captura-{captura.uuid[:8]}{ruta_video.suffix}",
+                "maintype": maintype or "video",
+                "subtype": subtype or "webm",
+            }
+        )
+    ruta_sidecar = _ruta_segura(base, captura.sidecar_key)
+    if not ruta_sidecar.is_file():
+        raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
+    datos_sidecar = ruta_sidecar.read_bytes()
+    adjuntos.append(
+        {
+            "bytes": datos_sidecar,
+            "filename": f"captura-{captura.uuid[:8]}.json",
+            "maintype": "application",
+            "subtype": "json",
+        }
+    )
+    sidecar = json.loads(datos_sidecar.decode("utf-8"))
+    total = sum(len(item["bytes"]) for item in adjuntos)
+    if total > MAX_TOTAL_CORREO:
+        raise CapturaInvalida(
+            "error.api.developer_video_grande",
+            max=MAX_TOTAL_CORREO // (1024 * 1024),
+        )
+    return adjuntos, len(sidecar.get("logs") or [])
+
+
+def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) -> None:
+    captura.email_status = "error"
+    captura.email_error = detalle[:300]
+    db.commit()
+
+
 async def enviar_correo_captura(
     db: Session,
     captura: DeveloperCapture,
@@ -690,7 +750,8 @@ async def enviar_correo_captura(
         raise SMTPNoDisponible()
 
     # Reclamo atómico antes de abrir SMTP: dos pestañas no pueden duplicar el
-    # correo. Un reclamo viejo (proceso caído) se puede retomar tras el corte.
+    # correo. El plazo de 60 min supera con holgura el timeout SMTP de 15 s y
+    # permite retomar un reclamo abandonado por un proceso caído.
     ahora = utcnow()
     limite_viejo = ahora - timedelta(minutes=CLAIM_ENVIO_MINUTOS)
     reclamada = (
@@ -720,84 +781,73 @@ async def enviar_correo_captura(
         raise EnvioEnCurso()
     db.refresh(captura)
 
-    adjuntos: list[dict] = []
+    # Todo el tramo posterior al reclamo garantiza salida de `enviando`,
+    # incluso ante errores inesperados o cancelación del cliente.
     try:
-        if captura.video_key:
-            ruta_video = ruta_archivo(captura, "video", db=db)
-            datos_video = ruta_video.read_bytes()
-            if len(datos_video) > MAX_VIDEO_BYTES:
-                raise CapturaInvalida("error.api.developer_video_grande", max=MAX_VIDEO_BYTES // (1024 * 1024))
-            mime = captura.video_mime or "video/webm"
-            maintype, _, subtype = mime.partition("/")
-            adjuntos.append(
-                {
-                    "bytes": datos_video,
-                    "filename": f"captura-{captura.uuid[:8]}{ruta_video.suffix}",
-                    "maintype": maintype or "video",
-                    "subtype": subtype or "webm",
-                }
+        base = directorio_material(db)
+        adjuntos, logs_count = await asyncio.to_thread(
+            _preparar_adjuntos, captura, base
+        )
+        asunto = f"[VIE Developer] Captura {captura.label} {captura.uuid[:8]}"
+        cuerpo = _cuerpo_correo(captura, username, role, conjunto_codigo, logs_count)
+        cabeceras = {"X-Vie-Capture-UUID": captura.uuid}
+        try:
+            message_id = await adaptador.enviar_con_adjuntos(
+                email_desarrolladores(), asunto, cuerpo, adjuntos, cabeceras=cabeceras
             )
-        ruta_sidecar = ruta_archivo(captura, "sidecar", db=db)
-        datos_sidecar = ruta_sidecar.read_bytes()
-        adjuntos.append(
-            {
-                "bytes": datos_sidecar,
-                "filename": f"captura-{captura.uuid[:8]}.json",
-                "maintype": "application",
-                "subtype": "json",
-            }
-        )
-    except CapturaInvalida as exc:
-        captura.email_status = "error"
-        captura.email_error = exc.clave[:300]
-        db.commit()
-        raise
-    total = sum(len(item["bytes"]) for item in adjuntos)
-    if total > MAX_TOTAL_CORREO:
-        captura.email_status = "error"
-        captura.email_error = "captura_supera_limite_correo"
-        db.commit()
-        raise CapturaInvalida("error.api.developer_video_grande", max=MAX_TOTAL_CORREO // (1024 * 1024))
+        except Exception as exc:
+            detalle = recordatorios.detalle_error(exc)
+            _marcar_error_envio(db, captura, detalle)
+            log.warning(
+                "developer_captura_envio_error uuid=%s tipo=%s detalle=%s",
+                captura.uuid,
+                type(exc).__name__,
+                detalle,
+            )
+            raise EnvioFallido() from exc
 
-    sidecar = json.loads(datos_sidecar.decode("utf-8"))
-    logs_count = len(sidecar.get("logs") or [])
-    asunto = f"[VIE Developer] Captura {captura.label} {captura.uuid[:8]}"
-    cuerpo = _cuerpo_correo(captura, username, role, conjunto_codigo, logs_count)
-    cabeceras = {"X-Vie-Capture-UUID": captura.uuid}
-    try:
-        message_id = await adaptador.enviar_con_adjuntos(
-            email_desarrolladores(), asunto, cuerpo, adjuntos, cabeceras=cabeceras
-        )
-    except Exception as exc:
-        detalle = recordatorios.detalle_error(exc)
-        captura.email_status = "error"
-        captura.email_error = detalle[:300]
+        message_id = str(message_id or "")[:200]
+        captura.email_status = "enviado"
+        captura.email_enviado_at = utcnow()
+        captura.email_message_id = message_id
+        captura.email_error = None
         db.commit()
-        log.warning(
-            "developer_captura_envio_error uuid=%s tipo=%s detalle=%s",
+        log.info(
+            "developer_captura_enviada uuid=%s etiqueta=%s message_id=%s",
             captura.uuid,
-            type(exc).__name__,
-            detalle,
+            captura.label,
+            message_id,
         )
-        raise EnvioFallido() from exc
-
-    captura.email_status = "enviado"
-    captura.email_enviado_at = utcnow()
-    captura.email_message_id = str(message_id or "")[:200]
-    captura.email_error = None
-    db.commit()
-    log.info(
-        "developer_captura_enviada uuid=%s etiqueta=%s message_id=%s",
-        captura.uuid,
-        captura.label,
-        captura.email_message_id,
-    )
-    return {
-        "ok": True,
-        "email_status": "enviado",
-        "ya_enviado": False,
-        "message_id": captura.email_message_id,
-    }
+        return {
+            "ok": True,
+            "email_status": "enviado",
+            "ya_enviado": False,
+            "message_id": message_id,
+        }
+    except CapturaInvalida as exc:
+        _marcar_error_envio(db, captura, exc.clave)
+        raise
+    except EnvioFallido:
+        raise
+    except BaseException as exc:
+        if captura.email_status == "enviando":
+            if isinstance(exc, asyncio.CancelledError):
+                detalle = "envio_cancelado"
+            else:
+                detalle = recordatorios.detalle_error(exc)
+            try:
+                _marcar_error_envio(db, captura, detalle)
+            except Exception:
+                log.exception("developer_captura_estado_error_fallo uuid=%s", captura.uuid)
+            if isinstance(exc, asyncio.CancelledError):
+                raise
+            log.warning(
+                "developer_captura_envio_inesperado uuid=%s tipo=%s",
+                captura.uuid,
+                type(exc).__name__,
+            )
+            raise EnvioFallido() from exc
+        raise
 
 
 async def leer_video(archivo) -> bytes:

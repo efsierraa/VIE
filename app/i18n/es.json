@@ -3600,5 +3600,6 @@
   "error.api.developer_confirmacion_etiqueta": "Debes confirmar que revisaste el video y que la etiqueta es la guía real.",
   "error.api.developer_notas_invalidas": "Las notas de la etiqueta no son válidas.",
   "error.api.developer_confianza_invalida": "La confianza de la etiqueta no es válida.",
-  "error.api.developer_envio_en_curso": "Ya hay un envío en curso para esta captura; espera y reintenta."
+  "error.api.developer_envio_en_curso": "Ya hay un envío en curso para esta captura; espera y reintenta.",
+  "developer.confirmar_limpiar_guardada": "¿Limpiar la vista local? La captura ya guardada permanece en la lista."
 }

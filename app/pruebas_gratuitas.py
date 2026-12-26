@@ -1297,7 +1297,14 @@ def _eliminar_archivos(
     db: Session | None = None,
 ) -> None:
     base_feedback = directorio_adjuntos().resolve()
-    base_developer = directorio_material(db).resolve()
+    try:
+        base_developer = directorio_material(db).resolve()
+    except Exception as exc:
+        log.warning("prueba_purga_directorio_developer_error tipo=%s", type(exc).__name__)
+        base_developer = None
+        resumen["archivos_adjuntos_error"] += len(
+            [clave for clave in claves if isinstance(clave, tuple)]
+        )
     for clave in claves:
         try:
             if isinstance(clave, tuple) and len(clave) == 2:
@@ -1306,10 +1313,12 @@ def _eliminar_archivos(
                     log.warning("prueba_purga_archivo_origen_invalido")
                     resumen["archivos_adjuntos_error"] += 1
                     continue
+                if base_developer is None:
+                    continue
                 base = base_developer
             else:
                 base, nombre = base_feedback, str(clave)
-            if not nombre or nombre != Path(nombre).name:
+            if not nombre or nombre in (".", "..") or nombre != Path(nombre).name:
                 log.warning("prueba_purga_archivo_ruta_invalida")
                 resumen["archivos_adjuntos_error"] += 1
                 continue

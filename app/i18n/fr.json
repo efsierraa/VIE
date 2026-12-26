@@ -3600,5 +3600,6 @@
   "error.api.developer_confirmacion_etiqueta": "Vous devez confirmer avoir vérifié la vidéo et que l’étiquette est celle du colis réel.",
   "error.api.developer_notas_invalidas": "Les notes d’étiquette ne sont pas valides.",
   "error.api.developer_confianza_invalida": "Le niveau de confiance de l’étiquette n’est pas valide.",
-  "error.api.developer_envio_en_curso": "Un envoi est déjà en cours pour cette capture ; attendez et réessayez."
+  "error.api.developer_envio_en_curso": "Un envoi est déjà en cours pour cette capture ; attendez et réessayez.",
+  "developer.confirmar_limpiar_guardada": "Effacer la vue locale ? La capture déjà enregistrée reste dans la liste."
 }

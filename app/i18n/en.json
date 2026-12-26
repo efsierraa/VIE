@@ -3600,5 +3600,6 @@
   "error.api.developer_confirmacion_etiqueta": "You must confirm that you reviewed the video and that the label is the real package label.",
   "error.api.developer_notas_invalidas": "The label notes are not valid.",
   "error.api.developer_confianza_invalida": "The label confidence is not valid.",
-  "error.api.developer_envio_en_curso": "A send is already in progress for this capture; wait and try again."
+  "error.api.developer_envio_en_curso": "A send is already in progress for this capture; wait and try again.",
+  "developer.confirmar_limpiar_guardada": "Clear the local view? The already saved capture stays in the list."
 }

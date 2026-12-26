@@ -5,9 +5,9 @@
       "estado": "Abre la cámara para empezar.",
       "scrollWidth": 1280,
       "clientWidth": 1280,
-      "pasos": 3,
       "etiquetaVisible": true,
-      "confirmacionVisible": true
+      "confirmacionVisible": true,
+      "pasosTotales": 3
     },
     "revision": {
       "estado": "Revisa el video y guarda o descarta la captura.",

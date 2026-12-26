@@ -134,6 +134,10 @@ La carpeta de capturas se resuelve en este orden:
 2. `VIE_DEVELOPER_MATERIAL_DIR` si la anterior está vacía;
 3. `ignored/test_material` dentro de la raíz del repositorio.
 
+La carpeta editable debe quedar dentro de `VIE_DEVELOPER_ALLOWED_ROOT` (por defecto,
+la raíz del repositorio). Para usar un volumen externo en Railway, define
+`VIE_DEVELOPER_ALLOWED_ROOT` con la raíz del volumen y configura allí la carpeta.
+
 En el checkout local principal, `ignored/test_material` corresponde a
 `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material`. La ruta guardada en la
 base se resuelve a absoluta; una ruta relativa configurada en el entorno se resuelve
@@ -229,7 +233,7 @@ sesión y que el archivo resuelto quede dentro de la carpeta configurada.
   captura en `no_configurado` y responde `503`; la captura local se conserva;
 - el envío se reclama de forma atómica con `email_status = enviando`; una segunda
   petición concurrente recibe `409` sin abrir SMTP y un reclamo abandonado por más
-  de 5 minutos se puede retomar;
+  de 60 minutos (muy superior al timeout SMTP de 15 s) se puede retomar;
 - si el envío falla, deja `email_status = error`, guarda un detalle saneado (sin
   destinatario ni secretos) y responde `502`;
 - si ya está `enviado`, responde éxito con `ya_enviado = true` y no vuelve a abrir

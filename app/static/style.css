@@ -5312,8 +5312,8 @@ button.foto-paquete-ampliar:hover { background: none; }
   display: block;
   width: 100%;
   max-height: 360px;
-  border-radius: 8px;
-  background: #000;
+  border-radius: var(--radio);
+  background: var(--texto-oscuro);
 }
 .developer-revision {
   display: flex;
@@ -5331,7 +5331,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   margin: 0.2rem 0 0;
   padding: 0.7rem;
   border: 1px solid var(--gris-borde);
-  border-radius: 8px;
+  border-radius: var(--radio);
 }
 .developer-recorte legend { font-weight: 600; padding: 0 0.3rem; }
 .developer-recorte label {
@@ -5343,15 +5343,14 @@ button.foto-paquete-ampliar:hover { background: none; }
 .developer-recorte input[type="range"] { width: 100%; min-height: 32px; }
 .developer-logs-wrap { margin-top: 1rem; }
 .developer-logs-cabecera { align-items: center; justify-content: space-between; }
-.developer-logs-cabecera h3 { margin: 0; }
 .developer-logs {
   max-height: 220px;
   margin: 0.4rem 0 0;
   padding: 0.5rem 0.75rem;
   overflow-y: auto;
-  background: #f7f9f8;
+  background: var(--gris-suave);
   border: 1px solid var(--gris-borde);
-  border-radius: 8px;
+  border-radius: var(--radio);
   font-size: 0.85rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
