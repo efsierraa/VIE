@@ -3,13 +3,16 @@
     "tiene_seccion": false,
     "titulo": "VIE — control de acceso para conjuntos residenciales",
     "documento_scroll_width": 1280,
-    "documento_client_width": 1280
+    "documento_client_width": 1280,
+    "width": 1280,
+    "height": 900
   },
   "plataforma_cerrada": {
     "abierta": false,
     "width": 728,
     "top": 411,
-    "summary": "Estadísticas web Últimos 30 días · UTC"
+    "summary": "Estadísticas web Últimos 30 días · UTC",
+    "height": 900
   },
   "plataforma_abierta_escritorio": {
     "abierta": true,
@@ -65,7 +68,9 @@
   "landing_activa_fr": {
     "texto": "ACTIVITÉ PUBLIQUE VIE au cours des 30 derniers jours Pages vues au cours des 30 derniers jours (UTC) PAGES VUES 273 VILLES DISTINCTES 15 Comptage anonyme et indicatif : votre adresse IP et vos données personnelles ne sont pas conservées. Les noms de villes ne sont pas publiés.",
     "documento_scroll_width": 1280,
-    "documento_client_width": 1280
+    "documento_client_width": 1280,
+    "width": 1280,
+    "height": 900
   },
   "plataforma_abierta_movil_390": {
     "width": 358,
@@ -92,7 +97,9 @@
     "tabla_scroll": {
       "scroll_width": 254,
       "client_width": 254
-    }
+    },
+    "width": 320,
+    "height": 720
   },
   "landing_activa_movil_390": {
     "width": 366,
@@ -104,12 +111,16 @@
   "landing_activa_movil_320": {
     "texto": "ACTIVIDAD PÚBLICA VIE en los últimos 30 días Páginas vistas en los últimos 30 días (UTC) PÁGINAS VISTAS 273 CIUDADES DISTINTAS 15 Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades.",
     "documento_scroll_width": 320,
-    "documento_client_width": 320
+    "documento_client_width": 320,
+    "width": 320,
+    "height": 720
   },
   "landing_activa_fr_movil_320": {
     "texto": "ACTIVITÉ PUBLIQUE VIE au cours des 30 derniers jours Pages vues au cours des 30 derniers jours (UTC) PAGES VUES 273 VILLES DISTINCTES 15 Comptage anonyme et indicatif : votre adresse IP et vos données personnelles ne sont pas conservées. Les noms de villes ne sont pas publiés.",
     "documento_scroll_width": 320,
-    "documento_client_width": 320
+    "documento_client_width": 320,
+    "width": 320,
+    "height": 720
   },
   "errores_consola": [],
   "login_http_status": 200,
@@ -124,11 +135,11 @@
     "ubicacion": "99,3%",
     "estado": "Estadísticas actualizadas.",
     "rango": "Periodo mostrado: 27 de nov de 2026, 12:00 a. m. – 26 de dic de 2026, 01:09 p. m. (UTC). El día o mes en curso puede estar incompleto.",
-    "filas_ciudades": 12,
     "documento_scroll_width": 1280,
     "documento_client_width": 1280,
     "errores_consola": [],
     "cards": 6,
-    "open": true
+    "filas_tabla_ciudades": 12,
+    "abierta": true
   }
 }

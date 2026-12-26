@@ -47,6 +47,7 @@ let ultimoAnchoSerieWeb = 0;
 let ventanaActualWeb = VENTANA_DEFECTO_WEB;
 let observadorSerieWeb = null;
 let cargaCompletadaWeb = false;
+let cargaEnCursoWeb = false;
 let temporizadorResizeWeb = null;
 let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
 
@@ -519,7 +520,7 @@ function programarResizeWeb() {
 async function cargarEstadisticasWeb(ventana) {
   const elegida = VENTANAS_WEB.includes(ventana) ? ventana : VENTANA_DEFECTO_WEB;
   const token = (solicitudWeb += 1);
-  cargaCompletadaWeb = true;
+  cargaEnCursoWeb = true;
   ocultarErrorWeb();
   mostrarEstadoWeb(textoWeb("plataforma.web_estado_cargando"));
   if (totalWeb) totalWeb.textContent = sinDatoWeb();
@@ -538,10 +539,12 @@ async function cargarEstadisticasWeb(ventana) {
     if (token !== solicitudWeb) return;
     pintarDatosWeb(datos);
     cargaCompletadaWeb = true;
+    cargaEnCursoWeb = false;
     mostrarEstadoWeb(textoWeb("plataforma.web_estado_actualizado"));
   } catch (error) {
     if (token !== solicitudWeb) return;
     cargaCompletadaWeb = false;
+    cargaEnCursoWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
     mostrarErrorWeb(error && error.claveError ? error.claveError : "plataforma.web_error_carga");
@@ -549,8 +552,7 @@ async function cargarEstadisticasWeb(ventana) {
 }
 
 function asegurarCargaWeb() {
-  if (cargaCompletadaWeb) return;
-  cargaCompletadaWeb = true;
+  if (cargaCompletadaWeb || cargaEnCursoWeb) return;
   cargarEstadisticasWeb(ventanaActualWeb);
 }
 
