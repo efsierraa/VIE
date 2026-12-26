@@ -21,7 +21,7 @@ function cargar(nombre) {
   const buffer = pesos.buffer.slice(pesos.byteOffset, pesos.byteOffset + pesos.byteLength);
   return { meta, red: api._privado.leerPesos(meta, buffer) };
 }
-const modelos = [cargar("modelo_restauracion"), cargar("modelo_restauracion_v11"), cargar("modelo_restauracion_v9")];
+const modelos = [cargar("modelo_restauracion_v21"), cargar("modelo_restauracion"), cargar("modelo_restauracion_v11"), cargar("modelo_restauracion_v9")];
 const restaurador = api.crearRestauradorMultiple(modelos);
 const manifest = JSON.parse(fs.readFileSync("tests/fixtures/restauracion/perfiles.json", "utf8"));
 const bruto = fs.readFileSync("tests/fixtures/restauracion/perfiles.f32");
@@ -68,9 +68,18 @@ if (salidas.some((s) => !s.leido)) process.exit(1);
 
 def test_activos_del_modelo_presentes():
     assert (RAIZ / "app" / "static" / "js" / "restauracion_barras.js").is_file()
-    for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12", "modelo_restauracion_v17", "modelo_restauracion_v19"):
+    for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12", "modelo_restauracion_v17", "modelo_restauracion_v19", "modelo_restauracion_v21"):
         assert (RAIZ / "app" / "static" / f"{nombre}.json").is_file()
         assert (RAIZ / "app" / "static" / f"{nombre}.bin").stat().st_size > 100_000
+
+
+def test_modelo_v21_exporta_32_canales():
+    meta = json.loads((RAIZ / "app" / "static" / "modelo_restauracion_v21.json").read_text(encoding="utf-8"))
+    assert meta["arch"] == "Restaurador1D"
+    assert meta["c"] == 32
+    assert meta["in_ch"] == 1
+    assert meta["dil_bot"] == 2
+    assert meta["total"] == 918_465
 
 
 def test_paginas_declaran_restaurador_diferido_antes_del_lector():

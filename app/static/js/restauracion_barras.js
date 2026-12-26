@@ -199,21 +199,94 @@
     return out;
   }
 
-  function inferir(red, perfilNormalizado) {
+  function altaFrecuencia(entrada) {
+    // Mismo canal auxiliar que el entrenamiento: x menos su media móvil de 17 px
+    // con replicación en los bordes.
+    const L = entrada.length;
+    const out = new Float32Array(L);
+    const radio = 8;
+    for (let i = 0; i < L; i += 1) {
+      let suma = 0;
+      for (let k = -radio; k <= radio; k += 1) {
+        const j = Math.max(0, Math.min(L - 1, i + k));
+        suma += entrada[j];
+      }
+      out[i] = entrada[i] - suma / 17;
+    }
+    return out;
+  }
+
+  function inferir(red, perfilNormalizado, opciones = {}) {
     const L = perfilNormalizado.length;
     const Lp = Math.ceil(L / 8) * 8;
+    const c = opciones.c || 24;
+    const inCh = opciones.in_ch || 1;
+    const dilBot = opciones.dil_bot || 2;
     const entrada = new Float32Array(Lp);
     entrada.set(perfilNormalizado);
     let t = { datos: entrada, canales: 1, largo: Lp };
-    const e1 = bloque(red, "e1", t, 24, 7);
-    const e2 = bloque(red, "e2", maxPool2(e1), 48, 5);
-    const e3 = bloque(red, "e3", maxPool2(e2), 96, 5);
-    const e4 = bloque(red, "e4", maxPool2(e3), 144, 5);
-    const b = bloque(red, "bot", e4, 144, 3, 2);
-    const d3 = bloque(red, "d3", concatenar(up2(b), e3), 96, 5);
-    const d2 = bloque(red, "d2", concatenar(up2(d3), e2), 48, 5);
-    const d1 = bloque(red, "d1", concatenar(up2(d2), e1), 24, 5);
+    if (inCh === 2) {
+      const hp = altaFrecuencia(entrada);
+      const datos = new Float32Array(2 * Lp);
+      datos.set(entrada, 0);
+      datos.set(hp, Lp);
+      t = { datos, canales: 2, largo: Lp };
+    }
+    const e1 = bloque(red, "e1", t, c, 7);
+    const e2 = bloque(red, "e2", maxPool2(e1), c * 2, 5);
+    const e3 = bloque(red, "e3", maxPool2(e2), c * 4, 5);
+    const e4 = bloque(red, "e4", maxPool2(e3), c * 6, 5);
+    const b = bloque(red, "bot", e4, c * 6, 3, dilBot);
+    const d3 = bloque(red, "d3", concatenar(up2(b), e3), c * 4, 5);
+    const d2 = bloque(red, "d2", concatenar(up2(d3), e2), c * 2, 5);
+    const d1 = bloque(red, "d1", concatenar(up2(d2), e1), c, 5);
     const salida = conv1d(d1, red["out"].peso, red["out"].sesgo, 1, 3, 1);
+    const out = new Float32Array(L);
+    for (let i = 0; i < L; i += 1) {
+      const x = salida.datos[i];
+      out[i] = 1 / (1 + Math.exp(-Math.max(-40, Math.min(40, x))));
+    }
+    return out;
+  }
+
+  function sumarResidual(a, b) {
+    const datos = new Float32Array(a.datos.length);
+    for (let i = 0; i < datos.length; i += 1) datos[i] = a.datos[i] + b.datos[i];
+    return { datos, canales: a.canales, largo: a.largo };
+  }
+
+  function inferirTCN(red, perfilNormalizado, opciones = {}) {
+    const L = perfilNormalizado.length;
+    const Lp = Math.ceil(L / 8) * 8;
+    const ch = opciones.ch || 64;
+    const inCh = opciones.in_ch || 1;
+    const dilaciones = opciones.dilations || [1, 2, 4, 8, 16, 32, 64, 1];
+    const entrada = new Float32Array(Lp);
+    entrada.set(perfilNormalizado);
+    let t = { datos: entrada, canales: 1, largo: Lp };
+    if (inCh === 2) {
+      const hp = altaFrecuencia(entrada);
+      const datos = new Float32Array(2 * Lp);
+      datos.set(entrada, 0);
+      datos.set(hp, Lp);
+      t = { datos, canales: 2, largo: Lp };
+    }
+    const ent = red["ent"];
+    const h = conv1d(t, ent.peso, ent.sesgo, ch, 5, 1);
+    geluEnSitio(h.datos);
+    let actual = h;
+    for (let i = 0; i < dilaciones.length; i += 1) {
+      const nombre = "bloques." + i;
+      const c1 = red[nombre + ".conv1"];
+      const c2 = red[nombre + ".conv2"];
+      const a = conv1d(actual, c1.peso, c1.sesgo, ch, 5, dilaciones[i]);
+      geluEnSitio(a.datos);
+      const b = conv1d(a, c2.peso, c2.sesgo, ch, 3, 1);
+      geluEnSitio(b.datos);
+      actual = sumarResidual(actual, b);
+    }
+    const sal = red["sal"];
+    const salida = conv1d(actual, sal.peso, sal.sesgo, 1, 3, 1);
     const out = new Float32Array(L);
     for (let i = 0; i < L; i += 1) {
       const x = salida.datos[i];
@@ -271,6 +344,7 @@
     if (promesaModelos) return promesaModelos;
     const generacion = generacionModelos;
     const urls = opciones.urls || [
+      { urlMeta: "/static/modelo_restauracion_v21.json", urlBin: "/static/modelo_restauracion_v21.bin" },
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
       { urlMeta: "/static/modelo_restauracion_v19.json", urlBin: "/static/modelo_restauracion_v19.bin" },
       { urlMeta: "/static/modelo_restauracion_v17.json", urlBin: "/static/modelo_restauracion_v17.bin" },
@@ -334,7 +408,19 @@
 
   function restaurarPerfil(modelo, perfil) {
     const normalizado = normalizar(perfil);
-    return inferir(modelo.red, normalizado);
+    const meta = modelo && modelo.meta ? modelo.meta : {};
+    if (meta.arch === "TCN1D") {
+      return inferirTCN(modelo.red, normalizado, {
+        ch: meta.ch || 64,
+        in_ch: meta.in_ch || 1,
+        dilations: meta.dilations || [1, 2, 4, 8, 16, 32, 64, 1],
+      });
+    }
+    return inferir(modelo.red, normalizado, {
+      c: meta.c || 24,
+      in_ch: meta.in_ch || 1,
+      dil_bot: meta.dil_bot || 2,
+    });
   }
 
 
@@ -575,8 +661,10 @@
     return mejor;
   }
 
-  function estimarGeometrias(r, bits, nCandidatos = 2) {
+  function estimarGeometrias(r, bits, nCandidatos = 2, opciones = {}) {
     if (!r || r.length < 80) return null;
+    const wMin = opciones.wMin ?? 1.15;
+    const wMax = opciones.wMax ?? 3.2;
     const altos = [];
     for (let i = 0; i < r.length; i += 1) if (r[i] > 0.25) altos.push(i);
     if (altos.length < 10) return null;
@@ -608,12 +696,12 @@
     };
     let mejorW = 1.8;
     let mejorRho = -1;
-    for (let w = 1.15; w <= 3.2; w += 0.004) {
+    for (let w = wMin; w <= wMax; w += 0.004) {
       const { rho } = concentracion(w);
       if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
     }
     const centro = mejorW;
-    for (let w = Math.max(1.1, centro - 0.01); w <= centro + 0.01; w += 0.00025) {
+    for (let w = Math.max(wMin, centro - 0.01); w <= centro + 0.01; w += 0.00025) {
       const { rho } = concentracion(w);
       if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
     }
@@ -707,7 +795,7 @@
     if (!api || typeof api.transcribir !== "function") return null;
     const bits = bitsCode128(api);
     if (!bits) return null;
-    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2);
+    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2, opciones);
     if (!geom) return null;
     const candidatos = opciones.largo ? [{ nData: opciones.largo }] : geom.candidatos;
     if (!candidatos.length) return null;
@@ -746,7 +834,7 @@
   function decodificarLongitudAutomatica(restaurado, api, validador, opciones = {}) {
     const bits = bitsCode128(api);
     if (!bits) return null;
-    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2);
+    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2, opciones);
     if (!geom) return null;
     const x0 = geom.x0, w = geom.w;
     const ci = costeInicio(restaurado, x0, w, bits);
@@ -1153,6 +1241,7 @@
     crearRestaurador,
     crearRestauradorMultiple,
     inferir,
+    inferirTCN,
     normalizar,
     puntajeFilas,
     perfilDeBanda,

@@ -5,6 +5,47 @@ códigos. Sirve para saber qué se probó, qué commit y modelo se usaron, qué 
 métricas salieron y por qué se conservó o descartó un cambio. También registra los
 fracasos: un experimento descartado es información útil y no se borra.
 
+<!-- HEADLINE-COMPARATIVA-INICIO -->
+## Headline: comparativa de modelos (2026-12-26)
+
+La tabla y la gráfica comparan los modelos y variantes evaluados con el mismo
+protocolo de robustez y generalización (detalle en E20–E22). **Bits limpio** es la
+precisión de bits en el test real (208 perfiles); **mCA** es la precisión media sobre
+la rejilla de 23 corrupciones; **mCE** es el error medio de corrupción (menor es
+mejor); **Peor corrupción** es la mínima precisión sobre todas las condiciones;
+**Peor video** y **Peor etiqueta** son la mínima precisión por grupo; **Bits nuevos**
+es la precisión en los 251 perfiles de los tres videos del 2026-12-26 con el modelo
+estándar (entrenado con ellos); **Dominio nuevo** es la precisión en esos mismos
+perfiles con el modelo entrenado solo con los videos viejos; **ECE** y **AUGRC**
+miden calibración y riesgo selectivo (menor es mejor); **Compuesta** es el promedio de
+Bits limpio, mCA, Peor
+corrupción, Peor video, Peor etiqueta, Dominio nuevo y DSR limpio; **DSR** es la tasa de
+decodificación real con el decodificador blando de la app en un subconjunto
+estratificado; **FP** son lecturas válidas pero incorrectas.
+
+| Modelo | Params | Bits limpio | mCA | mCE | Peor corrupción | Peor video | Peor etiqueta | Bits nuevos | Dominio nuevo | ECE | AUGRC | Compuesta | DSR limpio | DSR combinado | FP |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| U-Net 32 | 918,465 | 0.8344 | 0.7847 | 0.2153 | 0.7000 | 0.7739 | 0.7937 | 0.8802 | 0.7998 | 0.0337 | 0.1054 | 0.7439 | 0.521 | 0.000 | 0.021 |
+| U-Net 48 | 2,065,057 | 0.8339 | 0.7834 | 0.2166 | 0.6964 | 0.7662 | 0.7917 | 0.8819 | 0.8058 | 0.0325 | 0.1057 | 0.7367 | 0.479 | 0.000 | 0.021 |
+| U-Net 24 dilatada | 517,009 | 0.8307 | 0.7844 | 0.2156 | 0.6980 | 0.7664 | 0.7887 | 0.8762 | 0.8017 | 0.0304 | 0.1081 | 0.7296 | 0.438 | 0.000 | 0.021 |
+| U-Net 24 + alta frec. | 517,177 | 0.8301 | 0.7810 | 0.2190 | 0.7006 | 0.7659 | 0.7887 | 0.8724 | 0.7974 | 0.0295 | 0.1111 | 0.7228 | 0.396 | 0.000 | 0.021 |
+| TCN 64 | 263,745 | 0.8273 | 0.7822 | 0.2178 | 0.7052 | 0.7590 | 0.7835 | 0.8759 | 0.8241 | 0.0259 | 0.1084 | 0.7223 | 0.375 | 0.000 | 0.021 |
+| U-Net 24 + bordes | 517,009 | 0.8277 | 0.7805 | 0.2195 | 0.6988 | 0.7613 | 0.7864 | 0.8709 | 0.7963 | 0.0269 | 0.1113 | 0.7180 | 0.375 | 0.000 | 0.000 |
+| U-Net 24 | 517,009 | 0.8258 | 0.7796 | 0.2204 | 0.7005 | 0.7593 | 0.7839 | 0.8717 | 0.7926 | 0.0310 | 0.1149 | 0.7107 | 0.333 | 0.000 | 0.000 |
+| Clásico Wiener | 0 | 0.6205 | 0.6188 | 0.3812 | 0.5904 | 0.5312 | 0.5312 | 0.6554 | 0.6554 | 0.0000 | 0.3742 | 0.5913 | — | — | — |
+| v19 producción (referencia) | 517,009 | 0.8183 | 0.7724 | 0.2276 | 0.6953 | 0.6852 | 0.6852 | 0.7805 | 0.7805 | 0.0539 | 0.1361 | 0.6695 | 0.250 | 0.000 | 0.021 |
+
+**Ganador por robustez compuesta: U-Net 32** (`unet32`),
+con Compuesta 0.7439, mCA 0.7847, Peor corrupción
+0.7000, Peor video 0.7739, Peor etiqueta
+0.7937 y Dominio nuevo
+0.7998. DSR limpio en el
+subconjunto: 0.521 (FP 0.021).
+
+![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
+
+<!-- HEADLINE-COMPARATIVA-FIN -->
+
 ## Regla de mantenimiento
 
 1. Todo intento se anota aquí **en el mismo commit** que añade o cambia código, datos,
@@ -37,7 +78,8 @@ flowchart LR
   V12 --> V17[v17 · este commit]
   V17 --> V18[v18/v19 · dataset .8]
   V18 --> V20[v20 · descartado]
-  V18 --> PROD[Producción: base → v19 → v17 → v12 → v11 → v9]
+  V18 --> V21[v21 · este commit]
+  V21 --> PROD[Producción: base → v21 → v19 → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
@@ -48,6 +90,10 @@ flowchart LR
   D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
   D10[Dataset .11 · 1551 perfiles · 14-22-14/46] --> DATOS
   D11[Dataset .12 · 1821 perfiles · 21-39-53/11/49] --> DATOS
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
+  D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V21
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -438,12 +484,94 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión**: `keep`; toda entrada futura debe actualizar este archivo y tener su
   propio commit.
 
+### E20. Dataset `2026-12-26.13`: videos `07-28-18`, `07-28-49` y `07-29-19`
+
+- **Commit**: el commit que añade el dataset `.13`, este documento y las pruebas.
+- **Datos**: tres videos OBS 1920×1080@60 con una etiqueta cada uno:
+  `2026-12-26 07-28-18.mp4` (18,13 s, guía `6942103171574`, 37 perfiles),
+  `2026-12-26 07-28-49.mp4` (23,05 s, guía `IA0096322190`, 98 perfiles) y
+  `2026-12-26 07-29-19.mp4` (26,03 s, guía `48886087118`, 116 perfiles). Tras
+  filtro de calidad y guarda de vecinos: 251 perfiles nuevos, total **2 072
+  perfiles reales** de dieciocho videos (`1 613 train / 251 val / 208 test`).
+  Criterio propio para módulos de 0,8–1,0 px: `width >= 100 px`, `filas >= 5`,
+  `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`.
+- **Métricas**: validador de dataset OK; no se entrenó modelo en este intento.
+- **Decisión**: `keep`; nuevas guías disponibles para el benchmark de robustez.
+
+### E21. Benchmark de robustez y generalización (2026-12-26)
+
+- **Commit**: el commit que añade este documento; los scripts del benchmark están en
+  `scripts/restauracion/` (`benchmark_robustez.py`, `modelos_candidatos.py`,
+  `comparar_robustez.py`, `decode_batch.js`), y los resultados y checkpoints en
+  `ignored/research167_v15/`.
+- **Dataset**: `2026-12-26.13`, 2 072 perfiles reales; test 208 perfiles y dominio
+  nuevo 251 perfiles de los tres videos del 2026-12-26.
+- **Protocolo**: se entrenaron desde cero 7 candidatos (U-Net 24, U-Net 32, U-Net 48,
+  U-Net 24 + entrada de alta frecuencia, U-Net 24 con cuello dilatado, TCN 64 y U-Net
+  24 + pérdida de bordes) con 48 000 sintéticos + 24 copias de los 1 613 perfiles de
+  train, 10 épocas, AdamW con coseno y semilla 2026; validación 3 500 sintéticos +
+  251 reales. Se añadieron el clásico Wiener (sin entrenamiento) y la referencia v19
+  de producción (no reentrenada con el dataset `.13`). La rejilla de corrupciones
+  tiene 23 condiciones (blur, ruido, baja resolución, contraste, desplazamiento,
+  oclusión y combinada).
+- **Resultados**: ver la tabla del headline. El mejor puntaje compuesto fue
+  **U-Net 32** con 0.7439; el test limpio quedó en
+  0.8344, mCA 0.7847, peor corrupción
+  0.7000, peor video 0.7739, peor
+  etiqueta 0.7937 y dominio nuevo
+  0.7998. La referencia v19 de
+  producción obtuvo 0.7724 de mCA y
+  0.7805
+  en dominio nuevo. El clásico Wiener quedó en
+  0.6188 de mCA, con menor
+  precisión absoluta pero sin degradación apreciable.
+- **Límite de lectura**: en los 251 perfiles nuevos, el mejor modelo tiene 0/60
+  aciertos exactos con el decodificador blando; incluso con la geometría verdadera el
+  DP devuelve cadenas válidas pero incorrectas. La precisión de bits (~0,80–0,82 en
+  dominio nuevo) no se traduce en lectura exacta porque los módulos miden 0,8–1,0 px
+  y el estimador de geometría/decodificador no recupera la fase. Se añadió `wMin`
+  opcional a `estimarGeometrias` (por defecto 1,15; probado desde 0,7) y la lectura
+  sigue en 0/60; el siguiente paso es burst 1D o un decodificador guiado por
+  plantilla/geometría.
+- **Decisión**: `keep` para **U-Net 32**; se exporta como v21
+  en la cadena de producción. Los demás candidatos quedan como referencia y los
+  descartes se conservan para no repetir arquitecturas sin mejora.
+
+### E22. v21: U-Net 32 como modelo principal (2026-12-26)
+
+- **Commit**: el commit que añade `app/static/modelo_restauracion_v21.{json,bin}`,
+  la generalización de `inferir` en `app/static/js/restauracion_barras.js`, este
+  documento y las pruebas.
+- **Modelo**: U-Net 32, 918,465 parámetros;
+  checkpoint `ignored/restauracion_proto/modelo_restaurador_v21.pt`; exportado a
+  `modelo_restauracion_v21.json` y `.bin`.
+- **Cambios**: `Restaurador1D` acepta `in_ch` y `dil_bot`; `exportar_web.py` los
+  escribe en el manifiesto; `inferir` lee `c`, `in_ch` y `dil_bot` del meta y calcula
+  el canal de alta frecuencia cuando hace falta; se añade `inferirTCN` para el
+  candidato TCN 64 y `wMin`/`wMax` opcionales a `estimarGeometrias`; `cargarModelos`
+  prueba v21 primero y conserva la cadena de respaldo base → v19 → v17 → v12 → v11 → v9.
+- **Métricas**: test limpio 0.8344; mCA 0.7847; peor
+  corrupción 0.7000; peor video 0.7739;
+  peor etiqueta 0.7937; dominio nuevo
+  0.7998; ECE
+  0.0337; AUGRC 0.1054; DSR limpio
+  0.521 y FP 0.021.
+- **QA**: `tests/test_restauracion_barras.py` en verde con los modelos históricos y
+  el nuevo; `node --check` de `restauracion_barras.js` en verde.
+- **Decisión**: `keep`; se conserva la cadena de respaldo y la evaluación de
+  regresión de los fixtures históricos.
+
 ## Parámetros e ideas para los siguientes intentos
 
 Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.
 
 ### Datos
 
+- Ampliar el generador sintético a módulos de `0,75–1,15 px`: hoy
+  `scripts/restauracion/dataset.py` muestrea `w` desde `1,15 px`, mientras los videos
+  nuevos tienen `w ≈ 0,85–0,95 px`. El modelo vio ese ancho solo en 201 perfiles reales
+  de train; incluirlo en la base sintética y en la rejilla de corrupciones es la vía
+  directa para que la precisión de bits se traduzca en lecturas exactas.
 - Extraer perfiles de **todos los cuadros** de cada video y mantener el split temporal
   por bloques; ya se hizo con `17-08-34` (91 perfiles) y `16-38-59` (254 en la versión
   anterior).

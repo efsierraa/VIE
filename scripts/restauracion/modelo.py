@@ -12,13 +12,16 @@ class Bloque(nn.Module):
 
 class Restaurador1D(nn.Module):
     """Red 1D pequeña: perfil gris borroso -> perfil binario nítido en la misma rejilla."""
-    def __init__(self, c=16):
+    def __init__(self, c=16, in_ch=1, dil_bot=2):
         super().__init__()
-        self.e1 = Bloque(1, c, 7)
+        self.c = c
+        self.in_ch = in_ch
+        self.dil_bot = dil_bot
+        self.e1 = Bloque(in_ch, c, 7)
         self.e2 = Bloque(c, c*2, 5)
         self.e3 = Bloque(c*2, c*4, 5)
         self.e4 = Bloque(c*4, c*6, 5)
-        self.bot = Bloque(c*6, c*6, 3, dil=2)
+        self.bot = Bloque(c*6, c*6, 3, dil=dil_bot)
         self.d3 = Bloque(c*6 + c*4, c*4, 5)
         self.d2 = Bloque(c*4 + c*2, c*2, 5)
         self.d1 = Bloque(c*2 + c, c, 5)
@@ -38,3 +41,32 @@ class Restaurador1D(nn.Module):
         d2 = self.d2(torch.cat([self.up(d3), e2], 1))  # L/2
         d1 = self.d1(torch.cat([self.up(d2), e1], 1))  # L
         return self.out(d1)[:, 0, :]
+
+
+class BloqueResidual(nn.Module):
+    def __init__(self, ch, k=5, dil=1):
+        super().__init__()
+        self.conv1 = nn.Conv1d(ch, ch, k, padding=dil * (k // 2), dilation=dil)
+        self.act = nn.GELU()
+        self.conv2 = nn.Conv1d(ch, ch, 3, padding=1)
+
+    def forward(self, x):
+        return x + self.act(self.conv2(self.act(self.conv1(x))))
+
+
+class TCN1D(nn.Module):
+    """Red temporal convolucional dilatada con campo receptivo amplio."""
+    def __init__(self, ch=64, in_ch=1, dilations=(1, 2, 4, 8, 16, 32, 64, 1)):
+        super().__init__()
+        self.ch = ch
+        self.in_ch = in_ch
+        self.dilations = tuple(dilations)
+        self.ent = nn.Conv1d(in_ch, ch, 5, padding=2)
+        self.bloques = nn.ModuleList([BloqueResidual(ch, 5, d) for d in self.dilations])
+        self.sal = nn.Conv1d(ch, 1, 3, padding=1)
+
+    def forward(self, x):
+        h = self.ent(x)
+        for b in self.bloques:
+            h = b(h)
+        return self.sal(h)[:, 0, :]

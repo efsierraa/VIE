@@ -12,7 +12,8 @@ cuadros al servidor.
 
 La entrada es un cuadro gris de la cámara; la salida es un texto Code128 con checksum
 válido y evidencia repetida en dos cuadros distintos. El modelo y la inferencia corren en
-el navegador. El archivo de pesos pesa unos 2 MB y se carga una sola vez por página.
+el navegador. El modelo principal v21 pesa unos 3,7 MB; la cadena de respaldo se carga
+una sola vez por página.
 
 ## Interruptor de la restauración experimental
 
@@ -48,7 +49,7 @@ flowchart TD
   R --> B[Puntuar filas por transiciones y elegir bandas candidatas]
   B --> D[Extraer un perfil 1D por banda: recorte 0-78 %, alineación y promedio de filas]
   D --> N[Normalizar el perfil a la rejilla de 640 muestras]
-  N --> U[Restaurador1D: U-Net 1D de 24 canales y 517 009 parámetros]
+  N --> U[Restaurador v21: U-Net 1D de 32 canales y 918 465 parámetros]
   U --> P[Perfil restaurado a la rejilla de 640 muestras]
   P --> L[Decodificar Code128 con umbral adaptativo, ampliaciones 1x/2x/4x y barrido de radios y factores]
   L --> C[Candidato por perfil con veces y costo]
@@ -65,8 +66,10 @@ correlación cruzada normalizada (`≥ 0,8`) con desplazamientos de `±4` px y p
 filas alineadas. El resultado se invierte (barras claras sobre fondo oscuro) y se
 normaliza a media cero y desviación estándar uno.
 
-El modelo es una U-Net 1D con cuatro niveles de reducción (`24`, `48`, `96` y `144`
-canales), conexiones de salto y salida sigmoidea por muestra. Se entrenó con perfiles
+El modelo v21 es una U-Net 1D con cuatro niveles de reducción (`32`, `64`, `128` y
+`192` canales), 918 465 parámetros, conexiones de salto y salida sigmoidea por muestra;
+la cadena de respaldo conserva los modelos históricos de 24 canales (`24`, `48`, `96` y
+`144`). Se entrenó con perfiles
 sintéticos de Code128 B con módulos de `1,15` a `3,0` px, desenfoque gaussiano, de disco,
 de movimiento y desalineación local, cambios de iluminación y ruido; además usa pares
 reales del video de cámara `ignored/test_material/2026-12-16 07-25-38.mp4` preparados por
@@ -77,8 +80,9 @@ de Code128 B en la misma rejilla.
 
 | Archivo | Papel |
 |---|---|
-| `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
-| `app/static/modelo_restauracion_v19.json` / `.bin` | Modelo del dataset `2026-12-16.8` con perfiles de `20-55-16`, `22-07-31` y videos previos; primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion_v21.json` / `.bin` | Modelo del dataset `2026-12-26.13` (U-Net 1D de 32 canales, 918 465 parámetros); primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior y se conserva como respaldo |
+| `app/static/modelo_restauracion_v19.json` / `.bin` | Modelo del dataset `2026-12-16.8` con perfiles de `20-55-16`, `22-07-31` y videos previos; respaldo de la secuencia |
 | `app/static/modelo_restauracion_v17.json` / `.bin` | Modelo del video `20-55-16`; respaldo de la secuencia |
 | `app/static/modelo_restauracion_v12.json` / `.bin` | Modelo del video `17-31-53`; se conserva como respaldo de la secuencia |
 | `app/static/modelo_restauracion_v11.json` / `.bin` | Modelo para la webcam de escritorio (video `17-08-34`), se conserva como respaldo de la secuencia |
@@ -95,7 +99,7 @@ window.RestauracionBarras.guardarRestauracionIa(false); // guarda "0" en vie_res
 const modelo = await window.RestauracionBarras.cargarModelo();
 const restaurador = window.RestauracionBarras.crearRestaurador(modelo);
 // En la app: carga los dos modelos y los prueba en orden; el segundo se usa si
-// el primero no da una lectura fuerte. Descarga total: unos 4 MB.
+// el primero no da una lectura fuerte. Cadena de modelos de 2–3,7 MB cada uno.
 const modelos = await window.RestauracionBarras.cargarModelos();
 const multiple = window.RestauracionBarras.crearRestauradorMultiple(modelos);
 const perfil = window.RestauracionBarras.perfilDeBanda(gris, ancho, alto, yc, {
@@ -206,10 +210,11 @@ decodificador dejan de entregar `48751783997`, `JTC000272949224` o `JTC000282490
 ## Hardware limitado
 
 La inferencia es JavaScript puro con `Float32Array` y `Uint8Array`; no requiere WebGL,
-WASM, servidor ni dependencias de red después de descargar los dos archivos del modelo.
-El tamaño descargado es unos 2 MB y la memoria de trabajo se mantiene en unos pocos
-arrays de 640 muestras por perfil. En el equipo de desarrollo cada perfil tarda unos
-`90-110 ms` en Node; en un equipo viejo o un celular el costo puede ser varias veces
+WASM, servidor ni dependencias de red después de descargar los archivos del modelo.
+El modelo principal v21 pesa unos 3,7 MB y la cadena de respaldo agrega modelos de
+~2 MB cada uno; la memoria de trabajo se mantiene en unos pocos arrays de 640 muestras
+por perfil. En el equipo de desarrollo cada perfil tarda unos `166 ms` con v21 en Node
+(`80 ms` con v19); en un equipo viejo o un celular el costo puede ser varias veces
 mayor, por lo que el respaldo se ejecuta con cadencia reducida y fuera de la primera
 lectura normal. Si el dispositivo es muy lento, la interfaz sigue funcionando con la
 cámara y el lector normal; la restauración es una segunda oportunidad, no un requisito
@@ -446,3 +451,28 @@ El dataset `2026-12-21.12` añade tres videos con tracking numbers nuevos:
 **1 821** de quince videos (`1 412 train / 219 val / 190 test`). El catálogo
 `raw-material.json`, el manifiesto, las muestras y las pruebas del dataset quedaron
 actualizados; no se reentrenó el modelo en este cambio.
+
+
+### Videos `2026-12-26 07-28-18.mp4`, `07-28-49.mp4` y `07-29-19.mp4` (dataset `.13`, modelo v21)
+
+El dataset `2026-12-26.13` añade tres videos con tracking numbers nuevos:
+`07-28-18` (18,13 s, guía `6942103171574`, 37 perfiles), `07-28-49` (23,05 s,
+guía `IA0096322190`, 98 perfiles) y `07-29-19` (26,03 s, guía `48886087118`,
+116 perfiles). En total suma **251 perfiles reales** y llega a **2 072** de
+dieciocho videos (`1 613 train / 251 val / 208 test`). Los módulos miden
+0,8–1,0 px y solo se alinean 5–9 filas por cuadro; el criterio de curaduría fue
+`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`.
+
+El benchmark de robustez y generalización (E21–E22 de
+[`experimentos-restauracion.md`](experimentos-restauracion.md)) comparó 7
+arquitecturas neuronales y un clásico Wiener con 23 corrupciones controladas, peor
+grupo por video/etiqueta, dominio nuevo, ECE, AUGRC y tasa de decodificación real.
+El ganador fue **U-Net 32** (`modelo_restauracion_v21`), con test limpio 0.8344,
+mCA 0.7847, peor corrupción 0.7000, peor video 0.7739, dominio nuevo 0.7998 y DSR
+limpio 0.521 en el subconjunto estratificado. `cargarModelos` prueba primero v21 y
+conserva la cadena de respaldo `base → v19 → v17 → v12 → v11 → v9`. El límite
+conocido es que los perfiles nuevos siguen en 0/60 lecturas exactas con el
+decodificador blando: la precisión de bits no se traduce en lectura exacta cuando
+los módulos miden menos de 1,15 px; se añadió `wMin` opcional a
+`estimarGeometrias` y el siguiente paso es burst 1D o un decodificador guiado por
+plantilla/geometría.
