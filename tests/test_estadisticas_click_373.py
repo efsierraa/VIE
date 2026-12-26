@@ -515,6 +515,21 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
     assert "El filtro de estado no es válido" not in espacios
 
 
+def test_filtro_valido_sin_coincidencias(cliente_superadmin, monkeypatch):
+    monkeypatch.setattr(
+        suscripciones,
+        "filtrar_suscripciones_plataforma",
+        lambda *args, **kwargs: ([], 0, False),
+    )
+    panel = html_lib.unescape(
+        cliente_superadmin.get("/plataforma?suscripcion_estado=vencida").text
+    )
+    bloque = _bloque_suscripciones(panel)
+    assert "Filtro: Suscripciones vencidas" in bloque
+    assert "No hay suscripciones que coincidan con este filtro." in bloque
+    assert "0 suscripciones coinciden." not in bloque
+
+
 def test_filtro_trunca_con_total_real(cliente_superadmin, crear_lote_vencidas):
     with SessionLocal() as db:
         base = suscripciones.filtrar_suscripciones_plataforma(db, "vencida")[1]

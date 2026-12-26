@@ -1057,7 +1057,7 @@
   <div class="suscripciones-filtro" id="suscripciones-filtro">
     <p id="suscripciones-filtro-estado" class="hint" role="status" aria-live="polite">
       <span class="chip">{{ t('plataforma.suscripciones_filtro_activo', estado=etiqueta_filtro) }}</span>
-      {% if suscripciones_total == 1 %}{{ t('plataforma.suscripciones_filtro_resultado_uno') }}{% else %}{{ t('plataforma.suscripciones_filtro_resultado_muchos', total=suscripciones_total) }}{% endif %}
+      {% if suscripciones_total == 0 %}{{ t('plataforma.suscripciones_sin_coincidencias') }}{% elif suscripciones_total == 1 %}{{ t('plataforma.suscripciones_filtro_resultado_uno') }}{% else %}{{ t('plataforma.suscripciones_filtro_resultado_muchos', total=suscripciones_total) }}{% endif %}
     </p>
     {% if filtro_suscripcion == 'activas' %}
     <p class="hint">{{ t('plataforma.suscripciones_filtro_activas_ayuda') }}</p>

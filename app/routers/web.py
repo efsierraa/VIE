@@ -2406,7 +2406,7 @@ def _contexto_suscripciones_plataforma(
     """
     config = suscripciones.config_lectura(db)
     ahora = utcnow()
-    filtro = suscripciones.normalizar_filtro_suscripcion(filtro_suscripcion)
+    filtro = filtro_suscripcion or None
     if filtro is not None:
         ids_filtrados, suscripciones_total, suscripciones_truncadas = (
             suscripciones.filtrar_suscripciones_plataforma(

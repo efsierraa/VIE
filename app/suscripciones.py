@@ -554,7 +554,8 @@ def filtrar_suscripciones_plataforma(
     Aplica el filtro antes de recortar y usa las mismas reglas y el mismo corte
     UTC que ``resumen_usuarios``, para que la tabla no contradiga al bloque.
     Recorre las suscripciones para reutilizar ese clasificador; el catálogo
-    previsto es de ~200 conjuntos, así que el coste crece con el total.
+    previsto es de ~200 conjuntos, así que el coste crece con el total. Si el
+    catálogo crece, habrá que filtrar/paginar en SQL o derivar el estado.
     """
     clave = normalizar_filtro_suscripcion(filtro)
     if clave is None:

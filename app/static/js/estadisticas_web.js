@@ -596,8 +596,9 @@ function urlFiltroSuscripcionWeb(estado) {
 }
 
 function actualizarEnlacesEstadoWeb() {
-  if (location.href === ultimaUrlEnlacesWeb) return;
-  ultimaUrlEnlacesWeb = location.href;
+  const clave = `${location.pathname}${location.search}`;
+  if (clave === ultimaUrlEnlacesWeb) return;
+  ultimaUrlEnlacesWeb = clave;
   document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
     const estado = enlace.dataset.suscripcionEstado;
     if (!estado) return;
@@ -626,55 +627,52 @@ function esClicPrimarioWeb(evento) {
 }
 
 function prepararEnlacesEstadoWeb() {
-  document.querySelectorAll(SELECTOR_ENLACES_ESTADO_WEB).forEach((enlace) => {
-    enlace.addEventListener("click", (evento) => {
-      const estado = enlace.dataset.suscripcionEstado;
-      if (!estado || !esClicPrimarioWeb(evento)) return;
-      const destino = urlFiltroSuscripcionWeb(estado);
-      const destinoUrl = new URL(destino, location.href);
-      const actualUrl = new URL(location.href);
-      // Solo es navegación interna si la URL actual ya trae este mismo query:
-      // en ese caso el servidor ya renderizó la tabla y el panel de ese filtro.
-      // Cualquier cambio de filtro deja navegar para que el servidor lo aplique.
-      if (destinoUrl.pathname === actualUrl.pathname && mismaQueryWeb(destinoUrl, actualUrl)) {
-        evento.preventDefault();
-        try {
-          history.replaceState(null, "", destino);
-        } catch (error) {
-          // Contextos restringidos: la apertura y el foco siguen funcionando.
-        }
-        const panel = document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB);
-        if (panel) panel.open = true;
-        const selectorFiltro = `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`;
-        const destinoFiltro = document.querySelector(selectorFiltro)
-          ? selectorFiltro
-          : `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`;
-        if (typeof irAlResultado === "function") irAlResultado(destinoFiltro);
-        return;
-      }
-      enlace.setAttribute("href", destino);
-      if (
-        typeof recordarDestino === "function" &&
-        document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB)
-      ) {
-        recordarDestino(
-          `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`,
-          `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`,
-        );
-      }
-    });
+  tarjetaWeb.addEventListener("click", (evento) => {
+    const origen = evento.target instanceof Element ? evento.target : null;
+    const enlace = origen ? origen.closest("a[data-suscripcion-estado]") : null;
+    if (!enlace || !tarjetaWeb.contains(enlace)) return;
+    const estado = enlace.dataset.suscripcionEstado;
+    if (!estado || !esClicPrimarioWeb(evento)) return;
+    const destino = urlFiltroSuscripcionWeb(estado);
+    const destinoUrl = new URL(destino, location.href);
+    const actualUrl = new URL(location.href);
+    // Solo es navegación interna si la URL actual ya trae esta misma query:
+    // en ese caso el servidor ya renderizó la tabla y el panel de ese filtro.
+    // Cualquier cambio de filtro deja navegar para que el servidor lo aplique.
+    if (destinoUrl.pathname === actualUrl.pathname && mismaQueryWeb(destinoUrl, actualUrl)) {
+      evento.preventDefault();
+      const panel = document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB);
+      if (panel) panel.open = true;
+      const selectorFiltro = `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`;
+      const destinoFiltro = document.querySelector(selectorFiltro)
+        ? selectorFiltro
+        : `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`;
+      if (typeof irAlResultado === "function") irAlResultado(destinoFiltro);
+      return;
+    }
+    enlace.setAttribute("href", destino);
+    if (
+      typeof recordarDestino === "function" &&
+      document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB)
+    ) {
+      recordarDestino(
+        `#${ANCLA_FILTRO_SUSCRIPCIONES_WEB}`,
+        `#${ANCLA_PANEL_SUSCRIPCIONES_WEB}`,
+      );
+    }
   });
 }
 
 function actualizarEnlacesTraficoWeb(activos) {
   document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
     if (!enlace.hasAttribute("data-web-href")) {
-      enlace.dataset.webHref = enlace.getAttribute("href") || "";
+      enlace.setAttribute("data-web-href", enlace.getAttribute("href") || "");
     }
+    const destino = enlace.getAttribute("data-web-href") || "";
     if (activos) {
       enlace.removeAttribute("aria-disabled");
       enlace.removeAttribute("tabindex");
-      if (enlace.dataset.webHref) enlace.setAttribute("href", enlace.dataset.webHref);
+      if (destino) enlace.setAttribute("href", destino);
       return;
     }
     enlace.setAttribute("aria-disabled", "true");
@@ -684,20 +682,21 @@ function actualizarEnlacesTraficoWeb(activos) {
 }
 
 function prepararEnlacesTraficoWeb() {
-  document.querySelectorAll(SELECTOR_ENLACES_TRAFICO_WEB).forEach((enlace) => {
-    enlace.addEventListener("click", (evento) => {
-      if (enlace.getAttribute("aria-disabled") === "true") {
-        evento.preventDefault();
-        return;
-      }
-      if (!esClicPrimarioWeb(evento)) return;
-      const destino = enlace.getAttribute("href") || "";
-      if (!destino.startsWith("#")) return;
-      if (typeof irAlResultado === "function") {
-        evento.preventDefault();
-        irAlResultado(destino);
-      }
-    });
+  tarjetaWeb.addEventListener("click", (evento) => {
+    const origen = evento.target instanceof Element ? evento.target : null;
+    const enlace = origen ? origen.closest("a[data-web-destino]") : null;
+    if (!enlace || !tarjetaWeb.contains(enlace)) return;
+    if (enlace.getAttribute("aria-disabled") === "true") {
+      evento.preventDefault();
+      return;
+    }
+    if (!esClicPrimarioWeb(evento)) return;
+    const destino = enlace.getAttribute("href") || "";
+    if (!destino.startsWith("#")) return;
+    if (typeof irAlResultado === "function") {
+      evento.preventDefault();
+      irAlResultado(destino);
+    }
   });
 }
 
