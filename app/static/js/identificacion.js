@@ -915,6 +915,7 @@
     motor.imagenMejorada = null;
     motor.histograma = null;
     if (motor.rafagaCanvas) {
+      // Anular las dimensiones invalida el contexto 2D antes de soltarlo.
       motor.rafagaCanvas.width = 0;
       motor.rafagaCanvas.height = 0;
     }

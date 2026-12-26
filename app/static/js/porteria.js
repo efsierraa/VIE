@@ -1439,7 +1439,7 @@ function inicializarConfiguracionCamara() {
         if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
         // Guardar sigue disponible sin cámara para aplicar los cambios de las
         // preferencias; si el selector está deshabilitado no se toca la cámara.
-        const preferenciaActual = estadoRestauracionIa().activa;
+        const preferenciaActual = restauracionIa ? estadoRestauracionIa().activa : false;
         const preferenciaEstActual = preferenciaEstabilizacionActiva();
         if (restauracionIa && restauracionIa.disabled
           && restauracionIa.checked !== preferenciaActual) {
@@ -1451,22 +1451,23 @@ function inicializarConfiguracionCamara() {
           avisoConfigCamara(window.tSeguro("js.porteria.estabilizacion_no_cambiar"), true);
           return;
         }
-        let restauracionGuardada = false;
-        if (restauracionIa && !restauracionIa.disabled
-          && restauracionIa.checked !== preferenciaActual) {
-          if (!guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
-            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
-            return;
-          }
-          restauracionGuardada = true;
-        }
+        let estabilizacionGuardada = false;
         if (estabilizacion && !estabilizacion.disabled
           && estabilizacion.checked !== preferenciaEstActual) {
           if (!guardarPreferenciaEstabilizacion(estabilizacion.checked)) {
-            // No dejar la primera preferencia aplicada si la segunda falla.
-            if (restauracionGuardada) guardarPreferenciaRestauracionIa(preferenciaActual);
-            sincronizarConfigPreferencias();
             avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_estabilizacion"), true);
+            return;
+          }
+          estabilizacionGuardada = true;
+        }
+        if (restauracionIa && !restauracionIa.disabled
+          && restauracionIa.checked !== preferenciaActual) {
+          if (!guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
+            // La estabilización no tiene efectos secundarios; si falla la
+            // restauración se revierte para no dejar el cambio a medias.
+            if (estabilizacionGuardada) guardarPreferenciaEstabilizacion(preferenciaEstActual);
+            sincronizarConfigPreferencias();
+            avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
             return;
           }
         }

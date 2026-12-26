@@ -417,7 +417,7 @@
     const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
     // Exigir una mejora relativa evita elegir una fusión con costura por una
     // diferencia marginal de nitidez.
-    if (nitidezFusion >= nitidezRefRoi * MEJORA_MINIMA_FUSION) {
+    if (nitidezRefRoi > 0 && nitidezFusion >= nitidezRefRoi * MEJORA_MINIMA_FUSION) {
       return {
         cuadro: fusion,
         indice: indiceNitido,
@@ -478,6 +478,8 @@
     estabilizarRafaga,
     siguienteFotograma,
     grisDeRgba,
+    // Utilidades internas expuestas para diagnóstico y pruebas; su contrato
+    // puede cambiar y no forman parte de la API estable de los lectores.
     utilidades: Object.freeze({
       crearReducidos,
       estimarDesplazamiento,

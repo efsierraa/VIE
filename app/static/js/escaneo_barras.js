@@ -940,7 +940,6 @@
       rafagas: 0,
       rafagaActivaPrevia: false,
       ultimaAlertaRafaga: 0,
-      ultimaAlertaGris: 0,
       linea: null,
       lineaRealce: null,
       lineaEnfocada: null,
@@ -1508,8 +1507,8 @@
       const datos = imagen.data;
       const cuadro = destino;
       const total = estado.ancho * estado.alto;
-      const apiGris = typeof window !== "undefined" ? window.EstabilizacionImagen : null;
-      if (apiGris && typeof apiGris.grisDeRgba === "function") {
+      const apiGris = apiEstabilizacionImagen();
+      if (apiGris) {
         const convertidos = apiGris.grisDeRgba(datos, cuadro, total);
         if (convertidos !== total) {
           throw new Error("cuadro RGBA incompleto para escala de grises");
@@ -1529,6 +1528,9 @@
       fn();
     }
 
+    // Contrato interno: el canvas del lector contiene el cuadro en grises del
+    // análisis cuando el modo ráfaga lo repinta; la previsualización visible es
+    // el <video> de la página, no este canvas.
     function pintarCuadroEnCanvas() {
       if (!estado.contexto || !estado.cuadro) return;
       const total = estado.ancho * estado.alto;
@@ -1637,7 +1639,7 @@
         // lectura; el canvas se sincroniza con ese cuadro si algún consumidor
         // lo va a leer.
         if (necesitaCanvasRafaga()) pintarCuadroEnCanvas();
-        registrarRafaga(vistos.length, 0, "unico");
+        registrarRafaga(1, 0, "unico");
         return resultadoRafagaSimple();
       }
       if (resultado.cuadro !== estado.cuadro && resultado.cuadro.length === estado.cuadro.length) {
