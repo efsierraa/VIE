@@ -5294,3 +5294,71 @@ button.foto-paquete-ampliar:hover { background: none; }
   }
   .quitar-nino { justify-self: end; }
 }
+/* Modo developer: laboratorio de captura IA */
+.modo-developer-tabs { flex-wrap: wrap; margin-bottom: 0.8rem; }
+.developer-paso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--gris-borde);
+}
+.developer-paso h3 { margin: 0; }
+.developer-paso textarea { width: 100%; min-height: 64px; resize: vertical; }
+.developer-camara { margin-top: 0.8rem; max-width: 640px; }
+.developer-camara video,
+.developer-previa {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  background: #000;
+}
+.developer-revision {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.developer-revision h3 { margin: 0; }
+.developer-previa { max-width: 640px; }
+.developer-recorte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 640px;
+  margin: 0.2rem 0 0;
+  padding: 0.7rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
+.developer-recorte legend { font-weight: 600; padding: 0 0.3rem; }
+.developer-recorte label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+}
+.developer-recorte input[type="range"] { width: 100%; min-height: 32px; }
+.developer-logs-wrap { margin-top: 1rem; }
+.developer-logs-cabecera { align-items: center; justify-content: space-between; }
+.developer-logs-cabecera h3 { margin: 0; }
+.developer-logs {
+  max-height: 220px;
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow-y: auto;
+  background: #f7f9f8;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.developer-logs li { margin: 0 0 0.25rem; }
+.developer-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+@media (max-width: 640px) {
+  .developer-camara video,
+  .developer-previa { max-height: 260px; }
+}

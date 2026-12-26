@@ -143,6 +143,9 @@ existente não reversível, **Exceção** documentada abaixo.
 | `estadisticas_web_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Só `superadmin`; interruptor `mostrar_en_landing` desligado por padrão |
 | `marca_logos` | `imagen` | — | Binário PNG | Sem PII; `creado_por_id` é desvinculado ao purgar usuários | Logo servido com sessão ou token de reclamação; retenção paga o conserva; a purga de teste o elimina conforme o escopo |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / inteiro | Nome cifrado; é anonimizado ao eliminar a Organização na purga de teste | Somente BD; `detalle` contém temas e hashes; sem binários |
+| `developer_captures` | `username`, `email_error` | P | Texto cifrado | Cifrado | Apenas o dono da captura; `email_error` é um detalhe saneado sem destinatário nem segredos |
+| `developer_access_audit` | `actor_username`, `target_username` | P | Texto cifrado | Cifrado | Trilha de auditoria da plataforma; excluída na purga de teste do condomínio ou usuário alvo |
+| `developer_captures` + pasta de capturas | vídeo, sidecar JSON com logs e metadados | P/Se | Arquivos fora de `app/static`; `label` e `sha256` no banco | Acesso apenas na sessão do dono; pasta editável fora do Git; logs sem cookies, tokens nem PII | Download autenticado por UUID; retenção definida pelo responsável (TBD de ingestão) |
 
 ### Exportações, notificações e logs
 

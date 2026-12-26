@@ -28,6 +28,7 @@ import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import make_msgid
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -135,6 +136,63 @@ class AdaptadorEmail:
         mensaje.set_content(texto)
         with self._abrir_smtp() as smtp:
             smtp.send_message(mensaje, to_addrs=[destinatario])
+
+    async def enviar_con_adjuntos(
+        self,
+        destinatario: str,
+        asunto: str,
+        texto: str,
+        adjuntos: list[dict],
+        *,
+        cabeceras: dict[str, str] | None = None,
+    ) -> str:
+        """Envía texto con adjuntos binarios y devuelve el Message-ID generado.
+
+        Cada adjunto es un dict con bytes, filename, maintype y subtype. Los
+        adjuntos vienen validados por el llamador; aquí solo se ensambla el
+        mensaje y se envía por el mismo SMTP global.
+        """
+        return await asyncio.to_thread(
+            self._enviar_con_adjuntos_sync,
+            destinatario,
+            asunto,
+            texto,
+            adjuntos,
+            cabeceras,
+        )
+
+    def _enviar_con_adjuntos_sync(
+        self,
+        destinatario: str,
+        asunto: str,
+        texto: str,
+        adjuntos: list[dict],
+        cabeceras: dict[str, str] | None,
+    ) -> str:
+        mensaje = EmailMessage()
+        mensaje["From"] = self.remitente
+        mensaje["To"] = destinatario
+        mensaje["Subject"] = asunto
+        message_id = make_msgid(domain="vie-app.co")
+        mensaje["Message-ID"] = message_id
+        for nombre, valor in (cabeceras or {}).items():
+            if not nombre or not valor or "\n" in nombre or "\r" in nombre or "\n" in valor or "\r" in valor:
+                continue
+            mensaje[nombre] = valor
+        mensaje.set_content(texto)
+        for adjunto in adjuntos or []:
+            datos = adjunto.get("bytes") or b""
+            if not datos:
+                continue
+            mensaje.add_attachment(
+                datos,
+                maintype=adjunto.get("maintype") or "application",
+                subtype=adjunto.get("subtype") or "octet-stream",
+                filename=adjunto.get("filename") or "adjunto.bin",
+            )
+        with self._abrir_smtp() as smtp:
+            smtp.send_message(mensaje, to_addrs=[destinatario])
+        return message_id
 
     async def enviar_aviso(
         self,

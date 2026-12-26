@@ -868,6 +868,17 @@
     return false;
   }
 
+  function emitirEventoIA(tipo, datos) {
+    try {
+      const registro = typeof window !== "undefined" ? window.RegistroIA : null;
+      if (registro && typeof registro.registrar === "function" && registro.activo()) {
+        registro.registrar(tipo, datos);
+      }
+    } catch (err) {
+      // El registro de developer nunca puede tumbar el lector.
+    }
+  }
+
   function apiEstabilizacionImagen() {
     const api = typeof window !== "undefined" ? window.EstabilizacionImagen : null;
     if (!api) return null;
@@ -1135,10 +1146,28 @@
           }
           restauracion.modelo = modelos;
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
+          const lista = Array.isArray(modelos) ? modelos : [modelos];
+          const info = typeof api.informacionAceleracion === "function"
+            ? api.informacionAceleracion()
+            : {};
+          emitirEventoIA("modelos_cargados", {
+            modelos: lista.map((m) => ({
+              arch: (m && m.meta && m.meta.arch) || "",
+              c: (m && m.meta && (m.meta.c || m.meta.ch)) || 0,
+              total: (m && m.meta && m.meta.total) || 0,
+            })),
+            backend: (info && info.backend) || "js",
+            gpu: Boolean(info && info.gpu),
+            workers: (info && info.workers) || 0,
+            umbrales: api.umbralesResiduo ? api.umbralesResiduo : {},
+          });
           return modelos;
         })
         .catch((err) => {
           console.error("cargar modelo de restauración:", err);
+          emitirEventoIA("modelo_error", {
+            error: err && err.message ? err.message : String(err),
+          });
           if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
           return null;
         });
@@ -1228,6 +1257,13 @@
         }
       }
       restauracion.enCurso = true;
+      const inicioIntento = Date.now();
+      let perfilesResumen = 0;
+      let candidatosResumen = [];
+      let sueltosResumen = 0;
+      let resumenTexto = null;
+      let resumenCalidad = 0;
+      let errorIntento = null;
       try {
         if (!restauracion.restaurador) {
           if (Array.isArray(restauracion.modelo) && typeof api.crearRestauradorMultiple === "function") {
@@ -1359,6 +1395,17 @@
           }
           if (candidatos.size || sueltos.length) break;
         }
+        perfilesResumen = perfiles.length;
+        candidatosResumen = Array.from(candidatos.values())
+          .sort((a, b) => b.calidad - a.calidad || b.veces - a.veces || a.costo - b.costo)
+          .slice(0, 3)
+          .map((c) => ({
+            texto: c.texto,
+            veces: c.veces,
+            resid: Number.isFinite(c.resid) ? c.resid : null,
+            calidad: c.calidad,
+          }));
+        sueltosResumen = sueltos.length;
         if (!perfiles.length) return resultadoRestauracionVacio();
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
@@ -1433,22 +1480,43 @@
           mejor.frames >= FRAMES_CONSENSO_RESTAURACION &&
           ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
         ) {
+          resumenTexto = mejor.texto;
+          resumenCalidad = Number.isFinite(mejor.ultimaCalidad) ? mejor.ultimaCalidad : mejorCalidad;
           return resultadoRestauracion({
             texto: mejor.texto,
-            calidad: Number.isFinite(mejor.ultimaCalidad) ? mejor.ultimaCalidad : mejorCalidad,
+            calidad: resumenCalidad,
           });
         }
         const consenso = consensoCaracteres(ahoraFinal);
         if (consenso) {
+          resumenTexto = consenso.texto;
+          resumenCalidad = consenso.calidad;
           return resultadoRestauracion({ texto: consenso.texto, calidad: consenso.calidad });
         }
         return resultadoRestauracionVacio();
       } catch (err) {
+        errorIntento = err && err.message ? err.message : String(err);
         console.error("restauración de códigos:", err);
         return resultadoRestauracionVacio();
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
+        if (perfilesResumen > 0 || errorIntento) {
+          const info = typeof api.informacionAceleracion === "function"
+            ? api.informacionAceleracion()
+            : {};
+          emitirEventoIA("restauracion", {
+            ok: Boolean(resumenTexto) && !errorIntento,
+            ms: Date.now() - inicioIntento,
+            perfiles: perfilesResumen,
+            candidatos: candidatosResumen,
+            sueltos: sueltosResumen,
+            texto: resumenTexto,
+            calidad: resumenCalidad,
+            error: errorIntento,
+            backend: (info && info.backend) || "js",
+          });
+        }
       }
     }
 
@@ -2170,6 +2238,7 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
+      emitirEventoIA("lectura", { origen: "directa", texto: crudo, calidad: 0 });
       // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto
       // si el llamador mantiene la cámara abierta para mostrar un error.
       reiniciarFoco();
@@ -2225,6 +2294,14 @@
       respuesta.valor = candidato.texto;
       respuesta.motivo = "lectura";
       respuesta.calidad = candidato.calidad;
+      emitirEventoIA("lectura", {
+        origen: "clasica",
+        texto: candidato.texto,
+        calidad: candidato.calidad,
+        fila: candidato.fila,
+        ampliar: candidato.ampliar,
+        enfoque: candidato.enfoque,
+      });
       // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto.
       reiniciarFoco();
       publicarFoco(respuesta);
@@ -2396,6 +2473,11 @@
           respuesta.valor = restaurado.texto;
           respuesta.motivo = "lectura";
           respuesta.calidad = restaurado.calidad || 0;
+          emitirEventoIA("lectura", {
+            origen: "restauracion",
+            texto: restaurado.texto,
+            calidad: restaurado.calidad || 0,
+          });
           reiniciarFoco();
           publicarFoco(respuesta);
           return respuesta;

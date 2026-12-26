@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
 from sqlalchemy.orm import deferred, relationship
 
 from app import i18n, pii
@@ -326,6 +326,11 @@ class User(Base):
     totp_secret = Column(pii.PiiText)  # secreto base32 cifrado; None = sin 2FA
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
+    # Modo developer (#379): lo habilita superadministración por cuenta; da acceso
+    # a la captura de video/logs del restaurador experimental sin cambiar el rol.
+    developer_mode = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
 
     # Carga perezosa a propósito: `_residente_piscina` bloquea la fila del
     # residente con db.get(..., with_for_update=True); un join externo en *esa*
@@ -622,6 +627,100 @@ class EditLog(Base):
     cambios = Column(pii.PiiText, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"
 
     editor = relationship("User")
+
+
+class DeveloperCapture(Base):
+    """Captura de video/logs del restaurador experimental con IA.
+
+    El video crudo y su sidecar JSON viven fuera del repositorio (por defecto
+    en ``ignored/test_material`` o en ``VIE_DEVELOPER_MATERIAL_DIR``); esta
+    fila conserva la trazabilidad y los estados necesarios para una curaduría
+    y una confirmación agéntica futuras. ``label_status`` y ``email_status``
+    son independientes: una captura local puede esperar envío o reintento sin
+    duplicar el archivo ni perder la etiqueta.
+    """
+
+    __tablename__ = "developer_captures"
+    __table_args__ = (
+        Index("ix_developer_captures_user_creado", "user_id", "created_at"),
+        Index("ix_developer_captures_sha_label", "sha256", "label", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    uuid = Column(String(36), unique=True, nullable=False, index=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    username = Column(pii.PiiText, nullable=False)
+    role = Column(String(20), nullable=False)
+    conjunto_id = Column(
+        Integer, ForeignKey("conjuntos.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    label = Column(String(40), nullable=False)
+    # Estado de la etiqueta; queda pendiente de confirmación agéntica/curaduría.
+    label_status = Column(
+        String(24), default="pendiente_confirmacion",
+        server_default="pendiente_confirmacion", nullable=False,
+    )
+    label_source = Column(
+        String(16), default="humano", server_default="humano", nullable=False
+    )
+    label_confidence = Column(Float)
+    label_notes = Column(pii.PiiText)
+    label_confirmed_by_id = Column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    label_confirmed_at = Column(DateTime)
+    # Nombres de archivo relativos al directorio de material; nunca rutas
+    # absolutas enviadas por el cliente.
+    video_key = Column(String(200), nullable=True)
+    sidecar_key = Column(String(200), nullable=False)
+    video_mime = Column(String(80), nullable=True)
+    video_size = Column(Integer, nullable=False, default=0)
+    sha256 = Column(String(64), nullable=True)
+    duration_ms = Column(Integer, nullable=False, default=0)
+    # Recorte no destructivo: el video guardado es el original y este rango es
+    # el tramo elegido en la revisión para curaduría/ingesta.
+    recorte_inicio_ms = Column(Integer)
+    recorte_fin_ms = Column(Integer)
+    app_version = Column(String(80), nullable=False, default="dev")
+    backend = Column(String(40), nullable=False, default="")
+    modelos_json = Column(Text, nullable=False, default="[]")
+    umbrales_json = Column(Text, nullable=False, default="{}")
+    consentimiento_at = Column(DateTime, nullable=False)
+    email_status = Column(
+        String(20), default="no_enviado", server_default="no_enviado", nullable=False
+    )
+    email_enviado_at = Column(DateTime)
+    email_message_id = Column(String(200))
+    email_error = Column(pii.PiiText)
+    ingested_from = Column(
+        String(16), default="app", server_default="app", nullable=False
+    )
+    ingestado_at = Column(DateTime)
+    dataset_version = Column(String(40))
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class DeveloperAccessAudit(Base):
+    """Bitácora append-only de quién habilitó o revocó el modo developer.
+
+    No usa ``edit_logs`` porque el superadministrador no tiene conjunto; los
+    campos de usuario se guardan como PII cifrada para conservar trazabilidad
+    si la cuenta se elimina después. No guarda secretos ni datos operativos.
+    """
+
+    __tablename__ = "developer_access_audit"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+    actor_id = Column(Integer)
+    actor_username = Column(pii.PiiText, nullable=False)
+    target_user_id = Column(Integer, index=True)
+    target_username = Column(pii.PiiText, nullable=False)
+    accion = Column(String(20), nullable=False)  # habilitado | revocado
+    conjunto_id = Column(Integer, index=True)
 
 
 class Feedback(Base):
@@ -1394,6 +1493,9 @@ class IntegrationSetting(Base):
     whatsapp_modo = Column(String(20), default="sandbox", nullable=False)
     plantilla_invitacion_sid = Column(String(100), default="", nullable=False)
     plantilla_paquete_sid = Column(String(100), default="", nullable=False)
+    # Carpeta editable desde /plataforma para las capturas del modo developer;
+    # vacío hereda VIE_DEVELOPER_MATERIAL_DIR o ignored/test_material.
+    developer_material_dir = Column(String(500), nullable=False, default="", server_default="")
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 

@@ -1357,6 +1357,8 @@ _PII_TABLAS = {
     "edit_logs": {"texto": ("cambios",)},
     "feedback": {"texto": ("username", "title", "description", "page_url", "error")},
     "feedback_attachments": {"texto": ("filename",)},
+    "developer_captures": {"texto": ("username", "email_error", "label_notes")},
+    "developer_access_audit": {"texto": ("actor_username", "target_username")},
     "asistente_config": {"texto": ("actualizado_por",)},
     "asistente_precio": {"texto": ("actualizado_por",)},
     "asistente_usuario_politica": {
@@ -1727,6 +1729,67 @@ def _agregar_idioma_usuario() -> None:
         _vie_log.warning("users_idioma_columna_ya_existente error=%s", exc)
 
 
+def _agregar_modo_developer_usuario() -> None:
+    """Flag por cuenta para el modo developer de captura IA.
+
+    Idempotente en SQLite y PostgreSQL; las cuentas existentes quedan en
+    false y solo superadministración puede cambiarlo.
+    """
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    columnas = {c["name"] for c in insp.get_columns("users")}
+    if "developer_mode" in columnas:
+        return
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE users {agregar} developer_mode BOOLEAN DEFAULT {falso} NOT NULL"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("users")}
+        if not _error_columna_existente(exc, "developer_mode") or "developer_mode" not in actuales:
+            _vie_log.exception("users_developer_mode_migracion_fallo original=%s", exc)
+            raise RuntimeError(
+                "No se pudo agregar la columna developer_mode a users"
+            ) from exc
+        _vie_log.warning("users_developer_mode_columna_ya_existente error=%s", exc)
+
+
+def _agregar_config_developer() -> None:
+    """Carpeta editable de capturas del modo developer en integration_settings."""
+    insp = inspect(engine)
+    if "integration_settings" not in insp.get_table_names():
+        return
+    columnas = {c["name"] for c in insp.get_columns("integration_settings")}
+    if "developer_material_dir" in columnas:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE integration_settings {agregar} developer_material_dir VARCHAR(500) NOT NULL DEFAULT ''"
+            )
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("integration_settings")}
+        if not _error_columna_existente(exc, "developer_material_dir") or "developer_material_dir" not in actuales:
+            _vie_log.exception("integration_settings_developer_dir_migracion_fallo original=%s", exc)
+            raise RuntimeError(
+                "No se pudo agregar developer_material_dir a integration_settings"
+            ) from exc
+        _vie_log.warning("integration_settings_developer_dir_ya_existente error=%s", exc)
+
+
 def _agregar_columnas_contingencia_paquetes() -> None:
     """Columnas e índice de la importación CSV de contingencia (#244).
 
@@ -2086,6 +2149,8 @@ def _ensure_schema():
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
     _agregar_marca_organizacion_conjunto()  # #341: tema y logo por Organización/Conjunto
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
+    _agregar_modo_developer_usuario()  # #379: captura IA por cuenta designada
+    _agregar_config_developer()  # #379: carpeta editable de capturas
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
@@ -3054,8 +3119,8 @@ async def cabeceras_seguridad(request: Request, call_next):
     h.setdefault("Permissions-Policy", "camera=(self), geolocation=(), payment=()")
     h.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
-        "script-src 'self'; connect-src 'self'; "
+        "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+        "style-src 'self'; script-src 'self'; connect-src 'self'; "
         "font-src 'self'; object-src 'none'; base-uri 'self'; "
         "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
         "https://mercadopago.com https://*.mercadopago.com; "

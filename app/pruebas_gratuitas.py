@@ -26,12 +26,14 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import mercadopago, pii
+from app.modo_developer import directorio_material
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
@@ -42,6 +44,8 @@ from app.models import (
     AsistenteUsuarioPolitica,
     AuditoriaMarcaOrganizacion,
     Conjunto,
+    DeveloperAccessAudit,
+    DeveloperCapture,
     DocumentEvidencePhoto,
     EditLog,
     Feedback,
@@ -94,6 +98,8 @@ _CLAVES_RESUMEN = (
     "solicitudes_pago_manual",
     "feedback",
     "adjuntos_feedback",
+    "capturas_developer",
+    "auditoria_developer",
     "archivos_adjuntos_eliminados",
     "archivos_adjuntos_error",
     "elegibilidades_actualizadas",
@@ -732,7 +738,7 @@ def _purgar_datos_de_conjuntos(
 ) -> tuple[dict[str, int], list[str]]:
     """Borra datos operativos, cuentas ligadas y feedback de los Conjuntos."""
     conteo = _resumen_vacio()
-    archivos: list[str] = []
+    archivos: list = []
 
     # Paquetes propios y paquetes de otros conjuntos que referencian a un
     # residente/usuario que se elimina: sus avisos y cotejos se borran antes.
@@ -992,6 +998,50 @@ def _purgar_datos_de_conjuntos(
                 .delete(synchronize_session=False)
             )
 
+    capturas_ids = set()
+    if conjunto_ids:
+        capturas_ids.update(
+            fila[0]
+            for fila in db.query(DeveloperCapture.id)
+            .filter(DeveloperCapture.conjunto_id.in_(conjunto_ids))
+            .all()
+        )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            capturas_ids.update(
+                fila[0]
+                for fila in db.query(DeveloperCapture.id)
+                .filter(DeveloperCapture.user_id.in_(lote))
+                .all()
+            )
+    if capturas_ids:
+        base_capturas = directorio_material(db)
+        for lote in _lotes(sorted(capturas_ids)):
+            for video_key, sidecar_key in db.query(
+                DeveloperCapture.video_key, DeveloperCapture.sidecar_key
+            ).filter(DeveloperCapture.id.in_(lote)).all():
+                for clave in (video_key, sidecar_key):
+                    if clave:
+                        archivos.append((base_capturas, clave))
+            conteo["capturas_developer"] += (
+                db.query(DeveloperCapture)
+                .filter(DeveloperCapture.id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+    if conjunto_ids:
+        conteo["auditoria_developer"] += (
+            db.query(DeveloperAccessAudit)
+            .filter(DeveloperAccessAudit.conjunto_id.in_(conjunto_ids))
+            .delete(synchronize_session=False)
+        )
+    if user_ids:
+        for lote in _lotes(user_ids):
+            conteo["auditoria_developer"] += (
+                db.query(DeveloperAccessAudit)
+                .filter(DeveloperAccessAudit.target_user_id.in_(lote))
+                .delete(synchronize_session=False)
+            )
+
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
             db.query(SolicitudPagoManual)
@@ -1233,11 +1283,19 @@ def _purgar_una_prueba(
     return {"conteo": conteo, "archivos": archivos}
 
 
-def _eliminar_archivos(claves: list[str], resumen: dict[str, int]) -> None:
-    base = directorio_adjuntos().resolve()
+def _eliminar_archivos(claves: list, resumen: dict[str, int]) -> None:
+    base_feedback = directorio_adjuntos().resolve()
     for clave in claves:
         try:
-            ruta = (base / clave).resolve()
+            if isinstance(clave, tuple) and len(clave) == 2:
+                base, nombre = Path(clave[0]).resolve(), str(clave[1])
+            else:
+                base, nombre = base_feedback, str(clave)
+            if not nombre or nombre != Path(nombre).name:
+                log.warning("prueba_purga_archivo_ruta_invalida")
+                resumen["archivos_adjuntos_error"] += 1
+                continue
+            ruta = (base / nombre).resolve()
             if ruta == base or not ruta.is_relative_to(base):
                 log.warning("prueba_purga_archivo_ruta_invalida")
                 resumen["archivos_adjuntos_error"] += 1

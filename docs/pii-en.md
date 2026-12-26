@@ -143,6 +143,9 @@ non-reversible hash, **Exception** documented below.
 | `estadisticas_web_config` | `actualizado_por` | P | Encrypted text | Encrypted | `superadmin` only; `mostrar_en_landing` switch off by default |
 | `marca_logos` | `imagen` | — | PNG binary | No PII; `creado_por_id` is cleared when purging users | Logo served with session or claim token; paid retention keeps it; trial purge deletes it by scope |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Encrypted text / integer | Encrypted name; anonymized when the Organization is deleted in trial purge | DB only; `detalle` holds themes and hashes; no binaries |
+| `developer_captures` | `username`, `email_error` | P | Encrypted text | Encrypted | Capture owner only; `email_error` is a sanitized detail without recipient or secrets |
+| `developer_access_audit` | `actor_username`, `target_username` | P | Encrypted text | Encrypted | Platform audit log; deleted in the trial purge of the target community or user |
+| `developer_captures` + captures folder | video, JSON sidecar with logs and metadata | P/Se | Files outside `app/static`; `label` and `sha256` in the database | Owner-session access only; editable folder outside Git; logs without cookies, tokens, or PII | Authenticated download by UUID; retention defined by the controller (ingestion TBD) |
 
 ### Exports, notifications, and logs
 

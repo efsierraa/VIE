@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ t('developer.titulo_pagina') }}{% endblock %}
+{% block content %}
+<h1>{{ t('developer.titulo') }}</h1>
+<p class="hint">{{ t('developer.ayuda') }}</p>
+
+<p class="alert alerta" role="note">{{ t('developer.aviso_privacidad', email=email_developer) }}</p>
+
+<nav class="row modo-developer-tabs" aria-label="{{ t('developer.secciones') }}">
+  <a class="button secundario" href="#lab-ia">{{ t('developer.tab_ia') }}</a>
+  <a class="button secundario" href="#capturas">{{ t('developer.tab_capturas') }}</a>
+</nav>
+
+<section class="card" id="lab-ia" aria-labelledby="developer-lab-titulo">
+  <h2 id="developer-lab-titulo">{{ t('developer.lab_titulo') }}</h2>
+  <p class="hint">{{ t('developer.lab_ayuda', max_mb=max_video_mb, max_s=max_duracion_s)|html_catalogo }}</p>
+  <p class="hint">{{ t('developer.directorio_actual', ruta=directorio_developer.efectivo) }}</p>
+  <p id="developer-estado" class="alert alerta" role="status" aria-live="polite">{{ t('developer.estado_inicial') }}</p>
+
+  <div class="developer-paso" id="developer-paso-grabar">
+    <h3>{{ t('developer.paso_grabar') }}</h3>
+    <label class="check" for="developer-consentimiento">
+      <input type="checkbox" id="developer-consentimiento" name="consentimiento">
+      {{ t('developer.consentimiento') }}
+    </label>
+    <div class="row">
+      <button type="button" id="developer-camara-iniciar" class="secundario">{{ t('developer.camara_iniciar') }}</button>
+      <button type="button" id="developer-camara-detener" class="secundario" hidden>{{ t('developer.camara_detener') }}</button>
+      <button type="button" id="developer-grabar" disabled>{{ t('developer.grabar') }}</button>
+      <button type="button" id="developer-detener-grabacion" disabled>{{ t('developer.detener_grabacion') }}</button>
+      <button type="button" id="developer-guardar-solo-logs" class="secundario" hidden>{{ t('developer.guardar_solo_logs') }}</button>
+    </div>
+    <p id="developer-grabacion" class="hint" role="status" aria-live="polite" hidden></p>
+    <p id="developer-sin-grabadora" class="alert alerta" role="status" hidden>{{ t('developer.sin_grabadora') }}</p>
+    <p id="developer-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+    <p id="developer-error" class="alert error" role="alert" hidden></p>
+
+    <div id="developer-video-wrap" class="camara-vista developer-camara" hidden>
+      <video id="developer-video" playsinline muted aria-label="{{ t('developer.video_vivo_aria') }}"></video>
+      <p id="developer-lectura" class="hint" aria-live="polite"></p>
+    </div>
+
+    <details id="developer-logs-wrap" class="developer-logs-wrap" hidden>
+      <summary>
+        <span>{{ t('developer.logs_titulo') }}</span>
+        <span id="developer-logs-contador" class="chip">0</span>
+      </summary>
+      <div class="row developer-logs-cabecera">
+        <button type="button" id="developer-logs-limpiar" class="small secundario">{{ t('developer.logs_limpiar') }}</button>
+      </div>
+      <p id="developer-logs-vacio" class="hint">{{ t('developer.logs_vacio') }}</p>
+      <ol id="developer-logs" class="developer-logs" role="log" aria-live="polite" aria-relevant="additions"></ol>
+    </details>
+  </div>
+
+  <div class="developer-paso" id="developer-revision" hidden>
+    <h3>{{ t('developer.paso_revisar') }}</h3>
+    <p class="hint">{{ t('developer.revision_ayuda') }}</p>
+    <video id="developer-previa" class="developer-previa" controls playsinline aria-label="{{ t('developer.previa_aria') }}"></video>
+    <fieldset id="developer-recorte" class="developer-recorte" hidden>
+      <legend>{{ t('developer.recorte_titulo') }}</legend>
+      <p class="hint">{{ t('developer.recorte_no_destructivo') }}</p>
+      <label for="developer-recorte-inicio">{{ t('developer.recorte_inicio') }}
+        <input id="developer-recorte-inicio" type="range" min="0" max="0" step="0.1" value="0">
+        <output id="developer-recorte-inicio-valor" for="developer-recorte-inicio">0,0 s</output>
+      </label>
+      <label for="developer-recorte-fin">{{ t('developer.recorte_fin') }}
+        <input id="developer-recorte-fin" type="range" min="0" max="0" step="0.1" value="0">
+        <output id="developer-recorte-fin-valor" for="developer-recorte-fin">0,0 s</output>
+      </label>
+      <div class="row">
+        <button type="button" id="developer-reproducir-seleccion" class="secundario">{{ t('developer.recorte_reproducir') }}</button>
+        <button type="button" id="developer-recorte-restablecer" class="secundario">{{ t('developer.recorte_restablecer') }}</button>
+        <button type="button" id="developer-descartar" class="secundario">{{ t('developer.descartar') }}</button>
+      </div>
+      <p id="developer-recorte-estado" class="hint" role="status" aria-live="polite"></p>
+    </fieldset>
+  </div>
+
+  <div class="developer-paso" id="developer-paso-etiquetar">
+    <h3>{{ t('developer.paso_etiquetar') }}</h3>
+    <label for="developer-etiqueta">{{ t('developer.etiqueta') }}</label>
+    <input id="developer-etiqueta" name="etiqueta" required minlength="6" maxlength="40"
+           pattern="{{ patron_etiqueta }}" title="{{ t('developer.etiqueta_title') }}"
+           placeholder="{{ t('developer.etiqueta_placeholder') }}" autocomplete="off"
+           autocapitalize="none" spellcheck="false" aria-describedby="developer-etiqueta-ayuda">
+    <p id="developer-etiqueta-ayuda" class="hint">{{ t('developer.etiqueta_ayuda') }}</p>
+    <label class="check" for="developer-confirmacion">
+      <input type="checkbox" id="developer-confirmacion" name="confirmacion_etiqueta">
+      {{ t('developer.confirmacion_etiqueta') }}
+    </label>
+    <label for="developer-notas">{{ t('developer.notas') }}</label>
+    <textarea id="developer-notas" name="notas_etiqueta" rows="2" maxlength="{{ max_notas_etiqueta }}"
+              aria-describedby="developer-notas-ayuda"></textarea>
+    <p id="developer-notas-ayuda" class="hint">{{ t('developer.notas_ayuda', max=max_notas_etiqueta) }}</p>
+    <label for="developer-confianza">{{ t('developer.confianza') }}</label>
+    <select id="developer-confianza" name="confianza_etiqueta">
+      <option value="">{{ t('developer.confianza_ninguna') }}</option>
+      <option value="alta">{{ t('developer.confianza_alta') }}</option>
+      <option value="media">{{ t('developer.confianza_media') }}</option>
+      <option value="baja">{{ t('developer.confianza_baja') }}</option>
+    </select>
+    <div class="row">
+      <button type="button" id="developer-guardar" disabled>{{ t('developer.guardar') }}</button>
+      <button type="button" id="developer-guardar-enviar" class="secundario" disabled>{{ t('developer.guardar_enviar') }}</button>
+      <button type="button" id="developer-enviar" hidden>{{ t('developer.enviar') }}</button>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="capturas" aria-labelledby="developer-capturas-titulo">
+  <h2 id="developer-capturas-titulo">{{ t('developer.capturas_titulo') }}</h2>
+  <p class="hint">{{ t('developer.capturas_ayuda') }}</p>
+  <p id="developer-capturas-vacio" class="hint"{% if capturas %} hidden{% endif %}>{{ t('developer.sin_capturas') }}</p>
+  <div class="table-wrap">
+    <table id="developer-capturas-tabla"{% if not capturas %} hidden{% endif %}>
+      <thead>
+        <tr>
+          <th>{{ t('developer.col_etiqueta') }}</th>
+          <th>{{ t('developer.col_fecha') }}</th>
+          <th>{{ t('developer.col_duracion') }}</th>
+          <th>{{ t('developer.col_tamano') }}</th>
+          <th>{{ t('developer.col_etiqueta_estado') }}</th>
+          <th>{{ t('developer.col_envio') }}</th>
+          <th>{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody id="developer-capturas-cuerpo">
+        {% set estados_etiqueta = {
+          'pendiente_confirmacion': ('developer.etiqueta_estado_pendiente_confirmacion', 'Pendiente de confirmación'),
+          'confirmada': ('developer.etiqueta_estado_confirmada', 'Confirmada'),
+          'rechazada': ('developer.etiqueta_estado_rechazada', 'Rechazada'),
+        } %}
+        {% set estados_envio = {
+          'no_enviado': ('developer.envio_estado_no_enviado', 'No enviada'),
+          'enviado': ('developer.envio_estado_enviado', 'Enviada'),
+          'enviando': ('developer.envio_estado_enviando', 'Enviando'),
+          'error': ('developer.envio_estado_error', 'Error de envío'),
+          'no_configurado': ('developer.envio_estado_no_configurado', 'SMTP no configurado'),
+        } %}
+        {% for c in capturas %}
+        <tr data-captura="{{ c.uuid }}">
+          <td>{{ c.label }}</td>
+          <td>{{ c.created_at|dt }}</td>
+          <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>
+          <td>{{ (c.video_size / 1024)|round(0, 'common')|int }} KB</td>
+          {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
+          {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
+          <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
+          <td><span class="chip" data-estado-envio="{{ c.email_status }}">{{ t(clave_envio) }}</span></td>
+          <td class="developer-acciones">
+            {% if c.has_video %}<a class="small" href="/api/developer/capturas/{{ c.uuid }}/video">{{ t('developer.descargar_video') }}</a>{% endif %}
+            <a class="small" href="/api/developer/capturas/{{ c.uuid }}/json">{{ t('developer.descargar_json') }}</a>
+            {% if c.email_status != 'enviado' and c.email_status != 'enviando' %}
+            <button type="button" class="small" data-enviar-captura="{{ c.uuid }}">{{ t('developer.reenviar') }}</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<p id="estado-restauracion" hidden
+   data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}"
+   data-worker-restauracion="{{ estatico('/static/js/restauracion_worker.js') }}">{{ t('guarda.estado_restauracion') }}</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/registro_ia.js') }}" defer></script>
+<script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/modo_developer.js') }}" defer></script>
+{% endblock %}

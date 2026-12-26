@@ -420,6 +420,30 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
+    if (form.dataset.accion === "developer-credenciales") {
+      const username = String(datos.username || "").trim().toLowerCase();
+      const conjuntoCodigo = String(datos.conjunto_codigo || "").trim().toLowerCase();
+      if (!username || !conjuntoCodigo) {
+        alert(window.t("js.plataforma.developer_credenciales_requeridas"));
+        return;
+      }
+      if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username, conjunto: conjuntoCodigo}))) return;
+      await guardar("/api/plataforma/developer", "PATCH", {
+        username,
+        conjunto_codigo: conjuntoCodigo,
+        habilitado: true
+      }, "#modo-developer");
+      return;
+    }
+
+    if (form.dataset.accion === "developer-directorio") {
+      const materialDir = String(datos.material_dir || "").trim();
+      await guardar("/api/plataforma/developer/config", "PATCH", {
+        material_dir: materialDir
+      }, "#modo-developer");
+      return;
+    }
+
     if (form.dataset.accion === "url-publica") {
       await guardar("/api/plataforma/integraciones", "PATCH", {public_url: datos.public_url || ""}, "#integraciones");
       return;
@@ -535,6 +559,21 @@ document.addEventListener("click", async evento => {
       if (!confirm(pregunta)) return;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar},
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
+      return;
+    }
+
+    if (boton.dataset.accion === "developer-toggle") {
+      const userId = idObligatorio(boton.dataset.id);
+      if (!userId) return;
+      const habilitar = boton.dataset.habilitadoDestino === "1";
+      const pregunta = habilitar
+        ? window.t("js.plataforma.confirmar_habilitar_developer_cuenta")
+        : window.t("js.plataforma.confirmar_revocar_developer");
+      if (!confirm(pregunta)) return;
+      await guardar("/api/plataforma/developer", "PATCH", {
+        user_id: userId,
+        habilitado: habilitar
+      }, "#modo-developer");
       return;
     }
 
