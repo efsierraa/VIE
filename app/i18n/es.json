@@ -1914,7 +1914,6 @@
   "js.porteria.estabilizacion_no_cambiar": "La estabilización no se pudo cambiar en este navegador.",
   "js.porteria.no_guardar_restauracion": "No se pudo guardar la preferencia de restauración en este navegador.",
   "js.porteria.no_guardar_estabilizacion": "No se pudo guardar la preferencia de estabilización en este navegador.",
-  "js.porteria.no_capturar_rafaga": "No se pudo capturar la ráfaga de la cámara; se usó el cuadro actual.",
   "js.porteria.no_guardar_preferencia": "No se pudo guardar la preferencia en este navegador.",
   "js.porteria.permitiendo_camara": "Permitiendo acceso a la cámara…",
   "js.porteria.sin_permiso_camara": "No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.",

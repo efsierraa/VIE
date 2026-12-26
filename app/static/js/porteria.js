@@ -827,73 +827,24 @@ function cargarHtml5Qrcode() {
   return promesaHtml5Qrcode;
 }
 
-let promesaJsQr = null;
-
-function urlJsQr() {
-  return window.RecursoEstatico
-    && typeof window.RecursoEstatico.urlMeta === "function"
-    ? window.RecursoEstatico.urlMeta("vie-jsqr")
-    : "";
-}
-
-function cargarJsQr() {
-  if (typeof window.jsQR === "function") return Promise.resolve();
-  if (promesaJsQr) return promesaJsQr;
-  const url = urlJsQr();
-  if (!url) {
-    const error = new Error(window.tSeguro("js.porteria.lector_qr_no_cargar"));
-    error.name = "LectorQrError";
-    return Promise.reject(error);
-  }
-  promesaJsQr = cargarScript(url, {
-    validar: () => typeof window.jsQR === "function",
-    errorInvalido: window.tSeguro("js.porteria.lector_qr_no_disponible"),
-  }).catch((err) => {
-    promesaJsQr = null;
-    console.error("cargar lector QR jsQR:", err);
-    throw err;
-  });
-  return promesaJsQr;
-}
-
-function textoQrDeResultado(qr) {
-  if (!qr) return "";
-  // Los QR de los visores son texto; `data` conserva UTF-8. El respaldo binario
-  // mantiene cada byte como Latin-1; la cámara de documentos comparte este helper.
-  const api = window.Identificacion;
-  if (api && typeof api.textoQrDeVisor === "function") return api.textoQrDeVisor(qr);
-  if (typeof qr.data === "string" && qr.data) return qr.data;
-  const bytes = qr.binaryData;
-  if (bytes && typeof bytes.length === "number" && bytes.length) {
-    let texto = "";
-    for (let i = 0; i < bytes.length; i += 4096) {
-      const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
-      texto += String.fromCharCode.apply(null, trozo);
-    }
-    return texto;
-  }
-  return "";
-}
-
 const MS_ENTRE_QR_ESTABILIZADO = 300;
+const ultimaQrPorCanvas = new WeakMap();
 
 // Decodifica QR sobre el cuadro estabilizado cuando no hay BarcodeDetector nativo
 // de QR (donde html5-qrcode lee el vídeo directo). Solo actúa con el modo activo
-// y como máximo una vez cada 300 ms por lector para no competir con el principal.
-// `memoria` es un objeto por bucle de escaneo: `{ ultima }`.
-async function decodificarQrEstabilizado(canvas, memoria = null) {
+// y como máximo una vez cada 300 ms por canvas/lector. La carga de jsQR y la
+// conversión de texto se delegan en Identificacion, que se carga antes en las
+// páginas de portería.
+async function decodificarQrEstabilizado(canvas) {
   if (!canvas || typeof canvas.width !== "number" || !canvas.width) return "";
   const api = window.EstabilizacionImagen;
   if (!api || typeof api.estabilizacionActiva !== "function" || !api.estabilizacionActiva()) return "";
-  const registro = memoria && typeof memoria === "object" ? memoria : { ultima: 0 };
+  const doc = window.Identificacion;
+  if (!doc || typeof doc.cargarJsQR !== "function" || typeof doc.textoQrDeVisor !== "function") return "";
   const ahora = Date.now();
-  if (ahora - (registro.ultima || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
+  if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
   try {
-    if (window.Identificacion && typeof window.Identificacion.cargarJsQR === "function") {
-      await window.Identificacion.cargarJsQR();
-    } else {
-      await cargarJsQr();
-    }
+    await doc.cargarJsQR();
   } catch (err) {
     console.warn("cargar jsQR para QR estabilizado:", err);
     return "";
@@ -901,7 +852,7 @@ async function decodificarQrEstabilizado(canvas, memoria = null) {
   if (typeof window.jsQR !== "function") return "";
   // El limitador cubre también los fallos de contexto/lectura del canvas una
   // vez cargado jsQR, para no reintentar en cada pasada del bucle.
-  registro.ultima = Date.now();
+  ultimaQrPorCanvas.set(canvas, Date.now());
   let contexto = null;
   try {
     contexto = canvas.getContext("2d", { willReadFrequently: true });
@@ -917,7 +868,7 @@ async function decodificarQrEstabilizado(canvas, memoria = null) {
   }
   try {
     const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-    return textoQrDeResultado(qr);
+    return doc.textoQrDeVisor(qr);
   } catch (err) {
     console.debug("jsQR sobre cuadro estabilizado:", err);
     return "";
@@ -1222,10 +1173,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
           return { escaner: null, aviso: "" };
         }
         if (!detector && qrRequerido) aviso = [aviso, AVISO_QR_PARCIAL].filter(Boolean).join(" ");
-        const memoriaQr = { ultima: 0 };
-        iniciarBucleCamara(video, detector, {
-          decodificarQr: (canvas) => decodificarQrEstabilizado(canvas, memoriaQr),
-        });
+        iniciarBucleCamara(video, detector, { decodificarQr: decodificarQrEstabilizado });
       } catch (err) {
         if (bucle) {
           bucle.detener();

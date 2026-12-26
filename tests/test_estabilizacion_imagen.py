@@ -380,7 +380,8 @@ def test_estabilizacion_presente_en_todos_los_lectores_y_configuracion():
         "config-camara-estabilizacion",
         "config-camara-estabilizacion-sin-modulo",
         "decodificarQrEstabilizado",
-        "cargarJsQr",
+        "cargarJsQR",
+        "textoQrDeVisor",
     ):
         assert texto in porteria
     modulo = Path("app/static/js/estabilizacion_imagen.js").read_text(encoding="utf-8")

@@ -60,10 +60,11 @@
 
   function roiEntero(roi, ancho, alto) {
     if (!roi || typeof roi !== "object") return { x0: 0, y0: 0, x1: ancho, y1: alto };
-    const x0 = Number.isFinite(roi.x0) ? Math.floor(roi.x0) : 0;
-    const y0 = Number.isFinite(roi.y0) ? Math.floor(roi.y0) : 0;
-    const x1 = Number.isFinite(roi.x1) ? Math.ceil(roi.x1) : ancho;
-    const y1 = Number.isFinite(roi.y1) ? Math.ceil(roi.y1) : alto;
+    const esNumero = (valor) => typeof valor === "number" && Number.isFinite(valor);
+    const x0 = esNumero(roi.x0) ? Math.floor(roi.x0) : 0;
+    const y0 = esNumero(roi.y0) ? Math.floor(roi.y0) : 0;
+    const x1 = esNumero(roi.x1) ? Math.ceil(roi.x1) : ancho;
+    const y1 = esNumero(roi.y1) ? Math.ceil(roi.y1) : alto;
     const izquierda = Math.max(0, Math.min(ancho, x0));
     const derecha = Math.max(0, Math.min(ancho, x1));
     const arriba = Math.max(0, Math.min(alto, y0));
@@ -249,7 +250,7 @@
 
   function crearReducidos(cuadros, ancho, alto) {
     const maxLado = Math.max(ancho, alto);
-    const factorGrueso = Math.max(1, Math.round(maxLado / 200));
+    const factorGrueso = Math.max(1, Math.round(maxLado / 160));
     const factorFino = Math.max(1, Math.round(factorGrueso / 2));
     const reducidos = cuadros.map((cuadro) => {
       const grueso = reducirGris(cuadro, ancho, alto, factorGrueso);
@@ -395,9 +396,9 @@
       return { ...base, desplazamientos, nitidezFusion: null };
     }
     const pesos = pesosDe(puntajes);
-    const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roi);
-    // La costura entre la fusión y la referencia en el borde del ROI puede
-    // crear un gradiente artificial; se compara solo el interior estable.
+    // La fusión se limita al interior estable del ROI (sin la banda donde un
+    // cuadro desplazado sale del ROI) para no dejar costuras en la imagen final
+    // ni medir un gradiente artificial en el borde.
     let margen = 1;
     for (let i = 0; i < desplazamientos.length; i += 1) {
       margen = Math.max(margen, Math.ceil(Math.abs(desplazamientos[i][0])), Math.ceil(Math.abs(desplazamientos[i][1])));
@@ -406,6 +407,7 @@
     if (roi.x1 - roi.x0 > margen * 2 && roi.y1 - roi.y0 > margen * 2) {
       roiNitidez = { x0: roi.x0 + margen, y0: roi.y0 + margen, x1: roi.x1 - margen, y1: roi.y1 - margen };
     }
+    const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roiNitidez);
     const nitidezRefRoi = evaluarNitidez(validos[indiceNitido], ancho, alto, { ...opciones, roi: roiNitidez });
     const nitidezFusionRoi = evaluarNitidez(fusion, ancho, alto, { ...opciones, roi: roiNitidez });
     const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
@@ -452,7 +454,7 @@
       try {
         id = video.requestVideoFrameCallback(() => terminar(true));
       } catch (err) {
-        console.error("esperar fotograma:", err);
+        console.debug("esperar fotograma:", err);
         id = null;
       }
       if (!Number.isFinite(id)) {

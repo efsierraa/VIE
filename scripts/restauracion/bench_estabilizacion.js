@@ -331,12 +331,14 @@ function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5)
 // según el tamaño del cuadro; aquí se fijan para que el experimento y sus
 // tiempos sigan siendo comparables entre ejecuciones.
 const PIRAMIDE = Object.freeze({ grueso: 4, fino: 2 });
-const REJILLA_GRUESA = { valor: null };
+const REJILLA_GRUESA = { clave: "", valor: null };
 function prepararPiramide() {
-  if (REJILLA_GRUESA.valor) return;
   const w = Math.floor(W / PIRAMIDE.grueso);
   const h = Math.floor(H / PIRAMIDE.grueso);
+  const clave = `${w}x${h}`;
+  if (REJILLA_GRUESA.valor && REJILLA_GRUESA.clave === clave) return;
   REJILLA_GRUESA.valor = crearRejilla(w, h, 2);
+  REJILLA_GRUESA.clave = clave;
 }
 
 function prepararReducidos(cuadros) {
@@ -666,12 +668,18 @@ function decodificarCuadroFba(cuadros, potencia = 2) {
 }
 
 function simular(cfg, opciones = {}) {
+  for (const campo of ["modulo", "amplitud", "exposicionMs"]) {
+    if (!Number.isFinite(cfg && cfg[campo])) {
+      throw new Error(`simular: falta ${campo} numérico en la configuración`);
+    }
+  }
   const rng = azar32(cfg.semilla || 12345);
   const base = crearCuadroLimpio(cfg.modulo, cfg.fase || 0.3, cfg.texturado !== false);
   const intentos = Math.max(1, Math.floor(Number.isFinite(opciones.intentos) ? opciones.intentos : 25));
   const ventana = Math.max(1, Math.min(intentos, Math.floor(Number.isFinite(opciones.ventana) ? opciones.ventana : 3)));
+  if (intentos <= ventana) throw new Error("simular: intentos debe ser mayor que ventana");
   const fps = Math.max(1, Math.floor(Number.isFinite(opciones.fps) ? opciones.fps : 30));
-  const inicial = Math.max(ventana, Math.floor(Number.isFinite(opciones.inicial) ? opciones.inicial : 4));
+  const inicial = Math.max(ventana, Math.min(intentos - 1, Math.floor(Number.isFinite(opciones.inicial) ? opciones.inicial : 4)));
   const intervaloIntento = 0.15;
   const cuadrosTotales = Math.ceil((intentos * intervaloIntento * fps)) + ventana + 1;
   const fotogramas = [];
@@ -683,6 +691,10 @@ function simular(cfg, opciones = {}) {
     "crudo", "promedio", "nitido", "alineado_medio", "alineado_ponderado",
     "alineado_top2", "alineado_subpixel", "alineado_selector",
   ];
+  if (nombres.includes("fba") && !opciones.conFba) {
+    throw new Error('simular: "fba" en nombres requiere conFba: true');
+  }
+  const nombresCandidatos = nombres.filter((nombre) => nombre !== "fba");
   const anotar = (nombre, lectura) => {
     if (!conteo[nombre]) conteo[nombre] = { ok: 0, falso: 0, fallo: 0 };
     conteo[nombre][lectura] += 1;
@@ -695,17 +707,9 @@ function simular(cfg, opciones = {}) {
       Math.min(cuadrosTotales - 1, Math.round(k * intervaloIntento * fps)),
     );
     const ring = fotogramas.slice(indice - ventana + 1, indice + 1);
-    const salidas = crearCandidatos(ring, opciones);
-    for (const nombre of nombres) {
-      if (nombre === "fba") {
-        if (opciones.conFba) anotar("fba", decodificarCuadroFba(ring, 2));
-        continue;
-      }
-      anotar(nombre, decodificarCuadro(salidas[nombre]));
-    }
-    if (opciones.conFba && !nombres.includes("fba")) {
-      anotar("fba", decodificarCuadroFba(ring, 2));
-    }
+    const salidas = crearCandidatos(ring, { radio: opciones.radio });
+    for (const nombre of nombresCandidatos) anotar(nombre, decodificarCuadro(salidas[nombre]));
+    if (opciones.conFba) anotar("fba", decodificarCuadroFba(ring, 2));
   }
   return conteo;
 }
@@ -750,7 +754,7 @@ if (require.main === module) {
       ok: resumen,
     }));
   }
-  const nTotal = Object.values(total)[0];
+  const nTotal = Object.values(total)[0] || { ok: 0, falso: 0, fallo: 0 };
   // Cada línea de salida es un objeto JSON: las de configuración por candidato
   // y esta final con el total (ok/falso/fallo), los tiempos orientativos y `ms`.
   console.log(JSON.stringify({

@@ -874,13 +874,6 @@
     return tieneLectura && tieneRafaga && tieneEspera ? api : null;
   }
 
-  function textoErrorRafaga() {
-    if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
-      return window.tSeguro("js.porteria.no_capturar_rafaga");
-    }
-    return "No se pudo capturar la ráfaga de la cámara; se usó el cuadro actual.";
-  }
-
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
   function crearPasadas() {
@@ -1567,6 +1560,20 @@
       };
     }
 
+    function necesitaCanvasRafaga() {
+      return Boolean(
+        estado.decodificarQr
+        || (estado.detector && typeof estado.detector.detect === "function"),
+      );
+    }
+
+    function registrarRafaga(cuadros, elegida, metodo) {
+      estado.rafagaCuadros = cuadros;
+      estado.rafagaElegida = elegida;
+      estado.rafagaMetodo = metodo;
+      estado.rafagas += 1;
+    }
+
     function resultadoRafagaSimple() {
       return {
         cuadro: estado.cuadro,
@@ -1597,10 +1604,7 @@
         // Rama defensiva: el llamador ya comprobó apiEst y la preferencia; si
         // el módulo desaparece, se captura el cuadro simple sin abortar.
         capturarCuadro(encuadre, estado.cuadro);
-        estado.rafagaCuadros = 1;
-        estado.rafagaElegida = 0;
-        estado.rafagaMetodo = "unico";
-        estado.rafagas += 1;
+        registrarRafaga(1, 0, "unico");
         return resultadoRafagaSimple();
       }
       const extras = estado.rafagaExtras || [];
@@ -1636,26 +1640,22 @@
       }
       if (!resultado) {
         // La ráfaga falló: se usa el primer cuadro capturado y no se aborta la
-        // lectura; el canvas se sincroniza siempre con ese mismo cuadro.
-        pintarCuadroEnCanvas();
-        estado.rafagaCuadros = vistos.length;
-        estado.rafagaElegida = 0;
-        estado.rafagaMetodo = "unico";
-        estado.rafagas += 1;
+        // lectura; el canvas se sincroniza con ese cuadro si algún consumidor
+        // lo va a leer.
+        if (necesitaCanvasRafaga()) pintarCuadroEnCanvas();
+        registrarRafaga(vistos.length, 0, "unico");
         return resultadoRafagaSimple();
       }
-      estado.rafagaCuadros = vistos.length;
-      estado.rafagaElegida = resultado.indice;
-      estado.rafagaMetodo = resultado.metodo;
-      estado.rafagas += 1;
       if (resultado.cuadro !== estado.cuadro) estado.cuadro.set(resultado.cuadro);
-      // `estado.cuadro` ya contiene el elegido o la fusión; `capturarCuadro` dejó
-      // en el canvas el último cuadro capturado, así que se repinta si difiere
-      // para que canvas y análisis sean la misma imagen.
       const ultimo = vistos.length - 1;
-      if (resultado.metodo === "fusion" || resultado.indice !== ultimo) {
+      const indice = resultado.indice;
+      const metodo = resultado.metodo;
+      // `estado.cuadro` ya contiene el elegido o la fusión; el canvas solo se
+      // repinta si algún detector/QR lo va a leer y difiere del cuadro analizado.
+      if (necesitaCanvasRafaga() && (metodo === "fusion" || indice !== ultimo)) {
         pintarCuadroEnCanvas();
       }
+      registrarRafaga(vistos.length, indice, metodo);
       return resultado;
     }
 
@@ -2209,22 +2209,32 @@
           estado.ultimoZoom = 0;
           estado.cuadrosPromedio = 0;
           estado.establePrevio = false;
+          if (estado.promedioTemporal) estado.promedioTemporal.fill(0);
+          if (estado.cuadroPromedio) estado.cuadroPromedio.fill(0);
+          if (estado.bloquesPrevios) estado.bloquesPrevios.fill(0);
+          if (estado.bloquesActuales) estado.bloquesActuales.fill(0);
           estado.rafagaCuadros = 0;
           estado.rafagaElegida = 0;
           estado.rafagaMetodo = "unico";
         }
         if (activaEst) {
-          const rafaga = await capturarRafaga(encuadre, generacion, apiEst);
-          if (estado.generacion !== generacion || !rafaga) {
+          let rafaga = await capturarRafaga(encuadre, generacion, apiEst);
+          if (estado.generacion !== generacion) {
             respuesta.ejecutado = false;
-            respuesta.motivo = estado.generacion !== generacion ? "cancelado" : "error";
-            if (respuesta.motivo === "error") respuesta.error = textoErrorRafaga();
+            respuesta.motivo = "cancelado";
             reiniciarFoco();
             publicarFoco(respuesta);
             return respuesta;
           }
+          if (!rafaga) {
+            // Defensivo: `capturarRafaga` solo devuelve null si cambió la
+            // generación, ya comprobado arriba; se degrada al cuadro simple.
+            if (necesitaCanvasRafaga()) pintarCuadroEnCanvas();
+            registrarRafaga(1, 0, "unico");
+            rafaga = resultadoRafagaSimple();
+          }
           estado.cuadroAnalisis = estado.cuadro;
-          estado.establePrevio = Boolean(rafaga && rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2);
+          estado.establePrevio = Boolean(rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2);
           if (estado.decodificarQr) {
             let textoQr = "";
             try {

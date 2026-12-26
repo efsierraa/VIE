@@ -971,6 +971,7 @@
       histograma: new Uint32Array(256),
       ultimoZxing: 0,
       ultimoMejorado: 0,
+      detectando: false,
       rafagaCanvas: null,
       rafagaContexto: null,
       rafagaBuffers: null,
@@ -1313,6 +1314,17 @@
   }
 
   async function detectarTextoDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor || motor.detectando) return "";
+    motor.detectando = true;
+    try {
+      return await detectarTextoDocumentoInterno(inst, video);
+    } finally {
+      if (inst.motorDocumento === motor) motor.detectando = false;
+    }
+  }
+
+  async function detectarTextoDocumentoInterno(inst, video) {
     const motor = inst.motorDocumento;
     if (!motor) return "";
     let canvas = null;
