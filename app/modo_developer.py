@@ -276,7 +276,12 @@ def normalizar_duracion(valor: str | int | None) -> int:
 
 
 def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str, str]:
-    """Valida el contenido real y devuelve (mime, extensión)."""
+    """Valida el contenido real y devuelve (mime, extensión).
+
+    La validación es de firma/estructura mínima: EBML con DocType ``webm`` en
+    los primeros 4096 bytes o caja ``ftyp`` con brand de video explícito. Es
+    una barrera de formato, no un decodificador de contenedor.
+    """
     if not datos:
         raise CapturaInvalida("error.api.developer_archivo_vacio")
     if len(datos) > MAX_VIDEO_BYTES:
@@ -808,7 +813,7 @@ def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) ->
                 )
             )
             db.commit()
-            if actualizada:
+            if actualizada or db.is_active:
                 db.refresh(captura)
             return
         except Exception:
@@ -867,8 +872,9 @@ async def enviar_correo_captura(
         raise SMTPNoDisponible()
 
     # Reclamo atómico antes de abrir SMTP: dos pestañas no pueden duplicar el
-    # correo. El plazo de 15 min supera con holgura el timeout SMTP de 15 s y
-    # permite retomar un reclamo abandonado por un proceso caído.
+    # correo. CLAIM_ENVIO_MINUTOS debe superar siempre el peor caso SMTP; el
+    # timeout de red es 15 s, así que 15 min deja margen sin reclamar un envío
+    # vivo y permite retomar uno abandonado por un proceso caído.
     ahora = utcnow()
     limite_viejo = ahora - timedelta(minutes=CLAIM_ENVIO_MINUTOS)
     reclamada = (

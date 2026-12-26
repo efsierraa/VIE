@@ -871,14 +871,19 @@
   function resumirTextoLog(valor) {
     const texto = typeof valor === "string" ? valor : String(valor || "");
     if (!texto) return null;
-    // Solo longitud: no se persiste el código ni un derivado determinista.
+    // Solo se registra la longitud como metainformación mínima; no se persiste
+    // el código ni un hash/derivado del contenido.
     return "len:" + texto.length;
   }
 
+  let infoAceleracionCache = null;
+
   function infoAceleracionSeguro(api) {
-    return api && typeof api.informacionAceleracion === "function"
+    if (infoAceleracionCache) return infoAceleracionCache;
+    infoAceleracionCache = api && typeof api.informacionAceleracion === "function"
       ? api.informacionAceleracion()
       : {};
+    return infoAceleracionCache;
   }
 
   function emitirEventoIA(tipo, datos) {
@@ -1533,19 +1538,20 @@
         restauracion.ultimoIntento = Date.now();
         if (actualizarResumen) actualizarResumen();
         const abortado = estado.generacion !== generacion;
-        const info = infoAceleracionSeguro(api);
-        emitirEventoIA("restauracion", {
-          ok: !abortado && Boolean(resumenTexto) && !errorIntento,
-          abortado,
-          ms: Date.now() - inicioIntento,
-          perfiles: perfilesResumen,
-          candidatos: candidatosResumen,
-          sueltos: sueltosResumen,
-          texto: resumirTextoLog(resumenTexto),
-          calidad: resumenCalidad,
-          error: errorIntento,
-          backend: (info && info.backend) || "js",
-        });
+        if (!abortado) {
+          const info = infoAceleracionSeguro(api);
+          emitirEventoIA("restauracion", {
+            ok: Boolean(resumenTexto) && !errorIntento,
+            ms: Date.now() - inicioIntento,
+            perfiles: perfilesResumen,
+            candidatos: candidatosResumen,
+            sueltos: sueltosResumen,
+            texto: resumirTextoLog(resumenTexto),
+            calidad: resumenCalidad,
+            error: errorIntento,
+            backend: (info && info.backend) || "js",
+          });
+        }
       }
     }
 

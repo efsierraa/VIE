@@ -44,7 +44,7 @@
     if (typeof valor === "boolean") return valor;
     if (profundidad >= 3) return "[objeto]";
     if (Array.isArray(valor)) {
-      return valor.slice(0, 10).map((item) => sanear(item, profundidad + 1, clave));
+      return valor.slice(0, 10).map((item) => sanear(item, profundidad + 1, ""));
     }
     if (typeof valor === "object") {
       const salida = {};
@@ -105,7 +105,7 @@
   }
 
   function eventosEnOrden() {
-    if (!desbordado || inicioBuffer === 0) return eventos;
+    if (eventos.length < MAX_EVENTOS) return eventos;
     return eventos.slice(inicioBuffer).concat(eventos.slice(0, inicioBuffer));
   }
 

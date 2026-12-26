@@ -323,6 +323,8 @@
   }
 
   function reiniciarRevision() {
+    clearInterval(estado.intervaloIndicador);
+    estado.intervaloIndicador = null;
     limpiarListenerTramo();
     liberarPreview();
     estado.blob = null;
@@ -476,6 +478,8 @@
     if (estado.grabando) return;
     clearTimeout(estado.bucle);
     estado.bucle = null;
+    clearInterval(estado.intervaloIndicador);
+    estado.intervaloIndicador = null;
     estado.camara = false;
     if (estado.reader && typeof estado.reader.liberar === "function") {
       try { estado.reader.liberar(); } catch (err) { console.debug("liberar lector:", err); }
@@ -623,7 +627,7 @@
   }
 
   function detenerGrabacion() {
-    if (!estado.grabando || !estado.recorder) return;
+    if (!estado.grabando || !estado.recorder || estado.finalizandoGrabacion) return;
     try {
       estado.recorder.stop();
     } catch (err) {
@@ -642,6 +646,7 @@
     clearInterval(estado.intervaloIndicador);
     estado.intervaloIndicador = null;
     estado.durationMs = Math.min(MAX_DURACION_MS, Math.max(0, Date.now() - estado.inicioGrabacion));
+    estado.inicioGrabacion = 0;
     estado.anchoPx = video.videoWidth || estado.anchoPx;
     estado.altoPx = video.videoHeight || estado.altoPx;
     if (estado.sobreLimite) {
@@ -860,10 +865,10 @@
       mostrarEstado("developer.estado_error");
     } finally {
       estado.guardando = false;
-      estado.enviando = enviosEnCurso.size > 0;
+      estado.enviando = Boolean(uuidParaEnviar) || enviosEnCurso.size > 0;
       actualizarBotones();
     }
-    if (uuidParaEnviar) await enviarCaptura(uuidParaEnviar);
+    if (uuidParaEnviar) await enviarCaptura(uuidParaEnviar, true);
   }
 
   async function guardarSoloLogs() {

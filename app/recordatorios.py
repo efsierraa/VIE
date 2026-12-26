@@ -188,8 +188,8 @@ class AdaptadorEmail:
                 or not re.fullmatch(r"X-[A-Za-z0-9-]{1,80}", nombre, re.IGNORECASE)
                 or "\n" in nombre
                 or "\r" in nombre
-                or "\n" in valor
-                or "\r" in valor
+                or len(valor) > 300
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in valor)
             ):
                 log.warning(
                     "correo_cabecera_ignorada nombre=%s motivo=%s",

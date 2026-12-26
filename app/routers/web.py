@@ -2758,15 +2758,21 @@ def plataforma_page(
         )
         for fila in filas_auditoria:
             auditoria_developer[fila.target_user_id] = fila
-    lista_developer = [
-        {
-            "u": cuenta,
-            "conjunto_codigo": getattr(cuenta.conjunto, "code", "") or "",
-            "desde": getattr(auditoria_developer.get(cuenta.id), "created_at", None),
-            "por": getattr(auditoria_developer.get(cuenta.id), "actor_username", "") or "",
-        }
-        for cuenta in cuentas_developer
-    ]
+    lista_developer = []
+    for cuenta in cuentas_developer:
+        codigo = getattr(cuenta.conjunto, "code", "") or ""
+        codigo_visible = (
+            f"{codigo[:2]}…{codigo[-2:]}" if len(codigo) > 4 else ""
+        )
+        fila_auditoria = auditoria_developer.get(cuenta.id)
+        lista_developer.append(
+            {
+                "u": cuenta,
+                "conjunto_codigo": codigo_visible,
+                "desde": getattr(fila_auditoria, "created_at", None),
+                "por": getattr(fila_auditoria, "actor_username", "") or "",
+            }
+        )
     directorio_developer = modo_developer.info_directorio(db)
     try:
         ventana_web = estadisticas_web.normalizar_ventana(web_ventana)

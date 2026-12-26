@@ -426,9 +426,12 @@ document.addEventListener("submit", async evento => {
       if (!campoUsuario || !campoCodigo) return;
       const username = String(campoUsuario.value || "").trim();
       const conjuntoCodigo = String(campoCodigo.value || "").trim();
+      campoUsuario.value = username;
+      campoCodigo.value = conjuntoCodigo;
       const cumpleCampo = (campo) => {
         if (campo.validity) return campo.validity.valid;
         const valorCampo = String(campo.value || "");
+        if (campo.required && !valorCampo.trim()) return false;
         if (!valorCampo.trim()) return false;
         const patron = campo.getAttribute("pattern");
         if (patron) {

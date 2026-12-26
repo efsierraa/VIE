@@ -1045,9 +1045,6 @@ def _purgar_datos_de_conjuntos(
             conteo["auditoria_developer"] += consulta_target.delete(
                 synchronize_session=False
             )
-            db.query(DeveloperAccessAudit).filter(
-                DeveloperAccessAudit.actor_id.in_(lote)
-            ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
             db.query(SolicitudPagoManual)
@@ -1293,8 +1290,10 @@ def _es_clave_archivo_developer(clave: object) -> bool:
     return (
         isinstance(clave, tuple)
         and len(clave) == 2
-        and str(clave[0]) == "developer"
-        and bool(str(clave[1]))
+        and isinstance(clave[0], str)
+        and isinstance(clave[1], str)
+        and clave[0] == "developer"
+        and bool(clave[1])
     )
 
 
@@ -1312,7 +1311,10 @@ def _eliminar_archivos(
                     resumen["archivos_adjuntos_error"] += 1
                     continue
                 if base_developer is None:
-                    log.warning("prueba_purga_directorio_developer_no_disponible")
+                    log.warning(
+                        "prueba_purga_directorio_developer_no_disponible nombre=%s",
+                        str(clave[1])[:120],
+                    )
                     resumen["archivos_adjuntos_error"] += 1
                     continue
                 nombre = str(clave[1])
