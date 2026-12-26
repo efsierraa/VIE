@@ -229,6 +229,8 @@ excepciones bilingües indicadas. Son documentos de trabajo técnico, no guías 
   `docs/zoom-camara.md`;
 - `docs/integraciones.md`, `docs/suscripciones.md` y `docs/whatsapp-twilio.md`
   (detalle técnico y de proveedores);
+- `docs/estadisticas-web.md` (guía técnica de operador para `VIE_GEOIP_DB`, retención
+  y API; la wiki y los README sí se traducen en los cuatro idiomas);
 - `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`, `docs/respaldos-evidencia.md`,
   `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
 

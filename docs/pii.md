@@ -141,6 +141,8 @@ reversible existente, **Excepción** documentada abajo.
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet con `VIE_CREDENTIALS_KEY` | Cifrado existente | Nunca se exponen |
 | `integration_settings` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sin identidad | Exclusión | Solo conteo diario global |
+| `visitas_web_hora` | `hora_utc`, `pais`, `ciudad`, `visitas` | — | Sin identidad; agregado | Exclusión | Solo páginas públicas anónimas; no guarda IP, usuario, ruta ni query; retención 13 meses; nombres de ciudades nunca se publican en la landing |
+| `estadisticas_web_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Solo `superadmin`; interruptor `mostrar_en_landing` apagado por defecto |
 | `marca_logos` | `imagen` | — | Binario PNG | Sin PII; `creado_por_id` se desvincula al purgar usuarios | Logo servido con sesión o token de reclamo; retención pagada lo conserva; la purga de prueba lo elimina según el ámbito |
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / entero | Nombre cifrado; se anonimiza al eliminar la Organización en la purga de prueba | Solo BD; `detalle` contiene temas y hashes; sin binarios |
 
@@ -227,6 +229,11 @@ cuando la purga de terminales a los 12 meses elimina la fila; las visitas activa
 datos de la visita conservan la retención existente.
 El cifrado no cambia los plazos ni el borrado; al borrar una fila se borran sus tokens
 y hashes.
+
+Los agregados `visitas_web_hora` se purgan a los 13 meses en el barrido diario y al
+arrancar; no contienen IP ni identificadores. La fila única `estadisticas_web_config`
+conserva el último cambio del interruptor público y el actor cifrado; la landing solo
+recibe totales agregados, nunca nombres de ciudades ni datos personales.
 
 ## Encaje con SOC 2 y Ley 1581
 

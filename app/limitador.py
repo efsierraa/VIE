@@ -271,6 +271,19 @@ def ip_cliente(request: Request) -> str:
     return _identificador_peer(peer)
 
 
+def cabecera_borde_confiable(request: Request) -> bool:
+    """Indica si el peer puede dictar cabeceras de ciudad de Cloudflare.
+
+    Es la autoridad única de confianza: exige modo `cf-connecting-ip` y
+    `VIE_TRUSTED_PROXIES` definido, y que el peer pertenezca a esas redes.
+    `VIE_PROXY_CONFIABLE=1` sin redes no basta para cabeceras de ciudad porque
+    un cliente directo podría falsificarlas.
+    """
+    if MODO_IP != "cf-connecting-ip" or not PROXIES_CONFIABLES:
+        return False
+    return _peer_confiable(_peer(request))
+
+
 def ruta_sin_limite(path: str) -> bool:
     """Rutas que no consumen el límite global: /health, /i18n y /static."""
     limpio = unquote(path or "").replace("\\", "/")

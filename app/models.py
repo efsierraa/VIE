@@ -800,6 +800,43 @@ for _modelo, _pares in _HASH_PII.items():
     _sincronizar_hash_pii(_modelo, _pares)
 
 
+class VisitaWebHora(Base):
+    """Contador agregado de páginas públicas vistas por hora y ciudad (#363).
+
+    Una fila por hora UTC + país + ciudad; `visitas` no identifica personas ni
+    guarda IP, usuario, ruta, query string ni cookie. Los valores desconocidos
+    usan cadena vacía como centinela no nulo para que el upsert agrupe igual en
+    SQLite y PostgreSQL. La clave compuesta ordena por hora para los rangos.
+    """
+
+    __tablename__ = "visitas_web_hora"
+
+    hora_utc = Column(DateTime, primary_key=True)
+    pais = Column(String(2), primary_key=True, default="")
+    ciudad = Column(String(120), primary_key=True, default="")
+    visitas = Column(Integer, default=0, nullable=False, server_default="0")
+
+
+class EstadisticasWebConfig(Base):
+    """Interruptor global de la versión pública de estadísticas en la landing.
+
+    Fila única `id=1`; nace apagada (`mostrar_en_landing=False`) y solo la
+    superadministración la enciende desde `/plataforma`. Guarda quién hizo el
+    último cambio como PII cifrada, igual que las demás configuraciones.
+    """
+
+    __tablename__ = "estadisticas_web_config"
+
+    id = Column(Integer, primary_key=True)
+    mostrar_en_landing = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    actualizado_por = Column(pii.PiiText)
+    actualizado_at = Column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class AsistenteUsoDiario(Base):
     """Contador diario global de solicitudes que llegan al modelo.
 

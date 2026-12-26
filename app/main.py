@@ -18,6 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import String, inspect, text
+from starlette.background import BackgroundTasks
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -28,6 +29,7 @@ from sqlalchemy.exc import (
 )
 
 from app import (
+    estadisticas_web,
     i18n,
     integraciones,
     limitador,
@@ -1370,6 +1372,7 @@ _PII_TABLAS = {
         "hashes": (("actor_hash", "actor", "username"),),
     },
     "integration_settings": {"texto": ("actualizado_por",)},
+    "estadisticas_web_config": {"texto": ("actualizado_por",)},
     "auditoria_marca_organizacion": {"texto": ("actor_username",)},
 }
 
@@ -2428,6 +2431,16 @@ def _ejecutar_retencion_suscripciones() -> None:
                 _sin_credenciales(str(exc))[:200],
             )
             _rollback_barrido(db, "barrido_recordatorios_prueba")
+    with SessionLocal() as db:
+        try:
+            estadisticas_web.purgar_visitas_antiguas(db)
+        except Exception as exc:
+            _vie_log.warning(
+                "barrido_visitas_web_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                _sin_credenciales(str(exc))[:200],
+            )
+            _rollback_barrido(db, "barrido_visitas_web")
 
 
 def _reportar_barrido(tarea: asyncio.Task, nombre: str = "barrido_recordatorios") -> None:
@@ -2500,6 +2513,20 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
             if detener():
                 return
             limpieza(db)
+    # La retención de agregados web vive en su propia sesión y try/except para
+    # que un fallo no aborte las demás limpiezas del arranque.
+    if not detener():
+        with SessionLocal() as db:
+            try:
+                estadisticas_web.purgar_visitas_antiguas(db)
+            except Exception as exc:
+                _vie_log.warning(
+                    "barrido_visitas_web_error tipo=%s", type(exc).__name__
+                )
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
 
 
 def _lanzar_trabajo_arranque(
@@ -2748,6 +2775,10 @@ async def lifespan(app: FastAPI):
     retencion.add_done_callback(
         lambda tarea: _reportar_barrido(tarea, "barrido_retencion_suscripciones")
     )
+    volcado_web = asyncio.create_task(estadisticas_web.bucle_volcado())
+    volcado_web.add_done_callback(
+        lambda tarea: _reportar_barrido(tarea, "bucle_volcado_estadisticas_web")
+    )
     try:
         yield
     finally:
@@ -2755,11 +2786,14 @@ async def lifespan(app: FastAPI):
         app.state.parada_arranque.set()
         barrido.cancel()
         retencion.cancel()
+        volcado_web.cancel()
         preparacion.cancel()
         with suppress(asyncio.CancelledError):
             await barrido
         with suppress(asyncio.CancelledError):
             await retencion
+        with suppress(asyncio.CancelledError):
+            await volcado_web
         with suppress(asyncio.CancelledError, asyncio.TimeoutError):
             await asyncio.wait_for(preparacion, timeout=ESPERA_APAGADO_SEGUNDOS)
         tardia = getattr(app.state, "tarea_tardia", None)
@@ -2787,6 +2821,10 @@ async def lifespan(app: FastAPI):
             mercadopago.cerrar_cliente()
         except Exception as exc:
             _vie_log.warning("mercadopago_cierre_error tipo=%s", type(exc).__name__)
+        try:
+            estadisticas_web.cerrar_geo()
+        except Exception as exc:
+            _vie_log.warning("geoip_cierre_error tipo=%s", type(exc).__name__)
 
 
 class EstaticosConCache(StaticFiles):
@@ -2940,6 +2978,43 @@ async def limite_global(request: Request, call_next):
             headers={"Retry-After": str(espera)},
         )
     return await call_next(request)
+
+
+def _registrar_visita_web_segura(ip: str, pais: str, ciudad: str) -> None:
+    """Respaldo final: una visita nunca propaga una excepción a la respuesta."""
+    try:
+        estadisticas_web.registrar_visita(ip, pais, ciudad)
+    except Exception as exc:
+        _vie_log.warning("visita_web_registro_error tipo=%s", type(exc).__name__)
+
+
+@app.middleware("http")
+async def registrar_visitas_web(request: Request, call_next):
+    """Cuenta páginas públicas anónimas en segundo plano, sin bloquear.
+
+    Solo encola visitas con 200 HTML de la lista blanca; nunca guarda IP ni
+    ruta y cualquier fallo se queda en el búfer de estadísticas. Conserva las
+    tareas de fondo que la ruta ya hubiera programado.
+    """
+    respuesta = await call_next(request)
+    try:
+        if not estadisticas_web.debe_contar(request, respuesta):
+            return respuesta
+        ip, pais, ciudad = estadisticas_web.datos_de_visita(request)
+        anterior = respuesta.background
+        tareas = BackgroundTasks()
+        if isinstance(anterior, BackgroundTasks):
+            # Copia la lista para no mutar un BackgroundTasks compartido.
+            tareas.tasks = list(anterior.tasks)
+        elif anterior is not None:
+            tareas.tasks.append(anterior)
+        tareas.add_task(_registrar_visita_web_segura, ip, pais, ciudad)
+        respuesta.background = tareas
+    except Exception as exc:
+        _vie_log.warning(
+            "visita_web_middleware_error tipo=%s", type(exc).__name__
+        )
+    return respuesta
 
 
 @app.middleware("http")

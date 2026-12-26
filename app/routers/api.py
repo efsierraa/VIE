@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, marca, origen, pii, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, origen, pii, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.auth import (
     current_user_or_none,
@@ -5935,6 +5935,56 @@ def actualizar_asistente(
             ",".join(sorted(campos_registrados)),
         )
     return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
+
+
+class EstadisticasWebConfigIn(BaseModel):
+    mostrar_en_landing: bool
+
+
+@router.patch("/plataforma/estadisticas-web/config")
+def actualizar_config_estadisticas_web(
+    request: Request,
+    data: EstadisticasWebConfigIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Enciende o apaga la versión pública de estadísticas en la landing."""
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
+    try:
+        mostrar = estadisticas_web.actualizar_mostrar_en_landing(
+            db, data.mostrar_en_landing, admin.username
+        )
+    except ValueError:
+        raise HTTPException(400, "error.estadisticas.config_invalida")
+    return JSONResponse(
+        {
+            "ok": True,
+            "config": {"mostrar_en_landing": mostrar},
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/plataforma/estadisticas-web")
+def estadisticas_web_plataforma(
+    request: Request,
+    ventana: str | None = None,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Visitas agregadas por ciudad y ventana; solo superadministración.
+
+    Vuelca el búfer antes de leer para incluir las visitas recientes; el handler
+    sincrónico corre en el threadpool y puede esperar el lock del volcado sin
+    bloquear el event loop. No acepta bearer de exportación ni cachea datos.
+    """
+    try:
+        clave = estadisticas_web.normalizar_ventana(ventana)
+    except estadisticas_web.VentanaInvalida:
+        raise HTTPException(400, "error.estadisticas.ventana_invalida")
+    estadisticas_web.volcar_pendientes()
+    datos = estadisticas_web.resumen(db, clave)
+    return JSONResponse(datos, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/plataforma/asistente/resumen")

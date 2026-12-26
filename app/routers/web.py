@@ -26,6 +26,7 @@ from app import (
     asistente_conjunto,
     asistente_presupuesto,
     asistente_soporte,
+    estadisticas_web,
     i18n,
     integraciones,
     marca,
@@ -298,6 +299,7 @@ NAVEGACION = {
     ],
     ROLE_SUPERADMIN: [
         ("plataforma", "/plataforma", "nav.plataforma"),
+        ("estadisticas-web", "/plataforma#estadisticas-web", "nav.estadisticas_web"),
         ("soporte", "/admin/soporte", "nav.soporte"),
     ],
 }
@@ -921,6 +923,16 @@ def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
         config = suscripciones.config_lectura(db)
+        estadisticas_landing = None
+        try:
+            if estadisticas_web.mostrar_en_landing(db):
+                estadisticas_landing = estadisticas_web.resumen_publico(db)
+        except Exception as exc:
+            # La landing nunca se cae por estadísticas: se oculta la sección.
+            log.warning(
+                "estadisticas_landing_render_error tipo=%s",
+                type(exc).__name__,
+            )
         return templates.TemplateResponse(
             request,
             "landing.html",
@@ -929,6 +941,7 @@ def home(request: Request, db: Session = Depends(get_db)):
                 "tabs": [],
                 "config": config,
                 "email_ventas": suscripciones.email_ventas(),
+                "estadisticas_landing": estadisticas_landing,
             },
         )
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
@@ -2504,6 +2517,7 @@ def plataforma_page(
     request: Request,
     org: str | None = None,
     conjunto: str | None = None,
+    web_ventana: str | None = None,
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -2623,6 +2637,17 @@ def plataforma_page(
         conjunto_recomendado = None
 
     panel_suscripciones = _contexto_suscripciones_plataforma(db)
+    try:
+        ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
+    except estadisticas_web.VentanaInvalida:
+        ventana_web = estadisticas_web.VENTANA_DEFECTO
+    try:
+        estadisticas_web_landing = estadisticas_web.mostrar_en_landing(db)
+    except Exception as exc:
+        log.warning(
+            "estadisticas_plataforma_config_error tipo=%s", type(exc).__name__
+        )
+        estadisticas_web_landing = False
     response = templates.TemplateResponse(
         request,
         "plataforma.html",
@@ -2665,6 +2690,8 @@ def plataforma_page(
             "max_referencia_manual": panel_suscripciones["max_referencia_manual"],
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
             "temas": marca.opciones_tema(),
+            "estadisticas_web_landing": estadisticas_web_landing,
+            "web_ventana": ventana_web,
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

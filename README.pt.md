@@ -763,6 +763,28 @@ Ingressa com código `plataforma` e esse usuário. Se o superadministrador perde
 os códigos de backup, a recuperação também é por console:
 `seed_platform.py --reset-2fa --usuario jefe`.
 
+### Estatísticas web
+
+Em `/plataforma → Estatísticas web`, a superadministração consulta páginas vistas públicas
+agrupadas por cidade, com janela móvel em UTC: últimas 24 horas (por hora), últimos 7 dias,
+últimos 30 dias ou últimos 12 meses. Apenas páginas públicas anônimas são contadas (landing,
+login, sobre, assinatura e condições); páginas internas, rotas com token, bots, prefetch e
+sessões são excluídos. Não se guarda IP, usuário, rota, query string nem identificador:
+apenas agregados por hora UTC, país e cidade. A cidade é estimada por uma base local
+configurável em `VIE_GEOIP_DB` (MaxMind GeoLite2 City ou DB-IP City Lite) ou por cabeçalhos
+confiáveis de uma borda como a Cloudflare; sem fonte, as visitas são agrupadas como «Sem
+cidade». O cartão mostra páginas vistas totais, cidades distintas, média por hora/dia/mês,
+pico do período, variação frente ao período anterior e porcentagem com localização
+conhecida, além do top 10 de cidades + «Outras cidades» + «Sem cidade», com porcentagens
+sobre o total; retenção de 13 meses com limpeza diária e na inicialização.
+
+O mesmo cartão ativa ou desativa, desligado por padrão, um bloco público opcional na landing
+(`/`). Ligado, a landing mostra apenas o total de páginas vistas dos últimos 30 dias (UTC) e
+a quantidade de cidades distintas, sem nomes de cidades, sem JavaScript e sem endpoint
+público. Se não houver dados, faltar a fonte de cidade ou a consulta falhar, a seção fica
+oculta ou mostra apenas o total. Detalhe técnico em
+[docs/estadisticas-web.md](docs/estadisticas-web.md).
+
 ### Convites de contas
 
 A partir de `/plataforma`, o superadministrador cria a organização, o condomínio e seu primeiro
@@ -857,6 +879,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PROXY_CONFIABLE` | `1` aceita o cabeçalho mesmo sem `VIE_TRUSTED_PROXIES` (só atrás de um edge) | vazio |
 | `VIE_PROXY_HOPS` | Saltos confiáveis a partir da direita com `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IPs/CIDR de proxies cujo cabeçalho é aceito | vazio |
+| `VIE_GEOIP_DB` | Caminho para a base MMDB local (GeoLite2-City ou DB-IP City Lite) usada para estimar cidade e país das páginas vistas; vazio = apenas cabeçalhos confiáveis ou «Sem cidade» | vazio |
 | `VIE_DEFAULT_ORG_NAME` | Organização dos dados migrados | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Condomínio dos dados migrados | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login desse condomínio | `principal` |
