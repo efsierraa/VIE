@@ -577,7 +577,7 @@ def test_purga_de_conjunto_limpia_capturas_y_archivos(client, entorno, monkeypat
     from app.pruebas_gratuitas import _eliminar_archivos
 
     resumen = {"archivos_adjuntos_eliminados": 0, "archivos_adjuntos_error": 0}
-    _eliminar_archivos(archivos, resumen)
+    _eliminar_archivos(archivos, resumen, Path(entorno["dir"]))
     assert resumen["archivos_adjuntos_eliminados"] >= 2
     assert not video.exists() and not sidecar.exists()
 

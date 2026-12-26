@@ -1786,7 +1786,10 @@ def _asegurar_indice_developer_captures() -> None:
                 minuscula = str(definicion).lower()
                 if "unique" in minuscula and "where" in minuscula and "sha256" in minuscula:
                     return
-                conn.exec_driver_sql("DROP INDEX IF EXISTS ix_developer_captures_sha_label")
+                _vie_log.error(
+                    "developer_captures_indice_definicion_inesperada; no se modifica automaticamente"
+                )
+                return
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_developer_captures_sha_label "
                 "ON developer_captures (sha256, label) WHERE sha256 IS NOT NULL"
@@ -1794,9 +1797,9 @@ def _asegurar_indice_developer_captures() -> None:
     except SQLAlchemyError as exc:
         if _error_de_conexion(exc):
             raise
-        # No se tumba el arranque por un índice de migración; el error queda
-        # registrado para revisarlo. create_all ya lo crea en bases nuevas.
-        _vie_log.warning(
+        # Se distingue del camino normal: si el índice no se crea, la base
+        # existente queda sin la unicidad parcial y se registra como error.
+        _vie_log.error(
             "developer_captures_indice_migracion_fallo original=%s", exc, exc_info=True
         )
 

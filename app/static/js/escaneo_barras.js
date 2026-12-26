@@ -880,8 +880,9 @@
   function resumirTextoLog(valor) {
     const texto = typeof valor === "string" ? valor : String(valor || "");
     if (!texto) return null;
-    // Solo longitud y huella no reversible: permite correlacionar intentos
-    // sin persistir el código leído en logs, sidecar ni correo.
+    // Solo longitud y huella FNV-1a (no criptográfica): minimiza el texto en
+    // logs, sidecar y correo; sirve para correlacionar intentos, no como hash
+    // de seguridad.
     return "len:" + texto.length + ":" + huellaTextoLog(texto);
   }
 
@@ -1286,6 +1287,7 @@
       let resumenTexto = null;
       let resumenCalidad = 0;
       let errorIntento = null;
+      let actualizarResumen = null;
       try {
         if (!restauracion.restaurador) {
           if (Array.isArray(restauracion.modelo) && typeof api.crearRestauradorMultiple === "function") {
@@ -1300,6 +1302,19 @@
         const candidatos = new Map();
         const sueltos = [];
         const perfiles = [];
+        actualizarResumen = () => {
+          perfilesResumen = perfiles.length;
+          candidatosResumen = Array.from(candidatos.values())
+            .sort((a, b) => b.calidad - a.calidad || b.veces - a.veces || a.costo - b.costo)
+            .slice(0, 3)
+            .map((c) => ({
+              texto: resumirTextoLog(c.texto),
+              veces: c.veces,
+              resid: Number.isFinite(c.resid) ? c.resid : null,
+              calidad: c.calidad,
+            }));
+          sueltosResumen = sueltos.length;
+        };
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
         const patronGuia = typeof api.normalizarPatron === "function"
           ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
@@ -1417,17 +1432,6 @@
           }
           if (candidatos.size || sueltos.length) break;
         }
-        perfilesResumen = perfiles.length;
-        candidatosResumen = Array.from(candidatos.values())
-          .sort((a, b) => b.calidad - a.calidad || b.veces - a.veces || a.costo - b.costo)
-          .slice(0, 3)
-          .map((c) => ({
-            texto: resumirTextoLog(c.texto),
-            veces: c.veces,
-            resid: Number.isFinite(c.resid) ? c.resid : null,
-            calidad: c.calidad,
-          }));
-        sueltosResumen = sueltos.length;
         if (!perfiles.length) return resultadoRestauracionVacio();
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
@@ -1523,6 +1527,7 @@
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
+        if (actualizarResumen) actualizarResumen();
         const info = infoAceleracionSeguro(api);
         emitirEventoIA("restauracion", {
           ok: Boolean(resumenTexto) && !errorIntento,

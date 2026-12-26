@@ -61,8 +61,9 @@
   } catch (err) {
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
   }
-  const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
-  const MAX_DURACION_MS = 60000;
+  const labIa = $("lab-ia");
+  const MAX_VIDEO_BYTES = Number(labIa && labIa.dataset.maxVideoBytes) || 15 * 1024 * 1024;
+  const MAX_DURACION_MS = Number(labIa && labIa.dataset.maxDuracionMs) || 60000;
   const INTERVALO_LECTURA_MS = 150;
   const MAX_LOGS_VISIBLES = 80;
   const CLAVES_ETIQUETA = Object.freeze({
@@ -117,20 +118,33 @@
     return clave;
   }
 
+  let localeResuelto = "";
+  const formatosNumero = new Map();
+
   function localeActual() {
+    if (localeResuelto) return localeResuelto;
     try {
-      if (typeof window.localeDeIdioma === "function") return window.localeDeIdioma();
+      if (typeof window.localeDeIdioma === "function") {
+        localeResuelto = window.localeDeIdioma();
+        return localeResuelto;
+      }
     } catch (err) { /* usa el locale del documento */ }
-    return document.documentElement.lang || "es-CO";
+    localeResuelto = document.documentElement.lang || "es-CO";
+    return localeResuelto;
   }
 
   function formatearNumero(valor, decimales = 1) {
     const numero = Number(valor) || 0;
     try {
-      return new Intl.NumberFormat(localeActual(), {
-        minimumFractionDigits: decimales,
-        maximumFractionDigits: decimales,
-      }).format(numero);
+      let formato = formatosNumero.get(decimales);
+      if (!formato) {
+        formato = new Intl.NumberFormat(localeActual(), {
+          minimumFractionDigits: decimales,
+          maximumFractionDigits: decimales,
+        });
+        formatosNumero.set(decimales, formato);
+      }
+      return formato.format(numero);
     } catch (err) {
       return numero.toFixed(decimales);
     }

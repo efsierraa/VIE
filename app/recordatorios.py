@@ -185,7 +185,7 @@ class AdaptadorEmail:
                 not nombre
                 or not valor
                 or not nombre.lower().startswith("x-")
-                or not re.fullmatch(r"X-[A-Za-z0-9-]{1,80}", nombre)
+                or not re.fullmatch(r"X-[A-Za-z0-9-]{1,80}", nombre, re.IGNORECASE)
                 or "\n" in nombre
                 or "\r" in nombre
                 or "\n" in valor

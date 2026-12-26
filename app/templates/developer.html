@@ -11,7 +11,7 @@
   <a class="button secundario" href="#capturas">{{ t('developer.tab_capturas') }}</a>
 </nav>
 
-<section class="card" id="lab-ia" aria-labelledby="developer-lab-titulo">
+<section class="card" id="lab-ia" aria-labelledby="developer-lab-titulo" data-max-video-bytes="{{ max_video_bytes }}" data-max-duracion-ms="{{ max_duracion_ms }}">
   <h2 id="developer-lab-titulo">{{ t('developer.lab_titulo') }}</h2>
   <p class="hint">{{ t('developer.lab_ayuda', max_mb=max_video_mb, max_s=max_duracion_s)|html_catalogo }}</p>
   <p class="hint">{{ t('developer.directorio_actual', ruta=directorio_developer.efectivo) }}</p>

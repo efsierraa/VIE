@@ -7317,8 +7317,10 @@ def actualizar_directorio_developer(
 
 
 def _captura_http_error(exc: modo_developer.CapturaInvalida, request: Request):
-    codigo = 413 if "grande" in exc.clave else 400
-    return HTTPException(codigo, i18n.tr(request, exc.clave, **exc.parametros))
+    return HTTPException(
+        getattr(exc, "estado_http", 400),
+        i18n.tr(request, exc.clave, **exc.parametros),
+    )
 
 
 @router.get("/developer/capturas")

@@ -33,7 +33,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import mercadopago, pii
-from app.modo_developer import directorio_material
+from app.modo_developer import CapturaInvalida, directorio_material
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
@@ -1043,11 +1043,15 @@ def _purgar_datos_de_conjuntos(
             db.query(DeveloperAccessAudit).filter(
                 DeveloperAccessAudit.actor_id.in_(lote)
             ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
-    for fila in db.query(DeveloperAccessAudit).filter(
-        DeveloperAccessAudit.actor_id.isnot(None)
-    ).all():
-        if db.get(User, fila.actor_id) is None:
-            fila.actor_id = None
+        existe_actor = (
+            db.query(User.id)
+            .filter(User.id == DeveloperAccessAudit.actor_id)
+            .exists()
+        )
+        db.query(DeveloperAccessAudit).filter(
+            DeveloperAccessAudit.actor_id.isnot(None),
+            ~existe_actor,
+        ).update({DeveloperAccessAudit.actor_id: None}, synchronize_session=False)
 
     for lote in _lotes(suscripcion_ids):
         conteo["solicitudes_pago_manual"] += (
@@ -1293,19 +1297,9 @@ def _purgar_una_prueba(
 def _eliminar_archivos(
     claves: list[str | tuple[str, str]],
     resumen: dict[str, int],
-    db: Session | None = None,
+    base_developer: Path | None,
 ) -> None:
     base_feedback = directorio_adjuntos().resolve()
-    try:
-        base_developer = directorio_material(db).resolve()
-    except Exception as exc:
-        log.warning(
-            "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
-            type(exc).__name__,
-            str(exc)[:200],
-            exc_info=True,
-        )
-        base_developer = None
     for clave in claves:
         try:
             if isinstance(clave, tuple) and len(clave) == 2:
@@ -1326,8 +1320,7 @@ def _eliminar_archivos(
                 or nombre in (".", "..")
                 or "/" in nombre
                 or "\\" in nombre
-                or ".." in Path(nombre).parts
-                or nombre != Path(nombre).name
+                or Path(nombre).name != nombre
             ):
                 log.warning("prueba_purga_archivo_ruta_invalida")
                 resumen["archivos_adjuntos_error"] += 1
@@ -1418,7 +1411,17 @@ def purgar_pruebas_vencidas(
             resumen["errores"] += 1
             continue
         _sumar(resumen, resultado["conteo"])
-        _eliminar_archivos(resultado.get("archivos") or [], resumen, db=db)
+        try:
+            base_developer = directorio_material(db).resolve()
+        except (OSError, ValueError, CapturaInvalida) as exc:
+            log.warning(
+                "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                str(exc)[:200],
+                exc_info=True,
+            )
+            base_developer = None
+        _eliminar_archivos(resultado.get("archivos") or [], resumen, base_developer)
 
     if resumen["pruebas"] or resumen["conjuntos"]:
         log.info(

@@ -63,9 +63,10 @@ MIMES_OPCIONALES = ("", "application/octet-stream")
 class CapturaInvalida(ValueError):
     """Error de validación de una captura; ``clave`` es la clave i18n."""
 
-    def __init__(self, clave: str, **parametros):
+    def __init__(self, clave: str, *, estado_http: int = 400, **parametros):
         super().__init__(clave)
         self.clave = clave
+        self.estado_http = estado_http
         self.parametros = parametros
 
 
@@ -93,11 +94,27 @@ class EnvioEnCurso(RuntimeError):
         self.clave = clave
 
 
+def _raiz_permitida() -> Path:
+    valor = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or str(RAIZ)).strip()
+    return Path(valor).expanduser().resolve()
+
+
+def _ruta_protegida() -> Path:
+    return (RAIZ / "app" / "static").resolve()
+
+
 def _resolver_directorio(valor: str) -> Path:
     base = Path(valor).expanduser() if valor else MATERIAL_DIR_DEFECTO
     if not base.is_absolute():
         base = RAIZ / base
-    return base.resolve()
+    ruta = base.resolve()
+    raiz = _raiz_permitida()
+    protegida = _ruta_protegida()
+    if ruta != raiz and not ruta.is_relative_to(raiz):
+        raise CapturaInvalida("error.api.developer_directorio_invalido")
+    if ruta == protegida or ruta.is_relative_to(protegida):
+        raise CapturaInvalida("error.api.developer_directorio_invalido")
+    return ruta
 
 
 def directorio_material(db: Session | None = None) -> Path:
@@ -122,28 +139,32 @@ def info_directorio(db: Session | None = None) -> dict:
         except Exception:
             log.exception("developer_directorio_lectura_error")
     env = (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
+    error = ""
+    try:
+        efectivo = str(directorio_material(db))
+    except CapturaInvalida as exc:
+        efectivo = ""
+        error = exc.clave
     return {
         "configurado": configurado,
         "entorno": env,
-        "efectivo": str(directorio_material(db)),
+        "efectivo": efectivo,
         "defecto": str(MATERIAL_DIR_DEFECTO),
         "origen": "plataforma" if configurado else ("entorno" if env else "defecto"),
+        "error": error,
     }
 
 
 def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> dict:
     """Guarda la carpeta editable (vacía vuelve al entorno/defecto).
 
-    La validación en esta capa es de texto: longitud, controles, segmentos
-    ``..`` y la carpeta pública ``app/static``. Las operaciones de archivo
-    reales ocurren al guardar una captura, donde un fallo de disco se traduce
-    en error de validación sin exponer rutas.
+    Valida texto y además resuelve la ruta real contra la raíz permitida
+    (siguiendo enlaces simbólicos) antes de persistirla, excluyendo
+    ``app/static``.
     """
     texto = (valor or "").strip()
     if len(texto) > 500 or any(ord(ch) < 32 or ord(ch) == 127 for ch in texto):
         raise CapturaInvalida("error.api.developer_directorio_invalido")
-    raiz_permitida = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or str(RAIZ)).strip()
-    raiz_texto = raiz_permitida.replace("\\", "/").rstrip("/")
     if texto:
         normalizado = texto.replace("\\", "/")
         partes = [parte for parte in normalizado.split("/") if parte]
@@ -153,12 +174,7 @@ def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> 
         for indice in range(len(minusculas) - 1):
             if minusculas[indice] == "app" and minusculas[indice + 1] == "static":
                 raise CapturaInvalida("error.api.developer_directorio_invalido")
-        if raiz_texto not in ("", "/"):
-            absoluto = normalizado if (normalizado.startswith("/") or (len(normalizado) >= 2 and normalizado[1] == ":")) else f"{raiz_texto}/{normalizado.lstrip('/')}"
-            compara_abs = absoluto.lower() if os.name == "nt" else absoluto
-            compara_raiz = raiz_texto.lower() if os.name == "nt" else raiz_texto
-            if not (compara_abs == compara_raiz or compara_abs.startswith(compara_raiz + "/")):
-                raise CapturaInvalida("error.api.developer_directorio_invalido")
+        _resolver_directorio(normalizado)
     else:
         normalizado = ""
     reg = integraciones.obtener(db, crear=True)
@@ -166,22 +182,15 @@ def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> 
     reg.actualizado_por = actor
     reg.actualizado_at = utcnow()
     db.commit()
-    # Respuesta construida con texto: el endpoint no resuelve aquí la ruta
-    # recibida; las operaciones de archivo ocurren al guardar una captura.
     env = (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
     if normalizado:
-        if normalizado.startswith(("/", "\\")) or (
-            len(normalizado) >= 2 and normalizado[1] == ":"
-        ):
-            efectivo = normalizado
-        else:
-            efectivo = raiz_texto.rstrip("/") + "/" + normalizado.lstrip("/")
+        efectivo = str(_resolver_directorio(normalizado))
         origen = "plataforma"
     elif env:
-        efectivo = env
+        efectivo = str(_resolver_directorio(env))
         origen = "entorno"
     else:
-        efectivo = MATERIAL_DIR_DEFECTO.as_posix()
+        efectivo = str(_resolver_directorio(""))
         origen = "defecto"
     return {
         "configurado": normalizado,
@@ -267,7 +276,9 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
         raise CapturaInvalida("error.api.developer_archivo_vacio")
     if len(datos) > MAX_VIDEO_BYTES:
         raise CapturaInvalida(
-            "error.api.developer_video_grande", max=MAX_VIDEO_BYTES // (1024 * 1024)
+            "error.api.developer_video_grande",
+            estado_http=413,
+            max=MAX_VIDEO_BYTES // (1024 * 1024),
         )
     claim = (declarado or "").split(";", 1)[0].strip().lower()
     if claim not in MIMES_VIDEO and claim not in MIMES_OPCIONALES:
@@ -712,6 +723,7 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
         if len(datos_video) > MAX_VIDEO_BYTES:
             raise CapturaInvalida(
                 "error.api.developer_video_grande",
+                estado_http=413,
                 max=MAX_VIDEO_BYTES // (1024 * 1024),
             )
         mime = captura.video_mime or "video/webm"
@@ -741,6 +753,7 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
     if total > MAX_TOTAL_CORREO:
         raise CapturaInvalida(
             "error.api.developer_video_grande",
+            estado_http=413,
             max=MAX_TOTAL_CORREO // (1024 * 1024),
         )
     return adjuntos, len(sidecar.get("logs") or [])
@@ -749,9 +762,23 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
 def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) -> None:
     for intento in range(2):
         try:
-            captura.email_status = "error"
-            captura.email_error = detalle[:300]
+            actualizada = (
+                db.query(DeveloperCapture)
+                .filter(
+                    DeveloperCapture.id == captura.id,
+                    DeveloperCapture.email_status != "enviado",
+                )
+                .update(
+                    {
+                        DeveloperCapture.email_status: "error",
+                        DeveloperCapture.email_error: detalle[:300],
+                    },
+                    synchronize_session=False,
+                )
+            )
             db.commit()
+            if actualizada:
+                db.refresh(captura)
             return
         except Exception:
             log.exception(
@@ -763,28 +790,6 @@ def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) ->
                 db.rollback()
             except Exception:
                 pass
-            if intento == 0:
-                try:
-                    db.query(DeveloperCapture).filter(
-                        DeveloperCapture.id == captura.id
-                    ).update(
-                        {
-                            DeveloperCapture.email_status: "error",
-                            DeveloperCapture.email_error: detalle[:300],
-                        },
-                        synchronize_session=False,
-                    )
-                    db.commit()
-                    return
-                except Exception:
-                    log.exception(
-                        "developer_captura_marcar_error_update_fallo uuid=%s",
-                        getattr(captura, "uuid", ""),
-                    )
-                    try:
-                        db.rollback()
-                    except Exception:
-                        pass
 
 
 async def enviar_correo_captura(
@@ -809,13 +814,27 @@ async def enviar_correo_captura(
         or not getattr(adaptador, "configurado", False)
         or not getattr(adaptador, "habilitado_global", True)
     ):
-        captura.email_status = "no_configurado"
-        captura.email_error = None
+        db.query(DeveloperCapture).filter(
+            DeveloperCapture.id == captura.id,
+            DeveloperCapture.email_status != "enviado",
+        ).update(
+            {"email_status": "no_configurado", "email_error": None},
+            synchronize_session=False,
+        )
         db.commit()
+        db.expire_all()
+        db.refresh(captura)
+        if captura.email_status == "enviado":
+            return {
+                "ok": True,
+                "email_status": "enviado",
+                "ya_enviado": True,
+                "message_id": captura.email_message_id or "",
+            }
         raise SMTPNoDisponible()
 
     # Reclamo atómico antes de abrir SMTP: dos pestañas no pueden duplicar el
-    # correo. El plazo de 60 min supera con holgura el timeout SMTP de 15 s y
+    # correo. El plazo de 15 min supera con holgura el timeout SMTP de 15 s y
     # permite retomar un reclamo abandonado por un proceso caído.
     ahora = utcnow()
     limite_viejo = ahora - timedelta(minutes=CLAIM_ENVIO_MINUTOS)
@@ -834,6 +853,7 @@ async def enviar_correo_captura(
         )
     )
     db.commit()
+    db.expire_all()
     if not reclamada:
         db.refresh(captura)
         if captura.email_status == "enviado":
@@ -927,6 +947,7 @@ async def leer_video(archivo) -> bytes:
         if total > MAX_VIDEO_BYTES:
             raise CapturaInvalida(
                 "error.api.developer_video_grande",
+                estado_http=413,
                 max=MAX_VIDEO_BYTES // (1024 * 1024),
             )
         bloques.append(bloque)

@@ -2739,17 +2739,25 @@ def plataforma_page(
     auditoria_developer = {}
     if cuentas_developer:
         ids_developer = [cuenta.id for cuenta in cuentas_developer]
-        filas_auditoria = (
-            db.query(DeveloperAccessAudit)
+        ultimo_por_usuario = (
+            db.query(
+                DeveloperAccessAudit.target_user_id.label("target"),
+                func.max(DeveloperAccessAudit.id).label("ultimo"),
+            )
             .filter(
                 DeveloperAccessAudit.target_user_id.in_(ids_developer),
                 DeveloperAccessAudit.accion == "habilitado",
             )
-            .order_by(DeveloperAccessAudit.created_at.desc(), DeveloperAccessAudit.id.desc())
+            .group_by(DeveloperAccessAudit.target_user_id)
+            .subquery()
+        )
+        filas_auditoria = (
+            db.query(DeveloperAccessAudit)
+            .join(ultimo_por_usuario, DeveloperAccessAudit.id == ultimo_por_usuario.c.ultimo)
             .all()
         )
         for fila in filas_auditoria:
-            auditoria_developer.setdefault(fila.target_user_id, fila)
+            auditoria_developer[fila.target_user_id] = fila
     lista_developer = [
         {
             "u": cuenta,
@@ -2869,6 +2877,8 @@ def developer_page(
             "email_developer": modo_developer.email_desarrolladores(),
             "max_video_mb": modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
             "max_duracion_s": modo_developer.MAX_DURACION_MS // 1000,
+            "max_video_bytes": modo_developer.MAX_VIDEO_BYTES,
+            "max_duracion_ms": modo_developer.MAX_DURACION_MS,
             "max_notas_etiqueta": modo_developer.MAX_NOTAS_ETIQUETA,
             "patron_etiqueta": modo_developer.PATRON_ETIQUETA.pattern,
         },
