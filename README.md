@@ -783,9 +783,10 @@ La tarjeta muestra páginas vistas totales, ciudades distintas, promedio por hor
 pico del periodo, variación frente al periodo anterior y porcentaje con ubicación conocida,
 además del top 10 de ciudades + «Otras ciudades» + «Sin ciudad», con porcentajes sobre el
 total; retención de 13 meses con purga diaria y al arrancar. Encima del tráfico web muestra
-un bloque «Estado actual (UTC)» con suscripciones activas, pruebas activas, pruebas por
-vencer, periodos en gracia y cuentas habilitadas; son conteos agregados sin nombres ni
-identificadores y no se publican en la landing.
+un bloque «Estado actual (UTC)» con suscripciones activas, en gracia, vencidas, canceladas,
+pendientes y exentas; pruebas activas, por vencer y vencidas; y usuarios registrados,
+habilitados e inactivos. Son conteos agregados sin nombres ni identificadores y no se
+publican en la landing.
 
 La misma tarjeta activa o desactiva, apagado por defecto, un bloque público opcional en la
 landing (`/`). Encendido, la landing muestra solo el total de páginas vistas de los últimos

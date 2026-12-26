@@ -473,20 +473,20 @@ def en_prueba(suscripcion, ahora: datetime | None = None) -> bool:
 
 
 def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
-    """Foto agregada de suscripciones, pruebas y cuentas habilitadas (UTC).
+    """Foto agregada de suscripciones, pruebas y usuarios (UTC).
 
     No devuelve nombres, correos ni identificadores. Las definiciones replican
     `estado_efectivo` con un único corte UTC:
-    - ``suscripciones_activas``: pagos vigentes (`activa` o
-      `cancelada_al_final`); `exenta`, `pendiente`, `prueba`, `vencida` y
-      `cancelada` no suman aquí.
-    - ``pruebas_activas``: `estado_efectivo == "prueba"` (ventana vigente, no
-      convertida ni purgada); `prueba_vencida` no cuenta.
-    - ``pruebas_por_vencer``: pruebas activas con `fin_en` dentro de
-      `prueba_dias_aviso` días.
-    - ``en_gracia``: `estado_efectivo == "gracia"`, contado aparte.
-    - ``cuentas_habilitadas``: usuarios con `active=True` y `conjunto_id` no
-      nulo (excluye al superadmin); no mide sesiones.
+    - Suscripciones: ``suscripciones_activas`` (`activa` o
+      `cancelada_al_final`), ``en_gracia``, ``suscripciones_vencidas``,
+      ``suscripciones_canceladas``, ``suscripciones_pendientes`` y
+      ``exentas`` (conjuntos sin Suscripcion).
+    - Pruebas: ``pruebas_activas`` (ventana vigente, no convertida ni
+      purgada), ``pruebas_por_vencer`` (dentro de `prueba_dias_aviso` días) y
+      ``pruebas_vencidas``.
+    - Usuarios: ``usuarios_registrados`` (todos con `conjunto_id` no nulo),
+      ``usuarios_habilitados`` (`active=True`) y ``usuarios_inactivos``;
+      excluyen al superadmin y no miden sesiones.
     """
     momento = ahora or utcnow()
     if momento.tzinfo is not None:
@@ -512,8 +512,12 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
     )
     activas = 0
     en_gracia = 0
+    vencidas = 0
+    canceladas = 0
+    pendientes = 0
     pruebas = 0
     por_vencer = 0
+    pruebas_vencidas = 0
     for (
         estado,
         periodo_fin,
@@ -526,8 +530,8 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
     ) in filas:
         if estado == ESTADO_PENDIENTE:
             prueba_abierta = (
-                inicio_en is not None
-                and fin_en is not None
+                fin_en is not None
+                and inicio_en is not None
                 and convertida_en is None
                 and purgada_en is None
             )
@@ -535,30 +539,56 @@ def resumen_usuarios(db: Session, *, ahora: datetime | None = None) -> dict:
                 pruebas += 1
                 if fin_en <= momento + timedelta(days=dias_aviso):
                     por_vencer += 1
+            elif prueba_abierta and momento >= fin_en:
+                pruebas_vencidas += 1
+            else:
+                pendientes += 1
             continue
         if periodo_fin is not None and momento < periodo_fin:
-            if estado in (ESTADO_ACTIVA, ESTADO_CANCELADA) or cancelar_al_final:
+            if estado in (ESTADO_ACTIVA, ESTADO_CANCELADA):
                 activas += 1
             continue
-        if (
-            estado == ESTADO_ACTIVA
-            and gracia_hasta is not None
-            and momento < gracia_hasta
-        ):
-            en_gracia += 1
-    cuentas = int(
+        if estado == ESTADO_ACTIVA:
+            if gracia_hasta is not None and momento < gracia_hasta:
+                en_gracia += 1
+            else:
+                vencidas += 1
+        elif estado == ESTADO_CANCELADA:
+            canceladas += 1
+    exentas = int(
+        db.query(func.count(Conjunto.id))
+        .outerjoin(Suscripcion, Suscripcion.conjunto_id == Conjunto.id)
+        .filter(Suscripcion.id.is_(None))
+        .scalar()
+        or 0
+    )
+    registrados = int(
+        db.query(func.count(User.id))
+        .filter(User.conjunto_id.isnot(None))
+        .scalar()
+        or 0
+    )
+    habilitados = int(
         db.query(func.count(User.id))
         .filter(User.active.is_(True), User.conjunto_id.isnot(None))
         .scalar()
         or 0
     )
+    inactivos = max(0, registrados - habilitados)
     return {
         "corte_utc": momento.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "suscripciones_activas": activas,
+        "suscripciones_vencidas": vencidas,
+        "suscripciones_canceladas": canceladas,
+        "suscripciones_pendientes": pendientes,
+        "en_gracia": en_gracia,
         "pruebas_activas": pruebas,
         "pruebas_por_vencer": por_vencer,
-        "en_gracia": en_gracia,
-        "cuentas_habilitadas": cuentas,
+        "pruebas_vencidas": pruebas_vencidas,
+        "exentas": exentas,
+        "usuarios_registrados": registrados,
+        "usuarios_habilitados": habilitados,
+        "usuarios_inactivos": inactivos,
     }
 
 

@@ -26,7 +26,14 @@ const suscripcionesWeb = document.getElementById("estadisticas-web-suscripciones
 const pruebasWeb = document.getElementById("estadisticas-web-pruebas");
 const pruebasPorVencerWeb = document.getElementById("estadisticas-web-pruebas-por-vencer");
 const graciaWeb = document.getElementById("estadisticas-web-gracia");
-const cuentasWeb = document.getElementById("estadisticas-web-cuentas");
+const vencidasWeb = document.getElementById("estadisticas-web-suscripciones-vencidas");
+const canceladasWeb = document.getElementById("estadisticas-web-suscripciones-canceladas");
+const pendientesWeb = document.getElementById("estadisticas-web-suscripciones-pendientes");
+const pruebasVencidasWeb = document.getElementById("estadisticas-web-pruebas-vencidas");
+const exentasWeb = document.getElementById("estadisticas-web-exentas");
+const usuariosRegistradosWeb = document.getElementById("estadisticas-web-usuarios-registrados");
+const usuariosHabilitadosWeb = document.getElementById("estadisticas-web-usuarios-habilitados");
+const usuariosInactivosWeb = document.getElementById("estadisticas-web-usuarios-inactivos");
 const estadoCorteWeb = document.getElementById("estadisticas-web-estado-corte");
 const promedioWeb = document.getElementById("estadisticas-web-promedio");
 const promedioLabelWeb = document.getElementById("estadisticas-web-promedio-label");
@@ -113,7 +120,20 @@ function pintarConteoEstadoWeb(nodo, valor) {
 
 function limpiarEstadoUsuariosWeb() {
   const vacio = sinDatoWeb();
-  [suscripcionesWeb, pruebasWeb, pruebasPorVencerWeb, graciaWeb, cuentasWeb].forEach((nodo) => {
+  [
+    suscripcionesWeb,
+    graciaWeb,
+    pruebasWeb,
+    pruebasPorVencerWeb,
+    vencidasWeb,
+    canceladasWeb,
+    pendientesWeb,
+    pruebasVencidasWeb,
+    exentasWeb,
+    usuariosRegistradosWeb,
+    usuariosHabilitadosWeb,
+    usuariosInactivosWeb,
+  ].forEach((nodo) => {
     if (nodo) nodo.textContent = vacio;
   });
   if (estadoCorteWeb) {
@@ -435,10 +455,17 @@ function pintarDatosWeb(datos) {
     ? datos.estado_actual
     : null;
   pintarConteoEstadoWeb(suscripcionesWeb, estadoActual && estadoActual.suscripciones_activas);
+  pintarConteoEstadoWeb(graciaWeb, estadoActual && estadoActual.en_gracia);
   pintarConteoEstadoWeb(pruebasWeb, estadoActual && estadoActual.pruebas_activas);
   pintarConteoEstadoWeb(pruebasPorVencerWeb, estadoActual && estadoActual.pruebas_por_vencer);
-  pintarConteoEstadoWeb(graciaWeb, estadoActual && estadoActual.en_gracia);
-  pintarConteoEstadoWeb(cuentasWeb, estadoActual && estadoActual.cuentas_habilitadas);
+  pintarConteoEstadoWeb(vencidasWeb, estadoActual && estadoActual.suscripciones_vencidas);
+  pintarConteoEstadoWeb(canceladasWeb, estadoActual && estadoActual.suscripciones_canceladas);
+  pintarConteoEstadoWeb(pendientesWeb, estadoActual && estadoActual.suscripciones_pendientes);
+  pintarConteoEstadoWeb(pruebasVencidasWeb, estadoActual && estadoActual.pruebas_vencidas);
+  pintarConteoEstadoWeb(exentasWeb, estadoActual && estadoActual.exentas);
+  pintarConteoEstadoWeb(usuariosRegistradosWeb, estadoActual && estadoActual.usuarios_registrados);
+  pintarConteoEstadoWeb(usuariosHabilitadosWeb, estadoActual && estadoActual.usuarios_habilitados);
+  pintarConteoEstadoWeb(usuariosInactivosWeb, estadoActual && estadoActual.usuarios_inactivos);
   if (estadoCorteWeb) {
     if (estadoActual && estadoActual.corte_utc) {
       estadoCorteWeb.textContent = textoWeb("plataforma.web_estado_corte", {
