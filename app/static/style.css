@@ -2673,9 +2673,6 @@ dialog.dialogo-uso.dialogo-ancho { width: min(56rem, calc(100vw - 2rem)); }
 #estadisticas-web .web-estado-corte { margin: 0.2rem 0 0.5rem; }
 #estadisticas-web .web-estado-nota { margin: 0; }
 #estadisticas-web .web-filtros { flex-wrap: wrap; }
-.suscripciones-filtro { margin: 0.4rem 0 0.8rem; }
-.suscripciones-filtro p { margin: 0.2rem 0; }
-.suscripciones-filtro .chip { white-space: normal; }
 #estadisticas-web .web-serie { margin: 0.4rem 0 0.7rem; }
 #estadisticas-web .web-serie-svg { display: block; width: 100%; height: auto; max-width: 720px; }
 #estadisticas-web .web-serie-barra { fill: var(--verde); }
@@ -4859,6 +4856,9 @@ button.foto-paquete-ampliar:hover { background: none; }
   margin-right: 0;
   white-space: nowrap;
 }
+.suscripciones-filtro { margin: 0.4rem 0 0.8rem; }
+.suscripciones-filtro p { margin: 0.2rem 0; }
+.suscripciones-filtro .chip { white-space: normal; }
 .condiciones { line-height: 1.65; }
 .condiciones h2 { margin-top: 1.35rem; }
 .condiciones p { margin: 0.4rem 0; }

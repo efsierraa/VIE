@@ -1040,6 +1040,7 @@
   <h3>{{ t('plataforma.suscripciones_lista_titulo') }}</h3>
   {% if filtro_suscripcion_invalido %}
   <p class="alert alerta" role="alert">{{ t('plataforma.suscripciones_filtro_invalido') }}</p>
+  <a class="small" href="{{ url_quitar_filtro_suscripcion }}">{{ t('plataforma.suscripciones_filtro_quitar') }}</a>
   {% endif %}
   {% if filtro_suscripcion %}
   {% set etiquetas_filtro = {
@@ -1098,7 +1099,7 @@
           </td>
           <td data-etiqueta="{{ t('plataforma.suscripciones_col_precio') }}">{{ formatear_cop(item.s.precio_cop, idioma) }}</td>
           <td data-etiqueta="{{ t('plataforma.suscripciones_col_vigencia') }}">
-            {% if item.estado in ('prueba', 'prueba_vencida') and item.s.prueba and item.s.prueba.fin_en %}
+            {% if item.estado in ('prueba', 'prueba_vencida') and item.s.prueba and item.s.prueba.fin_en and not item.s.prueba.convertida_en and not item.s.prueba.purgada_en %}
             <span class="hint">{{ t('plataforma.suscripciones_prueba_fin') }}</span> {{ item.s.prueba.fin_en|dt }}
             {% else %}
             {{ item.s.periodo_fin|dt if item.s.periodo_fin else '—' }}

@@ -504,6 +504,7 @@ def test_filtro_muestra_subconjunto_y_encabezado(cliente_superadmin, crear_entor
     panel_invalido = html_lib.unescape(invalido)
     assert 'id="suscripciones-filtro"' not in panel_invalido
     assert "El filtro de estado no es válido; se muestran todas las suscripciones." in panel_invalido
+    assert "Quitar filtro" in panel_invalido
     etiqueta_invalida = re.search(
         r'<details class="card" id="suscripciones-config"[^>]*>', panel_invalido
     )

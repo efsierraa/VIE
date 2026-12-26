@@ -274,7 +274,9 @@
     const panel = document.getElementById("suscripciones-config");
     if (!panel) return;
     const abrePorHash = location.hash === `#${panel.id}`;
-    const filtro = new URLSearchParams(location.search).get("suscripcion_estado") || "";
+    const filtro = (new URLSearchParams(location.search).get("suscripcion_estado") || "")
+      .trim()
+      .toLowerCase();
     const filtrosValidos = (panel.dataset.filtrosSuscripcion || "").split(/\s+/).filter(Boolean);
     const abrePorFiltro = filtrosValidos.includes(filtro);
     if (!abrePorHash && !abrePorFiltro) {
