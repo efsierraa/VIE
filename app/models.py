@@ -642,6 +642,14 @@ class DeveloperCapture(Base):
 
     __tablename__ = "developer_captures"
     __table_args__ = (
+        CheckConstraint(
+            "email_status IN ('no_enviado','enviando','enviado','error','no_configurado')",
+            name="ck_developer_captures_email_status",
+        ),
+        CheckConstraint(
+            "label_status IN ('pendiente_confirmacion','confirmada','rechazada')",
+            name="ck_developer_captures_label_status",
+        ),
         Index("ix_developer_captures_user_creado", "user_id", "created_at"),
         Index(
             "ix_developer_captures_sha_label",

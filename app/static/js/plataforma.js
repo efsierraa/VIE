@@ -427,6 +427,7 @@ document.addEventListener("submit", async evento => {
       const username = String(campoUsuario.value || "").trim();
       const conjuntoCodigo = String(campoCodigo.value || "").trim();
       const cumpleCampo = (campo) => {
+        if (campo.validity) return campo.validity.valid;
         const valorCampo = String(campo.value || "");
         if (!valorCampo.trim()) return false;
         const patron = campo.getAttribute("pattern");
@@ -444,7 +445,7 @@ document.addEventListener("submit", async evento => {
         : (cumpleCampo(campoUsuario) && cumpleCampo(campoCodigo));
       if (!valido) {
         if (typeof form.reportValidity === "function") form.reportValidity();
-        alert(window.t("js.plataforma.developer_credenciales_invalidas"));
+        else alert(window.t("js.plataforma.developer_credenciales_invalidas"));
         return;
       }
       if (!username || !conjuntoCodigo) {
@@ -461,7 +462,8 @@ document.addEventListener("submit", async evento => {
     }
 
     if (form.dataset.accion === "developer-directorio") {
-      const materialDir = String(datos.material_dir || "").trim();
+      const campoDir = form.querySelector("input[name=material_dir]");
+      const materialDir = String((campoDir ? campoDir.value : datos.material_dir) || "").trim();
       if (materialDir.length > 500 || /[\u0000-\u001f\u007f]/.test(materialDir)) {
         alert(window.t("error.api.developer_directorio_invalido"));
         return;

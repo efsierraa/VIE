@@ -881,22 +881,17 @@
       : {};
   }
 
-  let registroIARef = null;
-
   function emitirEventoIA(tipo, datos) {
     try {
       // En /guarda el registro no está activo y estos eventos se descartan sin
       // efecto; modo_developer.js inicia RegistroIA antes de cargar modelos.
-      const actual = typeof window !== "undefined" ? window.RegistroIA : null;
-      if (actual !== registroIARef) registroIARef = actual;
-      const registro = registroIARef;
+      const registro = typeof window !== "undefined" ? window.RegistroIA : null;
       if (
         registro
         && typeof registro.registrar === "function"
         && typeof registro.activo === "function"
         && registro.activo()
       ) {
-        registroIARef = registro;
         registro.registrar(tipo, datos);
       }
     } catch (err) {

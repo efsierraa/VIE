@@ -26,6 +26,8 @@
   let truncado = false;
   const suscriptores = new Map();
 
+  // Allowlist estricta: cualquier clave no listada o valor no soportado se
+  // descarta (null) a propósito para no persistir PII ni campos desconocidos.
   function sanear(valor, profundidad = 0, clave = "") {
     if (valor === null || valor === undefined) return null;
     if (clave === "texto" && typeof valor !== "string") {
@@ -155,6 +157,7 @@
     totalEmitidos = 0;
     truncado = false;
     inicio = Date.now();
+    sessionId = nuevoSessionId();
     notificar({ tipo: "sesion_limpiada", t: 0, session_id: sessionId });
   }
 

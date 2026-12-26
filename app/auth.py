@@ -225,16 +225,17 @@ def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> boo
 def require_developer_api():
     """API del modo developer: sesión válida y flag vigente en cada petición.
 
-    El flag se lee de la cuenta en cada request; una revocación surte efecto
-    inmediato sin esperar a cambiar la cookie de sesión. La suscripción vencida
-    no bloquea esta superficie interna: el laboratorio no usa datos operativos.
+    El flag se relee de la cuenta en cada request con current_user_or_none; una
+    revocación surte efecto inmediato sin esperar a cambiar la cookie de sesión.
+    La suscripción vencida no bloquea esta superficie interna: el laboratorio no
+    usa datos operativos y todos sus endpoints pasan por esta dependencia.
     """
 
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
             raise HTTPException(status_code=401, detail="No autenticado")
-        if not bool(getattr(user, "developer_mode", False)):
+        if not user.developer_mode:
             raise HTTPException(status_code=403, detail="No autorizado")
         return user
 
@@ -248,7 +249,7 @@ def require_developer_page():
         user = current_user_or_none(request, db)
         if user is None:
             raise LoginRequired
-        if not bool(getattr(user, "developer_mode", False)):
+        if not user.developer_mode:
             raise PageForbidden(user)
         return user
 

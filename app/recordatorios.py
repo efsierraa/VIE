@@ -210,8 +210,25 @@ class AdaptadorEmail:
                 subtype=adjunto.get("subtype") or "octet-stream",
                 filename=adjunto.get("filename") or "adjunto.bin",
             )
-        with self._abrir_smtp() as smtp:
+        smtp = self._abrir_smtp()
+        try:
             smtp.send_message(mensaje, to_addrs=[destinatario])
+        except Exception:
+            try:
+                smtp.close()
+            except Exception:
+                pass
+            raise
+        try:
+            smtp.quit()
+        except Exception as exc:
+            log.warning(
+                "correo_cierre_smtp_error tipo=%s", type(exc).__name__
+            )
+            try:
+                smtp.close()
+            except Exception:
+                pass
         return message_id
 
     async def enviar_aviso(

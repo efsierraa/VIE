@@ -7481,6 +7481,14 @@ def descargar_video_developer(
         ruta = modo_developer.ruta_archivo(captura, "video", db=db)
     except modo_developer.CapturaInvalida as exc:
         raise HTTPException(404, i18n.tr(request, exc.clave)) from exc
+    if ruta.stat().st_size > modo_developer.MAX_VIDEO_BYTES:
+        raise HTTPException(
+            413,
+            i18n.t(
+                "error.api.developer_video_grande",
+                max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+            ),
+        )
     return FileResponse(
         ruta,
         media_type=captura.video_mime or "application/octet-stream",
@@ -7506,6 +7514,8 @@ def descargar_json_developer(
         ruta = modo_developer.ruta_archivo(captura, "sidecar", db=db)
     except modo_developer.CapturaInvalida as exc:
         raise HTTPException(404, i18n.tr(request, exc.clave)) from exc
+    if ruta.stat().st_size > modo_developer.MAX_SIDECAR_BYTES:
+        raise HTTPException(413, i18n.t("error.api.developer_archivo_invalido"))
     return FileResponse(
         ruta,
         media_type="application/json",
