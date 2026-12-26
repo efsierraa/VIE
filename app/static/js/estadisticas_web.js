@@ -58,6 +58,7 @@ function localeWeb() {
 }
 
 function textoWeb(clave, parametros) {
+  if (typeof window.tSeguro !== "function") return clave;
   return parametros === undefined
     ? window.tSeguro(clave)
     : window.tSeguro(clave, parametros);
@@ -124,7 +125,8 @@ function formatearRangoWeb(texto) {
 // Claves del backend por ventana: ISO con Z (diario), YYYY-MM-DD (semanal/mensual)
 // y YYYY-MM (anual). Todas se interpretan en UTC.
 function formatearPeriodoWeb(clave, corto = false) {
-  if (ventanaActualWeb === "anual") {
+  const ventana = (datosWeb && datosWeb.ventana) || ventanaActualWeb;
+  if (ventana === "anual") {
     const [anio, mes] = String(clave).split("-").map(Number);
     if (!anio || !mes) return String(clave);
     const fecha = new Date(Date.UTC(anio, mes - 1, 1));
@@ -141,7 +143,7 @@ function formatearPeriodoWeb(clave, corto = false) {
   const fecha = new Date(String(clave));
   if (Number.isNaN(fecha.getTime())) return String(clave);
   try {
-    if (ventanaActualWeb === "diario") {
+    if (ventana === "diario") {
       return new Intl.DateTimeFormat(localeWeb(), {
         hour: "2-digit",
         minute: "2-digit",
@@ -250,6 +252,7 @@ function pintarSerieWeb() {
     role: "img",
     class: "web-serie-svg",
     "aria-labelledby": idTitulo,
+    "aria-describedby": idDesc,
   });
   const titulo = crearSvgWeb("title", {id: idTitulo});
   titulo.textContent = textoWeb("plataforma.web_series_subtitulo", {
@@ -308,7 +311,7 @@ function pintarTablaSerieWeb() {
   serieCuerpoWeb.replaceChildren();
   if (!datosWeb || !Array.isArray(datosWeb.serie)) return;
   datosWeb.serie.forEach((fila) => {
-    const tr = document.createElement("tr");
+    const tr = crearElementoWeb("tr");
     tr.appendChild(crearElementoWeb("td", null, formatearPeriodoWeb(fila.clave)));
     tr.appendChild(crearElementoWeb("td", null, formatearEnteroWeb(fila.visitas)));
     serieCuerpoWeb.appendChild(tr);
@@ -416,10 +419,11 @@ function pintarDatosWeb(datos) {
       unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
     });
   }
-  const picoValido = hayDatos && datos.pico && Number(datos.pico.visitas) > 0;
+  const picoVisitas = Number(datos.pico && datos.pico.visitas);
+  const picoValido = hayDatos && datos.pico && Number.isFinite(picoVisitas) && picoVisitas > 0;
   if (picoWeb) {
     picoWeb.textContent = picoValido
-      ? formatearEnteroWeb(datos.pico.visitas)
+      ? formatearEnteroWeb(picoVisitas)
       : sinDatoWeb();
   }
   if (picoLabelWeb) {
@@ -510,7 +514,11 @@ function actualizarUrlWeb(ventana) {
   } else {
     url.searchParams.set("web_ventana", ventana);
   }
-  history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  try {
+    history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch (error) {
+    // Contextos restringidos siguen cargando datos sin sincronizar la URL.
+  }
 }
 
 function ventanaDeUrlWeb() {
@@ -690,7 +698,7 @@ async function guardarPortadaWeb(evento) {
         throw new Error(textoWeb(mensajeErrorHttpWeb(respuesta.status)));
       }
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-      throw new Error(detalle || `HTTP ${respuesta.status}`);
+      throw new Error(textoWeb(detalle || "plataforma.web_portada_error"));
     }
     const nuevoEstado = Boolean(
       datos && datos.config && datos.config.mostrar_en_landing !== undefined
@@ -704,7 +712,10 @@ async function guardarPortadaWeb(evento) {
     }
   } catch (error) {
     checkboxPortadaWeb.checked = anterior;
-    mostrarPortadaErrorWeb(error && error.message ? error.message : "");
+    const mensaje = error && error.name !== "TypeError" && error.message
+      ? error.message
+      : textoWeb("plataforma.web_portada_error");
+    mostrarPortadaErrorWeb(mensaje);
   } finally {
     if (botonPortadaWeb) botonPortadaWeb.disabled = false;
   }
