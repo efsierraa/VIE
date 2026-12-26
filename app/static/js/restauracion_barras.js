@@ -6,12 +6,11 @@
 
   // Umbrales del decodificador blando. Contrato que consume el indicador:
   // `aceptable` (límite de consenso), `fuerte` (puntaje 0,5) y `objetivo`
-  // (puntaje 1). `corteFuerte` es interno del restaurador y no lo lee el
-  // indicador.
+  // (puntaje 1). `segundaPasada` es el corte interno de la pasada baja, que
+  // también bloquea el respaldo cuando el residuo es menor.
   const UMBRALES_RESIDUO = Object.freeze({
     aceptable: 0.075,
     fuerte: 0.048,
-    corteFuerte: 0.045,
     segundaPasada: 0.03,
     objetivo: 0.04,
   });

@@ -31,6 +31,8 @@ def alta_frecuencia(x):
 
 
 def preparar_entrada(x, in_ch):
+    if x.ndim != 3 or x.shape[1] != 1:
+        raise ValueError(f"Se esperaba x de forma (B, 1, L); recibida {tuple(x.shape)}")
     if in_ch == 1:
         return x
     if in_ch == 2:
@@ -60,6 +62,8 @@ def crear_modelo(nombre):
 
 
 def perdida(logits, y, tipo='base'):
+    if tipo not in ('base', 'edge'):
+        raise ValueError(f"tipo de pérdida no soportado: {tipo!r}")
     if y.shape != logits.shape:
         if (y.ndim == logits.ndim + 1 and y.shape[1] == 1
                 and y.shape[0] == logits.shape[0] and y.shape[2] == logits.shape[1]):

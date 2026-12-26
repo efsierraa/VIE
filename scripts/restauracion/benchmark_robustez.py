@@ -40,6 +40,8 @@ def cargar_datos():
 def evaluar(net, in_ch, X, Y, batch=512):
     net.eval()
     n = len(X)
+    if n != len(Y):
+        raise ValueError(f"X tiene {n} perfiles y Y {len(Y)}")
     L = X.shape[1]
     if L % 8 != 0:
         raise ValueError(f"La longitud del perfil debe ser múltiplo de 8; recibido {L}")
@@ -96,16 +98,20 @@ def aurc(err, conf):
 
 
 def riesgo_cobertura(err, conf, cobertura=0.8):
+    if not (0 < cobertura <= 1):
+        raise ValueError(f"cobertura debe estar en (0, 1]; recibido {cobertura}")
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
     orden = np.argsort(-conf, kind='mergesort')
     err = err[orden]
-    k = max(1, int(round(len(err) * cobertura)))
+    k = min(len(err), max(1, int(round(len(err) * cobertura))))
     return float(err[:k].mean())
 
 
 def cobertura_riesgo(err, conf, riesgo_max=0.05):
+    if riesgo_max < 0:
+        raise ValueError(f"riesgo_max no puede ser negativo: {riesgo_max}")
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
@@ -117,6 +123,8 @@ def cobertura_riesgo(err, conf, riesgo_max=0.05):
 
 
 def corromper(X, tipo, nivel, seed=123):
+    if nivel <= 0:
+        raise ValueError(f"nivel de corrupción debe ser positivo: {nivel}")
     X = X.astype(np.float32).copy()
     if tipo == 'blur':
         for i in range(len(X)):
@@ -264,6 +272,8 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
         net.train()
         idx = torch.randperm(len(Xtr_t), device=DEV)
         tot = 0.0; nb = 0
+        if len(idx) == 0:
+            raise ValueError("El conjunto de entrenamiento está vacío")
         for k in range(0, len(idx), 192):
             b = idx[k:k + 192]
             xb = preparar_entrada(Xtr_t[b], in_ch)
@@ -282,7 +292,7 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
                     lg = net(xb)
                     lo += float(F.binary_cross_entropy_with_logits(lg, Ys[k:k + 512]).item()) * len(xb)
                     n += len(xb)
-            return lo / n
+            return lo / n if n else float('nan')
         rv = val_loss(Xva_real_t, Yva_real_t)
         sv = val_loss(Xvsyn_t, Yvsyn_t)
         score = 0.5 * rv + 0.5 * sv

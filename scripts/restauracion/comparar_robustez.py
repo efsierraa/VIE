@@ -105,7 +105,10 @@ def main():
 
     ancho2 = 0.7 / len(err)
     for i, (lab, fn) in enumerate(err):
-        ax2.bar(x + (i - (len(err) - 1) / 2) * ancho2, [fn(k) for k in claves], ancho2, label=lab)
+        vals = [fn(k) for k in claves]
+        if any(v != v for v in vals):
+            print(f"aviso: métrica {lab} con NaN; la barra faltante queda vacía", file=sys.stderr)
+        ax2.bar(x + (i - (len(err) - 1) / 2) * ancho2, vals, ancho2, label=lab)
     ax2.set_xticks(x); ax2.set_xticklabels(etiquetas, rotation=22, ha='right')
     ax2.set_ylabel('Menor es mejor')
     ax2.set_title('Error medio de corrupción y riesgo selectivo')
