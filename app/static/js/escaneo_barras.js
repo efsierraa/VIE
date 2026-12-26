@@ -878,11 +878,19 @@
 
   let infoAceleracionCache = null;
 
+  const TIPOS_EVENTO_IA = Object.freeze({
+    lectura: "lectura",
+    restauracion: "restauracion",
+    modelosCargados: "modelos_cargados",
+    modeloError: "modelo_error",
+  });
+
   function infoAceleracionSeguro(api) {
-    if (infoAceleracionCache) return infoAceleracionCache;
-    infoAceleracionCache = api && typeof api.informacionAceleracion === "function"
+    if (infoAceleracionCache && infoAceleracionCache.backend) return infoAceleracionCache;
+    const actual = api && typeof api.informacionAceleracion === "function"
       ? api.informacionAceleracion()
       : {};
+    infoAceleracionCache = actual && typeof actual === "object" ? actual : {};
     return infoAceleracionCache;
   }
 
@@ -1174,7 +1182,7 @@
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           const lista = Array.isArray(modelos) ? modelos : [modelos];
           const info = infoAceleracionSeguro(api);
-          emitirEventoIA("modelos_cargados", {
+          emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
             modelos: lista.map((m) => ({
               arch: (m && m.meta && m.meta.arch) || "",
               c: (m && m.meta && (m.meta.c || m.meta.ch)) || 0,
@@ -1189,7 +1197,7 @@
         })
         .catch((err) => {
           console.error("cargar modelo de restauración:", err);
-          emitirEventoIA("modelo_error", {
+          emitirEventoIA(TIPOS_EVENTO_IA.modeloError, {
             error: err && err.message ? err.message : String(err),
           });
           if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
@@ -1536,11 +1544,15 @@
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
-        if (actualizarResumen) actualizarResumen();
+        try {
+          if (actualizarResumen) actualizarResumen();
+        } catch (err) {
+          console.debug("resumen restauracion IA:", err);
+        }
         const abortado = estado.generacion !== generacion;
         if (!abortado) {
           const info = infoAceleracionSeguro(api);
-          emitirEventoIA("restauracion", {
+          emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
             ms: Date.now() - inicioIntento,
             perfiles: perfilesResumen,
@@ -2273,7 +2285,7 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
-      emitirEventoIA("lectura", { origen: "directa", texto: resumirTextoLog(crudo), calidad: 0 });
+      emitirEventoIA(TIPOS_EVENTO_IA.lectura, { origen: "directa", texto: resumirTextoLog(crudo), calidad: 0 });
       // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto
       // si el llamador mantiene la cámara abierta para mostrar un error.
       reiniciarFoco();
@@ -2329,7 +2341,7 @@
       respuesta.valor = candidato.texto;
       respuesta.motivo = "lectura";
       respuesta.calidad = candidato.calidad;
-      emitirEventoIA("lectura", {
+      emitirEventoIA(TIPOS_EVENTO_IA.lectura, {
         origen: "clasica",
         texto: resumirTextoLog(candidato.texto),
         calidad: candidato.calidad,
@@ -2508,7 +2520,7 @@
           respuesta.valor = restaurado.texto;
           respuesta.motivo = "lectura";
           respuesta.calidad = restaurado.calidad || 0;
-          emitirEventoIA("lectura", {
+          emitirEventoIA(TIPOS_EVENTO_IA.lectura, {
             origen: "restauracion",
             texto: resumirTextoLog(restaurado.texto),
             calidad: restaurado.calidad || 0,

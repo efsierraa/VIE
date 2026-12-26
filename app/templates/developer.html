@@ -143,7 +143,7 @@
           <td>{{ c.label }}</td>
           <td>{{ c.created_at|dt }}</td>
           <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>
-          <td>{{ (c.video_size / 1024)|round(0, 'common')|int }} KB</td>
+          <td>{{ (c.video_size / 1024)|round|int }} KB</td>
           {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
           {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
           <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>

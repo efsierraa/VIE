@@ -15,8 +15,8 @@
       "previewSrcBlob": true,
       "recorteVisible": true,
       "inicioMin": "0",
-      "inicioMax": "2.229",
-      "finMax": "2.229",
+      "inicioMax": "2.212",
+      "finMax": "2.212",
       "recorteTexto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
       "scrollWidth": 1280,
       "clientWidth": 1280
@@ -28,8 +28,8 @@
       "etiqueta": "JTC000282490061",
       "estadoEtiqueta": "Pendiente de confirmación",
       "estadoEnvio": "No enviada",
-      "scrollWidth": 1280,
-      "clientWidth": 1280
+      "scrollWidth": 1265,
+      "clientWidth": 1265
     },
     "movil_390": {
       "scrollWidth": 390,

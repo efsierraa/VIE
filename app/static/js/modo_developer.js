@@ -527,7 +527,8 @@
   }
 
   function agregarLog(evento) {
-    if (!logsLista || !evento || evento.tipo === "sesion_iniciada" || evento.tipo === "sesion_limpiada") return;
+    if (!logsLista || !evento || evento.tipo === "sesion_iniciada"
+      || evento.tipo === "sesion_limpiada" || evento.tipo === "sesion_detenida") return;
     if (logsVacio) logsVacio.hidden = true;
     const item = document.createElement("li");
     item.textContent = resumenEvento(evento);
@@ -553,8 +554,19 @@
     if (!estado.camara || !estado.stream) { mostrarError("developer.camara_no_lista"); return; }
     const mime = elegirMime();
     if (!mime) { mostrarError("developer.sin_grabadora"); return; }
-    if (estado.grabando) return;
+    if (estado.grabando || flujoOcupado()) return;
     if ((estado.blob || estado.logsSnapshot) && !estado.guardadaUuid && !confirm(texto("developer.confirmar_reemplazar"))) return;
+    let recorder;
+    try {
+      recorder = new window.MediaRecorder(estado.stream, {
+        mimeType: mime,
+        videoBitsPerSecond: 700000,
+      });
+    } catch (err) {
+      console.error("MediaRecorder:", err);
+      mostrarError("developer.sin_grabadora");
+      return;
+    }
     if (estado.blob || estado.logsSnapshot) {
       estado.guardadaUuid = null;
       reiniciarRevision();
@@ -571,17 +583,6 @@
     estado.inicioGrabacion = Date.now();
     estado.durationMs = 0;
     estado.sesionEventosDesde = window.RegistroIA ? window.RegistroIA.cantidad() : 0;
-    let recorder;
-    try {
-      recorder = new window.MediaRecorder(estado.stream, {
-        mimeType: mime,
-        videoBitsPerSecond: 700000,
-      });
-    } catch (err) {
-      console.error("MediaRecorder:", err);
-      mostrarError("developer.sin_grabadora");
-      return;
-    }
     estado.recorder = recorder;
     recorder.ondataavailable = (evento) => {
       if (!evento.data || !evento.data.size) return;

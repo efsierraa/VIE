@@ -306,7 +306,7 @@ def detectar_mime_video(datos: bytes, declarado: str | None = None) -> tuple[str
         # El brand mayor distingue QuickTime (“qt  ”) de MP4/ISOBMFF. No se
         # toma el MIME declarado para decidir el contenido real.
         brand = datos[8:12]
-        if brand.startswith(b"qt"):
+        if brand == b"qt  ":
             actual = "video/quicktime"
         elif brand in (b"isom", b"iso2", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"msnv", b"dash"):
             actual = "video/mp4"
@@ -636,7 +636,10 @@ def guardar_captura(
     except IntegrityError as exc:
         db.rollback()
         for ruta in escritos:
-            ruta.unlink(missing_ok=True)
+            try:
+                ruta.unlink(missing_ok=True)
+            except OSError:
+                pass
         if sha:
             existente = (
                 db.query(DeveloperCapture)
@@ -881,6 +884,7 @@ async def enviar_correo_captura(
         db.query(DeveloperCapture)
         .filter(
             DeveloperCapture.id == captura.id,
+            DeveloperCapture.user_id == captura.user_id,
             DeveloperCapture.email_status != "enviado",
             or_(
                 DeveloperCapture.email_status != "enviando",

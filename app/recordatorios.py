@@ -151,7 +151,9 @@ class AdaptadorEmail:
 
         Cada adjunto es un dict con bytes, filename, maintype y subtype. Los
         adjuntos vienen validados por el llamador; aquí solo se ensambla el
-        mensaje y se envía por el mismo SMTP global.
+        mensaje y se envía por el mismo SMTP global. Las cabeceras X-* inválidas
+        se descartan con warning (no lanzan error), por lo que el llamador debe
+        validar sus propios nombres/valores si necesita garantía.
         """
         if not self.habilitado_global or not self.configurado:
             raise RuntimeError("canal_email_no_habilitado")

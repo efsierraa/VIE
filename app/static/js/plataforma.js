@@ -426,33 +426,11 @@ document.addEventListener("submit", async evento => {
       if (!campoUsuario || !campoCodigo) return;
       const username = String(campoUsuario.value || "").trim();
       const conjuntoCodigo = String(campoCodigo.value || "").trim();
-      campoUsuario.value = username;
-      campoCodigo.value = conjuntoCodigo;
-      const cumpleCampo = (campo) => {
-        if (campo.validity) return campo.validity.valid;
-        const valorCampo = String(campo.value || "");
-        if (campo.required && !valorCampo.trim()) return false;
-        if (!valorCampo.trim()) return false;
-        const patron = campo.getAttribute("pattern");
-        if (patron) {
-          try {
-            if (!new RegExp("^(?:" + patron + ")$").test(valorCampo)) return false;
-          } catch (err) { /* sin patrón válido */ }
-        }
-        if (campo.minLength > 0 && valorCampo.length < campo.minLength) return false;
-        if (campo.maxLength > 0 && valorCampo.length > campo.maxLength) return false;
-        return true;
-      };
-      const valido = typeof form.checkValidity === "function"
-        ? form.checkValidity()
-        : (cumpleCampo(campoUsuario) && cumpleCampo(campoCodigo));
-      if (!valido) {
-        if (typeof form.reportValidity === "function") form.reportValidity();
-        else alert(window.t("js.plataforma.developer_credenciales_invalidas"));
-        return;
-      }
-      if (!username || !conjuntoCodigo) {
-        alert(window.t("js.plataforma.developer_credenciales_requeridas"));
+      const usuarioValido = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(username)
+        && username.length >= 3 && username.length <= 50;
+      const codigoValido = /^[a-z0-9][a-z0-9-]{2,39}$/.test(conjuntoCodigo);
+      if (!usuarioValido || !codigoValido) {
+        alert(window.t("js.plataforma.developer_credenciales_invalidas"));
         return;
       }
       if (!confirm(window.t("js.plataforma.confirmar_habilitar_developer", {usuario: username}))) return;

@@ -18,7 +18,6 @@
   ]);
   let eventos = [];
   let inicioBuffer = 0;
-  let desbordado = false;
   let totalEmitidos = 0;
   let inicio = 0;
   let sessionId = "";
@@ -30,15 +29,13 @@
   // descarta (null) a propósito para no persistir PII ni campos desconocidos.
   function sanear(valor, profundidad = 0, clave = "") {
     if (valor === null || valor === undefined) return null;
-    if (clave === "texto" && typeof valor !== "string") {
-      return "len:" + String(valor).length;
+    if (clave === "texto") {
+      const textoSeguro = typeof valor === "string" ? valor : String(valor);
+      return "len:" + textoSeguro.length;
     }
     if (typeof valor === "string") {
-      if (clave === "texto") {
-        return /^len:\d+$/.test(valor) ? valor.slice(0, 40) : "len:" + valor.length;
-      }
       const maximo = clave === "error" ? 120 : 300;
-      return valor.length > maximo ? valor.slice(0, maximo) + "…" : valor;
+      return valor.length > maximo ? valor.slice(0, maximo - 1) + "…" : valor;
     }
     if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
     if (typeof valor === "boolean") return valor;
@@ -92,7 +89,6 @@
     inicio = Date.now();
     eventos = [];
     inicioBuffer = 0;
-    desbordado = false;
     totalEmitidos = 0;
     truncado = false;
     activo = true;
@@ -102,6 +98,11 @@
 
   function detener() {
     activo = false;
+    notificar({
+      tipo: "sesion_detenida",
+      t: Math.max(0, Date.now() - inicio),
+      session_id: sessionId,
+    });
   }
 
   function eventosEnOrden() {
@@ -128,7 +129,6 @@
     } else {
       eventos[inicioBuffer] = evento;
       inicioBuffer = (inicioBuffer + 1) % MAX_EVENTOS;
-      desbordado = true;
       truncado = true;
     }
     notificar(evento);
@@ -136,6 +136,8 @@
 
   function exportar(desde = 0) {
     const lista = eventosEnOrden();
+    // totalEmitidos se reinicia con el buffer (iniciar/limpiar); tras desbordar,
+    // el evento más antiguo retenido tiene índice totalEmitidos - MAX_EVENTOS.
     const primerIndice = Math.max(0, totalEmitidos - lista.length);
     const desdeSolicitado = Number.isFinite(Number(desde)) ? Math.max(0, Number(desde)) : 0;
     const offset = Math.max(0, desdeSolicitado - primerIndice);
@@ -153,7 +155,6 @@
   function limpiar() {
     eventos = [];
     inicioBuffer = 0;
-    desbordado = false;
     totalEmitidos = 0;
     truncado = false;
     inicio = Date.now();
@@ -172,7 +173,10 @@
     suscribir(fn) {
       if (typeof fn !== "function") return () => {};
       suscriptores.set(fn, (suscriptores.get(fn) || 0) + 1);
+      let desuscrito = false;
       return () => {
+        if (desuscrito) return;
+        desuscrito = true;
         const cuenta = suscriptores.get(fn) || 0;
         if (cuenta <= 1) suscriptores.delete(fn);
         else suscriptores.set(fn, cuenta - 1);
