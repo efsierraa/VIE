@@ -17,6 +17,7 @@ AQUI = Path(__file__).resolve().parent
 ROOT = AQUI.parents[1]
 sys.path.insert(0, str(AQUI))
 from modelos_candidatos import crear_modelo, preparar_entrada, perdida
+from modelo import TCN1D
 
 DEV = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 DATA = ROOT / 'ignored/research167_v15/bench_data.npz'
@@ -68,7 +69,7 @@ def evaluar(net, in_ch, X, Y, batch=512):
     bins = np.linspace(0, 1, 16)
     ece = 0.0
     for j in range(15):
-        m = (probs >= bins[j]) & (probs < bins[j + 1] if j < 14 else probs <= 1.0)
+        m = (probs >= bins[j]) & (probs < bins[j + 1]) if j < 14 else (probs >= bins[j])
         if m.sum() == 0:
             continue
         conf = float(probs[m].mean()); acc = float((y[m] > 0.5).mean())
@@ -134,7 +135,8 @@ def corromper(X, tipo, nivel, seed=123):
     elif tipo == 'contrast':
         X = np.clip((X - 0.5) * nivel + 0.5, 0, 1.3)
     elif tipo == 'shift':
-        k = int(nivel)
+        L = X.shape[1]
+        k = int(np.clip(nivel, -L, L))
         X = np.roll(X, k, axis=1)
         if k > 0:
             X[:, :k] = 0
@@ -143,9 +145,9 @@ def corromper(X, tipo, nivel, seed=123):
     elif tipo == 'occlusion':
         rng = np.random.default_rng(seed)
         L = X.shape[1]
-        ancho = max(4, int(L * nivel))
+        ancho = min(max(4, int(L * nivel)), max(1, L - 1))
         for i in range(len(X)):
-            ini = int(rng.integers(0, L - ancho))
+            ini = int(rng.integers(0, max(1, L - ancho)))
             X[i, ini:ini + ancho] = 0
     elif tipo == 'combined':
         # La condición combinada tiene una severidad fija; `nivel` solo identifica
@@ -185,7 +187,8 @@ def evaluar_robustez(net, in_ch, X, Y):
     clean_acc = base['bit_acc']
     rel_deg = float((clean_acc - mCA) / max(clean_acc, 1e-6))
     mCE_rel = float(mCE / max(1 - clean_acc, 1e-6))
-    # AUC de severidad por tipo (normalizada)
+    # AUC de severidad por tipo: heurística normalizada por índice de severidad
+    # (los niveles no son físicamente uniformes; se usa el orden de la lista).
     aucs = []
     for tipo, niveles in CORRUPCIONES:
         vals = [condiciones[f'{tipo}:{niv}']['bit_acc'] for niv in niveles]
@@ -220,7 +223,7 @@ def metricas_grupo(err, grupos):
 
 
 def meta_checkpoint(net, nombre, in_ch, ep, score):
-    arch = 'TCN1D' if nombre == 'tcn64' else 'Restaurador1D'
+    arch = 'TCN1D' if isinstance(net, TCN1D) else 'Restaurador1D'
     meta = {'state_dict': {k: p.detach().cpu().clone() for k, p in net.state_dict().items()},
             'arch': arch, 'in_ch': int(in_ch), 'ep': int(ep), 'score': float(score)}
     if arch == 'TCN1D':
@@ -260,7 +263,7 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
             xb = preparar_entrada(Xtr_t[b], in_ch)
             lg = net(xb)
             loss = perdida(lg, Ytr_t[b], tipo_loss)
-            opt.zero_grad(); loss.backward(); opt.step()
+            opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
             tot += float(loss.item()); nb += 1
         sched.step()
         # validación: pérdida base en real y sintético
@@ -289,6 +292,15 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
     ck_path = CKPT / f'{nombre}{"_old" if solo_viejos else ""}.pt'
     ck = torch.load(ck_path, map_location=DEV, weights_only=True)
     net, in_ch = crear_modelo(nombre)
+    arch_ck = ck.get('arch')
+    arch_esperada = 'TCN1D' if isinstance(net, TCN1D) else 'Restaurador1D'
+    if arch_ck in ('Restaurador1D', 'TCN1D') and arch_ck != arch_esperada:
+        raise ValueError(f"Checkpoint {ck_path} declara arch {arch_ck} y se construyó {arch_esperada}")
+    if isinstance(net, TCN1D):
+        if ck.get('ch') is not None and int(ck['ch']) != int(net.ch):
+            raise ValueError(f"Checkpoint {ck_path} con ch={ck['ch']} y red ch={net.ch}")
+        if ck.get('dilations') is not None and list(ck['dilations']) != list(net.dilations):
+            raise ValueError(f"Checkpoint {ck_path} con dilations distintas a la red")
     net.load_state_dict(ck['state_dict']); net = net.to(DEV); net.eval()
     Xte, Yte = datos['Xte'], datos['Yte']
     newv = set(np.asarray(datos['Vnew']).astype(str).tolist())
@@ -351,7 +363,9 @@ def main():
             print('EVAL', out['modelo'], 'clean', round(out['clean']['bit_acc'], 4),
                   'mCA', round(out['mCA'], 4), 'worst', round(out['worst_acc'], 4),
                   'augrc', round(out['selectivo']['augrc'], 4), flush=True)
-        RES.write_text(json.dumps(res, indent=1, ensure_ascii=False) + '\n')
+        tmp = RES.with_suffix('.json.tmp')
+        tmp.write_text(json.dumps(res, indent=1, ensure_ascii=False) + '\n')
+        tmp.replace(RES)
         print('guardado', RES)
 
 

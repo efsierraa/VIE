@@ -9,6 +9,9 @@ const RB = require(path.join(__dirname, '../../app/static/js/restauracion_barras
 const api = global.window.EscaneoBarras && global.window.EscaneoBarras.utilidades;
 if (!api) throw new Error('escaneo_barras.js no publicó window.EscaneoBarras.utilidades');
 if (!RB.patronGuia) throw new Error('restauracion_barras.js no exportó patronGuia');
+if (typeof RB.decodificarPerfilGram !== 'function') {
+  throw new Error('restauracion_barras.js no exportó decodificarPerfilGram');
+}
 const patron = RB.patronGuia;
 const validador = (texto) => patron.test(texto);
 

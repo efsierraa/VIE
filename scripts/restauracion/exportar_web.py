@@ -47,7 +47,7 @@ def main():
         arch = "TCN1D"
         in_ch = int(datos.get("in_ch", 1))
         ch = int(datos.get("ch") or 64)
-        dilaciones = validar_dilaciones(datos.get("dilations", (1, 2, 4, 8, 16, 32, 64, 1)))
+        dilaciones = validar_dilaciones(datos.get("dilations"))
         k = int(datos.get("k") or 5)
         red = TCN1D(ch, in_ch=in_ch, dilations=dilaciones, k=k)
     elif arch_raw == "Restaurador1D":

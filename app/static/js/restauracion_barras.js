@@ -18,7 +18,9 @@
   const PATRON_GUIA = /^[A-Za-z0-9-]{6,40}$/;
   const DILATACIONES_TCN = [1, 2, 4, 8, 16, 32, 64, 1];
   // Ventana de 17 px (radio 8), contrato compartido con
-  // modelos_candidatos.alta_frecuencia; si se cambia, actualizar ambos.
+  // modelos_candidatos.alta_frecuencia; si se cambia, actualizar ambos. Para
+  // perfiles de 640 px coincide con el entrenamiento; si L no es múltiplo de 8,
+  // el relleno a Lp se hace después de calcular el canal de alta frecuencia.
   const RADIO_ALTA_FRECUENCIA = 8;
 
   let modeloCargado = null;
@@ -203,13 +205,23 @@
       if (sal.shape[1] !== ch || sal.shape[2] !== 3) throw new Error("sal.weight no coincide con ent.weight");
       const k = meta.k || ent.shape[2] || 5;
       if (ent.shape[2] !== k) throw new Error("meta.k no coincide con ent.weight");
-      const bloques = Object.keys(red).filter((clave) => /^bloques\.\d+\.conv1$/.test(clave));
+      const bloquesConClave = Object.keys(red).filter((clave) => /^bloques\.\d+\.conv1$/.test(clave));
+      const bloques = bloquesConClave
+        .map((clave) => Number(clave.split(".")[1]))
+        .sort((a, b) => a - b);
       if (!bloques.length) throw new Error("Modelo TCN1D sin bloques");
+      if (bloques.some((indice, i) => indice !== i)) {
+        throw new Error("Modelo TCN inconsistente: índices de bloques no contiguos");
+      }
+      for (const indice of bloques) {
+        if (!red["bloques." + indice + ".conv1"] || !red["bloques." + indice + ".conv2"]) {
+          throw new Error(`Modelo TCN inconsistente: bloque ${indice} incompleto`);
+        }
+      }
       if (!Array.isArray(meta.dilations) || meta.dilations.length !== bloques.length) {
         throw new Error("meta.dilations no coincide con los bloques exportados");
       }
-      for (const clave of bloques) {
-        const indice = clave.split(".")[1];
+      for (const indice of bloques) {
         const c1 = meta.layers.find((l) => l.name === `bloques.${indice}.conv1.weight`);
         const c2 = meta.layers.find((l) => l.name === `bloques.${indice}.conv2.weight`);
         if (!c1 || !c2 || c1.shape[0] !== ch || c1.shape[1] !== ch || c1.shape[2] !== k
@@ -892,6 +904,8 @@
     if (!geom) return null;
     const candidatos = opciones.largo ? [{ nData: opciones.largo }] : geom.candidatos;
     if (!candidatos.length) return null;
+    // `umbral` es el corte de aceptación tras el DP; no se propaga a
+    // decodificarConGeometria, que solo recibe `wMin`/`sigma`/`simbolos`/`inicios`.
     const umbral = opciones.umbral ?? UMBRALES_RESIDUO.fuerte;
     const intentar = (opcionesDp) => {
       let encontrado = null;

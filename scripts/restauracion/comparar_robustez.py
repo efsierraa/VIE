@@ -41,7 +41,7 @@ def dominio_nuevo(res, k):
     """
     if k + '_old' in res:
         return res[k + '_old'].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
-    return res.get(k, {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
+    return (res.get(k) or {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
 
 
 def _g(d, *keys):
@@ -94,8 +94,8 @@ def main():
     for i, (lab, fn) in enumerate(defs):
         vals = [fn(k) for k in claves]
         if any(v != v for v in vals):
-            print(f"aviso: métrica {lab} con NaN; se omite la barra faltante", file=sys.stderr)
-            vals = [0.0 if v != v else v for v in vals]
+            print(f"aviso: métrica {lab} con NaN; la barra faltante queda vacía", file=sys.stderr)
+            vals = [np.nan if v != v else v for v in vals]
         ax1.bar(x + (i - (len(defs) - 1) / 2) * ancho, vals, ancho, label=lab)
     ax1.set_xticks(x); ax1.set_xticklabels(etiquetas, rotation=22, ha='right')
     ax1.set_ylim(0, 1.02); ax1.set_ylabel('Mayor es mejor')
