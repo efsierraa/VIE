@@ -769,7 +769,7 @@ Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde 
 los códigos de respaldo, la recuperación también es por consola:
 `seed_platform.py --reset-2fa --usuario jefe`.
 
-### Estadísticas web
+### Estadísticas web y de usuarios
 
 En `/plataforma → Estadísticas web` la superadministración consulta páginas vistas públicas
 agrupadas por ciudad, con ventana móvil en UTC: últimas 24 horas (por hora), últimos 7 días,
@@ -782,7 +782,10 @@ confiables de un borde como Cloudflare; sin fuente, las visitas se agrupan como 
 La tarjeta muestra páginas vistas totales, ciudades distintas, promedio por hora/día/mes,
 pico del periodo, variación frente al periodo anterior y porcentaje con ubicación conocida,
 además del top 10 de ciudades + «Otras ciudades» + «Sin ciudad», con porcentajes sobre el
-total; retención de 13 meses con purga diaria y al arrancar.
+total; retención de 13 meses con purga diaria y al arrancar. Encima del tráfico web muestra
+un bloque «Estado actual (UTC)» con suscripciones activas, pruebas activas, pruebas por
+vencer, periodos en gracia y cuentas habilitadas; son conteos agregados sin nombres ni
+identificadores y no se publican en la landing.
 
 La misma tarjeta activa o desactiva, apagado por defecto, un bloque público opcional en la
 landing (`/`). Encendido, la landing muestra solo el total de páginas vistas de los últimos

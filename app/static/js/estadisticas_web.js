@@ -22,6 +22,12 @@ const errorTextoWeb = document.getElementById("estadisticas-web-error-texto");
 const reintentarWeb = document.getElementById("estadisticas-web-reintentar");
 const totalWeb = document.getElementById("estadisticas-web-total");
 const ciudadesWeb = document.getElementById("estadisticas-web-ciudades");
+const suscripcionesWeb = document.getElementById("estadisticas-web-suscripciones");
+const pruebasWeb = document.getElementById("estadisticas-web-pruebas");
+const pruebasPorVencerWeb = document.getElementById("estadisticas-web-pruebas-por-vencer");
+const graciaWeb = document.getElementById("estadisticas-web-gracia");
+const cuentasWeb = document.getElementById("estadisticas-web-cuentas");
+const estadoCorteWeb = document.getElementById("estadisticas-web-estado-corte");
 const promedioWeb = document.getElementById("estadisticas-web-promedio");
 const promedioLabelWeb = document.getElementById("estadisticas-web-promedio-label");
 const picoWeb = document.getElementById("estadisticas-web-pico");
@@ -97,6 +103,23 @@ function unidadSerieWeb() {
     ? datosWeb.granularidad
     : "dia";
   return ["hora", "dia", "mes"].includes(unidad) ? unidad : "dia";
+}
+
+function pintarConteoEstadoWeb(nodo, valor) {
+  if (!nodo) return;
+  const numero = valor === null || valor === undefined || valor === "" ? NaN : Number(valor);
+  nodo.textContent = Number.isFinite(numero) ? formatearEnteroWeb(numero) : sinDatoWeb();
+}
+
+function limpiarEstadoUsuariosWeb() {
+  const vacio = sinDatoWeb();
+  [suscripcionesWeb, pruebasWeb, pruebasPorVencerWeb, graciaWeb, cuentasWeb].forEach((nodo) => {
+    if (nodo) nodo.textContent = vacio;
+  });
+  if (estadoCorteWeb) {
+    estadoCorteWeb.textContent = "";
+    estadoCorteWeb.hidden = true;
+  }
 }
 
 function fechaUtcWeb(texto) {
@@ -375,6 +398,7 @@ function pintarCiudadesWeb() {
 
 function limpiarDatosWeb() {
   const vacio = sinDatoWeb();
+  limpiarEstadoUsuariosWeb();
   if (totalWeb) totalWeb.textContent = vacio;
   if (ciudadesWeb) ciudadesWeb.textContent = vacio;
   if (promedioWeb) promedioWeb.textContent = vacio;
@@ -407,6 +431,25 @@ function pintarDatosWeb(datos) {
   actualizarChipWeb();
   const total = Number(datos.total) || 0;
   const hayDatos = Boolean(datos.hay_datos) && total > 0;
+  const estadoActual = datos.estado_actual && typeof datos.estado_actual === "object"
+    ? datos.estado_actual
+    : null;
+  pintarConteoEstadoWeb(suscripcionesWeb, estadoActual && estadoActual.suscripciones_activas);
+  pintarConteoEstadoWeb(pruebasWeb, estadoActual && estadoActual.pruebas_activas);
+  pintarConteoEstadoWeb(pruebasPorVencerWeb, estadoActual && estadoActual.pruebas_por_vencer);
+  pintarConteoEstadoWeb(graciaWeb, estadoActual && estadoActual.en_gracia);
+  pintarConteoEstadoWeb(cuentasWeb, estadoActual && estadoActual.cuentas_habilitadas);
+  if (estadoCorteWeb) {
+    if (estadoActual && estadoActual.corte_utc) {
+      estadoCorteWeb.textContent = textoWeb("plataforma.web_estado_corte", {
+        fecha: formatearRangoWeb(estadoActual.corte_utc),
+      });
+      estadoCorteWeb.hidden = false;
+    } else {
+      estadoCorteWeb.textContent = "";
+      estadoCorteWeb.hidden = true;
+    }
+  }
   if (totalWeb) totalWeb.textContent = formatearEnteroWeb(total);
   if (ciudadesWeb) {
     ciudadesWeb.textContent = formatearEnteroWeb(datos.ciudades_distintas || 0);
@@ -544,6 +587,7 @@ async function cargarEstadisticasWeb(ventana) {
   cargaEnCursoWeb = true;
   ocultarErrorWeb();
   mostrarEstadoWeb(textoWeb("plataforma.web_estado_cargando"));
+  limpiarEstadoUsuariosWeb();
   if (totalWeb) totalWeb.textContent = sinDatoWeb();
   if (ciudadesWeb) ciudadesWeb.textContent = sinDatoWeb();
   try {
