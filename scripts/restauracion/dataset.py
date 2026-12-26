@@ -38,6 +38,12 @@ def _psf_disco(r):
     return k / s if s > 0 else None
 
 def genera_perfil(rng, texto=None, L=640, w_min=1.15, w_max=3.0):
+    """Genera un perfil y su patrón limpio.
+
+    `w_min`/`w_max` acotan el ancho de módulo. Si el texto es tan largo que el ancho
+    máximo que cabe (`maxw`) es menor que `w_min`, se usa `w_min` como ancho único
+    para ese texto (el límite superior efectivo es `max(w_min, min(w_max, maxw))`).
+    """
     if texto is None:
         tipo = rng.random()
         if tipo < 0.22:

@@ -1,4 +1,5 @@
 """Genera la gráfica comparativa de robustez y generalización para la bitácora."""
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -33,6 +34,11 @@ def get_modelo(res, k):
 
 
 def dominio_nuevo(res, k):
+    """Precisión en videos nuevos; prioriza el modelo `_old` (entrenado sin ellos).
+
+    Si existe `k + '_old'`, se usa su métrica de dominio nuevo porque es la que mide
+    generalización a videos no vistos; si no, se usa la entrada normal.
+    """
     if k + '_old' in res:
         return res[k + '_old'].get('dominio_nuevo', {}).get('bit_acc', float('nan'))
     return res.get(k, {}).get('dominio_nuevo', {}).get('bit_acc', float('nan'))
@@ -62,10 +68,20 @@ def metricas(res, dec):
 
 
 def main():
-    if not RES.is_file():
-        sys.exit(f"No existe {RES}; ejecuta primero scripts/restauracion/benchmark_robustez.py")
-    res = json.loads(RES.read_text())
-    dec = json.loads(DEC.read_text()) if DEC.exists() else {}
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--res', default=str(RES), help='resultados_benchmark.json')
+    ap.add_argument('--dec', default=str(DEC), help='resultados_decoder.json')
+    args = ap.parse_args()
+    res_path = Path(args.res)
+    dec_path = Path(args.dec)
+    if not res_path.is_file():
+        sys.exit(f"No existe {res_path}; ejecuta primero scripts/restauracion/benchmark_robustez.py")
+    res = json.loads(res_path.read_text())
+    if dec_path.is_file():
+        dec = json.loads(dec_path.read_text())
+    else:
+        print(f"aviso: no existe {dec_path}; las barras de DSR quedarán en 0", file=sys.stderr)
+        dec = {}
     claves = [k for k in ORDEN if k in res or k + '_old' in res]
     if not claves:
         sys.exit("No hay modelos reconocibles en resultados_benchmark.json")
@@ -79,6 +95,7 @@ def main():
         vals = [fn(k) for k in claves]
         if any(v != v for v in vals):
             print(f"aviso: métrica {lab} con NaN; se omite la barra faltante", file=sys.stderr)
+            vals = [0.0 if v != v else v for v in vals]
         ax1.bar(x + (i - (len(defs) - 1) / 2) * ancho, vals, ancho, label=lab)
     ax1.set_xticks(x); ax1.set_xticklabels(etiquetas, rotation=22, ha='right')
     ax1.set_ylim(0, 1.02); ax1.set_ylabel('Mayor es mejor')

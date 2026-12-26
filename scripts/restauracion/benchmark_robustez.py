@@ -29,7 +29,7 @@ def cargar_datos():
     z = np.load(DATA)
     d = {k: z[k] for k in z.files}
     requeridas = ('Xsyn', 'Ysyn', 'Xvsyn', 'Yvsyn', 'Xtr_aug', 'Ytr_aug',
-                  'Xtr_aug_old', 'Ytr_aug_old', 'Xva', 'Yva', 'Xte', 'Yte',
+                  'Xtr_aug_old', 'Ytr_aug_old', 'Xva', 'Yva', 'Xva_old', 'Yva_old', 'Xte', 'Yte',
                   'Xnew', 'Ynew', 'Vte', 'Tte', 'Vnew', 'Tnew')
     faltan = [k for k in requeridas if k not in d]
     if faltan:
@@ -87,7 +87,7 @@ def augrc(err, conf):
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
-    orden = np.argsort(-conf, kind='stable')
+    orden = np.argsort(-conf, kind='mergesort')
     err = err[orden]
     n = len(err)
     riesgo = np.cumsum(err) / np.arange(1, n + 1)
@@ -98,7 +98,7 @@ def riesgo_cobertura(err, conf, cobertura=0.8):
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
-    orden = np.argsort(-conf, kind='stable')
+    orden = np.argsort(-conf, kind='mergesort')
     err = err[orden]
     k = max(1, int(round(len(err) * cobertura)))
     return float(err[:k].mean())
@@ -108,7 +108,7 @@ def cobertura_riesgo(err, conf, riesgo_max=0.05):
     err = np.asarray(err, dtype=float); conf = np.asarray(conf, dtype=float)
     if err.size == 0:
         return float('nan')
-    orden = np.argsort(-conf, kind='stable')
+    orden = np.argsort(-conf, kind='mergesort')
     err = err[orden]
     acum = np.cumsum(err) / np.arange(1, len(err) + 1)
     ok = np.where(acum <= riesgo_max)[0]
@@ -129,7 +129,8 @@ def corromper(X, tipo, nivel, seed=123):
         xs = np.linspace(0, L - 1, n)
         xo = np.linspace(0, L - 1, L)
         for i in range(len(X)):
-            X[i] = np.interp(xo, xs, X[i][np.round(xs).astype(int)]).astype(np.float32)
+            idx = np.clip(np.round(xs).astype(int), 0, L - 1)
+            X[i] = np.interp(xo, xs, X[i][idx]).astype(np.float32)
     elif tipo == 'contrast':
         X = np.clip((X - 0.5) * nivel + 0.5, 0, 1.3)
     elif tipo == 'shift':
@@ -204,11 +205,14 @@ def evaluar_robustez(net, in_ch, X, Y):
 
 
 def metricas_grupo(err, grupos):
-    grupos = np.asarray(grupos)
+    grupos = np.asarray(grupos).astype(str)
     vals = {}
     for g in sorted(set(grupos.tolist())):
         m = grupos == g
         vals[str(g)] = float(1.0 - np.mean(np.asarray(err)[m]))
+    if not vals:
+        return {'por_grupo': {}, 'peor': None, 'peor_acc': float('nan'),
+                'media': float('nan'), 'std': float('nan')}
     arr = np.array(list(vals.values()))
     peor = min(vals, key=vals.get)
     return {'por_grupo': vals, 'peor': peor, 'peor_acc': float(vals[peor]),
@@ -233,17 +237,12 @@ def entrenar(nombre, datos, solo_viejos=False, epocas=10, lr=1e-3, seed=2026):
     if solo_viejos:
         Xtr = np.concatenate([datos['Xsyn'], datos['Xtr_aug_old'][:, None, :]], 0).astype(np.float32)
         Ytr = np.concatenate([datos['Ysyn'], datos['Ytr_aug_old']], 0).astype(np.float32)
-        Xva = np.concatenate([datos['Xvsyn'], datos['Xva_old'][:, None, :]], 0).astype(np.float32)
-        Yva = np.concatenate([datos['Yvsyn'], datos['Yva_old']], 0).astype(np.float32)
         Xva_real, Yva_real = datos['Xva_old'], datos['Yva_old']
     else:
         Xtr = np.concatenate([datos['Xsyn'], datos['Xtr_aug'][:, None, :]], 0).astype(np.float32)
         Ytr = np.concatenate([datos['Ysyn'], datos['Ytr_aug']], 0).astype(np.float32)
-        Xva = np.concatenate([datos['Xvsyn'], datos['Xva'][:, None, :]], 0).astype(np.float32)
-        Yva = np.concatenate([datos['Yvsyn'], datos['Yva']], 0).astype(np.float32)
         Xva_real, Yva_real = datos['Xva'], datos['Yva']
     Xtr_t = torch.from_numpy(Xtr).to(DEV); Ytr_t = torch.from_numpy(Ytr).to(DEV)
-    Xva_t = torch.from_numpy(Xva).to(DEV); Yva_t = torch.from_numpy(Yva).to(DEV)
     Xva_real_t = torch.from_numpy(Xva_real[:, None, :].astype(np.float32)).to(DEV)
     Yva_real_t = torch.from_numpy(Yva_real.astype(np.float32)).to(DEV)
     Xvsyn_t = torch.from_numpy(datos['Xvsyn']).to(DEV)
@@ -318,6 +317,7 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         },
         'grupos_video': metricas_grupo(err, Veval),
         'grupos_etiqueta': metricas_grupo(err, Teval),
+        'entrenado_sin_dominio_nuevo': bool(solo_viejos),
     }
     rnew = evaluar(net, in_ch, datos['Xnew'], datos['Ynew'])
     out['dominio_nuevo'] = {k: rnew[k] for k in ('bce', 'l1', 'bit_acc', 'corr', 'ece')}
@@ -325,8 +325,6 @@ def evaluar_modelo(nombre, datos, solo_viejos=False):
         'augrc': augrc(rnew['perfil_err'], rnew['perfil_conf']),
         'riesgo_80': riesgo_cobertura(rnew['perfil_err'], rnew['perfil_conf'], 0.8),
     }
-    if solo_viejos:
-        out['test_viejo'] = out['clean']
     return out
 
 

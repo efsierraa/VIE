@@ -21,21 +21,25 @@ function decodificarLote(entrada, modo = 'gram') {
   }
   const resultados = [];
   for (const item of entrada.items) {
-    const invalido = !item || !Array.isArray(item.perfil)
+    const invalido = !item || !Array.isArray(item.perfil) || item.perfil.length < 80
       || item.perfil.some((v) => typeof v !== 'number' || !Number.isFinite(v));
     if (invalido) {
       resultados.push({ id: item && item.id, texto: null, resid: null, costo: null, error: 'perfil inválido' });
       continue;
     }
-    const perfil = Float64Array.from(item.perfil);
-    // El lote de perfiles ya viene restaurado; se usa el decodificador blando.
-    const r = RB.decodificarPerfilGram(perfil, api, validador);
-    resultados.push({
-      id: item.id,
-      texto: r ? r.texto : null,
-      resid: r && Number.isFinite(r.resid) ? r.resid : null,
-      costo: r && Number.isFinite(r.costo) ? r.costo : null,
-    });
+    try {
+      const perfil = Float64Array.from(item.perfil);
+      // El lote de perfiles ya viene restaurado; se usa el decodificador blando.
+      const r = RB.decodificarPerfilGram(perfil, api, validador);
+      resultados.push({
+        id: item.id,
+        texto: r ? r.texto : null,
+        resid: r && Number.isFinite(r.resid) ? r.resid : null,
+        costo: r && Number.isFinite(r.costo) ? r.costo : null,
+      });
+    } catch (err) {
+      resultados.push({ id: item.id, texto: null, resid: null, costo: null, error: err.message });
+    }
   }
   return resultados;
 }

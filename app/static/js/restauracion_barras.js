@@ -163,6 +163,10 @@
   }
 
   function leerPesos(meta, buffer) {
+    if (!meta || !Array.isArray(meta.layers)
+      || meta.layers.some((l) => !l || !Array.isArray(l.shape))) {
+      throw new Error("Modelo inválido: falta meta.layers o shape");
+    }
     const esperados = meta.layers.reduce(
       (suma, capa) => suma + capa.shape.reduce((a, b) => a * b, 1),
       0,
@@ -186,10 +190,12 @@
     }
     if (pos !== flotantes.length) throw new Error("Tamaño de pesos no coincide con el modelo");
     const arch = meta.arch || "Restaurador1D";
+    meta.arch = arch;
     if (arch === "TCN1D") {
       const ent = meta.layers.find((l) => l.name === "ent.weight");
       const sal = meta.layers.find((l) => l.name === "sal.weight");
-      if (!ent || !sal || !red["ent"] || !red["sal"]) throw new Error("Modelo TCN1D incompleto");
+      if (!ent || !sal || ent.shape.length !== 3 || sal.shape.length !== 3
+        || !red["ent"] || !red["sal"]) throw new Error("Modelo TCN1D incompleto");
       const ch = ent.shape[0]; const inCh = ent.shape[1];
       if (inCh !== 1 && inCh !== 2) throw new Error("in_ch no soportado: " + inCh);
       if (meta.ch && meta.ch !== ch) throw new Error("meta.ch no coincide con ent.weight");
@@ -215,7 +221,8 @@
     } else if (arch === "Restaurador1D") {
       const e1 = meta.layers.find((l) => l.name === "e1.conv1.weight");
       const out = meta.layers.find((l) => l.name === "out.weight");
-      if (!e1 || !out || !red["e1.conv1"] || !red["out"]) throw new Error("Modelo Restaurador1D incompleto");
+      if (!e1 || !out || e1.shape.length !== 3 || out.shape.length !== 3
+        || !red["e1.conv1"] || !red["out"]) throw new Error("Modelo Restaurador1D incompleto");
       const c = e1.shape[0]; const inCh = e1.shape[1];
       if (inCh !== 1 && inCh !== 2) throw new Error("in_ch no soportado: " + inCh);
       if (meta.c && meta.c !== c) throw new Error("meta.c no coincide con e1.conv1.weight");
@@ -268,13 +275,14 @@
     const L = entrada.length;
     const out = new Float32Array(L);
     const radio = RADIO_ALTA_FRECUENCIA;
+    const ancho = 2 * radio + 1;
     for (let i = 0; i < L; i += 1) {
       let suma = 0;
       for (let k = -radio; k <= radio; k += 1) {
         const j = Math.max(0, Math.min(L - 1, i + k));
         suma += entrada[j];
       }
-      out[i] = entrada[i] - suma / 17;
+      out[i] = entrada[i] - suma / ancho;
     }
     return out;
   }
@@ -331,6 +339,14 @@
       .sort((a, b) => a - b);
     if (bloques.length !== dilaciones.length) {
       throw new Error("Modelo TCN inconsistente: bloques y dilations no coinciden");
+    }
+    if (bloques.some((indice, i) => indice !== i)) {
+      throw new Error("Modelo TCN inconsistente: índices de bloques no contiguos");
+    }
+    for (const indice of bloques) {
+      if (!red["bloques." + indice + ".conv1"] || !red["bloques." + indice + ".conv2"]) {
+        throw new Error(`Modelo TCN inconsistente: bloque ${indice} incompleto`);
+      }
     }
     const entrada = new Float32Array(Lp);
     entrada.set(perfilNormalizado);
@@ -489,8 +505,11 @@
         dilations: meta.dilations || DILATACIONES_TCN,
       });
     }
+    if (meta.arch !== "Restaurador1D" || !meta.c) {
+      throw new Error("Modelo sin arquitectura/canales normalizados: " + meta.arch);
+    }
     return inferir(modelo.red, normalizado, {
-      c: meta.c || 24,
+      c: meta.c,
       in_ch: meta.in_ch || 1,
       dil_bot: meta.dil_bot || 2,
     });
