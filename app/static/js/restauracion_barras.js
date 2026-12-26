@@ -1498,9 +1498,10 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (enviarPesos) {
         if (!pesos) pesos = empaquetarPesos(modelo);
         // Los pesos se envían una sola vez por worker y modelo: el clon
-        // estructurado ocurre al cargar el modelo, no en cada cuadro.
+        // estructurado ocurre al cargar el modelo, no en cada cuadro. Se manda
+        // una copia para que una futura transferencia no detache la caché.
         mensaje.meta = modelo.meta;
-        mensaje.pesos = pesos;
+        mensaje.pesos = pesos.slice(0);
         if (pendiente) pendiente.add(clave);
       }
       const espera = enviarPesos ? TIMEOUT_WORKER_CARGA_MS : TIMEOUT_WORKER_MS;
@@ -1549,18 +1550,36 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return respuesta.resultado === undefined ? null : respuesta.resultado;
   }
 
+  function normalizarPatron(valor) {
+    let fuente = PATRON_GUIA.source;
+    let flags = PATRON_GUIA.flags.replace(/[gy]/g, "");
+    if (valor instanceof RegExp) {
+      fuente = valor.source;
+      flags = valor.flags.replace(/[gy]/g, "");
+    } else if (typeof valor === "string" && valor) {
+      fuente = valor;
+      flags = "";
+    }
+    try {
+      return new RegExp(fuente, flags);
+    } catch (err) {
+      console.warn("Patrón de restauración inválido; se usa PATRON_GUIA:", err);
+      return new RegExp(PATRON_GUIA.source, PATRON_GUIA.flags.replace(/[gy]/g, ""));
+    }
+  }
+
   function crearValidadorPatron(opciones = {}) {
     if (typeof opciones.validador === "function") return opciones.validador;
-    let patron = PATRON_GUIA;
+    let patron = normalizarPatron(PATRON_GUIA);
     if (typeof opciones.patron === "string" && opciones.patron) {
       const flags = typeof opciones.patronFlags === "string"
         ? opciones.patronFlags.replace(/[gy]/g, "")
         : "";
       try {
-        patron = new RegExp(opciones.patron, flags);
+        patron = normalizarPatron(new RegExp(opciones.patron, flags));
       } catch (err) {
         console.warn("Patrón de restauración inválido; se usa PATRON_GUIA:", err);
-        patron = PATRON_GUIA;
+        patron = normalizarPatron(PATRON_GUIA);
       }
     }
     return (texto) => patron.test(texto);
@@ -2807,6 +2826,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     decodificarLongitudAutomatica,
     decodificarPerfilCompleto,
     decodificarPerfilLegado,
+    normalizarPatron,
     restaurarPerfilesAsync,
     decodificarBlandoAsync,
     decodificarLegadoAsync,

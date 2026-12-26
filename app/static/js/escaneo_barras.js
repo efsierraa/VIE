@@ -1216,8 +1216,12 @@
         const sueltos = [];
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
-        const patronBase = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
-        const patronGuia = new RegExp(patronBase.source, patronBase.flags.replace(/[gy]/g, ""));
+        const patronGuia = typeof api.normalizarPatron === "function"
+          ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
+          : new RegExp(
+            (api.patronGuia instanceof RegExp ? api.patronGuia.source : PATRON_TEXTO_GUIA.source),
+            (api.patronGuia instanceof RegExp ? api.patronGuia.flags : PATRON_TEXTO_GUIA.flags).replace(/[gy]/g, ""),
+          );
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
@@ -1345,6 +1349,7 @@
               salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
             }
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (salida === null) return resultadoRestauracionVacio();
           } else {
             salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
           }
