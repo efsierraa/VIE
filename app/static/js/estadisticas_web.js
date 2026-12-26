@@ -647,7 +647,10 @@ function prepararEnlacesEstadoWeb() {
         return;
       }
       enlace.setAttribute("href", destino);
-      if (typeof recordarDestino === "function") {
+      if (
+        typeof recordarDestino === "function" &&
+        document.getElementById("suscripciones-config")
+      ) {
         recordarDestino("#suscripciones-filtro", "#suscripciones-config");
       }
     });
