@@ -343,7 +343,9 @@ consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa y 
 restauración experimental con IA está activada, un restaurador 1D en el navegador
 recupera perfiles de barras alineados, los pasa por una red entrenada con perfiles
 Code128 sintéticos y reales y solo entrega un texto cuando se repite en dos cuadros
-distintos. Si esa restauración se desactiva en **Configuración de cámara**, no se
+distintos. La red usa WebGPU cuando el navegador lo ofrece y, si no, reparte las bandas
+entre workers del CPU; los modelos se descargan una sola vez y la inferencia no sale del
+dispositivo. Si esa restauración se desactiva en **Configuración de cámara**, no se
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
 de imagen. En los tres visores de cámara (`/guarda` y `/guarda/paquetes`), un semáforo
 encima del marco indica el foco de la imagen antes de que el lector entregue el código:

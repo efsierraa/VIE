@@ -68,6 +68,7 @@ if (salidas.some((s) => !s.leido)) process.exit(1);
 
 def test_activos_del_modelo_presentes():
     assert (RAIZ / "app" / "static" / "js" / "restauracion_barras.js").is_file()
+    assert (RAIZ / "app" / "static" / "js" / "restauracion_worker.js").is_file()
     for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12", "modelo_restauracion_v17", "modelo_restauracion_v19", "modelo_restauracion_v21", "modelo_restauracion_v22"):
         assert (RAIZ / "app" / "static" / f"{nombre}.json").is_file()
         assert (RAIZ / "app" / "static" / f"{nombre}.bin").stat().st_size > 100_000
@@ -204,6 +205,65 @@ const api = require("./app/static/js/restauracion_barras.js");
     assert datos["valorOn"] == "1"
     assert datos["activa"] is True
     assert datos["mejorarOk"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_aceleracion_sin_gpu_ni_workers_conserva_el_resultado_sincrono():
+    script = r"""
+const fs = require("fs");
+global.window = {}; global.document = {};
+require("./app/static/js/escaneo_barras.js");
+const api = require("./app/static/js/restauracion_barras.js");
+const meta = JSON.parse(fs.readFileSync("app/static/modelo_restauracion_v22.json", "utf8"));
+const pesos = fs.readFileSync("app/static/modelo_restauracion_v22.bin");
+const buffer = pesos.buffer.slice(pesos.byteOffset, pesos.byteOffset + pesos.byteLength);
+const modelo = { meta, red: api._privado.leerPesos(meta, buffer) };
+const bruto = fs.readFileSync("tests/fixtures/restauracion/perfiles_principal.f32");
+const datos = new Float32Array(bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.byteLength));
+const perfil = datos.slice(0, 640);
+(async () => {
+  const info = await api.prepararAceleracion();
+  const [acelerado] = await api.restaurarPerfilesAsync(modelo, [perfil]);
+  const sincrono = api.restaurarPerfil(modelo, perfil);
+  let maxDiff = 0;
+  for (let i = 0; i < sincrono.length; i += 1) {
+    maxDiff = Math.max(maxDiff, Math.abs(sincrono[i] - acelerado[i]));
+  }
+  const blando = await api.decodificarBlandoAsync(acelerado, { umbral: 0.075 });
+  const blandoDirecto = api.decodificarPerfilCompleto(sincrono, { umbral: 0.075 });
+  const cadena = await api.restaurarCadenaAsync([modelo], perfil);
+  const caracter = api.crearRestaurador(modelo).cargarPerfil(perfil);
+  process.stdout.write(JSON.stringify({
+    info,
+    maxDiff,
+    texto: blando ? blando.texto : null,
+    mismoTexto: Boolean(blando && blandoDirecto && blando.texto === blandoDirecto.texto),
+    residIgual: Boolean(blando && blandoDirecto
+      && Math.abs(blando.resid - blandoDirecto.resid) < 1e-9),
+    cadenaTexto: cadena.candidatos.some((c) => c.texto === "48751783997"),
+    sincronoTexto: caracter.candidatos.some((c) => c.texto === "48751783997"),
+  }));
+})();
+"""
+    resultado = subprocess.run(
+        ["node", "-e", script],
+        cwd=RAIZ,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    assert resultado.returncode == 0, resultado.stderr + resultado.stdout
+    datos = json.loads(resultado.stdout.strip().splitlines()[-1])
+    assert datos["info"]["backend"] == "js"
+    assert datos["info"]["gpu"] is False
+    assert datos["info"]["workers"] == 0
+    assert datos["maxDiff"] == 0
+    assert datos["texto"] == "48751783997"
+    assert datos["mismoTexto"] is True
+    assert datos["residIgual"] is True
+    assert datos["cadenaTexto"] is True
+    assert datos["sincronoTexto"] is True
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

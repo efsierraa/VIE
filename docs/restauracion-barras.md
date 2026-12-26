@@ -86,7 +86,8 @@ patrón binario limpio de Code128 B en la misma rejilla.
 | `app/static/modelo_restauracion_v12.json` / `.bin` | Modelo del video `17-31-53`; se conserva como respaldo de la secuencia |
 | `app/static/modelo_restauracion_v11.json` / `.bin` | Modelo para la webcam de escritorio (video `17-08-34`), se conserva como respaldo de la secuencia |
 | `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo intermedio de respaldo para videos anteriores; se prueba después de v11 y antes del modelo base |
-| `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública. Las plantillas de portería no lo descargan al entrar: se carga al abrir la configuración de cámara o al iniciar una cámara con `vie_restauracion_ia` activa |
+| `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros, aceleración WebGPU/workers y API pública. Las plantillas de portería no lo descargan al entrar: se carga al abrir la configuración de cámara o al iniciar una cámara con `vie_restauracion_ia` activa |
+| `app/static/js/restauracion_worker.js` | Worker de CPU para inferencia de respaldo y decodificación fuera del hilo principal; recibe las URLs versionadas de los dos módulos que importa |
 | `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
 | `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
 
@@ -109,6 +110,26 @@ const salida = restaurador.cargarPerfil(perfil);
 // salida.restaurado: Float32Array de 640 probabilidades de barra
 // salida.candidatos: [{ texto, veces, costo }, ...]
 ```
+
+El navegador usa además la ruta asíncrona del mismo módulo:
+
+```js
+const info = await window.RestauracionBarras.prepararAceleracion();
+// { backend: "webgpu" | "workers" | "js", gpu, workers, razon, gpuInfo }
+const restaurados = await window.RestauracionBarras.restaurarPerfilesAsync(modelo, perfiles);
+const blando = await window.RestauracionBarras.decodificarBlandoAsync(restaurados[0], {
+  umbral: window.RestauracionBarras.umbralesResiduo.aceptable,
+});
+const cadena = await window.RestauracionBarras.restaurarCadenaAsync(modelos, perfil);
+window.RestauracionBarras.liberarAceleracion();
+```
+
+`prepararAceleracion()` elige el backend y calienta sus recursos; `restaurarPerfilesAsync()`
+restaura un lote de perfiles; `decodificarBlandoAsync()` y `decodificarLegadoAsync()`
+decodifican fuera del hilo principal; `restaurarCadenaAsync()` recorre la cadena de
+respaldo con la misma regla de parada que `crearRestauradorMultiple`; e
+`informacionAceleracion()` devuelve el estado vigente. Si WebGPU o los workers no están
+disponibles, cada función cae a la inferencia síncrona de arriba sin cambiar el resultado.
 
 `procesarCuadro(modelo, gris, ancho, alto, opciones)` agrupa la selección de bandas, la
 extracción, la restauración y el ranking. `reducirCuadroGris(gris, W, H, 640)` interpola
@@ -186,6 +207,10 @@ medidas en los videos aportados. El entrenamiento se hizo en una GPU NVIDIA RTX 
 validación quedó con pérdida `0,1335` y precisión de bits `0,9621` sobre la validación
 sintética.
 
+La aceleración de la inferencia en el navegador se registra como E26 en
+[`experimentos-restauracion.md`](experimentos-restauracion.md), con el detalle de las
+rutas de WebGPU, workers y respaldo síncrono.
+
 ### Video de cámara `2026-12-16 07-25-38.mp4`
 
 La fuente útil del video OBS es la cámara de `640×480` en `(618, 319)`. Se muestrearon
@@ -206,18 +231,81 @@ mismo texto se repite en varios cuadros del segmento. La prueba automatizada
 (`tests/fixtures/restauracion/perfiles.f32` y `perfiles.json`): falla si el modelo o el
 decodificador dejan de entregar `48751783997`, `JTC000272949224` o `JTC000282490061`.
 
-## Hardware limitado
+## Aceleración por hardware y respaldo
 
-La inferencia es JavaScript puro con `Float32Array` y `Uint8Array`; no requiere WebGL,
-WASM, servidor ni dependencias de red después de descargar los archivos del modelo.
-El modelo principal v22 pesa unos 3,7 MB y la cadena incluye v22, v21 (3,7 MB cada
-uno) y modelos históricos de ~2 MB; la memoria de trabajo se mantiene en unos pocos
-arrays de 640 muestras por perfil. En el equipo de desarrollo cada perfil tarda unos
-`166 ms` con v22 en Node (`80 ms` con v19); en un equipo viejo o un celular el costo puede ser varias veces
-mayor, por lo que el respaldo se ejecuta con cadencia reducida y fuera de la primera
-lectura normal. Si el dispositivo es muy lento, la interfaz sigue funcionando con la
-cámara y el lector normal; la restauración es una segunda oportunidad, no un requisito
-para abrir la cámara.
+La restauración usa todo el hardware que el navegador ofrezca y conserva la inferencia
+JavaScript como último respaldo. El orden es:
+
+```mermaid
+flowchart LR
+  F[Cuadro de cámara] --> B[Extraer hasta 4 perfiles por banda]
+  B --> D{¿WebGPU disponible?}
+  D -->|sí| G[Inferencia en GPU<br/>convolución, GELU, pooling y concatenación]
+  D -->|no| W{¿Web Workers disponibles?}
+  W -->|sí| C[Pool de workers de CPU<br/>una banda por núcleo]
+  W -->|no| J[Inferencia JS síncrona<br/>respaldo exacto]
+  G --> P[Decodificación blanda en workers de CPU]
+  C --> R[Resultados por banda]
+  J --> R
+  P --> R
+```
+
+- **WebGPU** ejecuta la U-Net 1D (`Restaurador1D`) y la TCN (`TCN1D`) con shaders de
+  cómputo: convolución con dilatación, GELU, sigmoide, max-pooling y concatenación con
+  upsampling. Los pesos de cada modelo se suben una sola vez y las memorias de trabajo
+  se reutilizan por forma de perfil. Las inferencias de un mismo cuadro se encolan en el
+  dispositivo y cada error de validación o pérdida del dispositivo hace caer la ruta a
+  los workers sin detener el escáner.
+- **Workers de CPU** reparten las bandas entre `min(4, núcleos)` workers (`2` como máximo
+  cuando el navegador declara `deviceMemory <= 2`). Cada worker carga el modelo cuando lo
+  necesita y conserva solo los pesos que usa; no requiere `SharedArrayBuffer`, WASM ni
+  cabeceras de aislamiento. El decodificador blando también corre en los workers cuando
+  la inferencia fue por GPU, para usar CPU y GPU a la vez y liberar antes el hilo
+  principal.
+- **JavaScript síncrono** es el respaldo cuando no hay WebGPU, workers o el navegador no
+  los permite. Usa la misma `restaurarPerfil` y el mismo decodificador documentados
+  arriba, con salida idéntica.
+
+Las páginas de portería declaran dos URLs versionadas con `estatico()`:
+`data-modulo-restauracion` para el módulo principal y `data-worker-restauracion` para el
+worker. El worker importa el módulo principal y `escaneo_barras.js` con esas mismas URLs
+versionadas, de modo que el service worker y la caché del navegador no mezclan versiones.
+El permiso de workers es del mismo origen y no necesita cambios en la CSP.
+
+### Medición en el equipo de desarrollo
+
+Medido en Chrome headless sobre Windows, RTX 5070 Ti Laptop, 24 hilos, con el modelo
+v22 (918 465 parámetros) y cuatro perfiles de 640 muestras (tres reales y uno de
+regresión). Los tiempos son medianas de varias corridas; no son una promesa para otro
+equipo ni para un celular.
+
+| Ruta | Restaurar 1 perfil | Restaurar 4 perfiles | Decodificar 4 perfiles | Cuadro completo (4 bandas) |
+|---|---:|---:|---:|---:|
+| JS síncrona en el hilo principal | 180 ms | 756 ms | 191 ms | ~947 ms |
+| Workers de CPU (4 workers) | 225 ms | 243 ms | 72 ms | 332 ms |
+| WebGPU + workers de CPU | 4,5 ms | 14,5 ms | 69 ms | 81 ms |
+
+Restaurar un solo perfil en un worker no es más rápido que la función síncrona: incluye
+el viaje de ida y vuelta y el worker no reparte un solo perfil entre núcleos. La ventaja
+de los workers aparece en el lote de cuatro bandas y en liberar el hilo principal; la GPU
+es la que reduce el costo de un perfil aislado.
+
+La salida de WebGPU coincide con la síncrona: diferencia máxima absoluta `1,31e-6` en los
+perfiles reales y menor que `1e-7` en pruebas sintéticas de U-Net con dos canales de
+entrada, dilatación y TCN con residuos. Los workers devuelven diferencia `0` porque usan
+la misma función. Con la ruta de GPU el intento completo cabe en una fracción del
+intervalo de `400 ms` del escáner; con workers de CPU el hilo principal queda libre y el
+mismo intento tarda unos `332 ms` en el equipo medido.
+
+### Dispositivos limitados
+
+El modelo principal v22 pesa unos 3,7 MB y la cadena incluye v22, v21 (3,7 MB cada uno)
+y modelos históricos de ~2 MB; la memoria de trabajo se mantiene en unos pocos arrays de
+640 muestras por perfil. Si un celular o equipo viejo no expone WebGPU, el pool de
+workers usa los núcleos del CPU y la interfaz sigue respondiendo; si tampoco hay workers,
+cuenta la cadencia de `400 ms` y el respaldo síncrono puede tardar varios cientos de
+milisegundos por intento. En cualquier caso la restauración es una segunda oportunidad:
+si el dispositivo es muy lento, la cámara y el lector normal siguen funcionando.
 
 ## Reproducir
 

@@ -1,0 +1,96 @@
+// Worker de restauración de códigos con IA: ejecuta inferencia y
+// decodificación fuera del hilo principal para repartir el trabajo entre los
+// núcleos del CPU. Los módulos se cargan con URL versionadas que entrega el
+// hilo principal; así el worker usa exactamente los mismos archivos que la app.
+"use strict";
+
+let RB = null;
+let util = null;
+const modelos = new Map();
+
+function responderError(id, err) {
+  const texto = err && err.message ? err.message : String(err);
+  self.postMessage({ tipo: "error", id, ok: false, error: texto });
+}
+
+function cargarModulos(mensaje) {
+  if (RB && util) return;
+  if (!mensaje.urlEscaneo || !mensaje.urlModulo) {
+    throw new Error("Faltan las URLs versionadas de los módulos de restauración");
+  }
+  // Los dos módulos son scripts clásicos que publican su API en window.
+  self.window = self;
+  importScripts(mensaje.urlEscaneo, mensaje.urlModulo);
+  RB = self.RestauracionBarras;
+  util = self.EscaneoBarras && self.EscaneoBarras.utilidades;
+  if (!RB || !util) throw new Error("Los módulos de restauración no se cargaron en el worker");
+  if (typeof RB.restaurarPerfil !== "function" || typeof RB.decodificarPerfilCompleto !== "function") {
+    throw new Error("La API del worker de restauración está incompleta");
+  }
+}
+
+function criarModeloWorker(mensaje) {
+  const existente = modelos.get(mensaje.clave);
+  if (existente) return existente;
+  if (!mensaje.meta || !mensaje.pesos) {
+    throw new Error("Faltan los pesos del modelo " + mensaje.clave + " en el worker");
+  }
+  const red = RB._privado.leerPesos(mensaje.meta, mensaje.pesos);
+  const modelo = { meta: mensaje.meta, red };
+  modelos.set(mensaje.clave, modelo);
+  return modelo;
+}
+
+function restaurar(mensaje) {
+  const modelo = criarModeloWorker(mensaje);
+  const perfil = mensaje.perfil instanceof Float32Array
+    ? mensaje.perfil
+    : Float32Array.from(mensaje.perfil || []);
+  const restaurado = RB.restaurarPerfil(modelo, perfil);
+  return { restaurado, transferir: [restaurado.buffer] };
+}
+
+function decodificar(mensaje) {
+  const restaurado = mensaje.restaurado instanceof Float32Array
+    ? mensaje.restaurado
+    : Float32Array.from(mensaje.restaurado || []);
+  if (mensaje.modo === "legado") {
+    return { resultado: RB.decodificarPerfilLegado(restaurado) };
+  }
+  const resultado = RB.decodificarPerfilCompleto(restaurado, {
+    umbral: mensaje.umbral,
+    longitudAutomatica: mensaje.longitudAutomatica !== false,
+    api: util,
+  });
+  return { resultado };
+}
+
+self.onmessage = (evento) => {
+  const mensaje = evento.data;
+  if (!mensaje || typeof mensaje !== "object") return;
+  const id = mensaje.id;
+  try {
+    if (mensaje.tipo === "init") {
+      cargarModulos(mensaje);
+      self.postMessage({ tipo: "listo", id, ok: true });
+      return;
+    }
+    if (!RB || !util) throw new Error("El worker no recibió la inicialización");
+    if (mensaje.tipo === "restaurar") {
+      const salida = restaurar(mensaje);
+      self.postMessage(
+        { tipo: "resultado", id, ok: true, restaurado: salida.restaurado },
+        salida.transferir,
+      );
+      return;
+    }
+    if (mensaje.tipo === "decodificar") {
+      const salida = decodificar(mensaje);
+      self.postMessage({ tipo: "resultado", id, ok: true, resultado: salida.resultado });
+      return;
+    }
+    throw new Error("Mensaje desconocido para el worker: " + mensaje.tipo);
+  } catch (err) {
+    responderError(id, err);
+  }
+};

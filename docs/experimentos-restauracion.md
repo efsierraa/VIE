@@ -651,6 +651,44 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   es un decodificador guiado por plantilla o superresolución con PSF por cuadro, no
   promedio directo.
 
+### E26. Inferencia acelerada por WebGPU y workers de CPU (2026-12-26)
+
+- **Commit**: el commit que añade `app/static/js/restauracion_worker.js`, los shaders
+  WGSL y la ruta asíncrona en `app/static/js/restauracion_barras.js`, adapta
+  `escaneo_barras.js` y declara la URL versionada del worker en las dos plantillas de
+  portería; sin cambios en dataset ni en modelo.
+- **Idea**: la U-Net 1D v22 de 918 465 parámetros tardaba `166 ms` por perfil en Node
+  y varios cientos de milisegundos en Chrome; cuatro bandas por intento bloqueaban el
+  hilo principal del escáner. La convolución 1D, GELU, sigmoide, max-pooling y
+  concatenación con upsampling se trasladan a shaders de cómputo WebGPU; cuando no hay
+  WebGPU, un pool de workers reparte las bandas entre los núcleos del CPU. El
+  decodificador blando sigue en workers de CPU aunque la inferencia use GPU.
+- **Adaptación**: `Restaurador1D` y `TCN1D` se construyen como grafos de operaciones
+  con pesos subidos una vez por modelo y memorias de trabajo reutilizadas por forma;
+  cada lote de perfiles se serializa en una cola de GPU y cada error de validación o
+  dispositivo perdido cae a los workers. Los workers importan las URLs versionadas de
+  `escaneo_barras.js` y `restauracion_barras.js`, cargan cada modelo bajo demanda y se
+  limitan a `min(4, núcleos)` (`2` si `deviceMemory <= 2`). `escaneo_barras.js` usa
+  `restaurarPerfilesAsync`, `decodificarBlandoAsync` y `restaurarCadenaAsync` con
+  respaldo a la función síncrona.
+- **Métricas**: Chrome headless sobre Windows, RTX 5070 Ti Laptop, 24 hilos, modelo
+  v22 y cuatro perfiles de 640 muestras (medianas de varias corridas; evidencia en
+  [`docs/qa/restauracion-aceleracion-374/`](qa/restauracion-aceleracion-374/README.md)).
+  Restaurar un perfil: `180 ms` JS síncrono, `225 ms` worker de CPU, `4,5 ms` WebGPU.
+  Restaurar cuatro perfiles: `756 ms` síncrono, `243 ms` con 4 workers, `14,5 ms` con
+  WebGPU. Decodificar cuatro perfiles: `191 ms` síncrono, `72 ms` en workers. Cuadro
+  completo (restaurar y decodificar cuatro bandas): `~947 ms` síncrono, `332 ms` con
+  workers y `81 ms` con WebGPU. Diferencia máxima WebGPU frente a JS: `1,31e-6` en
+  perfiles reales y menor que `1e-7` en U-Net sintética con dos canales de entrada y
+  dilatación y en TCN con residuos; workers: `0`. Fixtures de regresión y
+  `restaurarCadenaAsync` conservan las lecturas `48751783997`, `JTC000272949224` y
+  `JTC000282490061`; `node --check` en verde en los tres JS.
+- **Decisión**: `keep`; la ruta asíncrona sustituye a la síncrona en el escáner y la
+  síncrona queda como respaldo exacto para Node y navegadores sin WebGPU ni workers.
+  La cuantización int8 y WASM SIMD quedan como ideas si hiciera falta más latencia; no
+  se usan porque WebGPU ya deja el intento por debajo del intervalo de `400 ms` y los
+  workers cubren el CPU.
+
 ## Parámetros e ideas para los siguientes intentos
 
 Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.
@@ -686,8 +724,9 @@ Se listan para que el próximo intento parta de hipótesis concretas, no de prue
   `val` por video para elegir checkpoint por lectura, no solo por pérdida.
 - Probar TTA (desplazamientos horizontales ±1–3 px, escalas 0,98/1,02) y promedio de
   probabilidades antes del decodificador; medir el costo en hardware limitado.
-- Explorar cuantización int8 / WebGPU / WASM si el modelo crece; mantener JS puro para
-  el respaldo de hardware limitado.
+- WebGPU y workers de CPU ya están implementados (E26); evaluar cuantización int8,
+  WASM SIMD o un lote real de GPU si el modelo crece, manteniendo JS puro como
+  respaldo de hardware limitado.
 
 ### Decodificador y decisiones
 

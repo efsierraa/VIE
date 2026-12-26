@@ -1,0 +1,143 @@
+{
+ "resultado": {
+  "errores": [],
+  "info": {
+   "backend": "webgpu",
+   "gpu": true,
+   "workers": 4,
+   "razon": "",
+   "razonWorkers": "",
+   "gpuInfo": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": ""
+   }
+  },
+  "hardware": {
+   "cores": 24,
+   "memoria": 32,
+   "webgpu": true
+  },
+  "lote_restaurar": {
+   "ms": [
+    15.7,
+    14.2,
+    13.9,
+    17.5,
+    14.5,
+    14.4
+   ],
+   "mediana": 14.5,
+   "media": 15.03
+  },
+  "individual_restaurar": {
+   "ms": [
+    4.2,
+    4.5,
+    6.9,
+    4.1
+   ],
+   "mediana": 4.5,
+   "media": 4.93
+  },
+  "sync_individual": {
+   "ms": [
+    220.7,
+    180.1,
+    171.6,
+    168.4
+   ],
+   "mediana": 180.1,
+   "media": 185.2
+  },
+  "sync_lote": {
+   "ms": [
+    756,
+    668.9
+   ],
+   "mediana": 756,
+   "media": 712.45
+  },
+  "max_abs_diff": 1.3113021850585938e-06,
+  "mean_abs_diff": 1.2715371679259496e-07,
+  "lote_decodificar": {
+   "ms": [
+    68.9,
+    64.9
+   ],
+   "mediana": 68.9,
+   "media": 66.9
+  },
+  "sync_decodificar": {
+   "ms": [
+    191.2
+   ],
+   "mediana": 191.2,
+   "media": 191.2
+  },
+  "total_por_cuadro": {
+   "ms": [
+    78.5,
+    83.5,
+    78.1,
+    80.9
+   ],
+   "mediana": 80.9,
+   "media": 80.25
+  },
+  "lecturas": [
+   {
+    "esperado": "48751783997",
+    "texto": "48751783997",
+    "resid": 0.013234850639338483,
+    "mismo_que_sync": true,
+    "ok": true
+   },
+   {
+    "esperado": "JTC000272949224",
+    "texto": "JTC000272949224",
+    "resid": 0.019798734083698543,
+    "mismo_que_sync": true,
+    "ok": true
+   },
+   {
+    "esperado": "JTC000282490061",
+    "texto": "JTC000282490061",
+    "resid": 0.04311490930657727,
+    "mismo_que_sync": true,
+    "ok": true
+   },
+   {
+    "esperado": null,
+    "texto": "LTSFOOC5UNRQNRKTW8KXNL2",
+    "resid": 0.07285279482420787,
+    "mismo_que_sync": true,
+    "ok": true
+   }
+  ],
+  "cadena_candidatos": [
+   "48751783997"
+  ],
+  "cadena_ok": true,
+  "sinteticos": [
+   {
+    "nombre": "unet-c4-in2-dil3",
+    "max_abs_diff": 5.960464477539063e-08,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in1",
+    "max_abs_diff": 8.940696716308594e-08,
+    "ok": true
+   },
+   {
+    "nombre": "tcn-ch8-in2",
+    "max_abs_diff": 8.940696716308594e-08,
+    "ok": true
+   }
+  ],
+  "ok": true
+ },
+ "consola": []
+}

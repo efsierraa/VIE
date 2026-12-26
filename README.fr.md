@@ -311,7 +311,10 @@ sous-pixel, gère les étiquettes tournées et exige un consensus de lignes avan
 le numéro de suivi. Quand la capture est encore floue et que la restauration expérimentale
 par IA est activée, un restaurateur 1D dans le navigateur récupère les profils de barres
 alignés, les passe par un réseau entraîné avec des profils Code128 synthétiques et réels,
-et ne livre le texte que lorsqu’il se répète dans deux images différentes.
+et ne livre le texte que lorsqu’il se répète dans deux images différentes. Le réseau
+utilise WebGPU lorsque le navigateur le propose et, sinon, répartit les bandes entre des
+workers du processeur; les modèles sont téléchargés une fois et l’inférence ne quitte
+pas l’appareil.
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur

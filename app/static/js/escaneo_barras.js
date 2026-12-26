@@ -1227,34 +1227,52 @@
           const lote = [];
           for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
           restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
+          const lotePerfiles = [];
           for (const yc of lote) {
             const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
             perfiles.push({ yc, perfil });
-            if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
-              const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
-              if (util && typeof api.decodificarPerfilGram === "function") {
-                let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: umbrales.aceptable });
-                if (typeof api.decodificarLongitudAutomatica === "function") {
-                  const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: umbrales.aceptable });
-                  if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+            if (restauracion.modeloPrincipal
+              && (typeof api.restaurarPerfil === "function" || typeof api.restaurarPerfilesAsync === "function")) {
+              lotePerfiles.push({ yc, perfil });
+            }
+          }
+          if (lotePerfiles.length) {
+            const restaurados = typeof api.restaurarPerfilesAsync === "function"
+              ? await api.restaurarPerfilesAsync(
+                restauracion.modeloPrincipal,
+                lotePerfiles.map((item) => item.perfil),
+              )
+              : lotePerfiles.map((item) => api.restaurarPerfil(restauracion.modeloPrincipal, item.perfil));
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            const decodificados = await Promise.all(restaurados.map((restaurado) => {
+              if (typeof api.decodificarBlandoAsync === "function") {
+                return api.decodificarBlandoAsync(restaurado, { umbral: umbrales.aceptable });
+              }
+              if (!util || typeof api.decodificarPerfilGram !== "function") return null;
+              let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: umbrales.aceptable });
+              if (typeof api.decodificarLongitudAutomatica === "function") {
+                const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: umbrales.aceptable });
+                if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+              }
+              return blando ? { texto: blando.texto, costo: blando.costo, resid: blando.resid } : null;
+            }));
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            for (const blando of decodificados) {
+              if (!blando || !blando.texto || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
+              const calidad = calidadResiduo(blando.resid);
+              const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid, calidad };
+              if (blando.resid <= umbrales.fuerte) {
+                const previo = candidatos.get(blando.texto)
+                  || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
+                previo.veces += 20;
+                if (Number.isFinite(blando.costo)) {
+                  previo.costo = Math.min(previo.costo, blando.costo);
                 }
-                if (blando && blando.texto && validador(blando.texto) && Number.isFinite(blando.resid)) {
-                  const calidad = calidadResiduo(blando.resid);
-                  const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid, calidad };
-                  if (blando.resid <= umbrales.fuerte) {
-                    const previo = candidatos.get(blando.texto)
-                      || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
-                    previo.veces += 20;
-                    if (Number.isFinite(blando.costo)) {
-                      previo.costo = Math.min(previo.costo, blando.costo);
-                    }
-                    previo.resid = Math.min(previo.resid, blando.resid);
-                    previo.calidad = Math.max(previo.calidad, calidad);
-                    candidatos.set(blando.texto, previo);
-                  } else if (blando.resid <= umbrales.aceptable) {
-                    sueltos.push(datos);
-                  }
-                }
+                previo.resid = Math.min(previo.resid, blando.resid);
+                previo.calidad = Math.max(previo.calidad, calidad);
+                candidatos.set(blando.texto, previo);
+              } else if (blando.resid <= umbrales.aceptable) {
+                sueltos.push(datos);
               }
             }
           }
@@ -1264,7 +1282,13 @@
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;
-          const salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+          let salida;
+          if (typeof api.restaurarCadenaAsync === "function") {
+            salida = await api.restaurarCadenaAsync(restauracion.modelo, elegido.perfil);
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+          } else {
+            salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+          }
           for (const c of salida.candidatos) {
             if (!c.texto) continue;
             const previo = candidatos.get(c.texto)
