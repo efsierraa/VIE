@@ -82,6 +82,11 @@
     error: "developer.envio_estado_error",
     no_configurado: "developer.envio_estado_no_configurado",
   });
+  const CLAVES_INGESTA = Object.freeze({
+    pendiente: "developer.ingesta_estado_pendiente",
+    manual: "developer.ingesta_estado_manual",
+    subida: "developer.ingesta_estado_subida",
+  });
 
   const estado = {
     camara: false,
@@ -1416,6 +1421,16 @@
     return texto(CLAVES_ENVIO[valor] || CLAVES_ENVIO.no_enviado);
   }
 
+  function estadoIngestaDe(captura) {
+    if (!captura || captura.ingestado_at === null || captura.ingestado_at === undefined) return "pendiente";
+    if (captura.ingested_from === "manual") return "manual";
+    return captura.ingested_from === "app" ? "subida" : "pendiente";
+  }
+
+  function textoEstadoIngesta(estado) {
+    return texto(CLAVES_INGESTA[estado] || CLAVES_INGESTA.pendiente);
+  }
+
   function agregarFilaCaptura(captura) {
     if (!captura || !captura.uuid || !cuerpoCapturas) return;
     const existente = filaDeCaptura(captura.uuid);
@@ -1429,7 +1444,13 @@
     fila.dataset.emailStatus = captura.email_status || "no_enviado";
     const celdas = [];
     const etiqueta = document.createElement("td");
-    etiqueta.textContent = captura.label || "";
+    etiqueta.appendChild(document.createTextNode(captura.label || ""));
+    etiqueta.appendChild(document.createElement("br"));
+    const chipEtiqueta = document.createElement("span");
+    chipEtiqueta.className = "chip";
+    chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
+    chipEtiqueta.textContent = textoEstadoEtiqueta(captura.label_status);
+    etiqueta.appendChild(chipEtiqueta);
     celdas.push(etiqueta);
     const fecha = document.createElement("td");
     fecha.textContent = captura.created_at ? captura.created_at.replace("T", " ").slice(0, 16) + " UTC" : "—";
@@ -1440,13 +1461,6 @@
     const tamano = document.createElement("td");
     tamano.textContent = formatearTamano(captura.video_size);
     celdas.push(tamano);
-    const estadoEtiqueta = document.createElement("td");
-    const chipEtiqueta = document.createElement("span");
-    chipEtiqueta.className = "chip";
-    chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
-    chipEtiqueta.textContent = textoEstadoEtiqueta(captura.label_status);
-    estadoEtiqueta.appendChild(chipEtiqueta);
-    celdas.push(estadoEtiqueta);
     const estadoEnvio = document.createElement("td");
     const chipEnvio = document.createElement("span");
     chipEnvio.className = "chip";
@@ -1454,6 +1468,14 @@
     chipEnvio.textContent = textoEstadoEnvio(captura.email_status);
     estadoEnvio.appendChild(chipEnvio);
     celdas.push(estadoEnvio);
+    const ingestaEstado = estadoIngestaDe(captura);
+    const estadoIngesta = document.createElement("td");
+    const chipIngesta = document.createElement("span");
+    chipIngesta.className = "chip";
+    chipIngesta.dataset.estadoIngesta = ingestaEstado;
+    chipIngesta.textContent = textoEstadoIngesta(ingestaEstado);
+    estadoIngesta.appendChild(chipIngesta);
+    celdas.push(estadoIngesta);
     const acciones = document.createElement("td");
     acciones.className = "developer-acciones";
     const enlaceJson = document.createElement("a");
@@ -1490,6 +1512,16 @@
     if (chipEnvio) {
       chipEnvio.dataset.estadoEnvio = captura.email_status || "no_enviado";
       chipEnvio.textContent = textoEstadoEnvio(captura.email_status);
+    }
+    const chipIngesta = fila.querySelector("[data-estado-ingesta]");
+    if (chipIngesta) {
+      const ingestaEstado = estadoIngestaDe(captura);
+      chipIngesta.dataset.estadoIngesta = ingestaEstado;
+      chipIngesta.textContent = textoEstadoIngesta(ingestaEstado);
+    }
+    const etiquetaCelda = fila.querySelector("td");
+    if (etiquetaCelda && etiquetaCelda.firstChild && captura.label) {
+      etiquetaCelda.firstChild.textContent = captura.label;
     }
     const acciones = fila.querySelector(".developer-acciones");
     const boton = acciones ? acciones.querySelector("[data-enviar-captura]") : null;
