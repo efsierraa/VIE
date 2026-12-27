@@ -1705,7 +1705,7 @@ process.stdout.write(JSON.stringify({
         "forzarParaRuta": True,
         "fueraDeDeveloper": False,
         "forzadaFuera": False,
-        "flagResidualTrasSalir": True,
+        "flagResidualTrasSalir": False,
         "flagTrasPagehideFuera": False,
         "forzadaTrasPagehideFuera": False,
         "sigueForzadaTrasConsultar": False,
@@ -4976,6 +4976,656 @@ process.stdout.write(JSON.stringify({ antes, despues }));
             "eventos": ["vie-restauracion-barras-lista"],
             "preferencia": "0",
         },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_namespace_reevaluado_y_propiedad_existente():
+    script = r"""
+let listeners = {};
+let falloRemove = false;
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) {
+      (listeners[tipo] = listeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      if (falloRemove) throw new Error("remove bloqueado");
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function reiniciarListeners() {
+  listeners = {};
+}
+
+global.document = {};
+global.localStorage = {
+  getItem() { return "0"; },
+  setItem() {},
+  removeItem() {},
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+
+// Propiedad accesora configurable de otro script con manejadores pendientes:
+// al reevaluar se reemplaza el accesor conservando el espacio y sus referencias.
+reiniciarListeners();
+global.window = crearVentana();
+const pendientePagehide = () => {};
+const pendientePageshow = () => {};
+listeners.pagehide = [pendientePagehide];
+listeners.pageshow = [pendientePageshow];
+const espacioConAccesor = {
+  estado: { restauracionForzada: true },
+  manejadorPagehide: pendientePagehide,
+  manejadorPageshow: pendientePageshow,
+  manejadorPopstate: null,
+  manejadorHashchange: null,
+  manejadorVisibilitychange: null,
+  manejadoresPendientes: {
+    pagehide: pendientePagehide,
+    pageshow: pendientePageshow,
+  },
+  manejadoresAltasFallidas: {},
+};
+Object.defineProperty(global.window, "__vieRestauracionBarras", {
+  configurable: true,
+  enumerable: true,
+  get() { return espacioConAccesor; },
+  set() {},
+});
+falloRemove = true;
+const apiAcces = require(ruta);
+const descriptorAcces = Object.getOwnPropertyDescriptor(
+  global.window, "__vieRestauracionBarras"
+);
+const trasAccesor = {
+  accesorReemplazado: Boolean(
+    descriptorAcces
+    && typeof descriptorAcces.get === "function"
+    && descriptorAcces.get.call(global.window) === espacioConAccesor
+  ),
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioConAccesor,
+  pendientesConservados: espacioConAccesor.manejadoresPendientes.pagehide
+    === pendientePagehide
+    && espacioConAccesor.manejadoresPendientes.pageshow === pendientePageshow,
+  listenersConservados: (listeners.pagehide || []).length === 1
+    && (listeners.pageshow || []).length === 1,
+  forzada: apiAcces.restauracionForzadaActiva(),
+};
+delete require.cache[ruta];
+const apiAccesReeval = require(ruta);
+const trasAccesReeval = {
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioConAccesor,
+  pendientesConservados: espacioConAccesor.manejadoresPendientes.pagehide
+    === pendientePagehide,
+  sinDuplicar: (listeners.pagehide || []).length === 1
+    && (listeners.pageshow || []).length === 1,
+  forzada: apiAccesReeval.restauracionForzadaActiva(),
+};
+falloRemove = false;
+delete require.cache[ruta];
+const apiAccesRecuperado = require(ruta);
+const pagehideNuevo = (listeners.pagehide || [])[0];
+const pageshowNuevo = (listeners.pageshow || [])[0];
+const trasAccesRecuperado = {
+  unicoPagehide: (listeners.pagehide || []).length === 1
+    && pagehideNuevo !== pendientePagehide
+    && espacioConAccesor.manejadorPagehide === pagehideNuevo,
+  unicoPageshow: (listeners.pageshow || []).length === 1
+    && pageshowNuevo !== pendientePageshow
+    && espacioConAccesor.manejadorPageshow === pageshowNuevo,
+  pendientesLimpiados: !espacioConAccesor.manejadoresPendientes.pagehide
+    && !espacioConAccesor.manejadoresPendientes.pageshow,
+  forzada: apiAccesRecuperado.restauracionForzadaActiva(),
+};
+
+// Propiedad de datos no configurable con un espacio válido: no se redefine
+// ni se lanza; se conserva el mismo espacio y los manejadores se instalan una vez.
+reiniciarListeners();
+global.window = crearVentana();
+const espacioNoConfig = {
+  estado: { restauracionForzada: true },
+  manejadorPagehide: null,
+  manejadorPageshow: null,
+  manejadorPopstate: null,
+  manejadorHashchange: null,
+  manejadorVisibilitychange: null,
+  manejadoresPendientes: {},
+  manejadoresAltasFallidas: {},
+};
+Object.defineProperty(global.window, "__vieRestauracionBarras", {
+  configurable: false,
+  enumerable: true,
+  writable: false,
+  value: espacioNoConfig,
+});
+let errorNoConfigData = "";
+let apiNoConfigData;
+try {
+  delete require.cache[ruta];
+  apiNoConfigData = require(ruta);
+} catch (err) {
+  errorNoConfigData = String(err && err.message || err);
+}
+const descriptorNoConfigData = Object.getOwnPropertyDescriptor(
+  global.window, "__vieRestauracionBarras"
+);
+const trasNoConfigData = {
+  sinError: errorNoConfigData === "",
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioNoConfig,
+  descriptorIntacto: Boolean(
+    descriptorNoConfigData
+    && descriptorNoConfigData.value === espacioNoConfig
+    && descriptorNoConfigData.configurable === false
+    && typeof descriptorNoConfigData.get === "undefined"
+  ),
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  visibilitychange: (listeners.visibilitychange || []).length,
+  forzada: apiNoConfigData.restauracionForzadaActiva(),
+};
+delete require.cache[ruta];
+require(ruta);
+const trasNoConfigDataReeval = {
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioNoConfig,
+  sinDuplicar: (listeners.pagehide || []).length === 1
+    && (listeners.pageshow || []).length === 1
+    && (listeners.visibilitychange || []).length === 1,
+};
+
+// Propiedad accesora no configurable con un espacio válido: tampoco se
+// redefine; se conserva el accesor ajeno y los manejadores se instalan una vez.
+reiniciarListeners();
+global.window = crearVentana();
+const espacioAccesNoConfig = {
+  estado: { restauracionForzada: true },
+  manejadorPagehide: null,
+  manejadorPageshow: null,
+  manejadorPopstate: null,
+  manejadorHashchange: null,
+  manejadorVisibilitychange: null,
+  manejadoresPendientes: {},
+  manejadoresAltasFallidas: {},
+};
+const getterAccesNoConfig = () => espacioAccesNoConfig;
+Object.defineProperty(global.window, "__vieRestauracionBarras", {
+  configurable: false,
+  enumerable: true,
+  get: getterAccesNoConfig,
+});
+let errorNoConfigAcc = "";
+let apiNoConfigAcc;
+try {
+  delete require.cache[ruta];
+  apiNoConfigAcc = require(ruta);
+} catch (err) {
+  errorNoConfigAcc = String(err && err.message || err);
+}
+const descriptorNoConfigAcc = Object.getOwnPropertyDescriptor(
+  global.window, "__vieRestauracionBarras"
+);
+const trasNoConfigAcc = {
+  sinError: errorNoConfigAcc === "",
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioAccesNoConfig,
+  descriptorIntacto: Boolean(
+    descriptorNoConfigAcc
+    && descriptorNoConfigAcc.get === getterAccesNoConfig
+    && descriptorNoConfigAcc.configurable === false
+  ),
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  visibilitychange: (listeners.visibilitychange || []).length,
+  forzada: apiNoConfigAcc.restauracionForzadaActiva(),
+};
+delete require.cache[ruta];
+require(ruta);
+const trasNoConfigAccReeval = {
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioAccesNoConfig,
+  sinDuplicar: (listeners.pagehide || []).length === 1
+    && (listeners.pageshow || []).length === 1
+    && (listeners.visibilitychange || []).length === 1,
+};
+
+process.stdout.write(JSON.stringify({
+  trasAccesor,
+  trasAccesReeval,
+  trasAccesRecuperado,
+  trasNoConfigData,
+  trasNoConfigDataReeval,
+  trasNoConfigAcc,
+  trasNoConfigAccReeval,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasAccesor": {
+            "accesorReemplazado": True,
+            "mismoEspacio": True,
+            "pendientesConservados": True,
+            "listenersConservados": True,
+            "forzada": True,
+        },
+        "trasAccesReeval": {
+            "mismoEspacio": True,
+            "pendientesConservados": True,
+            "sinDuplicar": True,
+            "forzada": True,
+        },
+        "trasAccesRecuperado": {
+            "unicoPagehide": True,
+            "unicoPageshow": True,
+            "pendientesLimpiados": True,
+            "forzada": True,
+        },
+        "trasNoConfigData": {
+            "sinError": True,
+            "mismoEspacio": True,
+            "descriptorIntacto": True,
+            "pagehide": 1,
+            "pageshow": 1,
+            "visibilitychange": 1,
+            "forzada": True,
+        },
+        "trasNoConfigDataReeval": {
+            "mismoEspacio": True,
+            "sinDuplicar": True,
+        },
+        "trasNoConfigAcc": {
+            "sinError": True,
+            "mismoEspacio": True,
+            "descriptorIntacto": True,
+            "pagehide": 1,
+            "pageshow": 1,
+            "visibilitychange": 1,
+            "forzada": True,
+        },
+        "trasNoConfigAccReeval": {
+            "mismoEspacio": True,
+            "sinDuplicar": True,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_alta_parcial_conserva_pendiente_y_reintenta_limpieza():
+    script = r"""
+const listeners = {};
+let fallarAltaPageshow = true;
+let removeNoOp = true;
+let intentosAltaPageshow = 0;
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) {
+      if (tipo === "pageshow") {
+        intentosAltaPageshow += 1;
+        if (fallarAltaPageshow) {
+          // El navegador registra el listener y luego addEventListener lanza.
+          (listeners[tipo] = listeners[tipo] || []).push(fn);
+          throw new Error("pageshow parcial");
+        }
+      }
+      (listeners[tipo] = listeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      if (removeNoOp) return;
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+global.window = crearVentana();
+global.document = {};
+global.localStorage = {
+  getItem() { return "0"; },
+  setItem() {},
+  removeItem() {},
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const primeraApi = require(ruta);
+const espacio = global.window.__vieRestauracionBarras;
+const parcialPrimero = (listeners.pageshow || [])[0];
+const forzadaPrimera = primeraApi.forzarRestauracionIa(true);
+const trasPrimera = {
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  pendienteConservado: Boolean(
+    espacio.manejadoresPendientes
+    && espacio.manejadoresPendientes.pageshow === parcialPrimero
+  ),
+  campoNoMiente: !espacio.manejadorPageshow,
+  forzada: forzadaPrimera,
+};
+
+// Reevaluar con remove no-op y alta aún fallando: la referencia parcial sigue
+// pendiente y la nueva alta fallida no pisa la anterior.
+delete require.cache[ruta];
+require(ruta);
+const parcialSegundo = (listeners.pageshow || [])[1];
+const trasReevalFallo = {
+  pageshow: (listeners.pageshow || []).length,
+  pendienteConservado: Boolean(
+    espacio.manejadoresPendientes
+    && espacio.manejadoresPendientes.pageshow === parcialPrimero
+  ),
+  altaFallidaRegistrada: Boolean(
+    parcialSegundo
+    && parcialSegundo !== parcialPrimero
+    && espacio.manejadoresAltasFallidas
+    && Array.isArray(espacio.manejadoresAltasFallidas.pageshow)
+    && espacio.manejadoresAltasFallidas.pageshow.indexOf(parcialSegundo) >= 0
+  ),
+  campoNoMiente: !espacio.manejadorPageshow,
+};
+
+// Con remove funcional y alta permitida se retiran todas las referencias
+// pendientes y se registra un único manejador nuevo.
+removeNoOp = false;
+fallarAltaPageshow = false;
+delete require.cache[ruta];
+require(ruta);
+const pageshowFinal = (listeners.pageshow || []).slice();
+const trasRecuperar = {
+  pageshow: pageshowFinal.length,
+  manejadorUnico: pageshowFinal.length === 1
+    && pageshowFinal[0] === espacio.manejadorPageshow
+    && pageshowFinal[0] !== parcialPrimero
+    && pageshowFinal[0] !== parcialSegundo,
+  pendientesLimpiados: !espacio.manejadoresPendientes.pageshow
+    && !(espacio.manejadoresAltasFallidas
+      && espacio.manejadoresAltasFallidas.pageshow),
+  pagehide: (listeners.pagehide || []).length,
+  intentosAltaPageshow: intentosAltaPageshow,
+};
+process.stdout.write(JSON.stringify({
+  trasPrimera,
+  trasReevalFallo,
+  trasRecuperar,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasPrimera": {
+            "pagehide": 1,
+            "pageshow": 1,
+            "pendienteConservado": True,
+            "campoNoMiente": True,
+            "forzada": True,
+        },
+        "trasReevalFallo": {
+            "pageshow": 2,
+            "pendienteConservado": True,
+            "altaFallidaRegistrada": True,
+            "campoNoMiente": True,
+        },
+        "trasRecuperar": {
+            "pageshow": 1,
+            "manejadorUnico": True,
+            "pendientesLimpiados": True,
+            "pagehide": 1,
+            "intentosAltaPageshow": 3,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_limpieza_forzada_por_visibilidad_y_consumidores():
+    script = r"""
+const listeners = {};
+const store = new Map([["vie_restauracion_ia", "0"]]);
+const escrituras = [];
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+global.window = crearVentana();
+global.document = {};
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) {
+    escrituras.push([clave, String(valor)]);
+    store.set(clave, String(valor));
+  },
+  removeItem(clave) {
+    escrituras.push([clave, null]);
+    store.delete(clave);
+  },
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const api = require(ruta);
+const forzadoInicial = api.forzarRestauracionIa(true);
+for (const fn of (listeners.visibilitychange || []).slice()) {
+  fn({ type: "visibilitychange" });
+}
+const flagTrasVisibilidadDeveloper = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+
+// La consulta pura no limpia; el consumidor de ruta sí limpia al observar
+// que la ruta vigente ya no es /developer.
+global.window.location.pathname = "/guarda";
+const puraFuera = api.restauracionForzadaActiva();
+const flagTrasPuraFuera = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+const activaFuera = api.restauracionIaActiva();
+const flagTrasConsumidorFuera = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+
+// visibilitychange fuera de /developer limpia el forzado.
+global.window.location.pathname = "/developer";
+api.forzarRestauracionIa(true);
+global.window.location.pathname = "/guarda";
+for (const fn of (listeners.visibilitychange || []).slice()) {
+  fn({ type: "visibilitychange" });
+}
+const trasVisibilidadFuera = {
+  pura: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+};
+
+// pageshow/popstate/hashchange dentro de /developer conservan el forzado y
+// fuera lo limpian (manejador unificado de ruta).
+global.window.location.pathname = "/developer";
+api.forzarRestauracionIa(true);
+for (const tipo of ["pageshow", "popstate", "hashchange"]) {
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+const flagDentroDeveloper = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+const flagsFueraPorTipo = {};
+for (const tipo of ["pageshow", "popstate", "hashchange"]) {
+  global.window.location.pathname = "/developer";
+  api.forzarRestauracionIa(true);
+  global.window.location.pathname = "/guarda";
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+  flagsFueraPorTipo[tipo] = global.window.__vieRestauracionBarras
+    .estado.restauracionForzada;
+}
+
+// guardarRestauracionIa también limpia el forzado residual fuera de /developer.
+global.window.location.pathname = "/developer";
+api.forzarRestauracionIa(true);
+global.window.location.pathname = "/guarda";
+const guardarFuera = api.guardarRestauracionIa(false);
+const flagTrasGuardarFuera = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+
+// Reevaluar no duplica los manejadores de ciclo de vida.
+delete require.cache[ruta];
+require(ruta);
+const reevaluacion = {
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  popstate: (listeners.popstate || []).length,
+  hashchange: (listeners.hashchange || []).length,
+  visibilitychange: (listeners.visibilitychange || []).length,
+};
+process.stdout.write(JSON.stringify({
+  forzadoInicial,
+  flagTrasVisibilidadDeveloper,
+  puraFuera,
+  flagTrasPuraFuera,
+  activaFuera,
+  flagTrasConsumidorFuera,
+  trasVisibilidadFuera,
+  flagDentroDeveloper,
+  flagsFueraPorTipo,
+  guardarFuera,
+  flagTrasGuardarFuera,
+  reevaluacion,
+  escrituras,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "forzadoInicial": True,
+        "flagTrasVisibilidadDeveloper": True,
+        "puraFuera": False,
+        "flagTrasPuraFuera": True,
+        "activaFuera": False,
+        "flagTrasConsumidorFuera": False,
+        "trasVisibilidadFuera": {"pura": False, "flag": False},
+        "flagDentroDeveloper": True,
+        "flagsFueraPorTipo": {
+            "pageshow": False,
+            "popstate": False,
+            "hashchange": False,
+        },
+        "guardarFuera": True,
+        "flagTrasGuardarFuera": False,
+        "reevaluacion": {
+            "pagehide": 1,
+            "pageshow": 1,
+            "popstate": 1,
+            "hashchange": 1,
+            "visibilitychange": 1,
+        },
+        "escrituras": [["vie_restauracion_ia", "0"]],
+    }
+
+
+def test_guardar_restauracion_ia_contrato_forzado_y_controlador_omite():
+    codigo = Path("app/static/js/configuracion_camara.js").read_text(encoding="utf-8")
+    assert "if (!checkbox || checkbox.disabled || restauracionForzadaActiva()) return false;" in codigo
+    assert "if (restauracion && !restauracionForzada && !restauracion.disabled" in codigo
+
+    script = r"""
+const listeners = {};
+const store = new Map([["vie_restauracion_ia", "0"]]);
+const escrituras = [];
+
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+};
+global.document = {};
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) {
+    escrituras.push([clave, String(valor)]);
+    store.set(clave, String(valor));
+  },
+  removeItem(clave) { store.delete(clave); },
+};
+const api = require("./app/static/js/restauracion_barras.js");
+const forzado = api.forzarRestauracionIa(true);
+const forzadaAntes = api.restauracionForzadaActiva();
+let guardoControlador = false;
+if (!forzadaAntes) {
+  guardoControlador = api.guardarRestauracionIa(false);
+}
+const guardarForzadoTrue = api.guardarRestauracionIa(true);
+const guardarForzadoFalse = api.guardarRestauracionIa(false);
+const sigueActiva = api.restauracionIaActiva();
+const flagTrasGuardar = global.window.__vieRestauracionBarras
+  .estado.restauracionForzada;
+const escriturasForzado = escrituras.length;
+const liberada = api.forzarRestauracionIa(false);
+const guardarNormalFalse = api.guardarRestauracionIa(false);
+const activaFinal = api.restauracionIaActiva();
+process.stdout.write(JSON.stringify({
+  forzado,
+  forzadaAntes,
+  guardoControlador,
+  guardarForzadoTrue,
+  guardarForzadoFalse,
+  sigueActiva,
+  flagTrasGuardar,
+  escriturasForzado,
+  liberada,
+  guardarNormalFalse,
+  activaFinal,
+  escrituras,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "forzado": True,
+        "forzadaAntes": True,
+        "guardoControlador": False,
+        "guardarForzadoTrue": True,
+        "guardarForzadoFalse": False,
+        "sigueActiva": True,
+        "flagTrasGuardar": True,
+        "escriturasForzado": 0,
+        "liberada": False,
+        "guardarNormalFalse": True,
+        "activaFinal": False,
+        "escrituras": [["vie_restauracion_ia", "0"]],
     }
 
 

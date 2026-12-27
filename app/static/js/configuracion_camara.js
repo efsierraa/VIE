@@ -22,9 +22,10 @@
   let textoRestauracionCapturado = false;
   let promesaRestauracion = null;
   let falloRestauracion = false;
-  // Diferido de carga/liberación cuando la pestaña está oculta; se resuelve al
-  // volver a ser visible para no inyectar el módulo pesado en segundo plano.
-  let restauracionPendienteVisibilidad = false;
+  // Acción diferida ("cargar" o "liberar") cuando la pestaña está oculta; se
+  // resuelve al volver visible solo si el diálogo sigue abierto y la
+  // preferencia efectiva aún coincide con la acción pendiente.
+  let restauracionPendienteVisibilidad = "";
   // Último estado efectivo aplicado por eventos storage; permite ignorar
   // repeticiones del mismo cambio entre pestañas y se refresca al sincronizar
   // o guardar preferencias.
@@ -339,6 +340,7 @@
       return false;
     }
     if (!escrito) return false;
+    restauracionPendienteVisibilidad = "";
     actualizarMarcaRestauracionStorage();
     if (!activa) liberarModelosRestauracion();
     actualizarEstadoRestauracion();
@@ -482,7 +484,16 @@
   function invalidarRestauracion(limpiarFallo) {
     generacionRestauracion += 1;
     promesaRestauracion = null;
+    // Abrir o cerrar el diálogo, o retirar la casilla, descarta cualquier
+    // acción diferida a visibilitychange para que no se ejecute sobre un
+    // estado que ya no corresponde.
+    restauracionPendienteVisibilidad = "";
     if (limpiarFallo) falloRestauracion = false;
+  }
+
+  function registrarFalloRestauracion() {
+    falloRestauracion = true;
+    actualizarEstadoRestauracion();
   }
 
   function cargarModuloRestauracion() {
@@ -492,7 +503,9 @@
       return Promise.resolve(api);
     }
     if (!elemento("config-camara-restauracion-ia")) {
-      invalidarRestauracion(true);
+      generacionRestauracion += 1;
+      promesaRestauracion = null;
+      registrarFalloRestauracion();
       return Promise.reject(new Error(texto("js.porteria.modulo_no_disponible")));
     }
     if (promesaRestauracion) return promesaRestauracion;
@@ -509,8 +522,7 @@
     if (!url) {
       generacionRestauracion += 1;
       promesaRestauracion = null;
-      falloRestauracion = true;
-      actualizarEstadoRestauracion();
+      registrarFalloRestauracion();
       return Promise.reject(new Error(texto("js.porteria.modulo_url_invalida")));
     }
     const generacion = ++generacionRestauracion;
@@ -532,8 +544,7 @@
       const cargada = apiRestauracion();
       if (!cargada) {
         if (promesaRestauracion === promesa) promesaRestauracion = null;
-        falloRestauracion = true;
-        actualizarEstadoRestauracion();
+        registrarFalloRestauracion();
         throw new Error(texto("js.porteria.modulo_no_disponible"));
       }
       if (promesaRestauracion === promesa) promesaRestauracion = null;
@@ -543,8 +554,7 @@
       limpiarRestauracionParcial(estadoPrevio, objetoCargado);
       if (generacion === generacionRestauracion) {
         if (promesaRestauracion === promesa) promesaRestauracion = null;
-        falloRestauracion = true;
-        actualizarEstadoRestauracion();
+        registrarFalloRestauracion();
       }
       throw err;
     });
@@ -1118,14 +1128,18 @@
     const estadoRestauracion = preferenciaRestauracionActiva() ? "1" : "0";
     if (!restauracion) {
       ultimoEstadoRestauracionStorage = estadoRestauracion;
+      restauracionPendienteVisibilidad = "";
     } else if (estadoRestauracion !== ultimoEstadoRestauracionStorage) {
       ultimoEstadoRestauracionStorage = estadoRestauracion;
       if (pestanaOculta()) {
-        restauracionPendienteVisibilidad = true;
-      } else if (estadoRestauracion === "1") {
-        cargarRestauracionSiActiva();
+        restauracionPendienteVisibilidad = estadoRestauracion === "1" ? "cargar" : "liberar";
       } else {
-        liberarModelosRestauracion();
+        restauracionPendienteVisibilidad = "";
+        if (estadoRestauracion === "1") {
+          cargarRestauracionSiActiva();
+        } else {
+          liberarModelosRestauracion();
+        }
       }
     }
     actualizarMarcaEstabilizacionStorage();
@@ -1408,18 +1422,24 @@
   function reanudarRestauracionAlVisible() {
     if (pestanaOculta()) return;
     if (!restauracionPendienteVisibilidad) return;
+    const pendiente = restauracionPendienteVisibilidad;
+    restauracionPendienteVisibilidad = "";
     const dialogo = elemento("dialogo-config-camara");
     const abierto = Boolean(dialogo && dialogo.open);
-    const activa = preferenciaRestauracionActiva();
-    // Con el diálogo cerrado y la preferencia inactiva no se toca nada; con
-    // preferencia activa se completa la carga pendiente al volver visible.
-    if (!abierto && !activa) {
-      restauracionPendienteVisibilidad = false;
-      return;
-    }
-    restauracionPendienteVisibilidad = false;
+    // La acción diferida pertenece al diálogo abierto que la programó; si se
+    // cerró o reabrió mientras la pestaña estaba oculta ya no aplica.
+    if (!abierto) return;
     const restauracion = elemento("config-camara-restauracion-ia");
     if (!restauracion) return;
+    const activa = preferenciaRestauracionActiva();
+    const esperada = activa ? "cargar" : "liberar";
+    // Si la preferencia efectiva cambió después de diferir la acción, no se
+    // ejecuta una carga o liberación obsoleta; solo se refresca el estado.
+    if (pendiente !== esperada) {
+      actualizarEstadoRestauracion();
+      actualizarBotonGuardar();
+      return;
+    }
     if (activa) {
       cargarRestauracionSiActiva();
     } else {
@@ -1463,9 +1483,11 @@
     // se liberan modelos; se refrescan las marcas desde el estado efectivo
     // para que el primer evento al reabrir no compare contra valores viejos.
     if (!abierto) {
+      restauracionPendienteVisibilidad = "";
       actualizarMarcasStorage();
       return;
     }
+    if (!restauracion) restauracionPendienteVisibilidad = "";
     if (!restauracion && !estabilizacion) {
       // Sin casillas no hay DOM que resincronizar, pero las marcas deben quedar
       // al día para que un cambio posterior en esta misma pestaña no se omita.
@@ -1485,11 +1507,14 @@
         if (pestanaOculta()) {
           // En pestaña oculta solo se actualizan marcas y etiquetas; la carga
           // pesada o liberación de modelos se difiere a visibilitychange.
-          restauracionPendienteVisibilidad = true;
-        } else if (activa) {
-          cargarRestauracionSiActiva();
+          restauracionPendienteVisibilidad = activa ? "cargar" : "liberar";
         } else {
-          liberarModelosRestauracion();
+          restauracionPendienteVisibilidad = "";
+          if (activa) {
+            cargarRestauracionSiActiva();
+          } else {
+            liberarModelosRestauracion();
+          }
         }
       }
     }

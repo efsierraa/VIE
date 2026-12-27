@@ -762,6 +762,49 @@ def test_estado_restauracion_modulo_no_disponible_prioriza_fallo():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.parametrize("modo", ["sin_global", "parcial"])
+def test_carga_restauracion_invalida_marca_fallo_en_estado(modo):
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const estado = ctx.document.getElementById('estado-restauracion');
+  api.abrir();
+  const script = ctx.document.head.children[0];
+  if (process.argv[2] === 'parcial') {
+    ctx.window.RestauracionBarras = { restauracionIaActiva(){ return true; } };
+  }
+  if (script && typeof script.onload === 'function') script.onload();
+  await new Promise(r => setTimeout(r, 20));
+  const trasCarga = { texto: estado.textContent, oculto: estado.hidden };
+  api.inicializar();
+  const trasInicializar = { texto: estado.textContent, oculto: estado.hidden };
+  console.log(JSON.stringify({
+    sinRestos: !Object.prototype.hasOwnProperty.call(ctx.window, 'RestauracionBarras'),
+    trasCarga,
+    trasInicializar,
+  }));
+})();
+"""
+    config = {
+        "sinRestauracionModulo": True,
+        "estadoTextoInicial": "base",
+        "localStorage": {"vie_restauracion_ia": "1"},
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config), modo)
+    assert datos == {
+        "sinRestos": True,
+        "trasCarga": {
+            "texto": "js.porteria.restauracion_no_disponible",
+            "oculto": False,
+        },
+        "trasInicializar": {
+            "texto": "js.porteria.restauracion_no_disponible",
+            "oculto": False,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_estado_restauracion_fallo_prioriza_sobre_texto_del_api():
     cuerpo = """
 (async () => {
@@ -2579,6 +2622,71 @@ def test_storage_en_pestana_oculta_difiere_liberacion_hasta_ser_visible():
     }
     assert datos["visible"] == {
         "liberaciones": 1,
+        "texto": "restauracion",
+        "oculto": False,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_pendiente_oculta_se_descarta_al_cerrar_y_reabrir():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const estado = ctx.document.getElementById('estado-restauracion');
+  const checkbox = ctx.document.getElementById('config-camara-restauracion-ia');
+  const emitir = (key) => {
+    for (const fn of ctx.window.listeners.storage || []) {
+      fn({key, storageArea: ctx.window.localStorage});
+    }
+  };
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  ctx.document.hidden = true;
+  ctx.document.visibilityState = 'hidden';
+  ctx.__almacen.set('vie_restauracion_ia', '0');
+  emitir('vie_restauracion_ia');
+  const oculta = {
+    check: checkbox.checked,
+    liberaciones: ctx.liberaciones || 0,
+    texto: estado.textContent,
+    oculto: estado.hidden,
+  };
+  api.cerrar();
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  ctx.document.hidden = false;
+  ctx.document.visibilityState = 'visible';
+  for (const fn of ctx.document.listeners.visibilitychange || []) fn({});
+  await new Promise(r => setTimeout(r, 20));
+  const visible = {
+    abierto: dialogo.open,
+    check: checkbox.checked,
+    liberaciones: ctx.liberaciones || 0,
+    texto: estado.textContent,
+    oculto: estado.hidden,
+  };
+  console.log(JSON.stringify({oculta, visible}));
+})();
+"""
+    config = {
+        "localStorage": {
+            "vie_camara_id": "cam-a",
+            "vie_restauracion_ia": "1",
+            "vie_estabilizacion_imagen": "0",
+        },
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["oculta"] == {
+        "check": False,
+        "liberaciones": 0,
+        "texto": "restauracion",
+        "oculto": False,
+    }
+    assert datos["visible"] == {
+        "abierto": True,
+        "check": False,
+        "liberaciones": 0,
         "texto": "restauracion",
         "oculto": False,
     }

@@ -1641,7 +1641,7 @@
   "config_camara.automatica": "Automática (a que o navegador escolher)",
   "config_camara.ayuda": "Escolha a câmera, a estabilização e a restauração usadas neste dispositivo pelos visores de portaria e pacotes, pela câmera de documentos e pelo diálogo de foto no desktop (encomenda, documento e suporte). No celular a câmera salva também é usada nos visores e na câmera de documentos; o diálogo de foto no celular usa a câmera nativa (input capture), que não aceita deviceId. A mudança de câmera entra em vigor na próxima vez que você iniciar a câmera; a de estabilização e a de restauração, na próxima tentativa do leitor. A estabilização se aplica aos visores e à câmera de documentos; a restauração, aos visores.",
   "config_camara.ayuda_sin_restauracion": "Escolha a câmera e a estabilização usadas neste dispositivo pelos visores de portaria e pacotes, pela câmera de documentos e pelo diálogo de foto no desktop (encomenda, documento e histórico). No celular a câmera salva também é usada nos visores e na câmera de documentos; o diálogo de foto no celular usa a câmera nativa (input capture), que não aceita deviceId. A mudança de câmera entra em vigor na próxima vez que você iniciar a câmera; a de estabilização, na próxima tentativa do leitor.",
-  "config_camara.ayuda_solo_camara": "Escolha a câmera usada para tirar a foto no Suporte. A preferência é a mesma dos visores e da câmera de documentos; a mudança se aplica na próxima captura.",
+  "config_camara.ayuda_solo_camara": "Escolha a câmera usada para tirar a foto no Suporte; a mudança se aplica na próxima captura.",
   "config_camara.camara": "Câmera para escanear",
   "config_camara.permitir": "Permitir câmera",
   "config_camara.titulo": "Configuração de câmera",

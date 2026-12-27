@@ -2,36 +2,19 @@
 // Reutiliza EscaneoBarras.crearLector y RestauracionBarras; graba el stream de
 // cámara con MediaRecorder, conserva logs acotados, permite revisar y marcar un
 // tramo sin recodificar el video y envía la captura solo tras consentimiento y
-// confirmación explícita de la etiqueta. El estado visible vive en el DOM.
+// confirmación explícita de la etiqueta. El estado visible vive en el DOM y el
+// diálogo de cámara de /developer lo atiende configuracion_camara.js.
 (() => {
   "use strict";
 
-  // El laboratorio siempre usa restauración con IA; la sobrescritura vive en
-  // memoria (RestauracionBarras.forzarRestauracionIa) y no persiste en el
-  // navegador: la preferencia compartida queda de solo lectura, sin escribir
-  // localStorage. Solo se aplica cuando la ruta actual es /developer
-  // (/developer/ incluida): en VIE la navegación es de página
-  // completa, sin router SPA que cambie de ruta sin recargar, así que se
-  // reaplica al iniciar, antes de usar la cámara, al completar una carga
-  // pendiente y al volver desde bfcache (pagehide limpia la sobrescritura para
-  // no filtrarla a otras rutas).
-  // Si RestauracionBarras aún no cargó (script diferido o bloqueado) se espera
-  // sin parchear window.RestauracionBarras: se escucha el evento
-  // `vie-restauracion-barras-lista` que el módulo dispara al instalarse y se
-  // reintenta en DOMContentLoaded, load, cámara y pageshow mientras la ruta
-  // sea /developer. La espera se registra en window[CLAVE_ESPERA_API] como
-  // fuente de verdad: al reevaluar el módulo se reutiliza si sigue activa y no
-  // se duplican listeners; al retirarla se quitan primero los listeners y
-  // luego la propiedad (si delete falla se conserva el registro, nunca null).
-  // Mientras la página viva se mantiene la espera por evento (sin polling)
-  // para permitir una carga tardía en /developer; pagehide retira la espera
-  // pendiente para no dejar listeners si el script nunca carga, y pageshow
-  // persistido en /developer la reinstala si aún hace falta. Los manejadores
-  // de pageshow y pagehide se guardan en window y se reemplazan al reevaluar
-  // para no duplicar ni perder eventos.
-  // El botón y el diálogo de configuración de cámara de /developer los atiende
-  // configuracion_camara.js (carga clásica antes de este módulo diferido); aquí
-  // no se registra delegación propia para no duplicar manejadores.
+  // Contrato: en /developer (/developer/ incluida) activa la restauración con
+  // IA solo en memoria mediante RestauracionBarras.forzarRestauracionIa, sin
+  // guardar la preferencia compartida. La sobrescritura se reaplica al iniciar,
+  // al usar la cámara, al completar una carga pendiente y al volver desde la
+  // caché de retroceso del navegador; pagehide la limpia para no filtrarla a
+  // otras rutas. Si RestauracionBarras aún no cargó, se espera su
+  // evento `vie-restauracion-barras-lista` y se reintenta en DOMContentLoaded,
+  // load, cámara y pageshow sin duplicar listeners al reevaluar el módulo.
   const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
   const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
   const CLAVE_HANDLER_PAGEHIDE = "__vieModoDeveloperPagehide";
