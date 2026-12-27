@@ -85,7 +85,7 @@
   {% with compacto=true %}{% include "_aviso_datos.html" %}{% endwith %}
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') or en_prueba or prueba_vencida %}
+  {% if (resumen.estado in ('pendiente', 'vencida', 'cancelada') or en_prueba or prueba_vencida) and token %}
   {% if pagos_habilitados %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>

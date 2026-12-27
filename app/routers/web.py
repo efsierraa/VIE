@@ -2133,6 +2133,18 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         or not _compra_reciente(suscripcion, ahora)
     ):
         return _redirigir_sin_confirmacion()
+    # Se lee el importe antes de marcar la conversión: un fallo aquí se
+    # reintenta al recargar sin consumir conversion_google_en.
+    pago = (
+        db.query(PagoSuscripcion)
+        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+        .order_by(PagoSuscripcion.id)
+        .first()
+    )
+    valor = int(
+        (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
+    )
+    moneda = (suscripcion.moneda or "COP").strip().upper()
     marcada = (
         db.query(Suscripcion)
         .filter(
@@ -2158,23 +2170,18 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         raise
     db.refresh(suscripcion)
     medicion_compra = None
-    if marcada:
-        pago = (
-            db.query(PagoSuscripcion)
-            .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
-            .order_by(PagoSuscripcion.id)
-            .first()
-        )
-        valor = int(
-            (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
-        )
-        moneda = (suscripcion.moneda or "COP").strip().upper()
-        if valor > 0 and len(moneda) == 3 and moneda.isascii() and moneda.isalpha():
-            medicion_compra = {
-                "valor": valor,
-                "moneda": moneda,
-                "transaccion": f"vie-suscripcion-{suscripcion.id}",
-            }
+    if (
+        marcada
+        and valor > 0
+        and len(moneda) == 3
+        and moneda.isascii()
+        and moneda.isalpha()
+    ):
+        medicion_compra = {
+            "valor": valor,
+            "moneda": moneda,
+            "transaccion": f"vie-suscripcion-{suscripcion.id}",
+        }
     # La confirmación no muestra datos de cuenta aunque el navegador tenga
     # sesión; se mide con la CSP y el aviso de las páginas públicas.
     _marcar_medicion_publica(request, None)

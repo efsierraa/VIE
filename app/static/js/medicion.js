@@ -191,17 +191,31 @@
         publicarCompra();
         return;
       }
+      if (existente.vieEstado === "cargando" || existente.vieEstado === "error") {
+        return;
+      }
+      existente.vieEstado = "cargando";
       existente.addEventListener("load", () => {
+        existente.vieEstado = "cargado";
         contenedorListo = true;
         publicarCompra();
+      });
+      existente.addEventListener("error", () => {
+        existente.vieEstado = "error";
+        console.warn("VIE: no se pudo cargar el contenedor de medición.");
+        if (compra && decisionEnMemoria === "1") {
+          console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
+        }
       });
       return;
     }
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;
     script.async = true;
+    script.vieEstado = "cargando";
     if (nonce) script.setAttribute("nonce", nonce);
     script.onerror = () => {
+      script.vieEstado = "error";
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
       if (compra && decisionEnMemoria === "1") {
         console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
