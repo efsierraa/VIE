@@ -42,27 +42,27 @@
   destructivo). El texto de estado informa «Se conserva el video original completo».
 - **Configuración de cámara:** el botón `Configuración de cámara` abrió
   `#dialogo-config-camara` en `/developer` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId a1515573…`) seleccionable, la estabilización por ráfaga y
+  (`fake_device_0`, `deviceId 3c7732d5…`) seleccionable, la estabilización por ráfaga y
   sin la casilla `#config-camara-restauracion-ia`. Al guardar quedó en `localStorage`
-  `vie_camara_id = a151557395a20513bed74d1e37be0835ce19f63dd3d5ff1e3320a30be3851a3a`;
+  `vie_camara_id = 3c7732d5edb4ae5dc4a11e9109822366137de77b2f696f98912b06ce9aade30f`;
   la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil el
   diálogo quedó abierto a 356 px sin desborde horizontal.
 - **Guardado local:** al pulsar `Elegir carpeta local` se pidió la carpeta una vez y
   el estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí;
   el servidor no conserva el video.` Al guardar se escribieron en el manejador local
-  `captura-57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb.webm` (70 687 bytes, `video/webm`) y
-  `captura-57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb.json` (5 060 bytes,
+  `captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.webm` (77 015 bytes, `video/webm`) y
+  `captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.json` (5 060 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb`.
+  `captura:fcfeff9d-43d0-419a-b644-b729a9c6436e`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `a1515573…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `3c7732d5…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 70687`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 77015`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
