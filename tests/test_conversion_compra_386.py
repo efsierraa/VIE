@@ -486,7 +486,12 @@ function crearEntorno(escenario) {
     createElement(tag) {
       return { tagName: String(tag).toUpperCase(), src: '', setAttribute(nombre, valor) { this[nombre] = valor; } };
     },
-    head: { appendChild(elemento) { scripts.push(elemento); } },
+    head: {
+      appendChild(elemento) {
+        scripts.push(elemento);
+        if (typeof elemento.onload === "function") elemento.onload();
+      }
+    },
     addEventListener() {}
   };
   const window = { location: { protocol: 'https:', hostname: 'www.vie-app.co' }, dataLayer: [] };

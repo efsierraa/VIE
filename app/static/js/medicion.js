@@ -35,6 +35,8 @@
   // Conversión de compra (#386): el servidor solo envía estos datos en la
   // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
   // se publica en el dataLayer únicamente con consentimiento aceptado.
+  // Tope defensivo en COP enteros; supera cualquier precio vigente del plan.
+  const MAX_VALOR_COMPRA = 1000000000;
   const valorCompraTexto = String(datos.compraValor || "");
   const monedaCompra = String(datos.compraMoneda || "");
   const transaccionCompra = String(datos.compraTransaccion || "");
@@ -47,7 +49,7 @@
       !/^\d+(\.\d{1,2})?$/.test(valorCompraTexto)
       || !Number.isFinite(valor)
       || valor <= 0
-      || valor > 1000000000
+      || valor > MAX_VALOR_COMPRA
     ) {
       campoInvalido = "valor";
     } else if (!/^[A-Z]{3}$/.test(monedaCompra)) {
@@ -186,6 +188,10 @@
     script.onerror = () => {
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
     };
+    script.onload = () => {
+      contenedorListo = true;
+      publicarCompra();
+    };
     script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(CONTENEDOR);
     document.head.appendChild(script);
   }
@@ -195,9 +201,10 @@
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
   let compraPublicada = false;
+  let contenedorListo = false;
 
   function publicarCompra() {
-    if (!compra || compraPublicada || decisionEnMemoria !== "1") return;
+    if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
     compraPublicada = true;
     window.dataLayer.push(compra);
   }
@@ -210,7 +217,6 @@
   window.gtag("js", new Date());
   if (decisionEnMemoria === "1") window.gtag("consent", "update", consentimiento(true));
   if (decisionEnMemoria === "0") borrarCookiesDeMedicion();
-  publicarCompra();
   cargarContenedor();
 
   const aviso = document.querySelector("[data-medicion-aviso]");
