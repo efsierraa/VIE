@@ -1,9 +1,9 @@
 {
   "metadata": {
     "esquema": "camara-compartida-390-v1",
-    "fecha_hora": "2026-12-27T07:34:14Z",
+    "fecha_hora": "2026-12-27T07:55:02Z",
     "rama": "efsierraa/issue-390-camara-compartida",
-    "commit": "c843c39488207601a18f96e07c8fc15b7decf40e",
+    "commit": "fd4e45416451fa016cc513c6f9a8a6cdb667f652",
     "servidor": "servidor local de QA con base SQLite aislada",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
@@ -14,7 +14,7 @@
       "/admin/historial",
       "/soporte"
     ],
-    "anchos": [
+    "anchos_viewport": [
       1280,
       390
     ]
@@ -296,6 +296,6 @@
     }
   },
   "errores_consola_esperados": [],
-  "errores_consola": [],
+  "errores_consola_actuales": [],
   "excepciones_js": []
 }
