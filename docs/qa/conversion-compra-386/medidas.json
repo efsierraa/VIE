@@ -617,7 +617,7 @@
         "errores_consola": [],
         "avisos_consola": []
       },
-      "aceptada_despues_de_rechazo": {
+      "aceptada_tras_rechazo": {
         "medicion": {
           "path": "/suscripcion/confirmada",
           "href_sin_origen": "/suscripcion/confirmada",

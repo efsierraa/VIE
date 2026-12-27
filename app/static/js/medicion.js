@@ -200,6 +200,8 @@
     script.async = true;
     if (nonce) script.setAttribute("nonce", nonce);
     script.onerror = () => {
+      scriptSolicitado = false;
+      if (script.parentNode) script.parentNode.removeChild(script);
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
       if (compra && decisionEnMemoria === "1") {
         console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");

@@ -2081,8 +2081,9 @@ def _responder_estado_suscripcion(
         return _render_estado_no_encontrada(request, db)
     sincronizado = False
     if retorno_pago:
-        sincronizado = _sincronizar_cobro_pendiente(db, suscripcion)
-        db.refresh(suscripcion)
+        sincronizado = True
+        if _sincronizar_cobro_pendiente(db, suscripcion):
+            db.refresh(suscripcion)
         if _compra_confirmable(suscripcion):
             respuesta = RedirectResponse("/suscripcion/confirmada", status_code=303)
             create_confirmacion_compra(respuesta, suscripcion.id)
@@ -2164,6 +2165,8 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         and moneda.isascii()
         and moneda.isalpha()
     )
+    if not compra_valida:
+        log.warning("suscripcion_confirmada_importe_invalido id=%s", suscripcion.id)
     marcada = 0
     if compra_valida:
         try:
