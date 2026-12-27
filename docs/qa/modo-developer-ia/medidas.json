@@ -15,8 +15,16 @@
       "pedidos": 2,
       "boton_carpeta_texto": "Cambiar carpeta local"
     },
+    "menu_developer": {
+      "abierto": true,
+      "en_menu": true,
+      "separador_antes": true,
+      "en_tarjeta": false,
+      "texto_boton": "Configuración de cámara"
+    },
     "config_camara": {
       "abierto": true,
+      "menu_cerrado": true,
       "ayuda": "Elige la cámara para grabar y escanear y, si lo necesitas, la estabilización por ráfaga. La restauración experimental con IA queda activa en este laboratorio. La referencia y las especificaciones de la cámara se guardan con la captura.",
       "sin_restauracion": true,
       "estabilizacion_presente": true,
@@ -26,7 +34,10 @@
       "estado": "Se encontró 1 cámara.",
       "guardada": {
         "abierto": false,
-        "camara_guardada": "dd8f00f1c3cfc045fc304ff20810904b66616d6945a1e9c821c8de08a636508f"
+        "camara_guardada": "b0d7a5970488829fc9aa0bb5aa97a80d8c33b050026fc3fa2bd03b961f56bff4",
+        "estabilizacion_guardada": null,
+        "foco_toggle": true,
+        "menu_cerrado": true
       }
     },
     "revision": {
@@ -35,11 +46,11 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.204",
-      "fin_max": "2.204",
+      "inicio_max": "2.203",
+      "fin_max": "2.203",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
-      "scroll_width": 1280,
-      "client_width": 1280
+      "scroll_width": 1265,
+      "client_width": 1265
     },
     "movil_390": {
       "scroll_width": 390,
@@ -68,17 +79,17 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.webm": {
-          "bytes": 67949,
+        "captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.webm": {
+          "bytes": 75042,
           "tipo": "video/webm"
         },
-        "captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.json": {
-          "bytes": 5060,
+        "captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.json": {
+          "bytes": 5309,
           "tipo": "application/json"
         }
       },
       "camara_sidecar": {
-        "device_id": "dd8f00f1c3cfc045fc304ff20810904b66616d6945a1e9c821c8de08a636508f",
+        "device_id": "b0d7a5970488829fc9aa0bb5aa97a80d8c33b050026fc3fa2bd03b961f56bff4",
         "etiqueta": "fake_device_0",
         "facing_mode": "",
         "ancho_px": 640,
@@ -120,19 +131,19 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:fbfc23ae-26d9-4ff5-821b-d71f04259e8b",
+        "captura:27c61ec3-8b85-44c7-bcad-0cf181cac45f",
         "carpeta"
       ],
-      "uuid": "fbfc23ae-26d9-4ff5-821b-d71f04259e8b"
+      "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f"
     },
     "base_datos": {
-      "uuid": "fbfc23ae-26d9-4ff5-821b-d71f04259e8b",
+      "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 67949,
-      "sha256": "b729f6e982e6abde9448c81ae49bbea8f32839ece951b55ea84cb19de898daeb",
+      "video_size": 75042,
+      "sha256": "94ecc3693f3f28b8fdd0c33107e99eb402a81275405940682c5eb8e580a447a5",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -144,17 +155,17 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:fbfc23ae-26d9-4ff5-821b-d71f04259e8b",
+        "captura:27c61ec3-8b85-44c7-bcad-0cf181cac45f",
         "carpeta"
       ],
       "base_datos": {
-        "uuid": "fbfc23ae-26d9-4ff5-821b-d71f04259e8b",
+        "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 67949,
-        "sha256": "b729f6e982e6abde9448c81ae49bbea8f32839ece951b55ea84cb19de898daeb",
+        "video_size": 75042,
+        "sha256": "94ecc3693f3f28b8fdd0c33107e99eb402a81275405940682c5eb8e580a447a5",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true
@@ -188,6 +199,13 @@
     "plataforma_movil": {
       "scroll_width": 390,
       "client_width": 390
+    },
+    "movil_390_menu_developer": {
+      "abierto": true,
+      "scroll_width": 390,
+      "client_width": 390,
+      "panel_scroll_width": 206,
+      "panel_client_width": 206
     },
     "movil_390_config_camara": {
       "abierto": true,
