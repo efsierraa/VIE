@@ -7453,8 +7453,12 @@ async def enviar_captura_developer(
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
     elif not ya_enviado and not captura.sha256 and largo_declarado not in (None, 0):
-        # Una captura solo-logs con Content-Length explícito no drena el cuerpo
-        # para rechazar el video inesperado sin gastar CPU en descartarlo.
+        # Captura solo-logs con cuerpo explícito: se descarta acotado para dejar
+        # la conexión consistente y luego se rechaza el video inesperado.
+        try:
+            await modo_developer.drenar_cuerpo(request)
+        except modo_developer.CapturaInvalida as exc:
+            raise _captura_http_error(exc, request) from exc
         raise HTTPException(
             400, i18n.tr(request, "error.api.developer_video_no_coincide")
         )

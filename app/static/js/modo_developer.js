@@ -1744,8 +1744,10 @@
     const hayDispositivos = select.options.length > 1;
     if (guardada && !encontrada) {
       select.value = "";
+      select.dataset.camaraGuardadaFaltante = "1";
       ponerAvisoCamara("js.porteria.camara_guardada_no_disponible");
     } else {
+      delete select.dataset.camaraGuardadaFaltante;
       select.value = encontrada ? guardada : "";
     }
     select.disabled = !hayDispositivos;
@@ -1863,7 +1865,12 @@
     }
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
-    if (select) select.addEventListener("change", () => ponerAvisoCamara(""));
+    if (select) {
+      select.addEventListener("change", () => {
+        delete select.dataset.camaraGuardadaFaltante;
+        ponerAvisoCamara("");
+      });
+    }
     if (form) {
       form.addEventListener("submit", (evento) => {
         evento.preventDefault();
@@ -1880,8 +1887,12 @@
           return;
         }
         const camaraDisponible = Boolean(select && !select.disabled);
+        const preferenciaFaltante = Boolean(
+          select && select.dataset.camaraGuardadaFaltante === "1"
+        );
         if (
           camaraDisponible &&
+          !preferenciaFaltante &&
           select.value !== leerCamaraGuardadaDev() &&
           !guardarCamaraDev(select.value)
         ) {
