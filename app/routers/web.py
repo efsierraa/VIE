@@ -1918,6 +1918,12 @@ def _sincronizar_cobro_pendiente(db: Session, suscripcion: Suscripcion) -> None:
             log.exception("suscripcion_estado_sync_error id=%s", suscripcion.id)
 
 
+def _resumen_publico(resumen: dict) -> dict:
+    vista = {clave: resumen.get(clave) for clave in _CLAVES_RESUMEN_PUBLICO}
+    vista["solicitud_manual"] = bool(resumen.get("solicitud_manual"))
+    return vista
+
+
 def _compra_confirmable(suscripcion: Suscripcion) -> bool:
     """La suscripción es de pago vigente, reciente y aún sin conversión."""
     if suscripcion.conversion_google_en is not None:
@@ -1951,11 +1957,7 @@ def _render_estado_suscripcion(
         and user_actual.role == ROLE_ADMIN
         and getattr(user_actual, "conjunto_id", None) == suscripcion.conjunto_id
     )
-    resumen_vista = resumen if mostrar_detalle else {
-        clave: resumen.get(clave) for clave in _CLAVES_RESUMEN_PUBLICO
-    }
-    if not mostrar_detalle:
-        resumen_vista["solicitud_manual"] = bool(resumen.get("solicitud_manual"))
+    resumen_vista = resumen if mostrar_detalle else _resumen_publico(resumen)
     login_url = "/login"
     return templates.TemplateResponse(
         request,
@@ -2021,8 +2023,7 @@ def _render_confirmacion_compra(
 ):
     """Confirmación pública de compra: sin token ni datos de cuenta (#386)."""
     resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
-    resumen_vista = {clave: resumen.get(clave) for clave in _CLAVES_RESUMEN_PUBLICO}
-    resumen_vista["solicitud_manual"] = bool(resumen.get("solicitud_manual"))
+    resumen_vista = _resumen_publico(resumen)
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
@@ -2142,9 +2143,10 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
     db.commit()
     db.refresh(suscripcion)
     medicion_compra = None
-    if marcada:
+    valor = int(suscripcion.precio_cop or 0)
+    if marcada and valor > 0:
         medicion_compra = {
-            "valor": int(suscripcion.precio_cop),
+            "valor": valor,
             "moneda": (suscripcion.moneda or "COP").strip().upper(),
             "transaccion": f"vie-suscripcion-{suscripcion.id}",
         }

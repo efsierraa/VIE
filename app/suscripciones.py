@@ -1970,7 +1970,7 @@ def iniciar_pago_mercadopago(
     # del pago de una visita cualquiera al estado público (#386).
     back_url = (
         f"{base_url.rstrip('/')}/suscripcion/estado/"
-        f"{suscripcion.checkout_token}/pago"
+        f"{quote(suscripcion.checkout_token, safe='')}/pago"
     )
     anterior = suscripcion.preapproval_id
     if suscripcion.preapproval_id and suscripcion.estado == ESTADO_PENDIENTE:

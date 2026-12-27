@@ -346,6 +346,26 @@ def test_migracion_conversion_google_es_idempotente():
     _agregar_conversion_google_suscripcion()
 
 
+def test_confirmacion_sin_precio_valido_no_falla_ni_expone_conversion(
+    client, crear_entorno
+):
+    datos = crear_entorno(precio=0)
+    client.cookies.clear()
+    retorno = client.get(
+        f"/suscripcion/estado/{datos['token']}/pago", follow_redirects=False
+    )
+    assert retorno.status_code == 303
+    confirmacion = client.get("/suscripcion/confirmada")
+    assert confirmacion.status_code == 200
+    assert "Pago aprobado" in confirmacion.text
+    assert "data-compra-valor" not in confirmacion.text
+    with SessionLocal() as db:
+        assert (
+            db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en
+            is not None
+        )
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_medicion_js_publica_vie_compra_solo_con_consentimiento():
     script = r"""
