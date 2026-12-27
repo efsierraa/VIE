@@ -753,6 +753,8 @@ async function cargarEstadisticasWeb(ventana) {
       } catch (error) {
         datosError = {};
       }
+      // En este panel el 401/403 se muestra inline con el detail del servidor
+      // (reemplazo de sesión o error de permisos), sin recargar toda la página.
       const error = new Error(`HTTP ${respuesta.status}`);
       error.mensajeError = mensajeSesionReemplazada(
         respuesta,
@@ -771,6 +773,8 @@ async function cargarEstadisticasWeb(ventana) {
     cargaCompletadaWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
+    // Fallo de red sin respuesta HTTP: mensaje genérico. Los HTTP no-ok ya
+    // traen error.mensajeError con el mapeo de su status.
     mostrarMensajeErrorWeb(
       error && error.mensajeError ? error.mensajeError : textoWeb("plataforma.web_error_carga"),
     );
