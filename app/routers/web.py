@@ -2110,29 +2110,29 @@ def suscripcion_estado_pago_page(
     )
 
 
+def _redirigir_sin_confirmacion() -> RedirectResponse:
+    respuesta = RedirectResponse("/suscribirse", status_code=303)
+    clear_confirmacion_compra(respuesta)
+    return respuesta
+
+
 @router.get("/suscripcion/confirmada", response_class=HTMLResponse)
 def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db)):
     verificar_limite(request, "suscripcion-confirmada", 120, 600)
     registrar_intento(request, "suscripcion-confirmada")
     suscripcion_id = read_confirmacion_compra(request)
     if suscripcion_id is None:
-        respuesta = RedirectResponse("/suscribirse", status_code=303)
-        clear_confirmacion_compra(respuesta)
-        return respuesta
+        return _redirigir_sin_confirmacion()
     suscripcion = db.get(Suscripcion, suscripcion_id)
     if suscripcion is None:
-        respuesta = RedirectResponse("/suscribirse", status_code=303)
-        clear_confirmacion_compra(respuesta)
-        return respuesta
+        return _redirigir_sin_confirmacion()
     ahora = utcnow()
     if (
         suscripciones.estado_efectivo(suscripcion, ahora)
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
         or not _compra_reciente(suscripcion, ahora)
     ):
-        respuesta = RedirectResponse("/suscribirse", status_code=303)
-        clear_confirmacion_compra(respuesta)
-        return respuesta
+        return _redirigir_sin_confirmacion()
     marcada = (
         db.query(Suscripcion)
         .filter(
@@ -2150,7 +2150,12 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
             synchronize_session=False,
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        log.exception("suscripcion_confirmada_marca_error id=%s", suscripcion.id)
+        raise
     db.refresh(suscripcion)
     medicion_compra = None
     if marcada:
@@ -2163,10 +2168,11 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         valor = int(
             (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
         )
-        if valor > 0:
+        moneda = (suscripcion.moneda or "COP").strip().upper()
+        if valor > 0 and len(moneda) == 3 and moneda.isascii() and moneda.isalpha():
             medicion_compra = {
                 "valor": valor,
-                "moneda": (suscripcion.moneda or "COP").strip().upper(),
+                "moneda": moneda,
                 "transaccion": f"vie-suscripcion-{suscripcion.id}",
             }
     # La confirmación no muestra datos de cuenta aunque el navegador tenga

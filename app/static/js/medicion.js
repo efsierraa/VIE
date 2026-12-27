@@ -43,6 +43,10 @@
 
   function leerCompra() {
     if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
+    if (!valorCompraTexto || !monedaCompra || !transaccionCompra) {
+      console.warn("VIE: datos de conversión de compra incompletos; no se publica el evento.");
+      return null;
+    }
     const valor = Number(valorCompraTexto);
     let campoInvalido = "";
     if (
@@ -180,9 +184,17 @@
   }
 
   function cargarContenedor() {
-    if (document.getElementById(ID_SCRIPT_GTM)) {
-      contenedorListo = true;
-      publicarCompra();
+    const existente = document.getElementById(ID_SCRIPT_GTM);
+    if (existente) {
+      if (existente.vieEstado === "cargado") {
+        contenedorListo = true;
+        publicarCompra();
+        return;
+      }
+      existente.addEventListener("load", () => {
+        contenedorListo = true;
+        publicarCompra();
+      });
       return;
     }
     const script = document.createElement("script");
@@ -196,6 +208,7 @@
       }
     };
     script.onload = () => {
+      script.vieEstado = "cargado";
       contenedorListo = true;
       publicarCompra();
     };
