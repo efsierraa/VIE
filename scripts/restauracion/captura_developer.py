@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -118,6 +119,7 @@ def perfil_califica(texto: str, g, nr: int, quality) -> bool:
         return False
     if not all(math.isfinite(v) for v in (x0, ancho_modulo, corr_hp, corr_ls, corr_xy)):
         return False
+    # Aproximación del ancho Code128B en módulos: (len(texto)*11 + 13) módulos.
     ancho_etiqueta = (len(str(texto)) * 11 + 13) * ancho_modulo
     return (
         ancho_etiqueta >= MIN_ANCHO_ETIQUETA
@@ -564,7 +566,7 @@ def extraer_perfiles_de_video(
     return registros, cuadros, frame_inicial
 
 
-def _sha256_bytes(datos: bytes) -> str:
+def sha256_bytes(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
 
 
@@ -716,7 +718,7 @@ def construir_actualizacion_dataset(
         buf = io.BytesIO()
         imagen.save(buf, format="PNG")
         datos_png = buf.getvalue()
-        cancelo = _sha256_bytes(datos_png)
+        cancelo = sha256_bytes(datos_png)
         rel = f"real/muestras/dev-{uuid[:8]}-cuadro-{frame:03d}-{label}.png"
         if rel in manifiesto.get("files", {}):
             if manifiesto["files"][rel] == cancelo:
@@ -779,7 +781,7 @@ def construir_actualizacion_dataset(
         "sidecar_sha256": str(captura["sidecar_sha256"]),
     })
     real = manifiesto.setdefault("real", {})
-    real["sha256"] = _sha256_bytes(archivos["real/perfiles.npz"])
+    real["sha256"] = sha256_bytes(archivos["real/perfiles.npz"])
     real["count"] = len(campos["text"])
     real["splits"] = splits
     real["by_label"] = by_label
@@ -804,25 +806,21 @@ def construir_actualizacion_dataset(
 
     archivos["manifest.json"] = (json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
-    # Recalcular hashes de todos los archivos versionados del dataset.
+    # Recalcular hashes una sola vez para cada archivo versionado.
     files = manifiesto.setdefault("files", {})
+    for rel, datos in archivos.items():
+        if rel != "manifest.json":
+            files[rel] = sha256_bytes(datos)
     for rel in list(files):
         if rel in archivos:
-            files[rel] = _sha256_bytes(archivos[rel])
-        else:
-            ruta = ds / rel
-            if not ruta.is_file():
-                raise ErrorCuracion(
-                    f"Falta el archivo versionado {rel!r} antes de reconstruir el manifiesto."
-                )
-            files[rel] = _sha256_bytes(ruta.read_bytes())
-    for rel in ("real/perfiles.npz", "raw-material.json"):
-        if rel in archivos:
-            files[rel] = _sha256_bytes(archivos[rel])
-    for rel in archivos:
-        if rel.startswith("real/muestras/"):
-            files[rel] = _sha256_bytes(archivos[rel])
-    manifiesto.setdefault("raw_material", {})["sha256"] = _sha256_bytes(archivos["raw-material.json"])
+            continue
+        ruta = ds / rel
+        if not ruta.is_file():
+            raise ErrorCuracion(
+                f"Falta el archivo versionado {rel!r} antes de reconstruir el manifiesto."
+            )
+        files[rel] = sha256_bytes(ruta.read_bytes())
+    manifiesto.setdefault("raw_material", {})["sha256"] = sha256_bytes(archivos["raw-material.json"])
     archivos["manifest.json"] = (json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     return {
         "archivos": archivos,
@@ -840,8 +838,21 @@ def construir_actualizacion_dataset(
     }
 
 
+def _escribir_bytes_atomico(ruta: Path, datos: bytes) -> None:
+    temporal = ruta.with_name(f".{ruta.name}.tmp")
+    try:
+        temporal.write_bytes(datos)
+        os.replace(temporal, ruta)
+    finally:
+        if temporal.exists():
+            try:
+                temporal.unlink()
+            except OSError:
+                pass
+
+
 def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_confirmar=None) -> None:
-    """Escribe los archivos del dataset con rollback si falla la confirmación."""
+    """Escribe el dataset con reemplazo atómico y rollback ante cualquier fallo."""
     ds = Path(dataset_dir)
     respaldos: dict[str, bytes | None] = {}
     try:
@@ -858,10 +869,10 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
             if rel not in respaldos:
                 respaldos[rel] = ruta.read_bytes() if ruta.is_file() else None
             ruta.parent.mkdir(parents=True, exist_ok=True)
-            ruta.write_bytes(datos)
+            _escribir_bytes_atomico(ruta, datos)
         if al_confirmar:
             al_confirmar()
-    except Exception:
+    except BaseException:
         errores_rollback = 0
         for rel, previo in respaldos.items():
             ruta = ds / rel
@@ -870,7 +881,7 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
                     if ruta.exists():
                         ruta.unlink()
                 else:
-                    ruta.write_bytes(previo)
+                    _escribir_bytes_atomico(ruta, previo)
             except OSError as exc:
                 errores_rollback += 1
                 print(f"No se pudo restaurar {rel}: {exc}", file=sys.stderr)

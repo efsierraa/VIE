@@ -85,6 +85,13 @@ def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, sal
 
 
 def _rutas_material(payload: dict, args) -> tuple[Path, Path]:
+    """Resuelve la raíz y el video; por defecto la raíz es la carpeta del sidecar.
+
+    ``cargar_sidecar_manual`` valida el nombre de ``video_archivo`` y ``relative_to``
+    comprueba que los archivos resueltos (incluidos symlinks) queden bajo la raíz.
+    La restricción de raíz distinta a la del sidecar solo aplica si se pasa
+    ``--raiz-material``.
+    """
     ruta_json = Path(args.json_path).resolve()
     raiz = Path(args.raiz_material).resolve() if args.raiz_material else ruta_json.parent.resolve()
     if args.video:
@@ -225,8 +232,9 @@ def _resumen_pantalla(payload: dict, estado_base: str | None, *,
     print(f"Versión de dataset: {version_actual} → {version_nueva}")
     if not args.aplicar:
         print(
-            "[dry-run] No se modificó la base ni el dataset. Para aplicar, pide al "
-            "mantenedor que confirme la etiqueta y usa --aplicar --etiqueta-confirmada."
+            "[dry-run] No se modificó la base ni el dataset y no se ejecutó validar.py; "
+            "esa validación corre antes de confirmar en base al usar --aplicar. Para aplicar, "
+            "pide al mantenedor que confirme la etiqueta y usa --aplicar --etiqueta-confirmada <etiqueta>."
         )
 
 
@@ -319,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
             "video_rel": video_rel,
             "sidecar_rel": sidecar_rel,
             "video_sha256": payload["video_sha256"],
-            "sidecar_sha256": curacion._sha256_bytes(sidecar_bytes),
+            "sidecar_sha256": curacion.sha256_bytes(sidecar_bytes),
             "video_size": payload["video_size"],
             "sidecar_size": len(sidecar_bytes),
             "duration_ms": payload["duration_ms"],
@@ -365,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     return 0
                 if not args.aplicar:
+                    # En este caso el dry-run solo avisa del estado mixto; no extrae ni valida.
                     print(
                         f"La captura ya figura en el dataset {version_curada}, pero la fila de "
                         "developer_captures no coincide con esa versión. Este dry-run no modificó "
