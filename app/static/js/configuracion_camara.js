@@ -57,14 +57,38 @@
     return nonce;
   }
 
-  function rutaScriptConfiguracionValida(url) {
-    if (!url || typeof url !== "string") return false;
+  // Valida que la URL apunte al mismo origen y a la ruta exacta indicada.
+  // Rechaza codificaciones (%), barras invertidas, URLs protocolo-relativas y
+  // rutas que no coincidan tal cual (sin dejar que el navegador normalice
+  // segmentos como ".."). Devuelve la ruta normalizada con su consulta (sin
+  // fragmento) o "" si no es válida.
+  function validarUrlMismoOrigen(url, rutaEsperada) {
+    if (!url || typeof url !== "string" || !rutaEsperada) return "";
+    if (url.indexOf("%") !== -1 || url.indexOf("\\") !== -1) return "";
+    if (url.charAt(0) === "/" && url.charAt(1) === "/") return "";
     let base = "http://localhost";
     try {
       if (window.location && window.location.origin) base = window.location.origin;
     } catch (err) {
       /* origen por defecto */
     }
+    const indiceQuery = url.indexOf("?");
+    const indiceHash = url.indexOf("#");
+    let finRuta = url.length;
+    if (indiceQuery !== -1 && indiceQuery < finRuta) finRuta = indiceQuery;
+    if (indiceHash !== -1 && indiceHash < finRuta) finRuta = indiceHash;
+    let ruta = url.slice(0, finRuta);
+    const absoluta = /^(https?):\/\/([^/?#]+)(\/.*)$/i.exec(ruta);
+    let hostAbsoluto = "";
+    if (absoluta) {
+      hostAbsoluto = absoluta[2];
+      ruta = absoluta[3];
+    } else if (ruta.indexOf("://") !== -1) {
+      return "";
+    } else if (ruta.charAt(0) !== "/") {
+      ruta = "/" + ruta;
+    }
+    if (ruta !== rutaEsperada) return "";
     if (typeof URL === "function") {
       let baseUrl = base + "/";
       try {
@@ -75,40 +99,35 @@
       }
       try {
         const destino = new URL(url, baseUrl);
-        if (destino.origin !== base) return false;
-        return destino.pathname === RUTA_SCRIPT_CONFIGURACION;
+        if (destino.origin !== base) return "";
+        if (destino.pathname !== rutaEsperada) return "";
       } catch (err) {
-        return false;
+        return "";
       }
-    }
-    if (url.indexOf("\\") !== -1) return false;
-    if (url.charAt(0) === "/" && url.charAt(1) === "/") return false;
-    const indiceQuery = url.indexOf("?");
-    const indiceHash = url.indexOf("#");
-    let fin = url.length;
-    if (indiceQuery !== -1 && indiceQuery < fin) fin = indiceQuery;
-    if (indiceHash !== -1 && indiceHash < fin) fin = indiceHash;
-    let ruta = url.slice(0, fin);
-    const absoluta = /^(https?):\/\/([^/?#]+)(\/.*)$/.exec(ruta);
-    if (absoluta) {
-      let hostActual = "";
+    } else if (absoluta) {
+      let origenActual = base;
       try {
-        if (window.location && window.location.host) {
-          hostActual = String(window.location.host).toLowerCase();
+        if (window.location && window.location.protocol && window.location.host) {
+          origenActual = String(window.location.protocol + "//" + window.location.host);
         } else if (window.location && window.location.origin) {
-          const origen = /^https?:\/\/([^/]+)$/.exec(String(window.location.origin).toLowerCase());
-          if (origen) hostActual = origen[1];
+          origenActual = String(window.location.origin);
         }
       } catch (err) {
-        hostActual = "";
+        origenActual = base;
       }
-      if (!hostActual || absoluta[2].toLowerCase() !== hostActual) return false;
-      ruta = absoluta[3];
-    } else if (ruta.indexOf("://") !== -1) {
-      return false;
+      const origenAbsoluto = (absoluta[1].toLowerCase() + "://" + hostAbsoluto.toLowerCase());
+      if (origenAbsoluto !== origenActual.toLowerCase()) return "";
     }
-    if (ruta.charAt(0) !== "/") ruta = "/" + ruta;
-    return ruta === RUTA_SCRIPT_CONFIGURACION;
+    let consulta = "";
+    if (indiceQuery !== -1 && !(indiceHash !== -1 && indiceHash < indiceQuery)) {
+      const finConsulta = indiceHash === -1 ? url.length : indiceHash;
+      consulta = url.slice(indiceQuery, finConsulta);
+    }
+    return ruta + consulta;
+  }
+
+  function rutaScriptConfiguracionValida(url) {
+    return Boolean(validarUrlMismoOrigen(url, RUTA_SCRIPT_CONFIGURACION));
   }
 
   const scriptPropio = typeof document !== "undefined" ? document.currentScript : null;
@@ -362,33 +381,7 @@
   }
 
   function urlModuloRestauracionValida(url) {
-    if (!url || typeof url !== "string") return "";
-    try {
-      if (typeof URL === "function") {
-        let base = "http://localhost";
-        try {
-          if (window.location && window.location.origin) base = window.location.origin;
-        } catch (err) { /* origen por defecto */ }
-        const destino = new URL(url, base + "/");
-        if (destino.origin !== base) return "";
-        if (destino.pathname !== RUTA_MODULO_RESTAURACION) return "";
-        return destino.pathname + destino.search;
-      }
-    } catch (err) {
-      return "";
-    }
-    if (url.charAt(0) !== "/" || url.charAt(1) === "/") return "";
-    if (url.indexOf("%") !== -1 || url.indexOf("\\") !== -1) return "";
-    const indiceQuery = url.indexOf("?");
-    const indiceHash = url.indexOf("#");
-    let finRuta = url.length;
-    if (indiceQuery !== -1 && indiceQuery < finRuta) finRuta = indiceQuery;
-    if (indiceHash !== -1 && indiceHash < finRuta) finRuta = indiceHash;
-    const ruta = url.slice(0, finRuta);
-    if (ruta !== RUTA_MODULO_RESTAURACION) return "";
-    if (indiceQuery === -1 || (indiceHash !== -1 && indiceHash < indiceQuery)) return ruta;
-    const finConsulta = indiceHash === -1 ? url.length : indiceHash;
-    return ruta + url.slice(indiceQuery, finConsulta);
+    return validarUrlMismoOrigen(url, RUTA_MODULO_RESTAURACION);
   }
 
   function cargarScript(url, opciones) {
@@ -765,6 +758,39 @@
     el.textContent = "";
   }
 
+  function marcarCamaraGuardadaFaltante(select, faltante) {
+    if (!select || !select.dataset) return;
+    if (faltante) select.dataset.camaraGuardadaFaltante = "1";
+    else delete select.dataset.camaraGuardadaFaltante;
+  }
+
+  // Restablece el estado de edición del formulario: quita las marcas
+  // "editado" de select y casillas y conserva el marcador de cámara guardada
+  // faltante cuando la preferencia sigue ausente y no hay selección visible.
+  function restablecerEdicionFormulario() {
+    const select = elemento("config-camara-select");
+    if (select) {
+      if (select.dataset) delete select.dataset.editado;
+      let guardada = "";
+      try {
+        guardada = leerCamaraGuardada();
+      } catch (err) {
+        guardada = "";
+      }
+      const hayOpciones = Boolean(select.options && select.options.length > 1);
+      const guardadaPresente = Boolean(
+        guardada && hayOpciones && opcionCamaraPresente(select, guardada)
+      );
+      if (!guardada || select.value || guardadaPresente) {
+        marcarCamaraGuardadaFaltante(select, false);
+      }
+    }
+    const restauracion = elemento("config-camara-restauracion-ia");
+    if (restauracion && restauracion.dataset) delete restauracion.dataset.editado;
+    const estabilizacion = elemento("config-camara-estabilizacion");
+    if (estabilizacion && estabilizacion.dataset) delete estabilizacion.dataset.editado;
+  }
+
   function pintarListaCamaras(camaras) {
     const select = elemento("config-camara-select");
     if (!select) return { hayDispositivos: false, hayEtiquetasVacias: false };
@@ -786,10 +812,10 @@
     const hayDispositivos = select.options ? select.options.length > 1 : false;
     if (guardada && !encontrada) {
       select.value = "";
-      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
+      marcarCamaraGuardadaFaltante(select, true);
       avisoCamara(texto("js.porteria.camara_guardada_no_disponible"));
     } else {
-      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
+      marcarCamaraGuardadaFaltante(select, false);
       select.value = encontrada ? guardada : "";
     }
     if (select.dataset) delete select.dataset.editado;
@@ -808,10 +834,10 @@
   function aplicarSeleccionCamara(select, guardada, mostrarAvisos, teniaFaltante) {
     if (guardada && !opcionCamaraPresente(select, guardada)) {
       select.value = "";
-      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
+      marcarCamaraGuardadaFaltante(select, true);
       if (mostrarAvisos) avisoCamara(texto("js.porteria.camara_guardada_no_disponible"));
     } else {
-      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
+      marcarCamaraGuardadaFaltante(select, false);
       select.value = guardada || "";
       if (mostrarAvisos && teniaFaltante) avisoCamara("");
     }
@@ -855,15 +881,22 @@
     const foco = select && !select.disabled
       ? select
       : ((permitir && !permitir.hidden) ? permitir : cerrar);
-    const activo = typeof document !== "undefined" ? document.activeElement : null;
-    const dentro = Boolean(
-      activo
-      && typeof document !== "undefined"
-      && activo !== document.body
-      && typeof dialogo.contains === "function"
-      && dialogo.contains(activo)
-    );
-    if (dialogo.dataset && dialogo.dataset.focoListo === "1" && dentro) return;
+    let activo = null;
+    try {
+      activo = typeof document !== "undefined" ? document.activeElement : null;
+    } catch (err) {
+      activo = null;
+    }
+    let dentro = false;
+    if (activo && typeof document !== "undefined" && activo !== document.body) {
+      try {
+        dentro = typeof dialogo.contains === "function" && Boolean(dialogo.contains(activo));
+      } catch (err) {
+        dentro = false;
+      }
+    }
+    const focoListo = Boolean(dialogo.dataset && dialogo.dataset.focoListo === "1");
+    if (focoListo && dentro) return;
     if (dialogo.dataset) dialogo.dataset.focoListo = "1";
     enfocar(foco);
   }
@@ -1133,6 +1166,7 @@
   function resincronizarTrasFallo() {
     restaurarSeleccionCamaraDesdeAlmacen();
     sincronizarPreferencias();
+    restablecerEdicionFormulario();
     const restauracion = elemento("config-camara-restauracion-ia");
     if (restauracion) actualizarEstadoRestauracion();
     // Solo se actualiza la marca de restauración cuando su estado efectivo se
@@ -1191,10 +1225,12 @@
     // difiere del efectivo se avisa y no se cierra el diálogo. La restauración
     // forzada es la única excepción porque su valor no lo gobierna la casilla.
     if (casillaDeshabilitadaCambiada(restauracion, preferenciaActual, restauracionForzada)) {
+      restablecerEdicionFormulario();
       avisoCamara(texto("js.porteria.restauracion_no_cambiar"), true);
       return;
     }
     if (casillaDeshabilitadaCambiada(estabilizacion, preferenciaEstActual)) {
+      restablecerEdicionFormulario();
       avisoCamara(texto("js.porteria.estabilizacion_no_cambiar"), true);
       return;
     }
@@ -1251,8 +1287,7 @@
         return guardarCamaraSeleccionada(camaraPrevia);
       });
     }
-    if (restauracion && restauracion.dataset) delete restauracion.dataset.editado;
-    if (estabilizacion && estabilizacion.dataset) delete estabilizacion.dataset.editado;
+    restablecerEdicionFormulario();
     sincronizarPreferencias();
     actualizarBotonGuardar();
     actualizarEstadoRestauracion();
@@ -1269,12 +1304,7 @@
     }
     const form = elemento("config-camara-form");
     if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
-    const select = elemento("config-camara-select");
-    if (select && select.dataset) delete select.dataset.editado;
-    const restauracion = elemento("config-camara-restauracion-ia");
-    if (restauracion && restauracion.dataset) delete restauracion.dataset.editado;
-    const estabilizacion = elemento("config-camara-estabilizacion");
-    if (estabilizacion && estabilizacion.dataset) delete estabilizacion.dataset.editado;
+    restablecerEdicionFormulario();
     sincronizarPreferencias();
     const disparador = ultimoDisparador;
     ultimoDisparador = null;
@@ -1378,8 +1408,7 @@
       dialogo.dataset.focoListo = "0";
       delete dialogo.dataset.permisoEnCurso;
     }
-    const select = elemento("config-camara-select");
-    if (select && select.dataset) delete select.dataset.editado;
+    restablecerEdicionFormulario();
     mostrarModal(dialogo);
     const guardar = elemento("config-camara-guardar");
     if (guardar) guardar.disabled = true;
@@ -1555,9 +1584,17 @@
 
   function manejarStorage(evento) {
     const e = evento || {};
+    let almacen = null;
     try {
-      const almacen = almacenLocal();
-      if (e.storageArea && almacen && e.storageArea !== almacen) return;
+      almacen = almacenLocal();
+    } catch (err) {
+      return;
+    }
+    // Sin almacenamiento local accesible no se puede comparar el origen del
+    // evento; se evita aplicar cambios de DOM o cargar/liberar módulos.
+    if (!almacen) return;
+    try {
+      if (e.storageArea && e.storageArea !== almacen) return;
     } catch (err) {
       return;
     }

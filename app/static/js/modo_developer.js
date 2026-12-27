@@ -17,22 +17,25 @@
   // load, cámara y pageshow sin duplicar listeners al reevaluar el módulo.
   // RestauracionBarras publica el nombre en EVENTO_API_RESTAURACION_LISTA; se
   // lee de la API cuando está disponible y el literal queda como respaldo.
+  // Si la API ya está presente pero forzarRestauracionIa lanza, el fallo es de
+  // un solo intento: se registra con console.warn, se retira la espera y no se
+  // reinstala para no reintentar en bucle desde cada evento; los caminos
+  // explícitos (pageshow, cámara) pueden volver a intentarlo.
   const EVENTO_API_RESTAURACION_LISTA_FALLBACK = "vie-restauracion-barras-lista";
-  const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
-  const CLAVE_HANDLER_PAGEHIDE = "__vieModoDeveloperPagehide";
-  const CLAVE_ESPERA_API = "__vieModoDeveloperEsperaApi";
+  const ESPACIO_GLOBAL_DEVELOPER = "__vieModoDeveloper";
+  const ESPACIO_GLOBAL_DEVELOPER_RESPALDO = "__vieModoDeveloperRespaldo";
+  const TIPOS_MANEJADORES_DEVELOPER = Object.freeze(["pageshow", "pagehide"]);
   // Opciones explícitas compartidas entre alta y retiro de listeners para que
   // removeEventListener coincida con addEventListener.
   const OPCIONES_LISTENER = Object.freeze({ capture: false });
   // Contrato de sincronización de rutas: el enrutador de la app define
   // `/developer` y base.html lo publica en
   // <body data-rutas-developer="/developer /developer/">; la variante con barra
-  // final es intencional para comparaciones exactas y la API normaliza antes de
-  // comparar. restauracion_barras.js concentra el fallback canónico y lo expone
-  // con rutasDeveloperFallback(); este módulo lo reutiliza cuando la API ya
-  // cargó, lee después el atributo del body y solo conserva el literal como
-  // último recurso cuando corre aislado sin DOM de body ni API (Node/VM). Si
-  // cambia la ruta, actualizar a la vez el enrutador, base.html y
+  // final es intencional para el fallback/contrato compartido, pero todas las
+  // comparaciones normalizan query/hash, barras duplicadas y barra final. La
+  // API de restauración es la fuente prioritaria (rutaEsDeveloper y/o
+  // RUTAS_DEVELOPER); antes de que cargue se lee el body y se normaliza igual.
+  // Si cambia la ruta, actualizar a la vez el enrutador, base.html y
   // restauracion_barras.js.
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
   function eventoApiRestauracionLista() {
@@ -59,6 +62,52 @@
     }
     return RUTAS_DEVELOPER_FALLBACK;
   }
+  function normalizarRutaDeveloper(ruta) {
+    if (typeof ruta !== "string") return "";
+    let normalizada = ruta.trim();
+    if (!normalizada) return "";
+    const corte = normalizada.search(/[?#]/);
+    if (corte >= 0) normalizada = normalizada.slice(0, corte);
+    if (!normalizada) return "";
+    normalizada = normalizada.replace(/\/{2,}/g, "/");
+    if (!normalizada.startsWith("/")) normalizada = "/" + normalizada;
+    if (normalizada.length > 1) normalizada = normalizada.replace(/\/+$/, "");
+    return normalizada || "/";
+  }
+  function rutaCoincideListaDeveloper(ruta, rutas) {
+    const objetivo = normalizarRutaDeveloper(ruta);
+    if (!objetivo || !rutas) return false;
+    let iterable = null;
+    if (Array.isArray(rutas)) {
+      iterable = rutas;
+    } else {
+      try {
+        if (typeof rutas[Symbol.iterator] === "function") iterable = rutas;
+      } catch (err) {
+        iterable = null;
+      }
+    }
+    if (iterable) {
+      for (const candidata of iterable) {
+        if (normalizarRutaDeveloper(candidata) === objetivo) return true;
+      }
+      return false;
+    }
+    if (typeof rutas.includes === "function") {
+      return Boolean(rutas.includes(objetivo));
+    }
+    return false;
+  }
+  function rutasDeveloperUtilizables(rutas) {
+    if (!rutas) return false;
+    if (Array.isArray(rutas)) return true;
+    try {
+      if (typeof rutas[Symbol.iterator] === "function") return true;
+    } catch (err) {
+      return false;
+    }
+    return typeof rutas.includes === "function";
+  }
   function leerRutasDeveloperDom() {
     try {
       if (typeof document === "undefined" || !document || !document.body) {
@@ -80,11 +129,268 @@
       }
     } catch (err) {
       // Sin acceso al body se usa el fallback conservador.
+      console.debug("leer rutas developer del body:", err);
     }
     return null;
   }
+  // Espacio único de estado entre evaluaciones del módulo: refs de manejadores
+  // de ciclo de vida, pendientes de retiro/alta y el registro de espera de la
+  // API. Se reutiliza el mismo objeto (mutando sus campos) para que una
+  // propiedad no configurable o un borrado fallido no impidan re-registrar.
+  // El espacio expone `manejadores`, `pendientes` y `esperaApi`; los tests de
+  // UI/Node pueden inspeccionarlo sin claves globales sueltas por manejador.
+  function crearEspacioDeveloper() {
+    return {
+      manejadores: { pageshow: null, pagehide: null },
+      pendientes: { pageshow: [], pagehide: [] },
+      esperaApi: null,
+    };
+  }
+  function normalizarListaManejadores(valor) {
+    const base = Array.isArray(valor)
+      ? valor
+      : (typeof valor === "function" ? [valor] : []);
+    const lista = [];
+    for (const manejador of base) {
+      if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
+        lista.push(manejador);
+      }
+    }
+    return lista;
+  }
+  function normalizarEspacioDeveloper(espacio) {
+    if (!espacio || typeof espacio !== "object") return;
+    try {
+      if (!espacio.manejadores || typeof espacio.manejadores !== "object") {
+        espacio.manejadores = {};
+      }
+    } catch (err) {
+      console.debug("preparar manejadores developer:", err);
+    }
+    let manejadores = null;
+    try { manejadores = espacio.manejadores; } catch (err) { manejadores = null; }
+    if (manejadores && typeof manejadores === "object") {
+      for (const tipo of TIPOS_MANEJADORES_DEVELOPER) {
+        try {
+          if (typeof manejadores[tipo] !== "function") manejadores[tipo] = null;
+        } catch (err) {
+          console.debug("preparar ref manejador developer:", err);
+        }
+      }
+    }
+    try {
+      if (!espacio.pendientes || typeof espacio.pendientes !== "object") {
+        espacio.pendientes = {};
+      }
+    } catch (err) {
+      console.debug("preparar pendientes developer:", err);
+    }
+    let pendientes = null;
+    try { pendientes = espacio.pendientes; } catch (err) { pendientes = null; }
+    if (pendientes && typeof pendientes === "object") {
+      let claves = [];
+      try { claves = Object.keys(pendientes); } catch (err) { claves = []; }
+      for (const tipo of claves) {
+        const lista = normalizarListaManejadores(pendientes[tipo]);
+        if (lista.length === 0) {
+          try {
+            delete pendientes[tipo];
+          } catch (err) {
+            console.debug("limpiar pendiente developer:", err);
+            try { pendientes[tipo] = []; } catch (err2) {
+              console.debug("vaciar pendiente developer:", err2);
+            }
+          }
+        } else {
+          try { pendientes[tipo] = lista; } catch (err) {
+            console.debug("normalizar pendiente developer:", err);
+          }
+        }
+      }
+    }
+    try {
+      if (espacio.esperaApi && typeof espacio.esperaApi !== "object") {
+        espacio.esperaApi = null;
+      }
+    } catch (err) {
+      console.debug("preparar espera API developer:", err);
+    }
+  }
+  function obtenerEspacioDeveloper() {
+    try {
+      if (typeof window !== "undefined" && window) {
+        try {
+          const primero = window[ESPACIO_GLOBAL_DEVELOPER];
+          if (primero && typeof primero === "object") {
+            const segundo = window[ESPACIO_GLOBAL_DEVELOPER];
+            if (segundo === primero) {
+              normalizarEspacioDeveloper(primero);
+              return primero;
+            }
+          }
+        } catch (err) {
+          console.debug("leer espacio developer:", err);
+        }
+        const nuevo = crearEspacioDeveloper();
+        try { window[ESPACIO_GLOBAL_DEVELOPER] = nuevo; } catch (err) {
+          console.debug("crear espacio developer:", err);
+        }
+        try {
+          const instalado = window[ESPACIO_GLOBAL_DEVELOPER];
+          if (instalado && typeof instalado === "object") {
+            const segundo = window[ESPACIO_GLOBAL_DEVELOPER];
+            if (segundo === instalado) {
+              normalizarEspacioDeveloper(instalado);
+              return instalado;
+            }
+          }
+        } catch (err) {
+          console.debug("verificar espacio developer:", err);
+        }
+        try {
+          let respaldo = window[ESPACIO_GLOBAL_DEVELOPER_RESPALDO];
+          if (!respaldo || typeof respaldo !== "object") {
+            window[ESPACIO_GLOBAL_DEVELOPER_RESPALDO] = nuevo;
+            respaldo = window[ESPACIO_GLOBAL_DEVELOPER_RESPALDO];
+          }
+          if (respaldo && typeof respaldo === "object") {
+            normalizarEspacioDeveloper(respaldo);
+            return respaldo;
+          }
+        } catch (err) {
+          console.debug("respaldo espacio developer:", err);
+        }
+      }
+    } catch (err) {
+      console.debug("iniciar espacio developer:", err);
+    }
+    const espacio = crearEspacioDeveloper();
+    normalizarEspacioDeveloper(espacio);
+    return espacio;
+  }
+  const espacioDeveloper = obtenerEspacioDeveloper();
   let forzadoPendiente = false;
   let esperaApiInstalada = false;
+
+  function manejadoresDeveloper() {
+    try {
+      const manejadores = espacioDeveloper.manejadores;
+      if (manejadores && typeof manejadores === "object") return manejadores;
+    } catch (err) {
+      console.debug("leer manejadores developer:", err);
+    }
+    return null;
+  }
+
+  function leerManejadorDeveloper(tipo) {
+    const manejadores = manejadoresDeveloper();
+    if (!manejadores) return null;
+    try {
+      return typeof manejadores[tipo] === "function" ? manejadores[tipo] : null;
+    } catch (err) {
+      console.debug("leer manejador " + tipo + " developer:", err);
+      return null;
+    }
+  }
+
+  function guardarManejadorDeveloper(tipo, manejador) {
+    const manejadores = manejadoresDeveloper();
+    if (!manejadores) return false;
+    try {
+      manejadores[tipo] = typeof manejador === "function" ? manejador : null;
+      return true;
+    } catch (err) {
+      console.debug("guardar manejador " + tipo + " developer:", err);
+      return false;
+    }
+  }
+
+  function pendientesDeveloperDeTipo(tipo) {
+    try {
+      const pendientes = espacioDeveloper.pendientes;
+      if (!pendientes || typeof pendientes !== "object") return [];
+      return normalizarListaManejadores(pendientes[tipo]);
+    } catch (err) {
+      console.debug("leer pendiente " + tipo + " developer:", err);
+      return [];
+    }
+  }
+
+  function guardarPendientesDeveloperDeTipo(tipo, valor) {
+    try {
+      if (!espacioDeveloper.pendientes
+        || typeof espacioDeveloper.pendientes !== "object") {
+        espacioDeveloper.pendientes = {};
+      }
+      const pendientes = espacioDeveloper.pendientes;
+      const lista = normalizarListaManejadores(valor);
+      if (lista.length === 0) {
+        if (Object.prototype.hasOwnProperty.call(pendientes, tipo)) {
+          try {
+            delete pendientes[tipo];
+          } catch (err) {
+            console.debug("limpiar pendiente " + tipo + " developer:", err);
+            try { pendientes[tipo] = []; } catch (err2) {
+              console.debug("vaciar pendiente " + tipo + " developer:", err2);
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+      pendientes[tipo] = lista;
+      return true;
+    } catch (err) {
+      console.debug("guardar pendiente " + tipo + " developer:", err);
+      return false;
+    }
+  }
+
+  function agregarManejadorPendienteDeveloper(tipo, manejador) {
+    if (typeof manejador !== "function") return false;
+    const lista = pendientesDeveloperDeTipo(tipo);
+    if (lista.indexOf(manejador) >= 0) return true;
+    lista.push(manejador);
+    return guardarPendientesDeveloperDeTipo(tipo, lista);
+  }
+
+  function quitarManejadorPendienteDeveloper(tipo, manejador) {
+    const lista = pendientesDeveloperDeTipo(tipo);
+    const indice = lista.indexOf(manejador);
+    if (indice < 0) return true;
+    lista.splice(indice, 1);
+    return guardarPendientesDeveloperDeTipo(tipo, lista);
+  }
+
+  function leerRegistroEsperaApi() {
+    try {
+      const registro = espacioDeveloper.esperaApi;
+      if (registro && typeof registro === "object") return registro;
+    } catch (err) {
+      console.debug("leer espera RestauracionBarras:", err);
+    }
+    return null;
+  }
+
+  function guardarRegistroEsperaApi(registro) {
+    try {
+      espacioDeveloper.esperaApi = registro;
+      return true;
+    } catch (err) {
+      console.debug("guardar espera RestauracionBarras:", err);
+      return false;
+    }
+  }
+
+  function limpiarRegistroEsperaApi() {
+    try {
+      delete espacioDeveloper.esperaApi;
+    } catch (err) {
+      // Propiedad no configurable: se conserva el registro inactivo sin
+      // sobrescribirlo con null para no perder referencias ya retiradas.
+      console.debug("limpiar espera RestauracionBarras:", err);
+    }
+  }
 
   const $ = (id) => document.getElementById(id);
   const video = $("developer-video");
@@ -118,11 +424,15 @@
   const localEstadoEl = $("developer-local-estado");
   const botonElegirCarpeta = $("developer-elegir-carpeta");
   if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) {
-    // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente,
-    // y se retiran listeners de una evaluación anterior.
+    // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente:
+    // se retiran listeners de una evaluación anterior. Aunque una limpieza
+    // falle y conserve referencias pendientes en el namespace para reintentar,
+    // el estado local de esta evaluación se reinicia explícitamente.
     limpiarEsperaRestauracionBarras();
     retirarPageshowDeveloper();
     retirarPagehideDeveloper();
+    forzadoPendiente = false;
+    esperaApiInstalada = false;
     return;
   }
 
@@ -131,19 +441,20 @@
       const loc = window.location;
       const pathname = loc && loc.pathname;
       if (typeof pathname !== "string") return false;
+      if (!normalizarRutaDeveloper(pathname)) return false;
       const api = window.RestauracionBarras;
       if (api) {
         if (typeof api.rutaEsDeveloper === "function") {
           return Boolean(api.rutaEsDeveloper(pathname));
         }
         const rutas = api.RUTAS_DEVELOPER;
-        if (rutas && typeof rutas.includes === "function") {
-          return Boolean(rutas.includes(pathname));
+        if (rutasDeveloperUtilizables(rutas)) {
+          return rutaCoincideListaDeveloper(pathname, rutas);
         }
       }
       const rutasDom = leerRutasDeveloperDom();
-      if (rutasDom) return rutasDom.includes(pathname);
-      return rutasDeveloperFallback().includes(pathname);
+      if (rutasDom) return rutaCoincideListaDeveloper(pathname, rutasDom);
+      return rutaCoincideListaDeveloper(pathname, rutasDeveloperFallback());
     } catch (err) {
       return false;
     }
@@ -152,10 +463,8 @@
   function registroEsperaApiActivo() {
     try {
       if (typeof window === "undefined" || !window) return null;
-      const registro = window[CLAVE_ESPERA_API];
-      if (registro && typeof registro === "object" && registro.activa === true) {
-        return registro;
-      }
+      const registro = leerRegistroEsperaApi();
+      if (registro && registro.activa === true) return registro;
     } catch (err) {
       // Sin acceso al registro se trata como ausente.
     }
@@ -199,7 +508,7 @@
     }
     let registro;
     try {
-      registro = window[CLAVE_ESPERA_API];
+      registro = leerRegistroEsperaApi();
     } catch (err) {
       console.debug("retirar espera RestauracionBarras:", err);
       esperaApiInstalada = false;
@@ -249,13 +558,7 @@
     } catch (err) {
       console.debug("marcar espera RestauracionBarras:", err);
     }
-    try {
-      delete window[CLAVE_ESPERA_API];
-    } catch (err) {
-      // Propiedad no configurable: se conserva el registro (sin sobrescribir
-      // con null) para no perder las referencias ya retiradas.
-      console.debug("limpiar espera RestauracionBarras:", err);
-    }
+    limpiarRegistroEsperaApi();
     esperaApiInstalada = false;
     return true;
   }
@@ -283,7 +586,7 @@
     }
     let existente = null;
     try {
-      existente = window[CLAVE_ESPERA_API];
+      existente = leerRegistroEsperaApi();
     } catch (err) {
       existente = null;
     }
@@ -314,10 +617,8 @@
       instalados: { apiLista: false, load: false, domContentLoaded: false },
       activa: false,
     };
-    try {
-      window[CLAVE_ESPERA_API] = registro;
-    } catch (err) {
-      console.debug("esperar RestauracionBarras:", err);
+    if (!guardarRegistroEsperaApi(registro)) {
+      console.debug("esperar RestauracionBarras: no se pudo guardar el registro");
       return;
     }
     const instalarListener = (destino, tipo, campo) => {
@@ -391,13 +692,18 @@
         return true;
       }
       forzadoPendiente = true;
+      // Si ya hay una espera activa, instalarEsperaRestauracionBarras la
+      // conserva sin rearmar listeners y solo reintenta el forzado una vez;
+      // así la reevaluación reintenta y la cámara no duplica la espera.
       if (!esperaApiInstalada) instalarEsperaRestauracionBarras(opciones);
       return false;
     } catch (err) {
-      console.debug("forzar restauración en developer:", err);
-      // La API está presente pero su invocación falló: se distingue de la API
+      // Fallo de un solo intento: la API está presente pero su invocación
+      // lanzó. Se registra con warn para diagnóstico, se distingue de la API
       // ausente, se limpia la espera y no se reinstala para no reintentar en
-      // bucle desde cada evento con una API rota.
+      // bucle desde cada evento con una API rota; páginas/cámara pueden
+      // volver a intentarlo de forma explícita.
+      console.warn("forzar restauración en developer (fallo único, sin reintento en espera):", err);
       forzadoPendiente = false;
       retirarEsperaApiRestauracion();
       return false;
@@ -417,21 +723,14 @@
     // rearmar load/DOMContentLoaded (ya ocurridos al usar la cámara); si no
     // existe, se instala escuchando solo el evento de API lista.
     forzadoPendiente = true;
-    let activa = false;
-    try {
-      const registro = window[CLAVE_ESPERA_API];
-      activa = Boolean(registro && typeof registro === "object"
-        && registro.activa === true);
-    } catch (err) {
-      activa = false;
-    }
+    const activa = Boolean(registroEsperaApiActivo());
     esperaApiInstalada = activa;
     if (!activa) {
       instalarEsperaRestauracionBarras({ soloEventoApi: true });
     }
   }
 
-  function retirarManejadorDeveloper(tipo, clave) {
+  function retirarManejadorDeveloper(tipo) {
     let hayVentana = false;
     try {
       hayVentana = typeof window !== "undefined" && Boolean(window);
@@ -439,38 +738,53 @@
       hayVentana = false;
     }
     if (!hayVentana) return true;
-    let manejador;
-    try {
-      manejador = window[clave];
-    } catch (err) {
-      console.debug("leer " + tipo + " developer:", err);
+    const candidatos = [];
+    const agregar = (manejador) => {
+      if (typeof manejador === "function" && candidatos.indexOf(manejador) < 0) {
+        candidatos.push(manejador);
+      }
+    };
+    agregar(leerManejadorDeveloper(tipo));
+    for (const pendiente of pendientesDeveloperDeTipo(tipo)) agregar(pendiente);
+    if (candidatos.length === 0) {
+      guardarPendientesDeveloperDeTipo(tipo, []);
+      return true;
+    }
+    if (typeof window.removeEventListener !== "function") {
+      for (const candidato of candidatos) {
+        agregarManejadorPendienteDeveloper(tipo, candidato);
+      }
       return false;
     }
-    if (typeof manejador === "function") {
-      if (typeof window.removeEventListener !== "function") return false;
+    let fallo = false;
+    for (const candidato of candidatos) {
       try {
-        window.removeEventListener(tipo, manejador, OPCIONES_LISTENER);
+        window.removeEventListener(tipo, candidato, OPCIONES_LISTENER);
+        if (leerManejadorDeveloper(tipo) === candidato) {
+          guardarManejadorDeveloper(tipo, null);
+        }
+        quitarManejadorPendienteDeveloper(tipo, candidato);
       } catch (err) {
-        // Se conserva la referencia anterior para reintentar la retirada.
+        // Se conserva la referencia anterior (como pendiente) para reintentar
+        // la retirada sin agregar un listener duplicado.
+        fallo = true;
+        agregarManejadorPendienteDeveloper(tipo, candidato);
         console.debug("retirar " + tipo + " developer:", err);
-        return false;
       }
     }
-    try {
-      if (Object.prototype.hasOwnProperty.call(window, clave)) {
-        delete window[clave];
+    if (!fallo) {
+      const vigente = leerManejadorDeveloper(tipo);
+      if (typeof vigente === "function" && candidatos.indexOf(vigente) >= 0) {
+        guardarManejadorDeveloper(tipo, null);
       }
-    } catch (err) {
-      // Propiedad no configurable: se conserva la referencia anterior (nunca
-      // se sobrescribe con null) para reintentar el borrado.
-      console.debug("limpiar " + tipo + " developer:", err);
+      guardarPendientesDeveloperDeTipo(tipo, []);
     }
-    return true;
+    return !fallo;
   }
 
-  function registrarManejadorDeveloper(tipo, clave, manejador) {
+  function registrarManejadorDeveloper(tipo, manejador) {
     if (typeof manejador !== "function") return false;
-    if (!retirarManejadorDeveloper(tipo, clave)) {
+    if (!retirarManejadorDeveloper(tipo)) {
       // No se pudo retirar el manejador anterior: no se agrega otro para no
       // duplicar listeners.
       return false;
@@ -481,29 +795,33 @@
     } catch (err) {
       return false;
     }
-    // Se guarda la referencia antes de registrar; si el alta falla se revierte
-    // la referencia y se retira un posible alta parcial (sin huérfanos).
-    try {
-      window[clave] = manejador;
-    } catch (err) {
-      console.debug("guardar " + tipo + " developer:", err);
-      return false;
-    }
+    // Se guarda la referencia en el namespace antes de registrar; no se borra
+    // ninguna propiedad global, solo se reemplaza el campo, de modo que una
+    // propiedad no configurable/borrado fallido no impide re-registrar. Si el
+    // alta falla se revierte la referencia y se retira el alta parcial.
+    if (!guardarManejadorDeveloper(tipo, manejador)) return false;
     try {
       window.addEventListener(tipo, manejador, OPCIONES_LISTENER);
     } catch (err) {
       console.debug("registrar " + tipo + " developer:", err);
+      let retirado = true;
       try {
         if (typeof window.removeEventListener === "function") {
           window.removeEventListener(tipo, manejador, OPCIONES_LISTENER);
+        } else {
+          retirado = false;
         }
       } catch (errRetiro) {
+        retirado = false;
         console.debug("revertir " + tipo + " developer:", errRetiro);
       }
-      try {
-        if (window[clave] === manejador) delete window[clave];
-      } catch (errBorrado) {
-        console.debug("limpiar " + tipo + " developer:", errBorrado);
+      if (leerManejadorDeveloper(tipo) === manejador) {
+        guardarManejadorDeveloper(tipo, null);
+      }
+      if (!retirado) {
+        // El alta pudo quedar registrada a medias: se conserva como pendiente
+        // para reintentar el retiro en la próxima evaluación.
+        agregarManejadorPendienteDeveloper(tipo, manejador);
       }
       return false;
     }
@@ -511,7 +829,7 @@
   }
 
   function retirarPageshowDeveloper() {
-    return retirarManejadorDeveloper("pageshow", CLAVE_HANDLER_PAGESHOW);
+    return retirarManejadorDeveloper("pageshow");
   }
 
   function registrarPageshowDeveloper() {
@@ -532,15 +850,15 @@
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
     };
-    registrarManejadorDeveloper("pageshow", CLAVE_HANDLER_PAGESHOW, manejador);
+    registrarManejadorDeveloper("pageshow", manejador);
   }
 
   function retirarPagehideDeveloper() {
-    return retirarManejadorDeveloper("pagehide", CLAVE_HANDLER_PAGEHIDE);
+    return retirarManejadorDeveloper("pagehide");
   }
 
   function registrarPagehideDeveloper(manejador) {
-    registrarManejadorDeveloper("pagehide", CLAVE_HANDLER_PAGEHIDE, manejador);
+    registrarManejadorDeveloper("pagehide", manejador);
   }
 
   // Solo se fuerza cuando la página del laboratorio está disponible; así un
@@ -1365,6 +1683,10 @@
       mostrarError("developer.lector_no_disponible");
       return;
     }
+    // Un primer intento antes de pedir la cámara; el segundo solo se hace si
+    // RestauracionBarras apareció mientras se obtenía el permiso/stream. Así
+    // no se repite el forzado ni se rearma una espera ya activa.
+    const apiAntesDeCamara = Boolean(apiRestauracionForzable());
     reintentarForzarAlUsarCamara();
     mostrarEstado("developer.estado_abriendo_camara");
     actualizarBotones();
@@ -1384,10 +1706,11 @@
         stream = await pedirCamara(true, "");
       }
       // Si RestauracionBarras cargó mientras se obtenía el permiso/stream, se
-      // reintenta el forzado según el estado actual de la API antes de usar el
-      // stream; si la API sigue ausente se conserva la espera por evento de API
-      // sin rearmar listeners load/DOMContentLoaded ya ocurridos.
-      reintentarForzarAlUsarCamara();
+      // reintenta una sola vez antes de usar el stream; si no apareció, la
+      // primera llamada ya dejó la espera necesaria sin duplicar listeners.
+      if (!apiAntesDeCamara && apiRestauracionForzable()) {
+        reintentarForzarAlUsarCamara();
+      }
       estado.stream = stream;
       video.srcObject = stream;
       videoWrap.hidden = false;

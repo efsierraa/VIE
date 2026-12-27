@@ -1,13 +1,12 @@
 # QA visual — Configuración de cámara compartida (#390)
 
-Comprobación en Chrome 159.0.8154.113 headless (CDP, device scale factor 1) sobre la
-base QA `ignored/qa_modo_developer/vie-qa.db` con el conjunto `qadev` y las cuentas
-`guarda_qa` y `admin_qa`. El servidor local corrió en el puerto 8798 y la cámara fue la
-falsa de Chrome (`--use-fake-device-for-media-stream` y `--use-fake-ui-for-media-stream`).
-Las capturas se tomaron a 1280 × 900 (escritorio) y 390 × 844 (móvil).
+Comprobación en Chrome 159.0.8154.113 headless (CDP, device scale factor 1) sobre una
+base QA local aislada con cuentas de prueba. El servidor local corrió en loopback y la
+cámara fue la falsa de Chrome (`--use-fake-device-for-media-stream` y
+`--use-fake-ui-for-media-stream`). Las capturas se tomaron a 1280 × 900 (escritorio) y
+390 × 844 (móvil).
 
-El guion de la corrida no se versiona (`ignored/qa_390/cdp_qa_390.py`); los valores
-medidos quedaron en `medidas.json`.
+El guion de la corrida no se versiona; los valores medidos quedaron en `medidas.json`.
 
 | Captura | Qué muestra |
 |---|---|
