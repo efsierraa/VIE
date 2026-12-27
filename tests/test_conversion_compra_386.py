@@ -306,7 +306,7 @@ def test_confirmada_exige_cookie_valida_y_suscripcion_vigente(client, crear_ento
         follow_redirects=False,
     )
     assert pendiente.status_code == 303
-    assert pendiente.headers["location"] == f"/suscripcion/estado/{datos['token']}"
+    assert pendiente.headers["location"] == "/suscribirse"
     assert "medicion.js" not in pendiente.text
     with SessionLocal() as db:
         assert (
@@ -379,7 +379,7 @@ def test_confirmada_rechaza_suscripcion_fuera_de_ventana(client, crear_entorno):
         follow_redirects=False,
     )
     assert r.status_code == 303
-    assert r.headers["location"] == f"/suscripcion/estado/{datos['token']}"
+    assert r.headers["location"] == "/suscribirse"
     assert "medicion.js" not in r.text
     with SessionLocal() as db:
         assert db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en is None

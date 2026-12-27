@@ -91,10 +91,10 @@ flowchart TD
   `Secure` cuando `VIE_COOKIE_SECURE=1`, válida por una hora y firmada con
   `VIE_SECRET` (`auth.create_confirmacion_compra`). Solo contiene el id interno de la
   suscripción; no es el `checkout_token` ni una credencial de acceso.
-- `/suscripcion/confirmada` exige esa cookie. Sin cookie, con firma inválida o con una
-  suscripción inexistente redirige a `/suscribirse`; si la suscripción ya no está vigente
-  o el pago tiene más de 30 días, redirige a `/suscripcion/estado/<token>`. En ningún
-  caso mide en esos redirects.
+- `/suscripcion/confirmada` exige esa cookie. Sin cookie, con firma inválida, con una
+  suscripción inexistente, si la suscripción ya no está vigente o si el pago tiene más
+  de 30 días, redirige a `/suscribirse` sin exponer el `checkout_token`. En ningún caso
+  mide en esos redirects.
 - En la primera vista válida se marca `conversion_google_en` con un `UPDATE` condicional
   (`WHERE conversion_google_en IS NULL` y la misma ventana de 30 días y estado de pago
   vigente en el filtro), se refresca la suscripción y se agregan los datos de conversión

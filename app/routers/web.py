@@ -1924,21 +1924,25 @@ def _resumen_publico(resumen: dict) -> dict:
     return vista
 
 
-def _compra_reciente(suscripcion: Suscripcion) -> bool:
+def _compra_reciente(
+    suscripcion: Suscripcion, ahora: datetime | None = None
+) -> bool:
     inicio = getattr(suscripcion, "periodo_inicio", None)
-    return inicio is not None and inicio >= utcnow() - CONVERSION_COMPRA_VENTANA
+    return inicio is not None and inicio >= (ahora or utcnow()) - CONVERSION_COMPRA_VENTANA
 
 
-def _compra_confirmable(suscripcion: Suscripcion) -> bool:
+def _compra_confirmable(
+    suscripcion: Suscripcion, ahora: datetime | None = None
+) -> bool:
     """La suscripción es de pago vigente, reciente y aún sin conversión."""
     if suscripcion.conversion_google_en is not None:
         return False
     if (
-        suscripciones.estado_efectivo(suscripcion)
+        suscripciones.estado_efectivo(suscripcion, ahora)
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
     ):
         return False
-    return _compra_reciente(suscripcion)
+    return _compra_reciente(suscripcion, ahora)
 
 
 def _render_estado_suscripcion(
@@ -2120,23 +2124,23 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         respuesta = RedirectResponse("/suscribirse", status_code=303)
         clear_confirmacion_compra(respuesta)
         return respuesta
+    ahora = utcnow()
     if (
-        suscripciones.estado_efectivo(suscripcion)
+        suscripciones.estado_efectivo(suscripcion, ahora)
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
-        or not _compra_reciente(suscripcion)
+        or not _compra_reciente(suscripcion, ahora)
     ):
-        respuesta = RedirectResponse(
-            _url_estado_suscripcion(suscripcion), status_code=303
-        )
+        respuesta = RedirectResponse("/suscribirse", status_code=303)
         clear_confirmacion_compra(respuesta)
         return respuesta
-    ahora = utcnow()
     marcada = (
         db.query(Suscripcion)
         .filter(
             Suscripcion.id == suscripcion.id,
             Suscripcion.conversion_google_en.is_(None),
-            Suscripcion.estado.in_(("activa", "cancelada")),
+            Suscripcion.estado.in_(
+                (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
+            ),
             Suscripcion.periodo_fin.isnot(None),
             Suscripcion.periodo_fin > ahora,
             Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,

@@ -180,7 +180,11 @@
   }
 
   function cargarContenedor() {
-    if (document.getElementById(ID_SCRIPT_GTM)) return;
+    if (document.getElementById(ID_SCRIPT_GTM)) {
+      contenedorListo = true;
+      publicarCompra();
+      return;
+    }
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;
     script.async = true;
