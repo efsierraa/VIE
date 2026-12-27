@@ -30,7 +30,7 @@ modelos. El procedimiento operativo está en
 [`datasets/escaneo-guias/README.md`](../../datasets/escaneo-guias/README.md).
 
 ```powershell
-python scripts/curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada
+ python scripts/curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada <etiqueta>
 ```
 
 ## Comandos

@@ -266,14 +266,15 @@ bloques de 8 con guarda de vecinos, tres muestras de cámara y actualización de
 `real/perfiles.npz`, `raw-material.json`, `manifest.json` y la versión del dataset.
 
 ```txt
-python scripts/curar_captura_developer.py --json <ruta>/captura-<uuid>.json --video <ruta> --aplicar --etiqueta-confirmada
+ python scripts/curar_captura_developer.py --json <ruta>/captura-<uuid>.json --video <ruta> --aplicar --etiqueta-confirmada <etiqueta>
 ```
 
 Por defecto es dry-run y muestra cuántos perfiles y splits se incorporarían. La
 confirmación de la etiqueta es un paso obligatorio para aplicar: el agente debe pedir
 al mantenedor que confirme que `capture.label` es correcta y solo después ejecutar con
-`--etiqueta-confirmada`; en una terminal interactiva el script también acepta la
-etiqueta escrita por el mantenedor. El script actualiza `label_status = "confirmada"`,
+ `--etiqueta-confirmada <etiqueta>` con el valor exacto de `capture.label`; en una
+ terminal interactiva el script también acepta la etiqueta escrita por el mantenedor.
+ El script actualiza `label_status = "confirmada"`,
 `dataset_version = "<nueva versión>"`, `ingestado_at` e `ingested_from = "manual"`,
 valida el dataset con `validar.py` y revierte los archivos si falla la base. La
 confirmación de la persona al capturar (`label_confirmed_at` en el sidecar) no se

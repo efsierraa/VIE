@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -62,15 +61,21 @@ def _pedir_etiqueta_al_mantenedor(label: str, *, entrada=input, salida=print) ->
 
 
 def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, salida_error=None) -> bool:
+    if salida_error is None:
+        salida_error = lambda mensaje: print(mensaje, file=sys.stderr)
     if args.etiqueta_confirmada:
+        if str(args.etiqueta_confirmada).strip() != str(payload["label"]):
+            salida_error(
+                "El valor de --etiqueta-confirmada no coincide con capture.label "
+                f"({payload['label']!r})."
+            )
+            return False
         return True
     if sys.stdin.isatty():
         return _pedir_etiqueta_al_mantenedor(payload["label"], entrada=entrada, salida=salida)
-    if salida_error is None:
-        salida_error = lambda mensaje: print(mensaje, file=sys.stderr)
     salida_error(
         "La etiqueta está pendiente de confirmación. Pide al mantenedor que confirme "
-        f"{payload['label']!r} y vuelve a ejecutar con --etiqueta-confirmada."
+        f"{payload['label']!r} y vuelve a ejecutar con --etiqueta-confirmada {payload['label']}."
     )
     return False
 
@@ -117,7 +122,7 @@ def _cargar_captura_db(db, payload: dict, *, registrar: bool):
     return None, cuenta
 
 
-def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str, *, registrar: bool):
+def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str):
     from app import modo_developer
     from app.models import DeveloperCapture
     from sqlalchemy.exc import IntegrityError
@@ -217,7 +222,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--raiz-material", help="Raíz local del material crudo (por defecto, carpeta del sidecar)")
     parser.add_argument("--dataset", default=str(DATASET_DEFECTO), help="Carpeta del dataset curado")
     parser.add_argument("--registrar", action="store_true", help="Crear la fila si falta, tras validar la cuenta")
-    parser.add_argument("--etiqueta-confirmada", action="store_true", help="El mantenedor ya confirmó la etiqueta")
+    parser.add_argument(
+        "--etiqueta-confirmada", metavar="ETIQUETA", default=None,
+        help="Etiqueta que el mantenedor confirmó; debe coincidir exactamente con capture.label",
+    )
     parser.add_argument("--aplicar", action="store_true", help="Escribe el dataset y la base; sin esta bandera es dry-run")
     args = parser.parse_args(argv)
 
@@ -239,6 +247,13 @@ def main(argv: list[str] | None = None) -> int:
         payload = modo_developer.cargar_sidecar_manual(ruta_json, args.video)
         if not payload["video_sha256"]:
             raise curacion.ErrorCuracion("La captura no registra video; no hay perfiles para curar.")
+        if args.etiqueta_confirmada is not None and str(args.etiqueta_confirmada).strip() != payload["label"]:
+            print(
+                "El valor de --etiqueta-confirmada no coincide con capture.label "
+                f"({payload['label']!r}).",
+                file=sys.stderr,
+            )
+            return 2
         raiz, ruta_json, ruta_video = _rutas_material(payload, args)
         sidecar_rel = ruta_json.relative_to(raiz).as_posix()
         video_rel = ruta_video.relative_to(raiz).as_posix()
@@ -283,9 +298,20 @@ def main(argv: list[str] | None = None) -> int:
                         f"{version_curada}; no hay cambios."
                     )
                     return 0
+                if args.aplicar and captura is not None:
+                    if not _confirmar_etiqueta(payload, args):
+                        return 2
+                    _validar_dataset(dataset_dir)
+                    _actualizar_captura_db(db, payload, captura, cuenta, version_curada)
+                    print(
+                        f"Estado mixto reconciliado: la captura ya estaba en el dataset "
+                        f"{version_curada} y la base quedó confirmada con esa versión."
+                    )
+                    return 0
                 raise curacion.ErrorCuracion(
                     "La captura ya figura en el dataset pero la fila de la base no está "
-                    f"confirmada con dataset_version={version_curada}."
+                    f"confirmada con dataset_version={version_curada}. Vuelve a ejecutar con "
+                    "--aplicar --etiqueta-confirmada <etiqueta> para reconciliar la base."
                 )
             if args.aplicar and estado_base != "confirmada":
                 if not _confirmar_etiqueta(payload, args):
@@ -303,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
                     payload["label"],
                     recorte=payload["recorte"],
                     progreso=lambda frame, n: print(
-                        f"  perfil candidato en cuadro {frame} ({n} en total)", flush=True
+                        f"  cuadro candidato {frame} ({n} perfiles encontrados)", flush=True
                     ) if n % 10 == 0 else None,
                 )
             except curacion.ErrorCuracion:
@@ -336,9 +362,7 @@ def main(argv: list[str] | None = None) -> int:
 
             def confirmar_cambio():
                 _validar_dataset(dataset_dir)
-                _actualizar_captura_db(
-                    db, payload, captura, cuenta, version_nueva, registrar=args.registrar
-                )
+                _actualizar_captura_db(db, payload, captura, cuenta, version_nueva)
 
             curacion.aplicar_archivos(dataset_dir, actualizacion["archivos"], al_confirmar=confirmar_cambio)
             resumen = actualizacion["resumen"]

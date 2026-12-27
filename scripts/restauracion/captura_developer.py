@@ -123,8 +123,8 @@ def asignar_splits(registros: list[dict]) -> tuple[list[dict], dict[str, int]]:
         if b == -1:
             break
         if splits[a] != splits[b] and abs(int(ordenados[a]["frame"]) - int(ordenados[b]["frame"])) <= 1:
-            # Si un vecino queda fuera de train, se descarta el no-train;
-            # si ambos son no-train entre sí, se descarta el segundo.
+            # Se descarta siempre el miembro no-train del par; si ambos son
+            # no-train entre sí, se descarta el segundo.
             descartar = b if splits[b] != "train" else a
             keep[descartar] = False
             p, q = anterior[descartar], siguiente[descartar]
@@ -229,12 +229,22 @@ def decodificar_cuadros_video(
             cuadros.append(np.frombuffer(buf, np.uint8).reshape(ALTO_CUADRO, ESPACIO_PERFIL).copy())
         error_ffmpeg = proceso.stderr.read().decode("utf-8", "replace").strip()
     finally:
-        if proceso.stdout:
-            proceso.stdout.close()
-        if proceso.stderr:
-            proceso.stderr.close()
-        proceso.kill() if proceso.poll() is None else None
-        proceso.wait()
+        for flujo in (proceso.stdout, proceso.stderr):
+            if flujo:
+                flujo.close()
+        try:
+            if proceso.poll() is None:
+                proceso.kill()
+            proceso.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            try:
+                proceso.kill()
+            except OSError:
+                pass
+            try:
+                proceso.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
     if proceso.returncode not in (0, None) or not cuadros:
         raise ErrorCuracion(
             "No se pudieron decodificar cuadros del video"
@@ -292,23 +302,25 @@ def extraer_perfiles_de_cuadros(
         return arr
 
     def ajustar_robusto(prof, ancho_min=0.9, ancho_max=3.4, sigma_grueso=2.5):
-        largo = len(prof)
+        ancho_perfil = len(prof)
         hp = prof - gaussian_filter1d(prof, 30)
         hp = hp - hp.mean()
         hp = hp / (hp.std() + 1e-9)
         mejor = (-2, None)
         for w in np.linspace(ancho_min, ancho_max, 51):
             n = len(bits)
-            if n * w > largo:
+            # ``n`` cuenta módulos, no caracteres: ``n * w`` es el ancho total
+            # del código en píxeles y se descarta si no cabe en el perfil.
+            if n * w > ancho_perfil:
                 continue
-            t = plantilla(0, w, sigma_grueso, largo)
+            t = plantilla(0, w, sigma_grueso, ancho_perfil)
             tc = t - t.mean()
             den = np.linalg.norm(tc) + 1e-9
             if den < 1e-6:
                 continue
             c = fftconvolve(hp, tc[::-1], mode="full") / (np.linalg.norm(hp) * den + 1e-9)
-            lag = int(np.argmax(c)) - (largo - 1)
-            if lag < -5 or lag > largo - 10:
+            lag = int(np.argmax(c)) - (ancho_perfil - 1)
+            if lag < -5 or lag > ancho_perfil - 10:
                 continue
             corr_ = float(c.max())
             if corr_ > mejor[0]:
@@ -316,17 +328,17 @@ def extraer_perfiles_de_cuadros(
         if mejor[1] is None:
             return None
         x0c, wc, sc = mejor[1]
-        xs = np.arange(largo) + 0.5
+        xs = np.arange(ancho_perfil) + 0.5
         tlin = (xs - xs.mean()) / xs.std()
-        ones = np.ones(largo)
+        ones = np.ones(ancho_perfil)
 
         def objetivo(p):
             x0, w, sig = p
             if x0 < -20 or w < 0.7 or w > 3.6 or sig < 0.3 or sig > 9.5:
                 return 1e8
-            if x0 + len(bits) * w > largo + 10:
+            if x0 + len(bits) * w > ancho_perfil + 10:
                 return 1e8
-            t = plantilla(x0, w, sig, largo)
+            t = plantilla(x0, w, sig, ancho_perfil)
             matriz = np.vstack([t, tlin, tlin ** 2, tlin ** 3, tlin ** 4, ones, t * tlin]).T
             coef = np.linalg.lstsq(matriz, prof, rcond=None)[0]
             err = matriz @ coef - prof
@@ -530,10 +542,9 @@ def construir_actualizacion_dataset(
     """Construye los bytes de los archivos modificados del dataset.
 
     No escribe en disco. ``captura`` debe incluir ``uuid``, ``label``,
-    ``video_archivo``, ``sidecar_archivo``, ``video_sha256``,
-    ``sidecar_sha256``, ``video_size``, ``sidecar_size``, ``duration_ms``,
-    ``metadata`` y ``video_rel`` / ``sidecar_rel`` (rutas relativas a la raíz de
-    material crudo).
+    ``video_id``, ``video_sha256``, ``sidecar_sha256``, ``video_size``,
+    ``sidecar_size``, ``duration_ms``, ``metadata`` y ``video_rel`` /
+    ``sidecar_rel`` (rutas relativas a la raíz de material crudo).
     """
     try:
         import numpy as np
@@ -760,9 +771,13 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
     ds = Path(dataset_dir)
     respaldos: dict[str, bytes | None] = {}
     try:
-        # Las sustituciones de archivos existentes van primero y los nuevos al final;
-        # el respaldo de cada archivo se toma antes de intentar escribir.
-        claves = sorted(archivos, key=lambda rel: (not (ds / rel).is_file(), rel))
+        # Las sustituciones de archivos existentes van primero, luego los nuevos
+        # y al final manifest.json; el respaldo se toma antes de cada escritura.
+        def orden_archivo(rel: str):
+            if rel == "manifest.json":
+                return (2, rel)
+            return (0 if (ds / rel).is_file() else 1, rel)
+        claves = sorted(archivos, key=orden_archivo)
         for rel in claves:
             datos = archivos[rel]
             ruta = ds / rel

@@ -515,8 +515,9 @@ python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--
    **Confirmación obligatoria de etiqueta:** antes de usar `--aplicar`, el agente
    debe pedir explícitamente al mantenedor que confirme que `capture.label` es la
    etiqueta correcta de la captura. Solo si el mantenedor confirma, el agente ejecuta
-   con `--etiqueta-confirmada` (o deja que el mantenedor escriba la etiqueta en una
-   terminal interactiva). El agente nunca confirma la etiqueta por sí mismo ni la
+   con `--etiqueta-confirmada <etiqueta>` usando exactamente el valor de
+   `capture.label` (o deja que el mantenedor escriba la etiqueta en una terminal
+   interactiva). El agente nunca confirma la etiqueta por sí mismo ni la
    supone confirmada por el sidecar, la fila o la coincidencia de lectura; sin esa
    confirmación no modifica el dataset ni la base. La curación no reentrena modelos;
    el cambio de dataset y su bitácora/headline siguen en PR con sus pruebas.

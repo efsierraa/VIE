@@ -215,6 +215,12 @@ def test_pedir_confirmacion_etiqueta_en_terminal():
             entrada=lambda _: "otra",
             salida=mensajes.append,
         ) is False
+        assert cli._confirmar_etiqueta(
+            {"label": "48921117900"}, Namespace(etiqueta_confirmada="48921117900")
+        ) is True
+        assert cli._confirmar_etiqueta(
+            {"label": "48921117900"}, Namespace(etiqueta_confirmada="00000000000")
+        ) is False
     finally:
         cli.sys.stdin = original
 
@@ -282,7 +288,9 @@ def test_cli_dry_run_y_exige_confirmacion_antes_de_aplicar(tmp_path, monkeypatch
     assert cli.main(base_args + ["--aplicar"]) == 2
     assert "pendiente de confirmación" in capsys.readouterr().err
     assert (dataset / "manifest.json").read_bytes() == original
-    assert cli.main(base_args + ["--aplicar", "--etiqueta-confirmada"]) == 0
+    assert cli.main(base_args + ["--aplicar", "--etiqueta-confirmada", "otra-etiqueta"]) == 2
+    assert (dataset / "manifest.json").read_bytes() == original
+    assert cli.main(base_args + ["--aplicar", "--etiqueta-confirmada", label]) == 0
     salida = capsys.readouterr()
     assert "Captura confirmada en la base" in salida.out
     assert (dataset / "manifest.json").read_bytes().startswith(b'{"version":"2026-12-27.14"}')
@@ -323,7 +331,7 @@ def test_actualizar_captura_db_confirma_version_y_revierte_si_commit_falla():
     db = Db()
     salida = cli._actualizar_captura_db(
         db, {"uuid": "3ffbdc91-bac5-4e41-946c-1c34a34c9ab9"},
-        captura, None, "2026-12-27.14", registrar=False,
+        captura, None, "2026-12-27.14",
     )
     assert salida is captura
     assert captura.label_status == "confirmada"
@@ -339,7 +347,7 @@ def test_actualizar_captura_db_confirma_version_y_revierte_si_commit_falla():
     with pytest.raises(RuntimeError):
         cli._actualizar_captura_db(
             db_falla, {"uuid": "3ffbdc91-bac5-4e41-946c-1c34a34c9ab9"},
-            falla, None, "2026-12-27.15", registrar=False,
+            falla, None, "2026-12-27.15",
         )
     assert db_falla.rollbacks == 1
 
@@ -351,6 +359,6 @@ def test_cli_revierte_dataset_si_falla_base(tmp_path, monkeypatch, capsys):
         raise RuntimeError("fallo de base")
     monkeypatch.setattr(cli, "_actualizar_captura_db", falla)
     args = ["--json", str(sidecar), "--video", str(video), "--raiz-material", str(material),
-            "--dataset", str(dataset), "--aplicar", "--etiqueta-confirmada"]
+            "--dataset", str(dataset), "--aplicar", "--etiqueta-confirmada", label]
     assert cli.main(args) == 1
     assert (dataset / "manifest.json").read_bytes() == original

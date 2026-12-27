@@ -138,6 +138,6 @@ y ArteLab Medium Barcode 1D.
 ```powershell
 .venv\Scripts\python datasets\escaneo-guias\validar.py
 .venv\Scripts\python -m pytest -q tests\test_dataset_escaneo.py tests\test_restauracion_barras.py
-python scripts\curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada
+python scripts\curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada <etiqueta>
 python scripts\restauracion\dataset_publico.py --bucket mid --muestras 5
 ```
