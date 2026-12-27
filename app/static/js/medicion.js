@@ -35,7 +35,8 @@
   // Conversión de compra (#386): el servidor solo envía estos datos en la
   // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
   // se publica en el dataLayer únicamente con consentimiento aceptado.
-  // Tope defensivo en COP enteros; supera cualquier precio vigente del plan.
+  // Tope defensivo en COP enteros; el servidor aplica el mismo límite en
+  // `CONVERSION_VALOR_MAXIMO`.
   const MAX_VALOR_COMPRA = 1000000000;
   const valorCompraTexto = String(datos.compraValor || "");
   const monedaCompra = String(datos.compraMoneda || "");
@@ -75,6 +76,7 @@
     };
   }
 
+  // Se evalúa una sola vez por carga de página (IIFE sin reinicialización).
   const compra = leerCompra();
 
   function nombreCookieDecision() {
@@ -184,45 +186,17 @@
   }
 
   function cargarContenedor() {
-    const existente = document.getElementById(ID_SCRIPT_GTM);
-    if (existente) {
-      if (existente.vieEstado === "cargado") {
-        contenedorListo = true;
-        publicarCompra();
-        return;
-      }
-      if (existente.vieEstado === "cargando" || existente.vieEstado === "error") {
-        return;
-      }
-      existente.vieEstado = "cargando";
-      existente.addEventListener("load", () => {
-        existente.vieEstado = "cargado";
-        contenedorListo = true;
-        publicarCompra();
-      });
-      existente.addEventListener("error", () => {
-        existente.vieEstado = "error";
-        console.warn("VIE: no se pudo cargar el contenedor de medición.");
-        if (compra && decisionEnMemoria === "1") {
-          console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
-        }
-      });
-      return;
-    }
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;
     script.async = true;
-    script.vieEstado = "cargando";
     if (nonce) script.setAttribute("nonce", nonce);
     script.onerror = () => {
-      script.vieEstado = "error";
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
       if (compra && decisionEnMemoria === "1") {
         console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
       }
     };
     script.onload = () => {
-      script.vieEstado = "cargado";
       contenedorListo = true;
       publicarCompra();
     };

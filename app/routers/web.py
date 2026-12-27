@@ -932,6 +932,7 @@ RUTAS_MEDICION_PUBLICA = frozenset(
 # navegador del comprador ve el pago aprobado; la ventana acota el alcance a
 # compras recientes y evita convertir suscripciones viejas (#386).
 CONVERSION_COMPRA_VENTANA = timedelta(days=30)
+CONVERSION_VALOR_MAXIMO = 1_000_000_000
 _CLAVES_RESUMEN_PUBLICO = (
     "estado",
     "acceso",
@@ -2172,7 +2173,7 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
     medicion_compra = None
     if (
         marcada
-        and valor > 0
+        and 0 < valor <= CONVERSION_VALOR_MAXIMO
         and len(moneda) == 3
         and moneda.isascii()
         and moneda.isalpha()
