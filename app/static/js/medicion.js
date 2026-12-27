@@ -8,18 +8,21 @@
   if (!scriptActual) return;
   const datos = scriptActual.dataset || {};
   const ID_SCRIPT_GTM = "vie-gtm";
+  const ES_HTTPS = window.location.protocol === "https:";
   const CONTENEDOR = datos.gtmContenedor || "";
   const COOKIE = datos.medicionCookie || "";
   const duracionTexto = String(datos.medicionDuracion || "");
   const DURACION_SEGUNDOS = /^\d+$/.test(duracionTexto) ? Number(duracionTexto) : NaN;
-  const DURACION_MAXIMA = 400 * 24 * 60 * 60;
-  const nonce = scriptActual.nonce || "";
+  // Chrome limita las cookies a ~400 días; el valor se expresa en segundos.
+  const MAX_DURACION_COOKIE_SEGUNDOS = 400 * 24 * 60 * 60;
+  const nonce = scriptActual.nonce || scriptActual.getAttribute("nonce") || "";
+  const anuncioInicial = datos.medicionAnuncio || "";
   if (
     !/^GTM-[A-Z0-9]+$/.test(CONTENEDOR)
     || !/^[a-z0-9_]+$/.test(COOKIE)
     || !Number.isFinite(DURACION_SEGUNDOS)
     || DURACION_SEGUNDOS <= 0
-    || DURACION_SEGUNDOS > DURACION_MAXIMA
+    || DURACION_SEGUNDOS > MAX_DURACION_COOKIE_SEGUNDOS
   ) {
     console.warn("VIE: configuración de medición inválida; no se carga el contenedor.");
     return;
@@ -28,7 +31,7 @@
   function nombreCookieDecision() {
     // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
     // cookie de un dominio padre no puede escribir ni suplantar la decisión.
-    return window.location.protocol === "https:" ? "__Host-" + COOKIE : COOKIE;
+    return ES_HTTPS ? "__Host-" + COOKIE : COOKIE;
   }
 
   function leerDecision() {
@@ -43,7 +46,7 @@
   }
 
   function guardarDecision(valor) {
-    const seguro = window.location.protocol === "https:" ? "; Secure" : "";
+    const seguro = ES_HTTPS ? "; Secure" : "";
     document.cookie =
       nombreCookieDecision() + "=" + valor + "; Max-Age=" + DURACION_SEGUNDOS
       + "; Path=/; SameSite=Lax" + seguro;
@@ -59,13 +62,14 @@
     };
   }
 
-  // Solo se pueden borrar las cookies visibles en document.cookie; las HttpOnly
-  // (como __Host-FPID si el navegador las marca así) no las expone JavaScript.
+  // Solo se pueden borrar las cookies de primer nivel visibles en document.cookie;
+  // las HttpOnly y las de dominios de terceros no las expone este JavaScript.
+  // No se tocan cookies globales de Google (CONSENT, SOCS, NID, IDE): las gestiona
+  // el propio Consent Mode y no pertenecen a este origen.
   const NOMBRES_COOKIE_GOOGLE = new Set([
     "_ga", "_gid", "_gat", "_gcl", "_gac",
     "__gads", "__gpi", "__eoi",
     "FPAU", "_fplc",
-    "IDE", "NID", "AEC", "SOCS", "CONSENT",
   ]);
   const PREFIJOS_COOKIE_GOOGLE = ["_ga_", "_gat_", "_gcl_", "_gac_", "__gads_", "__gpi_"];
 
@@ -73,6 +77,13 @@
     return NOMBRES_COOKIE_GOOGLE.has(nombre)
       || PREFIJOS_COOKIE_GOOGLE.some((prefijo) => nombre.startsWith(prefijo));
   }
+
+  const SUFIJOS_PUBLICOS = new Set([
+    "com.co", "com.mx", "com.br", "com.ar", "com.pe", "com.cl",
+    "com.ec", "com.ve", "com.pa", "com.do", "com.gt", "com.sv",
+    "com.hn", "com.ni", "com.cr", "com.py", "com.uy", "com.bo",
+    "org.co", "net.co", "edu.co", "gov.co", "co.uk",
+  ]);
 
   function dominiosDeBorrado() {
     const host = window.location.hostname;
@@ -82,7 +93,8 @@
     if (!esIp) {
       const etiquetas = host.split(".");
       for (let i = 0; i < etiquetas.length - 1; i++) {
-        dominios.push("; domain=." + etiquetas.slice(i).join("."));
+        const dominio = etiquetas.slice(i).join(".");
+        if (!SUFIJOS_PUBLICOS.has(dominio)) dominios.push("; domain=." + dominio);
       }
     }
     return dominios;
@@ -90,7 +102,7 @@
 
   function borrarCookiesDeMedicion() {
     const dominios = dominiosDeBorrado();
-    const seguro = window.location.protocol === "https:" ? "; Secure" : "";
+    const seguro = ES_HTTPS ? "; Secure" : "";
     const nombres = new Set(
       document.cookie
         .split(";")
@@ -142,6 +154,8 @@
     if (enfocar) {
       disparadorAviso = document.activeElement;
       if (aceptar) aceptar.focus();
+    } else if (anuncioInicial) {
+      anunciar(anuncioInicial);
     }
   }
 
@@ -150,10 +164,9 @@
   }
 
   function devolverFoco() {
-    if (disparadorAviso && typeof disparadorAviso.focus === "function") {
-      disparadorAviso.focus();
-      disparadorAviso = null;
-    }
+    const destino = disparadorAviso || preferencias;
+    if (destino && typeof destino.focus === "function" && !destino.hidden) destino.focus();
+    disparadorAviso = null;
   }
 
   function anunciar(texto) {

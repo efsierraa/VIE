@@ -5374,8 +5374,10 @@ button.foto-paquete-ampliar:hover { background: none; }
   justify-content: space-between;
   gap: 0.75rem 1rem;
   max-width: 920px;
+  max-height: calc(100vh - 1rem);
   margin: 0 auto;
   padding: 1rem 1.1rem;
+  overflow-y: auto;
   color: var(--texto-oscuro);
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
@@ -5388,6 +5390,7 @@ button.foto-paquete-ampliar:hover { background: none; }
 .aviso-medicion p { margin: 0.25rem 0; font-size: 0.9rem; line-height: 1.4; }
 .aviso-medicion-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .aviso-medicion-acciones .button { width: auto; margin: 0; }
+.aviso-medicion-acciones .button:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 button.link-como-boton {
   display: inline;
   width: auto;
