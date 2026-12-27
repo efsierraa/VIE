@@ -288,6 +288,14 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert html.index('<script src="/static/js/registro_ia.js') < html.index('<script src="/static/js/escaneo_barras.js')
     assert html.index('<script src="/static/js/escaneo_barras.js') < html.index('<script src="/static/js/restauracion_barras.js')
     assert html.index("/static/js/configuracion_camara.js") < html.index("/static/js/modo_developer.js")
+    inicio_config = html.index('<script src="/static/js/configuracion_camara.js')
+    etiqueta_config = html[inicio_config:html.index(">", inicio_config)]
+    assert "defer" not in etiqueta_config and "async" not in etiqueta_config
+    inicio_dev = html.index('<script src="/static/js/modo_developer.js')
+    etiqueta_dev = html[inicio_dev:html.index(">", inicio_dev)]
+    assert "defer" in etiqueta_dev
+    assert html.index('id="dialogo-config-camara"') < inicio_config
+    assert html.index("data-abrir-config-camara") < inicio_config
     assert "media-src 'self' blob:" in pagina.headers["content-security-policy"]
     assert 'href="/developer"' in html
     assert 'id="developer-local-estado"' in html
@@ -1900,6 +1908,964 @@ process.stdout.write(JSON.stringify({
             "load": 0,
             "domContentLoaded": 0,
             "pageshow": 1,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_espera_api_reevaluacion_no_duplica():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function apiCompleta() {
+  return {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+    restauracionForzadaActiva() { return estado.forzado; },
+    forzarRestauracionIa(activo) {
+      llamadas.push(activo);
+      estado.forzado = Boolean(activo);
+      return estado.forzado;
+    },
+  };
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+function disparar(tipo) {
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function foto(ventana) {
+  return {
+    eventoApi: conteo("vie-restauracion-barras-lista"),
+    load: conteo("load"),
+    domContentLoaded: conteoDoc("DOMContentLoaded"),
+    pageshow: conteo("pageshow"),
+    pagehide: conteo("pagehide"),
+    registroActivo: Boolean(
+      ventana.__vieModoDeveloperEsperaApi
+      && ventana.__vieModoDeveloperEsperaApi.activa === true
+    ),
+  };
+}
+
+global.document = crearDocumento();
+const ventana = crearVentana();
+global.window = ventana;
+delete require.cache[ruta];
+require(ruta);
+const registro1 = ventana.__vieModoDeveloperEsperaApi;
+const trasPrimera = foto(ventana);
+delete require.cache[ruta];
+require(ruta);
+const registro2 = ventana.__vieModoDeveloperEsperaApi;
+const trasSegunda = Object.assign(foto(ventana), {
+  mismoRegistro: registro1 === registro2,
+  registroUnico: Boolean(registro1 && typeof registro1 === "object"),
+});
+ventana.RestauracionBarras = apiCompleta();
+disparar("vie-restauracion-barras-lista");
+const trasApiTardia = Object.assign(foto(ventana), {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  propietarioEliminado: !Object.prototype.hasOwnProperty.call(
+    ventana, "__vieModoDeveloperEsperaApi"
+  ),
+});
+delete ventana.RestauracionBarras;
+delete require.cache[ruta];
+require(ruta);
+const trasReevaluarSinApi = Object.assign(foto(ventana), {
+  llamadas: llamadas.length,
+  registroReinstalado: Boolean(
+    ventana.__vieModoDeveloperEsperaApi
+    && ventana.__vieModoDeveloperEsperaApi.activa === true
+    && ventana.__vieModoDeveloperEsperaApi !== registro1
+  ),
+});
+process.stdout.write(JSON.stringify({
+  trasPrimera, trasSegunda, trasApiTardia, trasReevaluarSinApi,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasPrimera": {
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+        },
+        "trasSegunda": {
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+            "mismoRegistro": True,
+            "registroUnico": True,
+        },
+        "trasApiTardia": {
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": False,
+            "llamadas": 1,
+            "forzado": True,
+            "propietarioEliminado": True,
+        },
+        "trasReevaluarSinApi": {
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+            "llamadas": 1,
+            "registroReinstalado": True,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_espera_api_conserva_registro_si_falla_retiro():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+function disparar(tipo) {
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function reiniciarEventos() {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+  for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+// Fallo al retirar listeners: conserva registro y permite reintentar limpieza.
+global.document = crearDocumento();
+const documento1 = global.document;
+const ventana1 = crearVentana();
+global.window = ventana1;
+delete require.cache[ruta];
+require(ruta);
+const registro1 = ventana1.__vieModoDeveloperEsperaApi;
+ventana1.location.pathname = "/guarda";
+const quitarVentana = ventana1.removeEventListener;
+const quitarDocumento = documento1.removeEventListener;
+ventana1.removeEventListener = function () { throw new Error("remove ventana bloqueado"); };
+documento1.removeEventListener = function () { throw new Error("remove documento bloqueado"); };
+disparar("vie-restauracion-barras-lista");
+const trasFalloRemover = {
+  propietarioPresente: Object.prototype.hasOwnProperty.call(
+    ventana1, "__vieModoDeveloperEsperaApi"
+  ),
+  registroConservado: ventana1.__vieModoDeveloperEsperaApi === registro1,
+  noEsNull: ventana1.__vieModoDeveloperEsperaApi !== null,
+  activo: Boolean(registro1 && registro1.activa === true),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+};
+ventana1.removeEventListener = quitarVentana;
+documento1.removeEventListener = quitarDocumento;
+disparar("vie-restauracion-barras-lista");
+const trasReintentarRemover = {
+  propietarioEliminado: !Object.prototype.hasOwnProperty.call(
+    ventana1, "__vieModoDeveloperEsperaApi"
+  ),
+  inactivo: Boolean(registro1 && registro1.activa === false),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+};
+
+// Fallo al borrar la propiedad: no la sobrescribe con null.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
+global.document = crearDocumento();
+const ventana2 = crearVentana();
+global.window = ventana2;
+delete require.cache[ruta];
+require(ruta);
+const registro2 = ventana2.__vieModoDeveloperEsperaApi;
+Object.defineProperty(ventana2, "__vieModoDeveloperEsperaApi", {
+  configurable: false,
+  enumerable: true,
+  writable: true,
+  value: registro2,
+});
+ventana2.location.pathname = "/guarda";
+disparar("vie-restauracion-barras-lista");
+const trasFalloDelete = {
+  propietarioPresente: Object.prototype.hasOwnProperty.call(
+    ventana2, "__vieModoDeveloperEsperaApi"
+  ),
+  noEsNull: ventana2.__vieModoDeveloperEsperaApi !== null,
+  registroConservado: ventana2.__vieModoDeveloperEsperaApi === registro2,
+  inactivo: Boolean(registro2 && registro2.activa === false),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+};
+ventana2.location.pathname = "/developer";
+delete require.cache[ruta];
+require(ruta);
+const registro3 = ventana2.__vieModoDeveloperEsperaApi;
+const trasReinstalar = {
+  registroNuevoActivo: Boolean(
+    registro3 && registro3 !== registro2 && registro3.activa === true
+  ),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+  pagehide: conteo("pagehide"),
+};
+process.stdout.write(JSON.stringify({
+  trasFalloRemover, trasReintentarRemover, trasFalloDelete, trasReinstalar,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasFalloRemover": {
+            "propietarioPresente": True,
+            "registroConservado": True,
+            "noEsNull": True,
+            "activo": True,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+        },
+        "trasReintentarRemover": {
+            "propietarioEliminado": True,
+            "inactivo": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+        },
+        "trasFalloDelete": {
+            "propietarioPresente": True,
+            "noEsNull": True,
+            "registroConservado": True,
+            "inactivo": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+        },
+        "trasReinstalar": {
+            "registroNuevoActivo": True,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_pagehide_limpia_espera_y_pageshow_reinstala():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function apiCompleta() {
+  return {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+    restauracionForzadaActiva() { return estado.forzado; },
+    forzarRestauracionIa(activo) {
+      llamadas.push(activo);
+      estado.forzado = Boolean(activo);
+      return estado.forzado;
+    },
+  };
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+function disparar(tipo) {
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function reiniciarEventos() {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+  for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function foto(ventana) {
+  return {
+    llamadas: llamadas.length,
+    forzado: estado.forzado,
+    eventoApi: conteo("vie-restauracion-barras-lista"),
+    load: conteo("load"),
+    domContentLoaded: conteoDoc("DOMContentLoaded"),
+    pageshow: conteo("pageshow"),
+    pagehide: conteo("pagehide"),
+    registroActivo: Boolean(
+      ventana.__vieModoDeveloperEsperaApi
+      && ventana.__vieModoDeveloperEsperaApi.activa === true
+    ),
+    propietarioPresente: Object.prototype.hasOwnProperty.call(
+      ventana, "__vieModoDeveloperEsperaApi"
+    ),
+  };
+}
+
+// pagehide retira la espera pendiente; pageshow persistido la reinstala.
+const documento1 = crearDocumento();
+const previa1 = documento1.getElementById("developer-previa");
+previa1.pause = function () {};
+previa1.removeAttribute = function () {};
+previa1.load = function () {};
+global.document = documento1;
+const ventana1 = crearVentana();
+global.window = ventana1;
+delete require.cache[ruta];
+require(ruta);
+const inicial = foto(ventana1);
+disparar("pagehide");
+const trasPagehide = foto(ventana1);
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasPageshowSinApi = foto(ventana1);
+ventana1.RestauracionBarras = apiCompleta();
+disparar("vie-restauracion-barras-lista");
+const trasApiTardia = foto(ventana1);
+
+// Carga tardía antes de pagehide sigue funcionando; pagehide posterior no repite.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
+const documento2 = crearDocumento();
+const previa2 = documento2.getElementById("developer-previa");
+previa2.pause = function () {};
+previa2.removeAttribute = function () {};
+previa2.load = function () {};
+global.document = documento2;
+const ventana2 = crearVentana();
+global.window = ventana2;
+delete require.cache[ruta];
+require(ruta);
+const antesCargaTardia = foto(ventana2);
+ventana2.RestauracionBarras = apiCompleta();
+disparar("vie-restauracion-barras-lista");
+const trasCargaTardia = foto(ventana2);
+disparar("pagehide");
+const trasPagehideFinal = foto(ventana2);
+process.stdout.write(JSON.stringify({
+  inicial, trasPagehide, trasPageshowSinApi, trasApiTardia,
+  antesCargaTardia, trasCargaTardia, trasPagehideFinal,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "inicial": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+            "propietarioPresente": True,
+        },
+        "trasPagehide": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": False,
+            "propietarioPresente": False,
+        },
+        "trasPageshowSinApi": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+            "propietarioPresente": True,
+        },
+        "trasApiTardia": {
+            "llamadas": 1,
+            "forzado": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": False,
+            "propietarioPresente": False,
+        },
+        "antesCargaTardia": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": True,
+            "propietarioPresente": True,
+        },
+        "trasCargaTardia": {
+            "llamadas": 1,
+            "forzado": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": False,
+            "propietarioPresente": False,
+        },
+        "trasPagehideFinal": {
+            "llamadas": 1,
+            "forzado": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+            "pagehide": 1,
+            "registroActivo": False,
+            "propietarioPresente": False,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_reintenta_restauracion_al_resolver_camara():
+    script = r"""
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function instalarNavigator(mediaDevices) {
+  try {
+    Object.defineProperty(global, "navigator", {
+      configurable: true,
+      value: { mediaDevices },
+    });
+  } catch (err) {
+    global.navigator.mediaDevices = mediaDevices;
+  }
+}
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    checked: false,
+    hidden: false,
+    disabled: false,
+    value: "",
+    textContent: "",
+    _listeners: {},
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener(tipo, fn) {
+      (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+    replaceChildren() {},
+    play() { return Promise.resolve(); },
+    pause() {},
+    load() {},
+    removeAttribute() {},
+  };
+}
+
+function crearEntorno() {
+  const listeners = {};
+  const documentListeners = {};
+  const llamadas = [];
+  const estado = { forzado: false };
+  const escrituras = [];
+  const ordenPlay = [];
+  const elementos = new Map();
+  const documento = {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+  const ventana = {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+    EscaneoBarras: {
+      crearLector() {
+        return {
+          detectar() { return Promise.resolve(null); },
+          liberar() {},
+        };
+      },
+    },
+  };
+  const video = documento.getElementById("developer-video");
+  video.play = function () {
+    ordenPlay.push({ llamadas: llamadas.length, forzado: estado.forzado });
+    return Promise.resolve();
+  };
+  let resolverCamara = null;
+  const mediaDevices = {
+    getUserMedia() {
+      return new Promise((resolve) => { resolverCamara = resolve; });
+    },
+  };
+  const api = {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+    restauracionForzadaActiva() { return estado.forzado; },
+    forzarRestauracionIa(activo) {
+      llamadas.push(activo);
+      estado.forzado = Boolean(activo);
+      return estado.forzado;
+    },
+  };
+  return {
+    listeners, documentListeners, llamadas, estado, escrituras, ordenPlay,
+    documento, ventana, mediaDevices, api,
+    resolver(stream) { resolverCamara(stream); },
+  };
+}
+
+function conteo(entorno, tipo) {
+  return (entorno.listeners[tipo] || []).length;
+}
+
+function conteoDoc(entorno, tipo) {
+  return (entorno.documentListeners[tipo] || []).length;
+}
+
+function disparar(entorno, tipo) {
+  for (const fn of (entorno.listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function prepararEscenario() {
+  const entorno = crearEntorno();
+  global.document = entorno.documento;
+  global.window = entorno.ventana;
+  global.localStorage = {
+    getItem() { return null; },
+    setItem(clave, valor) { entorno.escrituras.push([clave, String(valor)]); },
+    removeItem(clave) { entorno.escrituras.push([clave, null]); },
+  };
+  instalarNavigator(entorno.mediaDevices);
+  delete require.cache[ruta];
+  require(ruta);
+  entorno.documento.getElementById("developer-consentimiento").checked = true;
+  entorno.botonIniciar = entorno.documento.getElementById("developer-camara-iniciar");
+  return entorno;
+}
+
+function iniciar(entorno) {
+  const oyentes = entorno.botonIniciar._listeners.click || [];
+  oyentes[0]();
+}
+
+function foto(entorno) {
+  return {
+    llamadas: entorno.llamadas.length,
+    forzado: entorno.estado.forzado,
+    eventoApi: conteo(entorno, "vie-restauracion-barras-lista"),
+    load: conteo(entorno, "load"),
+    domContentLoaded: conteoDoc(entorno, "DOMContentLoaded"),
+    pageshow: conteo(entorno, "pageshow"),
+    pagehide: conteo(entorno, "pagehide"),
+    escrituras: entorno.escrituras.length,
+    ordenPlay: entorno.ordenPlay.slice(),
+    propietarioPresente: Object.prototype.hasOwnProperty.call(
+      entorno.ventana, "__vieModoDeveloperEsperaApi"
+    ),
+  };
+}
+
+const stream = { getTracks() { return []; }, getVideoTracks() { return []; } };
+
+async function ejecutar(modo) {
+  const entorno = prepararEscenario();
+  iniciar(entorno);
+  if (modo === "sinEvento") {
+    entorno.ventana.RestauracionBarras = entorno.api;
+  } else if (modo === "conEvento") {
+    entorno.ventana.RestauracionBarras = entorno.api;
+    disparar(entorno, "vie-restauracion-barras-lista");
+  }
+  entorno.resolver(stream);
+  await new Promise((resolve) => setImmediate(resolve));
+  const trasResolver = foto(entorno);
+  if (modo === "sinApiAlResolver") {
+    entorno.ventana.RestauracionBarras = entorno.api;
+    disparar(entorno, "vie-restauracion-barras-lista");
+  }
+  const trasApiTardia = foto(entorno);
+  disparar(entorno, "pagehide");
+  return { trasResolver, trasApiTardia };
+}
+
+(async () => {
+  const resultados = {
+    sinEvento: await ejecutar("sinEvento"),
+    conEvento: await ejecutar("conEvento"),
+    sinApiAlResolver: await ejecutar("sinApiAlResolver"),
+  };
+  process.stdout.write(JSON.stringify(resultados));
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "sinEvento": {
+            "trasResolver": {
+                "llamadas": 1,
+                "forzado": True,
+                "eventoApi": 0,
+                "load": 0,
+                "domContentLoaded": 0,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 1, "forzado": True}],
+                "propietarioPresente": False,
+            },
+            "trasApiTardia": {
+                "llamadas": 1,
+                "forzado": True,
+                "eventoApi": 0,
+                "load": 0,
+                "domContentLoaded": 0,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 1, "forzado": True}],
+                "propietarioPresente": False,
+            },
+        },
+        "conEvento": {
+            "trasResolver": {
+                "llamadas": 1,
+                "forzado": True,
+                "eventoApi": 0,
+                "load": 0,
+                "domContentLoaded": 0,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 1, "forzado": True}],
+                "propietarioPresente": False,
+            },
+            "trasApiTardia": {
+                "llamadas": 1,
+                "forzado": True,
+                "eventoApi": 0,
+                "load": 0,
+                "domContentLoaded": 0,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 1, "forzado": True}],
+                "propietarioPresente": False,
+            },
+        },
+        "sinApiAlResolver": {
+            "trasResolver": {
+                "llamadas": 0,
+                "forzado": False,
+                "eventoApi": 1,
+                "load": 1,
+                "domContentLoaded": 1,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 0, "forzado": False}],
+                "propietarioPresente": True,
+            },
+            "trasApiTardia": {
+                "llamadas": 1,
+                "forzado": True,
+                "eventoApi": 0,
+                "load": 0,
+                "domContentLoaded": 0,
+                "pageshow": 1,
+                "pagehide": 1,
+                "escrituras": 0,
+                "ordenPlay": [{"llamadas": 0, "forzado": False}],
+                "propietarioPresente": False,
+            },
         },
     }
 

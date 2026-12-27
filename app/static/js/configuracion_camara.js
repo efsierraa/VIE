@@ -634,6 +634,21 @@
     return true;
   }
 
+  function restaurarSeleccionCamaraDesdeAlmacen() {
+    const select = elemento("config-camara-select");
+    if (!select) return false;
+    const guardada = leerCamaraGuardada();
+    if (guardada && !opcionCamaraPresente(select, guardada)) {
+      select.value = "";
+      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
+    } else {
+      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
+      select.value = guardada || "";
+    }
+    if (select.dataset) delete select.dataset.editado;
+    return true;
+  }
+
   function finalizarCarga(form, guardar, puedeGuardar) {
     if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
     if (guardar) {
@@ -960,6 +975,7 @@
       && restauracion.checked !== preferenciaActual) {
       if (!guardarPreferenciaRestauracion(restauracion.checked)) {
         const revertida = transaccion.revertir();
+        restaurarSeleccionCamaraDesdeAlmacen();
         sincronizarPreferencias();
         actualizarBotonGuardar();
         avisoCamara(texto(revertida
@@ -978,13 +994,14 @@
       select && select.dataset && select.dataset.camaraGuardadaFaltante === "1"
       && !select.value
     );
-    const camaraPrevia = camaraDisponible && !preferenciaFaltante
-      ? leerCamaraGuardada()
-      : "";
+    // La cámara previa se toma siempre del almacenamiento real (incluida una
+    // cámara guardada desaparecida) para que una reversión nunca escriba vacío.
+    const camaraPrevia = camaraDisponible ? leerCamaraGuardada() : "";
     if (camaraDisponible && !preferenciaFaltante
       && select.value !== camaraPrevia) {
       if (!guardarCamaraSeleccionada(select.value)) {
         const revertida = transaccion.revertir();
+        restaurarSeleccionCamaraDesdeAlmacen();
         sincronizarPreferencias();
         actualizarBotonGuardar();
         avisoCamara(texto(revertida
@@ -1110,6 +1127,7 @@
   function abrirDialogo() {
     const dialogo = elemento("dialogo-config-camara");
     if (!dialogo || dialogo.open) return;
+    prepararDialogo(dialogo);
     invalidarRestauracion(true);
     actualizarMarcasStorage();
     cerrarMenuFlotanteSeguro();
@@ -1216,9 +1234,20 @@
     const esRestauracion = esLimpieza || e.key === claveRestauracionActual();
     const esEstabilizacion = esLimpieza || (Boolean(claveEst) && e.key === claveEst);
     if (!esCamara && !esRestauracion && !esEstabilizacion) return;
-    if (esCamara) sincronizarCamaraDesdeAlmacen();
     const dialogo = elemento("dialogo-config-camara");
     const abierto = Boolean(dialogo && dialogo.open);
+    if (abierto) {
+      const form = elemento("config-camara-form");
+      const ocupadoFormulario = Boolean(
+        form && typeof form.getAttribute === "function"
+        && form.getAttribute("aria-busy") === "true"
+      );
+      // Mientras hay un permiso o una carga/guardado en curso no se toca el
+      // DOM del diálogo ni se cargan/liberan módulos; el flujo en curso
+      // resincroniza al terminar o el siguiente evento storage lo hará.
+      if (permisoEnCurso(dialogo) || ocupadoFormulario) return;
+    }
+    if (esCamara) sincronizarCamaraDesdeAlmacen();
     // Con el diálogo cerrado no se toca el DOM, no se inyecta el módulo y no
     // se liberan modelos; se refrescan las marcas desde el estado efectivo
     // para que el primer evento al reabrir no compare contra valores viejos.
@@ -1419,6 +1448,12 @@
     abrir: abrir,
     cerrar: cerrar,
   };
+
+  // Los listeners globales y la delegación de apertura se instalan al cargar
+  // el script (idempotentes) para que un clic antes de DOMContentLoaded abra
+  // el diálogo con sus listeners de envío/cierre ya preparados.
+  instalarDelegacion();
+  instalarGlobales();
 
   // Auto-inicialización idempotente tras el DOM listo: los scripts de página
   // diferidos ya corrieron cuando se dispara DOMContentLoaded.
