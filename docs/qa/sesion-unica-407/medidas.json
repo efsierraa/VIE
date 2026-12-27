@@ -40,7 +40,7 @@
     },
     {
       "archivo": "movil-390-aviso-sesion-reemplazada-en.png",
-      "descripcion": "Movil 390x844, en-US, dispositivo desplazado en /login",
+      "descripcion": "Movil 390x844, en, dispositivo desplazado en /login",
       "pixeles": [
         390,
         844
@@ -49,13 +49,13 @@
   ],
   "textos_por_idioma": {
     "es": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
-    "en-US": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
-    "pt-BR": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
-    "fr-CA": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe."
+    "en": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
+    "pt": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
+    "fr": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe."
   },
   "mediciones_por_vista_e_idioma": [
     {
-      "vista": "escritorio 1280x900",
+      "vista": "escritorio_1280x900",
       "idioma": "es",
       "url": "/login",
       "viewport": {
@@ -113,8 +113,8 @@
       ]
     },
     {
-      "vista": "escritorio 1280x900",
-      "idioma": "en-US",
+      "vista": "escritorio_1280x900",
+      "idioma": "en",
       "url": "/login",
       "viewport": {
         "w": 1280,
@@ -171,8 +171,8 @@
       ]
     },
     {
-      "vista": "escritorio 1280x900",
-      "idioma": "pt-BR",
+      "vista": "escritorio_1280x900",
+      "idioma": "pt",
       "url": "/login",
       "viewport": {
         "w": 1280,
@@ -229,8 +229,8 @@
       ]
     },
     {
-      "vista": "escritorio 1280x900",
-      "idioma": "fr-CA",
+      "vista": "escritorio_1280x900",
+      "idioma": "fr",
       "url": "/login",
       "viewport": {
         "w": 1280,
@@ -287,7 +287,7 @@
       ]
     },
     {
-      "vista": "movil 390x844 (viewport movil)",
+      "vista": "movil_390x844",
       "idioma": "es",
       "url": "/login",
       "viewport": {
@@ -345,8 +345,8 @@
       ]
     },
     {
-      "vista": "movil 390x844 (viewport movil)",
-      "idioma": "en-US",
+      "vista": "movil_390x844",
+      "idioma": "en",
       "url": "/login",
       "viewport": {
         "w": 390,
@@ -403,8 +403,8 @@
       ]
     },
     {
-      "vista": "movil 390x844 (viewport movil)",
-      "idioma": "pt-BR",
+      "vista": "movil_390x844",
+      "idioma": "pt",
       "url": "/login",
       "viewport": {
         "w": 390,
@@ -461,8 +461,8 @@
       ]
     },
     {
-      "vista": "movil 390x844 (viewport movil)",
-      "idioma": "fr-CA",
+      "vista": "movil_390x844",
+      "idioma": "fr",
       "url": "/login",
       "viewport": {
         "w": 390,
@@ -559,7 +559,7 @@
       },
       "scroll_height": 961,
       "client_height": 900,
-      "solapa_cabecera_aviso": false
+      "se_solapa_cabecera_aviso": false
     },
     "movil_390x844": {
       "viewport": {
@@ -600,7 +600,7 @@
       },
       "scroll_height": 1068,
       "client_height": 844,
-      "solapa_cabecera_aviso": false
+      "se_solapa_cabecera_aviso": false
     }
   },
   "persistencia_del_aviso": {

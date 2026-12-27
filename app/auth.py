@@ -3,6 +3,7 @@ import hmac
 import logging
 import os
 import secrets
+from typing import NoReturn
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request
@@ -125,7 +126,7 @@ def _hash_sid(sid: str) -> str:
     return hashlib.sha256(sid.encode("utf-8")).hexdigest()
 
 
-def _codigo_conjunto_log(user: User) -> str:
+def codigo_conjunto_log(user: User) -> str:
     """Código de conjunto para los logs de sesión, sin PII adicional."""
     if user.conjunto_id is None:
         return CODIGO_PLATAFORMA
@@ -133,25 +134,19 @@ def _codigo_conjunto_log(user: User) -> str:
     return conjunto.code if conjunto is not None else f"conjunto-{user.conjunto_id}"
 
 
-def create_session(response, user: User, db: Session) -> None:
-    """Emite una sesión nueva y reemplaza la anterior de la cuenta (#407).
+def create_session(response, user: User) -> None:
+    """Prepara una sesión nueva y reemplaza el hash anterior de la cuenta (#407).
 
     El `sid` aleatorio viaja firmado en la cookie; en la base solo queda su
-    hash SHA-256. Confirma en una sola transacción el hash y los cambios de
-    autenticación ya preparados en `user` (por ejemplo, el consumo del código
-    de respaldo en `/login/2fa`); los llamadores no deben dejar ahí cambios
-    ajenos al inicio de sesión. La cookie se fija antes del commit para que un
-    fallo al emitirla no desplace la sesión vigente."""
-    habia_sesion_previa = user.sesion_hash is not None
-    codigo_conjunto = _codigo_conjunto_log(user)
+    hash SHA-256. La cookie se fija antes de asignar el hash para que un fallo
+    al emitirla no deje cambios pendientes. No hace commit: el llamador debe
+    confirmar `user.sesion_hash` en la misma transacción que los cambios de
+    autenticación ya preparados en `user` (ver `_crear_sesion_o_revertir`).
+    Una sola columna por cuenta: cada login escribe su hash completo y la
+    última escritura confirmada gana; nunca hay dos hashes válidos a la vez."""
     usuario_id = user.id
     version = _version_sesion(user)
-    username = user.username
     sid = secrets.token_urlsafe(32)
-    # La cookie se fija antes del commit: si emitirla falla, no se desplaza la
-    # sesión vigente. Una sola columna por cuenta: cada login escribe su hash
-    # completo y la última escritura confirmada gana; nunca hay dos hashes
-    # válidos a la vez.
     response.set_cookie(
         SESSION_COOKIE,
         _serializer.dumps({"uid": usuario_id, "sv": version, "sid": sid}),
@@ -161,13 +156,6 @@ def create_session(response, user: User, db: Session) -> None:
         secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
     )
     user.sesion_hash = _hash_sid(sid)
-    db.commit()
-    if habia_sesion_previa:
-        _log.info(
-            "sesion_reemplazada usuario=%s conjunto=%s",
-            username,
-            codigo_conjunto,
-        )
 
 
 def destroy_session(response) -> None:
@@ -273,7 +261,7 @@ def es_sesion_reemplazada(request: Request) -> bool:
     return getattr(request.state, "sesion_motivo", None) == SESION_REEMPLAZADA
 
 
-def lanzar_401_sesion(request: Request) -> None:
+def lanzar_401_sesion(request: Request) -> NoReturn:
     """401 de API para una sesión reemplazada.
 
     `X-Vie-Error` es el contrato estable que leen los JS. Solo se emite para
@@ -324,14 +312,14 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         _log.warning(
             "sesion_conjunto_huerfano usuario=%s conjunto=%s",
             user.username,
-            _codigo_conjunto_log(user),
+            codigo_conjunto_log(user),
         )
         return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif not user.conjunto.active:
         _log.info(
             "sesion_conjunto_inactivo usuario=%s conjunto=%s",
             user.username,
-            _codigo_conjunto_log(user),
+            codigo_conjunto_log(user),
         )
         return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     version = data.get("sv")
@@ -358,7 +346,7 @@ def invalidar_sesion_actual(request: Request, db: Session) -> bool:
     if user is None or not user.sesion_hash:
         return False
     nombre = user.username
-    codigo = _codigo_conjunto_log(user)
+    codigo = codigo_conjunto_log(user)
     hash_actual = user.sesion_hash
     borrados = (
         db.query(User)

@@ -485,7 +485,7 @@ def test_login_si_falla_emision_de_cookie_no_desplaza(entorno):
     with SessionLocal() as db:
         cuenta = db.get(User, uid)
         with pytest.raises(RuntimeError):
-            auth.create_session(RespuestaQueFalla(), cuenta, db)
+            auth.create_session(RespuestaQueFalla(), cuenta)
         db.rollback()
 
     # La cookie no se emitió, así que el hash anterior sigue siendo el vigente.
@@ -513,6 +513,44 @@ def test_logout_con_fallo_de_base_limpia_cookie(entorno, monkeypatch):
     assert r.headers["location"] == "/login"
     assert cliente.cookies.get("vie_session") in (None, "")
     assert cliente.get("/api/packages/mine").status_code == 401
+
+
+def test_login_con_fallo_de_commit_no_emite_cookie_ni_desplaza(entorno, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.orm import Session
+
+    conjunto_id, codigo = entorno.crear_conjunto()
+    usuario, uid = entorno.crear_usuario(conjunto_id=conjunto_id)
+    cliente_a = _cliente()
+    _login(cliente_a, usuario, codigo=codigo)
+    hash_a = _sesion_hash(uid)
+    assert hash_a
+
+    cliente_b = _cliente()
+    original = Session.commit
+
+    def commit_falla(self):
+        raise SQLAlchemyError("fallo simulado")
+
+    monkeypatch.setattr(Session, "commit", commit_falla)
+    try:
+        try:
+            r_fallo = cliente_b.post(
+                "/login",
+                data={"conjunto": codigo, "username": usuario, "password": CLAVE},
+                follow_redirects=False,
+            )
+        except Exception:
+            r_fallo = None
+    finally:
+        monkeypatch.setattr(Session, "commit", original)
+
+    if r_fallo is not None:
+        assert r_fallo.status_code == 500
+        assert "vie_session" not in r_fallo.headers.get("set-cookie", "")
+    assert not cliente_b.cookies.get("vie_session")
+    assert _sesion_hash(uid) == hash_a
+    assert cliente_a.get("/api/packages/mine").status_code == 200
 
 
 def test_api_traduce_el_detalle_y_el_aviso_por_idioma(entorno):
