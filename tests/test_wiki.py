@@ -57,6 +57,7 @@ GUIA_USUARIO_BILINGUE = {
     "piscina",
     "paises",
     "roles-visitante",
+    "sesion-unica",
     "soporte",
 }
 

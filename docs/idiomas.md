@@ -186,6 +186,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | Portada de la wiki | `docs/wiki/Home.md` | `docs/wiki/Home-en.md` | `docs/wiki/Home-pt.md` | `docs/wiki/Home-fr.md` |
 | Páginas de la wiki por rol y módulo | `docs/wiki/<pagina>.md` | `docs/wiki/<pagina>-en.md` | `docs/wiki/<pagina>-pt.md` | `docs/wiki/<pagina>-fr.md` |
 | 2FA de administración y plataforma | `docs/2fa-admin.md` | `docs/2fa-admin-en.md` | `docs/2fa-admin-pt.md` | `docs/2fa-admin-fr.md` |
+| Sesión única por cuenta | `docs/sesion-unica.md` | `docs/sesion-unica-en.md` | `docs/sesion-unica-pt.md` | `docs/sesion-unica-fr.md` |
 | Confirmación de paquetes | `docs/paquetes-confirmacion.md` | `docs/paquetes-confirmacion-en.md` | `docs/paquetes-confirmacion-pt.md` | `docs/paquetes-confirmacion-fr.md` |
 | Centro de disputas (administración) | `docs/centro-disputas-admin.md` | `docs/centro-disputas-admin-en.md` | `docs/centro-disputas-admin-pt.md` | `docs/centro-disputas-admin-fr.md` |
 | Piscina | `docs/piscina.md` | `docs/piscina-en.md` | `docs/piscina-pt.md` | `docs/piscina-fr.md` |

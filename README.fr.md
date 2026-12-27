@@ -1256,6 +1256,9 @@ l’administration est dans
 - 2FA TOTP obligatoire pour l’administration et la plateforme
   ([guide](docs/2fa-admin-fr.md)); codes QR signés par HMAC (sel distinct) et à usage
   unique.
+- Session unique par compte : terminer la connexion sur un autre appareil ferme les
+  sessions précédentes ([guide](docs/sesion-unica-fr.md)) ; l’appareil déplacé voit un
+  avis sur `/login` et ses actions JSON répondent `401` avec un détail propre.
 - Limite globale par IP (seau à jetons configurable, `429` avec `Retry-After`), limites
   par route pour connexion, 2FA, invitations, scans, changements de mot de passe et
   intégrations, et taille maximale de requête (`413`) avec mémoire bornée. L’IP client est

@@ -49,6 +49,15 @@ stateDiagram-v2
 - **2FA TOTP obligatorio** para administración y plataforma: sin código de 6 dígitos no se entra a `/admin` ni a `/plataforma`. Guarda y residente pueden activarlo u omitirlo.
 - Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
 
+## Sesión única
+
+- Cada cuenta tiene una sola sesión activa: al completar el inicio de sesión en otro dispositivo (clave y, si hay 2FA, también el segundo factor) se cierra la sesión anterior. La cuenta es personal; no la compartas en dos puestos a la vez.
+- El dispositivo desplazado ve un aviso en `/login` («Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró…») y, si intenta una acción, la app muestra un error de sesión reemplazada. Lo que no se haya guardado se pierde: guarda antes de cambiar de dispositivo.
+- Con 2FA activo, escribir la clave sola no desplaza la sesión vigente; hace falta completar el segundo factor (código de la app o respaldo de un solo uso).
+- Cerrar sesión invalida la sesión en el servidor. Si se pierde el dispositivo, entrar desde otro lo invalida; si sospechas que alguien conoce tu clave, cámbiala desde **Mi perfil** para cerrar todas las cookies de la cuenta.
+- Administración también cierra la sesión de una cuenta al asignarle una clave, al reiniciar su 2FA, al desactivarla o, en plataforma, al regenerar la invitación de un administrador activo.
+- Detalle técnico y operativo: [`docs/sesion-unica.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica.md).
+
 ## Importar usuarios por CSV
 
 Administración → **Importar usuarios desde CSV** crea cuentas **activas** con la columna `clave`; es distinto de **Nueva cuenta**, que crea cuentas pendientes de invitación.

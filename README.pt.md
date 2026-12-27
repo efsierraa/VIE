@@ -1261,6 +1261,9 @@ inglês em
   por papel e por proprietário.
 - 2FA TOTP obrigatório para administração e plataforma ([guia](docs/2fa-admin-pt.md)); QR
   assinados com HMAC (sal separado) e uso único.
+- Sessão única por conta: concluir o login em outro dispositivo encerra as sessões
+  anteriores ([guia](docs/sesion-unica-pt.md)); o dispositivo deslocado vê um aviso em
+  `/login` e suas ações JSON respondem `401` com detalhe próprio.
 - Limite global por IP (token bucket configurável, `429` com `Retry-After`), limites por
   rota para login, 2FA, convite, escaneamentos, troca de senha e integrações, e tamanho
   máximo de requisição (`413`) com memória limitada. O IP do cliente é resolvido com
