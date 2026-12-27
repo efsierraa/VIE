@@ -92,6 +92,10 @@ def siguiente_version(version_actual: str, fecha: str | None = None) -> str:
     dia = fecha or datetime.now(timezone.utc).date().isoformat()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia):
         raise ErrorCuracion(f"Fecha de versión inválida: {dia!r}")
+    if dia < match.group(1):
+        raise ErrorCuracion(
+            f"La fecha de la nueva versión ({dia}) no puede ser anterior a la actual ({match.group(1)})."
+        )
     return f"{dia}.{numero}"
 
 
@@ -109,6 +113,7 @@ def perfil_califica(texto: str, g, nr: int, quality) -> bool:
         corr_hp = float(quality[0])
         corr_ls = float(quality[1])
         corr_xy = float(quality[2])
+        filas = int(nr)
     except (TypeError, ValueError, IndexError):
         return False
     if not all(math.isfinite(v) for v in (x0, ancho_modulo, corr_hp, corr_ls, corr_xy)):
@@ -117,7 +122,7 @@ def perfil_califica(texto: str, g, nr: int, quality) -> bool:
     return (
         ancho_etiqueta >= MIN_ANCHO_ETIQUETA
         and ancho_modulo >= MIN_ANCHO_MODULO
-        and int(nr) >= MIN_FILAS_ALINEADAS
+        and filas >= MIN_FILAS_ALINEADAS
         and corr_hp >= MIN_CORR_HP
         and corr_xy >= MIN_CORR_XY
     )
@@ -229,7 +234,12 @@ def decodificar_cuadros_video(
         )
     except (subprocess.SubprocessError, OSError) as exc:
         raise ErrorCuracion(f"No se pudo analizar el video con ffmpeg: {exc}") from exc
-    coincidencia = re.search(rb"Video:.*?(\d{2,5})x(\d{2,5})", sonda.stderr)
+    coincidencia = None
+    for linea in sonda.stderr.splitlines():
+        if b"Stream #0:" in linea and b"Video:" in linea:
+            coincidencia = re.search(rb"Video:.*?(\d{2,5})x(\d{2,5})", linea)
+            if coincidencia:
+                break
     if not coincidencia:
         raise ErrorCuracion("No se pudieron leer las dimensiones del video.")
     ancho, alto = int(coincidencia.group(1)), int(coincidencia.group(2))
@@ -284,10 +294,13 @@ def decodificar_cuadros_video(
     inicio = 0
     fin = len(cuadros)
     if recorte:
-        inicio = max(0, int(round(float(recorte.get("inicio_ms", 0)) * fps / 1000.0)))
-        fin_ms = recorte.get("fin_ms")
-        if fin_ms is not None:
-            fin = min(len(cuadros), int(round(float(fin_ms) * fps / 1000.0)))
+        try:
+            inicio = max(0, int(round(float(recorte.get("inicio_ms", 0)) * fps / 1000.0)))
+            fin_ms = recorte.get("fin_ms")
+            if fin_ms is not None:
+                fin = min(len(cuadros), int(round(float(fin_ms) * fps / 1000.0)))
+        except (TypeError, ValueError) as exc:
+            raise ErrorCuracion("El recorte del sidecar contiene valores no numéricos.") from exc
     if fin <= inicio:
         raise ErrorCuracion("El recorte declarado no contiene cuadros.")
     return np.stack(cuadros[inicio:fin]), inicio

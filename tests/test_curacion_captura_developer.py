@@ -30,6 +30,8 @@ def test_siguiente_version_incrementa_y_rechaza_invalida():
     assert curacion.siguiente_version("2026-12-26.13", "2026-12-28") == "2026-12-28.14"
     with pytest.raises(curacion.ErrorCuracion):
         curacion.siguiente_version("sin-version")
+    with pytest.raises(curacion.ErrorCuracion):
+        curacion.siguiente_version("2026-12-26.13", "2026-12-25")
 
 
 def test_asignar_splits_usa_patron_y_guarda_vecinos():
@@ -342,6 +344,12 @@ def test_actualizar_captura_db_confirma_version_y_revierte_si_commit_falla():
     assert captura.label_confirmed_at is not None
     assert captura.label_confirmed_by_id == 7
     assert db.commits == 1 and db.refreshes == 1
+
+    with pytest.raises(cli.curacion.ErrorCuracion):
+        cli._actualizar_captura_db(
+            db, {"uuid": "3ffbdc91-bac5-4e41-946c-1c34a34c9ab9"},
+            captura, None, "2026-12-27.15",
+        )
 
     falla = Captura()
     db_falla = Db(falla=True)

@@ -158,6 +158,11 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str):
             # El commit ya quedó firme; un refresco fallido no debe revertir el dataset.
             pass
         return nueva
+    if captura.ingestado_at is not None and captura.dataset_version not in (None, version):
+        raise curacion.ErrorCuracion(
+            "La captura ya está marcada con dataset_version="
+            f"{captura.dataset_version!r}; no se sobrescribe con {version!r}."
+        )
     captura.label_status = "confirmada"
     captura.dataset_version = version
     captura.ingested_from = "manual"
@@ -346,7 +351,10 @@ def main(argv: list[str] | None = None) -> int:
                         f"{version_curada}; no hay cambios."
                     )
                     return 0
-                if args.aplicar and captura is not None:
+                puede_reconciliar = (
+                    captura is not None or (args.registrar and cuenta is not None)
+                )
+                if args.aplicar and puede_reconciliar:
                     if not _confirmar_etiqueta(payload, args):
                         return 2
                     _validar_dataset(dataset_dir)
@@ -360,13 +368,15 @@ def main(argv: list[str] | None = None) -> int:
                     print(
                         f"La captura ya figura en el dataset {version_curada}, pero la fila de "
                         "developer_captures no coincide con esa versión. Este dry-run no modificó "
-                        "nada; para reconciliar ejecuta con --aplicar --etiqueta-confirmada <etiqueta>.",
+                        "nada; para reconciliar ejecuta con --aplicar --etiqueta-confirmada <etiqueta>."
+                        + ("" if captura is not None else " Si falta la fila, agrega --registrar."),
                         file=sys.stderr,
                     )
                     return 2
                 raise curacion.ErrorCuracion(
                     "La captura ya figura en el dataset pero falta la fila de la base para "
-                    f"dataset_version={version_curada}; registra la captura antes de reconciliar."
+                    f"dataset_version={version_curada}; usa --registrar junto con --aplicar "
+                    "para crearla y reconciliar."
                 )
             if args.aplicar and estado_base != "confirmada":
                 if not _confirmar_etiqueta(payload, args):
