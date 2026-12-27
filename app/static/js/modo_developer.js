@@ -274,23 +274,29 @@
     // Sin await previo cuando no hay carpeta en memoria: showDirectoryPicker
     // necesita la activación transitoria del clic de Guardar.
     if (!carpetaLocal) return elegirCarpetaLocal();
-    if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
+    if (await permisoCarpeta(carpetaLocal, false)) return carpetaLocal;
+    // No se llama showDirectoryPicker después de este await: se perdería la
+    // activación del clic. Se limpia la carpeta y se pide otro clic.
+    const nombre = carpetaLocal.name || "";
     carpetaLocal = null;
-    return elegirCarpetaLocal();
+    mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: nombre});
+    mostrarError("developer.carpeta_permiso");
+    return null;
   }
 
   async function escribirArchivoLocal(carpeta, nombre, contenido) {
     let archivo = null;
+    let escritor = null;
     try {
       archivo = await carpeta.getFileHandle(nombre, {create: true});
-      const escritor = await archivo.createWritable();
+      escritor = await archivo.createWritable();
       try {
         await escritor.write(contenido);
       } finally {
         await escritor.close();
       }
     } catch (err) {
-      err.archivoTocado = Boolean(archivo);
+      err.archivoTocado = Boolean(escritor);
       throw err;
     }
   }
@@ -843,10 +849,10 @@
         stream = await pedirCamara(true, "");
       }
       estado.stream = stream;
-      estado.camaraInfo = leerInfoCamara(stream);
       video.srcObject = stream;
       videoWrap.hidden = false;
       await video.play();
+      estado.camaraInfo = leerInfoCamara(stream);
       if (window.RestauracionBarras && typeof window.RestauracionBarras.guardarRestauracionIa === "function") {
         window.RestauracionBarras.guardarRestauracionIa(true);
       }
@@ -1794,7 +1800,8 @@
 
   function inicializarConfigCamaraDev() {
     const dialogo = document.getElementById("dialogo-config-camara");
-    if (!dialogo) return;
+    if (!dialogo || dialogo.dataset.camaraInicializada === "1") return;
+    dialogo.dataset.camaraInicializada = "1";
     const cerrar = document.getElementById("config-camara-cerrar");
     const cancelar = document.getElementById("config-camara-cancelar");
     const form = document.getElementById("config-camara-form");

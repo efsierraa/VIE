@@ -723,7 +723,7 @@ def _linea_camara(captura: DeveloperCapture) -> str:
     partes = [
         etiqueta,
         f"id {device_id}",
-        f"{ancho}x{alto}" if (ancho or alto) else "resolución sin dato",
+        f"{ancho}x{alto}" if (ancho and alto) else "resolución sin dato",
         f"{fps:g} fps" if fps else "fps sin dato",
     ]
     facing = camara.get("facing_mode")
@@ -784,15 +784,11 @@ def _preparar_adjuntos(
     video_bytes: bytes | None,
     *,
     conjunto_codigo: str,
-    validacion_video: tuple[str, str] | None = None,
+    validacion_video: tuple[str, str],
 ) -> tuple[list[dict], int]:
     """Arma video + sidecar en memoria; nada se persiste en el servidor."""
     adjuntos: list[dict] = []
-    mime_real, extension = (
-        validacion_video
-        if validacion_video is not None
-        else validar_video_para_envio(captura, video_bytes)
-    )
+    mime_real, extension = validacion_video
     if mime_real:
         maintype, _, subtype = mime_real.partition("/")
         adjuntos.append(
@@ -1056,6 +1052,6 @@ async def drenar_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> int:
         raise CapturaInvalida(
             "error.api.developer_video_grande",
             estado_http=413,
-            max=MAX_VIDEO_BYTES // (1024 * 1024),
+            max=maximo // (1024 * 1024),
         )
     return total
