@@ -746,22 +746,18 @@ async function cargarEstadisticasWeb(ventana) {
       {cache: "no-store", headers: {"Accept": "application/json"}},
     );
     if (!respuesta.ok) {
-      let detalle = "";
+      let datosError = {};
       try {
-        const datosError = await respuesta.json();
-        if (datosError && typeof datosError.detail === "string") {
-          detalle = datosError.detail.trim();
-        }
+        datosError = await respuesta.json();
       } catch (error) {
-        detalle = "";
+        datosError = {};
       }
-      const codigo = respuesta.headers.get("X-Vie-Error") || "";
       const error = new Error(`HTTP ${respuesta.status}`);
-      error.claveError = respuesta.status === 401
-        && codigo === "sesion_reemplazada"
-        && detalle
-        ? detalle
-        : textoWeb(mensajeErrorHttpWeb(respuesta.status));
+      error.mensajeError = mensajeSesionReemplazada(
+        respuesta,
+        datosError,
+        mensajeErrorHttpWeb(respuesta.status),
+      );
       throw error;
     }
     const datos = await respuesta.json();
@@ -774,7 +770,9 @@ async function cargarEstadisticasWeb(ventana) {
     cargaCompletadaWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
-    mostrarErrorWeb(error && error.claveError ? error.claveError : textoWeb("plataforma.web_error_carga"));
+    mostrarErrorWeb(
+      error && error.mensajeError ? error.mensajeError : textoWeb("plataforma.web_error_carga"),
+    );
   } finally {
     if (token === solicitudWeb) cargaEnCursoWeb = false;
   }
@@ -912,13 +910,11 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
-      const codigo = respuesta.headers.get("X-Vie-Error") || "";
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       if (respuesta.status === 401 || respuesta.status === 403) {
-        const mensaje = codigo === "sesion_reemplazada" && detalle
-          ? detalle
-          : textoWeb(mensajeErrorHttpWeb(respuesta.status));
-        throw new Error(mensaje);
+        throw new Error(
+          mensajeSesionReemplazada(respuesta, datos, mensajeErrorHttpWeb(respuesta.status)),
+        );
       }
       throw new Error(detalle || textoWeb("plataforma.web_portada_error"));
     }

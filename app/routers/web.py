@@ -3333,6 +3333,7 @@ def invitacion_aceptar(
                 User.totp_secret: None,
                 User.totp_enabled: False,
                 User.totp_backup_hashes: None,
+                User.sesion_hash: None,
             },
             synchronize_session="fetch",
         )

@@ -182,13 +182,6 @@ function configurarAsistente(dialogo) {
     enviar.disabled = !puedeEnviar;
   }
 
-  function mensajeSesionAsistente(respuesta, datos) {
-    const codigo = (respuesta.headers && respuesta.headers.get("X-Vie-Error")) || "";
-    const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-    if (codigo === "sesion_reemplazada" && detalle) return detalle;
-    return window.tSeguro("js.asistente.sesion_expirada");
-  }
-
   function bloquearSesionVencida(enfocar, mensaje) {
     dialogo.dataset.estado = "error";
     aplicarCompositor(false, true, false);
@@ -761,7 +754,10 @@ function configurarAsistente(dialogo) {
     const datos = objetoJson(await leerJsonRespuesta(respuesta));
     if (generacion !== generacionEstado) return;
     if (respuesta.status === 401) {
-      bloquearSesionVencida(true, mensajeSesionAsistente(respuesta, datos));
+      bloquearSesionVencida(
+        true,
+        mensajeSesionReemplazada(respuesta, datos, "js.asistente.sesion_expirada"),
+      );
       return;
     }
     if (!respuesta.ok) {
@@ -1050,7 +1046,10 @@ function configurarAsistente(dialogo) {
       }
       const datos = objetoJson(await leerJsonRespuesta(respuesta));
       if (respuesta.status === 401) {
-        bloquearSesionVencida(false, mensajeSesionAsistente(respuesta, datos));
+        bloquearSesionVencida(
+          false,
+          mensajeSesionReemplazada(respuesta, datos, "js.asistente.sesion_expirada"),
+        );
         return;
       }
       if (!respuesta.ok) {
