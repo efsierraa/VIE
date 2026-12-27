@@ -143,6 +143,7 @@
     return {
       manejadores: { pageshow: null, pagehide: null },
       pendientes: { pageshow: [], pagehide: [] },
+      pendientesInciertos: { pageshow: [], pagehide: [] },
       esperaApi: null,
     };
   }
@@ -343,6 +344,61 @@
     } catch (err) {
       console.debug("guardar pendiente " + tipo + " developer:", err);
       return false;
+    }
+  }
+
+  function pendientesInciertosDeveloper() {
+    try {
+      if (!espacioDeveloper.pendientesInciertos
+        || typeof espacioDeveloper.pendientesInciertos !== "object") {
+        espacioDeveloper.pendientesInciertos = {};
+      }
+      return espacioDeveloper.pendientesInciertos;
+    } catch (err) {
+      console.debug("leer pendientes inciertos developer:", err);
+      return null;
+    }
+  }
+
+  function marcarPendienteInciertoDeveloper(tipo, manejador) {
+    const inciertos = pendientesInciertosDeveloper();
+    if (!inciertos || typeof manejador !== "function") return false;
+    try {
+      const lista = normalizarListaManejadores(inciertos[tipo]);
+      if (lista.indexOf(manejador) < 0) lista.push(manejador);
+      inciertos[tipo] = lista;
+      return true;
+    } catch (err) {
+      console.debug("marcar pendiente incierto developer:", err);
+      return false;
+    }
+  }
+
+  function esPendienteInciertoDeveloper(tipo, manejador) {
+    try {
+      const inciertos = espacioDeveloper.pendientesInciertos;
+      if (!inciertos || typeof inciertos !== "object") return false;
+      return normalizarListaManejadores(inciertos[tipo]).indexOf(manejador) >= 0;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function limpiarPendientesInciertosDeveloper(tipo) {
+    try {
+      const inciertos = espacioDeveloper.pendientesInciertos;
+      if (!inciertos || typeof inciertos !== "object") return;
+      if (Object.prototype.hasOwnProperty.call(inciertos, tipo)) {
+        delete inciertos[tipo];
+      }
+    } catch (err) {
+      console.debug("limpiar pendiente incierto developer:", err);
+      try {
+        const inciertos = espacioDeveloper.pendientesInciertos;
+        if (inciertos && typeof inciertos === "object") inciertos[tipo] = [];
+      } catch (err2) {
+        console.debug("vaciar pendiente incierto developer:", err2);
+      }
     }
   }
 
@@ -577,6 +633,92 @@
     forzarRestauracionDeveloper();
   }
 
+  // Indica si el documento ya terminó su carga normal: solo entonces carece
+  // de sentido depender de DOMContentLoaded/load y la espera se limita al
+  // evento de API lista. Antes de cargar (o con readyState desconocido en
+  // entornos mínimos) se permiten también load/DOMContentLoaded.
+  function documentoYaCargadoParaEspera() {
+    try {
+      if (typeof document === "undefined" || !document) return true;
+      const estado = document.readyState;
+      if (typeof estado !== "string" || !estado) return true;
+      return estado === "complete";
+    } catch (err) {
+      return true;
+    }
+  }
+
+  // Instala en `registro` los listeners de espera que aún no estén activos;
+  // los ya instalados se conservan para no duplicarlos. Devuelve false si no
+  // pudo dejar un camino completo de reintento.
+  function instalarListenersEsperaApi(registro, soloEventoApi, reintentar) {
+    if (!registro || typeof registro !== "object") return false;
+    const instalar = (destino, tipo, campo) => {
+      if (esperaListenerDebeRetirarse(registro, campo)) return true;
+      const anterior = registro[campo];
+      try {
+        registro[campo] = reintentar;
+      } catch (err) {
+        console.debug("preparar listener espera RestauracionBarras:", err);
+        return false;
+      }
+      try {
+        destino.addEventListener(tipo, reintentar, OPCIONES_LISTENER);
+      } catch (err) {
+        console.debug("esperar RestauracionBarras:", err);
+        try {
+          registro[campo] = typeof anterior === "function" ? anterior : null;
+        } catch (err2) {
+          console.debug("revertir listener espera RestauracionBarras:", err2);
+        }
+        return false;
+      }
+      if (registro.instalados && typeof registro.instalados === "object") {
+        try {
+          registro.instalados[campo] = true;
+        } catch (err) {
+          console.debug("marcar listener espera RestauracionBarras:", err);
+          try {
+            destino.removeEventListener(tipo, reintentar, OPCIONES_LISTENER);
+          } catch (err2) {
+            console.debug("revertir alta espera RestauracionBarras:", err2);
+          }
+          try {
+            registro[campo] = typeof anterior === "function" ? anterior : null;
+          } catch (err3) {
+            console.debug("revertir ref espera RestauracionBarras:", err3);
+          }
+          return false;
+        }
+      }
+      return true;
+    };
+    try {
+      if (typeof window === "undefined" || !window
+        || typeof window.addEventListener !== "function") return false;
+      let instalado = instalar(
+        window,
+        registro.eventoApi || eventoApiRestauracionLista(),
+        "apiLista"
+      );
+      if (instalado && !soloEventoApi) {
+        instalado = instalar(window, "load", "load");
+      }
+      if (instalado && !soloEventoApi && typeof document !== "undefined"
+        && document && typeof document.addEventListener === "function") {
+        instalado = instalar(
+          document,
+          "DOMContentLoaded",
+          "domContentLoaded"
+        );
+      }
+      return instalado;
+    } catch (err) {
+      console.debug("esperar RestauracionBarras:", err);
+      return false;
+    }
+  }
+
   function instalarEsperaRestauracionBarras(opciones = {}) {
     const soloEventoApi = Boolean(opciones && opciones.soloEventoApi);
     try {
@@ -593,22 +735,47 @@
     esperaApiInstalada = Boolean(
       existente && typeof existente === "object" && existente.activa === true
     );
+    const reintentar = () => reintentarForzarPendiente();
     if (esperaApiInstalada) {
       // Reevaluación o reintento con la espera ya activa: si la API ya está
       // disponible se intenta forzar antes de conservar la espera; solo se
-      // mantiene la espera mientras la API siga ausente.
+      // mantiene la espera mientras la API siga ausente. Si una retirada
+      // parcial dejó listeners marcados como retirados, se completan los
+      // faltantes sin duplicar los que siguen activos.
       forzadoPendiente = true;
       if (apiRestauracionForzable()) {
-        forzarRestauracionDeveloper();
+        forzarRestauracionDeveloper(opciones);
+        return;
+      }
+      const activo = registroEsperaApiActivo();
+      if (activo && !instalarListenersEsperaApi(activo, soloEventoApi, reintentar)) {
+        esperaApiInstalada = Boolean(registroEsperaApiActivo());
       }
       return;
     }
     if (!retirarEsperaApiRestauracion()) {
-      // No se pudo retirar por completo una espera anterior: se conserva para
-      // evitar listeners duplicados y se reintentará en la próxima limpieza.
+      // Retirada parcial: no se puede rearmar todo sin riesgo de duplicar los
+      // listeners que siguen activos. Se reutiliza el registro conservado y se
+      // instalan solo los listeners faltantes para no perder el reintento.
+      const parcial = leerRegistroEsperaApi();
+      if (!parcial || typeof parcial !== "object") return;
+      forzadoPendiente = true;
+      const completo = instalarListenersEsperaApi(
+        parcial,
+        soloEventoApi,
+        reintentar
+      );
+      if (completo) {
+        try { parcial.activa = true; } catch (err) {
+          console.debug("activar espera RestauracionBarras:", err);
+        }
+        esperaApiInstalada = true;
+      } else {
+        esperaApiInstalada = Boolean(registroEsperaApiActivo());
+      }
+      if (apiRestauracionForzable()) forzarRestauracionDeveloper(opciones);
       return;
     }
-    const reintentar = () => reintentarForzarPendiente();
     const registro = {
       eventoApi: eventoApiRestauracionLista(),
       apiLista: reintentar,
@@ -621,43 +788,7 @@
       console.debug("esperar RestauracionBarras: no se pudo guardar el registro");
       return;
     }
-    const instalarListener = (destino, tipo, campo) => {
-      try {
-        destino.addEventListener(tipo, registro[campo], OPCIONES_LISTENER);
-        registro.instalados[campo] = true;
-        return true;
-      } catch (err) {
-        console.debug("esperar RestauracionBarras:", err);
-        return false;
-      }
-    };
-    let instalado = true;
-    try {
-      if (typeof window.addEventListener !== "function") {
-        instalado = false;
-      } else {
-        instalado = instalarListener(
-          window,
-          registro.eventoApi || eventoApiRestauracionLista(),
-          "apiLista"
-        );
-        if (instalado && !soloEventoApi) {
-          instalado = instalarListener(window, "load", "load");
-        }
-        if (instalado && !soloEventoApi && typeof document !== "undefined"
-          && document && typeof document.addEventListener === "function") {
-          instalado = instalarListener(
-            document,
-            "DOMContentLoaded",
-            "domContentLoaded"
-          );
-        }
-      }
-    } catch (err) {
-      instalado = false;
-      console.debug("esperar RestauracionBarras:", err);
-    }
-    if (!instalado) {
+    if (!instalarListenersEsperaApi(registro, soloEventoApi, reintentar)) {
       // Alta fallida: solo se conservan referencias de lo realmente agregado
       // para poder retirarlo, y el registro queda inactivo (no bloquea).
       retirarEsperaApiRestauracion();
@@ -715,19 +846,19 @@
       limpiarEsperaRestauracionBarras();
       return;
     }
+    // Solo se limita al evento de API lista si el documento ya terminó su
+    // carga; al abrir la cámara antes de load/DOMContentLoaded hay que dejar
+    // también esos listeners para no perder el reintento.
+    const opciones = { soloEventoApi: documentoYaCargadoParaEspera() };
     if (apiRestauracionForzable()) {
-      forzarRestauracionDeveloper({ soloEventoApi: true });
+      forzarRestauracionDeveloper(opciones);
       return;
     }
-    // API ausente: si ya hay una espera activa se conserva tal cual, sin
-    // rearmar load/DOMContentLoaded (ya ocurridos al usar la cámara); si no
-    // existe, se instala escuchando solo el evento de API lista.
+    // API ausente: se conserva la espera activa y se completan listeners
+    // faltantes si los hubiera; si no existe, se instala según el estado del
+    // documento.
     forzadoPendiente = true;
-    const activa = Boolean(registroEsperaApiActivo());
-    esperaApiInstalada = activa;
-    if (!activa) {
-      instalarEsperaRestauracionBarras({ soloEventoApi: true });
-    }
+    instalarEsperaRestauracionBarras(opciones);
   }
 
   function retirarManejadorDeveloper(tipo) {
@@ -748,6 +879,7 @@
     for (const pendiente of pendientesDeveloperDeTipo(tipo)) agregar(pendiente);
     if (candidatos.length === 0) {
       guardarPendientesDeveloperDeTipo(tipo, []);
+      limpiarPendientesInciertosDeveloper(tipo);
       return true;
     }
     if (typeof window.removeEventListener !== "function") {
@@ -758,17 +890,22 @@
     }
     let fallo = false;
     for (const candidato of candidatos) {
+      const incierto = esPendienteInciertoDeveloper(tipo, candidato);
       try {
         window.removeEventListener(tipo, candidato, OPCIONES_LISTENER);
         if (leerManejadorDeveloper(tipo) === candidato) {
           guardarManejadorDeveloper(tipo, null);
         }
-        quitarManejadorPendienteDeveloper(tipo, candidato);
+        // Una referencia incierta (alta que pudo quedar registrada antes de
+        // lanzar) no se descarta solo porque removeEventListener no lance:
+        // se conserva hasta que un alta posterior confirme el reemplazo.
+        if (!incierto) quitarManejadorPendienteDeveloper(tipo, candidato);
       } catch (err) {
         // Se conserva la referencia anterior (como pendiente) para reintentar
         // la retirada sin agregar un listener duplicado.
         fallo = true;
         agregarManejadorPendienteDeveloper(tipo, candidato);
+        if (incierto) marcarPendienteInciertoDeveloper(tipo, candidato);
         console.debug("retirar " + tipo + " developer:", err);
       }
     }
@@ -777,7 +914,18 @@
       if (typeof vigente === "function" && candidatos.indexOf(vigente) >= 0) {
         guardarManejadorDeveloper(tipo, null);
       }
-      guardarPendientesDeveloperDeTipo(tipo, []);
+      const restantes = [];
+      for (const pendiente of pendientesDeveloperDeTipo(tipo)) {
+        if (esPendienteInciertoDeveloper(tipo, pendiente)) {
+          restantes.push(pendiente);
+        }
+      }
+      if (restantes.length === 0) {
+        guardarPendientesDeveloperDeTipo(tipo, []);
+        limpiarPendientesInciertosDeveloper(tipo);
+      } else {
+        guardarPendientesDeveloperDeTipo(tipo, restantes);
+      }
     }
     return !fallo;
   }
@@ -804,27 +952,27 @@
       window.addEventListener(tipo, manejador, OPCIONES_LISTENER);
     } catch (err) {
       console.debug("registrar " + tipo + " developer:", err);
-      let retirado = true;
       try {
         if (typeof window.removeEventListener === "function") {
           window.removeEventListener(tipo, manejador, OPCIONES_LISTENER);
-        } else {
-          retirado = false;
         }
       } catch (errRetiro) {
-        retirado = false;
         console.debug("revertir " + tipo + " developer:", errRetiro);
       }
       if (leerManejadorDeveloper(tipo) === manejador) {
         guardarManejadorDeveloper(tipo, null);
       }
-      if (!retirado) {
-        // El alta pudo quedar registrada a medias: se conserva como pendiente
-        // para reintentar el retiro en la próxima evaluación.
-        agregarManejadorPendienteDeveloper(tipo, manejador);
-      }
+      // El alta pudo quedar registrada antes de lanzar y el retiro inmediato
+      // no confirma si realmente se retiró: la referencia queda pendiente e
+      // incierta hasta un alta posterior.
+      agregarManejadorPendienteDeveloper(tipo, manejador);
+      marcarPendienteInciertoDeveloper(tipo, manejador);
       return false;
     }
+    // Alta confirmada: los pendientes de este tipo ya se intentaron retirar
+    // antes de registrar; se limpian también los inciertos.
+    guardarPendientesDeveloperDeTipo(tipo, []);
+    limpiarPendientesInciertosDeveloper(tipo);
     return true;
   }
 
@@ -1683,10 +1831,10 @@
       mostrarError("developer.lector_no_disponible");
       return;
     }
-    // Un primer intento antes de pedir la cámara; el segundo solo se hace si
-    // RestauracionBarras apareció mientras se obtenía el permiso/stream. Así
-    // no se repite el forzado ni se rearma una espera ya activa.
-    const apiAntesDeCamara = Boolean(apiRestauracionForzable());
+    // Primer intento antes de pedir la cámara y reevaluación tras obtener el
+    // permiso/stream con el estado real de la API y del documento en ese
+    // momento; así una API que aparece, cambia o queda lista durante la espera
+    // se reintenta una sola vez de forma determinista.
     reintentarForzarAlUsarCamara();
     mostrarEstado("developer.estado_abriendo_camara");
     actualizarBotones();
@@ -1705,12 +1853,10 @@
         if (!camaraGuardada || !esCamaraNoDisponibleDev(err)) throw err;
         stream = await pedirCamara(true, "");
       }
-      // Si RestauracionBarras cargó mientras se obtenía el permiso/stream, se
-      // reintenta una sola vez antes de usar el stream; si no apareció, la
-      // primera llamada ya dejó la espera necesaria sin duplicar listeners.
-      if (!apiAntesDeCamara && apiRestauracionForzable()) {
-        reintentarForzarAlUsarCamara();
-      }
+      // Reevaluación determinista tras el await: si la API aparece, cambia o
+      // queda lista durante la espera se reintenta; si sigue ausente, se
+      // conserva/completa la espera sin duplicar listeners.
+      reintentarForzarAlUsarCamara();
       estado.stream = stream;
       video.srcObject = stream;
       videoWrap.hidden = false;

@@ -11,8 +11,10 @@
   const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
   const RUTA_SCRIPT_CONFIGURACION = "/static/js/configuracion_camara.js";
   const MS_CARGA_SCRIPT = 10000;
+  const MS_DEVICECHANGE = 30;
 
   let generacionCamaras = 0;
+  let temporizadorDeviceChange = null;
   let generacionRestauracion = 0;
   let generacionPermiso = 0;
   let ultimoDisparador = null;
@@ -154,6 +156,13 @@
   function elemento(id) {
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return null;
     return document.getElementById(id);
+  }
+
+  function formularioOcupado(form) {
+    return Boolean(
+      form && typeof form.getAttribute === "function"
+      && form.getAttribute("aria-busy") === "true"
+    );
   }
 
   // Las claves "js.porteria.*" usadas aquí son un contrato compartido con
@@ -357,14 +366,23 @@
       console.error("guardar preferencia de restauración: módulo no disponible");
       return false;
     }
-    let escrito = false;
+    let resultado = false;
     try {
-      escrito = Boolean(api.guardarRestauracionIa(Boolean(activa)));
+      resultado = api.guardarRestauracionIa(Boolean(activa));
     } catch (err) {
       console.error("guardar preferencia de restauración:", err);
       return false;
     }
-    if (!escrito) return false;
+    if (resultado === null) {
+      // Rechazo esperado de solo lectura (restauración forzada activa): no
+      // hubo escritura ni es un fallo de almacenamiento. Se refresca el
+      // estado efectivo sin liberar modelos ni avisar como error.
+      restauracionPendienteVisibilidad = "";
+      actualizarMarcaRestauracionStorage();
+      actualizarEstadoRestauracion();
+      return null;
+    }
+    if (!resultado) return false;
     restauracionPendienteVisibilidad = "";
     actualizarMarcaRestauracionStorage();
     if (!activa) liberarModelosRestauracion();
@@ -691,10 +709,7 @@
     const dialogo = elemento("dialogo-config-camara");
     const form = elemento("config-camara-form");
     const abierto = Boolean(dialogo && dialogo.open);
-    const ocupadoFormulario = Boolean(
-      form && typeof form.getAttribute === "function"
-      && form.getAttribute("aria-busy") === "true"
-    );
+    const ocupadoFormulario = formularioOcupado(form);
     // Se recalcula siempre, incluso con permiso en curso o formulario ocupado:
     // así un cambio de storage/casilla no deja el botón desfasado.
     guardar.disabled = !abierto || ocupadoFormulario || permisoEnCurso(dialogo)
@@ -908,6 +923,7 @@
   async function cargarCamaras(trasPermiso) {
     const dialogo = elemento("dialogo-config-camara");
     if (!dialogo || !dialogo.open) return;
+    cancelarRecargaCamarasDiferida();
     if (!trasPermiso && dialogo.dataset) delete dialogo.dataset.permisoEnCurso;
     const generacion = ++generacionCamaras;
     const form = elemento("config-camara-form");
@@ -1172,6 +1188,10 @@
     // Solo se actualiza la marca de restauración cuando su estado efectivo se
     // aplica aquí; si otra preferencia cambió mientras tanto, conserva su
     // marca para que el siguiente evento storage haga carga o liberación.
+    // Tras una reversión incompleta las marcas quedan igualmente alineadas
+    // con el almacenamiento efectivo; el aviso de reversión incompleta sigue
+    // visible y un evento storage posterior reconcilia UI y marcas si el valor
+    // efectivo vuelve a cambiar.
     const estadoRestauracion = preferenciaRestauracionActiva() ? "1" : "0";
     if (!restauracion) {
       ultimoEstadoRestauracionStorage = estadoRestauracion;
@@ -1213,8 +1233,7 @@
     const guardar = elemento("config-camara-guardar");
     if (permisoEnCurso(dialogo)
       || (guardar && guardar.disabled)
-      || (form && typeof form.getAttribute === "function"
-        && form.getAttribute("aria-busy") === "true")) return;
+      || formularioOcupado(form)) return;
     const restauracion = elemento("config-camara-restauracion-ia");
     const estabilizacion = elemento("config-camara-estabilizacion");
     const select = elemento("config-camara-select");
@@ -1251,7 +1270,8 @@
     }
     if (restauracion && !restauracionForzada && !restauracion.disabled
       && restauracion.checked !== preferenciaActual) {
-      if (!guardarPreferenciaRestauracion(restauracion.checked)) {
+      const resultadoRestauracion = guardarPreferenciaRestauracion(restauracion.checked);
+      if (resultadoRestauracion === false) {
         const resultado = transaccion.revertir();
         resincronizarTrasFallo();
         avisoCamara(texto(resultado.completa
@@ -1259,9 +1279,11 @@
           : "js.porteria.reversion_incompleta"), true);
         return;
       }
-      transaccion.aplicar(function () {
-        return guardarPreferenciaRestauracion(preferenciaActual);
-      });
+      if (resultadoRestauracion) {
+        transaccion.aplicar(function () {
+          return guardarPreferenciaRestauracion(preferenciaActual);
+        });
+      }
     }
     const camaraDisponible = Boolean(select && !select.disabled);
     // Con la cámara guardada desaparecida se conserva la preferencia hasta que
@@ -1295,6 +1317,7 @@
   }
 
   function alCerrarDialogo(dialogo) {
+    cancelarRecargaCamarasDiferida();
     generacionCamaras += 1;
     invalidarRestauracion(true);
     limpiarStoragePendiente();
@@ -1322,6 +1345,7 @@
 
   function cerrarDialogo(dialogo) {
     if (!dialogo) return;
+    cancelarRecargaCamarasDiferida();
     const estabaAbierto = Boolean(dialogo.open);
     if (estabaAbierto) {
       generacionCamaras += 1;
@@ -1397,6 +1421,7 @@
   function abrirDialogo() {
     const dialogo = elemento("dialogo-config-camara");
     if (!dialogo || dialogo.open) return;
+    cancelarRecargaCamarasDiferida();
     prepararDialogo(dialogo);
     invalidarRestauracion(true);
     limpiarStoragePendiente();
@@ -1570,10 +1595,7 @@
       return;
     }
     const form = elemento("config-camara-form");
-    const ocupadoFormulario = Boolean(
-      form && typeof form.getAttribute === "function"
-      && form.getAttribute("aria-busy") === "true"
-    );
+    const ocupadoFormulario = formularioOcupado(form);
     if (permisoEnCurso(dialogo) || ocupadoFormulario) return;
     const esCamara = storagePendienteCamara;
     const esRestauracion = storagePendienteRestauracion;
@@ -1603,19 +1625,24 @@
     let esCamara = esLimpieza || e.key === CLAVE_CAMARA;
     let esRestauracion = esLimpieza || e.key === claveRestauracionActual();
     let esEstabilizacion = esLimpieza || (Boolean(claveEst) && e.key === claveEst);
-    if (!esCamara && !esRestauracion && !esEstabilizacion) return;
     const dialogo = elemento("dialogo-config-camara");
     const abierto = Boolean(dialogo && dialogo.open);
+    if (!esCamara && !esRestauracion && !esEstabilizacion) {
+      if (!abierto) {
+        limpiarStoragePendiente();
+        return;
+      }
+      // Un evento de otra clave no descarta cambios relevantes ya diferidos:
+      // si el diálogo sigue ocupado se conservan y, si ya está libre, se
+      // aplican ahora junto con el resto de pendientes.
+      if (!hayStoragePendiente()) return;
+    }
     if (abierto) {
       const form = elemento("config-camara-form");
-      const ocupadoFormulario = Boolean(
-        form && typeof form.getAttribute === "function"
-        && form.getAttribute("aria-busy") === "true"
-      );
       // Mientras hay un permiso o una carga/guardado en curso no se toca el
       // DOM del diálogo ni se cargan/liberan módulos; se recuerda el cambio
       // por clave para reaplicarlo al terminar el flujo en curso.
-      if (permisoEnCurso(dialogo) || ocupadoFormulario) {
+      if (permisoEnCurso(dialogo) || formularioOcupado(form)) {
         if (esCamara) storagePendienteCamara = true;
         if (esRestauracion) storagePendienteRestauracion = true;
         if (esEstabilizacion) storagePendienteEstabilizacion = true;
@@ -1629,14 +1656,37 @@
     aplicarCambiosStorage(dialogo, esCamara, esRestauracion, esEstabilizacion);
   }
 
+  function cancelarRecargaCamarasDiferida() {
+    if (temporizadorDeviceChange === null) return;
+    if (typeof clearTimeout === "function") clearTimeout(temporizadorDeviceChange);
+    temporizadorDeviceChange = null;
+  }
+
   function manejarDeviceChange() {
     const dialogo = elemento("dialogo-config-camara");
-    if (!dialogo || !dialogo.open) return;
+    if (!dialogo || !dialogo.open) {
+      cancelarRecargaCamarasDiferida();
+      return;
+    }
     if (permisoEnCurso(dialogo)) return;
     const form = elemento("config-camara-form");
-    if (form && typeof form.getAttribute === "function"
-      && form.getAttribute("aria-busy") === "true") return;
-    cargarCamaras().catch(function (err) { console.error("recargar cámaras:", err); });
+    if (formularioOcupado(form)) return;
+    // Agrupa ráfagas de devicechange en una sola recarga; captura la
+    // generación para descartar el aviso si el diálogo se cierra o ya hubo
+    // otra carga de cámaras vigente.
+    if (temporizadorDeviceChange !== null && typeof clearTimeout === "function") {
+      clearTimeout(temporizadorDeviceChange);
+    }
+    const generacion = generacionCamaras;
+    temporizadorDeviceChange = setTimeout(function () {
+      temporizadorDeviceChange = null;
+      const actual = elemento("dialogo-config-camara");
+      if (!actual || !actual.open || generacion !== generacionCamaras) return;
+      if (permisoEnCurso(actual)) return;
+      const formActual = elemento("config-camara-form");
+      if (formularioOcupado(formActual)) return;
+      cargarCamaras().catch(function (err) { console.error("recargar cámaras:", err); });
+    }, MS_DEVICECHANGE);
   }
 
   function instalarGlobales() {

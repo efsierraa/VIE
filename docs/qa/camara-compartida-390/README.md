@@ -50,7 +50,7 @@ El guion de la corrida no se versiona; los valores medidos quedaron en `medidas.
 ## Mediciones
 
 `medidas.json` incluye `metadata` con `esquema` (`camara-compartida-390-v1`), fecha UTC,
-rama, commit, servidor, navegador, protocolo, páginas y anchos. En `pasos`, `antes`
+rama, commit, servidor, navegador, protocolo, páginas y `anchos_viewport`. En `pasos`, `antes`
 describe la página y el menú antes de abrir el diálogo; `estado` describe el diálogo
 abierto; `foco` describe el estado tras cerrarlo. Las claves booleanas `select`,
 `guardar`, `permitir`, `estabilizacion` y `restauracion` indican si ese elemento está
@@ -61,9 +61,10 @@ solo en `antes`. `trigger_menu` significa que el disparador está dentro de `#me
 `trigger_inline` significa que está fuera del menú, en el contenido de la página (en
 `/soporte`, dentro de `.soporte-botones`). Los pasos `*_pagina` incluyen `overflow`, que
 es `scrollWidth > clientWidth`. `errores_consola_esperados` vacío significa que esta
-corrida no esperaba ningún error de consola; no es una medición omitida. Los anchos de
-documento y diálogo se repiten en cada paso como evidencia cruda por página, aunque
-`metadata.anchos` fija los viewports probados.
+corrida no esperaba ningún error de consola; no es una medición omitida; los detectados
+quedan en `errores_consola_actuales`. Los anchos de documento y diálogo se repiten en
+cada paso como evidencia cruda por página, aunque `metadata.anchos_viewport` fija los
+viewports probados.
 
 ## Límites
 
