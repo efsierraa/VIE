@@ -175,7 +175,11 @@ JSON with logs and metadata). The video and its JSON are saved in the local fold
 person chooses in the browser (for example, `ignored/test_material` in their checkout);
 the server does not keep them and only receives the video when it is sent by email. The
 capture remains pending confirmation and does not modify `datasets/escaneo-guias/`.
-Details in [docs/modo-developer.md](docs/modo-developer.md).
+In `/developer`, the camera is chosen from **Camera settings** (same browser
+preference as `/guarda`), falling back to automatic if the saved one is unavailable;
+experimental restoration stays on, and the recorded camera's reference and
+specifications are saved in the capture's metadata. Details in
+[docs/modo-developer.md](docs/modo-developer.md).
 
 1. A package arrives. The **guard** starts at **Scan code**, the first card in `/guarda/paquetes`, with destination **Package tracking number**. Fire the **USB reader** at the **barcode** on the label (Code128, EAN-13, or QR), or type the **tracking number** and press **Continue**; it is optional. The card shows **Register package** and **Deliver package** without advancing on its own. While those actions are visible, **Continue** hides; it returns when editing or clearing the tracking number, or if the submit reports an error. When moving down to **Register package**, the card repeats the captured tracking number with a **Change** link; without a tracking number, it reminds you that you can register without a number or capture it above with **Capture tracking number**.
    If the code exceeds 40 characters, the card warns and does not write a truncated tracking number.

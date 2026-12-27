@@ -338,7 +338,7 @@ journaux et métadonnées). La vidéo et son JSON sont enregistrés dans le doss
 la personne choisit dans le navigateur (p. ex. `ignored/test_material` de sa copie du
 dépôt) ; le serveur ne les conserve pas et ne reçoit la vidéo qu’au moment de l’envoi par
 courriel. La capture reste en attente de confirmation et ne modifie pas
-`datasets/escaneo-guias/`. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
+`datasets/escaneo-guias/`. Dans `/developer`, la caméra se choisit dans **Paramètres de la caméra** (même préférence du navigateur que `/guarda`), avec repli automatique si celle enregistrée n’est pas disponible ; la restauration expérimentale reste active et la référence et les spécifications de la caméra enregistrée sont conservées dans les métadonnées de la capture. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur

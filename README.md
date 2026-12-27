@@ -386,8 +386,11 @@ recortarlo, corregir la etiqueta de la guía y guardar o enviar la captura a
 en la carpeta local que la persona elige en el navegador (por ejemplo,
 `ignored/test_material` de su copia del repositorio); el servidor no los conserva y solo
 recibe el video al enviarlo por correo. La captura queda pendiente de confirmación y no
-modifica `datasets/escaneo-guias/`. Detalle en
-[docs/modo-developer.md](docs/modo-developer.md).
+modifica `datasets/escaneo-guias/`. En `/developer` la cámara se elige con
+**Configuración de cámara** (misma preferencia del navegador que `/guarda`), con
+respaldo automático si la guardada no está disponible; la restauración experimental
+sigue activa y la referencia y las especificaciones de la cámara grabada se guardan
+en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanear código**, la primera tarjeta de
    `/guarda/paquetes`, con el destino **Guía del paquete**. Dispara el **lector USB** sobre
