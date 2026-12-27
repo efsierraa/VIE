@@ -122,6 +122,7 @@
   const DB_LOCAL = "vie_developer_local";
   const ALMACEN_LOCAL = "archivos";
   let carpetaLocal = null;
+  let cargaCarpetaLocal = Promise.resolve();
 
   function abrirDbLocal() {
     return new Promise((resolve, reject) => {
@@ -187,12 +188,16 @@
     return ".webm";
   }
 
+  function claveVideoLocal(uuid) {
+    return "captura:" + uuid;
+  }
+
   function nombreVideoDe(uuid, mime) {
-    return "captura-" + String(uuid || "").slice(0, 8) + extensionDeMime(mime);
+    return "captura-" + String(uuid || "") + extensionDeMime(mime);
   }
 
   function nombreJsonDe(uuid) {
-    return "captura-" + String(uuid || "").slice(0, 8) + ".json";
+    return "captura-" + String(uuid || "") + ".json";
   }
 
   function mostrarEstadoCarpetaLocal(clave, datos) {
@@ -263,6 +268,7 @@
 
   async function carpetaListaParaGuardar() {
     if (!soportaCarpetaLocal) return null;
+    await cargaCarpetaLocal;
     if (!carpetaLocal) return elegirCarpetaLocal();
     if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
     carpetaLocal = null;
@@ -297,6 +303,13 @@
   }
 
   async function sha256Hex(blob) {
+    if (
+      !window.crypto ||
+      !window.crypto.subtle ||
+      typeof blob.arrayBuffer !== "function"
+    ) {
+      return "";
+    }
     const buffer = await blob.arrayBuffer();
     const digest = await window.crypto.subtle.digest("SHA-256", buffer);
     return Array.from(new Uint8Array(digest))
@@ -310,25 +323,30 @@
     const nombreVideo = captura.video_archivo || nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
     const json = JSON.stringify(sidecar || {}, null, 2);
     if (soportaCarpetaLocal && !carpetaLocal) return false;
+    const clave = claveVideoLocal(captura.uuid);
     // Primero el blob de IndexedDB: si falla la cuota no quedan archivos sueltos.
     if (conVideo && blobVideo) {
       try {
-        await guardarAlmacenLocal("captura:" + captura.uuid, blobVideo);
+        await guardarAlmacenLocal(clave, blobVideo);
       } catch (err) {
         console.error("guardar video local:", err);
         return false;
       }
     }
+    let escritoVideo = false;
+    let escritoJson = false;
     try {
       if (soportaCarpetaLocal) {
         if (conVideo && blobVideo) {
           await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
+          escritoVideo = true;
         }
         await escribirArchivoLocal(
           carpetaLocal,
           nombreJson,
           new Blob([json], {type: "application/json"})
         );
+        escritoJson = true;
       } else {
         if (conVideo && blobVideo) descargarLocal(nombreVideo, blobVideo, blobVideo.type);
         descargarLocal(nombreJson, json, "application/json");
@@ -337,13 +355,14 @@
       console.error("escribir archivo local:", err);
       if (conVideo && blobVideo) {
         try {
-          await borrarAlmacenLocal("captura:" + captura.uuid);
+          await borrarAlmacenLocal(clave);
         } catch (borradoErr) {
           console.debug("borrar video local:", borradoErr);
         }
       }
       if (soportaCarpetaLocal && typeof carpetaLocal.removeEntry === "function") {
-        for (const nombre of [nombreVideo, nombreJson]) {
+        for (const [nombre, escrito] of [[nombreVideo, escritoVideo], [nombreJson, escritoJson]]) {
+          if (!escrito) continue;
           try {
             await carpetaLocal.removeEntry(nombre);
           } catch (borradoErr) {
@@ -1085,6 +1104,9 @@
           videoSha = await sha256Hex(estado.blob);
         } catch (err) {
           console.error("hash local del video:", err);
+          videoSha = "";
+        }
+        if (!videoSha) {
           mostrarError("developer.hash_error");
           mostrarEstado("developer.estado_error");
           return;
@@ -1122,6 +1144,7 @@
         conVideo
       );
       if (!guardadoLocal) {
+        agregarFilaCaptura(captura);
         carpetaLocal = null;
         mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
         mostrarError("developer.local_error");
@@ -1182,7 +1205,6 @@
     const fila = document.createElement("tr");
     fila.dataset.captura = captura.uuid;
     fila.dataset.tieneVideo = captura.has_video ? "1" : "0";
-    fila.dataset.videoMime = captura.video_mime || "";
     const celdas = [];
     const etiqueta = document.createElement("td");
     etiqueta.textContent = captura.label || "";
@@ -1279,7 +1301,7 @@
       if (necesitaVideo) {
         let blob = null;
         try {
-          blob = await leerAlmacenLocal("captura:" + uuid);
+          blob = await leerAlmacenLocal(claveVideoLocal(uuid));
         } catch (err) {
           console.debug("leer video local:", err);
         }
@@ -1331,7 +1353,7 @@
       }
       if (necesitaVideo) {
         try {
-          await borrarAlmacenLocal("captura:" + uuid);
+          await borrarAlmacenLocal(claveVideoLocal(uuid));
         } catch (err) {
           console.debug("borrar video local:", err);
         }
@@ -1454,6 +1476,8 @@
   });
 
   vaciarTablaSiVacia();
-  cargarCarpetaLocal().catch((err) => console.debug("cargar carpeta local:", err));
+  cargaCarpetaLocal = cargarCarpetaLocal().catch((err) =>
+    console.debug("cargar carpeta local:", err)
+  );
   actualizarBotones();
 })();

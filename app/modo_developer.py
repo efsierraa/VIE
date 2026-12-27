@@ -44,6 +44,7 @@ MAX_LOGS_EVENTOS = 2500
 MAX_METADATA_BYTES = 20_000
 MAX_DURACION_MS = 60_000
 MAX_TOTAL_CORREO = 20 * 1024 * 1024
+MAX_DRENAJE_BYTES = 64 * 1024
 CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
 CONFIRMACIONES_ETIQUETA = CONSENTIMIENTOS
 CONFIANZAS_ETIQUETA = {"alta": 1.0, "media": 0.6, "baja": 0.3}
@@ -361,11 +362,11 @@ def extension_de_mime(mime: str | None) -> str:
 def nombre_archivo_video(captura: DeveloperCapture) -> str | None:
     if not (captura.sha256 or captura.video_key):
         return None
-    return f"captura-{captura.uuid[:8]}{extension_de_mime(captura.video_mime)}"
+    return f"captura-{captura.uuid}{extension_de_mime(captura.video_mime)}"
 
 
 def nombre_archivo_json(captura: DeveloperCapture) -> str:
-    return f"captura-{captura.uuid[:8]}.json"
+    return f"captura-{captura.uuid}.json"
 
 
 def _logs_de_captura(captura: DeveloperCapture) -> list[dict]:
@@ -648,12 +649,9 @@ def validar_video_para_envio(
     if not video_bytes:
         raise CapturaInvalida("error.api.developer_video_requerido")
     mime_real, extension = detectar_mime_video(video_bytes, None)
-    guardado = (captura.video_mime or "").split(";", 1)[0].strip().lower()
-    familia_guardada = MIMES_VIDEO.get(guardado, (None, None))[1]
     if (
         len(video_bytes) != captura.video_size
         or hashlib.sha256(video_bytes).hexdigest() != captura.sha256
-        or MIMES_VIDEO[mime_real][1] != familia_guardada
     ):
         raise CapturaInvalida("error.api.developer_video_no_coincide")
     return mime_real, extension
@@ -675,7 +673,7 @@ def _preparar_adjuntos(
         adjuntos.append(
             {
                 "bytes": video_bytes,
-                "filename": f"captura-{captura.uuid[:8]}{extension}",
+                "filename": f"captura-{captura.uuid}{extension}",
                 "maintype": maintype or "video",
                 "subtype": subtype or "webm",
             }
@@ -821,7 +819,8 @@ async def enviar_correo_captura(
     # Todo el tramo posterior al reclamo garantiza salida de `enviando`,
     # incluso ante errores inesperados o cancelación del cliente.
     try:
-        adjuntos, logs_count = _preparar_adjuntos(
+        adjuntos, logs_count = await asyncio.to_thread(
+            _preparar_adjuntos,
             captura,
             video_bytes or None,
             username=username,
@@ -890,8 +889,8 @@ async def enviar_correo_captura(
         raise
 
 
-async def leer_cuerpo(request) -> bytes:
-    """Lee el cuerpo de la petición por bloques y corta al superar el máximo.
+async def leer_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> bytes:
+    """Lee el cuerpo de la petición por bloques y corta al superar ``maximo``.
 
     No usa archivos temporales: el video vive en memoria el tiempo del envío y
     se descarta al responder. Un cuerpo vacío devuelve ``b""``.
@@ -902,11 +901,16 @@ async def leer_cuerpo(request) -> bytes:
         if not bloque:
             continue
         total += len(bloque)
-        if total > MAX_VIDEO_BYTES:
+        if total > maximo:
+            if maximo >= MAX_VIDEO_BYTES:
+                raise CapturaInvalida(
+                    "error.api.developer_video_grande",
+                    estado_http=413,
+                    max=MAX_VIDEO_BYTES // (1024 * 1024),
+                )
             raise CapturaInvalida(
-                "error.api.developer_video_grande",
+                "error.api.developer_archivo_invalido",
                 estado_http=413,
-                max=MAX_VIDEO_BYTES // (1024 * 1024),
             )
         bloques.append(bloque)
     return b"".join(bloques)

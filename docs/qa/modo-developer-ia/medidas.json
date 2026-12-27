@@ -2,127 +2,127 @@
   "pasos": {
     "inicial": {
       "estado": "Abre la cámara para empezar.",
-      "localEstado": "Elige una carpeta local para guardar el video y su JSON.",
-      "botonCarpetaVisible": true,
-      "scrollWidth": 1280,
-      "clientWidth": 1280,
-      "pasosTotales": 3,
-      "etiquetaVisible": true,
-      "confirmacionVisible": true
+      "local_estado": "Elige una carpeta local para guardar el video y su JSON.",
+      "boton_carpeta_visible": true,
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "pasos_totales": 3,
+      "etiqueta_visible": true,
+      "confirmacion_visible": true
     },
     "carpeta_elegida": {
-      "localEstado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
+      "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "pedidos": 1
     },
     "revision": {
       "estado": "Revisa el video y guarda o descarta la captura.",
-      "previewVisible": true,
-      "previewSrcBlob": true,
-      "recorteVisible": true,
-      "inicioMin": "0",
-      "inicioMax": "2.203",
-      "finMax": "2.203",
-      "recorteTexto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
-      "scrollWidth": 1280,
-      "clientWidth": 1280
+      "preview_visible": true,
+      "preview_src_blob": true,
+      "recorte_visible": true,
+      "inicio_min": "0",
+      "inicio_max": "2.217",
+      "fin_max": "2.217",
+      "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
+      "scroll_width": 1280,
+      "client_width": 1280
     },
     "movil_390": {
-      "scrollWidth": 390,
-      "clientWidth": 390,
-      "bodyScrollWidth": 390,
-      "pasosVisibles": [
+      "scroll_width": 390,
+      "client_width": 390,
+      "body_scroll_width": 390,
+      "pasos_visibles": [
         true,
         true,
         true
       ],
-      "recorteVisible": true
+      "recorte_visible": true
     },
     "movil_320": {
-      "scrollWidth": 320,
-      "clientWidth": 320,
-      "bodyScrollWidth": 320,
-      "pasosVisibles": [
+      "scroll_width": 320,
+      "client_width": 320,
+      "body_scroll_width": 320,
+      "pasos_visibles": [
         true,
         true,
         true
       ],
-      "recorteVisible": true
+      "recorte_visible": true
     },
     "guardada": {
       "estado": "Captura guardada en tu equipo. Puedes enviarla a soporte.",
       "aviso": "Captura guardada en tu equipo local.",
-      "localEstado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
-      "archivosLocales": {
-        "captura-bb6441b6.webm": {
-          "bytes": 61090,
+      "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
+      "archivos_locales": {
+        "captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.webm": {
+          "bytes": 80079,
           "tipo": "video/webm"
         },
-        "captura-bb6441b6.json": {
-          "bytes": 4312,
+        "captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.json": {
+          "bytes": 4340,
           "tipo": "application/json"
         }
       },
-      "pedidosCarpeta": 1,
+      "pedidos_carpeta": 1,
       "filas": 1,
       "etiqueta": "JTC000282490061",
-      "estadoEtiqueta": "Pendiente de confirmación",
-      "estadoEnvio": "No enviada",
-      "tieneVideo": "1",
-      "enlacesVideo": 0,
-      "enlacesJson": 1,
-      "scrollWidth": 1265,
-      "clientWidth": 1265,
-      "clavesIndexedDb": [
-        "captura:bb6441b6-f8e5-4cbc-a045-9c54479bb68d"
+      "estado_etiqueta": "Pendiente de confirmación",
+      "estado_envio": "No enviada",
+      "tiene_video": "1",
+      "enlaces_video": 0,
+      "enlaces_json": 1,
+      "scroll_width": 1265,
+      "client_width": 1265,
+      "claves_indexed_db": [
+        "captura:08bff6c7-375d-47ae-971c-431a0e39ee5b"
       ],
-      "uuid": "bb6441b6-f8e5-4cbc-a045-9c54479bb68d"
+      "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b"
     },
     "base_datos": {
-      "uuid": "bb6441b6-f8e5-4cbc-a045-9c54479bb68d",
+      "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 61090,
-      "sha256": "e3a6f921a5ff2a037e1181d4639a797c20178e6c6df4b51f10e11c3861453718",
+      "video_size": 80079,
+      "sha256": "bb03fafc8e16dd7855d8255cf734ba6138b14072e4ad3f98722bbc7a583ff258",
       "email_status": "no_enviado",
-      "logs_cifrado": true,
-      "metadata_cifrado": true
+      "logs_json_cifrado": true,
+      "metadata_json_cifrado": true
     },
     "envio_sin_smtp": {
       "error": "El correo SMTP no está configurado o habilitado; la captura quedó guardada.",
       "estado": "No se pudo enviar; la captura local se conserva para reintentar.",
-      "estadoEnvio": "SMTP no configurado",
-      "chipEnvio": "no_configurado",
-      "conservaBoton": true,
-      "clavesIndexedDb": [
-        "captura:bb6441b6-f8e5-4cbc-a045-9c54479bb68d"
+      "estado_envio": "SMTP no configurado",
+      "chip_envio": "no_configurado",
+      "conserva_boton": true,
+      "claves_indexed_db": [
+        "captura:08bff6c7-375d-47ae-971c-431a0e39ee5b"
       ],
       "base_datos": {
-        "uuid": "bb6441b6-f8e5-4cbc-a045-9c54479bb68d",
+        "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 61090,
-        "sha256": "e3a6f921a5ff2a037e1181d4639a797c20178e6c6df4b51f10e11c3861453718",
+        "video_size": 80079,
+        "sha256": "bb03fafc8e16dd7855d8255cf734ba6138b14072e4ad3f98722bbc7a583ff258",
         "email_status": "no_configurado",
-        "logs_cifrado": true,
-        "metadata_cifrado": true
+        "logs_json_cifrado": true,
+        "metadata_json_cifrado": true
       },
       "material_sin_cambios": true
     },
     "recarga": {
       "filas": 1,
-      "tieneVideo": "1",
-      "localEstado": "Elige una carpeta local para guardar el video y su JSON.",
-      "enlacesVideo": 0,
-      "enlacesJson": 1
+      "tiene_video": "1",
+      "local_estado": "Elige una carpeta local para guardar el video y su JSON.",
+      "enlaces_video": 0,
+      "enlaces_json": 1
     },
     "reintento_tras_recarga": {
       "error": "El correo SMTP no está configurado o habilitado; la captura quedó guardada.",
-      "estadoEnvio": "SMTP no configurado",
-      "chipEnvio": "no_configurado"
+      "estado_envio": "SMTP no configurado",
+      "chip_envio": "no_configurado"
     },
     "plataforma": {
       "existe": true,
@@ -130,45 +130,39 @@
       "usuarios": [
         "guarda_qa"
       ],
-      "tieneMaterialDir": false,
+      "tiene_carpeta_material": false,
       "texto": "Modo developer 1 cuentas Activo Activa la captura de video, logs y etiqueta del restaurador experimental solo en las cuentas que elijas. El video queda en el equipo local de la persona y se envía a soporte al mandarlo; la superadministración no ve datos operativos. El video no se guarda en el servidor: se conserva en e",
-      "scrollWidth": 1280,
-      "clientWidth": 1280
+      "scroll_width": 1280,
+      "client_width": 1280
     },
     "plataforma_movil": {
-      "scrollWidth": 390,
-      "clientWidth": 390
+      "scroll_width": 390,
+      "client_width": 390
     },
     "movil_390_guardada": {
-      "scrollWidth": 390,
-      "clientWidth": 390,
+      "scroll_width": 390,
+      "client_width": 390,
       "filas": 1,
-      "enlacesVideo": 0
+      "enlaces_video": 0
     }
   },
   "errores_consola_esperados": [
-    [
-      "log",
-      {
-        "source": "network",
-        "level": "error",
-        "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
-        "timestamp": 1798330458711.366,
-        "url": "http://127.0.0.1:8798/api/developer/capturas/bb6441b6-f8e5-4cbc-a045-9c54479bb68d/enviar",
-        "networkRequestId": "216568.1086"
-      }
-    ],
-    [
-      "log",
-      {
-        "source": "network",
-        "level": "error",
-        "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
-        "timestamp": 1798330460093.567,
-        "url": "http://127.0.0.1:8798/api/developer/capturas/bb6441b6-f8e5-4cbc-a045-9c54479bb68d/enviar",
-        "networkRequestId": "216568.1355"
-      }
-    ]
+    {
+      "kind": "log",
+      "source": "network",
+      "level": "error",
+      "status": 503,
+      "url": "http://127.0.0.1:8798/api/developer/capturas/<uuid>/enviar",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "kind": "log",
+      "source": "network",
+      "level": "error",
+      "status": 503,
+      "url": "http://127.0.0.1:8798/api/developer/capturas/<uuid>/enviar",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    }
   ],
   "errores_consola": [],
   "excepciones_js": [],

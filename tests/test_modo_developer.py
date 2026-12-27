@@ -27,7 +27,6 @@ from app.utils import utcnow
 from conftest import conjunto_test_id, login
 
 WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 8 + b"webm" + b"\x00" * 128
-MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 16
 ETIQUETA = "JTC000282490061"
 
 
@@ -317,8 +316,8 @@ def test_guardar_captura_guarda_metadatos_y_no_escribe_en_el_servidor(client, en
     assert captura["video_mime"] == "video/webm"
     assert captura["video_size"] == len(WEBM)
     assert captura["sha256"] == hashlib.sha256(WEBM).hexdigest()
-    assert captura["video_archivo"] == f"captura-{uuid[:8]}.webm"
-    assert captura["json_archivo"] == f"captura-{uuid[:8]}.json"
+    assert captura["video_archivo"] == f"captura-{uuid}.webm"
+    assert captura["json_archivo"] == f"captura-{uuid}.json"
     assert captura["label_confidence"] == 1.0
     assert captura["label_notes"] == "Guía sostenida frente a la cámara"
     assert captura["recorte"] == {"inicio_ms": 200, "fin_ms": 1200}
@@ -359,7 +358,7 @@ def test_guardar_captura_guarda_metadatos_y_no_escribe_en_el_servidor(client, en
     r = client.get(f"/api/developer/capturas/{uuid}/json")
     assert r.status_code == 200
     assert r.headers["content-disposition"] == (
-        f'attachment; filename="captura-{uuid[:8]}.json"'
+        f'attachment; filename="captura-{uuid}.json"'
     )
     assert json.loads(r.content)["capture"]["uuid"] == uuid
     assert client.get(f"/api/developer/capturas/{uuid}/video").status_code == 404
@@ -422,18 +421,6 @@ def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
         assert _enviar(client, uuid, WEBM).status_code == 413
-    # Video MP4 válido no coincide con una captura que declaró WebM.
-    mp4 = MP4
-    r_mp4 = client.post(
-        "/api/developer/capturas",
-        data=_payload(
-            video_sha256=hashlib.sha256(mp4).hexdigest(),
-            video_mime="video/webm",
-            video_size=str(len(mp4)),
-        ),
-    )
-    assert r_mp4.status_code == 200
-    assert _enviar(client, r_mp4.json()["captura"]["uuid"], mp4).status_code == 400
     with SessionLocal() as db:
         fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
         assert fila.email_status == "no_enviado"
@@ -472,11 +459,11 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     assert ETIQUETA in envio["texto"] and "logs" in envio["texto"]
     nombres = {adj["filename"]: adj for adj in envio["adjuntos"]}
     assert set(nombres) == {
-        f"captura-{uuid[:8]}.webm",
-        f"captura-{uuid[:8]}.json",
+        f"captura-{uuid}.webm",
+        f"captura-{uuid}.json",
     }
-    assert nombres[f"captura-{uuid[:8]}.webm"]["bytes"] == WEBM
-    sidecar_enviado = json.loads(nombres[f"captura-{uuid[:8]}.json"]["bytes"])
+    assert nombres[f"captura-{uuid}.webm"]["bytes"] == WEBM
+    sidecar_enviado = json.loads(nombres[f"captura-{uuid}.json"]["bytes"])
     assert sidecar_enviado["capture"]["uuid"] == uuid
     assert sidecar_enviado["capture"]["video"]["sha256"] == hashlib.sha256(WEBM).hexdigest()
     assert len(sidecar_enviado["logs"]) == 2

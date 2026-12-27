@@ -148,7 +148,7 @@ El navegador conserva el video y el sidecar JSON en el equipo de la persona:
   la carpeta local permanecen en el equipo y los controla la persona.
 
 Los nombres de archivo los arma el navegador a partir del UUID de la captura:
-`captura-<uuid8>.<ext>` para el video y `captura-<uuid8>.json` para el sidecar; el
+`captura-<uuid>.<ext>` para el video y `captura-<uuid>.json` para el sidecar; el
 servidor usa los mismos nombres en los adjuntos del correo. El sidecar contiene
 `schema_version`, `capture` (UUID, etiqueta, estado, fuente, confianza, notas, fecha
 de confirmación, fecha, versión de la app, cuenta y rol, código del conjunto, duración

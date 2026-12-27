@@ -7443,15 +7443,9 @@ async def enviar_captura_developer(
             )
     video_bytes = None
     ya_enviado = captura.email_status == "enviado"
-    cuerpo_declarado = largo_declarado is None or largo_declarado > 0
-    if ya_enviado:
-        # Ya enviado: drena un cuerpo inesperado para no desincronizar keep-alive.
-        if cuerpo_declarado:
-            try:
-                await modo_developer.leer_cuerpo(request)
-            except modo_developer.CapturaInvalida as exc:
-                raise _captura_http_error(exc, request) from exc
-    elif captura.sha256:
+    espera_video = bool(captura.sha256) and not ya_enviado
+    drenar = (ya_enviado or not captura.sha256) and largo_declarado != 0
+    if espera_video:
         if largo_declarado == 0:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
         try:
@@ -7460,12 +7454,16 @@ async def enviar_captura_developer(
             raise _captura_http_error(exc, request) from exc
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
-    elif cuerpo_declarado:
+    elif drenar:
+        # Cuerpo inesperado o ya enviado: se absorbe acotado para no dejar la
+        # conexión a medias, sin mantener el video en memoria.
         try:
-            cuerpo = await modo_developer.leer_cuerpo(request)
+            cuerpo = await modo_developer.leer_cuerpo(
+                request, maximo=modo_developer.MAX_DRENAJE_BYTES
+            )
         except modo_developer.CapturaInvalida as exc:
             raise _captura_http_error(exc, request) from exc
-        if cuerpo:
+        if cuerpo and not ya_enviado:
             raise HTTPException(
                 400, i18n.tr(request, "error.api.developer_video_no_coincide")
             )
