@@ -251,8 +251,9 @@ compartilhada de câmera em
 
 ## Acessibilidade e CSP
 
-- O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby`,
-  `aria-describedby` e foco devolvido ao botão hambúrguer ao fechar.
+- O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby` e
+  `aria-describedby`; ao abrir pelo menu flutuante, o menu fecha e o foco volta ao
+  gatilho se ele ainda estiver visível ou ao botão hambúrguer se ele ficou oculto.
 - O botão hambúrguer é um `<button>` real com `aria-expanded` e `aria-controls`; o
   painel fecha ao tocar fora ou com `Escape`.
 - O seletor de câmera tem rótulo visível; os estados usam

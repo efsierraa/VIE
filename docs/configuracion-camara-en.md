@@ -134,7 +134,7 @@ camera preference in
 
 ## Accessibility and CSP
 
-- The dialog is a native `<dialog>` opened with `showModal()`, with `aria-labelledby`, `aria-describedby`, and focus returned to the hamburger button on close.
+- The dialog is a native `<dialog>` opened with `showModal()`, with `aria-labelledby` and `aria-describedby`; when it opens from the floating menu, the menu closes and focus returns to the trigger if it is still visible or to the hamburger button if it was hidden.
 - The hamburger button is a real `<button>` with `aria-expanded` and `aria-controls`; the panel closes when tapping outside or pressing `Escape`.
 - The camera selector has a visible label; states use `role="status"`/`role="alert"` and buttons respect 44 px touch targets.
 - There are no inline scripts or styles: behavior lives in `app/static/js/porteria.js`, `app/static/js/modo_developer.js`, and `app/static/js/app.js`; styles in `app/static/style.css`.

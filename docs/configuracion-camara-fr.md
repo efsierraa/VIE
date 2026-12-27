@@ -135,7 +135,7 @@ préférence de caméra partagée dans
 
 ## Accessibilité et CSP
 
-- Le dialogue est un `<dialog>` natif ouvert avec `showModal()`, avec `aria-labelledby`, `aria-describedby` et le focus renvoyé au bouton hamburger à la fermeture.
+- Le dialogue est un `<dialog>` natif ouvert avec `showModal()`, avec `aria-labelledby` et `aria-describedby`; lorsqu’il s’ouvre depuis le menu flottant, le menu se ferme et le focus revient au déclencheur s’il est encore visible ou au bouton hamburger s’il a été masqué.
 - Le bouton hamburger est un vrai `<button>` avec `aria-expanded` et `aria-controls`; le panneau se ferme en touchant à l’extérieur ou en appuyant sur `Escape`.
 - Le sélecteur de caméra a une étiquette visible; les états utilisent `role="status"`/`role="alert"` et les boutons respectent des cibles tactiles de 44 px.
 - Il n’y a pas de scripts ni de styles en ligne : le comportement vit dans `app/static/js/porteria.js`, `app/static/js/modo_developer.js` et `app/static/js/app.js`; les styles dans `app/static/style.css`.

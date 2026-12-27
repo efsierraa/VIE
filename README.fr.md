@@ -217,8 +217,8 @@ lecture de pièces, le même recadrage central atteint le décodeur.
 inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée sur cet appareil
 par les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue
 de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
-**restauration expérimentale par IA** (dans `/developer` la restauration est forcée activée et aucune case n’est affichée). Le dialogue existe dans `/guarda`, `/guarda/paquetes` et `/developer`; la préférence de caméra est partagée dans ce navigateur avec la caméra
-des pièces et le dialogue de photo. Les deux préférences sont enregistrées dans le
+**stabilisation par rafale** et la **restauration expérimentale par IA** (dans `/developer` la restauration est forcée activée et aucune case n’est affichée). Le dialogue existe dans `/guarda`, `/guarda/paquetes` et `/developer`; la préférence de caméra est partagée dans ce navigateur avec la caméra
+des pièces et le dialogue de photo. Les trois préférences sont enregistrées dans le
 navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
 exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
 le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
