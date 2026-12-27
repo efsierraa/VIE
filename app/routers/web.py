@@ -933,6 +933,8 @@ RUTAS_MEDICION_PUBLICA = frozenset(
 # compras recientes y evita convertir suscripciones viejas (#386).
 CONVERSION_COMPRA_VENTANA = timedelta(days=30)
 CONVERSION_VALOR_MAXIMO = 1_000_000_000
+# Etiqueta de conversión «Purchase» de Google Ads (cuenta admin@vie-app.co).
+CONVERSION_GOOGLE_DESTINO = "AW-18659109268/O6gYCLay1NUdEJTTrcFF"
 _CLAVES_RESUMEN_PUBLICO = (
     "estado",
     "acceso",
@@ -2199,6 +2201,7 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
             "valor": valor,
             "moneda": moneda,
             "transaccion": f"vie-suscripcion-{suscripcion.id}",
+            "destino": CONVERSION_GOOGLE_DESTINO,
         }
     # La confirmación no muestra datos de cuenta aunque el navegador tenga
     # sesión; se mide con la CSP y el aviso de las páginas públicas.

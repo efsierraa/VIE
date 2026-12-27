@@ -179,6 +179,9 @@ def test_retorno_pago_redirige_a_confirmacion_y_convierte_una_vez(client, crear_
     assert f'data-compra-valor="50000"' in html
     assert 'data-compra-moneda="COP"' in html
     assert f'data-compra-transaccion="vie-suscripcion-{datos["suscripcion_id"]}"' in html
+    assert (
+        'data-compra-destino="AW-18659109268/O6gYCLay1NUdEJTTrcFF"' in html
+    )
     assert "Pago aprobado" in html
     assert "Tus datos personales" in html
     _nonce_csp(confirmacion)
@@ -202,6 +205,7 @@ def test_retorno_pago_redirige_a_confirmacion_y_convierte_una_vez(client, crear_
     assert "Pago aprobado" in recarga.text
     assert "data-compra-valor" not in recarga.text
     assert "data-compra-transaccion" not in recarga.text
+    assert "data-compra-destino" not in recarga.text
 
     repetido = client.get(
         f"/suscripcion/estado/{datos['token']}/pago", follow_redirects=False
@@ -418,7 +422,7 @@ def test_confirmacion_sin_precio_valido_no_falla_ni_expone_conversion(
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_medicion_js_publica_vie_compra_solo_con_consentimiento():
+def test_medicion_js_emite_conversion_google_solo_con_consentimiento():
     script = r"""
 const fs = require('fs');
 const vm = require('vm');
@@ -504,8 +508,17 @@ function crearEntorno(escenario) {
 
 function resumen(env) {
   return Array.from(env.window.dataLayer).map((x, i) => {
-    if (x && typeof x === 'object' && !Array.isArray(x) && typeof x.event === 'string') {
-      return { i, event: x.event, value: x.value, currency: x.currency, transaction_id: x.transaction_id };
+    if (x && typeof x === 'object' && typeof x.length === 'number' && x[0] === 'event') {
+      const parametros = x[2] || {};
+      return {
+        i,
+        command: x[0],
+        event: x[1],
+        send_to: parametros.send_to,
+        value: parametros.value,
+        currency: parametros.currency,
+        transaction_id: parametros.transaction_id
+      };
     }
     if (x && typeof x === 'object' && typeof x.length === 'number' && x[0] === 'consent') {
       return { i, consent: x[1], storage: x[2] };
@@ -514,7 +527,12 @@ function resumen(env) {
   });
 }
 
-const datos = { compraValor: '50000', compraMoneda: 'COP', compraTransaccion: 'vie-suscripcion-7' };
+const datos = {
+  compraValor: '50000',
+  compraMoneda: 'COP',
+  compraTransaccion: 'vie-suscripcion-7',
+  compraDestino: 'AW-18659109268/O6gYCLay1NUdEJTTrcFF'
+};
 const escenarios = {};
 
 {
@@ -548,10 +566,41 @@ const escenarios = {};
 {
   const env = crearEntorno({
     cookie: '__Host-vie_medicion=1',
-    dataset: { compraValor: '0', compraMoneda: 'COP', compraTransaccion: 'vie-suscripcion-7' }
+    dataset: {
+      compraValor: '0',
+      compraMoneda: 'COP',
+      compraTransaccion: 'vie-suscripcion-7',
+      compraDestino: 'AW-18659109268/O6gYCLay1NUdEJTTrcFF'
+    }
   });
   escenarios.datos_invalidos = resumen(env);
   escenarios.datos_invalidos_avisos = env.avisos;
+}
+
+{
+  const env = crearEntorno({
+    cookie: '__Host-vie_medicion=1',
+    dataset: {
+      compraValor: '50000',
+      compraMoneda: 'COP',
+      compraTransaccion: 'vie-suscripcion-7'
+    }
+  });
+  escenarios.sin_destino = resumen(env);
+  escenarios.sin_destino_avisos = env.avisos;
+}
+
+{
+  const env = crearEntorno({
+    cookie: '__Host-vie_medicion=1',
+    dataset: {
+      compraValor: '50000',
+      compraMoneda: 'COP',
+      compraTransaccion: 'vie-suscripcion-7',
+      compraDestino: 'https://invalido.example'
+    }
+  });
+  escenarios.destino_invalido = resumen(env);
 }
 
 console.log(JSON.stringify(escenarios));
@@ -570,7 +619,7 @@ console.log(JSON.stringify(escenarios));
         return [
             entrada
             for entrada in entradas
-            if entrada.get("event") == "vie_compra"
+            if entrada.get("command") == "event" and entrada.get("event") == "conversion"
         ]
 
     assert len(compras(datos["sin_decision_ante"])) == 0
@@ -579,7 +628,9 @@ console.log(JSON.stringify(escenarios));
     assert despues == [
         {
             "i": despues[0]["i"],
-            "event": "vie_compra",
+            "command": "event",
+            "event": "conversion",
+            "send_to": "AW-18659109268/O6gYCLay1NUdEJTTrcFF",
             "value": 50000,
             "currency": "COP",
             "transaction_id": "vie-suscripcion-7",
@@ -590,6 +641,7 @@ console.log(JSON.stringify(escenarios));
 
     aceptada = compras(datos["aceptada"])
     assert len(aceptada) == 1
+    assert aceptada[0]["send_to"] == "AW-18659109268/O6gYCLay1NUdEJTTrcFF"
     assert aceptada[0]["value"] == 50000
     assert aceptada[0]["currency"] == "COP"
     assert aceptada[0]["transaction_id"] == "vie-suscripcion-7"
@@ -607,3 +659,6 @@ console.log(JSON.stringify(escenarios));
     assert len(compras(datos["sin_datos"])) == 0
     assert len(compras(datos["datos_invalidos"])) == 0
     assert datos["datos_invalidos_avisos"]
+    assert len(compras(datos["sin_destino"])) == 0
+    assert any("incompletos" in aviso for aviso in datos["sin_destino_avisos"])
+    assert len(compras(datos["destino_invalido"])) == 0

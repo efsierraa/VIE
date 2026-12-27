@@ -15,7 +15,8 @@ Google, la CSP y los errores de consola.
   de medición; el `<script>` de `medicion.js` lleva
   `data-compra-valor="50000"`, `data-compra-moneda="COP"` y
   `data-compra-transaccion="vie-suscripcion-1"`. Antes de aceptar no hay evento
-  `vie_compra` en el `dataLayer`.
+  `vie_compra` en el `dataLayer` (sustituido en #397 por la orden directa
+  `gtag('event', 'conversion', ...)`; ver `docs/medicion-publica.md`).
 - **Aceptar en la confirmación:** guarda `vie_medicion=1`, actualiza el
   consentimiento a `granted`, oculta el aviso y publica una sola vez
   `{event: "vie_compra", value: 50000, currency: "COP", transaction_id:
@@ -76,8 +77,10 @@ peticiones de red de la página (incluidas las de Google listadas en
   `tests/test_conversion_compra_386.py` para el resto de los estados.
 - El contenedor `GTM-M8SMKDRH` todavía no tiene la etiqueta de conversión de
   Google Ads con la etiqueta `O6gYCLay1NUdEJTTrcFF` ni el disparador
-  `vie_compra`. Por eso la QA verifica el evento en el `dataLayer` y la carga de
-  GTM, no una petición de conversión a Google; la configuración del contenedor
-  está en `docs/medicion-publica.md` y la aplica el mantenedor en GTM.
+  `vie_compra`. Por eso la QA verificó el evento en el `dataLayer` y la carga de
+  GTM, no una petición de conversión a Google. En #397 `medicion.js` pasó a
+  emitir la orden `gtag('event', 'conversion', ...)` directamente con la etiqueta
+  de Google del contenedor; las capturas y medidas de esta carpeta corresponden a
+  la implementación de #386.
 - Solo Chrome headless en escritorio; no se probó en Safari, Firefox, Edge ni
   dispositivos móviles reales.

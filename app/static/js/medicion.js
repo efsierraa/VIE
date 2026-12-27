@@ -32,22 +32,24 @@
     return;
   }
 
-  // Conversión de compra (#386): el servidor solo envía estos datos en la
-  // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
-  // se publica en el dataLayer únicamente con consentimiento aceptado.
+  // Conversión de compra (#386, #397): el servidor solo envía estos datos en la
+  // confirmación pública `/suscripcion/confirmada`, sin token ni PII. La orden
+  // de Google Ads se emite únicamente con consentimiento aceptado.
   function leerCompra() {
     // Valor entero en COP sin separadores; el servidor normaliza la moneda a
     // mayúsculas y solo emite los atributos en la confirmación pública.
     const valorCompraTexto = String(datos.compraValor || "");
     const monedaCompra = String(datos.compraMoneda || "");
     const transaccionCompra = String(datos.compraTransaccion || "");
-    if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
-    if (!valorCompraTexto || !monedaCompra || !transaccionCompra) {
+    const destinoCompra = String(datos.compraDestino || "");
+    if (!valorCompraTexto && !monedaCompra && !transaccionCompra && !destinoCompra) return null;
+    if (!valorCompraTexto || !monedaCompra || !transaccionCompra || !destinoCompra) {
       const faltan = [];
       if (!valorCompraTexto) faltan.push("valor");
       if (!monedaCompra) faltan.push("moneda");
       if (!transaccionCompra) faltan.push("transaccion");
-      console.warn("VIE: datos de conversión de compra incompletos; no se publica el evento.", {
+      if (!destinoCompra) faltan.push("destino");
+      console.warn("VIE: datos de conversión de compra incompletos; no se emite la conversión.", {
         faltan,
       });
       return null;
@@ -60,18 +62,21 @@
       campoInvalido = "moneda";
     } else if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)) {
       campoInvalido = "transaccion";
+    } else if (!/^AW-\d+\/[A-Za-z0-9_-]+$/.test(destinoCompra)) {
+      // Solo se acepta la etiqueta completa AW-<cuenta>/<etiqueta>.
+      campoInvalido = "destino";
     }
     if (campoInvalido) {
-      console.warn("VIE: datos de conversión de compra inválidos; no se publica el evento.", {
+      console.warn("VIE: datos de conversión de compra inválidos; no se emite la conversión.", {
         campo: campoInvalido,
       });
       return null;
     }
     return {
-      event: "vie_compra",
-      value: valor,
-      currency: monedaCompra,
-      transaction_id: transaccionCompra,
+      destino: destinoCompra,
+      valor: valor,
+      moneda: monedaCompra,
+      transaccion: transaccionCompra,
     };
   }
 
@@ -220,23 +225,23 @@
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
   let compraPublicada = false;
-  let avisoDataLayerEmitido = false;
   let contenedorListo = false;
   let scriptSolicitado = false;
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
-    if (!window.dataLayer || typeof window.dataLayer.push !== "function") {
-      if (!avisoDataLayerEmitido) {
-        avisoDataLayerEmitido = true;
-        console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
-      }
-      return;
-    }
     try {
-      window.dataLayer.push(compra);
+      // El contenedor GTM del script incluye la etiqueta de Google que configura
+      // la cuenta de Ads; por eso no se llama gtag("config") aquí. El destino es
+      // la etiqueta completa AW-<cuenta>/<etiqueta> que entrega el servidor.
+      window.gtag("event", "conversion", {
+        send_to: compra.destino,
+        value: compra.valor,
+        currency: compra.moneda,
+        transaction_id: compra.transaccion,
+      });
     } catch (error) {
-      console.warn("VIE: no se pudo publicar el evento de compra.", {
+      console.warn("VIE: no se pudo emitir la conversión de compra.", {
         error: String(error),
       });
       return;

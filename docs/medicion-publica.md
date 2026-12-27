@@ -23,9 +23,9 @@ cuentas ni tokens. La integración vive en `app/static/js/medicion.js`,
 - No usa conversiones mejoradas ni `unsafe-inline` ni `unsafe-eval`.
 - Google recibe la IP, el user-agent, la URL pública y datos técnicos de la
   conexión; el mantenedor aceptó explícitamente esa condición (issue #381). En la
-  confirmación de compra, y solo con la medición aceptada, también recibe el evento
-  `vie_compra` con el valor pagado, la moneda y el número interno de la
-  suscripción (issue #386).
+  confirmación de compra, y solo con la medición aceptada, también recibe la orden
+  `gtag('event', 'conversion', ...)` de Google Ads con el valor
+  pagado, la moneda y el número interno de la suscripción (issues #386 y #397).
 
 ```mermaid
 flowchart TD
@@ -43,9 +43,9 @@ flowchart TD
   M --> N[/suscripcion/confirmada sin token ni PII]
   N --> O[Primera vista marca conversion_google_en y expone data-compra-*]
   O --> P{¿Medición aceptada?}
-  P -->|Sí| Q[dataLayer.push vie_compra]
-  P -->|No| R[Aviso de medición; al aceptar publica vie_compra]
-  Q --> S[Etiqueta de Google Ads en GTM]
+  P -->|Sí| Q[gtag event conversion]
+  P -->|No| R[Aviso de medición; al aceptar emite conversion]
+  Q --> S[Etiqueta de Google del contenedor hacia Google Ads]
 ```
 
 ## Consentimiento
@@ -68,9 +68,9 @@ flowchart TD
   memoria dejan de guardar cookies y medir, y se recargan solo en la siguiente navegación.
   No se recarga la página automáticamente para no interrumpir al visitante.
 - El estado se anuncia en `#medicion-estado` (`role="status"`, `aria-live="polite"`).
-- El evento `vie_compra` solo se publica con la medición aceptada (`vie_medicion=1`). Si
+- La conversión de compra solo se emite con la medición aceptada (`vie_medicion=1`). Si
   la persona acepta estando en la confirmación de compra, `medicion.js` aplica el
-  consentimiento y publica el evento en ese momento. Si rechaza, no se publica.
+  consentimiento y emite la orden `conversion` en ese momento. Si rechaza, no se emite.
 
 ## Conversión de compra
 
@@ -109,13 +109,19 @@ flowchart TD
 | `data-compra-valor` | `value` | `monto_cop` del primer pago registrado, o `suscripcion.precio_cop` si no hay pago; número entero en COP |
 | `data-compra-moneda` | `currency` | `suscripcion.moneda` (`COP`) |
 | `data-compra-transaccion` | `transaction_id` | `vie-suscripcion-<id>`; identificador interno no secreto para deduplicar |
+| `data-compra-destino` | `send_to` | `AW-18659109268/O6gYCLay1NUdEJTTrcFF`; destino de la etiqueta de conversión «Purchase» |
+
+El destino es un valor público por diseño: Google Ads lo incluye en el snippet de
+evento y no es una credencial. Aparece en el HTML de la confirmación y en el
+JavaScript; no se envía ningún dato de cuenta junto con él.
 
 - `medicion.js` valida `valor` (`> 0` y sin más de dos decimales), `moneda` (tres letras
-  mayúsculas) y `transaccion` (1 a 64 caracteres `A-Z a-z 0-9 _ . : -`). Si algo no
-  cuadra, avisa en consola y no publica el evento.
-- El evento que se publica es
-  `{event: "vie_compra", value: <número>, currency: "COP", transaction_id: "vie-suscripcion-<id>"}`.
-  Solo se publica una vez por carga de página y solo con consentimiento aceptado.
+  mayúsculas), `transaccion` (1 a 64 caracteres `A-Z a-z 0-9 _ . : -`) y `destino`
+  (`AW-<dígitos>/<etiqueta>`). Si algo no cuadra, avisa en consola y no emite la
+  conversión.
+- La orden que se emite es
+  `gtag("event", "conversion", {send_to: "AW-18659109268/O6gYCLay1NUdEJTTrcFF", value: <número>, currency: "COP", transaction_id: "vie-suscripcion-<id>"})`.
+  Solo se emite una vez por carga de página y solo con consentimiento aceptado.
 - No se envían correos, nombres, usuarios, códigos de conjunto, `checkout_token` ni
   campos de formulario.
 
@@ -157,20 +163,16 @@ flowchart TD
 
 ## Configuración del contenedor GTM
 
-La configuración vive en la interfaz de Google Tag Manager; el repositorio no incluye
-scripts inline ni el snippet de evento de Google Ads.
+La etiqueta de Google con destino `AW-18659109268` ya está en el contenedor
+`GTM-M8SMKDRH`. En la confirmación, `medicion.js` envía la orden
+`gtag("event", "conversion", ...)` con el snippet de evento de Google Ads; no hace falta
+crear en la interfaz de GTM una etiqueta de conversión ni un disparador de evento
+personalizado. El repositorio no incluye scripts inline.
 
-1. **Variable de capa de datos** (tipo Data Layer Variable, versión 2) para cada campo:
-   `value`, `currency` y `transaction_id`. Nombres sugeridos: `DLV - value`,
-   `DLV - currency` y `DLV - transaction_id`.
-2. **Disparador** tipo Custom Event con nombre `vie_compra`; activarlo en todos los
-   eventos personalizados.
-3. **Etiqueta** de Google Ads de conversión con el destino
-   `AW-18659109268` y la etiqueta `O6gYCLay1NUdEJTTrcFF`, valor `{{DLV - value}}`,
-   moneda `{{DLV - currency}}`, ID de transacción `{{DLV - transaction_id}}` y recuento
-   «One» (una conversión por clic). La etiqueta de Google (`AW-18659109268`) ya está en
-   el contenedor.
-4. Mantener el contenedor sin etiquetas HTML personalizadas, sin variables de formulario,
+1. Mantener la etiqueta de Google con destino `AW-18659109268` en el contenedor.
+2. No agregar una etiqueta de conversión en GTM para `O6gYCLay1NUdEJTTrcFF`: duplicaría
+   el conteo de la orden que ya emite `medicion.js`.
+3. Mantener el contenedor sin etiquetas HTML personalizadas, sin variables de formulario,
    correo, usuario, conjunto ni cédula, y **sin conversiones mejoradas** ni recopilación
    automática de datos proporcionados por el usuario.
 
@@ -178,7 +180,7 @@ scripts inline ni el snippet de evento de Google Ads.
 
 - `tests/test_conversion_compra_386.py` cubre el retorno de pago, la cookie firmada,
   la ventana de 30 días, la deduplicación, el rechazo de cookie o suscripción no vigente,
-  la ausencia de token y PII, el admin con sesión, el valor y la moneda, y el
+  la ausencia de token y PII, el admin con sesión, el valor, la moneda y el destino, y el
   comportamiento de `medicion.js` con y sin consentimiento usando Node.
 - `tests/test_medicion_publica.py` cubre rutas, nonce, CSP y ausencia en páginas
   autenticadas y con token.
