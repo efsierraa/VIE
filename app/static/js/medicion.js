@@ -10,19 +10,28 @@
   const CONTENEDOR = datos.gtmContenedor || "";
   const COOKIE = datos.medicionCookie || "";
   const DURACION_SEGUNDOS = Number(datos.medicionDuracion);
+  const DURACION_MAXIMA = 400 * 24 * 60 * 60;
   const nonce = scriptActual.nonce || "";
   if (
     !/^GTM-[A-Z0-9]+$/.test(CONTENEDOR)
     || !/^[a-z0-9_]+$/.test(COOKIE)
     || !Number.isFinite(DURACION_SEGUNDOS)
     || DURACION_SEGUNDOS <= 0
+    || DURACION_SEGUNDOS > DURACION_MAXIMA
   ) return;
 
+  function nombreCookieDecision() {
+    // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
+    // cookie de un dominio padre no puede escribir ni suplantar la decisión.
+    return window.location.protocol === "https:" ? "__Host-" + COOKIE : COOKIE;
+  }
+
   function leerDecision() {
+    const nombre = nombreCookieDecision();
     const parte = document.cookie
       .split(";")
       .map((fragmento) => fragmento.trim())
-      .find((fragmento) => fragmento.split("=")[0].trim() === COOKIE);
+      .find((fragmento) => fragmento.split("=")[0].trim() === nombre);
     if (!parte) return null;
     const valor = parte.slice(parte.indexOf("=") + 1).trim();
     return valor === "1" || valor === "0" ? valor : null;
@@ -31,7 +40,8 @@
   function guardarDecision(valor) {
     const seguro = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie =
-      COOKIE + "=" + valor + "; Max-Age=" + DURACION_SEGUNDOS + "; Path=/; SameSite=Lax" + seguro;
+      nombreCookieDecision() + "=" + valor + "; Max-Age=" + DURACION_SEGUNDOS
+      + "; Path=/; SameSite=Lax" + seguro;
   }
 
   function consentimiento(concedido) {
@@ -63,8 +73,10 @@
     const esIp = /^[\d.]+$/.test(host) || host.includes(":");
     const dominios = [""];
     if (!esIp) {
-      dominios.push("; domain=." + host);
-      if (host.startsWith("www.")) dominios.push("; domain=." + host.slice(4));
+      const etiquetas = host.split(".");
+      for (let i = 0; i < etiquetas.length - 1; i++) {
+        dominios.push("; domain=." + etiquetas.slice(i).join("."));
+      }
     }
     return dominios;
   }

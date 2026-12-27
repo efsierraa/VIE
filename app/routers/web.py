@@ -1494,6 +1494,7 @@ def suscribirse_post(
     pago: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    usuario = current_user_or_none(request, db)
     plan_normalizado = (plan or "conjunto").strip().lower()
     extras = [
         {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}
@@ -1532,6 +1533,7 @@ def suscribirse_post(
                 error,
                 status_code=429,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         if exc.status_code == 403:
             return _render_suscribirse(
@@ -1541,6 +1543,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.origen_invalido"),
                 status_code=403,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         raise
     config = suscripciones.config_lectura(db)
@@ -1562,6 +1565,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.accion_invalida"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if plan_normalizado not in ("conjunto", "organizacion"):
         return _render_suscribirse(
@@ -1571,6 +1575,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.plan_invalido"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if accion_normalizada == "mercadopago" and not config.pagos_habilitados:
         return _render_suscribirse(
@@ -1580,6 +1585,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.pagos_deshabilitados"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if plan_normalizado == "organizacion":
         maximo = int(config.max_conjuntos_organizacion)
@@ -1591,6 +1597,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
                 aviso_ventas_error=True,
             )
         if (
@@ -1605,6 +1612,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.conjuntos_incompletos"),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         pares = [(conjunto, codigo)] + [
             (conjunto_extra[i], codigo_extra[i]) for i in range(cantidad - 1)
@@ -1638,6 +1646,7 @@ def suscribirse_post(
                 ),
                 status_code=429,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
     if intenta_prueba:
         solicitud_id = None
@@ -1681,6 +1690,7 @@ def suscribirse_post(
                 i18n.tr(request, exc.clave, **exc.parametros),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
                 prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
                 aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
             )
@@ -1697,6 +1707,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.verificacion_correo"),
                 status_code=503,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         except Exception:
             db.rollback()
@@ -1726,6 +1737,7 @@ def suscribirse_post(
             i18n.tr(request, exc.clave, **exc.parametros),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
             prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
             aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
         )

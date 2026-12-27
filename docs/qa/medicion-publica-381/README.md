@@ -13,9 +13,9 @@ las cookies y las peticiones observadas por CDP.
   `gtm.js?id=GTM-M8SMKDRH`. La etiqueta de Google Ads del contenedor hace su
   petición sin cookies (`gcs=G100`); no se crean `_ga`, `_gcl_au` ni cookies
   propias.
-- **Aceptar:** guarda `vie_medicion=1`, envía `consent update` con los cuatro
-  valores en `granted`, oculta el aviso y anuncia «Medición aceptada.». Google
-  crea entonces `_gcl_au` en el dominio actual.
+- **Aceptar:** guarda `vie_medicion=1` (en HTTPS `__Host-vie_medicion`), envía
+  `consent update` con los cuatro valores en `granted`, oculta el aviso y anuncia
+  «Medición aceptada.». Google crea entonces `_gcl_au` en el dominio actual.
 - **Rechazar tras aceptar:** guarda `vie_medicion=0`, envía `consent update` en
   `denied`, oculta el aviso y borra `_gcl_au` del dominio actual. Al recargar
   persiste `vie_medicion=0`, el aviso sigue oculto y el `dataLayer` arranca en

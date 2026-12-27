@@ -34,7 +34,10 @@ flowchart TD
   `ad_user_data`, `ad_personalization` y `analytics_storage` en `denied` antes de pedir
   `gtm.js`; el contenedor se carga igual para que Google Ads verifique la instalación.
 - La cookie propia `vie_medicion` vale `1` (aceptado) o `0` (rechazado) durante 180 días,
-  con `Path=/`, `SameSite=Lax` y `Secure` en HTTPS.
+  con `Path=/`, `SameSite=Lax` y `Secure` en HTTPS. En HTTPS se escribe como
+  `__Host-vie_medicion`, que el navegador restringe a host-only y `Secure`, para que una
+  cookie de un dominio padre no pueda suplantar la decisión; en HTTP local queda como
+  `vie_medicion`.
 - El aviso se abre desde el pie con «Preferencias de medición» y desde
   `/condiciones#medicion`. Al rechazar se actualiza el consentimiento y se borran las
   cookies de medición de Google del dominio actual.
