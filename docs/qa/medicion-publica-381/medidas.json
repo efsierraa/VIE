@@ -15,7 +15,7 @@
         "width": 920,
         "height": 168
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 159,
@@ -66,7 +66,7 @@
         "width": 0,
         "height": 0
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 0,
@@ -127,7 +127,7 @@
         "width": 920,
         "height": 168
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 159,
@@ -188,7 +188,7 @@
         "width": 0,
         "height": 0
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 0,
@@ -259,7 +259,7 @@
         "width": 0,
         "height": 0
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 0,
@@ -310,7 +310,7 @@
         "width": 920,
         "height": 168
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 159,
@@ -361,7 +361,7 @@
         "width": 920,
         "height": 168
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 159,
@@ -405,7 +405,7 @@
       "overflowX": 0,
       "avisoHidden": null,
       "aviso": null,
-      "buttons": [],
+      "botones": [],
       "cookie": "",
       "gtmScript": false,
       "gtmSrc": null,
@@ -421,7 +421,7 @@
       "overflowX": 0,
       "avisoHidden": null,
       "aviso": null,
-      "buttons": [],
+      "botones": [],
       "cookie": "",
       "gtmScript": false,
       "gtmSrc": null,
@@ -444,7 +444,7 @@
         "width": 374,
         "height": 258
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 169,
@@ -495,7 +495,7 @@
         "width": 374,
         "height": 258
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 169,
@@ -546,7 +546,7 @@
         "width": 304,
         "height": 350
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceptar medición",
           "w": 276,
@@ -590,7 +590,7 @@
         "width": 304,
         "height": 330
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Accept measurement",
           "w": 276,
@@ -634,7 +634,7 @@
         "width": 304,
         "height": 350
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Aceitar medição",
           "w": 276,
@@ -678,7 +678,7 @@
         "width": 304,
         "height": 370
       },
-      "buttons": [
+      "botones": [
         {
           "text": "Accepter la mesure",
           "w": 276,

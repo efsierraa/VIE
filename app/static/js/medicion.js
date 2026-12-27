@@ -100,8 +100,9 @@
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
     : function () { window.dataLayer.push(arguments); };
-  window.gtag("consent", "default", consentimiento(decisionInicial === "1"));
+  window.gtag("consent", "default", consentimiento(false));
   window.gtag("js", new Date());
+  if (decisionInicial === "1") window.gtag("consent", "update", consentimiento(true));
   if (decisionInicial === "0") borrarCookiesDeMedicion();
   cargarContenedor();
 
