@@ -25,11 +25,37 @@
   const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
   const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
   const CLAVE_ESPERA_API = "__vieModoDeveloperEsperaApi";
-  // Antes de que cargue RestauracionBarras no existe el contrato compartido;
-  // este fallback replica RUTAS_DEVELOPER y debe mantenerse sincronizado con
-  // restauracion_barras.js. En cuanto la API está disponible se prioriza
-  // rutaEsDeveloper()/RUTAS_DEVELOPER.
+  // El servidor expone la ruta única del laboratorio en
+  // <body data-rutas-developer="/developer /developer/">; restauracion_barras.js
+  // la parsea del DOM y la publica en su API. En cuanto la API está disponible
+  // se prioriza rutaEsDeveloper()/RUTAS_DEVELOPER; si aún no cargó se lee el
+  // atributo del body y el fallback conservador solo cubre su ausencia (por
+  // ejemplo Node/VM sin DOM de body).
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
+  function leerRutasDeveloperDom() {
+    try {
+      if (typeof document === "undefined" || !document || !document.body) {
+        return null;
+      }
+      const body = document.body;
+      const candidatos = [
+        body.dataset && typeof body.dataset.rutasDeveloper === "string"
+          ? body.dataset.rutasDeveloper
+          : null,
+        typeof body.getAttribute === "function"
+          ? body.getAttribute("data-rutas-developer")
+          : null,
+      ];
+      for (const valor of candidatos) {
+        if (typeof valor !== "string") continue;
+        const rutas = valor.split(/\s+/).filter(Boolean);
+        if (rutas.length > 0) return rutas;
+      }
+    } catch (err) {
+      // Sin acceso al body se usa el fallback conservador.
+    }
+    return null;
+  }
   let forzadoPendiente = false;
   let esperaApiInstalada = false;
 
@@ -87,6 +113,8 @@
           return Boolean(rutas.includes(pathname));
         }
       }
+      const rutasDom = leerRutasDeveloperDom();
+      if (rutasDom) return rutasDom.includes(pathname);
       return RUTAS_DEVELOPER_FALLBACK.includes(pathname);
     } catch (err) {
       return false;

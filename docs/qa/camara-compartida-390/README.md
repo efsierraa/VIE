@@ -50,14 +50,21 @@ medidos quedaron en `medidas.json`.
 
 ## Mediciones
 
-`medidas.json` incluye `metadata` con fecha UTC, rama, commit, servidor, navegador,
-protocolo, páginas y anchos. En `pasos`, `antes` describe la página y el menú antes de
-abrir el diálogo; `estado` describe el diálogo abierto; `foco` describe el estado tras
-cerrarlo. Las claves booleanas `select`, `guardar`, `permitir`, `estabilizacion` y
-`restauracion` indican si ese elemento está presente en el DOM, no si está habilitado;
-`estado.abierto` indica si el `<dialog>` está abierto y `foco.dialogo_abierto` si quedó
-abierto después de cerrar. Las claves de presencia de página (`menu`, `fab`, `asistente`,
-`en_menu`, `en_botones`, etc.) viven solo en `antes`.
+`medidas.json` incluye `metadata` con `esquema` (`camara-compartida-390-v1`), fecha UTC,
+rama, commit, servidor, navegador, protocolo, páginas y anchos. En `pasos`, `antes`
+describe la página y el menú antes de abrir el diálogo; `estado` describe el diálogo
+abierto; `foco` describe el estado tras cerrarlo. Las claves booleanas `select`,
+`guardar`, `permitir`, `estabilizacion` y `restauracion` indican si ese elemento está
+presente en el DOM, no si está habilitado; `estado.abierto` indica si el `<dialog>` está
+abierto y `foco.dialogo_abierto` si quedó abierto después de cerrar. Las claves de
+presencia de página (`menu`, `fab`, `asistente`, `en_menu`, `en_botones`, etc.) viven
+solo en `antes`. `trigger_menu` significa que el disparador está dentro de `#menu-panel`;
+`trigger_inline` significa que está fuera del menú, en el contenido de la página (en
+`/soporte`, dentro de `.soporte-botones`). Los pasos `*_pagina` incluyen `overflow`, que
+es `scrollWidth > clientWidth`. `errores_consola_esperados` vacío significa que esta
+corrida no esperaba ningún error de consola; no es una medición omitida. Los anchos de
+documento y diálogo se repiten en cada paso como evidencia cruda por página, aunque
+`metadata.anchos` fija los viewports probados.
 
 ## Límites
 
