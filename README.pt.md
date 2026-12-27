@@ -384,7 +384,9 @@ A superadministração pode habilitar o **modo desenvolvedor** em contas especí
 que abre `/developer`: um laboratório que reutiliza o leitor e o restaurador experimentais,
 grava a câmera sem áudio com `MediaRecorder`, permite reproduzir e inspecionar o vídeo,
 recortá-lo, corrigir a etiqueta da guia e salvar ou enviar a captura para
-`soporte@vie-app.co` (vídeo + JSON com logs e metadados). O vídeo e o JSON são salvos na
+`soporte@vie-app.co` (vídeo + JSON com logs e metadados). A etiqueta da guia pode ser
+preenchida com o leitor USB ou Bluetooth de códigos de barras em modo teclado e corrigida
+antes de confirmar; o campo continua editável e a confirmação não é marcada sozinha. O vídeo e o JSON são salvos na
 pasta local que a pessoa escolhe no navegador (por exemplo, `ignored/test_material` da
 sua cópia do repositório); o servidor não os mantém e só recebe o vídeo ao enviá-lo por
 e-mail. A captura fica pendente de confirmação e não modifica `datasets/escaneo-guias/`.

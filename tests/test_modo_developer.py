@@ -283,11 +283,23 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert "/static/js/registro_ia.js" in html
     assert "/static/js/escaneo_barras.js" in html
     assert "/static/js/restauracion_barras.js" in html
+    assert "/static/js/lector_usb.js" in html
     assert "/static/js/configuracion_camara.js" in html
     assert "/static/js/modo_developer.js" in html
     assert html.index('<script src="/static/js/registro_ia.js') < html.index('<script src="/static/js/escaneo_barras.js')
     assert html.index('<script src="/static/js/escaneo_barras.js') < html.index('<script src="/static/js/restauracion_barras.js')
+    assert html.index('/static/js/restauracion_barras.js') < html.index('/static/js/lector_usb.js')
+    assert html.index("/static/js/lector_usb.js") < html.index("/static/js/modo_developer.js")
     assert html.index("/static/js/configuracion_camara.js") < html.index("/static/js/modo_developer.js")
+    inicio_lector = html.index('<script src="/static/js/lector_usb.js')
+    etiqueta_lector = html[inicio_lector:html.index(">", inicio_lector)]
+    assert "defer" in etiqueta_lector
+    inicio_input = html.index('id="developer-etiqueta"')
+    bloque_input = html[inicio_input:html.index(">", inicio_input)]
+    assert "data-lector-usb" in bloque_input
+    assert 'aria-describedby="developer-etiqueta-ayuda developer-etiqueta-estado"' in bloque_input
+    assert html.index('id="developer-etiqueta"') < html.index('id="developer-etiqueta-estado"')
+    assert html.index('id="developer-etiqueta-estado"') < html.index('id="developer-confirmacion"')
     inicio_config = html.index('<script src="/static/js/configuracion_camara.js')
     etiqueta_config = html[inicio_config:html.index(">", inicio_config)]
     assert "defer" not in etiqueta_config and "async" not in etiqueta_config
@@ -341,6 +353,220 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     assert "dialogo-config-camara" not in codigo
     assert "config-camara-form" not in codigo
     assert "abrirConfigCamaraDev" not in codigo
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_lector_usb_llena_etiqueta_y_la_mantiene_editable():
+    script = r"""
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    checked: false,
+    hidden: false,
+    disabled: false,
+    value: "",
+    textContent: "",
+    _listeners: {},
+    _focus: 0,
+    _selection: null,
+    _eventos: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener(tipo, fn) {
+      (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+    dispatchEvent(evento) {
+      const tipo = evento && evento.type;
+      this._eventos.push(tipo);
+      for (const fn of (this._listeners[tipo] || []).slice()) fn(evento);
+      return true;
+    },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() { this._focus += 1; },
+    setSelectionRange(inicio, fin) { this._selection = [inicio, fin]; },
+    replaceChildren() {},
+    play() { return Promise.resolve(); },
+    pause() {},
+    load() {},
+    removeAttribute() {},
+  };
+}
+
+function crearEntorno(conLector) {
+  const listeners = {};
+  const documentListeners = {};
+  const elementos = new Map();
+  const capturador = { opciones: null, creado: 0 };
+  const documento = {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+  };
+  const ventana = {
+    location: { pathname: "/developer" },
+    t(clave) { return clave; },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener() {},
+    EscaneoBarras: {
+      crearLector() {
+        return { detectar() { return Promise.resolve(null); }, liberar() {} };
+      },
+    },
+    RestauracionBarras: {
+      RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+      rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+      forzarRestauracionIa() { return true; },
+    },
+  };
+  if (conLector) {
+    ventana.LectorUSB = {
+      crearCapturador(opciones) {
+        capturador.creado += 1;
+        capturador.opciones = opciones;
+        return { destruir() {}, pausar() {}, reanudar() {}, reiniciarDedupe() {} };
+      },
+      tieneCapturador() { return capturador.creado > 0; },
+    };
+  }
+  global.document = documento;
+  global.window = ventana;
+  global.localStorage = {
+    getItem() { return null; },
+    setItem() {},
+    removeItem() {},
+  };
+  delete require.cache[ruta];
+  require(ruta);
+  return { documento, ventana, listeners, capturador };
+}
+
+const entorno = crearEntorno(true);
+const etiqueta = entorno.documento.getElementById("developer-etiqueta");
+const estado = entorno.documento.getElementById("developer-etiqueta-estado");
+const confirmacion = entorno.documento.getElementById("developer-confirmacion");
+etiqueta.disabled = false;
+confirmacion.checked = false;
+
+entorno.capturador.opciones.alEscanear(" JTC000282490061 ", {dentroCampo: false, terminal: "Enter"});
+const valida = {
+  creado: entorno.capturador.creado,
+  valor: etiqueta.value,
+  disabled: etiqueta.disabled,
+  eventos: etiqueta._eventos.slice(),
+  foco: etiqueta._focus,
+  seleccion: etiqueta._selection,
+  estado: estado.textContent,
+  estadoOculto: estado.hidden,
+  confirmacion: confirmacion.checked,
+};
+
+entorno.capturador.opciones.alEscanear("texto con espacios", {dentroCampo: false, terminal: "Enter"});
+const invalida = {
+  valor: etiqueta.value,
+  estado: estado.textContent,
+  estadoOculto: estado.hidden,
+  foco: etiqueta._focus,
+  disabled: etiqueta.disabled,
+};
+
+etiqueta.disabled = true;
+entorno.capturador.opciones.alEscanear("ABC12345", {dentroCampo: false, terminal: "Enter"});
+const deshabilitada = {
+  valor: etiqueta.value,
+  estado: estado.textContent,
+  disabled: etiqueta.disabled,
+};
+
+etiqueta.disabled = false;
+etiqueta.value = "MANUAL-123";
+etiqueta.dispatchEvent(new Event("input", {bubbles: true}));
+const manual = {
+  valor: etiqueta.value,
+  disabled: etiqueta.disabled,
+  estado: estado.textContent,
+  estadoOculto: estado.hidden,
+};
+
+// Sin LectorUSB disponible, la página sigue cargando y el campo queda manual.
+const sinLector = crearEntorno(false);
+const etiquetaSinLector = sinLector.documento.getElementById("developer-etiqueta");
+etiquetaSinLector.value = "MANUAL-456";
+etiquetaSinLector.dispatchEvent(new Event("input", {bubbles: true}));
+
+process.stdout.write(JSON.stringify({
+  valida, invalida, deshabilitada, manual,
+  sinLector: {
+    creado: sinLector.capturador.creado,
+    valor: etiquetaSinLector.value,
+    disabled: etiquetaSinLector.disabled,
+  },
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos["valida"] == {
+        "creado": 1,
+        "valor": "JTC000282490061",
+        "disabled": False,
+        "eventos": ["input"],
+        "foco": 1,
+        "seleccion": [15, 15],
+        "estado": "developer.lector_etiqueta_llena",
+        "estadoOculto": False,
+        "confirmacion": False,
+    }
+    assert datos["invalida"] == {
+        "valor": "JTC000282490061",
+        "estado": "developer.lector_etiqueta_invalida",
+        "estadoOculto": False,
+        "foco": 1,
+        "disabled": False,
+    }
+    assert datos["deshabilitada"] == {
+        "valor": "JTC000282490061",
+        "estado": "developer.lector_etiqueta_invalida",
+        "disabled": True,
+    }
+    assert datos["manual"] == {
+        "valor": "MANUAL-123",
+        "disabled": False,
+        "estado": "",
+        "estadoOculto": True,
+    }
+    assert datos["sinLector"] == {
+        "creado": 0,
+        "valor": "MANUAL-456",
+        "disabled": False,
+    }
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

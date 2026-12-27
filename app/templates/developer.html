@@ -85,11 +85,13 @@
   <div class="developer-paso" id="developer-paso-etiquetar">
     <h3>{{ t('developer.paso_etiquetar') }}</h3>
     <label for="developer-etiqueta">{{ t('developer.etiqueta') }}</label>
-    <input id="developer-etiqueta" name="etiqueta" required minlength="6" maxlength="40"
+    <input id="developer-etiqueta" name="etiqueta" data-lector-usb required minlength="6" maxlength="40"
            pattern="{{ patron_etiqueta }}" title="{{ t('developer.etiqueta_title') }}"
            placeholder="{{ t('developer.etiqueta_placeholder') }}" autocomplete="off"
-           autocapitalize="none" spellcheck="false" aria-describedby="developer-etiqueta-ayuda">
+           autocapitalize="none" spellcheck="false"
+           aria-describedby="developer-etiqueta-ayuda developer-etiqueta-estado">
     <p id="developer-etiqueta-ayuda" class="hint">{{ t('developer.etiqueta_ayuda') }}</p>
+    <p id="developer-etiqueta-estado" class="hint" role="status" aria-live="polite" hidden></p>
     <label class="check" for="developer-confirmacion">
       <input type="checkbox" id="developer-confirmacion" name="confirmacion_etiqueta">
       {{ t('developer.confirmacion_etiqueta') }}
@@ -189,5 +191,6 @@
 <script src="{{ estatico('/static/js/registro_ia.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/modo_developer.js') }}" defer></script>
 {% endblock %}

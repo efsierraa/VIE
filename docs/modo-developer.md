@@ -119,7 +119,13 @@ confirmación si hay una captura sin guardar y no destruye el original de una ca
 que ya esté en la lista.
 
 **3. Etiquetar y confirmar.** La etiqueta de la guía se valida con
-`[A-Za-z0-9-]{6,40}` y se puede escribir o corregir antes de guardar. Es obligatoria
+`[A-Za-z0-9-]{6,40}` y se puede escribir o corregir antes de guardar. El campo
+(`#developer-etiqueta`) acepta el **lector USB o Bluetooth de códigos de barras en modo
+teclado** mediante `app/static/js/lector_usb.js`: una lectura que cumpla el patrón
+llena el campo, actualiza los botones, avisa junto al campo y lo deja enfocado y
+editable para corregir; una lectura que no cumpla el patrón avisa sin sobrescribir el
+valor. Sin lector disponible, el campo se escribe a mano. El lector solo llena la
+etiqueta y no marca la confirmación. Es obligatoria
 la casilla «Confirmo que revisé el video y que esta etiqueta es el texto real de la
 guía, no la lectura del lector»; además se aceptan notas opcionales (máximo 500
 caracteres) y confianza opcional (alta, media o baja). **Guardar captura**,
@@ -403,7 +409,9 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
   filtros de calidad, rollback de archivos si falla la base, construcción del NPZ con
   video_id largo y muestras, confirmación obligatoria de etiqueta y flujo dry-run.
 - `tests/test_modo_developer.py`: activación/revocación por superadmin, 403 sin flag,
-  página y scripts, CSP, validaciones de etiqueta/consentimiento/confirmación/notas/
+  página y scripts (incluido `lector_usb.js` y `data-lector-usb` en la etiqueta), CSP,
+  llenado de la etiqueta con lector USB editable, validaciones de
+  etiqueta/consentimiento/confirmación/notas/
   confianza/logs/duración/tamaño, rango no destructivo y metadatos, duplicado
   idempotente, ausencia de archivos en el servidor, descarga JSON ajena 404, envío con
   video subido y adjuntos en memoria, coincidencia de SHA-256/MIME, idempotencia y

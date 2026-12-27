@@ -175,7 +175,9 @@ Platform superadministration can enable **developer mode** on specific accounts 
 opens `/developer`: a lab that reuses the experimental reader and restorer, records the
 camera without audio with `MediaRecorder`, lets you play and inspect the video, trim it,
 correct the package label, and save or send the capture to `soporte@vie-app.co` (video +
-JSON with logs and metadata). The video and its JSON are saved in the local folder the
+JSON with logs and metadata). The package label can be filled with the USB or Bluetooth
+barcode reader in keyboard mode and corrected before confirming; the field stays editable
+and confirmation is not checked automatically. The video and its JSON are saved in the local folder the
 person chooses in the browser (for example, `ignored/test_material` in their checkout);
 the server does not keep them and only receives the video when it is sent by email. The
 capture remains pending confirmation and does not modify `datasets/escaneo-guias/`.
