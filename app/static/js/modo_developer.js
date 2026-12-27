@@ -1000,6 +1000,7 @@
       // pageshow sintético sin persisted se reaplica de forma conservadora.
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
+      detenerLectorEtiqueta();
       iniciarLectorEtiqueta();
     };
     registrarManejadorDeveloper("pageshow", manejador);
@@ -1042,17 +1043,14 @@
     let fuente = etiquetaInput.getAttribute("pattern") || "^[A-Za-z0-9-]{6,40}$";
     if (!fuente.startsWith("^")) fuente = "^" + fuente;
     if (!fuente.endsWith("$")) fuente += "$";
-    PATRON_ETIQUETA = new RegExp(fuente);
+    const patron = new RegExp(fuente);
+    PATRON_ETIQUETA = new RegExp(patron.source, patron.flags.replace(/[gy]/g, ""));
   } catch (err) {
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
   }
 
   function etiquetaCumplePatron(valor) {
-    // Reinicia lastIndex por si un pattern futuro cambia a flags g/y.
-    PATRON_ETIQUETA.lastIndex = 0;
-    const cumple = PATRON_ETIQUETA.test(valor);
-    PATRON_ETIQUETA.lastIndex = 0;
-    return cumple;
+    return PATRON_ETIQUETA.test(valor);
   }
 
   function mostrarEstadoEtiquetaLector(claveI18n) {
@@ -1083,6 +1081,7 @@
   // foco de la página y la deja editable; si la lectura cambia el valor, se
   // desmarca la confirmación para que la persona vuelva a confirmar la etiqueta.
   let capturadorLectorEtiqueta = null;
+  let falloCreacionLectorEtiqueta = false;
 
   function hayDialogoAbiertoQueBloqueaEtiqueta() {
     try {
@@ -1120,6 +1119,7 @@
       }
       const valorAnterior = etiquetaInput.value;
       etiquetaInput.value = valor;
+      if (typeof etiquetaInput.setCustomValidity === "function") etiquetaInput.setCustomValidity("");
       if (valorAnterior !== valor && confirmacionCheck) {
         confirmacionCheck.checked = false;
         actualizarBotones();
@@ -1140,7 +1140,9 @@
     // En /developer no hay otro capturador; si algún módulo ya instaló uno en
     // este documento no se duplican listeners globales (mismo criterio que
     // verificacion_documento.js).
-    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
+    if (!falloCreacionLectorEtiqueta
+      && typeof api.tieneCapturador === "function"
+      && api.tieneCapturador(document)) return;
     try {
       capturadorLectorEtiqueta = api.crearCapturador({
         alEscanear: aplicarLecturaLectorEtiqueta,
@@ -1148,12 +1150,14 @@
           if (!info || info.tipo !== "overflow") return;
           const clave = etiquetaInput && etiquetaInput.disabled
             ? "developer.lector_etiqueta_bloqueada"
-            : "developer.lector_etiqueta_invalida";
+            : "developer.lector_etiqueta_larga";
           mostrarEstadoEtiquetaLector(clave);
         },
       });
+      falloCreacionLectorEtiqueta = false;
     } catch (err) {
       capturadorLectorEtiqueta = null;
+      falloCreacionLectorEtiqueta = true;
       console.error("iniciar lector USB de la etiqueta:", err);
     }
   }

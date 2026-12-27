@@ -3507,6 +3507,7 @@
   "developer.lector_etiqueta_aplicada": "Etiqueta preenchida pelo leitor USB ou Bluetooth; você pode corrigi-la.",
   "developer.lector_etiqueta_invalida": "A leitura do leitor USB ou Bluetooth não é uma etiqueta válida: use de 6 a 40 letras, números ou hífens. A etiqueta anterior é mantida.",
   "developer.lector_etiqueta_bloqueada": "A leitura do leitor USB ou Bluetooth não foi aplicada: o campo da etiqueta fica bloqueado enquanto a captura é salva ou enviada.",
+  "developer.lector_etiqueta_larga": "A leitura do leitor USB ou Bluetooth é longa demais para a etiqueta.",
   "developer.camara_iniciar": "Abrir câmera",
   "developer.camara_detener": "Fechar câmera",
   "developer.camara_config_ayuda": "Escolha a câmera para gravar e escanear e, se precisar, a estabilização por rajada. A restauração experimental com IA fica ativa neste laboratório. A referência e as especificações da câmera são salvas com a captura.",

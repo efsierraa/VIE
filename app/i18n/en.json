@@ -3507,6 +3507,7 @@
   "developer.lector_etiqueta_aplicada": "Label filled by the USB or Bluetooth reader; you can correct it.",
   "developer.lector_etiqueta_invalida": "The USB or Bluetooth reader output is not a valid label: use 6 to 40 letters, digits, or hyphens. The previous label is kept.",
   "developer.lector_etiqueta_bloqueada": "USB or Bluetooth reader output not applied: the label field is locked while the capture is saved or sent.",
+  "developer.lector_etiqueta_larga": "The USB or Bluetooth reader output is too long for the label.",
   "developer.camara_iniciar": "Open camera",
   "developer.camara_detener": "Close camera",
   "developer.camara_config_ayuda": "Choose the camera to record and scan and, if needed, burst stabilization. Experimental AI restoration stays active in this lab. The camera reference and specifications are saved with the capture.",

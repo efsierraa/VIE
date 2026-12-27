@@ -3507,6 +3507,7 @@
   "developer.lector_etiqueta_aplicada": "Étiquette remplie par le lecteur USB ou Bluetooth ; vous pouvez la corriger.",
   "developer.lector_etiqueta_invalida": "La lecture du lecteur USB ou Bluetooth n’est pas une étiquette valide : utilisez de 6 à 40 lettres, chiffres ou tirets. L’étiquette précédente est conservée.",
   "developer.lector_etiqueta_bloqueada": "Lecture du lecteur USB ou Bluetooth non appliquée : le champ de l’étiquette est bloqué pendant l’enregistrement ou l’envoi de la capture.",
+  "developer.lector_etiqueta_larga": "La lecture du lecteur USB ou Bluetooth est trop longue pour l’étiquette.",
   "developer.camara_iniciar": "Ouvrir la caméra",
   "developer.camara_detener": "Fermer la caméra",
   "developer.camara_config_ayuda": "Choisissez la caméra pour enregistrer et scanner et, au besoin, la stabilisation par rafale. La restauration expérimentale par IA reste active dans ce laboratoire. La référence et les spécifications de la caméra sont enregistrées avec la capture.",
