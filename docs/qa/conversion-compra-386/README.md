@@ -58,7 +58,10 @@ Google, la CSP y los errores de consola.
 | 1280×900 | `/suscripcion/estado/<token>` pendiente | 0 | no aplica | no aplica | no (sin `medicion.js`) |
 | 1280×900 | `/` con aceptación | 0 | oculto | ocultos | no |
 
-Las medidas completas están en `medidas.json`.
+Las medidas completas están en `medidas.json`: `secreto_en_html` es una lista
+(vacía si no apareció ningún secreto), `token_en_html` y `token_en_url` son
+booleanos y `peticiones_total` cuenta todas las peticiones de red de la página
+(incluidas las de Google listadas en `peticiones_google`).
 
 ## Límites
 

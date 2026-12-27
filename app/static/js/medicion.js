@@ -210,7 +210,14 @@
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
     compraPublicada = true;
-    window.dataLayer.push(compra);
+    if (
+      Array.isArray(window.dataLayer)
+      && typeof window.dataLayer.push === "function"
+    ) {
+      window.dataLayer.push(compra);
+    } else {
+      console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
+    }
   }
 
   window.dataLayer = window.dataLayer || [];

@@ -23,10 +23,12 @@
   class="card suscripcion-estado{% if resumen.acceso %} suscripcion-estado-ok{% endif %}"
   data-suscripcion-estado
   data-estado="{{ estado_actual|e }}"
-  {% if token %}data-estado-url="/api/suscripcion/estado/{{ token|urlencode|e }}"{% endif %}
+  {% if token %}
+  data-estado-url="/api/suscripcion/estado/{{ token|urlencode|e }}"
   data-estados-terminales="{{ estados_terminales|join(',')|e }}"
   data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando')|e }}"
   data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"
+  {% endif %}
   aria-labelledby="estado-suscripcion-titulo"
 >
   <p class="landing-eyebrow">{{ t('suscripcion.estado_pagina.eyebrow_prueba') if (en_prueba or prueba_vencida) else t('suscripcion.estado_pagina.eyebrow') }}</p>
