@@ -1,0 +1,13 @@
+{
+  "tiene_gpu": true,
+  "gpu_listo": true,
+  "ms_gpu": 11.9,
+  "max_diff_logp_gpu_vs_cpu": 0.00006103515625,
+  "ms_tres_perfiles_gpu": 164.2,
+  "salidas": [
+    {"esperado": "48751783997", "leido": "48751783997"},
+    {"esperado": "JTC000272949224", "leido": "JTC000272949224"},
+    {"esperado": "JTC000282490061", "leido": "JTC000282490061"}
+  ],
+  "gpu_tras_uso": true
+}

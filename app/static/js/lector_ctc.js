@@ -1,0 +1,681 @@
+// Lector directo Code128 (CTC 1D) para el lector de guías con webcam.
+// Infiere el texto desde el perfil 1D crudo de 640 muestras con dos modelos
+// pequeños (B: CTC; D: CTC con cabeza auxiliar descartada en inferencia) y
+// acepta la lectura por acuerdo o confianza calibrada en validación.
+(function () {
+  "use strict";
+
+  const CLASES = 108;
+  const BLANK = 107;
+  const INICIO_B = 104;
+  const PARADA = 106;
+  const LARGO_PERFIL = 640;
+  const PASOS_CTC = 320;
+  const UMBRAL_CONFIANZA = -0.316;
+  const BEAM = 24;
+  const TOP_K = 12;
+  const MAX_LARGO = 24;
+  const DILATACIONES = [1, 2, 4, 8];
+  const URLS = [
+    { clave: "b", meta: "/static/modelo_lector_ctc_b.json", bin: "/static/modelo_lector_ctc_b.bin" },
+    { clave: "d", meta: "/static/modelo_lector_ctc_d.json", bin: "/static/modelo_lector_ctc_d.bin" },
+  ];
+  const PATRON_TEXTO = /^[A-Za-z0-9-]{6,40}$/;
+  const WGSL_CTC = `
+struct Parametros {
+  in_c: u32,
+  out_c: u32,
+  len: u32,
+  in_len: u32,
+  k: u32,
+  dil: u32,
+  pad: u32,
+  modo: u32,
+  stride: u32,
+  r0: u32,
+  r1: u32,
+  r2: u32,
+};
+@group(0) @binding(0) var<storage, read> entrada: array<f32>;
+@group(0) @binding(1) var<storage, read_write> salida: array<f32>;
+@group(0) @binding(2) var<storage, read> pesos: array<f32>;
+@group(0) @binding(3) var<storage, read> sesgo: array<f32>;
+@group(0) @binding(4) var<uniform> p: Parametros;
+@group(0) @binding(5) var<storage, read> residual: array<f32>;
+fn erfAprox(x: f32) -> f32 {
+  let signo = select(-1.0, 1.0, x >= 0.0);
+  let ax = abs(x);
+  let t = 1.0 / (1.0 + 0.3275911 * ax);
+  let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t) * exp(-ax * ax);
+  return signo * y;
+}
+fn gelu(v: f32) -> f32 {
+  return 0.5 * v * (1.0 + erfAprox(v * 0.7071067811865475));
+}
+@compute @workgroup_size(64)
+fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let x = gid.x;
+  let oc = gid.y;
+  if (x >= p.len || oc >= p.out_c) { return; }
+  var suma = sesgo[oc];
+  for (var ic: u32 = 0u; ic < p.in_c; ic = ic + 1u) {
+    let base_entrada = ic * p.in_len;
+    let base_peso = (oc * p.in_c + ic) * p.k;
+    for (var kk: u32 = 0u; kk < p.k; kk = kk + 1u) {
+      let ix = i32(x * p.stride + kk * p.dil) - i32(p.pad);
+      if (ix >= 0 && ix < i32(p.in_len)) {
+        suma = suma + entrada[base_entrada + u32(ix)] * pesos[base_peso + kk];
+      }
+    }
+  }
+  var v = suma;
+  if (p.modo == 1u) {
+    v = gelu(v);
+  } else if (p.modo == 3u) {
+    v = suma + residual[oc * p.len + x];
+  }
+  salida[oc * p.len + x] = v;
+}
+`;
+
+  let modelosCargados = null;
+  let promesaCarga = null;
+  let generacion = 0;
+  const estadoGpu = {
+    probado: false, disponible: false, roto: false, device: null,
+    pipeline: null, layout: null, modulo: null, lista: null,
+    grafos: new WeakMap(), pesos: new WeakMap(), cola: Promise.resolve(),
+  };
+
+  function erfAprox(x) {
+    const signo = x >= 0 ? 1 : -1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t
+      - 0.284496736) * t + 0.254829592) * t) * Math.exp(-ax * ax);
+    return signo * y;
+  }
+
+  function gelu(v) {
+    return 0.5 * v * (1 + erfAprox(v * 0.7071067811865475));
+  }
+
+  function percentiles(valores) {
+    const copia = Array.from(valores).sort((a, b) => a - b);
+    const n = copia.length;
+    const interp = (q) => {
+      const pos = q * (n - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.ceil(pos);
+      return copia[lo] + (copia[hi] - copia[lo]) * (pos - lo);
+    };
+    return [interp(0.02), interp(0.98)];
+  }
+
+  function normalizar(perfil) {
+    const [lo, hi] = percentiles(perfil);
+    const rango = hi - lo + 1e-6;
+    const out = new Float32Array(LARGO_PERFIL);
+    for (let i = 0; i < LARGO_PERFIL; i += 1) {
+      const v = i < perfil.length ? perfil[i] : 0;
+      out[i] = Math.max(0, Math.min(1.3, (v - lo) / rango));
+    }
+    return out;
+  }
+
+  function leerPesos(meta, buffer) {
+    if (!meta || !Array.isArray(meta.layers)) {
+      throw new Error("Modelo CTC inválido: falta meta.layers");
+    }
+    const esperados = meta.layers.reduce(
+      (s, l) => s + l.shape.reduce((a, b) => a * b, 1), 0);
+    if (buffer.byteLength !== esperados * 4) {
+      throw new Error("Tamaño de pesos CTC no coincide con el modelo");
+    }
+    const flotantes = new Float32Array(buffer);
+    const capas = {};
+    let pos = 0;
+    for (const capa of meta.layers) {
+      const total = capa.shape.reduce((a, b) => a * b, 1);
+      const datos = flotantes.slice(pos, pos + total);
+      pos += total;
+      const m = /\.(weight|bias)$/.exec(capa.name);
+      if (!m) throw new Error("Capa desconocida en el modelo CTC: " + capa.name);
+      const nombre = capa.name.slice(0, -m[0].length);
+      if (!capas[nombre]) capas[nombre] = {};
+      if (m[1] === "weight") capas[nombre].w = datos;
+      else capas[nombre].b = datos;
+    }
+    for (const nombre of ["head", "down", "stem.0", "stem.2"]) {
+      if (!capas[nombre] || !capas[nombre].w || !capas[nombre].b) {
+        throw new Error("Modelo CTC incompleto: falta " + nombre);
+      }
+    }
+    return { meta, capas, c: meta.c || 48 };
+  }
+
+  function conv1d(entrada, inC, lenIn, capa, dil, pad, stride, activarGelu) {
+    const w = capa.w;
+    const b = capa.b;
+    const k = w.length / (b.length * inC);
+    const outC = b.length;
+    const lenOut = Math.floor(
+      (lenIn + 2 * pad - dil * (k - 1) - 1) / stride) + 1;
+    const salida = new Float32Array(outC * lenOut);
+    for (let oc = 0; oc < outC; oc += 1) {
+      const bias = b[oc];
+      const ob = oc * lenOut;
+      for (let x = 0; x < lenOut; x += 1) salida[ob + x] = bias;
+      for (let ic = 0; ic < inC; ic += 1) {
+        const ib = ic * lenIn;
+        const wb = (oc * inC + ic) * k;
+        for (let kk = 0; kk < k; kk += 1) {
+          const wv = w[wb + kk];
+          if (wv === 0) continue;
+          const off = kk * dil - pad;
+          let x0 = 0;
+          let x1 = lenOut - 1;
+          if (stride === 1) {
+            if (off < 0) x0 = Math.max(x0, -off);
+            if (off + lenOut - 1 >= lenIn) x1 = Math.min(x1, lenIn - 1 - off);
+          } else {
+            x0 = Math.max(0, Math.ceil(-off / stride));
+            x1 = Math.min(lenOut - 1, Math.floor((lenIn - 1 - off) / stride));
+          }
+          for (let x = x0; x <= x1; x += 1) {
+            salida[ob + x] += wv * entrada[ib + x * stride + off];
+          }
+        }
+      }
+      if (activarGelu) {
+        for (let x = 0; x < lenOut; x += 1) {
+          salida[ob + x] = gelu(salida[ob + x]);
+        }
+      }
+    }
+    return { datos: salida, canales: outC, largo: lenOut };
+  }
+
+  function sumarResidual(a, r) {
+    for (let i = 0; i < a.length; i += 1) a[i] += r[i];
+    return a;
+  }
+
+  function inferir(modelo, perfil) {
+    const capas = modelo.capas;
+    const c = modelo.c;
+    let h = conv1d(perfil, 1, LARGO_PERFIL, capas["stem.0"], 1, 3, 1, true);
+    h = conv1d(h.datos, c, LARGO_PERFIL, capas["stem.2"], 1, 2, 1, true);
+    let actual = h.datos;
+    for (let i = 0; i < 4; i += 1) {
+      const dil = DILATACIONES[i];
+      const residuo = actual;
+      const a = conv1d(residuo, c, LARGO_PERFIL, capas[`bloques.${i}.conv1`],
+        dil, 2 * dil, 1, true);
+      const b = conv1d(a.datos, c, LARGO_PERFIL, capas[`bloques.${i}.conv2`],
+        1, 1, 1, false);
+      actual = sumarResidual(b.datos, residuo);
+    }
+    let d = conv1d(actual, c, LARGO_PERFIL, capas.down, 1, 1, 2, false);
+    actual = d.datos;
+    const c2 = d.canales;
+    for (let i = 0; i < 4; i += 1) {
+      const dil = DILATACIONES[i];
+      const residuo = actual;
+      const a = conv1d(residuo, c2, PASOS_CTC, capas[`bloques2.${i}.conv1`],
+        dil, 2 * dil, 1, true);
+      const b = conv1d(a.datos, c2, PASOS_CTC, capas[`bloques2.${i}.conv2`],
+        1, 1, 1, false);
+      actual = sumarResidual(b.datos, residuo);
+    }
+    const logits = conv1d(actual, c2, PASOS_CTC, capas.head, 1, 0, 1, false);
+    const lp = logSoftmaxDesdeLogits(logits.datos, CLASES, logits.largo);
+    return { logp: lp, T: logits.largo };
+  }
+
+  function logSoftmaxDesdeLogits(datos, clases, L) {
+    const lp = new Float32Array(L * clases);
+    for (let t = 0; t < L; t += 1) {
+      let max = -Infinity;
+      for (let k = 0; k < clases; k += 1) {
+        const v = datos[k * L + t];
+        if (v > max) max = v;
+      }
+      let suma = 0;
+      for (let k = 0; k < clases; k += 1) {
+        suma += Math.exp(datos[k * L + t] - max);
+      }
+      const lse = max + Math.log(suma);
+      for (let k = 0; k < clases; k += 1) {
+        lp[t * clases + k] = datos[k * L + t] - lse;
+      }
+    }
+    return lp;
+  }
+
+  function lse(a, b) {
+    if (a === -Infinity) return b;
+    if (b === -Infinity) return a;
+    const m = a > b ? a : b;
+    return m + Math.log(Math.exp(a - m) + Math.exp(b - m));
+  }
+
+  function checksum(seq) {
+    // seq: cadena cuyos códigos son [104, d1..dk]; devuelve (104 + suma i*di) % 103
+    let acc = INICIO_B % 103;
+    for (let i = 1; i < seq.length; i += 1) {
+      acc = (acc + i * seq.charCodeAt(i)) % 103;
+    }
+    return acc;
+  }
+
+  function decodificarBeam(logp, T, opciones) {
+    opciones = opciones || {};
+    const beam = opciones.beam || BEAM;
+    const topK = opciones.topK || TOP_K;
+    const maxLargo = opciones.maxLargo || MAX_LARGO;
+    const chr = String.fromCharCode;
+    // beams: Map clave (fase + seq) -> [pb, pnb]
+    let beams = new Map();
+    beams.set("0", [0, -Infinity]);
+
+    function acumular(mapa, seq, fase, pb, pnb) {
+      const clave = chr(48 + fase) + seq;
+      let cur = mapa.get(clave);
+      if (!cur) {
+        cur = [-Infinity, -Infinity];
+        mapa.set(clave, cur);
+      }
+      if (pb !== undefined) cur[0] = lse(cur[0], pb);
+      if (pnb !== undefined) cur[1] = lse(cur[1], pnb);
+    }
+
+    for (let t = 0; t < T; t += 1) {
+      const base = t * CLASES;
+      // top-k globales de la fila (incluye blank como en el original)
+      const top = [];
+      for (let c = 0; c < CLASES; c += 1) {
+        const v = logp[base + c];
+        if (top.length < topK) {
+          top.push([c, v]);
+          top.sort((a, b) => b[1] - a[1]);
+        } else if (v > top[top.length - 1][1]) {
+          top[top.length - 1] = [c, v];
+          top.sort((a, b) => b[1] - a[1]);
+        }
+      }
+      const tokens = [];
+      for (const [c] of top) if (c !== BLANK) tokens.push(c);
+      const nuevo = new Map();
+      const blankLp = logp[base + BLANK];
+      for (const [clave, estado] of beams) {
+        const fase = clave.charCodeAt(0) - 48;
+        const seq = clave.slice(1);
+        const pb = estado[0];
+        const pnb = estado[1];
+        const baseLp = lse(pb, pnb);
+        if (baseLp > -Infinity) {
+          acumular(nuevo, seq, fase, baseLp + blankLp, undefined);
+        }
+        const ultimo = seq.length ? seq.charCodeAt(seq.length - 1) : -1;
+        const acc = seq.length ? checksum(seq) : 0;
+        for (let ti = 0; ti < tokens.length; ti += 1) {
+          const c = tokens[ti];
+          const lp = logp[base + c];
+          if (fase === 2) {
+            if (c === PARADA && pnb > -Infinity) {
+              acumular(nuevo, seq, fase, undefined, pnb + lp);
+            }
+            continue;
+          }
+          if (c === ultimo) {
+            if (pnb > -Infinity) {
+              acumular(nuevo, seq, fase, undefined, pnb + lp);
+            }
+            if (pb > -Infinity) {
+              extensiones(nuevo, seq, fase, acc, c, maxLargo, pb + lp,
+                acumular, chr);
+            }
+            continue;
+          }
+          if (baseLp > -Infinity) {
+            extensiones(nuevo, seq, fase, acc, c, maxLargo, baseLp + lp,
+              acumular, chr);
+          }
+        }
+      }
+      if (!nuevo.size) return null;
+      const lista = Array.from(nuevo.entries())
+        .map(([clave, v]) => [clave, lse(v[0], v[1])])
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, beam);
+      beams = new Map(lista.map(([clave]) => [clave, nuevo.get(clave)]));
+    }
+
+    let mejor = null;
+    for (const [clave, estado] of beams) {
+      const fase = clave.charCodeAt(0) - 48;
+      if (fase !== 2) continue;
+      const seq = clave.slice(1);
+      const score = lse(estado[0], estado[1]);
+      const texto = textoDeSeq(seq);
+      if (texto === null) continue;
+      if (!mejor || score > mejor.score) {
+        mejor = { texto, score, puntaje: score / texto.length };
+      }
+    }
+    return mejor;
+  }
+
+  function extensiones(nuevo, seq, fase, acc, c, maxLargo, prob, acumular, chr) {
+    if (!seq.length) {
+      if (c === INICIO_B) acumular(nuevo, chr(c), 0, undefined, prob);
+      return;
+    }
+    const nDatos = seq.length - 1;
+    if (fase === 1) {
+      if (c === PARADA) acumular(nuevo, seq + chr(c), 2, undefined, prob);
+      return;
+    }
+    if (nDatos >= 1 && c <= 102 && c === acc) {
+      acumular(nuevo, seq + chr(c), 1, undefined, prob);
+    }
+    if (nDatos < maxLargo && c >= 0 && c <= 102) {
+      acumular(nuevo, seq + chr(c), 0, undefined, prob);
+    }
+  }
+
+  function textoDeSeq(seq) {
+    if (seq.length < 4) return null;
+    if (seq.charCodeAt(0) !== INICIO_B) return null;
+    if (seq.charCodeAt(seq.length - 1) !== PARADA) return null;
+    let texto = "";
+    for (let i = 1; i < seq.length - 2; i += 1) {
+      const v = seq.charCodeAt(i);
+      if (v > 102) return null;
+      texto += String.fromCharCode(v + 32);
+    }
+    if (!PATRON_TEXTO.test(texto)) return null;
+    return texto;
+  }
+
+  function candidatoDeModelo(modelo, perfilNormalizado, opciones) {
+    const { logp, T } = inferir(modelo, perfilNormalizado);
+    const res = decodificarBeam(logp, T, opciones);
+    if (!res) return null;
+    if (opciones && typeof opciones.validador === "function"
+      && !opciones.validador(res.texto)) return null;
+    return res;
+  }
+
+  function politica(lecturaB, lecturaD, umbral) {
+    const pb = lecturaB ? lecturaB.texto : null;
+    const pd = lecturaD ? lecturaD.texto : null;
+    const rb = lecturaB ? lecturaB.puntaje : -Infinity;
+    const rd = lecturaD ? lecturaD.puntaje : -Infinity;
+    const u = Number.isFinite(umbral) ? umbral : UMBRAL_CONFIANZA;
+    if (pb !== null && pb === pd) return { texto: pb, puntaje: Math.max(rb, rd), acuerdo: true };
+    if (rb >= u && rb >= rd) return { texto: pb, puntaje: rb, acuerdo: false };
+    if (rd >= u && rd > rb) return { texto: pd, puntaje: rd, acuerdo: false };
+    return null;
+  }
+
+  function conTiempo(promesa, ms, respaldo) {
+    return Promise.race([
+      promesa,
+      new Promise((resolver) => setTimeout(() => resolver(respaldo), ms)),
+    ]);
+  }
+
+  async function prepararGpu() {
+    if (estadoGpu.disponible) return true;
+    if (estadoGpu.probado && (estadoGpu.roto || !estadoGpu.disponible)) return false;
+    if (estadoGpu.probado) return false;
+    estadoGpu.probado = true;
+    try {
+      if (typeof navigator === "undefined" || !navigator.gpu) return false;
+      const adapter = await conTiempo(navigator.gpu.requestAdapter(), 3000, null);
+      if (!adapter) return false;
+      const device = await conTiempo(adapter.requestDevice(), 3000, null);
+      if (!device) return false;
+      const modulo = device.createShaderModule({ code: WGSL_CTC, label: "lector-ctc" });
+      const pipeline = await conTiempo(device.createComputePipelineAsync({
+        layout: "auto", compute: { module: modulo, entryPoint: "conv" },
+      }), 5000, null);
+      if (!pipeline) return false;
+      estadoGpu.device = device;
+      estadoGpu.modulo = modulo;
+      estadoGpu.pipeline = pipeline;
+      estadoGpu.layout = pipeline.getBindGroupLayout(0);
+      estadoGpu.lista = new Set();
+      estadoGpu.disponible = true;
+      return true;
+    } catch (err) {
+      estadoGpu.roto = true;
+      return false;
+    }
+  }
+
+  function bufferGpu(device, flotantes, uso) {
+    return device.createBuffer({
+      size: Math.max(16, flotantes * 4),
+      usage: uso,
+    });
+  }
+
+  function obtenerPesosGpu(device, modelo) {
+    let cache = estadoGpu.pesos.get(modelo);
+    if (cache) return cache;
+    cache = {};
+    for (const [nombre, capa] of Object.entries(modelo.capas)) {
+      if (!capa.w || !capa.b) continue;
+      const wb = bufferGpu(device, capa.w.length,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+      const bb = bufferGpu(device, capa.b.length,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+      device.queue.writeBuffer(wb, 0, capa.w);
+      device.queue.writeBuffer(bb, 0, capa.b);
+      cache[nombre] = { w: wb, b: bb };
+    }
+    estadoGpu.pesos.set(modelo, cache);
+    return cache;
+  }
+
+  function construirGrafoGpu(device, modelo) {
+    const capas = modelo.capas;
+    const buffers = new Map();
+    const ops = [];
+    let dummy = null;
+    const getDummy = () => {
+      if (!dummy) {
+        dummy = bufferGpu(device, 1, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+        device.queue.writeBuffer(dummy, 0, new Float32Array([0]));
+      }
+      return dummy;
+    };
+    const addBuf = (nombre, ch, len) => {
+      const buf = bufferGpu(device, ch * len,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
+      buffers.set(nombre, { buf, ch, len });
+    };
+    addBuf("in", 1, LARGO_PERFIL);
+    const pesosGpu = obtenerPesosGpu(device, modelo);
+    const addConv = (entrada, salida, capaNombre, k, dil, pad, stride, modo, residual) => {
+      const capa = capas[capaNombre];
+      if (!capa || !capa.w || !capa.b) throw new Error("Falta capa CTC: " + capaNombre);
+      const inInfo = buffers.get(entrada);
+      const outC = capa.b.length;
+      const outLen = Math.floor(
+        (inInfo.len + 2 * pad - dil * (k - 1) - 1) / stride) + 1;
+      if (!buffers.has(salida)) addBuf(salida, outC, outLen);
+      const outInfo = buffers.get(salida);
+      const uni = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const valores = new Uint32Array(12);
+      valores.set([inInfo.ch, outC, outLen, inInfo.len, k, dil, pad, modo, stride, 0, 0, 0]);
+      device.queue.writeBuffer(uni, 0, valores);
+      const resBuf = residual ? buffers.get(residual).buf : getDummy();
+      const bindGroup = device.createBindGroup({
+        layout: estadoGpu.layout,
+        entries: [
+          { binding: 0, resource: { buffer: inInfo.buf } },
+          { binding: 1, resource: { buffer: outInfo.buf } },
+          { binding: 2, resource: { buffer: pesosGpu[capaNombre].w } },
+          { binding: 3, resource: { buffer: pesosGpu[capaNombre].b } },
+          { binding: 4, resource: { buffer: uni } },
+          { binding: 5, resource: { buffer: resBuf } },
+        ],
+      });
+      ops.push({ bindGroup, len: outLen, out_c: outC, uni });
+      return salida;
+    };
+    let h = addConv("in", "stem0", "stem.0", 7, 1, 3, 1, 1, null);
+    h = addConv("stem0", "stem2", "stem.2", 5, 1, 2, 1, 1, null);
+    for (let i = 0; i < 4; i += 1) {
+      const dil = DILATACIONES[i];
+      const a = "b" + i + "a";
+      const b = "b" + i + "b";
+      const previo = h;
+      addConv(previo, a, `bloques.${i}.conv1`, 5, dil, 2 * dil, 1, 1, null);
+      h = addConv(a, b, `bloques.${i}.conv2`, 3, 1, 1, 1, 3, previo);
+    }
+    h = addConv(h, "down", "down", 3, 1, 1, 2, 0, null);
+    for (let i = 0; i < 4; i += 1) {
+      const dil = DILATACIONES[i];
+      const a = "c" + i + "a";
+      const b = "c" + i + "b";
+      const previo = h;
+      addConv(previo, a, `bloques2.${i}.conv1`, 5, dil, 2 * dil, 1, 1, null);
+      h = addConv(a, b, `bloques2.${i}.conv2`, 3, 1, 1, 1, 3, previo);
+    }
+    addConv(h, "head", "head", 1, 1, 0, 1, 0, null);
+    const outInfo = buffers.get("head");
+    const staging = bufferGpu(device, outInfo.ch * outInfo.len,
+      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+    return {
+      ops,
+      inBuf: buffers.get("in").buf,
+      outBuf: outInfo.buf,
+      outSize: outInfo.ch * outInfo.len,
+      staging,
+    };
+  }
+
+  function enColaGpu(tarea) {
+    const promesa = estadoGpu.cola.then(tarea, tarea);
+    estadoGpu.cola = promesa.then(() => undefined, () => undefined);
+    return promesa;
+  }
+
+  async function inferirGpu(modelo, perfil) {
+    if (!(await prepararGpu())) throw new Error("WebGPU no disponible");
+    const device = estadoGpu.device;
+    let grafo = estadoGpu.grafos.get(modelo);
+    if (!grafo) {
+      grafo = construirGrafoGpu(device, modelo);
+      estadoGpu.grafos.set(modelo, grafo);
+    }
+    device.queue.writeBuffer(grafo.inBuf, 0, perfil);
+    const encoder = device.createCommandEncoder({ label: "lector-ctc" });
+    for (const op of grafo.ops) {
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(estadoGpu.pipeline);
+      pass.setBindGroup(0, op.bindGroup);
+      pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
+      pass.end();
+    }
+    encoder.copyBufferToBuffer(grafo.outBuf, 0, grafo.staging, 0, grafo.outSize * 4);
+    device.queue.submit([encoder.finish()]);
+    await grafo.staging.mapAsync(GPUMapMode.READ);
+    let copia;
+    try {
+      copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
+    } finally {
+      grafo.staging.unmap();
+    }
+    const logits = new Float32Array(copia);
+    return { logp: logSoftmaxDesdeLogits(logits, CLASES, PASOS_CTC), T: PASOS_CTC };
+  }
+
+  async function cargar() {
+    if (modelosCargados) return modelosCargados;
+    if (promesaCarga) return promesaCarga;
+    const gen = generacion;
+    const promesa = Promise.all(URLS.map(async (u) => {
+      const [rm, rb] = await Promise.all([fetch(u.meta), fetch(u.bin)]);
+      if (!rm.ok || !rb.ok) throw new Error("No se pudo cargar el modelo CTC: " + u.meta);
+      const meta = await rm.json();
+      const buffer = await rb.arrayBuffer();
+      return [u.clave, leerPesos(meta, buffer)];
+    })).then((pares) => {
+      if (gen !== generacion) return null;
+      const salida = {};
+      for (const [clave, modelo] of pares) salida[clave] = modelo;
+      modelosCargados = salida;
+      return salida;
+    }).catch((err) => {
+      if (promesaCarga === promesa) promesaCarga = null;
+      throw err;
+    });
+    promesaCarga = promesa;
+    return promesa;
+  }
+
+  function liberar() {
+    generacion += 1;
+    modelosCargados = null;
+    promesaCarga = null;
+  }
+
+  function leerPerfil(perfil, opciones) {
+    if (!modelosCargados) return null;
+    const op = opciones || {};
+    const normalizado = normalizar(perfil);
+    const lecturaB = candidatoDeModelo(modelosCargados.b, normalizado, op);
+    const lecturaD = candidatoDeModelo(modelosCargados.d, normalizado, op);
+    return politica(lecturaB, lecturaD, op.umbral);
+  }
+
+  async function leerPerfilAsync(perfil, opciones) {
+    if (!modelosCargados) await cargar();
+    if (!modelosCargados) return null;
+    const op = opciones || {};
+    const normalizado = normalizar(perfil);
+    if (await prepararGpu()) {
+      try {
+        const lecturas = await enColaGpu(async () => {
+          const rl = async (clave) => {
+            const inf = await inferirGpu(modelosCargados[clave], normalizado);
+            const res = decodificarBeam(inf.logp, inf.T, op);
+            if (!res) return null;
+            if (typeof op.validador === "function" && !op.validador(res.texto)) return null;
+            return res;
+          };
+          return { b: await rl("b"), d: await rl("d") };
+        });
+        return politica(lecturas.b, lecturas.d, op.umbral);
+      } catch (err) {
+        estadoGpu.roto = true;
+        estadoGpu.disponible = false;
+      }
+    }
+    const lecturaB = candidatoDeModelo(modelosCargados.b, normalizado, op);
+    const lecturaD = candidatoDeModelo(modelosCargados.d, normalizado, op);
+    return politica(lecturaB, lecturaD, op.umbral);
+  }
+
+  const api = {
+    UMBRAL_CONFIANZA,
+    cargar,
+    liberar,
+    leerPerfil,
+    leerPerfilAsync,
+    prepararGpu,
+    _privado: {
+      leerPesos, normalizar, inferir, inferirGpu, decodificarBeam, politica,
+      candidatoDeModelo, textoDeSeq, logSoftmaxDesdeLogits,
+    },
+  };
+  if (typeof window !== "undefined") window.LectorCTC = api;
+  if (typeof self !== "undefined" && typeof self === "object") self.LectorCTC = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();

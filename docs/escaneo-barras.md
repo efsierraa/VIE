@@ -87,7 +87,7 @@ flowchart TD
   K -->|600 ms sostenidos| L
   X -->|sin consenso| IA{¿Restauración experimental con IA activada?}
   IA -->|no| R
-  IA -->|sí| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
+  IA -->|sí| Z[Lector directo CTC 1D sobre bandas de filas: redes B y D, beam Code128 y acuerdo]
   Z -->|mismo texto en 2 cuadros| L
   Z -->|sin acuerdo| R
 ```
@@ -96,17 +96,20 @@ El semáforo de foco depende solo de la imagen del marco y se actualiza en cada 
 no espera a que el decodificador entregue un candidato ni a que el restaurador termine.
 
 Cuando la binarización normal no alcanza un consenso y la restauración experimental con
-IA está activada, el lector llama al restaurador 1D descrito en
-[restauracion-barras.md](restauracion-barras.md). Si la restauración está desactivada en
-**Configuración de cámara**, el lector no solicita los archivos
-`modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no acumula cuentas ni
-consenso de restauración; el lector Code128, las pasadas de imagen y `mejorarCuadroGris`
-siguen disponibles. Ese respaldo trabaja sobre
-el mismo cuadro gris, reduce el ancho a `640` px si hace falta, extrae perfiles por
-bandas de filas alineadas, aplica una U-Net 1D entrenada con perfiles Code128 sintéticos
-y reales, y decodifica con un barrido de radios, factores y ampliaciones. Solo entrega
-un texto cuando el mismo candidato aparece en dos cuadros distintos. Se ejecuta cada
-`400 ms` (`INTERVALO_RESTAURACION_MS`) y no cambia la lectura normal de QR ni de los visores.
+IA está activada, el lector llama al módulo `LectorCTC` descrito en
+[restauracion-barras.md](restauracion-barras.md): dos redes CTC 1D leen el perfil crudo
+de cada banda, cada una decodifica con beam restringido a Code128B y checksum, y se
+acepta el texto común o el del mayor puntaje si supera el umbral calibrado en
+validación. Si la restauración está desactivada en **Configuración de cámara**, el
+lector no solicita `modelo_lector_ctc_b*.json/.bin` ni `modelo_lector_ctc_d*.json/.bin`,
+no ejecuta las redes y no acumula cuentas ni consenso; el lector Code128, las pasadas de
+imagen y `mejorarCuadroGris` siguen disponibles. Ese respaldo trabaja sobre el mismo
+cuadro gris, reduce el ancho a `640` px si hace falta, extrae perfiles por bandas de
+filas alineadas y solo entrega un texto cuando el mismo candidato aparece en dos cuadros
+distintos. Se ejecuta cada `400 ms` (`INTERVALO_RESTAURACION_MS`) y no cambia la lectura
+normal de QR ni de los visores. La cadena anterior de U-Net 32 (`modelo_restauracion*`)
+no se carga en la ruta nueva y queda conservada para la bandera de reversión de una
+release.
 
 Cada vuelta de `detectar()` dura lo que una pasada de la lista interna: las pasadas se
 turnan para repartir el costo y cubrir recortes, enfoques, ampliaciones y orientaciones.
@@ -288,16 +291,16 @@ guía. Si el detector no lee, el lector Code128 propio sigue disponible. En los 
 pases y paquetes el detector se instancia con los formatos lineales; el QR lo resuelve
 `html5-qrcode` sobre el mismo video.
 
-## Respaldo por restauración 1D
+## Respaldo por lectura directa CTC 1D
 
 El respaldo se activa cuando la búsqueda normal termina sin candidato y la página cargó
-`restauracion_barras.js` y los pesos `modelo_restauracion.{json,bin}`. El flujo completo
-de extracción, inferencia, entrenamiento y límites está en
-[restauracion-barras.md](restauracion-barras.md). La prueba automatizada del modelo y de
-los tres perfiles reales del video de cámara está en `tests/test_restauracion_barras.py`;
-el lector conserva sus pruebas de QR y consenso en `tests/test_escaneo_barras.py`; la
-restricción del formato a administración y su valor por defecto están en
-`tests/test_codigos_generados.py`.
+`lector_ctc.js` con los pesos `modelo_lector_ctc_b.{json,bin}` y
+`modelo_lector_ctc_d.{json,bin}`. El flujo completo de extracción, inferencia,
+entrenamiento, controles y límites está en [restauracion-barras.md](restauracion-barras.md).
+La prueba del módulo está en `tests/test_lector_ctc.py`, la de la cadena histórica de
+restauración en `tests/test_restauracion_barras.py`, el lector conserva sus pruebas de QR
+y consenso en `tests/test_escaneo_barras.py`, y la restricción del formato a
+administración y su valor por defecto están en `tests/test_codigos_generados.py`.
 
 ## Estabilización de imagen
 
