@@ -1,6 +1,7 @@
 """Medición con Google Tag Manager solo en páginas públicas anónimas (#381)."""
 import re
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import pytest
 from conftest import login
@@ -37,13 +38,13 @@ def _assert_medicion(resp):
     assert "data-medicion-preferencias" in html
     nonce = _nonce_csp(resp)
     csp = resp.headers["content-security-policy"]
-    origenes = {
+    origenes = [
         token
         for directiva in csp.split(";")
         for token in directiva.split()
         if token.startswith("https://")
-    }
-    assert "https://www.googletagmanager.com" in origenes
+    ]
+    assert any(urlsplit(token).hostname == "www.googletagmanager.com" for token in origenes)
     assert "'unsafe-inline'" not in csp
     assert "'unsafe-eval'" not in csp
     assert 'data-gtm-contenedor="GTM-M8SMKDRH"' in html

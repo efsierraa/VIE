@@ -7,10 +7,10 @@ import io
 import logging
 import math
 import os
-import secrets
 import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+from secrets import token_urlsafe
 from urllib.parse import quote, urlencode
 
 import openpyxl
@@ -925,10 +925,16 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 RUTAS_MEDICION_PUBLICA = frozenset({"/", "/suscribirse", "/acerca", "/condiciones"})
 
 
-def _marcar_medicion_publica(request: Request, user: User | None = None) -> None:
-    """Solo las páginas públicas anónimas pueden cargar el contenedor GTM."""
+def _marcar_medicion_publica(request: Request, user: User | None) -> None:
+    """Única fuente de verdad: marca la página y emite su nonce en el mismo acto.
+
+    El middleware lee `request.state.medicion` y `request.state.csp_nonce` después
+    del handler; así no puede haber cabecera con nonce sin plantilla que lo use ni
+    al revés. Solo aplica a visitantes sin sesión en las cuatro rutas públicas.
+    """
     if user is None and request.url.path in RUTAS_MEDICION_PUBLICA:
         request.state.medicion = True
+        request.state.csp_nonce = token_urlsafe(16)
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -1412,7 +1418,7 @@ def _render_suscribirse(
     prueba_ya_usada: bool = False,
     aviso_ventas_error: bool = False,
 ):
-    _marcar_medicion_publica(request, None)
+    _marcar_medicion_publica(request, current_user_or_none(request, db))
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,

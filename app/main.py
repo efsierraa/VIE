@@ -11,7 +11,6 @@ import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager, contextmanager, suppress
-from secrets import token_urlsafe
 from urllib.parse import unquote, urlparse
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -3256,13 +3255,8 @@ async def cabeceras_seguridad(request: Request, call_next):
     """Cabeceras básicas de seguridad en todas las respuestas. Las páginas HTML
     nunca se guardan en caché: un HTML viejo del navegador mostraba conteos y
     botones de un estado pasado (el 'con 2' fantasma tras un exito)."""
-    nonce = (
-        token_urlsafe(16)
-        if request.url.path in web.RUTAS_MEDICION_PUBLICA
-        else ""
-    )
-    request.state.csp_nonce = nonce
     respuesta = await call_next(request)
+    nonce = getattr(request.state, "csp_nonce", "")
     h = respuesta.headers
     if respuesta.headers.get("content-type", "").startswith("text/html"):
         h["Cache-Control"] = "no-store"

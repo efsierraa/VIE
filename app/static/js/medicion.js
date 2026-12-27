@@ -11,16 +11,20 @@
   const COOKIE = datos.medicionCookie || "";
   const DURACION_SEGUNDOS = Number(datos.medicionDuracion);
   const nonce = scriptActual.nonce || "";
-  if (!CONTENEDOR || !COOKIE || !Number.isFinite(DURACION_SEGUNDOS) || DURACION_SEGUNDOS <= 0) return;
+  if (
+    !/^GTM-[A-Z0-9]+$/.test(CONTENEDOR)
+    || !/^[a-z0-9_]+$/.test(COOKIE)
+    || !Number.isFinite(DURACION_SEGUNDOS)
+    || DURACION_SEGUNDOS <= 0
+  ) return;
 
   function leerDecision() {
-    const prefijo = COOKIE + "=";
     const parte = document.cookie
       .split(";")
       .map((fragmento) => fragmento.trim())
-      .find((fragmento) => fragmento.startsWith(prefijo));
+      .find((fragmento) => fragmento.split("=")[0].trim() === COOKIE);
     if (!parte) return null;
-    const valor = parte.slice(prefijo.length);
+    const valor = parte.slice(parte.indexOf("=") + 1).trim();
     return valor === "1" || valor === "0" ? valor : null;
   }
 
@@ -40,10 +44,13 @@
     };
   }
 
-  const PREFIJOS_COOKIE_GOOGLE = [
-    "_ga", "_gid", "_gat", "_gcl", "_gac", "__gads", "__gpi", "__eoi", "FPID", "FPAU", "_fplc",
-  ];
-  const NOMBRES_COOKIE_GOOGLE = new Set(["IDE", "NID", "AEC", "SOCS", "CONSENT"]);
+  const NOMBRES_COOKIE_GOOGLE = new Set([
+    "_ga", "_gid", "_gat", "_gcl", "_gac",
+    "__gads", "__gpi", "__eoi",
+    "FPID", "FPAU", "_fplc",
+    "IDE", "NID", "AEC", "SOCS", "CONSENT",
+  ]);
+  const PREFIJOS_COOKIE_GOOGLE = ["_ga_", "_gat_", "_gcl_", "_gac_", "__gads_", "__gpi_"];
 
   function esCookieGoogle(nombre) {
     return NOMBRES_COOKIE_GOOGLE.has(nombre)
