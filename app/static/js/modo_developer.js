@@ -1057,8 +1057,10 @@
 
   function mostrarEstadoEtiquetaLector(clave) {
     if (!etiquetaEstadoEl) return;
-    etiquetaEstadoEl.textContent = clave ? texto(clave) : "";
-    etiquetaEstadoEl.hidden = !clave;
+    const mensaje = clave ? texto(clave) : "";
+    const visible = Boolean(mensaje) && mensaje !== clave;
+    etiquetaEstadoEl.textContent = visible ? mensaje : "";
+    etiquetaEstadoEl.hidden = !visible;
   }
 
   function enfocarEtiquetaAlFinal() {
@@ -1088,25 +1090,32 @@
   }
 
   function aplicarLecturaLectorEtiqueta(lectura) {
-    if (!etiquetaInput) return;
-    if (hayDialogoAbiertoEnDocumento()) return;
-    const valor = String(lectura || "").trim();
-    if (!valor) {
-      mostrarEstadoEtiquetaLector("");
-      return;
+    try {
+      if (!etiquetaInput) return;
+      if (hayDialogoAbiertoEnDocumento()) return;
+      const valor = String(lectura || "").trim();
+      if (!valor) {
+        mostrarEstadoEtiquetaLector("");
+        return;
+      }
+      if (etiquetaInput.disabled) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
+        return;
+      }
+      const maximo = Number(etiquetaInput.maxLength);
+      if ((maximo > 0 && valor.length > maximo) || !etiquetaCumplePatron(valor)) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
+        return;
+      }
+      const valorAnterior = etiquetaInput.value;
+      etiquetaInput.value = valor;
+      if (valorAnterior !== valor && confirmacionCheck) confirmacionCheck.checked = false;
+      etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
+      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_llena");
+      enfocarEtiquetaAlFinal();
+    } catch (err) {
+      console.debug("aplicar lectura USB a la etiqueta:", err);
     }
-    if (etiquetaInput.disabled) {
-      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
-      return;
-    }
-    if (!etiquetaCumplePatron(valor)) {
-      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
-      return;
-    }
-    etiquetaInput.value = valor;
-    etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
-    mostrarEstadoEtiquetaLector("developer.lector_etiqueta_llena");
-    enfocarEtiquetaAlFinal();
   }
 
   function iniciarLectorEtiqueta() {

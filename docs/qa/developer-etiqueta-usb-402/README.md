@@ -26,6 +26,8 @@
   `disabled=false`, `readOnly=false` y la confirmación sin marcar.
 - **Edición manual:** tras la lectura, Retroceso y `9` cambiaron el valor a
   `JTC000282490069` sin deshabilitar el campo y ocultaron el aviso del lector.
+- **Confirmación:** con la casilla marcada, una nueva lectura que cambió la etiqueta a
+  `ABC12345` desmarcó la confirmación y dejó `Guardar captura` deshabilitado.
 - **Lectura inválida:** con una etiqueta válida ya cargada, una ráfaga de 41 `A`
   se rechazó sin sobrescribir `JTC000282490061` y mostró «La lectura del lector USB no
   es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la

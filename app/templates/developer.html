@@ -85,6 +85,7 @@
   <div class="developer-paso" id="developer-paso-etiquetar">
     <h3>{{ t('developer.paso_etiquetar') }}</h3>
     <label for="developer-etiqueta">{{ t('developer.etiqueta') }}</label>
+    {# data-lector-usb lo consume lector_usb.js para entregar la ráfaga con foco en el campo; modo_developer.js aplica esa misma lectura, mantiene el campo editable y no marca la confirmación. #}
     <input id="developer-etiqueta" name="etiqueta" data-lector-usb required minlength="6" maxlength="40"
            pattern="{{ patron_etiqueta }}" title="{{ t('developer.etiqueta_title') }}"
            placeholder="{{ t('developer.etiqueta_placeholder') }}" autocomplete="off"

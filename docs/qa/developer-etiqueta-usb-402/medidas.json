@@ -14,7 +14,13 @@
     "confirmacion_marcada": false,
     "deshabilitado": false,
     "solo_lectura": false,
-    "editable_tras_retroceso": "JTC000282490069"
+    "editable_tras_retroceso": "JTC000282490069",
+    "confirmacion_limpiada_tras_nueva_lectura": {
+      "lectura": "ABC12345",
+      "valor": "ABC12345",
+      "confirmacion_marcada": false,
+      "guardar_deshabilitado": true
+    }
   },
   "lectura_invalida": {
     "lectura": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

@@ -429,7 +429,14 @@ function crearEntorno(conLector) {
   };
   const ventana = {
     location: { pathname: "/developer" },
-    t(clave) { return clave; },
+    t(clave) {
+      const textos = {
+        "developer.lector_etiqueta_llena": "Etiqueta llenada",
+        "developer.lector_etiqueta_invalida": "Lectura inválida",
+        "developer.lector_etiqueta_bloqueada": "Campo bloqueado",
+      };
+      return textos[clave] || clave;
+    },
     addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
     removeEventListener() {},
     EscaneoBarras: {
@@ -480,6 +487,7 @@ const etiqueta = entorno.documento.getElementById("developer-etiqueta");
 const estado = entorno.documento.getElementById("developer-etiqueta-estado");
 const confirmacion = entorno.documento.getElementById("developer-confirmacion");
 etiqueta.disabled = false;
+etiqueta.maxLength = 40;
 confirmacion.checked = false;
 estado.hidden = true;
 
@@ -506,6 +514,25 @@ const valida = {
   estadoOculto: estado.hidden,
   confirmacion: confirmacion.checked,
 };
+
+confirmacion.checked = true;
+entorno.capturador.opciones.alEscanear("ABC12345", {dentroCampo: false, terminal: "Enter"});
+const confirmacionLimpiada = {
+  valor: etiqueta.value,
+  confirmacion: confirmacion.checked,
+};
+
+etiqueta.value = "JTC000282490061";
+const tOriginal = entorno.ventana.t;
+entorno.ventana.t = (clave) => clave;
+entorno.capturador.opciones.alEscanear("VALIDA-456", {dentroCampo: false, terminal: "Enter"});
+const sinTraduccion = {
+  valor: etiqueta.value,
+  estado: estado.textContent,
+  estadoOculto: estado.hidden,
+};
+entorno.ventana.t = tOriginal;
+etiqueta.value = "JTC000282490061";
 
 entorno.capturador.opciones.alEscanear("texto con espacios", {dentroCampo: false, terminal: "Enter"});
 const invalida = {
@@ -554,7 +581,7 @@ etiquetaSinLector.value = "MANUAL-456";
 etiquetaSinLector.dispatchEvent(new Event("input", {bubbles: true}));
 
 process.stdout.write(JSON.stringify({
-  conDialogo, valida, invalida, deshabilitada, manual, pagehide, pageshow,
+  conDialogo, valida, confirmacionLimpiada, sinTraduccion, invalida, deshabilitada, manual, pagehide, pageshow,
   sinLector: {
     creado: sinLector.capturador.creado,
     valor: etiquetaSinLector.value,
@@ -585,20 +612,29 @@ process.stdout.write(JSON.stringify({
         "eventos": ["input"],
         "foco": 1,
         "seleccion": [15, 15],
-        "estado": "developer.lector_etiqueta_llena",
+        "estado": "Etiqueta llenada",
         "estadoOculto": False,
         "confirmacion": False,
     }
+    assert datos["confirmacionLimpiada"] == {
+        "valor": "ABC12345",
+        "confirmacion": False,
+    }
+    assert datos["sinTraduccion"] == {
+        "valor": "VALIDA-456",
+        "estado": "",
+        "estadoOculto": True,
+    }
     assert datos["invalida"] == {
         "valor": "JTC000282490061",
-        "estado": "developer.lector_etiqueta_invalida",
+        "estado": "Lectura inválida",
         "estadoOculto": False,
-        "foco": 1,
+        "foco": 3,
         "disabled": False,
     }
     assert datos["deshabilitada"] == {
         "valor": "JTC000282490061",
-        "estado": "developer.lector_etiqueta_bloqueada",
+        "estado": "Campo bloqueado",
         "disabled": True,
     }
     assert datos["manual"] == {
