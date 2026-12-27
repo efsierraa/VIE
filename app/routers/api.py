@@ -5299,6 +5299,7 @@ async def regenerar_invitacion(
         token = invitaciones.nueva_invitacion(db, user)
     except ValueError as exc:
         db.rollback()
+        db.expire(user)
         raise HTTPException(400, str(exc)) from exc
     motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
     _registrar_edicion(

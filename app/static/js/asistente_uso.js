@@ -291,7 +291,12 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
     };
   }
   if (respuesta.status === 403) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
+    const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+    return {
+      ok: false,
+      error: detalle || window.tSeguro("js.plataforma.sin_permisos"),
+      status: 403,
+    };
   }
   if (!respuesta.ok) {
     const detalle = datos && typeof datos.detail === "string" ? datos.detail : "";

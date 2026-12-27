@@ -95,14 +95,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 1265,
-        "doc_client_width": 1265,
-        "sin_desborde_horizontal": true
+        "scroll_width": 1265,
+        "client_width": 1265,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": "escritorio-1280-aviso-sesion-reemplazada.png",
       "cabecera": {
@@ -161,14 +160,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 1265,
-        "doc_client_width": 1265,
-        "sin_desborde_horizontal": true
+        "scroll_width": 1265,
+        "client_width": 1265,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": null,
       "cabecera": {
@@ -227,14 +225,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 1265,
-        "doc_client_width": 1265,
-        "sin_desborde_horizontal": true
+        "scroll_width": 1265,
+        "client_width": 1265,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": null,
       "cabecera": {
@@ -293,14 +290,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 1265,
-        "doc_client_width": 1265,
-        "sin_desborde_horizontal": true
+        "scroll_width": 1265,
+        "client_width": 1265,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": null,
       "cabecera": {
@@ -359,14 +355,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 390,
-        "doc_client_width": 390,
-        "sin_desborde_horizontal": true
+        "scroll_width": 390,
+        "client_width": 390,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": "movil-390-aviso-sesion-reemplazada.png",
       "cabecera": {
@@ -425,14 +420,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 390,
-        "doc_client_width": 390,
-        "sin_desborde_horizontal": true
+        "scroll_width": 390,
+        "client_width": 390,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": "movil-390-aviso-sesion-reemplazada-en.png",
       "cabecera": {
@@ -491,14 +485,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 390,
-        "doc_client_width": 390,
-        "sin_desborde_horizontal": true
+        "scroll_width": 390,
+        "client_width": 390,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": null,
       "cabecera": {
@@ -557,14 +550,13 @@
       "aviso_antes_del_formulario": true,
       "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "doc_scroll_width": 390,
-        "doc_client_width": 390,
-        "sin_desborde_horizontal": true
+        "scroll_width": 390,
+        "client_width": 390,
+        "desborde_horizontal": false
       },
       "foco_inicial": {
         "tag": "INPUT",
-        "name": "conjunto",
-        "autofocus": true
+        "name": "conjunto"
       },
       "captura": null,
       "cabecera": {
@@ -622,12 +614,14 @@
       "Mostrar clave (button con aria-label)",
       "Entrar"
     ],
-    "contraste_referencia": "Ver aviso.contraste (ratio y contraste_aa derivado) en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225)."
+    "contraste_referencia": "Ver aviso.contraste y aviso.contraste_aa en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225).",
+    "contraste_min": 4.53,
+    "contraste_aa_min": true
   },
-  "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda.",
-  "regla_autofocus": "foco_inicial.name indica el campo que recibe el autofocus al cargar /login (mismo valor en todas las entradas).",
+  "regla_autofocus": "foco_inicial.name indica el campo que recibe el autofocus al cargar /login (mismo valor en todas las entradas); el HTML mantiene autofocus en ese campo.",
   "nota_capturas": "Cada entrada de mediciones_por_vista_e_idioma enlaza su captura en el campo captura (null si no hay imagen). Las tres capturas son una muestra representativa; las 8 combinaciones (4 idiomas x 2 vistas) están medidas.",
-  "meta": {
+  "clave_i18n_aviso": "login.sesion_reemplazada",
+  "metadata": {
     "issue": 407,
     "fecha_utc": "2026-12-27T18:23:26+00:00",
     "rama": "efsierraa/issue-407-sesion-unica",
@@ -637,5 +631,5 @@
     ],
     "esquema": "qa-sesion-unica-407-v1"
   },
-  "clave_i18n_aviso": "login.sesion_reemplazada"
+  "regla_desborde_horizontal": "desborde_horizontal vale true cuando scroll_width > client_width; la comparación numérica de cada entrada manda."
 }

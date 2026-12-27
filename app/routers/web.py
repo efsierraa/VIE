@@ -1015,6 +1015,7 @@ def _crear_sesion_o_revertir(response, user: User, db: Session) -> None:
         db.commit()
     except Exception:
         db.rollback()
+        db.expire(user)
         raise
     if habia_sesion_previa:
         log.info("sesion_reemplazada usuario=%s conjunto=%s", username, codigo_conjunto)
@@ -1025,7 +1026,9 @@ def _aviso_sesion_reemplazada(request: Request, db: Session) -> bool:
 
     Se evalúa igual en el GET y en el re-render de un POST fallido; no lee
     `motivo` ni usuario de la URL y nunca precarga el nombre desde la cookie.
-    Sin cookie de sesión no consulta la base en el camino de login fallido."""
+    Sin cookie de sesión no consulta la base en el camino de login fallido; con
+    cookie (aunque sea inválida) valida la sesión para clasificar el motivo, un
+    costo acotado por verificar_limite en /login."""
     if not request.cookies.get(SESSION_COOKIE):
         return False
     if current_user_or_none(request, db) is not None:
@@ -1349,7 +1352,7 @@ def logout(request: Request, db: Session = Depends(get_db)):
     try:
         invalidar_sesion_actual(request, db)
     except Exception:
-        log.exception("logout_invalidacion_fallo")
+        log.exception("logout_invalidacion_fallo sesion_servidor_vigente=true")
         db.rollback()
     destroy_session(response)
     return response

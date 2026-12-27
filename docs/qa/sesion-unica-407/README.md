@@ -123,3 +123,15 @@ tamaños y flujos probados. Observaciones:
  - Las tres capturas son una muestra representativa (español en escritorio y
    móvil, inglés en móvil); las ocho combinaciones de idioma y vista se
    midieron en `medidas.json`, pero no todas tienen captura individual.
+
+## Esquema de `medidas.json`
+
+`metadata.esquema` versiona el formato (`qa-sesion-unica-407-v1`). Cada entrada de
+`mediciones_por_vista_e_idioma` es autocontenida: `vista`, `idioma`, `captura`
+(nombre de la imagen o `null`) y `motivo_sin_captura` (`"muestra_representativa"`
+cuando no hay imagen, `null` si existe), `cabecera` y
+`aviso_solapado_por_cabecera`, `aviso` (con `contraste` numérico y `contraste_aa`
+derivado), `formulario`, `tarjeta`, `desborde` (`scroll_width`,
+`client_width` y `desborde_horizontal`) y `foco_inicial` (`tag` y `name`).
+`accesibilidad` resume `contraste_min`, `contraste_aa_min` y remite a las
+entradas para el resto de métricas.
