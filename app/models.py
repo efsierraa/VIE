@@ -326,6 +326,9 @@ class User(Base):
     totp_secret = Column(pii.PiiText)  # secreto base32 cifrado; None = sin 2FA
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
+    # Sesión única por cuenta (#407): SHA-256 del identificador de la sesión
+    # vigente. NULL rechaza las cookies previas al despliegue y las cerradas.
+    sesion_hash = Column(String(64), nullable=True)
     # Modo developer (#379): lo habilita superadministración por cuenta; da acceso
     # a la captura de video/logs del restaurador experimental sin cambiar el rol.
     developer_mode = Column(

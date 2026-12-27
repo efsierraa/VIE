@@ -47,14 +47,17 @@ from app.auth import (
     PageForbidden,
     clear_confirmacion_compra,
     clear_pre2fa,
+    codigo_conjunto_log,
     create_confirmacion_compra,
     create_pre2fa,
     create_session,
     current_user_or_none,
     destroy_session,
     enforce_admin_2fa,
+    es_sesion_reemplazada,
     etiqueta_totp,
     hash_password,
+    invalidar_sesion_actual,
     leer_conjunto,
     leer_id_plataforma,
     read_confirmacion_compra,
@@ -995,6 +998,44 @@ def home(request: Request, db: Session = Depends(get_db)):
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
 
+def _crear_sesion_o_revertir(response, user: User, db: Session) -> None:
+    """Crea la sesión y confirma el hash con los cambios de autenticación ya preparados.
+
+    El commit incluye a propósito el respaldo 2FA consumido en `/login/2fa`.
+    Ante cualquier fallo revierte y re-lanza; la respuesta con la cookie no se
+    entrega porque la excepción la descarta el manejador de errores.
+    `sesion_reemplazada` registra que la cuenta ya tenía un hash de sesión
+    previo al completar este login; no implica que otro dispositivo lo estuviera
+    usando en ese instante."""
+    habia_sesion_previa = user.sesion_hash is not None
+    username = user.username
+    codigo_conjunto = codigo_conjunto_log(user)
+    try:
+        create_session(response, user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        db.expire(user)
+        raise
+    if habia_sesion_previa:
+        log.info("sesion_reemplazada usuario=%s conjunto=%s", username, codigo_conjunto)
+
+
+def _aviso_sesion_reemplazada(request: Request, db: Session) -> bool:
+    """Aviso derivado en servidor: solo si la cookie actual fue desplazada.
+
+    Se evalúa igual en el GET y en el re-render de un POST fallido; no lee
+    `motivo` ni usuario de la URL y nunca precarga el nombre desde la cookie.
+    Sin cookie de sesión no consulta la base en el camino de login fallido; con
+    cookie (aunque sea inválida) valida la sesión para clasificar el motivo, un
+    costo acotado por verificar_limite en /login."""
+    if not request.cookies.get(SESSION_COOKIE):
+        return False
+    if current_user_or_none(request, db) is not None:
+        return False
+    return es_sesion_reemplazada(request)
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(
     request: Request,
@@ -1005,6 +1046,7 @@ def login_page(
     user = current_user_or_none(request, db)
     if user:
         return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    sesion_reemplazada = es_sesion_reemplazada(request)
     codigo = normalizar_codigo(conjunto)
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
@@ -1017,14 +1059,17 @@ def login_page(
             "user": None,
             "conjunto": codigo,
             "username": usuario,
+            "sesion_reemplazada": sesion_reemplazada,
             "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
             "email_soporte": config_login.email_soporte,
             "prueba_habilitada": bool(config_login.prueba_habilitada),
         },
     )
-    if request.cookies.get(SESSION_COOKIE):
+    if request.cookies.get(SESSION_COOKIE) and not sesion_reemplazada:
         # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
-        # se borra para no arrastrarla en cada request.
+        # se borra para no arrastrarla en cada request. La desplazada se
+        # conserva hasta el login exitoso para que el aviso sobreviva recargas;
+        # cada recarga de /login revalida esa cookie para recomputar el aviso.
         destroy_session(response)
     return response
 
@@ -1104,6 +1149,7 @@ def login(
                 "error": i18n.tr(request, "login.error_credenciales"),
                 "conjunto": codigo,
                 "username": username,
+                "sesion_reemplazada": _aviso_sesion_reemplazada(request, db),
                 "perfil": perfil_traducido_seguro(
                     conjunto_actual.pais if conjunto_actual else None
                 ),
@@ -1127,9 +1173,10 @@ def login(
         create_pre2fa(response, user.id)
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
+    codigo_cookie = _codigo_de(user)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    create_session(response, user)
-    recordar_conjunto(response, _codigo_de(user))
+    _crear_sesion_o_revertir(response, user, db)
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
@@ -1179,11 +1226,14 @@ def login_2fa(
     if user is None:
         return RedirectResponse("/login", status_code=303)
     ok = False
+    consumio_respaldo = False
+    respaldo_restante = None
     if user.totp_secret and _totp.verificar(user.totp_secret, code):
         ok = True
     else:
-        # código de respaldo de un solo uso
-        import hashlib
+        # Código de respaldo de un solo uso: el consumo y la rotación del hash
+        # se confirman juntos en _crear_sesion_o_revertir; si la sesión falla,
+        # el rollback no quema el código.
         import json
 
         try:
@@ -1193,10 +1243,9 @@ def login_2fa(
         h = _totp.hash_respaldo(code)
         if h in guardados:
             guardados.remove(h)
-            user.totp_backup_hashes = json.dumps(guardados)
-            db.commit()
+            respaldo_restante = json.dumps(guardados)
             ok = True
-            log.info("login_2fa_respaldo_usado usuario=%s", user.username)
+            consumio_respaldo = True
     if not ok:
         registrar_intento(request, "login-2fa")
         log.warning("login_2fa_fallido usuario=%s", user.username)
@@ -1209,11 +1258,19 @@ def login_2fa(
                 "perfil": _perfil_de_usuario(user),
             },
         )
-    log.info("login_2fa_ok usuario=%s", user.username)
+    username = user.username
+    codigo_cookie = _codigo_de(user)
+    log.info("login_2fa_ok usuario=%s", username)
+    if consumio_respaldo:
+        user.totp_backup_hashes = respaldo_restante
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    create_session(response, user)
+    # El hash y el respaldo restante se confirman en la misma transacción; si
+    # falla, el rollback del helper deja el código disponible para reintentar.
+    _crear_sesion_o_revertir(response, user, db)
+    if consumio_respaldo:
+        log.info("login_2fa_respaldo_usado usuario=%s", username)
     clear_pre2fa(response)
-    recordar_conjunto(response, _codigo_de(user))
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
@@ -1271,25 +1328,34 @@ def login_2fa_setup(
                 "perfil": _perfil_de_usuario(user),
             },
         )
+    username = user.username
+    codigo_cookie = _codigo_de(user)
     user.totp_enabled = True
     respaldo = _totp.generar_respaldo()
     user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
-    db.commit()
-    log.info("setup_2fa_ok usuario=%s", user.username)
     # Los códigos solo se muestran una vez; la sesión se crea sobre esta misma
     # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
+    # El commit del helper confirma también la activación del 2FA y el respaldo.
     response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
-    create_session(response, user)
+    _crear_sesion_o_revertir(response, user, db)
+    log.info("setup_2fa_ok usuario=%s", username)
     clear_pre2fa(response)
-    recordar_conjunto(response, _codigo_de(user))
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
 @router.get("/logout")
-def logout():
+def logout(request: Request, db: Session = Depends(get_db)):
     response = RedirectResponse("/login", status_code=303)
+    try:
+        invalidar_sesion_actual(request, db)
+    except Exception:
+        # Best-effort: la cookie local se borra igual; el hash caduca con la
+        # sesión de 12 h o se reemplaza en el siguiente login de la cuenta.
+        log.exception("logout_invalidacion_fallo sesion_servidor_vigente=true")
+        db.rollback()
     destroy_session(response)
     return response
 
@@ -3284,6 +3350,7 @@ def invitacion_aceptar(
                 User.totp_secret: None,
                 User.totp_enabled: False,
                 User.totp_backup_hashes: None,
+                User.sesion_hash: None,
             },
             synchronize_session="fetch",
         )

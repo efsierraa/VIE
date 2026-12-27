@@ -276,12 +276,6 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   } catch (error) {
     return {ok: false, error: window.tSeguro("js.plataforma.sin_conectar"), status: 0};
   }
-  if (respuesta.status === 401) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sesion_expirada"), status: 401};
-  }
-  if (respuesta.status === 403) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
-  }
   let datos = null;
   try {
     const tipo = respuesta.headers.get("content-type") || "";
@@ -289,11 +283,26 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   } catch (error) {
     datos = null;
   }
-  if (!respuesta.ok) {
-    const detalle = datos && typeof datos.detail === "string" ? datos.detail : "";
+  if (respuesta.status === 401) {
     return {
       ok: false,
-      error: detalle || window.tSeguro("js.plataforma.operacion_incompleta"),
+      error: mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
+      status: 401,
+    };
+  }
+  if (respuesta.status === 403) {
+    const codigo = respuesta.headers.get("X-Vie-Error") || "";
+    const detalle = codigo ? detalleServidor(datos) : "";
+    return {
+      ok: false,
+      error: detalle || window.tSeguro("js.plataforma.sin_permisos"),
+      status: 403,
+    };
+  }
+  if (!respuesta.ok) {
+    return {
+      ok: false,
+      error: detalleServidor(datos) || window.tSeguro("js.plataforma.operacion_incompleta"),
       status: respuesta.status,
     };
   }
@@ -1951,18 +1960,29 @@ async function descargarExportacionUso(evento) {
       return;
     }
     if (!respuesta.ok) {
-      let detalle = "";
+      let datos = null;
       const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
       if (tipoError.includes("application/json")) {
         try {
-          const datos = await respuesta.json();
-          if (datos && typeof datos.detail === "string") detalle = datos.detail;
+          datos = await respuesta.json();
         } catch (error) {
-          detalle = "";
+          datos = null;
         }
       }
-      if (respuesta.status === 401) detalle = window.tSeguro("js.plataforma.sesion_expirada");
-      else if (respuesta.status === 403) detalle = window.tSeguro("js.plataforma.sin_permisos");
+      const detalle = detalleServidor(datos);
+      if (respuesta.status === 401) {
+        mostrarErrorExportarUso(
+          mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
+        );
+        return;
+      }
+      if (respuesta.status === 403) {
+        const codigo = respuesta.headers.get("X-Vie-Error") || "";
+        mostrarErrorExportarUso(
+          (codigo ? detalle : "") || window.tSeguro("js.plataforma.sin_permisos"),
+        );
+        return;
+      }
       mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
       return;
     }

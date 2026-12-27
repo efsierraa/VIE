@@ -41,6 +41,8 @@ Vous avez 5 tentatives toutes les 5 min. À la 6e, vous verrez `429`. Attendez e
 
 - Ni l’administration ni la plateforme ne peuvent désactiver la 2FA. L’API `POST /api/me/2fa/disable` le refuse avec `400`.
 - Garde et résident : facultative, même flux depuis **Mon profil**.
+- Saisir le mot de passe sur un autre appareil ne remplace pas la session active si le compte a la 2FA : cela émet seulement la pré-session pour demander le code. Franchir le deuxième facteur (code de l’application ou de secours) remplace la session précédente ; voir [`docs/sesion-unica-fr.md`](sesion-unica-fr.md).
+- La réinitialisation de la 2FA (par l’administration ou par la console de la plateforme avec `--reset-2fa`) ferme la session active du compte et oblige à se reconnecter ; la personne reconfigure le deuxième facteur à sa prochaine connexion (administration) ou depuis **Mon profil** (autres rôles).
 - Si la plateforme régénère l’invitation d’un administrateur actif, le compte devient en attente et perd sa 2FA : à la prochaine connexion, il doit la configurer de nouveau.
 - Le secret vit dans `users.totp_secret`. Il n’est créé que lorsque la configuration commence. Il est activé avec `totp_enabled = true` après vérification d’un code.
 - Le compte est enregistré dans votre application sous `usuario@código-del-conjunto`. Si la plateforme change ce code, le nom affiché par l’application change à la prochaine reconfiguration; le secret et les codes déjà générés continuent de fonctionner.

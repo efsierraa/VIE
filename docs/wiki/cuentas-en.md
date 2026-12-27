@@ -49,6 +49,15 @@ stateDiagram-v2
 - **Mandatory TOTP 2FA** for administration and platform: without a 6-digit code, you cannot enter `/admin` or `/plataforma`. Guards and residents can enable it or skip it.
 - Each account that enables 2FA receives 8 single-use backup codes. Administration can reset another account's 2FA in its community with a reason; the platform superadministrator is recovered from the console (`seed_platform.py --reset-2fa`). See [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).
 
+## One session
+
+- Each account has a single active session: completing sign-in on another device (password and, if 2FA is enabled, also the second factor) closes the previous session. The account is personal; do not share it at two workstations at the same time.
+- The displaced device sees a notice at `/login` ("Your account signed in on another device, so this session was closed…") and, if it tries an action, the app shows a replaced-session error. Anything not saved is lost: save before switching devices.
+- With 2FA enabled, entering the password alone does not displace the active session; the second factor must be completed (app code or single-use backup code).
+- Signing out invalidates the session on the server. If the device is lost, signing in from another one invalidates it; if you suspect someone knows your password, change it from **My profile** to close all cookies for the account.
+- Administration also closes an account's session when assigning a password, when resetting its 2FA, when deactivating it, or, on the platform, when regenerating an active administrator's invitation.
+- Technical and operational details: [`docs/sesion-unica-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-en.md).
+
 ## Importing users from CSV
 
 Administration → **Import users from CSV** creates **active** accounts with the `clave` column; this differs from **New account**, which creates accounts pending invitation.

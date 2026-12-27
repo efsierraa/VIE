@@ -49,6 +49,15 @@ stateDiagram-v2
 - **2FA TOTP obligatoire** pour l’administration et la plateforme : sans code à 6 chiffres, impossible d’entrer dans `/admin` ou `/plataforma`. Les gardes et les résidents peuvent l’activer ou le sauter.
 - Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
 
+## Session unique
+
+- Chaque compte dispose d’une seule session active : terminer la connexion sur un autre appareil (mot de passe et, si la 2FA est activée, aussi le deuxième facteur) ferme la session précédente. Le compte est personnel ; ne le partagez pas à deux postes en même temps.
+- L’appareil déplacé voit un avis sur `/login` (« Votre compte s'est connecté sur un autre appareil et cette session a été fermée… ») et, s’il tente une action, l’application affiche une erreur de session remplacée. Ce qui n’a pas été enregistré est perdu : enregistrez avant de changer d’appareil.
+- Avec la 2FA activée, saisir le mot de passe seul ne déplace pas la session active ; il faut franchir le deuxième facteur (code de l’application ou code de secours à usage unique).
+- Se déconnecter invalide la session sur le serveur. En cas de perte de l’appareil, se connecter depuis un autre l’invalide ; si vous soupçonnez que quelqu’un connaît votre mot de passe, changez-le depuis **Mon profil** pour fermer tous les cookies du compte.
+- L’administration ferme aussi la session d’un compte lors de l’attribution d’un mot de passe, de la réinitialisation de sa 2FA, de sa désactivation ou, sur la plateforme, de la régénération de l’invitation d’un administrateur actif.
+- Détails techniques et opérationnels : [`docs/sesion-unica-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-fr.md).
+
 ## Importer des utilisateurs depuis un CSV
 
 Administration → **Importer des utilisateurs depuis un CSV** crée des comptes **actifs** avec la colonne `clave`; cela diffère de **Nouveau compte**, qui crée des comptes en attente d’invitation.

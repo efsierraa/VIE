@@ -64,9 +64,12 @@ async function pedir(url, metodo, cuerpo, alError = null) {
   }
   const codigoError = respuesta.headers.get("X-Vie-Error") || "";
   if (respuesta.status === 401) {
-    // Sesión vencida: no hay forma de continuar sin volver a entrar.
     console.warn(AVISO_RESPUESTA_ERROR, {status: 401, codigo: codigoError});
-    alert(window.t("js.plataforma.sesion_expirada"));
+    // Sesión reemplazada: el reload lleva a /login con el aviso del servidor;
+    // no se anuncia como "sesión expirada".
+    if (codigoError !== window.CODIGO_SESION_REEMPLAZADA) {
+      alert(window.t("js.plataforma.sesion_expirada"));
+    }
     location.reload();
     return null;
   }

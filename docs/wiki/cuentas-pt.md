@@ -49,6 +49,15 @@ stateDiagram-v2
 - **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
 - Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
 
+## Sessão única
+
+- Cada conta tem uma única sessão ativa: ao concluir o login em outro dispositivo (senha e, se houver 2FA, também o segundo fator), a sessão anterior é encerrada. A conta é pessoal; não a compartilhe em dois postos ao mesmo tempo.
+- O dispositivo deslocado vê um aviso em `/login` («Sua conta entrou em outro dispositivo e esta sessão foi encerrada…») e, se tentar uma ação, o app mostra um erro de sessão substituída. O que não foi salvo se perde: salve antes de trocar de dispositivo.
+- Com 2FA ativo, digitar apenas a senha não desloca a sessão vigente; é preciso concluir o segundo fator (código do app ou código de backup de uso único).
+- Sair encerra a sessão no servidor. Se o dispositivo for perdido, entrar por outro o invalida; se suspeitar que alguém conhece sua senha, altere-a em **Meu perfil** para encerrar todos os cookies da conta.
+- A administração também encerra a sessão de uma conta ao atribuir uma senha, ao reiniciar seu 2FA, ao desativá-la ou, na plataforma, ao regenerar o convite de um administrador ativo.
+- Detalhe técnico e operacional: [`docs/sesion-unica-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-pt.md).
+
 ## Importar usuários por CSV
 
 Administração → **Importar usuários a partir de CSV** cria contas **ativas** com a coluna `clave`; é diferente de **Nova conta**, que cria contas pendentes de convite.

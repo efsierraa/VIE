@@ -572,13 +572,14 @@ function ocultarErrorWeb() {
   if (errorTextoWeb) errorTextoWeb.textContent = "";
 }
 
-function mostrarErrorWeb(mensajeClave) {
+// Recibe un mensaje ya traducido (texto plano), no una clave i18n.
+function mostrarMensajeErrorWeb(mensaje) {
   if (!errorWeb) return;
-  if (errorTextoWeb) errorTextoWeb.textContent = textoWeb(mensajeClave);
+  if (errorTextoWeb) errorTextoWeb.textContent = mensaje;
   errorWeb.hidden = false;
 }
 
-function mensajeErrorHttpWeb(status) {
+function claveErrorHttpWeb(status) {
   if (status === 401) return "js.plataforma.sesion_expirada";
   if (status === 403) return "js.plataforma.sin_permisos";
   return "plataforma.web_error_carga";
@@ -746,8 +747,19 @@ async function cargarEstadisticasWeb(ventana) {
       {cache: "no-store", headers: {"Accept": "application/json"}},
     );
     if (!respuesta.ok) {
+      let datosError = {};
+      const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
+      if (tipoError.includes("application/json")) {
+        datosError = await leerJson(respuesta);
+      }
+      // En este panel el 401/403 se muestra inline con el detail del servidor
+      // (reemplazo de sesión o error de permisos), sin recargar toda la página.
       const error = new Error(`HTTP ${respuesta.status}`);
-      error.claveError = mensajeErrorHttpWeb(respuesta.status);
+      error.textoError = mensajeSesionReemplazada(
+        respuesta,
+        datosError,
+        claveErrorHttpWeb(respuesta.status),
+      );
       throw error;
     }
     const datos = await respuesta.json();
@@ -760,7 +772,11 @@ async function cargarEstadisticasWeb(ventana) {
     cargaCompletadaWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
-    mostrarErrorWeb(error && error.claveError ? error.claveError : "plataforma.web_error_carga");
+    // Fallo de red sin respuesta HTTP: mensaje genérico. Los HTTP no-ok ya
+    // traen error.textoError con el mapeo de su status.
+    mostrarMensajeErrorWeb(
+      error && error.textoError ? error.textoError : textoWeb("plataforma.web_error_carga"),
+    );
   } finally {
     if (token === solicitudWeb) cargaEnCursoWeb = false;
   }
@@ -898,11 +914,13 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
+      const detalle = detalleServidor(datos);
       if (respuesta.status === 401 || respuesta.status === 403) {
-        throw new Error(textoWeb(mensajeErrorHttpWeb(respuesta.status)));
+        throw new Error(
+          mensajeSesionReemplazada(respuesta, datos, claveErrorHttpWeb(respuesta.status)),
+        );
       }
-      const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-      throw new Error(textoWeb(detalle || "plataforma.web_portada_error"));
+      throw new Error(detalle || textoWeb("plataforma.web_portada_error"));
     }
     const nuevoEstado = Boolean(
       datos && datos.config && datos.config.mostrar_en_landing !== undefined

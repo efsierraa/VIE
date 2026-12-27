@@ -59,14 +59,24 @@
       return {ok: false, status: respuesta.status, detail: texto(claveError)};
     }
   }
+  // Contrato: un 401 devuelve {ok:false, status:401, recargando:true} con un
+  // detail de respaldo por si la recarga no ocurre; los consumidores salen al
+  // ver recargando y /login muestra el aviso del servidor.
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
+      // La recarga lleva a /login, donde el servidor decide si muestra el aviso
+      // de sesión reemplazada o el login normal de una sesión expirada.
       try {
         window.location.reload();
       } catch {
         window.location.assign(window.location.href);
       }
-      return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
+      return {
+        ok: false,
+        status: 401,
+        recargando: true,
+        detail: texto("plataforma.suscripciones_csv_error_sesion"),
+      };
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
     const datos = await leerJsonRespuesta(respuesta);

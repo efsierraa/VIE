@@ -2,12 +2,16 @@ import hashlib
 import hmac
 import logging
 import os
+import secrets
+from typing import NoReturn
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import SQLAlchemyError
 
+from app import i18n
 from app.database import get_db
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, Suscripcion, User
 from app.suscripciones import acceso_permitido
@@ -118,15 +122,54 @@ def _version_sesion(user: User) -> str:
     return hmac.new(SECRET.encode(), datos.encode(), hashlib.sha256).hexdigest()[:16]
 
 
+def _hash_sid(sid: str) -> str:
+    """SHA-256 en hex del identificador de sesión; el valor en claro no se guarda."""
+    return hashlib.sha256(sid.encode("utf-8")).hexdigest()
+
+
+def codigo_conjunto_log(user: User) -> str:
+    """Código de conjunto para los logs de sesión, sin PII adicional.
+
+    Acepta un User de una sesión viva (puede resolver la relación perezosa) o
+    detached/fuera de sesión: en ese caso usa un marcador fijo en lugar de fallar.
+    """
+    if user.conjunto_id is None:
+        return CODIGO_PLATAFORMA
+    try:
+        conjunto = user.conjunto
+    except SQLAlchemyError:
+        return "conjunto-desconocido"
+    return conjunto.code if conjunto is not None else "conjunto-huerfano"
+
+
+def cerrar_sesion_vigente(user: User) -> None:
+    """Anula el hash de la sesión vigente de la cuenta (sin commit)."""
+    user.sesion_hash = None
+
+
 def create_session(response, user: User) -> None:
+    """Prepara una sesión nueva y reemplaza el hash anterior de la cuenta (#407).
+
+    El `sid` aleatorio viaja firmado en la cookie; en la base solo queda su
+    hash SHA-256. La cookie se fija antes de asignar el hash: si set_cookie
+    lanza, user.sesion_hash aún no se ha modificado y no queda cambio pendiente.
+    No hace commit: el llamador debe
+    confirmar `user.sesion_hash` en la misma transacción que los cambios de
+    autenticación ya preparados en `user` (ver `_crear_sesion_o_revertir`).
+    Una sola columna por cuenta: cada login escribe su hash completo y la
+    última escritura confirmada gana; nunca hay dos hashes válidos a la vez."""
+    usuario_id = user.id
+    version = _version_sesion(user)
+    sid = secrets.token_urlsafe(32)
     response.set_cookie(
         SESSION_COOKIE,
-        _serializer.dumps({"uid": user.id, "sv": _version_sesion(user)}),
+        _serializer.dumps({"uid": usuario_id, "sv": version, "sid": sid}),
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
         secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
     )
+    user.sesion_hash = _hash_sid(sid)
 
 
 def destroy_session(response) -> None:
@@ -207,14 +250,60 @@ def etiqueta_totp(user: User) -> str:
     return f"{user.username}@{codigo}"
 
 
+# Clasificación del resultado de validar la cookie de sesión (#407). Se expone
+# en `request.state.sesion_motivo` para que `/login` distinga una sesión
+# reemplazada de las demás causas de rechazo sin consultar la base otra vez.
+SESION_VALIDA = "valida"
+SESION_AUSENTE = "ausente"
+SESION_FIRMA_INVALIDA = "firma_invalida"
+SESION_USUARIO_INVALIDO = "usuario_invalido"
+SESION_CONJUNTO_INVALIDO = "conjunto_invalido"
+SESION_VERSION_INVALIDA = "version_invalida"
+SESION_LEGADA = "cookie_legada"
+SESION_HASH_NULO = "hash_nulo"
+SESION_REEMPLAZADA = "reemplazada"
+
+
+def _rechazar_sesion(request: Request, motivo: str) -> None:
+    """Marca el motivo del rechazo y devuelve None para simplificar las ramas."""
+    request.state.sesion_motivo = motivo
+    return None
+
+
+def es_sesion_reemplazada(request: Request) -> bool:
+    """True solo si la última validación clasificó la cookie como desplazada."""
+    return getattr(request.state, "sesion_motivo", None) == SESION_REEMPLAZADA
+
+
+def lanzar_401_sesion(request: Request) -> NoReturn:
+    """401 de API para una sesión reemplazada.
+
+    `X-Vie-Error` es el contrato estable que leen los JS. Solo se emite para
+    una cookie firmada vigente con `uid` y `sv` correctos, así que el cliente
+    ya tenía una sesión de esa cuenta y no revela su existencia a un anónimo.
+    """
+    if es_sesion_reemplazada(request):
+        raise HTTPException(
+            status_code=401,
+            detail=i18n.tr(request, "error.api.sesion_reemplazada"),
+            headers={"X-Vie-Error": "sesion_reemplazada"},
+        )
+    raise HTTPException(
+        status_code=401,
+        detail=i18n.tr(request, "error.api.no_autenticado"),
+    )
+
+
 def current_user_or_none(request: Request, db: Session) -> User | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
-        return None
+        return _rechazar_sesion(request, SESION_AUSENTE)
     try:
         data = _serializer.loads(token, max_age=SESSION_MAX_AGE)
     except BadSignature:
-        return None
+        return _rechazar_sesion(request, SESION_FIRMA_INVALIDA)
+    if not isinstance(data, dict):
+        return _rechazar_sesion(request, SESION_FIRMA_INVALIDA)
     # joinedload: el header lee nombre y organización del conjunto en cada página.
     user = (
         db.query(User)
@@ -227,25 +316,70 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         .first()
     )
     if user is None or not user.active:
-        return None
+        return _rechazar_sesion(request, SESION_USUARIO_INVALIDO)
     # Un conjunto inactivo bloquea a todos sus usuarios con sesión abierta; el
     # superadministrador nunca tiene conjunto y solo él puede no tenerlo.
     if user.role == ROLE_SUPERADMIN:
         if user.conjunto_id is not None:
-            return None
+            return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif user.conjunto_id is None:
-        return None
+        return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif user.conjunto is None:
         # FK huérfana: la cuenta apunta a un conjunto inexistente.
-        _log.warning("sesion_conjunto_huerfano usuario=%s conjunto=%s", user.username, user.conjunto_id)
-        return None
+        _log.warning(
+            "sesion_conjunto_huerfano usuario=%s conjunto=%s",
+            user.username,
+            codigo_conjunto_log(user),
+        )
+        return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     elif not user.conjunto.active:
-        _log.info("sesion_conjunto_inactivo usuario=%s conjunto=%s", user.username, user.conjunto_id)
-        return None
+        _log.info(
+            "sesion_conjunto_inactivo usuario=%s conjunto=%s",
+            user.username,
+            codigo_conjunto_log(user),
+        )
+        return _rechazar_sesion(request, SESION_CONJUNTO_INVALIDO)
     version = data.get("sv")
     if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):
-        return None
+        return _rechazar_sesion(request, SESION_VERSION_INVALIDA)
+    sid = data.get("sid")
+    if not isinstance(sid, str) or not sid:
+        return _rechazar_sesion(request, SESION_LEGADA)
+    if not isinstance(user.sesion_hash, str) or not user.sesion_hash:
+        return _rechazar_sesion(request, SESION_HASH_NULO)
+    if not hmac.compare_digest(_hash_sid(sid), user.sesion_hash):
+        return _rechazar_sesion(request, SESION_REEMPLAZADA)
+    request.state.sesion_motivo = SESION_VALIDA
     return user
+
+
+def invalidar_sesion_actual(request: Request, db: Session) -> bool:
+    """Cierra la sesión vigente de la cookie si coincide con la de la cuenta.
+
+    El borrado es condicional (`id` + hash): una cookie desplazada o vieja no
+    puede cerrar la sesión vigente del titular. Devuelve True solo si borró un
+    hash coincidente."""
+    user = current_user_or_none(request, db)
+    if user is None or not user.sesion_hash:
+        return False
+    nombre = user.username
+    codigo = codigo_conjunto_log(user)
+    hash_actual = user.sesion_hash
+    borrados = (
+        db.query(User)
+        .filter(User.id == user.id, User.sesion_hash == hash_actual)
+        .update({User.sesion_hash: None}, synchronize_session="fetch")
+    )
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        _log.warning("sesion_invalidacion_fallo usuario=%s conjunto=%s", nombre, codigo)
+        raise
+    if borrados:
+        _log.info("sesion_invalidada usuario=%s conjunto=%s", nombre, codigo)
+        return True
+    return False
 
 
 def _suscripcion_bloqueada(user: User, *, permitir_vencida: bool = False) -> bool:
@@ -274,7 +408,7 @@ def require_developer_api():
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
-            raise HTTPException(status_code=401, detail="No autenticado")
+            lanzar_401_sesion(request)
         if not user.developer_mode:
             raise HTTPException(status_code=403, detail="No autorizado")
         return user
@@ -306,7 +440,7 @@ def require_api(*roles, permitir_vencida: bool = False):
     def dep(request: Request, db: Session = Depends(get_db)) -> User:
         user = current_user_or_none(request, db)
         if user is None:
-            raise HTTPException(status_code=401, detail="No autenticado")
+            lanzar_401_sesion(request)
         if roles and user.role not in roles:
             raise HTTPException(status_code=403, detail="No autorizado")
         if _suscripcion_bloqueada(user, permitir_vencida=permitir_vencida):

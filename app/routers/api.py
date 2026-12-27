@@ -26,9 +26,11 @@ from starlette.concurrency import run_in_threadpool
 from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.auth import (
+    cerrar_sesion_vigente,
     current_user_or_none,
     etiqueta_totp,
     hash_password,
+    lanzar_401_sesion,
     require_api,
     require_developer_api,
     verify_password,
@@ -2357,6 +2359,7 @@ def assign_password(
             "La cuenta está pendiente de aceptar la invitación; no se puede asignar clave manualmente",
         )
     user.password_hash = hash_password(data.nueva)
+    cerrar_sesion_vigente(user)
     db.commit()
     log.info("clave_asignada admin=%s destino=%s", admin.username, user.username)
     return {"ok": True}
@@ -2385,6 +2388,7 @@ def reset_2fa(
     user.totp_secret = None
     user.totp_enabled = False
     user.totp_backup_hashes = None
+    cerrar_sesion_vigente(user)
     _registrar_edicion(
         db,
         "usuario",
@@ -2625,6 +2629,7 @@ def change_my_password(
             "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
         )
     user.password_hash = hash_password(data.nueva)
+    cerrar_sesion_vigente(user)
     db.commit()
     log.info("clave_cambiada usuario=%s", user.username)
     return {"ok": True}
@@ -4794,6 +4799,8 @@ def toggle_user(
             "La cuenta está pendiente de aceptar la invitación; comparte o regenera el enlace",
         )
     user.active = not user.active
+    if not user.active:
+        cerrar_sesion_vigente(user)
     db.commit()
     log.info("cuenta_%s username=%s por=%s", "activada" if user.active else "desactivada", user.username, admin.username)
     return {"ok": True, "active": user.active}
@@ -5288,9 +5295,12 @@ async def regenerar_invitacion(
         user.totp_secret = None
         user.totp_enabled = False
         user.totp_backup_hashes = None
+        cerrar_sesion_vigente(user)
     try:
         token = invitaciones.nueva_invitacion(db, user)
     except ValueError as exc:
+        db.rollback()
+        db.expire(user)
         raise HTTPException(400, str(exc)) from exc
     motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
     _registrar_edicion(
@@ -5342,6 +5352,9 @@ def estado_admin(
     if not data.activo and invitacion is not None and invitacion.revoked_at is None:
         invitacion.revoked_at = utcnow()  # el enlace pendiente deja de servir
         cambios.append("invitación pendiente revocada")
+    if not data.activo and user.sesion_hash is not None:
+        cerrar_sesion_vigente(user)
+        cambios.append("sesión vigente invalidada")
     if user.active != data.activo:
         user.active = data.activo
         cambios.append(f"cuenta {'activada' if data.activo else 'desactivada'}")
@@ -6176,7 +6189,7 @@ def _autorizar_exportacion_asistente(
         return "token"
     usuario = current_user_or_none(request, db)
     if usuario is None:
-        raise HTTPException(401, i18n.t("error.api.no_autenticado"))
+        lanzar_401_sesion(request)
     if usuario.role != ROLE_SUPERADMIN:
         raise HTTPException(403, i18n.t("error.no_autorizado"))
     return "sesion"
@@ -6587,7 +6600,7 @@ def _autorizar_exportacion_asistente_conjunto(
         return "token", int(reg.conjunto_id), reg, None
     usuario = current_user_or_none(request, db)
     if usuario is None:
-        raise HTTPException(401, i18n.tr(request, "error.api.no_autenticado"))
+        lanzar_401_sesion(request)
     if usuario.role != ROLE_ADMIN:
         raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
     _exigir_acceso_exportacion_conjunto(request, usuario.conjunto)

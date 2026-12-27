@@ -22,7 +22,7 @@ import traceback
 
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import hash_password
+from app.auth import cerrar_sesion_vigente, hash_password
 from app.database import SessionLocal
 from app.main import preparar_esquema
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User, validar_usuario
@@ -101,8 +101,9 @@ def main() -> int:
         except Exception as error:
             db.rollback()
             print(
-                f"No se pudo consultar la base: {error}. Si la base es nueva, "
-                "ejecuta primero el alta para migrar el esquema.",
+                f"No se pudo consultar la base: {error}. Si la base es de una versión "
+                "anterior (o es nueva), ejecuta primero el alta o prepara el esquema "
+                "con la aplicación antes de reintentar.",
                 file=sys.stderr,
             )
             return 1
@@ -113,6 +114,7 @@ def main() -> int:
             user.totp_secret = None
             user.totp_enabled = False
             user.totp_backup_hashes = None
+            cerrar_sesion_vigente(user)
             try:
                 db.commit()
             except Exception as error:
@@ -120,7 +122,10 @@ def main() -> int:
                 traceback.print_exc()
                 print(f"No se pudo reiniciar el 2FA: {error}", file=sys.stderr)
                 return 1
-            print(f"2FA reiniciado para el superadministrador '{args.usuario}'.")
+            print(
+                f"2FA reiniciado para el superadministrador '{args.usuario}'; "
+                "se cerraron sus sesiones activas."
+            )
             return 0
         if user is not None:
             estado = "activa" if user.active else "inactiva"
