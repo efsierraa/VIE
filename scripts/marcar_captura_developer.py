@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -58,6 +59,12 @@ def _texto_error(exc) -> str:
         return plantilla.format(**exc.parametros)
     except Exception:
         return f"{plantilla} [{exc.clave}]"
+
+
+def _detalle_error(exc) -> str:
+    detalle = " ".join(str(exc).splitlines())[:240]
+    detalle = re.sub(r"[A-Za-z][A-Za-z0-9+.-]*://\S+", "<url>", detalle)
+    return f"{type(exc).__name__}: {detalle}" if detalle else type(exc).__name__
 
 
 def _fecha(valor) -> str:
@@ -107,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         from app import modo_developer
         from app.models import DeveloperCapture
     except Exception as exc:
-        print(f"No se pudo cargar la aplicación: {type(exc).__name__}", file=sys.stderr)
+        print(f"No se pudo cargar la aplicación: {_detalle_error(exc)}", file=sys.stderr)
         return 1
 
     try:
@@ -123,7 +130,10 @@ def main(argv: list[str] | None = None) -> int:
         from app.database import SessionLocal
         from sqlalchemy.exc import SQLAlchemyError
     except Exception as exc:
-        print(f"No se pudo abrir la configuración de la base de datos: {type(exc).__name__}", file=sys.stderr)
+        print(
+            f"No se pudo abrir la configuración de la base de datos: {_detalle_error(exc)}",
+            file=sys.stderr,
+        )
         return 1
 
     try:
@@ -137,7 +147,6 @@ def main(argv: list[str] | None = None) -> int:
                 modo_developer.verificar_captura_manual(db, captura, payload)
                 if args.registrar:
                     print("La fila ya existe; --registrar no es necesario.")
-                estado_antes = _estado(captura) if not args.aplicar else ""
                 cambio = modo_developer.marcar_ingesta_manual(
                     db,
                     captura,
@@ -146,12 +155,13 @@ def main(argv: list[str] | None = None) -> int:
                     aplicar=args.aplicar,
                 )
                 if not args.aplicar:
+                    estado_actual = _estado(captura)
                     db.rollback()
                     if cambio:
                         print("[dry-run] Se marcaría la captura como ingerida manualmente.")
                     else:
                         print("[dry-run] Sin cambios: la captura ya está marcada o la versión coincide.")
-                    print(f"Estado actual: {estado_antes}")
+                    print(f"Estado actual: {estado_actual}")
                 else:
                     if cambio:
                         print("Captura marcada como ingerida manualmente.")
@@ -183,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("[dry-run] Se registraría la captura y se marcaría como ingerida manualmente.")
                 print(f"Estado simulado: {estado_simulado}")
             else:
-                print("Captura registrada y marcada como ingerida manualmente.")
+                print("Fila creada en developer_captures y marcada como ingerida manualmente.")
                 print(f"Estado: {_estado(nueva)}")
             return 0
     except modo_developer.CapturaInvalida as exc:
@@ -198,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         print(
             "La operación no terminó correctamente después de consultar la base; "
-            f"revisa el estado antes de reintentar ({type(exc).__name__}).",
+            f"revisa el estado antes de reintentar ({_detalle_error(exc)}).",
             file=sys.stderr,
         )
         return 1
