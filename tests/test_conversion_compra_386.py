@@ -413,7 +413,7 @@ def test_confirmacion_sin_precio_valido_no_falla_ni_expone_conversion(
     with SessionLocal() as db:
         assert (
             db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en
-            is not None
+            is None
         )
 
 

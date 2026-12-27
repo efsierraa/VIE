@@ -185,7 +185,12 @@
   }
 
   function cargarContenedor() {
-    if (scriptSolicitado || document.getElementById(ID_SCRIPT_GTM)) {
+    if (scriptSolicitado) {
+      publicarCompra();
+      return;
+    }
+    if (document.getElementById(ID_SCRIPT_GTM)) {
+      contenedorListo = true;
       publicarCompra();
       return;
     }
@@ -219,10 +224,7 @@
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
-    if (
-      !Array.isArray(window.dataLayer)
-      || typeof window.dataLayer.push !== "function"
-    ) {
+    if (!window.dataLayer || typeof window.dataLayer.push !== "function") {
       if (!avisoDataLayerEmitido) {
         avisoDataLayerEmitido = true;
         console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");

@@ -2135,51 +2135,58 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         or not _compra_reciente(suscripcion, ahora)
     ):
         return _redirigir_sin_confirmacion()
-    # Se lee el importe antes de marcar la conversión: un fallo aquí se
-    # reintenta al recargar sin consumir conversion_google_en.
-    pago = (
-        db.query(PagoSuscripcion)
-        .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
-        .order_by(PagoSuscripcion.id)
-        .first()
-    )
-    valor = int(
-        (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
-    )
-    moneda = (suscripcion.moneda or "COP").strip().upper()
-    marcada = 0
+    # Se lee y valida el importe antes de marcar: si falla o no es válido,
+    # `conversion_google_en` sigue NULL y una recarga lo reintenta.
+    valor = 0
     try:
-        marcada = (
-            db.query(Suscripcion)
-            .filter(
-                Suscripcion.id == suscripcion.id,
-                Suscripcion.conversion_google_en.is_(None),
-                Suscripcion.estado.in_(
-                    (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
-                ),
-                Suscripcion.periodo_fin.isnot(None),
-                Suscripcion.periodo_fin > ahora,
-                Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
-            )
-            .update(
-                {Suscripcion.conversion_google_en: ahora},
-                synchronize_session=False,
-            )
+        pago = (
+            db.query(PagoSuscripcion)
+            .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+            .order_by(PagoSuscripcion.id)
+            .first()
         )
-        db.commit()
-    except SQLAlchemyError:
+        valor = int(
+            (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
+        )
+    except (SQLAlchemyError, TypeError, ValueError):
         db.rollback()
-        log.exception("suscripcion_confirmada_marca_error id=%s", suscripcion.id)
-        marcada = 0
-    db.refresh(suscripcion)
-    medicion_compra = None
-    if (
-        marcada
-        and 0 < valor <= CONVERSION_VALOR_MAXIMO
+        log.exception("suscripcion_confirmada_pago_error id=%s", suscripcion.id)
+        valor = 0
+    moneda = (suscripcion.moneda or "COP").strip().upper()
+    compra_valida = (
+        0 < valor <= CONVERSION_VALOR_MAXIMO
         and len(moneda) == 3
         and moneda.isascii()
         and moneda.isalpha()
-    ):
+    )
+    marcada = 0
+    if compra_valida:
+        try:
+            marcada = (
+                db.query(Suscripcion)
+                .filter(
+                    Suscripcion.id == suscripcion.id,
+                    Suscripcion.conversion_google_en.is_(None),
+                    Suscripcion.estado.in_(
+                        (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
+                    ),
+                    Suscripcion.periodo_fin.isnot(None),
+                    Suscripcion.periodo_fin > ahora,
+                    Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
+                )
+                .update(
+                    {Suscripcion.conversion_google_en: ahora},
+                    synchronize_session=False,
+                )
+            )
+            db.commit()
+        except SQLAlchemyError:
+            db.rollback()
+            log.exception("suscripcion_confirmada_marca_error id=%s", suscripcion.id)
+            marcada = 0
+    db.refresh(suscripcion)
+    medicion_compra = None
+    if marcada and compra_valida:
         medicion_compra = {
             "valor": valor,
             "moneda": moneda,
