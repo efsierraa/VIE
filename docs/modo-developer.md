@@ -82,9 +82,9 @@ captura y, si pulsa un botón de envío, mandar el video, sus logs y su etiqueta
 `soporte@vie-app.co` (o al correo configurado en `VIE_DEVELOPER_EMAIL`). Abre la
 cámara; el laboratorio reutiliza `EscaneoBarras.crearLector` con `RestauracionBarras`
 activa (`vie_restauracion_ia = "1"`) y pide una cámara de 640×480 sin audio. La
-cámara elegida sale de **Configuración de cámara**: el botón abre el mismo diálogo
-compartido de `/guarda` y guarda la preferencia en `localStorage` (`vie_camara_id`),
-compartida con los demás lectores del navegador; si la cámara guardada no está
+cámara elegida sale de **Configuración de cámara**, acción del menú flotante que abre el
+mismo diálogo compartido de `/guarda` y guarda la preferencia en `localStorage`
+(`vie_camara_id`), compartida con los demás lectores del navegador; si la cámara guardada no está
 disponible, `iniciarCamara` reintenta en modo automático. En `/developer` el diálogo
 solo ofrece la cámara y la estabilización por ráfaga (sin la casilla de restauración
 experimental, porque el laboratorio la fuerza activa). Al abrir la cámara se leen la

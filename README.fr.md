@@ -213,13 +213,12 @@ webcams d’ordinateur — un **zoom numérique** est activé avec les niveaux `
 visible du contraste et de la luminosité à la vue et, dans le lecteur de caméra et la
 lecture de pièces, le même recadrage central atteint le décodeur.
 
-**Paramètres de la caméra :** dans `/guarda` et `/guarda/paquetes`, le menu flottant
+**Paramètres de la caméra :** dans `/guarda`, `/guarda/paquetes` et `/developer`, le menu flottant
 inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée sur cet appareil
 par les trois visionneuses de la guérite et des colis, la caméra des pièces et le dialogue
 de photo sur bureau (colis, pièce et assistance), et pour activer ou désactiver la
-**restauration expérimentale par IA**. Le dialogue n’existe que dans `/guarda` et
-`/guarda/paquetes`; la préférence de caméra est partagée dans ce navigateur avec la caméra
-des pièces et le dialogue de photo. Les deux préférences sont enregistrées dans le
+**stabilisation par rafale** et la **restauration expérimentale par IA** (dans `/developer` la restauration est forcée activée et aucune case n’est affichée). Le dialogue existe dans `/guarda`, `/guarda/paquetes` et `/developer`; la préférence de caméra est partagée dans ce navigateur avec la caméra
+des pièces et le dialogue de photo. Les trois préférences sont enregistrées dans le
 navigateur. La restauration est désactivée par défaut; activée, le lecteur télécharge et
 exécute les modèles quand la capture est encore floue. Désactivée, elle lit seulement avec
 le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si la caméra
@@ -338,7 +337,7 @@ journaux et métadonnées). La vidéo et son JSON sont enregistrés dans le doss
 la personne choisit dans le navigateur (p. ex. `ignored/test_material` de sa copie du
 dépôt) ; le serveur ne les conserve pas et ne reçoit la vidéo qu’au moment de l’envoi par
 courriel. La capture reste en attente de confirmation et ne modifie pas
-`datasets/escaneo-guias/`. Dans `/developer`, la caméra se choisit dans **Paramètres de la caméra** (même préférence du navigateur que `/guarda`), avec repli automatique si celle enregistrée n’est pas disponible ; la restauration expérimentale reste active et la référence et les spécifications de la caméra enregistrée sont conservées dans les métadonnées de la capture. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
+`datasets/escaneo-guias/`. Dans `/developer`, la caméra se choisit dans **Paramètres de la caméra** du menu flottant (même préférence du navigateur que `/guarda`), avec repli automatique si celle enregistrée n’est pas disponible ; la restauration expérimentale reste active et la référence et les spécifications de la caméra enregistrée sont conservées dans les métadonnées de la capture. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur

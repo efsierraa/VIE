@@ -6,8 +6,9 @@ Os três visores de portaria e pacotes, a câmera de documentos e o diálogo de 
 desktop (encomenda, documento e suporte) usam a câmera do dispositivo e compartilham a
 preferência de qual câmera usar.
 A preferência de câmera, a de estabilização por rajada e a de restauração experimental
-com IA são do dispositivo e do navegador, não da conta; nomes de dispositivos não são
-enviados ao servidor. A estabilização se aplica aos visores e à câmera de documentos; a
+com IA são do dispositivo e do navegador, não da conta; `vie_camara_id` não envia nomes
+de dispositivos ao servidor. As capturas de `/developer` guardam à parte a referência e
+as especificações da câmera nos metadados cifrados (ver [modo-developer.md](modo-developer.md)). A estabilização se aplica aos visores e à câmera de documentos; a
 restauração se aplica só aos visores. Os visores aceitam tanto códigos QR quanto códigos
 de barras; o formato dos passes e retiradas gerados é escolhido em **Meu perfil** (ver
 [codigos-generados-pt.md](codigos-generados-pt.md)).
@@ -32,9 +33,10 @@ O diálogo **Configuração de câmera** (`#dialogo-config-camara`, em
 
 - **Câmera para escanear**: **Automática (a que o navegador escolher)** ou uma das
   câmeras de vídeo disponíveis. Fica salva em `localStorage` com a chave `vie_camara_id`
-  e contém só o `deviceId` escolhido. O diálogo existe em `/guarda`,
-  `/guarda/paquetes` e `/developer` (em `/developer` sem a caixa de restauração
-  experimental, que o laboratório força ativa); a preferência é compartilhada neste
+  e contém só o `deviceId` escolhido. Em `/guarda`, `/guarda/paquetes` e `/developer`,
+  a ação **Configuração de câmera** fica no menu flutuante (`menu_extra`) e abre o
+  diálogo compartilhado; em `/developer` a caixa de restauração experimental não
+  aparece porque o laboratório a força ativa. A preferência é compartilhada neste
   navegador com a câmera de documentos e com o diálogo de foto de encomenda, documento
   e suporte (`/guarda`, `/guarda/paquetes`, `/soporte` e `/admin/historial`), e o
   laboratório `/developer` também guarda a referência e as especificações da câmera
@@ -249,27 +251,30 @@ compartilhada de câmera em
 
 ## Acessibilidade e CSP
 
-- O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby`,
-  `aria-describedby` e foco devolvido ao botão hambúrguer ao fechar.
+- O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby` e
+  `aria-describedby`; ao abrir pelo menu flutuante, o menu fecha e o foco volta ao
+  gatilho se ele ainda estiver visível ou ao botão hambúrguer se ele ficou oculto.
 - O botão hambúrguer é um `<button>` real com `aria-expanded` e `aria-controls`; o
   painel fecha ao tocar fora ou com `Escape`.
 - O seletor de câmera tem rótulo visível; os estados usam
   `role="status"`/`role="alert"` e os botões respeitam os alvos de toque de 44 px.
-- Não há scripts nem estilos inline: o comportamento fica em `app/static/js/porteria.js`
-  e `app/static/js/app.js`; os estilos em `app/static/style.css`.
+- Não há scripts nem estilos inline: o comportamento fica em `app/static/js/porteria.js`,
+  `app/static/js/modo_developer.js` e `app/static/js/app.js`; os estilos em `app/static/style.css`.
 
 ## Onde fica o código
 
 - `app/templates/base.html`: menu flutuante acessível e bloco `menu_extra`.
 - `app/templates/_configuracion_camara.html`: diálogo compartilhado de configuração.
-- `app/templates/guarda.html` e `app/templates/guarda_paquetes.html`: entrada de menu,
-  diálogo, aviso de câmera, estado de restauração e carregamento de `escaneo_barras.js`.
+- `app/templates/guarda.html`, `app/templates/guarda_paquetes.html` e
+  `app/templates/developer.html`: entrada de menu (`menu_extra`), diálogo e carregamento
+  de scripts; `developer.html` oculta a restauração e traz sua própria ajuda.
 - `app/templates/_vista_camara.html`: macro compartilhada do visor com o semáforo e a
   ajuda de foco; usada pelos três visores.
 - `app/static/js/camara_dispositivo.js`: leitura, escrita e restrições de `vie_camara_id`,
   e reconhecimento de câmera indisponível; carregado em `base.html`.
 - `app/static/js/porteria.js`: diálogo, enumeração, persistência, semáforo compartilhado e
-  helpers de inicialização de câmera.
+  helpers de inicialização de câmera; `app/static/js/modo_developer.js` implementa o mesmo
+  diálogo em `/developer` com fechamento do menu e foco visível de reserva.
 - `app/static/js/guarda_ingresos.js` e `app/static/js/guarda_paquetes.js`: uso dos
   helpers nos três visores.
 - `app/static/js/escaneo_barras.js`: leitor Code128 próprio, recorte do zoom e validação

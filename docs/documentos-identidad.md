@@ -72,7 +72,7 @@ flowchart TD
 El reverso de la cédula amarilla con hologramas trae un PDF417. VIE lo intenta leer con
 la cámara o con un lector USB 2D en modo teclado. La cámara de identificación usa el
 mismo proceso que los lectores de QR y códigos de barras: cámara seleccionada en
-**Configuración de cámara** (el diálogo solo está en `/guarda` y `/guarda/paquetes`; la
+**Configuración de cámara** (el diálogo está en `/guarda`, `/guarda/paquetes` y `/developer`; la
 preferencia se comparte en este navegador), video a alta resolución (1920×1080 ideal), enfoque,
 exposición y balance de blancos continuos cuando la pista los expone, y la píldora de
 zoom compartida (`1×`–`10×` nativo si la cámara lo permite, o zoom digital por recorte
@@ -144,7 +144,7 @@ campo **Identificación** permite **Tomar foto del documento**:
   (**Capturar foto** entrega un JPEG del cuadro) o con la cámara nativa del
   teléfono en móvil (`capture="environment"`); también se puede elegir un archivo
   JPEG/PNG/WEBP. En escritorio el diálogo pide la cámara guardada en **Configuración de
-  cámara** (ese diálogo solo está en `/guarda` y `/guarda/paquetes`; la preferencia se
+  cámara** (ese diálogo está en `/guarda`, `/guarda/paquetes` y `/developer`; la preferencia se
   comparte en este navegador); si no está disponible, usa la automática, lo avisa y
   conserva la preferencia. En móvil el selector nativo no admite `deviceId`. Se comprime
   en el navegador y el

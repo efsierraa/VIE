@@ -1787,8 +1787,8 @@
       if (apertura.respaldo) {
         // Se conserva vie_camara_id a propósito (contrato de #328 documentado
         // en docs/configuracion-camara*): el guarda puede cambiarla en
-        // Configuración de cámara cuando está disponible en /guarda o
-        // /guarda/paquetes; no se borra automáticamente.
+        // Configuración de cámara cuando está disponible en /guarda,
+        // /guarda/paquetes o /developer; no se borra automáticamente.
         marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);
