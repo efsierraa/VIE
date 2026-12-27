@@ -117,5 +117,8 @@ tamaños y flujos probados. Observaciones:
 - La base fue SQLite local; no se probó PostgreSQL ni el entorno de producción.
 - Los tamaños probados fueron 1280 × 900 y 390 × 844; no se probaron 320 px,
   zoom del 200 % ni orientación horizontal.
-- Los scripts temporales, la base y los perfiles de navegador usados para la
-  corrida se eliminaron al terminar; solo quedan los artefactos de esta carpeta.
+ - Los scripts temporales, la base y los perfiles de navegador usados para la
+   corrida se eliminaron al terminar; solo quedan los artefactos de esta carpeta.
+ - Las tres capturas son una muestra representativa (español en escritorio y
+   móvil, inglés en móvil); las ocho combinaciones de idioma y vista se
+   midieron en `medidas.json`, pero no todas tienen captura individual.

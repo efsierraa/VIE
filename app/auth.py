@@ -131,7 +131,7 @@ def codigo_conjunto_log(user: User) -> str:
     if user.conjunto_id is None:
         return CODIGO_PLATAFORMA
     conjunto = user.conjunto
-    return conjunto.code if conjunto is not None else f"conjunto-{user.conjunto_id}"
+    return conjunto.code if conjunto is not None else "conjunto-huerfano"
 
 
 def create_session(response, user: User) -> None:
@@ -356,7 +356,12 @@ def invalidar_sesion_actual(request: Request, db: Session) -> bool:
         .filter(User.id == user.id, User.sesion_hash == hash_actual)
         .update({User.sesion_hash: None}, synchronize_session="fetch")
     )
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        _log.warning("sesion_invalidacion_fallo usuario=%s conjunto=%s", nombre, codigo)
+        raise
     if borrados:
         _log.info("sesion_invalidada usuario=%s conjunto=%s", nombre, codigo)
         return True

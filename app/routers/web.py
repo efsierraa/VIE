@@ -1062,7 +1062,8 @@ def login_page(
     if request.cookies.get(SESSION_COOKIE) and not sesion_reemplazada:
         # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
         # se borra para no arrastrarla en cada request. La desplazada se
-        # conserva hasta el login exitoso para que el aviso sobreviva recargas.
+        # conserva hasta el login exitoso para que el aviso sobreviva recargas;
+        # cada recarga de /login revalida esa cookie para recomputar el aviso.
         destroy_session(response)
     return response
 

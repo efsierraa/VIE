@@ -509,8 +509,12 @@
     }
   ],
   "persistencia_del_aviso": {
-    "tras_carga_inicial_del_aviso": true,
-    "tras_recargar_login_sin_iniciar_sesion": true,
+    "tras_carga_inicial_del_aviso": {
+      "aviso_presente": true
+    },
+    "tras_recargar_login_sin_iniciar_sesion": {
+      "aviso_presente": true
+    },
     "tras_post_fallido_clave_incorrecta": {
       "aviso_presente": true,
       "error_credenciales_visible": "Usuario o clave incorrectos",
@@ -524,18 +528,18 @@
   },
   "fetch_401_dispositivo_desplazado": {
     "status": 401,
-    "header_x_vie_error": "sesion_reemplazada",
     "content_type": "application/json",
     "body": {
       "detail": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Vuelve a iniciar sesión."
-    }
+    },
+    "cabecera_x_vie_error": "sesion_reemplazada"
   },
   "salir_desde_dispositivo_desplazado": {
     "accion": "GET /logout (destino del enlace Salir) desde dispositivo A desplazado",
     "sesion_vigente_dispositivo_b_antes": "200 en /api/me/2fa/status",
     "sesion_vigente_dispositivo_b_despues": "200 en /api/me/2fa/status",
     "cerro_la_sesion_vigente": false,
-    "aviso_tras_logout_en_dispositivo_desplazado": null
+    "aviso_tras_logout_en_dispositivo_a": null
   },
   "accesibilidad": {
     "role_alert_en_aviso": true,
@@ -577,5 +581,6 @@
       },
       "se_solapa_cabecera_aviso": false
     }
-  }
+  },
+  "nota_capturas": "Capturas representativas: español en escritorio y móvil e inglés en móvil. Las 8 combinaciones (4 idiomas x 2 vistas) están medidas en mediciones_por_vista_e_idioma sin captura individual."
 }
