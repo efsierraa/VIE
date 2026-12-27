@@ -35,9 +35,6 @@
   // Conversión de compra (#386): el servidor solo envía estos datos en la
   // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
   // se publica en el dataLayer únicamente con consentimiento aceptado.
-  // Tope defensivo en COP enteros; el servidor aplica el mismo límite en
-  // `CONVERSION_VALOR_MAXIMO`.
-  const MAX_VALOR_COMPRA = 1000000000;
   const valorCompraTexto = String(datos.compraValor || "");
   const monedaCompra = String(datos.compraMoneda || "");
   const transaccionCompra = String(datos.compraTransaccion || "");
@@ -50,12 +47,7 @@
     }
     const valor = Number(valorCompraTexto);
     let campoInvalido = "";
-    if (
-      !/^\d+$/.test(valorCompraTexto)
-      || !Number.isFinite(valor)
-      || valor <= 0
-      || valor > MAX_VALOR_COMPRA
-    ) {
+    if (!/^\d+$/.test(valorCompraTexto) || !Number.isFinite(valor) || valor <= 0) {
       campoInvalido = "valor";
     } else if (!/^[A-Z]{3}$/.test(monedaCompra)) {
       campoInvalido = "moneda";
@@ -186,6 +178,8 @@
   }
 
   function cargarContenedor() {
+    if (scriptSolicitado || document.getElementById(ID_SCRIPT_GTM)) return;
+    scriptSolicitado = true;
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;
     script.async = true;
@@ -211,6 +205,7 @@
   let compraPublicada = false;
   let avisoDataLayerEmitido = false;
   let contenedorListo = false;
+  let scriptSolicitado = false;
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
@@ -224,8 +219,15 @@
       }
       return;
     }
+    try {
+      window.dataLayer.push(compra);
+    } catch (error) {
+      console.warn("VIE: no se pudo publicar el evento de compra.", {
+        error: String(error),
+      });
+      return;
+    }
     compraPublicada = true;
-    window.dataLayer.push(compra);
   }
 
   window.dataLayer = window.dataLayer || [];

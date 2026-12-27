@@ -2079,6 +2079,7 @@ def _responder_estado_suscripcion(
     sincronizado = False
     if retorno_pago:
         _sincronizar_cobro_pendiente(db, suscripcion)
+        db.refresh(suscripcion)
         sincronizado = True
         if _compra_confirmable(suscripcion):
             respuesta = RedirectResponse("/suscripcion/confirmada", status_code=303)
