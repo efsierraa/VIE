@@ -46,7 +46,7 @@
     const valor = Number(valorCompraTexto);
     let campoInvalido = "";
     if (
-      !/^\d+(\.\d{1,2})?$/.test(valorCompraTexto)
+      !/^\d+$/.test(valorCompraTexto)
       || !Number.isFinite(valor)
       || valor <= 0
       || valor > MAX_VALOR_COMPRA
@@ -208,6 +208,7 @@
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
   let compraPublicada = false;
+  let avisoDataLayerEmitido = false;
   let contenedorListo = false;
 
   function publicarCompra() {
@@ -216,7 +217,10 @@
       !Array.isArray(window.dataLayer)
       || typeof window.dataLayer.push !== "function"
     ) {
-      console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
+      if (!avisoDataLayerEmitido) {
+        avisoDataLayerEmitido = true;
+        console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
+      }
       return;
     }
     compraPublicada = true;
