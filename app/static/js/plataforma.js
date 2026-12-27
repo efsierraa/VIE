@@ -449,33 +449,6 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
-    if (form.dataset.accion === "developer-directorio") {
-      const campoDir = form.querySelector("input[name=material_dir]");
-      if (!campoDir) return;
-      const materialDir = String(campoDir.value || "").trim();
-      if (materialDir.length > 500 || /[\u0000-\u001f\u007f]/.test(materialDir)) {
-        alert(window.t("error.api.developer_directorio_invalido"));
-        return;
-      }
-      const normalizado = materialDir.replace(/\\/g, "/");
-      const partes = normalizado.split("/").filter(Boolean);
-      if (partes.includes(".") || partes.includes("..")) {
-        alert(window.t("error.api.developer_directorio_invalido"));
-        return;
-      }
-      const minusculas = partes.map((parte) => parte.toLowerCase());
-      for (let i = 0; i < minusculas.length - 1; i += 1) {
-        if (minusculas[i] === "app" && minusculas[i + 1] === "static") {
-          alert(window.t("error.api.developer_directorio_invalido"));
-          return;
-        }
-      }
-      await guardar("/api/plataforma/developer/config", "PATCH", {
-        material_dir: materialDir
-      }, "#modo-developer");
-      return;
-    }
-
     if (form.dataset.accion === "url-publica") {
       await guardar("/api/plataforma/integraciones", "PATCH", {public_url: datos.public_url || ""}, "#integraciones");
       return;

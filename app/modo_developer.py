@@ -1,12 +1,13 @@
 """Modo developer: captura de video, logs y etiqueta del restaurador experimental.
 
 El laboratorio vive en ``/developer`` y solo está disponible para cuentas con
-``users.developer_mode``. Los archivos se guardan fuera de ``app/static`` en
-``VIE_DEVELOPER_MATERIAL_DIR`` (por defecto ``ignored/test_material``) con un
-sidecar JSON que reúne metadatos y logs; la base conserva la trazabilidad y
-los estados de confirmación futura. Este módulo no modifica el dataset curado
-de ``datasets/escaneo-guias/``: las capturas quedan pendientes de curaduría y
-de la confirmación agéntica que se definirá en el TBD de ingesta de correos.
+``users.developer_mode``. El video no se guarda en el servidor ni en la base:
+el navegador lo conserva en el equipo local de la persona, junto con el
+sidecar JSON, y lo sube únicamente al enviarlo por correo a soporte. La base
+conserva la trazabilidad liviana (metadatos, logs acotados, hashes y estados).
+Este módulo no modifica el dataset curado de ``datasets/escaneo-guias/``: las
+capturas quedan pendientes de curaduría y de la confirmación agéntica que se
+definirá en el TBD de ingesta de correos.
 """
 
 from __future__ import annotations
@@ -18,26 +19,23 @@ import logging
 import math
 import os
 import re
-import secrets
 from datetime import timedelta, timezone
-from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import integraciones, recordatorios
+from app import recordatorios
 from app.contactos import ContactoInvalido, normalizar_email
-from app.models import DeveloperCapture, User
+from app.models import Conjunto, DeveloperCapture, User
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
 
-RAIZ = Path(__file__).resolve().parents[1]
-MATERIAL_DIR_DEFECTO = RAIZ / "ignored" / "test_material"
 EMAIL_DESARROLLADORES_DEFECTO = "soporte@vie-app.co"
 PATRON_ETIQUETA = re.compile(r"^[A-Za-z0-9-]{6,40}$")
+PATRON_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_VIDEO_BYTES = 15 * 1024 * 1024
 MAX_LOGS_BYTES = 1_000_000
 MAX_CAPTURAS_POR_USUARIO = 100
@@ -51,7 +49,6 @@ CONFIRMACIONES_ETIQUETA = CONSENTIMIENTOS
 CONFIANZAS_ETIQUETA = {"alta": 1.0, "media": 0.6, "baja": 0.3}
 MAX_NOTAS_ETIQUETA = 500
 CLAIM_ENVIO_MINUTOS = 15
-BLOQUE = 64 * 1024
 # mime declarado: (extensión, familia de contenido)
 MIMES_VIDEO = {
     "video/webm": (".webm", "webm"),
@@ -93,117 +90,6 @@ class EnvioEnCurso(RuntimeError):
     def __init__(self, clave: str = "error.api.developer_envio_en_curso"):
         super().__init__(clave)
         self.clave = clave
-
-
-def _raiz_permitida() -> Path:
-    valor = (os.environ.get("VIE_DEVELOPER_ALLOWED_ROOT") or "").strip()
-    base = Path(valor).expanduser() if valor else RAIZ / "ignored"
-    return base.resolve()
-
-
-def _ruta_protegida() -> Path:
-    return (RAIZ / "app" / "static").resolve()
-
-
-def _resolver_directorio(valor: str) -> Path:
-    base = Path(valor).expanduser() if valor else MATERIAL_DIR_DEFECTO
-    if not base.is_absolute():
-        base = RAIZ / base
-    ruta_texto = os.path.realpath(str(base))
-    raiz_texto = os.path.realpath(str(_raiz_permitida()))
-    protegida_texto = os.path.realpath(str(_ruta_protegida()))
-    try:
-        dentro_raiz = os.path.commonpath([ruta_texto, raiz_texto]) == raiz_texto
-        dentro_protegida = os.path.commonpath([ruta_texto, protegida_texto]) == protegida_texto
-    except ValueError as exc:
-        raise CapturaInvalida("error.api.developer_directorio_invalido") from exc
-    if not dentro_raiz or dentro_protegida:
-        raise CapturaInvalida("error.api.developer_directorio_invalido")
-    return Path(ruta_texto)
-
-
-def directorio_material(db: Session | None = None) -> Path:
-    """Directorio efectivo: ajuste de /plataforma, entorno o valor por defecto."""
-    configurado = ""
-    if db is not None:
-        try:
-            reg = integraciones.obtener(db, crear=False)
-            configurado = (getattr(reg, "developer_material_dir", "") or "").strip()
-        except Exception:
-            log.exception("developer_directorio_lectura_error")
-    valor = configurado or (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
-    return _resolver_directorio(valor)
-
-
-def info_directorio(db: Session | None = None) -> dict:
-    configurado = ""
-    if db is not None:
-        try:
-            reg = integraciones.obtener(db, crear=False)
-            configurado = (getattr(reg, "developer_material_dir", "") or "").strip()
-        except Exception:
-            log.exception("developer_directorio_lectura_error")
-    env = (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
-    error = ""
-    try:
-        efectivo = str(directorio_material(db))
-    except CapturaInvalida as exc:
-        efectivo = ""
-        error = exc.clave
-    return {
-        "configurado": configurado,
-        "entorno": env,
-        "efectivo": efectivo,
-        "defecto": str(MATERIAL_DIR_DEFECTO),
-        "origen": "plataforma" if configurado else ("entorno" if env else "defecto"),
-        "error": error,
-    }
-
-
-def configurar_directorio(db: Session, valor: str, actor: str | None = None) -> dict:
-    """Guarda la carpeta editable (vacía vuelve al entorno/defecto).
-
-    Valida texto y además resuelve la ruta real contra la raíz permitida
-    (siguiendo enlaces simbólicos) antes de persistirla, excluyendo
-    ``app/static``.
-    """
-    texto = (valor or "").strip()
-    if len(texto) > 500 or any(ord(ch) < 32 or ord(ch) == 127 for ch in texto):
-        raise CapturaInvalida("error.api.developer_directorio_invalido")
-    if texto:
-        normalizado = texto.replace("\\", "/")
-        partes = [parte for parte in normalizado.split("/") if parte]
-        if any(parte in (".", "..") for parte in partes):
-            raise CapturaInvalida("error.api.developer_directorio_invalido")
-        minusculas = [parte.lower() for parte in partes]
-        for indice in range(len(minusculas) - 1):
-            if minusculas[indice] == "app" and minusculas[indice + 1] == "static":
-                raise CapturaInvalida("error.api.developer_directorio_invalido")
-        _resolver_directorio(normalizado)
-    else:
-        normalizado = ""
-    reg = integraciones.obtener(db, crear=True)
-    reg.developer_material_dir = normalizado
-    reg.actualizado_por = actor
-    reg.actualizado_at = utcnow()
-    db.commit()
-    env = (os.environ.get("VIE_DEVELOPER_MATERIAL_DIR") or "").strip()
-    if normalizado:
-        efectivo = str(_resolver_directorio(normalizado))
-        origen = "plataforma"
-    elif env:
-        efectivo = str(_resolver_directorio(env))
-        origen = "entorno"
-    else:
-        efectivo = str(_resolver_directorio(""))
-        origen = "defecto"
-    return {
-        "configurado": normalizado,
-        "entorno": env,
-        "efectivo": efectivo,
-        "defecto": str(MATERIAL_DIR_DEFECTO),
-        "origen": origen,
-    }
 
 
 def email_desarrolladores() -> str:
@@ -357,9 +243,99 @@ def _texto_corto(valor, maximo: int) -> str:
     return str(valor or "").strip()[:maximo]
 
 
+def _numero_camara(valor, maximo: float, decimales: int = 2) -> float:
+    if isinstance(valor, bool):
+        return 0
+    if isinstance(valor, str):
+        try:
+            numero = float(valor.strip())
+        except ValueError:
+            return 0
+    elif isinstance(valor, (int, float)):
+        numero = float(valor)
+    else:
+        return 0
+    if not math.isfinite(numero) or numero < 0 or numero > maximo:
+        return 0
+    return round(numero, decimales)
+
+
+def _rango_camara(valor, maximo: float) -> dict | None:
+    if not isinstance(valor, dict):
+        return None
+    return {
+        "min": _numero_camara(valor.get("min"), maximo),
+        "max": _numero_camara(valor.get("max"), maximo),
+    }
+
+
+def _lista_camara(valor, maximo: int = 8, largo: int = 24) -> list[str]:
+    if not isinstance(valor, list):
+        return []
+    salida = []
+    for item in valor[:maximo]:
+        texto_item = _texto_corto(item, largo)
+        if texto_item:
+            salida.append(texto_item)
+    return salida
+
+
+def _validar_camara(camara_cruda) -> dict | None:
+    """Guarda la referencia y especificaciones de la cámara que grabó."""
+    if not isinstance(camara_cruda, dict):
+        return None
+    capacidades_crudas = camara_cruda.get("capacidades")
+    capacidades = {}
+    if isinstance(capacidades_crudas, dict):
+        for clave_cap, maximo in (
+            ("ancho", 20_000),
+            ("alto", 20_000),
+            ("fps", 240),
+            ("zoom", 100),
+        ):
+            rango = _rango_camara(capacidades_crudas.get(clave_cap), maximo)
+            if rango is not None:
+                capacidades[clave_cap] = rango
+        for clave_lista in ("facing_modes", "enfoque", "exposicion", "balance_blancos"):
+            lista = _lista_camara(capacidades_crudas.get(clave_lista))
+            if lista:
+                capacidades[clave_lista] = lista
+    camara = {
+        "device_id": _texto_corto(camara_cruda.get("device_id"), 128),
+        "etiqueta": _texto_corto(camara_cruda.get("etiqueta"), 120),
+        "facing_mode": _texto_corto(camara_cruda.get("facing_mode"), 24),
+        "ancho_px": int(_numero_camara(camara_cruda.get("ancho_px"), 20_000)),
+        "alto_px": int(_numero_camara(camara_cruda.get("alto_px"), 20_000)),
+        "fps": _numero_camara(camara_cruda.get("fps"), 240),
+        "relacion_aspecto": _numero_camara(camara_cruda.get("relacion_aspecto"), 20),
+        "capacidades": capacidades,
+    }
+    if not (
+        camara["device_id"]
+        or camara["etiqueta"]
+        or camara["facing_mode"]
+        or camara["ancho_px"]
+        or camara["alto_px"]
+        or camara["fps"]
+        or camara["relacion_aspecto"]
+        or capacidades
+    ):
+        return None
+    return camara
+
+
 def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
     if raw is None or not str(raw).strip():
-        return {"session_id": "", "backend": "", "modelos": [], "umbrales": {}, "ancho": 0, "alto": 0}
+        return {
+            "session_id": "",
+            "backend": "",
+            "modelos": [],
+            "umbrales": {},
+            "ancho": 0,
+            "alto": 0,
+            "recorte": None,
+            "camara": None,
+        }
     texto = str(raw)
     if len(texto.encode("utf-8")) > MAX_METADATA_BYTES:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
@@ -430,33 +406,84 @@ def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
         "ancho": entero_positivo(datos.get("ancho")),
         "alto": entero_positivo(datos.get("alto")),
         "recorte": recorte_limpio,
+        "camara": _validar_camara(datos.get("camara")),
     }
 
 
-def _escribir_atomico(ruta: Path, datos: bytes) -> None:
-    temporal = ruta.with_name(f".{ruta.name}.{secrets.token_hex(6)}.tmp")
+def normalizar_video_cliente(
+    sha256_raw: str | None,
+    mime_raw: str | None,
+    size_raw: str | int | None,
+) -> tuple[str | None, str | None, int]:
+    """Valida la identidad declarada del video que el navegador guarda local.
+
+    El contenido real se valida otra vez al enviar el correo; aquí solo se fija
+    el par (sha256, etiqueta) del índice único y la ficha visible. Sin ningún
+    dato de video, la captura es solo logs.
+    """
+    sha = (sha256_raw or "").strip().lower()
+    mime = (mime_raw or "").split(";", 1)[0].strip().lower()
+    size_txt = ("" if size_raw is None else str(size_raw)).strip()
+    if not sha and not mime and not size_txt:
+        return None, None, 0
+    if (
+        not PATRON_SHA256.fullmatch(sha)
+        or mime not in MIMES_VIDEO
+        or not size_txt.isdigit()
+        or (len(size_txt) > 1 and size_txt.startswith("0"))
+    ):
+        raise CapturaInvalida("error.api.developer_video_invalido")
+    tamano = int(size_txt)
+    if tamano <= 0:
+        raise CapturaInvalida("error.api.developer_video_invalido")
+    if tamano > MAX_VIDEO_BYTES:
+        raise CapturaInvalida(
+            "error.api.developer_video_grande",
+            estado_http=413,
+            max=MAX_VIDEO_BYTES // (1024 * 1024),
+        )
+    return sha, mime, tamano
+
+
+def extension_de_mime(mime: str | None) -> str:
+    base = (mime or "").split(";", 1)[0].strip().lower()
+    return MIMES_VIDEO.get(base, (".webm", "webm"))[0]
+
+
+def nombre_archivo_video(captura: DeveloperCapture) -> str | None:
+    if not (captura.sha256 or captura.video_key):
+        return None
+    return f"captura-{captura.uuid}{extension_de_mime(captura.video_mime)}"
+
+
+def nombre_archivo_json(captura: DeveloperCapture) -> str:
+    return f"captura-{captura.uuid}.json"
+
+
+def _logs_de_captura(captura: DeveloperCapture) -> list[dict]:
     try:
-        temporal.write_bytes(datos)
-        os.replace(temporal, ruta)
-    except Exception:
-        try:
-            temporal.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
+        datos = json.loads(captura.logs_json or "[]")
+    except Exception as exc:
+        log.warning(
+            "developer_captura_logs_ilegibles uuid=%s tipo=%s",
+            getattr(captura, "uuid", ""),
+            type(exc).__name__,
+        )
+        return []
+    return datos if isinstance(datos, list) else []
 
 
-def _ruta_segura(base: Path, clave: str) -> Path:
-    if not clave or clave != Path(clave).name or clave in (".", ".."):
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    base_resuelta = base.resolve()
-    cruda = base_resuelta / clave
-    if cruda.is_symlink():
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    ruta = cruda.resolve()
-    if ruta == base_resuelta or not ruta.is_relative_to(base_resuelta):
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    return ruta
+def _metadata_de_captura(captura: DeveloperCapture) -> dict:
+    try:
+        datos = json.loads(captura.metadata_json or "{}")
+    except Exception as exc:
+        log.warning(
+            "developer_captura_metadata_ilegible uuid=%s tipo=%s",
+            getattr(captura, "uuid", ""),
+            type(exc).__name__,
+        )
+        return {}
+    return datos if isinstance(datos, dict) else {}
 
 
 def _fecha_iso(valor) -> str:
@@ -466,16 +493,20 @@ def _fecha_iso(valor) -> str:
     return momento.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def conjunto_codigo_captura(db: Session, captura: DeveloperCapture) -> str:
+    """Código del conjunto original de la captura, no el del usuario actual."""
+    if not captura.conjunto_id:
+        return ""
+    conjunto = db.get(Conjunto, captura.conjunto_id)
+    return getattr(conjunto, "code", "") or ""
+
+
 def construir_sidecar(
     captura: DeveloperCapture,
     *,
-    logs: list[dict],
-    metadata: dict,
-    username: str,
-    role: str,
-    conjunto_codigo: str,
-    video_archivo: str | None,
+    conjunto_codigo: str = "",
 ) -> dict:
+    archivo_video = nombre_archivo_video(captura)
     return {
         "schema_version": "1.0",
         "capture": {
@@ -490,8 +521,8 @@ def construir_sidecar(
             "app_version": captura.app_version,
             "account": {
                 "id": captura.user_id,
-                "username": username,
-                "role": role,
+                "username": captura.username,
+                "role": captura.role,
                 "conjunto_code": conjunto_codigo,
             },
             "duration_ms": captura.duration_ms,
@@ -506,22 +537,34 @@ def construir_sidecar(
             "backend": captura.backend,
             "modelos": json.loads(captura.modelos_json or "[]"),
             "umbrales": json.loads(captura.umbrales_json or "{}"),
-            "metadata": metadata,
+            "metadata": _metadata_de_captura(captura),
             "video": (
                 {
-                    "file": video_archivo,
+                    "file": archivo_video,
                     "mime": captura.video_mime,
                     "bytes": captura.video_size,
                     "sha256": captura.sha256,
                 }
-                if captura.video_key
+                if archivo_video
                 else None
             ),
             "ingested_from": captura.ingested_from,
             "dataset_version": captura.dataset_version,
         },
-        "logs": logs,
+        "logs": _logs_de_captura(captura),
     }
+
+
+def sidecar_bytes(captura: DeveloperCapture, *, conjunto_codigo: str = "") -> bytes:
+    """Serializa el sidecar y respeta el mismo tope que tenía el archivo."""
+    datos = json.dumps(
+        construir_sidecar(captura, conjunto_codigo=conjunto_codigo),
+        ensure_ascii=False,
+        indent=2,
+    ).encode("utf-8")
+    if len(datos) > MAX_SIDECAR_BYTES:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    return datos
 
 
 def guardar_captura(
@@ -529,8 +572,9 @@ def guardar_captura(
     user: User,
     *,
     label: str,
-    video_bytes: bytes | None,
-    video_mime: str | None,
+    video_sha256: str | None = None,
+    video_mime: str | None = None,
+    video_size: str | int | None = None,
     duracion_ms: int | str | None,
     metadata_raw: str | None,
     logs_raw: str | None,
@@ -539,7 +583,11 @@ def guardar_captura(
     notas_etiqueta: str | None = None,
     confianza_etiqueta: str | None = None,
 ) -> tuple[DeveloperCapture, bool]:
-    """Valida y guarda una captura; devuelve (captura, creada)."""
+    """Valida y guarda una captura liviana; devuelve (captura, creada).
+
+    No recibe ni escribe el video: el navegador lo conserva en el equipo local
+    y lo envía solo cuando la persona manda la captura por correo.
+    """
     etiqueta = normalizar_etiqueta(label)
     validar_consentimiento(consentimiento)
     validar_confirmacion_etiqueta(confirmacion_etiqueta)
@@ -548,13 +596,11 @@ def guardar_captura(
     duracion = normalizar_duracion(duracion_ms)
     metadata = validar_metadata(metadata_raw, duracion)
     logs = validar_logs(logs_raw)
+    sha, video_mime_declarado, tamano = normalizar_video_cliente(
+        video_sha256, video_mime, video_size
+    )
 
-    video_mime_real = None
-    extension = ""
-    sha = None
-    if video_bytes:
-        video_mime_real, extension = detectar_mime_video(video_bytes, video_mime)
-        sha = hashlib.sha256(video_bytes).hexdigest()
+    if sha:
         existente = (
             db.query(DeveloperCapture)
             .filter(DeveloperCapture.sha256 == sha, DeveloperCapture.label == etiqueta)
@@ -574,11 +620,6 @@ def guardar_captura(
 
     ahora = utcnow()
     uuid = str(uuid4())
-    stem = f"{ahora:%Y-%m-%d %H-%M-%S}-{etiqueta}-{uuid[:8]}"
-    video_key = f"{stem}{extension}" if sha else None
-    sidecar_key = f"{stem}.json"
-    conjunto = getattr(user, "conjunto", None)
-    conjunto_codigo = getattr(conjunto, "code", "") or ""
     captura = DeveloperCapture(
         uuid=uuid,
         user_id=user.id,
@@ -592,10 +633,10 @@ def guardar_captura(
         label_notes=notas,
         label_confirmed_by_id=user.id,
         label_confirmed_at=ahora,
-        video_key=video_key,
-        sidecar_key=sidecar_key,
-        video_mime=video_mime_real,
-        video_size=len(video_bytes) if video_bytes else 0,
+        video_key=None,
+        sidecar_key="",
+        video_mime=video_mime_declarado,
+        video_size=tamano,
         sha256=sha,
         duration_ms=duracion,
         recorte_inicio_ms=(metadata.get("recorte") or {}).get("inicio_ms"),
@@ -604,47 +645,26 @@ def guardar_captura(
         backend=metadata["backend"],
         modelos_json=json.dumps(metadata["modelos"], ensure_ascii=False),
         umbrales_json=json.dumps(metadata["umbrales"], ensure_ascii=False),
+        logs_json=json.dumps(logs, ensure_ascii=False),
+        metadata_json=json.dumps(metadata, ensure_ascii=False),
         consentimiento_at=ahora,
         email_status="no_enviado",
         ingested_from="app",
         created_at=ahora,
         updated_at=ahora,
     )
-    sidecar = construir_sidecar(
+    conjunto = getattr(user, "conjunto", None)
+    sidecar_bytes(
         captura,
-        logs=logs,
-        metadata=metadata,
-        username=user.username,
-        role=user.role,
-        conjunto_codigo=conjunto_codigo,
-        video_archivo=video_key,
+        conjunto_codigo=getattr(conjunto, "code", "") or "",
     )
-    sidecar_datos = json.dumps(sidecar, ensure_ascii=False, indent=2).encode("utf-8")
-    if len(sidecar_datos) > MAX_SIDECAR_BYTES:
-        raise CapturaInvalida("error.api.developer_logs_invalidos")
-
-    base = directorio_material(db)
-    escritos: list[Path] = []
     try:
-        base.mkdir(parents=True, exist_ok=True)
-        if video_key:
-            ruta_video = _ruta_segura(base, video_key)
-            _escribir_atomico(ruta_video, video_bytes or b"")
-            escritos.append(ruta_video)
-        ruta_sidecar = _ruta_segura(base, sidecar_key)
-        _escribir_atomico(ruta_sidecar, sidecar_datos)
-        escritos.append(ruta_sidecar)
         db.add(captura)
         db.commit()
         db.refresh(captura)
         return captura, True
     except IntegrityError as exc:
         db.rollback()
-        for ruta in escritos:
-            try:
-                ruta.unlink(missing_ok=True)
-            except OSError:
-                pass
         if sha:
             existente = (
                 db.query(DeveloperCapture)
@@ -656,18 +676,8 @@ def guardar_captura(
                     return existente, False
                 raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
         raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
-    except Exception as exc:
+    except Exception:
         db.rollback()
-        for ruta in escritos:
-            try:
-                ruta.unlink(missing_ok=True)
-            except OSError:
-                pass
-        if isinstance(exc, OSError):
-            log.warning(
-                "developer_captura_escritura_error tipo=%s", type(exc).__name__
-            )
-            raise CapturaInvalida("error.api.developer_directorio_invalido") from exc
         raise
 
 
@@ -677,22 +687,6 @@ def captura_de_usuario(db: Session, uuid: str, user: User) -> DeveloperCapture |
         .filter(DeveloperCapture.uuid == uuid, DeveloperCapture.user_id == user.id)
         .first()
     )
-
-
-def ruta_archivo(captura: DeveloperCapture, tipo: str, db: Session | None = None) -> Path:
-    if tipo == "video":
-        clave = captura.video_key
-    elif tipo == "sidecar":
-        clave = captura.sidecar_key
-    else:
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    if not clave:
-        raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
-    base = directorio_material(db)
-    ruta = _ruta_segura(base, clave)
-    if not ruta.is_file():
-        raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
-    return ruta
 
 
 def captura_dict(captura: DeveloperCapture) -> dict:
@@ -715,12 +709,36 @@ def captura_dict(captura: DeveloperCapture) -> dict:
         "duration_ms": captura.duration_ms,
         "video_size": captura.video_size,
         "video_mime": captura.video_mime,
+        "video_archivo": nombre_archivo_video(captura),
+        "json_archivo": nombre_archivo_json(captura),
         "sha256": captura.sha256,
         "backend": captura.backend,
         "app_version": captura.app_version,
-        "has_video": bool(captura.video_key),
+        "has_video": captura.tiene_video,
         "dataset_version": captura.dataset_version,
     }
+
+
+def _linea_camara(captura: DeveloperCapture) -> str:
+    metadata = _metadata_de_captura(captura)
+    camara = metadata.get("camara")
+    if not isinstance(camara, dict):
+        return "—"
+    etiqueta = camara.get("etiqueta") or "sin nombre"
+    device_id = camara.get("device_id") or "sin id"
+    ancho = int(_numero_camara(camara.get("ancho_px"), 20_000))
+    alto = int(_numero_camara(camara.get("alto_px"), 20_000))
+    fps = _numero_camara(camara.get("fps"), 240)
+    partes = [
+        etiqueta,
+        f"id {device_id}",
+        f"{ancho}x{alto}" if (ancho and alto) else "resolución sin dato",
+        f"{fps:g} fps" if fps else "fps sin dato",
+    ]
+    facing = camara.get("facing_mode")
+    if facing:
+        partes.append(f"facing {facing}")
+    return " · ".join(partes)
 
 
 def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto_codigo: str, logs_count: int) -> str:
@@ -738,65 +756,63 @@ def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto
         f"Etiqueta confirmada por la persona: {_fecha_iso(captura.label_confirmed_at) if captura.label_confirmed_at else '—'}",
         f"Confianza: {captura.label_confidence if captura.label_confidence is not None else '—'}",
         f"Notas: {captura.label_notes or '—'}",
-        f"Video: {'sí' if captura.video_key else 'no'} · {captura.video_size} bytes · {captura.video_mime or '—'}",
+        f"Cámara: {_linea_camara(captura)}",
+        f"Video: {'sí' if (captura.sha256 or captura.video_key) else 'no'} · {captura.video_size} bytes · {captura.video_mime or '—'}",
         f"SHA-256 del video: {captura.sha256 or '—'}",
         f"Logs: {logs_count} eventos",
         f"Estado de etiqueta: {captura.label_status} ({captura.label_source})",
         "",
-        "El video y su sidecar JSON (logs + metadatos) van adjuntos.",
+        "Se adjuntan el video (si existe) y el sidecar JSON (logs + metadatos).",
         "Esta captura queda pendiente de confirmación agéntica/curaduría antes de entrar al dataset versionado.",
     ]
     return "\n".join(lineas)
 
 
-def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict], int]:
-    """Lee video/sidecar fuera del event loop y arma los adjuntos del correo."""
+def validar_video_para_envio(
+    captura: DeveloperCapture, video_bytes: bytes | None
+) -> tuple[str, str]:
+    """Comprueba que el video subido coincide con la ficha de la captura."""
+    if not captura.sha256:
+        if captura.tiene_video or video_bytes:
+            raise CapturaInvalida("error.api.developer_video_no_coincide")
+        return "", ""
+    if not video_bytes:
+        raise CapturaInvalida("error.api.developer_video_requerido")
+    mime_real, extension = detectar_mime_video(video_bytes, None)
+    if (
+        (captura.video_mime and mime_real != captura.video_mime)
+        or len(video_bytes) != captura.video_size
+        or hashlib.sha256(video_bytes).hexdigest() != captura.sha256
+    ):
+        raise CapturaInvalida("error.api.developer_video_no_coincide")
+    return mime_real, extension
+
+
+def _preparar_adjuntos(
+    captura: DeveloperCapture,
+    video_bytes: bytes | None,
+    *,
+    conjunto_codigo: str,
+    validacion_video: tuple[str, str],
+) -> tuple[list[dict], int]:
+    """Arma video + sidecar en memoria; nada se persiste en el servidor."""
     adjuntos: list[dict] = []
-    if captura.video_key:
-        ruta_video = _ruta_segura(base, captura.video_key)
-        if not ruta_video.is_file() or ruta_video.is_symlink():
-            raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
-        if ruta_video.stat().st_size > MAX_VIDEO_BYTES:
-            raise CapturaInvalida(
-                "error.api.developer_video_grande",
-                estado_http=413,
-                max=MAX_VIDEO_BYTES // (1024 * 1024),
-            )
-        datos_video = ruta_video.read_bytes()
-        if len(datos_video) > MAX_VIDEO_BYTES:
-            raise CapturaInvalida(
-                "error.api.developer_video_grande",
-                estado_http=413,
-                max=MAX_VIDEO_BYTES // (1024 * 1024),
-            )
-        mime = captura.video_mime or "video/webm"
-        maintype, _, subtype = mime.partition("/")
+    mime_real, extension = validacion_video
+    if mime_real:
+        maintype, _, subtype = mime_real.partition("/")
         adjuntos.append(
             {
-                "bytes": datos_video,
-                "filename": f"captura-{captura.uuid[:8]}{ruta_video.suffix}",
+                "bytes": video_bytes,
+                "filename": f"captura-{captura.uuid}{extension}",
                 "maintype": maintype or "video",
                 "subtype": subtype or "webm",
             }
         )
-    ruta_sidecar = _ruta_segura(base, captura.sidecar_key)
-    if not ruta_sidecar.is_file() or ruta_sidecar.is_symlink():
-        raise CapturaInvalida("error.api.developer_archivo_no_encontrado")
-    if ruta_sidecar.stat().st_size > MAX_SIDECAR_BYTES:
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    datos_sidecar = ruta_sidecar.read_bytes()
-    if len(datos_sidecar) > MAX_SIDECAR_BYTES:
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
-    try:
-        sidecar = _json_estricto(datos_sidecar.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
-    if not isinstance(sidecar, dict):
-        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    datos_sidecar = sidecar_bytes(captura, conjunto_codigo=conjunto_codigo)
     adjuntos.append(
         {
             "bytes": datos_sidecar,
-            "filename": f"captura-{captura.uuid[:8]}.json",
+            "filename": nombre_archivo_json(captura),
             "maintype": "application",
             "subtype": "json",
         }
@@ -808,7 +824,7 @@ def _preparar_adjuntos(captura: DeveloperCapture, base: Path) -> tuple[list[dict
             estado_http=413,
             max=MAX_TOTAL_CORREO // (1024 * 1024),
         )
-    return adjuntos, len(sidecar.get("logs") or [])
+    return adjuntos, len(_logs_de_captura(captura))
 
 
 def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) -> None:
@@ -847,10 +863,7 @@ def _marcar_error_envio(db: Session, captura: DeveloperCapture, detalle: str) ->
 async def enviar_correo_captura(
     db: Session,
     captura: DeveloperCapture,
-    *,
-    username: str,
-    role: str,
-    conjunto_codigo: str,
+    video_bytes: bytes | None = None,
 ) -> dict:
     if captura.email_status == "enviado":
         return {
@@ -859,6 +872,12 @@ async def enviar_correo_captura(
             "ya_enviado": True,
             "message_id": captura.email_message_id or "",
         }
+    validacion_video = await asyncio.to_thread(
+        validar_video_para_envio, captura, video_bytes or None
+    )
+    username = captura.username
+    role = captura.role
+    conjunto_codigo = conjunto_codigo_captura(db, captura)
     adaptadores = recordatorios.adaptadores_actuales(db)
     adaptador = adaptadores.get(recordatorios.CANAL_EMAIL)
     if (
@@ -926,9 +945,12 @@ async def enviar_correo_captura(
     # Todo el tramo posterior al reclamo garantiza salida de `enviando`,
     # incluso ante errores inesperados o cancelación del cliente.
     try:
-        base = directorio_material(db)
         adjuntos, logs_count = await asyncio.to_thread(
-            _preparar_adjuntos, captura, base
+            _preparar_adjuntos,
+            captura,
+            video_bytes or None,
+            conjunto_codigo=conjunto_codigo,
+            validacion_video=validacion_video,
         )
         asunto = f"[VIE Developer] Captura {captura.label} {captura.uuid[:8]}"
         cuerpo = _cuerpo_correo(captura, username, role, conjunto_codigo, logs_count)
@@ -992,19 +1014,48 @@ async def enviar_correo_captura(
         raise
 
 
-async def leer_video(archivo) -> bytes:
-    """Lee el UploadFile por bloques y corta al superar el máximo."""
+async def leer_cuerpo(request) -> bytes:
+    """Lee el cuerpo binario del video por bloques; tope ``MAX_VIDEO_BYTES``.
+
+    Si el cuerpo excede el tope, se limpian los bloques acumulados y se corta la
+    lectura con 413 sin seguir consumiendo bytes. El middleware global de 32 MB
+    es otra barrera para cuerpos chunked. No usa archivos temporales: el video
+    vive en memoria el tiempo del envío y se descarta al responder. Un cuerpo
+    vacío devuelve ``b""``.
+    """
     bloques = []
     total = 0
-    while True:
-        bloque = await archivo.read(BLOQUE)
+    async for bloque in request.stream():
         if not bloque:
-            return b"".join(bloques)
+            continue
         total += len(bloque)
         if total > MAX_VIDEO_BYTES:
+            bloques.clear()
             raise CapturaInvalida(
                 "error.api.developer_video_grande",
                 estado_http=413,
                 max=MAX_VIDEO_BYTES // (1024 * 1024),
             )
         bloques.append(bloque)
+    return b"".join(bloques)
+
+
+async def drenar_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> int:
+    """Descarta el cuerpo por bloques (sin guardarlo) y devuelve sus bytes.
+
+    Se usa para drenar cuerpos inesperados o de capturas ya enviadas sin
+    retener el video en memoria; corta en cuanto supera ``maximo`` y el
+    middleware global de 32 MB es otra barrera para chunked.
+    """
+    total = 0
+    async for bloque in request.stream():
+        if not bloque:
+            continue
+        total += len(bloque)
+        if total > maximo:
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                estado_http=413,
+                max=maximo // (1024 * 1024),
+            )
+    return total

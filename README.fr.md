@@ -334,10 +334,11 @@ comptes précis depuis `/plataforma → Mode développeur`. Le compte activé vo
 le restaurateur expérimentaux, enregistre la caméra sans audio avec `MediaRecorder`,
 permet de lire et d’inspecter la vidéo, de la découper, de corriger l’étiquette du colis
 et d’enregistrer ou d’envoyer la capture à `soporte@vie-app.co` (vidéo + JSON avec
-journaux et métadonnées). Le dossier des captures est modifiable dans la même carte de
-plateforme et vaut par défaut `ignored/test_material` (`VIE_DEVELOPER_MATERIAL_DIR` comme
-repli) ; la capture reste en attente de confirmation et ne modifie pas
-`datasets/escaneo-guias/`. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
+journaux et métadonnées). La vidéo et son JSON sont enregistrés dans le dossier local que
+la personne choisit dans le navigateur (p. ex. `ignored/test_material` de sa copie du
+dépôt) ; le serveur ne les conserve pas et ne reçoit la vidéo qu’au moment de l’envoi par
+courriel. La capture reste en attente de confirmation et ne modifie pas
+`datasets/escaneo-guias/`. Dans `/developer`, la caméra se choisit dans **Paramètres de la caméra** (même préférence du navigateur que `/guarda`), avec repli automatique si celle enregistrée n’est pas disponible ; la restauration expérimentale reste active et la référence et les spécifications de la caméra enregistrée sont conservées dans les métadonnées de la capture. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
    `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur
@@ -910,8 +911,6 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Jeton pour publier les signalements d’assistance; sans lui ils restent en attente | vide |
 | `VIE_GITHUB_REPO` | Dépôt où les issues d’assistance sont créées | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes, hors de `app/static` | `data/feedback` |
-| `VIE_DEVELOPER_MATERIAL_DIR` | Dossier des captures du mode développeur si `/plataforma` n’en définit pas un autre ; chemin relatif au dépôt ou absolu | `ignored/test_material` |
-| `VIE_DEVELOPER_ALLOWED_ROOT` | Racine autorisée pour le dossier modifiable des captures ; vide = dossier `ignored/` du dépôt | vide |
 | `VIE_DEVELOPER_EMAIL` | Adresse qui reçoit les captures envoyées au soutien depuis `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Clé du modèle de l’assistant en solution de rechange lorsqu’aucune n’est enregistrée dans le panneau; sans aucune des deux l’assistant répond indisponible | vide |
 | `VIE_AGENTE_MODELO` | Modèle de l’assistant | `deepseek-v4.1-flash` |
@@ -1062,9 +1061,9 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
    - `VIE_FEEDBACK_DIR=data/feedback`. Sans volume, le disque est éphémère : pour conserver
      les pièces jointes entre redéploiements, montez un volume dans **Settings → Volumes**
      et pointez `VIE_FEEDBACK_DIR` à l’intérieur.
-   - Si vous utilisez le mode développeur, modifiez le dossier des captures dans
-     `/plataforma → Mode développeur` ou définissez `VIE_DEVELOPER_MATERIAL_DIR` ; sur
-     Railway, pointez-le vers un volume pour conserver les vidéos entre redéploiements.
+   - Si vous utilisez le mode développeur, la vidéo et son JSON sont enregistrés sur
+     l’appareil local choisi dans le navigateur ; le serveur n’a besoin ni de volume ni
+     d’espace pour les captures.
    - Facultatif : `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` et les
      variables héritées `VIE_SMTP_*`, `VIE_WHATSAPP_*` si vous venez d’une configuration par
      environnement.

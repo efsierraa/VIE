@@ -1357,7 +1357,9 @@ _PII_TABLAS = {
     "edit_logs": {"texto": ("cambios",)},
     "feedback": {"texto": ("username", "title", "description", "page_url", "error")},
     "feedback_attachments": {"texto": ("filename",)},
-    "developer_captures": {"texto": ("username", "email_error", "label_notes")},
+    "developer_captures": {
+        "texto": ("username", "email_error", "label_notes", "logs_json", "metadata_json")
+    },
     "developer_access_audit": {"texto": ("actor_username", "target_username")},
     "asistente_config": {"texto": ("actualizado_por",)},
     "asistente_precio": {"texto": ("actualizado_por",)},
@@ -1871,32 +1873,51 @@ def _asegurar_indice_developer_captures() -> None:
         ) from exc
 
 
-def _agregar_config_developer() -> None:
-    """Carpeta editable de capturas del modo developer en integration_settings."""
+def _agregar_columnas_captura_developer() -> None:
+    """Guarda logs y metadatos del sidecar en developer_captures (#379).
+
+    El video ya no se persiste en el servidor: la fila conserva solo el
+    sidecar reconstruible (logs y metadatos validados) para el correo y la
+    descarga JSON. Idempotente en SQLite y PostgreSQL; cada columna se agrega
+    en su propia transacción.
+    """
     insp = inspect(engine)
-    if "integration_settings" not in insp.get_table_names():
-        return
-    columnas = {c["name"] for c in insp.get_columns("integration_settings")}
-    if "developer_material_dir" in columnas:
+    if "developer_captures" not in insp.get_table_names():
         return
     agregar = (
         "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
     )
-    try:
-        with engine.begin() as conn:
-            conn.exec_driver_sql(
-                f"ALTER TABLE integration_settings {agregar} developer_material_dir VARCHAR(500) NOT NULL DEFAULT ''"
+    actuales = {c["name"] for c in insp.get_columns("developer_captures")}
+    for columna, defecto in (("logs_json", "'[]'"), ("metadata_json", "'{}'")):
+        if columna in actuales:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE developer_captures {agregar} {columna} TEXT NOT NULL DEFAULT {defecto}"
+                )
+        except SQLAlchemyError as exc:
+            if _error_de_conexion(exc):
+                raise
+            actuales = {
+                c["name"] for c in inspect(engine).get_columns("developer_captures")
+            }
+            if not _error_columna_existente(exc, columna) or columna not in actuales:
+                _vie_log.exception(
+                    "developer_captures_columna_migracion_fallo columna=%s original=%s",
+                    columna,
+                    exc,
+                )
+                raise RuntimeError(
+                    f"No se pudo agregar {columna} a developer_captures"
+                ) from exc
+            _vie_log.warning(
+                "developer_captures_columna_ya_existente columna=%s error=%s",
+                columna,
+                exc,
             )
-    except SQLAlchemyError as exc:
-        if _error_de_conexion(exc):
-            raise
-        actuales = {c["name"] for c in inspect(engine).get_columns("integration_settings")}
-        if not _error_columna_existente(exc, "developer_material_dir") or "developer_material_dir" not in actuales:
-            _vie_log.exception("integration_settings_developer_dir_migracion_fallo original=%s", exc)
-            raise RuntimeError(
-                "No se pudo agregar developer_material_dir a integration_settings"
-            ) from exc
-        _vie_log.warning("integration_settings_developer_dir_ya_existente error=%s", exc)
+        else:
+            actuales.add(columna)
 
 
 def _agregar_columnas_contingencia_paquetes() -> None:
@@ -2259,7 +2280,7 @@ def _ensure_schema():
     _agregar_marca_organizacion_conjunto()  # #341: tema y logo por Organización/Conjunto
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
     _agregar_modo_developer_usuario()  # #379: captura IA por cuenta designada
-    _agregar_config_developer()  # #379: carpeta editable de capturas
+    _agregar_columnas_captura_developer()  # #379: sidecar liviano en la base
     _asegurar_indice_developer_captures()  # #379: índice único parcial
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido

@@ -1,15 +1,21 @@
 # QA visual y funcional — Modo developer de captura IA
 
 - Fecha: 2026-12-26.
-- Rama: `efsierraa/modo-developer-ia` (base `origin/main` `2df36017`).
+- Rama: `efsierraa/developer-video-local-382` (base `origin/main` `97ce4acd72`).
 - Entorno: Chrome headless por CDP sobre SQLite aislado en
   `ignored/qa_modo_developer/vie-qa.db`, servidor local `http://127.0.0.1:8798`.
 - Datos sintéticos: organización `Organización QA`, conjunto `qadev`, cuentas
   `guarda_qa` (rol guarda con `developer_mode=true`), `admin_qa` y `jefe_qa`
   (superadmin). Sin producción, secretos ni PII real.
 - Variables del servidor: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
-  `VIE_DEVELOPER_MATERIAL_DIR=ignored/qa_modo_developer/material`,
   `VIE_DEVELOPER_EMAIL=soporte@vie-app.co` y claves de prueba.
+- Carpeta local: Chrome headless no abre el selector nativo de carpetas, así que
+  la QA sustituyó `window.showDirectoryPicker` por un manejador real de OPFS
+  (`navigator.storage.getDirectory().getDirectoryHandle("test_material", {create: true})`).
+  El `FileSystemDirectoryHandle` se guarda en IndexedDB, se restaura tras recargar y
+  escribe archivos reales; solo el diálogo del sistema operativo y el permiso nativo
+  no se ejercitan. El resto del flujo (`IndexedDB`, `Blob`, `crypto.subtle`, `fetch` y
+  la interfaz) es el real.
 - Cámara: dispositivo falso de Chrome (`--use-fake-device-for-media-stream`,
   `--use-fake-ui-for-media-stream`), grabación WebM con `MediaRecorder` real de
   2,2 s; no se probó una cámara física ni Safari/iOS en este equipo.
@@ -19,13 +25,16 @@
 
 | Archivo | Vista | Qué demuestra |
 |---|---|---|
-| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Tres pasos visibles (`1. Grabar`, `2. Revisar y editar`, `3. Etiquetar y confirmar`), aviso de privacidad y consentimiento |
-| `escritorio-1280-revision.png` | `/developer`, 1280×900 | Preview reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
+| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Tres pasos visibles (`1. Grabar`, `2. Revisar y editar`, `3. Etiquetar y confirmar`), aviso de privacidad con guardado local, estado de carpeta local y botones `Elegir carpeta local` y `Configuración de cámara` |
+| `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido de cámara con la cámara falsa elegida, casilla de estabilización por ráfaga y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
+| `escritorio-1280-revision.png` | `/developer`, 1280×900 | Vista previa reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
 | `escritorio-1280-etiquetada.png` | `/developer`, 1280×900 | Etiqueta válida, notas, confianza y botones habilitados tras marcar la confirmación |
-| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Captura guardada en la lista con estado de etiqueta y envío, y acción de reenvío |
+| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida y recordada con botón `Cambiar carpeta local`, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
 | `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta, confirmación y tabla sin desborde horizontal |
+| `movil-390-config-camara.png` | `/developer`, 390×844 | Diálogo de configuración de cámara en móvil, a 356 px de ancho útil y sin desborde |
 | `movil-320-revision.png` | `/developer`, 320×720 | Los tres pasos y el tramo a 320 px sin desborde |
-| `escritorio-1280-plataforma-developer.png` | `/plataforma#modo-developer`, 1280×900 | Tarjeta de superadmin con carpeta editable, alta por usuario+código y cuenta habilitada |
+| `movil-390-guardada.png` | `/developer`, 390×844 | Lista de capturas guardada en móvil, sin enlace de descarga de video |
+| `escritorio-1280-plataforma-developer.png` | `/plataforma#modo-developer`, 1280×900 | Tarjeta de superadmin sin carpeta de servidor, ayuda de guardado local, alta por usuario+código y cuenta habilitada |
 | `movil-390-plataforma-developer.png` | `/plataforma#modo-developer`, 390×844 | Tarjeta de plataforma en móvil sin desborde |
 
 ## Resultados
@@ -34,19 +43,55 @@
   el preview muestra un `blob:` local y el tramo queda en `0,0 s – 2,2 s` antes de
   mover los sliders a `0,4 s – 1,7 s` (el video original se conserva como rango no
   destructivo). El texto de estado informa «Se conserva el video original completo».
-- **Etiqueta y calidad:** la etiqueta `JTC000282490061`, notas y confianza alta se
-  guardaron; la confirmación explícita es obligatoria para habilitar los botones de
-  guardado. La tabla muestra «Pendiente de confirmación» y «No enviada», como exige
-  el TBD de confirmación agéntica.
-- **Logs:** el resumen plegable de logs registró 3–6 eventos del lector; la consola
-  del navegador no tuvo errores.
+- **Configuración de cámara:** el botón `Configuración de cámara` abrió
+  `#dialogo-config-camara` en `/developer` con la ayuda propia, la cámara falsa
+  (`fake_device_0`, `deviceId dd8f00f1…`) seleccionable, la estabilización por ráfaga y
+  sin la casilla `#config-camara-restauracion-ia`. Al guardar quedó en `localStorage`
+  `vie_camara_id = dd8f00f1c3cfc045fc304ff20810904b66616d6945a1e9c821c8de08a636508f`;
+  la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil el
+  diálogo quedó abierto a 356 px sin desborde horizontal.
+- **Carpeta local persistente y modificable:** al pulsar `Elegir carpeta local` el
+  estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí; el
+  servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
+  se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
+  Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
+  ["captura:fbfc23ae-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
+- **Guardado local:** al guardar se escribieron en el manejador OPFS
+  `captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.webm` (67 949 bytes, `video/webm`) y
+  `captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.json` (5 060 bytes,
+  `application/json`), y el `Blob` quedó en IndexedDB con la clave
+  `captura:fbfc23ae-26d9-4ff5-821b-d71f04259e8b`.
+- **Cámara guardada con la captura:** el sidecar local incluyó
+  `capture.metadata.camara` con `device_id` `dd8f00f1…`, `etiqueta` `"fake_device_0"`,
+  `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
+  `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
+  `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
+  registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
+  (`zoom` y `facing_modes` solo si existen).
+- **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 67949`, `sha256` y
+  `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
+  la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
+  `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
+  anterior siguen intactos); la captura nueva no dejó ningún archivo en el servidor.
+- **Etiqueta y lista:** la etiqueta `JTC000282490061`, notas y confianza alta se
+  guardaron; la tabla muestra «Pendiente de confirmación» y «No enviada». La fila
+  tiene `data-tiene-video="1"`, muestra `Descargar JSON` y no tiene enlace de descarga
+  de video.
+- **Envío sin SMTP:** `Reenviar a soporte` subió el `Blob` local por el cuerpo binario
+  de la petición; el servidor respondió `503` porque SMTP no está configurado en esta
+  QA, la interfaz mostró el aviso correspondiente, el chip quedó en «SMTP no
+  configurado» y el `Blob` siguió en IndexedDB para reintentar. Tras recargar la
+  página la fila persiste y el reintento vuelve a subir el video local y recibir el
+  mismo `503`. Las dos entradas de red `503` son esperadas; no hubo excepciones de
+  JavaScript ni errores de consola inesperados.
 - **Layout:** `scrollWidth == clientWidth` en 1280, 390 y 320 para `/developer`, y en
-  1280 y 390 para `/plataforma`; los tres pasos quedan visibles en móvil.
-- **Consola:** 0 errores de consola, 0 excepciones y 0 entradas de error de red en
-  toda la sesión (`errores_consola: []` en `medidas.json`).
-- **Plataforma:** la tarjeta `#modo-developer` lista `guarda_qa`, muestra la carpeta
-  editable y la cuenta habilitada; la apertura por hash/JS y la vista móvil no
-  desbordan.
+  1280 y 390 para `/plataforma`; los tres pasos quedan visibles en móvil y la lista
+  móvil de capturas no desborda.
+- **Plataforma:** la tarjeta `#modo-developer` lista `guarda_qa`, no tiene
+  `input[name=material_dir]` ni texto de carpeta del servidor, y explica que el video
+  queda en el equipo local y se envía a soporte al mandarlo.
 
 ## Límites de esta QA
 
@@ -54,7 +99,20 @@
   restaurador y el consenso se cubren con las pruebas automatizadas y la QA del
   lector. La sesión sí ejecuta `EscaneoBarras.crearLector`, carga
   `RestauracionBarras` y emite eventos de modelos/restauración.
+- El selector de carpeta de la QA usa un manejador real de OPFS en lugar del diálogo
+  nativo del sistema operativo, que Chrome headless no abre. La persistencia del
+  manejador en IndexedDB, su restauración tras recargar y la escritura real de ambos
+  archivos sí se ejecutaron; el permiso nativo del sistema operativo y la ruta
+  absoluta visible en disco no se ejercitan porque el navegador no expone esa ruta.
+  No se probó Safari/iOS/Firefox.
+- El botón `Reenviar a soporte` de una fila con video se reemplaza por un aviso
+  cuando el blob no está en este navegador; en esta QA el blob sí estaba presente.
+- El modo de respaldo sin File System Access API (descarga del video a la carpeta de
+  descargas del navegador y JSON desde **Descargar JSON**) no se ejecutó en esta QA.
+- La pregunta posterior al envío para borrar el video y el JSON locales no se
+  ejecutó porque esta QA no tiene SMTP; la lógica queda cubierta por revisión y
+  `node --check`.
 - No se probó Safari/iOS ni una cámara física; el flujo no recodifica el video y
   guarda el original con rango, por lo que no depende de `canvas.captureStream`.
-- El envío real por SMTP se cubre con adaptador falso en
+- El envío real por SMTP con adjuntos se cubre con adaptador falso en
   `tests/test_modo_developer.py`; en esta QA local no se configuró SMTP.

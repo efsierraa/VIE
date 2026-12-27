@@ -382,11 +382,15 @@ La superadministración puede habilitar el **modo developer** en cuentas concret
 abre `/developer`: un laboratorio que reutiliza el lector y el restaurador experimentales,
 graba la cámara sin audio con `MediaRecorder`, permite reproducir e inspeccionar el video,
 recortarlo, corregir la etiqueta de la guía y guardar o enviar la captura a
-`soporte@vie-app.co` (video + JSON con logs y metadatos). La carpeta de capturas es
-editable en la misma tarjeta de plataforma y por defecto es `ignored/test_material`
-(`VIE_DEVELOPER_MATERIAL_DIR` como respaldo); la captura queda pendiente de confirmación
-y no modifica `datasets/escaneo-guias/`. Detalle en
-[docs/modo-developer.md](docs/modo-developer.md).
+`soporte@vie-app.co` (video + JSON con logs y metadatos). El video y su JSON se guardan
+en la carpeta local que la persona elige en el navegador (por ejemplo,
+`ignored/test_material` de su copia del repositorio); el servidor no los conserva y solo
+recibe el video al enviarlo por correo. La captura queda pendiente de confirmación y no
+modifica `datasets/escaneo-guias/`. En `/developer` la cámara se elige con
+**Configuración de cámara** (misma preferencia del navegador que `/guarda`), con
+respaldo automático si la guardada no está disponible; la restauración experimental
+sigue activa y la referencia y las especificaciones de la cámara grabada se guardan
+en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanear código**, la primera tarjeta de
    `/guarda/paquetes`, con el destino **Guía del paquete**. Dispara el **lector USB** sobre
@@ -934,8 +938,6 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
-| `VIE_DEVELOPER_MATERIAL_DIR` | Carpeta de capturas del modo developer si `/plataforma` no define otra; ruta relativa al repo o absoluta | `ignored/test_material` |
-| `VIE_DEVELOPER_ALLOWED_ROOT` | Raíz permitida para la carpeta editable de capturas; vacío = `ignored/` del repo | vacío |
 | `VIE_DEVELOPER_EMAIL` | Correo que recibe las capturas enviadas a soporte desde `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Clave del modelo del asistente como respaldo si no hay una guardada en el panel; sin ninguna de las dos responde no disponible | vacío |
 | `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
@@ -1079,9 +1081,9 @@ minutos sin tráfico saliente; la siguiente solicitud los despierta.
    - `VIE_FEEDBACK_DIR=data/feedback`. Sin volumen el disco es efímero: si quieres
      conservar adjuntos entre redespliegues, monta un volumen en **Settings → Volumes** y
      apunta `VIE_FEEDBACK_DIR` a una ruta dentro de él.
-   - Si usas el modo developer, la carpeta de capturas se edita en `/plataforma → Modo
-     developer` o se define con `VIE_DEVELOPER_MATERIAL_DIR`; en Railway apúntala a un
-     volumen para conservar los videos entre despliegues.
+   - Si usas el modo developer, el video y su JSON se guardan en el equipo local que se
+     elige en el navegador; el servidor no necesita un volumen ni espacio para las
+     capturas.
    - Opcionales: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`,
      `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD` y las variables heredadas `VIE_SMTP_*` y
      `VIE_WHATSAPP_*` si vienes de configuración por entorno.

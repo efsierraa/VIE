@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
-import os
 from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -20,7 +20,6 @@ from app.models import (
     Conjunto,
     DeveloperAccessAudit,
     DeveloperCapture,
-    IntegrationSetting,
     Organization,
     User,
 )
@@ -55,19 +54,12 @@ class AdaptadorFalso:
 
 @pytest.fixture
 def entorno(tmp_path, monkeypatch):
-    monkeypatch.setenv("VIE_DEVELOPER_MATERIAL_DIR", str(tmp_path))
-    monkeypatch.setenv("VIE_DEVELOPER_ALLOWED_ROOT", str(tmp_path))
     monkeypatch.delenv("VIE_DEVELOPER_EMAIL", raising=False)
     monkeypatch.delenv("VIE_APP_VERSION", raising=False)
     monkeypatch.delenv("RAILWAY_GIT_COMMIT_SHA", raising=False)
     usuarios: list[str] = []
     conjuntos: list[int] = []
     organizaciones: list[int] = []
-    with SessionLocal() as db:
-        reg = db.get(IntegrationSetting, 1)
-        if reg is not None:
-            reg.developer_material_dir = ""
-            db.commit()
 
     def crear_usuario(sufijo: str, *, role: str = "guarda", conjunto_id: int | None = None) -> tuple[str, int]:
         username = f"dev{sufijo}{uuid4().hex[:6]}"
@@ -150,9 +142,6 @@ def entorno(tmp_path, monkeypatch):
             db.query(Organization).filter(Organization.id.in_(organizaciones)).delete(
                 synchronize_session=False
             )
-        reg = db.get(IntegrationSetting, 1)
-        if reg is not None:
-            reg.developer_material_dir = ""
         db.commit()
 
 
@@ -188,6 +177,9 @@ def _payload(**cambios):
         "notas_etiqueta": "Guía sostenida frente a la cámara",
         "confianza_etiqueta": "alta",
         "duracion_ms": "1500",
+        "video_sha256": hashlib.sha256(WEBM).hexdigest(),
+        "video_mime": "video/webm",
+        "video_size": str(len(WEBM)),
         "metadata": json.dumps(
             {
                 "session_id": "sesion-prueba",
@@ -202,6 +194,23 @@ def _payload(**cambios):
                     "origen": "humano_seleccion",
                     "aplicado": False,
                 },
+                "camara": {
+                    "device_id": "camara-qa-1",
+                    "etiqueta": "Webcam QA",
+                    "facing_mode": "environment",
+                    "ancho_px": 640,
+                    "alto_px": 480,
+                    "fps": 30,
+                    "relacion_aspecto": 1.333,
+                    "capacidades": {
+                        "ancho": {"min": 320, "max": 1920},
+                        "alto": {"min": 240, "max": 1080},
+                        "fps": {"min": 1, "max": 60},
+                        "facing_modes": ["environment"],
+                        "enfoque": ["continuous"],
+                    },
+                    "ignorado": "x",
+                },
             }
         ),
         "logs": json.dumps(
@@ -210,6 +219,20 @@ def _payload(**cambios):
     }
     datos.update(cambios)
     return datos
+
+
+def _sin_video(datos: dict) -> dict:
+    return {**datos, "video_sha256": "", "video_mime": "", "video_size": ""}
+
+
+def _enviar(client, uuid: str, datos_video: bytes | None = WEBM):
+    if datos_video is None:
+        return client.post(f"/api/developer/capturas/{uuid}/enviar")
+    return client.post(
+        f"/api/developer/capturas/{uuid}/enviar",
+        content=datos_video,
+        headers={"Content-Type": "video/webm"},
+    )
 
 
 def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
@@ -245,7 +268,9 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert username in plataforma
     assert 'data-accion="developer-toggle"' in plataforma
     assert 'data-accion="developer-credenciales"' in plataforma
-    assert 'data-accion="developer-directorio"' in plataforma
+    assert 'data-accion="developer-directorio"' not in plataforma
+    assert 'name="material_dir"' not in plataforma
+    assert "equipo local" in plataforma
 
     client.get("/logout")
     login(client, username)
@@ -260,6 +285,14 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert html.index('<script src="/static/js/escaneo_barras.js') < html.index('<script src="/static/js/restauracion_barras.js')
     assert "media-src 'self' blob:" in pagina.headers["content-security-policy"]
     assert 'href="/developer"' in html
+    assert 'id="developer-local-estado"' in html
+    assert 'id="developer-elegir-carpeta"' in html
+    assert "/api/developer/capturas/" not in html
+    assert "data-abrir-config-camara" in html
+    assert 'id="dialogo-config-camara"' in html
+    assert 'id="config-camara-select"' in html
+    assert 'id="config-camara-estabilizacion"' in html
+    assert 'id="config-camara-restauracion-ia"' not in html
 
     client.get("/logout")
     _login_super(client, entorno)
@@ -285,18 +318,14 @@ def test_superadmin_no_puede_habilitar_superadmin_y_da_404_generico(client, ento
     assert "no_existe_dev" not in r.text
 
 
-def test_guardar_captura_local_valida_y_no_toca_dataset_curado(client, entorno, correo):
+def test_guardar_captura_guarda_metadatos_y_no_escribe_en_el_servidor(client, entorno):
     username, user_id = entorno["crear_usuario"]("cap")
     _login_super(client, entorno)
     assert _enseñar(client, user_id, True).status_code == 200
     client.get("/logout")
     login(client, username)
 
-    r = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    )
+    r = client.post("/api/developer/capturas", data=_payload())
     assert r.status_code == 200, r.text
     datos = r.json()
     assert datos["ok"] is True and datos["creada"] is True
@@ -306,18 +335,20 @@ def test_guardar_captura_local_valida_y_no_toca_dataset_curado(client, entorno, 
     assert captura["label_status"] == "pendiente_confirmacion"
     assert captura["email_status"] == "no_enviado"
     assert captura["has_video"] is True
+    assert captura["video_mime"] == "video/webm"
+    assert captura["video_size"] == len(WEBM)
+    assert captura["sha256"] == hashlib.sha256(WEBM).hexdigest()
+    assert captura["video_archivo"] == f"captura-{uuid}.webm"
+    assert captura["json_archivo"] == f"captura-{uuid}.json"
     assert captura["label_confidence"] == 1.0
     assert captura["label_notes"] == "Guía sostenida frente a la cámara"
     assert captura["recorte"] == {"inicio_ms": 200, "fin_ms": 1200}
 
-    archivos = list(Path(entorno["dir"]).glob("*"))
-    videos = [p for p in archivos if p.suffix == ".webm"]
-    jsons = [p for p in archivos if p.suffix == ".json"]
-    assert len(videos) == 1 and len(jsons) == 1
-    sidecar = json.loads(jsons[0].read_text(encoding="utf-8"))
+    sidecar = datos["sidecar"]
     assert sidecar["schema_version"] == "1.0"
     assert sidecar["capture"]["uuid"] == uuid
     assert sidecar["capture"]["label"] == ETIQUETA
+    assert sidecar["capture"]["video"]["file"] == captura["video_archivo"]
     assert sidecar["capture"]["video"]["sha256"] == captura["sha256"]
     assert sidecar["capture"]["video"]["bytes"] == len(WEBM)
     assert sidecar["capture"]["account"]["username"] == username
@@ -325,41 +356,55 @@ def test_guardar_captura_local_valida_y_no_toca_dataset_curado(client, entorno, 
     assert sidecar["capture"]["label_notes"] == "Guía sostenida frente a la cámara"
     assert sidecar["capture"]["label_confidence"] == 1.0
     assert sidecar["capture"]["recorte"] == {"inicio_ms": 200, "fin_ms": 1200}
+    assert sidecar["capture"]["metadata"]["ancho"] == 640
+    camara = sidecar["capture"]["metadata"]["camara"]
+    assert camara["device_id"] == "camara-qa-1"
+    assert camara["etiqueta"] == "Webcam QA"
+    assert camara["ancho_px"] == 640 and camara["alto_px"] == 480
+    assert camara["fps"] == 30
+    assert camara["capacidades"]["ancho"] == {"min": 320.0, "max": 1920.0}
+    assert camara["capacidades"]["facing_modes"] == ["environment"]
+    assert "ignorado" not in camara
     assert sidecar["capture"]["duration_ms"] == 1500
     assert len(sidecar["logs"]) == 2
-    assert not (Path("datasets/escaneo-guias/real/perfiles.npz").stat().st_mtime !=
-                Path("datasets/escaneo-guias/real/perfiles.npz").stat().st_mtime)
 
-    # Mismo usuario, mismo video y etiqueta: idempotente, sin archivo nuevo.
-    r2 = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    )
+    # El servidor no recibe ni escribe el video; la base guarda solo el sidecar.
+    assert list(Path(entorno["dir"]).iterdir()) == []
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.video_key is None and fila.sidecar_key == ""
+        assert json.loads(fila.logs_json) == sidecar["logs"]
+        assert json.loads(fila.metadata_json)["ancho"] == 640
+
+    # Mismo usuario, mismo video y etiqueta: idempotente, sin fila nueva.
+    r2 = client.post("/api/developer/capturas", data=_payload())
     assert r2.status_code == 200
     assert r2.json()["creada"] is False
     assert r2.json()["captura"]["uuid"] == uuid
-    assert len(list(Path(entorno["dir"]).glob("*.webm"))) == 1
+    with SessionLocal() as db:
+        assert db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).count() == 1
 
-    # Descarga autenticada del video y sidecar.
-    r = client.get(f"/api/developer/capturas/{uuid}/video")
-    assert r.status_code == 200 and r.content == WEBM
-    assert r.headers["content-type"].startswith("video/webm")
+    # El JSON se regenera desde la base; el video ya no se sirve desde el servidor.
     r = client.get(f"/api/developer/capturas/{uuid}/json")
-    assert r.status_code == 200 and json.loads(r.content)["capture"]["uuid"] == uuid
+    assert r.status_code == 200
+    assert r.headers["content-disposition"] == (
+        f'attachment; filename="captura-{uuid}.json"'
+    )
+    assert json.loads(r.content)["capture"]["uuid"] == uuid
+    assert client.get(f"/api/developer/capturas/{uuid}/video").status_code == 404
 
-    # Otro developer no puede ver ni descargar la captura.
+    # Otro developer no puede ver ni enviar la captura.
     otro, _ = entorno["crear_usuario"]("otro")
     with SessionLocal() as db:
         db.query(User).filter(User.username == otro).update({"developer_mode": True})
         db.commit()
     client.get("/logout")
     login(client, otro)
-    assert client.get(f"/api/developer/capturas/{uuid}/video").status_code == 404
-    assert client.post(f"/api/developer/capturas/{uuid}/enviar").status_code == 404
+    assert client.get(f"/api/developer/capturas/{uuid}/json").status_code == 404
+    assert _enviar(client, uuid).status_code == 404
 
 
-def test_validaciones_etiqueta_mime_consentimiento_logs_duracion_y_limite(client, entorno):
+def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
     username, user_id = entorno["crear_usuario"]("val")
     _login_super(client, entorno)
     _enseñar(client, user_id, True)
@@ -367,13 +412,7 @@ def test_validaciones_etiqueta_mime_consentimiento_logs_duracion_y_limite(client
     login(client, username)
 
     def post(**cambios):
-        archivo = cambios.pop("video", WEBM)
-        mime = cambios.pop("mime", "video/webm")
-        return client.post(
-            "/api/developer/capturas",
-            data=_payload(**cambios),
-            files={"video": ("captura.webm", archivo, mime)},
-        )
+        return client.post("/api/developer/capturas", data=_payload(**cambios))
 
     assert post(label="../malo").status_code == 400
     assert post(label="abc").status_code == 400
@@ -385,60 +424,59 @@ def test_validaciones_etiqueta_mime_consentimiento_logs_duracion_y_limite(client
     assert post(logs=json.dumps([{"t": 1}] * 2501)).status_code == 400
     assert post(duracion_ms="60001").status_code == 400
     assert post(metadata="no-json").status_code == 400
-    assert post(video=b"no-es-video", mime="video/webm").status_code == 400
-    assert post(video=b"", mime="video/webm").status_code == 400
-    assert post(video=WEBM, mime="image/png").status_code == 400
-
+    assert post(video_sha256="xyz").status_code == 400
+    assert post(video_mime="image/png").status_code == 400
+    assert post(video_size="abc").status_code == 400
+    assert post(video_size="0").status_code == 400
+    assert post(video_size="0010").status_code == 400
+    assert post(video_sha256="").status_code == 400
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
-        r = post()
+        r = post(video_size="65")
         assert r.status_code == 413
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(modo_developer, "MAX_SIDECAR_BYTES", 64)
+        assert post().status_code == 400
+
+    # Una captura solo logs omite los campos de video y rechaza un cuerpo de video.
+    r = client.post("/api/developer/capturas", data=_sin_video(_payload()))
+    assert r.status_code == 200, r.text
+    assert r.json()["captura"]["has_video"] is False
+    assert r.json()["sidecar"]["capture"]["video"] is None
+    assert _enviar(client, r.json()["captura"]["uuid"], WEBM).status_code == 400
+
+    # El contenido real se valida al enviar, en memoria y sin escribir archivos.
+    r = client.post("/api/developer/capturas", data=_payload())
+    uuid = r.json()["captura"]["uuid"]
+    assert _enviar(client, uuid, None).status_code == 400
+    assert _enviar(client, uuid, b"no-es-video").status_code == 400
+    assert _enviar(client, uuid, WEBM + b"cambio").status_code == 400
+    assert _enviar(client, uuid, b"").status_code == 400
+    r_mp4 = client.post(
+        "/api/developer/capturas",
+        data=_payload(label="JTC000282490062", video_mime="video/mp4"),
+    )
+    assert r_mp4.status_code == 200, r_mp4.text
+    assert _enviar(client, r_mp4.json()["captura"]["uuid"], WEBM).status_code == 400
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
+        assert _enviar(client, uuid, WEBM).status_code == 413
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.email_status == "no_enviado"
+    assert list(Path(entorno["dir"]).iterdir()) == []
 
 
-def test_directorio_editable_desde_plataforma(client, entorno, monkeypatch):
-    username, user_id = entorno["crear_usuario"]("dir")
+def test_no_expone_configuracion_de_carpeta_del_servidor(client, entorno):
     _login_super(client, entorno)
-    _enseñar(client, user_id, True)
-    archivo = entorno["dir"] / "archivo.txt"
-    archivo.write_text("x", encoding="utf-8")
+    html = client.get("/plataforma").text
+    assert "material_dir" not in html
+    assert 'data-accion="developer-directorio"' not in html
     r = client.patch(
         "/api/plataforma/developer/config",
-        json={"material_dir": str(Path("app/static/capturas"))},
+        json={"material_dir": str(entorno["dir"])},
     )
-    assert r.status_code == 400
-    r = client.patch(
-        "/api/plataforma/developer/config",
-        json={"material_dir": str(archivo)},
-    )
-    assert r.status_code == 200
-    client.get("/logout")
-    login(client, username)
-    r = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    )
-    assert r.status_code == 400
-    client.get("/logout")
-    _login_super(client, entorno)
-    nuevo = entorno["dir"] / "capturas-editadas"
-    r = client.patch("/api/plataforma/developer/config", json={"material_dir": str(nuevo)})
-    assert r.status_code == 200, r.text
-    assert r.json()["origen"] == "plataforma"
-    assert Path(r.json()["efectivo"]) == nuevo.resolve()
-    plataforma = client.get("/plataforma").text
-    assert str(nuevo) in plataforma or nuevo.as_posix() in plataforma
-
-    client.get("/logout")
-    login(client, username)
-    r = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    )
-    assert r.status_code == 200, r.text
-    assert list(nuevo.glob("*"))
-    assert not list(Path(entorno["dir"]).glob("*.webm"))
+    assert r.status_code in (404, 405)
 
 
 def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, correo):
@@ -447,14 +485,10 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     _enseñar(client, user_id, True)
     client.get("/logout")
     login(client, username)
-    r = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    )
+    r = client.post("/api/developer/capturas", data=_payload())
     uuid = r.json()["captura"]["uuid"]
 
-    r = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r = _enviar(client, uuid)
     assert r.status_code == 200, r.text
     assert r.json()["email_status"] == "enviado"
     assert len(correo.envios) == 1
@@ -463,9 +497,20 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     assert uuid[:8] in envio["asunto"] and ETIQUETA in envio["asunto"]
     assert envio["cabeceras"]["X-Vie-Capture-UUID"] == uuid
     assert ETIQUETA in envio["texto"] and "logs" in envio["texto"]
-    nombres = {adj["filename"] for adj in envio["adjuntos"]}
-    assert any(n.endswith(".webm") for n in nombres)
-    assert any(n.endswith(".json") for n in nombres)
+    assert "Cámara: Webcam QA" in envio["texto"]
+    nombres = {adj["filename"]: adj for adj in envio["adjuntos"]}
+    assert set(nombres) == {
+        f"captura-{uuid}.webm",
+        f"captura-{uuid}.json",
+    }
+    assert nombres[f"captura-{uuid}.webm"]["bytes"] == WEBM
+    sidecar_enviado = json.loads(nombres[f"captura-{uuid}.json"]["bytes"])
+    assert sidecar_enviado["capture"]["uuid"] == uuid
+    assert sidecar_enviado["capture"]["video"]["sha256"] == hashlib.sha256(WEBM).hexdigest()
+    assert len(sidecar_enviado["logs"]) == 2
+    assert sidecar_enviado["capture"]["account"]["username"] == username
+    assert sidecar_enviado["capture"]["account"]["role"] == "guarda"
+    assert list(Path(entorno["dir"]).iterdir()) == []
 
     with SessionLocal() as db:
         captura = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
@@ -474,8 +519,8 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
         assert captura.email_message_id
         assert captura.email_error is None
 
-    # Reintento no reenvía.
-    r2 = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    # Reintento no reenvía; si el cliente manda el video, se drena sin duplicar.
+    r2 = _enviar(client, uuid)
     assert r2.status_code == 200
     assert r2.json()["ya_enviado"] is True
     assert len(correo.envios) == 1
@@ -486,7 +531,7 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
         fila.email_status = "enviando"
         fila.updated_at = utcnow()
         db.commit()
-    r3 = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r3 = _enviar(client, uuid)
     assert r3.status_code == 409
     assert len(correo.envios) == 1
 
@@ -496,7 +541,7 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
         fila.email_status = "enviando"
         fila.updated_at = utcnow() - timedelta(minutes=70)
         db.commit()
-    r4 = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r4 = _enviar(client, uuid)
     assert r4.status_code == 200
     assert r4.json()["email_status"] == "enviado"
     assert len(correo.envios) == 2
@@ -508,14 +553,10 @@ def test_envio_smtp_no_configurado_y_error_se_preservan(client, entorno, correo)
     _enseñar(client, user_id, True)
     client.get("/logout")
     login(client, username)
-    uuid = client.post(
-        "/api/developer/capturas",
-        data=_payload(),
-        files={"video": ("captura.webm", WEBM, "video/webm")},
-    ).json()["captura"]["uuid"]
+    uuid = client.post("/api/developer/capturas", data=_payload()).json()["captura"]["uuid"]
 
     correo.configurado = False
-    r = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r = _enviar(client, uuid)
     assert r.status_code == 503
     with SessionLocal() as db:
         captura = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
@@ -524,7 +565,7 @@ def test_envio_smtp_no_configurado_y_error_se_preservan(client, entorno, correo)
 
     correo.configurado = True
     correo.error = OSError("smtp caido")
-    r = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r = _enviar(client, uuid)
     assert r.status_code == 502
     with SessionLocal() as db:
         captura = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
@@ -532,7 +573,7 @@ def test_envio_smtp_no_configurado_y_error_se_preservan(client, entorno, correo)
         assert "OSError" in (captura.email_error or "")
 
     correo.error = None
-    r = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    r = _enviar(client, uuid)
     assert r.status_code == 200
     assert r.json()["email_status"] == "enviado"
     with SessionLocal() as db:
@@ -542,7 +583,7 @@ def test_envio_smtp_no_configurado_y_error_se_preservan(client, entorno, correo)
     assert len(correo.envios) == 1
 
 
-def test_purga_de_conjunto_limpia_capturas_y_archivos(client, entorno, monkeypatch):
+def test_purga_de_conjunto_limpia_capturas_de_la_base(client, entorno):
     _, conjunto_id = entorno["crear_conjunto"]()
     username, user_id = entorno["crear_usuario"]("purga", conjunto_id=conjunto_id)
     with SessionLocal() as db:
@@ -552,8 +593,9 @@ def test_purga_de_conjunto_limpia_capturas_y_archivos(client, entorno, monkeypat
             db,
             user,
             label=ETIQUETA,
-            video_bytes=WEBM,
+            video_sha256=hashlib.sha256(WEBM).hexdigest(),
             video_mime="video/webm",
+            video_size=len(WEBM),
             duracion_ms=1200,
             metadata_raw="{}",
             logs_raw="[]",
@@ -562,9 +604,7 @@ def test_purga_de_conjunto_limpia_capturas_y_archivos(client, entorno, monkeypat
         )
         assert creada
         uuid = captura.uuid
-        video = Path(entorno["dir"]) / captura.video_key
-        sidecar = Path(entorno["dir"]) / captura.sidecar_key
-        assert video.is_file() and sidecar.is_file()
+        assert captura.video_key is None and captura.sidecar_key == ""
         db.commit()
 
     from app.pruebas_gratuitas import _purgar_datos_de_conjuntos
@@ -574,12 +614,69 @@ def test_purga_de_conjunto_limpia_capturas_y_archivos(client, entorno, monkeypat
         db.commit()
         assert conteo["capturas_developer"] >= 1
         assert db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).count() == 0
-    from app.pruebas_gratuitas import _eliminar_archivos
+    # La purga solo borra filas: no hay archivos del servidor que tocar y los
+    # archivos locales del equipo no se alcanzan desde el servidor.
+    assert archivos == []
+    assert list(Path(entorno["dir"]).iterdir()) == []
 
-    resumen = {"archivos_adjuntos_eliminados": 0, "archivos_adjuntos_error": 0}
-    _eliminar_archivos(archivos, resumen, Path(entorno["dir"]))
-    assert resumen["archivos_adjuntos_eliminados"] >= 2
-    assert not video.exists() and not sidecar.exists()
+
+def test_validar_metadata_camara_sanea():
+    datos = modo_developer.validar_metadata(
+        json.dumps(
+            {
+                "camara": {
+                    "device_id": "a" * 200,
+                    "etiqueta": "b" * 200,
+                    "fps": -1,
+                    "ancho_px": 999999,
+                    "alto_px": "480",
+                    "capacidades": {
+                        "ancho": {"min": -1, "max": 9999999},
+                        "facing_modes": ["x" * 50],
+                    },
+                }
+            }
+        ),
+        1000,
+    )
+    camara = datos["camara"]
+    assert len(camara["device_id"]) == 128
+    assert len(camara["etiqueta"]) == 120
+    assert camara["fps"] == 0
+    assert camara["ancho_px"] == 0
+    assert camara["alto_px"] == 480
+    assert camara["capacidades"]["ancho"] == {"min": 0, "max": 0}
+    assert camara["capacidades"]["facing_modes"] == ["x" * 24]
+    assert modo_developer.validar_metadata("{}", 1000)["camara"] is None
+    assert modo_developer.validar_metadata('{"camara": {}}', 1000)["camara"] is None
+    assert modo_developer.validar_metadata('{"camara": {"otro": 1}}', 1000)["camara"] is None
+
+
+def test_video_heredado_sin_sha_no_se_envia():
+    captura = DeveloperCapture(sha256=None, video_size=0, video_key="viejo.webm")
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_video_para_envio(captura, None)
+    assert exc.value.clave == "error.api.developer_video_no_coincide"
+
+
+def test_sidecar_conserva_la_identidad_de_la_captura(client, entorno):
+    username, user_id = entorno["crear_usuario"]("rol")
+    _login_super(client, entorno)
+    _enseñar(client, user_id, True)
+    client.get("/logout")
+    login(client, username)
+    uuid = client.post("/api/developer/capturas", data=_payload()).json()["captura"]["uuid"]
+    with SessionLocal() as db:
+        db.query(User).filter(User.id == user_id).update({"role": "admin"})
+        db.commit()
+    # Cambiar el rol invalida la cookie de sesión; se entra de nuevo con el rol nuevo.
+    client.get("/logout")
+    login(client, username)
+    r = client.get(f"/api/developer/capturas/{uuid}/json")
+    assert r.status_code == 200
+    sidecar = json.loads(r.content)
+    assert sidecar["capture"]["account"]["username"] == username
+    assert sidecar["capture"]["account"]["role"] == "guarda"
 
 
 def test_adaptador_email_adjunta_video_y_json(monkeypatch):
@@ -635,14 +732,15 @@ def test_adaptador_email_adjunta_video_y_json(monkeypatch):
     assert nombres["captura-abc12345.json"] == b'{"capture": {}}'
 
 
-def test_pagina_plataforma_muestra_directorio_efectivo_y_claves(client, entorno):
+def test_plataforma_no_expone_carpeta_de_servidor(client, entorno):
     _login_super(client, entorno)
     html = client.get("/plataforma").text
     for clave in (
         "plataforma.developer_titulo",
-        "plataforma.developer_directorio_label",
         "plataforma.developer_habilitar",
         "plataforma.developer_lista_titulo",
     ):
         assert clave not in html
-    assert str(entorno["dir"]) in html
+    assert "material_dir" not in html
+    assert "equipo local" in html
+    assert str(entorno["dir"]) not in html
