@@ -864,12 +864,23 @@ def _payload_sidecar(contenido: bytes) -> dict:
     username = account.get("username")
     conjunto_code = account.get("conjunto_code")
     role = account.get("role") or ""
+    account_id = account.get("id")
     if not isinstance(username, str) or not isinstance(conjunto_code, str) or not isinstance(role, str):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
-    username = username.strip()[:80]
-    conjunto_code = conjunto_code.strip()[:40]
-    role = role.strip()[:20]
-    if not username or not conjunto_code:
+    username = username.strip()
+    conjunto_code = conjunto_code.strip()
+    role = role.strip()
+    if (
+        not username
+        or not conjunto_code
+        or len(username) > 80
+        or len(conjunto_code) > 40
+        or len(role) > 20
+        or (
+            account_id is not None
+            and (not isinstance(account_id, int) or isinstance(account_id, bool) or account_id <= 0)
+        )
+    ):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
     app_version = _texto_corto(capture.get("app_version"), 80) or "dev"
     return {
@@ -882,6 +893,7 @@ def _payload_sidecar(contenido: bytes) -> dict:
         "label_confirmed_at": label_confirmed_at,
         "created_at": created_at,
         "app_version": app_version,
+        "account_id": account_id,
         "account_username": username,
         "account_role": role,
         "account_conjunto_code": conjunto_code,
@@ -951,6 +963,11 @@ def verificar_captura_manual(db: Session, captura: DeveloperCapture, payload: di
         or (captura.username or "") != payload["account_username"]
         or (payload["account_role"] and captura.role != payload["account_role"])
         or (
+            payload["account_id"] is not None
+            and captura.user_id is not None
+            and captura.user_id != payload["account_id"]
+        )
+        or (
             payload["account_conjunto_code"]
             and conjunto_codigo_captura(db, captura) != payload["account_conjunto_code"]
         )
@@ -983,6 +1000,8 @@ def resolver_cuenta_manual(db: Session, payload: dict) -> User:
         .first()
     )
     if cuenta is None or not cuenta.active or cuenta.conjunto is None or not cuenta.conjunto.active:
+        raise CapturaInvalida("error.api.developer_cuenta_no_encontrada")
+    if payload["account_id"] is not None and cuenta.id != payload["account_id"]:
         raise CapturaInvalida("error.api.developer_cuenta_no_encontrada")
     if payload["account_role"] and cuenta.role != payload["account_role"]:
         raise CapturaInvalida("error.api.developer_cuenta_no_encontrada")
@@ -1095,28 +1114,72 @@ def marcar_ingesta_manual(
             return False
         if not forzar:
             raise CapturaInvalida("error.api.developer_ingesta_conflicto")
-        if aplicar:
-            captura.dataset_version = version
-            captura.ingested_from = "manual"
-            captura.ingestado_at = utcnow()
-            try:
-                db.commit()
-                db.refresh(captura)
-            except Exception as exc:
-                db.rollback()
-                raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
-        return True
-    if aplicar:
-        captura.ingestado_at = utcnow()
-        captura.ingested_from = "manual"
-        if version is not None:
-            captura.dataset_version = version
+        if not aplicar:
+            return True
+        filtro = [
+            DeveloperCapture.id == captura.id,
+            DeveloperCapture.ingestado_at.isnot(None),
+            (
+                DeveloperCapture.dataset_version == captura.dataset_version
+                if captura.dataset_version is not None
+                else DeveloperCapture.dataset_version.is_(None)
+            ),
+        ]
+        ahora = utcnow()
         try:
+            actualizadas = (
+                db.query(DeveloperCapture)
+                .filter(*filtro)
+                .update(
+                    {
+                        "dataset_version": version,
+                        "ingested_from": "manual",
+                        "ingestado_at": ahora,
+                        "updated_at": ahora,
+                    },
+                    synchronize_session=False,
+                )
+            )
             db.commit()
             db.refresh(captura)
         except Exception as exc:
             db.rollback()
             raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
+        if not actualizadas:
+            if captura.ingestado_at is not None and captura.dataset_version == version:
+                return False
+            raise CapturaInvalida("error.api.developer_ingesta_conflicto")
+        return True
+    if not aplicar:
+        return True
+    ahora = utcnow()
+    cambios = {
+        "ingestado_at": ahora,
+        "ingested_from": "manual",
+        "updated_at": ahora,
+    }
+    if version is not None:
+        cambios["dataset_version"] = version
+    try:
+        actualizadas = (
+            db.query(DeveloperCapture)
+            .filter(
+                DeveloperCapture.id == captura.id,
+                DeveloperCapture.ingestado_at.is_(None),
+            )
+            .update(cambios, synchronize_session=False)
+        )
+        db.commit()
+        db.refresh(captura)
+    except Exception as exc:
+        db.rollback()
+        raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
+    if not actualizadas:
+        if captura.ingestado_at is not None and (
+            version is None or version == captura.dataset_version
+        ):
+            return False
+        raise CapturaInvalida("error.api.developer_ingesta_conflicto")
     return True
 
 

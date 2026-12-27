@@ -199,9 +199,10 @@ def main(argv: list[str] | None = None) -> int:
     except modo_developer.CapturaInvalida as exc:
         print(_texto_error(exc), file=sys.stderr)
         return 2
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         print(
-            "No se pudo consultar developer_captures; revisa VIE_DATABASE_URL y el esquema de la base.",
+            "No se pudo consultar developer_captures; revisa VIE_DATABASE_URL y el esquema de la base "
+            f"({type(exc).__name__}).",
             file=sys.stderr,
         )
         return 1
