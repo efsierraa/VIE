@@ -32,6 +32,44 @@
     return;
   }
 
+  // Conversión de compra (#386): el servidor solo envía estos datos en la
+  // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
+  // se publica en el dataLayer únicamente con consentimiento aceptado.
+  const valorCompraTexto = String(datos.compraValor || "");
+  const monedaCompra = String(datos.compraMoneda || "");
+  const transaccionCompra = String(datos.compraTransaccion || "");
+
+  function leerCompra() {
+    if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
+    const valor = Number(valorCompraTexto);
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(valorCompraTexto)
+      || !Number.isFinite(valor)
+      || valor <= 0
+      || valor > 1000000000
+      || !/^[A-Z]{3}$/.test(monedaCompra)
+      || !/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)
+    ) {
+      console.warn("VIE: datos de conversión de compra inválidos; no se publica el evento.");
+      return null;
+    }
+    return {
+      event: "vie_compra",
+      value: valor,
+      currency: monedaCompra,
+      transaction_id: transaccionCompra,
+    };
+  }
+
+  const compra = leerCompra();
+  let compraPublicada = false;
+
+  function publicarCompra() {
+    if (!compra || compraPublicada || decisionEnMemoria !== "1") return;
+    compraPublicada = true;
+    window.dataLayer.push(compra);
+  }
+
   function nombreCookieDecision() {
     // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
     // cookie de un dominio padre no puede escribir ni suplantar la decisión.
@@ -163,6 +201,7 @@
   window.gtag("js", new Date());
   if (decisionEnMemoria === "1") window.gtag("consent", "update", consentimiento(true));
   if (decisionEnMemoria === "0") borrarCookiesDeMedicion();
+  publicarCompra();
   cargarContenedor();
 
   const aviso = document.querySelector("[data-medicion-aviso]");
@@ -203,6 +242,7 @@
     const concedido = valor === "1";
     window.gtag("consent", "update", consentimiento(concedido));
     if (!concedido) borrarCookiesDeMedicion();
+    publicarCompra();
     ocultarAviso();
     anunciar(texto);
     devolverFoco();

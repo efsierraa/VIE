@@ -60,7 +60,8 @@ guía técnica y operativa de esa suscripción.
 - **Aviso de datos personales:** `/suscribirse` muestra el aviso compartido
   `_aviso_datos.html` al inicio de la tarjeta del formulario, antes del primer
   campo y sin casilla; enlaza a `/condiciones#datos`. El mismo parcial compacto
-  se muestra al confirmar una prueba, en `/suscripcion/estado/<token>` y en
+  se muestra al confirmar una prueba, en `/suscripcion/estado/<token>`, en la
+  confirmación de compra `/suscripcion/confirmada` y en
   `/suscripcion` cuando `resumen.acceso` es verdadero, y nunca en estados sin
   acceso ni en la página pública con datos personales nuevos. El texto dice que
   la PII reversible se cifra en la base y que los controles se alinean con SOC 2,
@@ -217,7 +218,9 @@ stateDiagram-v2
 | `/suscribirse/verificar-correo` | Aviso tras el alta con la hora de vencimiento del enlace y los pasos siguientes. |
 | `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización; muestra el tope vigente y el aviso de ventas al alcanzarlo. |
 | `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
-| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia, aviso de datos personales estático cuando hay acceso y referencia manual. El token no es una credencial de acceso. |
+| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia, aviso de datos personales estático cuando hay acceso y referencia manual. El token no es una credencial de acceso. Con `?manual=1` y pago vigente reciente redirige una vez a `/suscripcion/confirmada`. |
+| `/suscripcion/estado/<token>/pago` | Retorno configurado en el `back_url` de Mercado Pago. Si la suscripción está pagada, es reciente y no tiene conversión registrada, responde `303` a `/suscripcion/confirmada` con la cookie firmada `vie_confirmacion`; si no, muestra el seguimiento público sin medición. |
+| `/suscripcion/confirmada` | Confirmación pública de compra con GTM y consentimiento. Exige la cookie firmada `vie_confirmacion`, no muestra token ni datos de cuenta (aunque haya sesión), marca `conversion_google_en` en la primera vista y expone `data-compra-*` para el evento `vie_compra`. Detalle en [medicion-publica.md](medicion-publica.md). |
 | `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; incluye `#datos` con la política de datos personales (cifrado reversible, HMAC, exportaciones y respaldos), advierte que la prueba no tiene gracia, que una solicitud manual pendiente no detiene la baja y muestra el aviso de ventas con enlace `mailto:`. |
 | `/webhooks/mercadopago` | Webhook de Mercado Pago; valida `x-signature` y consulta el recurso real. |
 | `/api/suscripcion/estado/<token>` | Estado mínimo sin datos personales para el sondeo de la página pública. |
@@ -254,7 +257,7 @@ stateDiagram-v2
    importa el CSV.
 4. Con **Mercado Pago** se crea un `preapproval` mensual por cada conjunto en COP. El
    comprador autoriza el medio de pago en el checkout y vuelve a
-   `/suscripcion/estado/<token>`. El `POST` a `/suscripcion/pagar` responde con un
+   `/suscripcion/estado/<token>/pago`. El `POST` a `/suscripcion/pagar` responde con un
    redirect al checkout; la CSP de `app/main.py` permite en `form-action` los
    dominios de Mercado Pago (`https://mercadopago.com.co`,
    `https://*.mercadopago.com.co`, `https://mercadopago.com` y
@@ -274,6 +277,13 @@ stateDiagram-v2
    el conjunto por un mes. Durante una prueba activa, la activación convierte el
    Conjunto y el mes empieza en `max(hoy, fin_en)`; una solicitud pendiente no
    detiene la purga al llegar `fin_en`.
+7. Si el comprador vuelve de Mercado Pago a `/suscripcion/estado/<token>/pago` (o
+   relee el estado manual con `?manual=1`) y la suscripción ya está pagada, es
+   reciente y no tiene conversión registrada, la app lo lleva una vez a
+   `/suscripcion/confirmada` con una cookie firmada. Esa confirmación pública no
+   muestra datos de cuenta ni token y reporta la compra a Google Ads según
+   [docs/medicion-publica.md](medicion-publica.md); las demás visitas al estado
+   siguen igual.
 
 ## Suscripción por CSV desde plataforma
 
@@ -370,7 +380,9 @@ mecanismo que las suscripciones creadas en `/suscribirse` o `/suscripcion`. La
 página pública no muestra Organización, Conjunto ni datos personales sin sesión;
 el token no es una credencial de acceso. El CSV de enlaces contiene el Conjunto y
 su enlace; la tabla completa se sirve sin el corte a 100 de la lista de
-suscripciones.
+suscripciones. El retorno de Mercado Pago usa `/suscripcion/estado/<token>/pago`
+y la conversión de compra pública en `/suscripcion/confirmada` se describe en
+[medicion-publica.md](medicion-publica.md).
 
 El pago sigue el flujo existente:
 

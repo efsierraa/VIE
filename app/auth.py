@@ -61,6 +61,46 @@ def clear_pre2fa(response) -> None:
     response.delete_cookie(PRE2FA_COOKIE)
 
 
+# Confirmación pública de compra (#386): cookie firmada y corta que acredita
+# que el navegador llegó al pago confirmado sin exponer el checkout_token.
+CONFIRMACION_COMPRA_COOKIE = "vie_confirmacion"
+CONFIRMACION_COMPRA_MAX_AGE = 3600
+_confirmacion_compra = URLSafeTimedSerializer(
+    os.environ.get("VIE_SECRET", "dev-secret-change-me"),
+    salt="vie-confirmacion-compra-v1",
+)
+
+
+def create_confirmacion_compra(response, suscripcion_id: int) -> None:
+    response.set_cookie(
+        CONFIRMACION_COMPRA_COOKIE,
+        _confirmacion_compra.dumps({"sid": int(suscripcion_id)}),
+        max_age=CONFIRMACION_COMPRA_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/suscripcion",
+        secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+    )
+
+
+def read_confirmacion_compra(request: Request) -> int | None:
+    valor = request.cookies.get(CONFIRMACION_COMPRA_COOKIE)
+    if not valor:
+        return None
+    try:
+        datos = _confirmacion_compra.loads(
+            valor, max_age=CONFIRMACION_COMPRA_MAX_AGE
+        )
+        suscripcion_id = int(datos.get("sid"))
+    except (BadSignature, TypeError, ValueError):
+        return None
+    return suscripcion_id if suscripcion_id > 0 else None
+
+
+def clear_confirmacion_compra(response) -> None:
+    response.delete_cookie(CONFIRMACION_COMPRA_COOKIE, path="/suscripcion")
+
+
 def hash_password(plain: str) -> str:
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
 
