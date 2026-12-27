@@ -111,6 +111,10 @@ flowchart TD
 | `data-compra-transaccion` | `transaction_id` | `vie-suscripcion-<id>`; identificador interno no secreto para deduplicar |
 | `data-compra-destino` | `send_to` | `AW-18659109268/O6gYCLay1NUdEJTTrcFF`; destino de la etiqueta de conversión «Purchase» |
 
+El destino es un valor público por diseño: Google Ads lo incluye en el snippet de
+evento y no es una credencial. Aparece en el HTML de la confirmación y en el
+JavaScript; no se envía ningún dato de cuenta junto con él.
+
 - `medicion.js` valida `valor` (`> 0` y sin más de dos decimales), `moneda` (tres letras
   mayúsculas), `transaccion` (1 a 64 caracteres `A-Z a-z 0-9 _ . : -`) y `destino`
   (`AW-<dígitos>/<etiqueta>`). Si algo no cuadra, avisa en consola y no emite la

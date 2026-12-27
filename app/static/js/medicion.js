@@ -224,26 +224,22 @@
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
   let compraPublicada = false;
-  let avisoDataLayerEmitido = false;
+  let avisoGtagEmitido = false;
   let contenedorListo = false;
   let scriptSolicitado = false;
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
-    if (
-      !window.dataLayer
-      || typeof window.dataLayer.push !== "function"
-      || typeof window.gtag !== "function"
-    ) {
-      if (!avisoDataLayerEmitido) {
-        avisoDataLayerEmitido = true;
-        console.warn("VIE: dataLayer no disponible; no se emite la conversión de compra.");
+    if (typeof window.gtag !== "function") {
+      if (!avisoGtagEmitido) {
+        avisoGtagEmitido = true;
+        console.warn("VIE: gtag no disponible; no se emite la conversión de compra.");
       }
       return;
     }
     try {
       // Event snippet de Google Ads: la etiqueta de Google del contenedor ya
-      // tiene configurado AW-18659109268; aquí solo se envía la conversión.
+      // tiene configurada la cuenta de Ads; aquí solo se envía la conversión.
       window.gtag("event", "conversion", {
         send_to: compra.destino,
         value: compra.valor,
