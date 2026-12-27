@@ -77,33 +77,36 @@ flowchart TD
 ### Retorno de pago y confirmación
 
 - `suscripciones.iniciar_pago_mercadopago` arma el `back_url` de Mercado Pago como
-  `/suscripcion/estado/<checkout_token>/pago`. El flujo manual llega a
-  `/suscripcion/estado/<token>?manual=1`.
-- En ambas rutas, antes de decidir, se sincronizan los cobros pendientes de Mercado Pago
+  `/suscripcion/estado/<checkout_token>/pago`. Esa ruta es la única que puede
+  redirigir a la confirmación de compra; una activación manual no pasa por Mercado
+  Pago y no se reporta como conversión de Google Ads.
+- En esa ruta, antes de decidir, se sincronizan los cobros pendientes de Mercado Pago
   (`_sincronizar_cobro_pendiente`). Si el estado efectivo es de pago vigente
   (`activa` o `cancelada_al_final`), `periodo_inicio` está dentro de los últimos 30 días
   y `suscripciones.conversion_google_en` es nula, la respuesta es un `303` a
   `/suscripcion/confirmada` con la cookie firmada `vie_confirmacion`.
-- Las visitas normales a `/suscripcion/estado/<token>` (sin la ruta `/pago` ni
-  `manual=1`) siguen mostrando el estado público igual que antes y no redirigen.
+- Las visitas normales a `/suscripcion/estado/<token>` (incluso con `?manual=1`) siguen
+  mostrando el estado público igual que antes y no redirigen.
 - `vie_confirmacion` es una cookie HttpOnly, `SameSite=Lax`, `Path=/suscripcion`, con
   `Secure` cuando `VIE_COOKIE_SECURE=1`, válida por una hora y firmada con
   `VIE_SECRET` (`auth.create_confirmacion_compra`). Solo contiene el id interno de la
   suscripción; no es el `checkout_token` ni una credencial de acceso.
 - `/suscripcion/confirmada` exige esa cookie. Sin cookie, con firma inválida o con una
   suscripción inexistente redirige a `/suscribirse`; si la suscripción ya no está vigente
-  redirige a `/suscripcion/estado/<token>`. En ningún caso mide en esos redirects.
+  o el pago tiene más de 30 días, redirige a `/suscripcion/estado/<token>`. En ningún
+  caso mide en esos redirects.
 - En la primera vista válida se marca `conversion_google_en` con un `UPDATE` condicional
-  (`WHERE conversion_google_en IS NULL`), se refresca la suscripción y se agregan los
-  datos de conversión a la plantilla. Las recargas muestran la confirmación sin repetir
-  el evento. La página pasa `user=None` a la plantilla aunque el navegador tenga sesión:
-  no muestra datos de cuenta y no emite `data-estado-url`.
+  (`WHERE conversion_google_en IS NULL` y la misma ventana de 30 días y estado de pago
+  vigente en el filtro), se refresca la suscripción y se agregan los datos de conversión
+  a la plantilla. Las recargas muestran la confirmación sin repetir el evento. La página
+  pasa `user=None` a la plantilla aunque el navegador tenga sesión: no muestra datos de
+  cuenta y no emite `data-estado-url`.
 
 ### Datos y evento
 
 | Atributo en `medicion.js` | Clave en `dataLayer` | Valor |
 |---|---|---|
-| `data-compra-valor` | `value` | `suscripcion.precio_cop` como número; es un entero en COP |
+| `data-compra-valor` | `value` | `monto_cop` del primer pago registrado, o `suscripcion.precio_cop` si no hay pago; número entero en COP |
 | `data-compra-moneda` | `currency` | `suscripcion.moneda` (`COP`) |
 | `data-compra-transaccion` | `transaction_id` | `vie-suscripcion-<id>`; identificador interno no secreto para deduplicar |
 
@@ -118,15 +121,17 @@ flowchart TD
 
 ### Reglas de valor y límites
 
-- El valor es el precio mensual pactado en la suscripción (`precio_cop` capturado al
-  crearla). Si el precio cambia después, la conversión conserva el precio de la
-  suscripción.
+- El valor es el `monto_cop` del primer pago registrado de la suscripción
+  (`PagoSuscripcion`, el primero por id). Si no hay fila de pago (datos de prueba o
+  legado), usa `suscripcion.precio_cop`, que es el precio pactado al crear la
+  suscripción. Con Mercado Pago el pago debe coincidir con `precio_cop`; en una
+  activación manual con importe distinto se reporta el importe registrado.
 - Solo cuenta la primera compra de cada suscripción. Renovaciones, cambios de plan y
   cobros recurrentes no generan una conversión nueva.
-- El evento se dispara cuando el navegador del comprador llega a la confirmación. Si el
-  comprador nunca vuelve al sitio después de pagar, la compra queda confirmada en VIE
-  pero no se reporta; una activación manual solo se reporta si el comprador relee el
-  estado con `manual=1` o llega al estado vigente con la marca de retorno.
+- El evento se dispara solo al volver de Mercado Pago por
+  `/suscripcion/estado/<token>/pago` y llegar a la confirmación. Si el comprador nunca
+  vuelve al sitio después de pagar, la compra queda confirmada en VIE pero no se
+  reporta. Una activación manual no se reporta como conversión de Google Ads.
 - La página de confirmación se marca al servirse una vez. Si la persona no aceptó la
   medición en esa vista y rechaza el aviso, no se publica el evento y una vista posterior
   no lo reintenta. Ampliar la cobertura a compradores que no vuelven exige conversiones

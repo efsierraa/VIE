@@ -1924,6 +1924,11 @@ def _resumen_publico(resumen: dict) -> dict:
     return vista
 
 
+def _compra_reciente(suscripcion: Suscripcion) -> bool:
+    inicio = getattr(suscripcion, "periodo_inicio", None)
+    return inicio is not None and inicio >= utcnow() - CONVERSION_COMPRA_VENTANA
+
+
 def _compra_confirmable(suscripcion: Suscripcion) -> bool:
     """La suscripción es de pago vigente, reciente y aún sin conversión."""
     if suscripcion.conversion_google_en is not None:
@@ -1933,8 +1938,7 @@ def _compra_confirmable(suscripcion: Suscripcion) -> bool:
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
     ):
         return False
-    inicio = getattr(suscripcion, "periodo_inicio", None)
-    return inicio is not None and inicio >= utcnow() - CONVERSION_COMPRA_VENTANA
+    return _compra_reciente(suscripcion)
 
 
 def _render_estado_suscripcion(
@@ -2059,7 +2063,6 @@ def _responder_estado_suscripcion(
     *,
     error: str = "",
     retorno_pago: bool = False,
-    manual: bool = False,
 ):
     verificar_limite(request, "suscripcion-estado-pagina", 120, 600)
     registrar_intento(request, "suscripcion-estado-pagina")
@@ -2069,7 +2072,7 @@ def _responder_estado_suscripcion(
     if suscripcion is None:
         return _render_estado_no_encontrada(request, db)
     sincronizado = False
-    if retorno_pago or manual:
+    if retorno_pago:
         _sincronizar_cobro_pendiente(db, suscripcion)
         sincronizado = True
         if _compra_confirmable(suscripcion):
@@ -2086,12 +2089,9 @@ def suscripcion_estado_page(
     request: Request,
     token: str,
     error: str = "",
-    manual: str = "",
     db: Session = Depends(get_db),
 ):
-    return _responder_estado_suscripcion(
-        request, db, token, error=error, manual=manual == "1"
-    )
+    return _responder_estado_suscripcion(request, db, token, error=error)
 
 
 @router.get("/suscripcion/estado/{token}/pago", response_class=HTMLResponse)
@@ -2123,33 +2123,48 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
     if (
         suscripciones.estado_efectivo(suscripcion)
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
+        or not _compra_reciente(suscripcion)
     ):
         respuesta = RedirectResponse(
             _url_estado_suscripcion(suscripcion), status_code=303
         )
         clear_confirmacion_compra(respuesta)
         return respuesta
+    ahora = utcnow()
     marcada = (
         db.query(Suscripcion)
         .filter(
             Suscripcion.id == suscripcion.id,
             Suscripcion.conversion_google_en.is_(None),
+            Suscripcion.estado.in_(("activa", "cancelada")),
+            Suscripcion.periodo_fin.isnot(None),
+            Suscripcion.periodo_fin > ahora,
+            Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
         )
         .update(
-            {Suscripcion.conversion_google_en: utcnow()},
+            {Suscripcion.conversion_google_en: ahora},
             synchronize_session=False,
         )
     )
     db.commit()
     db.refresh(suscripcion)
     medicion_compra = None
-    valor = int(suscripcion.precio_cop or 0)
-    if marcada and valor > 0:
-        medicion_compra = {
-            "valor": valor,
-            "moneda": (suscripcion.moneda or "COP").strip().upper(),
-            "transaccion": f"vie-suscripcion-{suscripcion.id}",
-        }
+    if marcada:
+        pago = (
+            db.query(PagoSuscripcion)
+            .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+            .order_by(PagoSuscripcion.id)
+            .first()
+        )
+        valor = int(
+            (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
+        )
+        if valor > 0:
+            medicion_compra = {
+                "valor": valor,
+                "moneda": (suscripcion.moneda or "COP").strip().upper(),
+                "transaccion": f"vie-suscripcion-{suscripcion.id}",
+            }
     # La confirmación no muestra datos de cuenta aunque el navegador tenga
     # sesión; se mide con la CSP y el aviso de las páginas públicas.
     _marcar_medicion_publica(request, None)

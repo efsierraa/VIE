@@ -42,15 +42,23 @@
   function leerCompra() {
     if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
     const valor = Number(valorCompraTexto);
+    let campoInvalido = "";
     if (
       !/^\d+(\.\d{1,2})?$/.test(valorCompraTexto)
       || !Number.isFinite(valor)
       || valor <= 0
       || valor > 1000000000
-      || !/^[A-Z]{3}$/.test(monedaCompra)
-      || !/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)
     ) {
-      console.warn("VIE: datos de conversión de compra inválidos; no se publica el evento.");
+      campoInvalido = "valor";
+    } else if (!/^[A-Z]{3}$/.test(monedaCompra)) {
+      campoInvalido = "moneda";
+    } else if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)) {
+      campoInvalido = "transaccion";
+    }
+    if (campoInvalido) {
+      console.warn("VIE: datos de conversión de compra inválidos; no se publica el evento.", {
+        campo: campoInvalido,
+      });
       return null;
     }
     return {
@@ -62,13 +70,6 @@
   }
 
   const compra = leerCompra();
-  let compraPublicada = false;
-
-  function publicarCompra() {
-    if (!compra || compraPublicada || decisionEnMemoria !== "1") return;
-    compraPublicada = true;
-    window.dataLayer.push(compra);
-  }
 
   function nombreCookieDecision() {
     // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
@@ -193,6 +194,14 @@
   // contenedor. GTM se carga siempre en modo restringido para que Google Ads
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
+  let compraPublicada = false;
+
+  function publicarCompra() {
+    if (!compra || compraPublicada || decisionEnMemoria !== "1") return;
+    compraPublicada = true;
+    window.dataLayer.push(compra);
+  }
+
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag

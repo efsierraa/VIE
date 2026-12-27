@@ -218,7 +218,7 @@ stateDiagram-v2
 | `/suscribirse/verificar-correo` | Aviso tras el alta con la hora de vencimiento del enlace y los pasos siguientes. |
 | `/suscripcion` | Gestión del admin: estado de prueba, días restantes, aviso de vencimiento, pagos, cancelar, reintentar, solicitar pago manual y comprar conjuntos adicionales del plan Organización; muestra el tope vigente y el aviso de ventas al alcanzarlo. |
 | `POST /suscripcion/organizacion/conjuntos` | Compra uno o varios conjuntos adicionales para la organización actual, con pago por Mercado Pago o solicitud manual, hasta el tope configurado; durante la prueba los adicionales quedan pendientes e inactivos. |
-| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia, aviso de datos personales estático cuando hay acceso y referencia manual. El token no es una credencial de acceso. Con `?manual=1` y pago vigente reciente redirige una vez a `/suscripcion/confirmada`. |
+| `/suscripcion/estado/<token>` | Seguimiento público del checkout; sin sesión muestra solo estado (incluida la prueba), vigencia, aviso de datos personales estático cuando hay acceso y referencia manual. El token no es una credencial de acceso. |
 | `/suscripcion/estado/<token>/pago` | Retorno configurado en el `back_url` de Mercado Pago. Si la suscripción está pagada, es reciente y no tiene conversión registrada, responde `303` a `/suscripcion/confirmada` con la cookie firmada `vie_confirmacion`; si no, muestra el seguimiento público sin medición. |
 | `/suscripcion/confirmada` | Confirmación pública de compra con GTM y consentimiento. Exige la cookie firmada `vie_confirmacion`, no muestra token ni datos de cuenta (aunque haya sesión), marca `conversion_google_en` en la primera vista y expone `data-compra-*` para el evento `vie_compra`. Detalle en [medicion-publica.md](medicion-publica.md). |
 | `/condiciones` | Condiciones del servicio en español, inglés, portugués y francés; incluye `#datos` con la política de datos personales (cifrado reversible, HMAC, exportaciones y respaldos), advierte que la prueba no tiene gracia, que una solicitud manual pendiente no detiene la baja y muestra el aviso de ventas con enlace `mailto:`. |
@@ -276,14 +276,14 @@ stateDiagram-v2
    activa el pago desde `/plataforma`, lo que registra el pago manual y extiende
    el conjunto por un mes. Durante una prueba activa, la activación convierte el
    Conjunto y el mes empieza en `max(hoy, fin_en)`; una solicitud pendiente no
-   detiene la purga al llegar `fin_en`.
-7. Si el comprador vuelve de Mercado Pago a `/suscripcion/estado/<token>/pago` (o
-   relee el estado manual con `?manual=1`) y la suscripción ya está pagada, es
-   reciente y no tiene conversión registrada, la app lo lleva una vez a
-   `/suscripcion/confirmada` con una cookie firmada. Esa confirmación pública no
-   muestra datos de cuenta ni token y reporta la compra a Google Ads según
-   [docs/medicion-publica.md](medicion-publica.md); las demás visitas al estado
-   siguen igual.
+   detiene la purga al llegar `fin_en`. La activación manual no se reporta como
+   conversión de Google Ads porque no pasa por el retorno de Mercado Pago.
+7. Si el comprador vuelve de Mercado Pago a `/suscripcion/estado/<token>/pago` y
+   la suscripción ya está pagada, es reciente y no tiene conversión registrada,
+   la app lo lleva una vez a `/suscripcion/confirmada` con una cookie firmada.
+   Esa confirmación pública no muestra datos de cuenta ni token y reporta la
+   compra a Google Ads según [docs/medicion-publica.md](medicion-publica.md);
+   las demás visitas al estado siguen igual.
 
 ## Suscripción por CSV desde plataforma
 

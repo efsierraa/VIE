@@ -21,7 +21,7 @@ from app.auth import (
 )
 from app.database import SessionLocal
 from app.main import _agregar_conversion_google_suscripcion
-from app.models import Conjunto, Organization, Suscripcion, User
+from app.models import Conjunto, Organization, PagoSuscripcion, Suscripcion, User
 from app.utils import utcnow
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +59,7 @@ def crear_entorno():
         periodo_inicio=None,
         periodo_fin=None,
         gracia_hasta=None,
+        monto_pago: int | None = None,
     ) -> dict:
         sufijo = uuid4().hex[:6]
         codigo = f"c{sufijo}"
@@ -103,6 +104,20 @@ def crear_entorno():
                 gracia_hasta=gracia_hasta,
             )
             db.add(suscripcion)
+            db.flush()
+            if monto_pago is not None:
+                db.add(
+                    PagoSuscripcion(
+                        suscripcion_id=suscripcion.id,
+                        proveedor="mercadopago",
+                        referencia=f"qa-{sufijo}",
+                        monto_cop=monto_pago,
+                        moneda="COP",
+                        pagado_en=ahora,
+                        periodo_inicio=ahora,
+                        periodo_fin=ahora + timedelta(days=30),
+                    )
+                )
             db.commit()
             datos = {
                 "organizacion_id": organizacion.id,
@@ -123,6 +138,9 @@ def crear_entorno():
 
     with SessionLocal() as db:
         for datos in creados:
+            db.query(PagoSuscripcion).filter(
+                PagoSuscripcion.suscripcion_id == datos["suscripcion_id"]
+            ).delete(synchronize_session=False)
             db.query(Suscripcion).filter(
                 Suscripcion.id == datos["suscripcion_id"]
             ).delete(synchronize_session=False)
@@ -209,11 +227,14 @@ def test_estado_sin_retorno_de_pago_no_redirige_ni_convierte(client, crear_entor
     manual = client.get(
         f"/suscripcion/estado/{datos['token']}?manual=1", follow_redirects=False
     )
-    assert manual.status_code == 303
-    assert manual.headers["location"] == "/suscripcion/confirmada"
+    assert manual.status_code == 200
+    assert "medicion.js" not in manual.text
+    assert "script-src 'self'" in manual.headers["content-security-policy"]
+    with SessionLocal() as db:
+        assert db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en is None
 
 
-def test_manual_pendiente_no_redirige_hasta_activar(client, crear_entorno):
+def test_manual_activa_no_redirige_a_confirmacion(client, crear_entorno):
     datos = crear_entorno(estado="pendiente", periodo_inicio=None, periodo_fin=None)
     client.cookies.clear()
 
@@ -221,7 +242,6 @@ def test_manual_pendiente_no_redirige_hasta_activar(client, crear_entorno):
         f"/suscripcion/estado/{datos['token']}?manual=1", follow_redirects=False
     )
     assert pendiente.status_code == 200
-    assert "medicion.js" not in pendiente.text
     with SessionLocal() as db:
         suscripcion = db.get(Suscripcion, datos["suscripcion_id"])
         suscripcion.estado = "activa"
@@ -232,9 +252,10 @@ def test_manual_pendiente_no_redirige_hasta_activar(client, crear_entorno):
     activa = client.get(
         f"/suscripcion/estado/{datos['token']}?manual=1", follow_redirects=False
     )
-    assert activa.status_code == 303
-    assert activa.headers["location"] == "/suscripcion/confirmada"
-    assert _cookie_de_respuesta(activa, CONFIRMACION_COMPRA_COOKIE)
+    assert activa.status_code == 200
+    assert "medicion.js" not in activa.text
+    with SessionLocal() as db:
+        assert db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en is None
 
 
 def test_no_redirige_si_el_pago_es_viejo_o_no_esta_vigente(client, crear_entorno):
@@ -344,6 +365,36 @@ def test_token_invalido_en_retorno_no_mide(client):
 def test_migracion_conversion_google_es_idempotente():
     _agregar_conversion_google_suscripcion()
     _agregar_conversion_google_suscripcion()
+
+
+def test_confirmada_rechaza_suscripcion_fuera_de_ventana(client, crear_entorno):
+    datos = crear_entorno(
+        periodo_inicio=utcnow() - timedelta(days=31),
+        periodo_fin=utcnow() + timedelta(days=10),
+    )
+    cookie = _cookie_firmada(datos["suscripcion_id"])
+    r = client.get(
+        "/suscripcion/confirmada",
+        headers={"Cookie": cookie},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert r.headers["location"] == f"/suscripcion/estado/{datos['token']}"
+    assert "medicion.js" not in r.text
+    with SessionLocal() as db:
+        assert db.get(Suscripcion, datos["suscripcion_id"]).conversion_google_en is None
+
+
+def test_conversion_usa_monto_del_primer_pago(client, crear_entorno):
+    datos = crear_entorno(precio=50000, monto_pago=47000)
+    client.cookies.clear()
+    retorno = client.get(
+        f"/suscripcion/estado/{datos['token']}/pago", follow_redirects=False
+    )
+    assert retorno.status_code == 303
+    confirmacion = client.get("/suscripcion/confirmada")
+    assert confirmacion.status_code == 200
+    assert 'data-compra-valor="47000"' in confirmacion.text
 
 
 def test_confirmacion_sin_precio_valido_no_falla_ni_expone_conversion(

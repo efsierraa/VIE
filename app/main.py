@@ -933,12 +933,20 @@ def _agregar_conversion_google_suscripcion() -> None:
         actuales = {
             columna["name"] for columna in inspect(engine).get_columns("suscripciones")
         }
-        if _error_de_conexion(error) or "conversion_google_en" not in actuales:
+        duplicada = _error_columna_existente(error, "conversion_google_en")
+        if (
+            _error_de_conexion(error)
+            or not duplicada
+            or "conversion_google_en" not in actuales
+        ):
             _vie_log.exception("conversion_google_migracion_fallo original=%s", error)
             raise RuntimeError(
                 "No se pudo agregar la columna de conversión de compra"
             ) from error
-        _vie_log.warning("conversion_google_columna_ya_existente error=%s", _sin_credenciales(str(error))[:200])
+        _vie_log.warning(
+            "conversion_google_columna_ya_existente error=%s",
+            _sin_credenciales(str(error))[:200],
+        )
 
 
 def _agregar_presupuesto_asistente() -> None:
