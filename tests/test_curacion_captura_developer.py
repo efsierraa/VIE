@@ -69,6 +69,7 @@ def test_perfil_califica_aplica_umbrales():
     assert not curacion.perfil_califica("48921117900", g, 5, [0.5, 0.8, 0.29, 0.5])
     assert not curacion.perfil_califica("48921117900", [0, 0.79, 2], 5, quality)
     assert not curacion.perfil_califica("1234", g, 5, quality)
+    assert not curacion.perfil_califica("48921117900", [0, 1.5, 2], 5, [float("nan"), 0.8, 0.4, 0.5])
 
 
 def test_aplicar_archivos_restaura_si_falla_la_confirmacion(tmp_path):

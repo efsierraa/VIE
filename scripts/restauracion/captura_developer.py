@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -49,6 +50,23 @@ MIN_CORR_XY = 0.30
 MIN_ANCHO_MODULO = 0.8
 MAX_X_RAW = 260.0
 MAX_X_NORM = 1.3
+# Geometría de búsqueda, ajuste y selección de perfiles Code128.
+BUSQUEDA_ANCHO_MIN = 0.9
+BUSQUEDA_ANCHO_MAX = 3.4
+BUSQUEDA_SIGMA = 2.5
+BUSQUEDA_MAXITER = 80
+BUSQUEDA_XATOL = 0.02
+AJUSTE_X0_MIN = -20.0
+AJUSTE_ANCHO_MIN = 0.7
+AJUSTE_ANCHO_MAX = 3.6
+AJUSTE_SIGMA_MIN = 0.3
+AJUSTE_SIGMA_MAX = 9.5
+AJUSTE_MARGEN_DERECHO = 10.0
+SELECCION_ANCHO_MIN = 0.8
+SELECCION_ANCHO_MAX = 3.6
+SELECCION_SIGMA_MIN = 0.3
+SELECCION_SIGMA_MAX = 9.5
+SELECCION_BORDE_MAX = 680.0
 
 CAMPOS_PERFILES = (
     "x_raw", "x_norm", "y", "text", "video_id", "frame", "split", "g",
@@ -84,13 +102,19 @@ def perfil_califica(texto: str, g, nr: int, quality) -> bool:
     """
     if not texto or len(g) < 2 or len(quality) < 3:
         return False
-    ancho_etiqueta = (len(str(texto)) * 11 + 13) * float(g[1])
+    try:
+        valores = [float(g[0]), float(g[1]), float(quality[0]), float(quality[1]), float(quality[2])]
+    except (TypeError, ValueError, IndexError):
+        return False
+    if not all(math.isfinite(v) for v in valores):
+        return False
+    ancho_etiqueta = (len(str(texto)) * 11 + 13) * valores[1]
     return (
         ancho_etiqueta >= MIN_ANCHO_ETIQUETA
-        and float(g[1]) >= MIN_ANCHO_MODULO
+        and valores[1] >= MIN_ANCHO_MODULO
         and int(nr) >= MIN_FILAS_ALINEADAS
-        and float(quality[0]) >= MIN_CORR_HP
-        and float(quality[2]) >= MIN_CORR_XY
+        and valores[2] >= MIN_CORR_HP
+        and valores[4] >= MIN_CORR_XY
     )
 
 
@@ -286,7 +310,18 @@ def extraer_perfiles_de_cuadros(
         a = a - a.mean()
         b = b - b.mean()
         denom = np.linalg.norm(a) * np.linalg.norm(b) + 1e-9
-        return float(np.dot(a, b) / denom)
+        valor = float(np.dot(a, b) / denom)
+        return valor if math.isfinite(valor) else -1.0
+
+    def correlacion_segura(a, b):
+        a = np.asarray(a, dtype=float)
+        b = np.asarray(b, dtype=float)
+        if a.size != b.size or a.size < 2:
+            return -1.0
+        if float(np.std(a)) <= 1e-12 or float(np.std(b)) <= 1e-12:
+            return -1.0
+        valor = float(np.corrcoef(a, b)[0, 1])
+        return valor if math.isfinite(valor) else -1.0
 
     def plantilla(x0, w, sigma=3.0, largo=ESPACIO_PERFIL, s=2):
         n = len(bits)
@@ -301,7 +336,12 @@ def extraer_perfiles_de_cuadros(
             arr = gaussian_filter1d(arr, sigma)
         return arr
 
-    def ajustar_robusto(prof, ancho_min=0.9, ancho_max=3.4, sigma_grueso=2.5):
+    def ajustar_robusto(
+        prof,
+        ancho_min=BUSQUEDA_ANCHO_MIN,
+        ancho_max=BUSQUEDA_ANCHO_MAX,
+        sigma_grueso=BUSQUEDA_SIGMA,
+    ):
         ancho_perfil = len(prof)
         hp = prof - gaussian_filter1d(prof, 30)
         hp = hp - hp.mean()
@@ -334,9 +374,15 @@ def extraer_perfiles_de_cuadros(
 
         def objetivo(p):
             x0, w, sig = p
-            if x0 < -20 or w < 0.7 or w > 3.6 or sig < 0.3 or sig > 9.5:
+            if (
+                x0 < AJUSTE_X0_MIN
+                or w < AJUSTE_ANCHO_MIN
+                or w > AJUSTE_ANCHO_MAX
+                or sig < AJUSTE_SIGMA_MIN
+                or sig > AJUSTE_SIGMA_MAX
+            ):
                 return 1e8
-            if x0 + len(bits) * w > ancho_perfil + 10:
+            if x0 + len(bits) * w > ancho_perfil + AJUSTE_MARGEN_DERECHO:
                 return 1e8
             t = plantilla(x0, w, sig, ancho_perfil)
             matriz = np.vstack([t, tlin, tlin ** 2, tlin ** 3, tlin ** 4, ones, t * tlin]).T
@@ -348,10 +394,10 @@ def extraer_perfiles_de_cuadros(
             objetivo,
             [x0c, wc, max(1.0, sc)],
             method="Nelder-Mead",
-            options={"maxiter": 80, "xatol": 0.02},
+            options={"maxiter": BUSQUEDA_MAXITER, "xatol": BUSQUEDA_XATOL},
         )
         x0, w, sig = r.x
-        t = plantilla(x0, w, sig, largo)
+        t = plantilla(x0, w, sig, ancho_perfil)
         thp = t - gaussian_filter1d(t, 30)
         corr_hp = corr(prof - gaussian_filter1d(prof, 30), thp)
         matriz = np.vstack([t, tlin, tlin ** 2, tlin ** 3, tlin ** 4, ones, t * tlin]).T
@@ -439,17 +485,24 @@ def extraer_perfiles_de_cuadros(
                 continue
             g = fit["g"]
             x0, w, sig = g
-            if not (-20 <= x0 and 0.8 <= w <= 3.6 and 0.3 <= sig <= 9.5 and x0 + len(bits) * w <= 680):
+            if not (
+                AJUSTE_X0_MIN <= x0
+                and SELECCION_ANCHO_MIN <= w <= SELECCION_ANCHO_MAX
+                and SELECCION_SIGMA_MIN <= sig <= SELECCION_SIGMA_MAX
+                and x0 + len(bits) * w <= SELECCION_BORDE_MAX
+            ):
                 continue
             clean = clean_target(x0, w)
             lo, hi = np.percentile(prof, [2, 98])
             xn = np.clip((prof - lo) / (hi - lo + 1e-6), 0, 1.3).astype(np.float32)
             ia = max(0, int(x0) - 3)
             ib = min(ESPACIO_PERFIL, int(x0 + len(bits) * w) + 3)
-            cbbox = float(np.corrcoef(xn[ia:ib], clean[ia:ib])[0, 1]) if ib - ia > 20 else -1.0
-            cfull = float(np.corrcoef(xn, clean)[0, 1])
+            cbbox = correlacion_segura(xn[ia:ib], clean[ia:ib]) if ib - ia > 20 else -1.0
+            cfull = correlacion_segura(xn, clean)
             corrxy = max(cbbox, cfull)
             score = fit["corr_hp"] * 0.6 + max(0.0, fit["corr_ls"] - 0.75) * 0.2 + max(0.0, corrxy) * 0.2
+            if not all(math.isfinite(v) for v in (fit["corr_hp"], fit["corr_ls"], corrxy, score)):
+                continue
             if mejor is None or score > mejor[0]:
                 mejor = (
                     score, g, fit["corr_hp"], fit["corr_ls"], corrxy,
@@ -781,7 +834,8 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
         for rel in claves:
             datos = archivos[rel]
             ruta = ds / rel
-            respaldos[rel] = ruta.read_bytes() if ruta.is_file() else None
+            if rel not in respaldos:
+                respaldos[rel] = ruta.read_bytes() if ruta.is_file() else None
             ruta.parent.mkdir(parents=True, exist_ok=True)
             ruta.write_bytes(datos)
         if al_confirmar:

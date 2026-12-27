@@ -37,6 +37,10 @@ import captura_developer as curacion  # noqa: E402
 DATASET_DEFECTO = ROOT / "datasets" / "escaneo-guias"
 
 
+def _etiqueta_coincide(confirmada, etiqueta) -> bool:
+    return str(confirmada).strip() == str(etiqueta).strip()
+
+
 def _detalle_error(exc: BaseException) -> str:
     detalle = " ".join(str(exc).splitlines())[:260]
     detalle = re.sub(r"[A-Za-z][A-Za-z0-9+.-]*://\S+", "<url>", detalle)
@@ -64,7 +68,7 @@ def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, sal
     if salida_error is None:
         salida_error = lambda mensaje: print(mensaje, file=sys.stderr)
     if args.etiqueta_confirmada:
-        if str(args.etiqueta_confirmada).strip() != str(payload["label"]):
+        if not _etiqueta_coincide(args.etiqueta_confirmada, payload["label"]):
             salida_error(
                 "El valor de --etiqueta-confirmada no coincide con capture.label "
                 f"({payload['label']!r})."
@@ -213,6 +217,43 @@ def _resumen_pantalla(payload: dict, estado_base: str | None, *,
         )
 
 
+class _Mensajes_error:
+    MENSAJES = {
+        "error.api.developer_archivo_invalido": "El sidecar JSON no es válido o está incompleto.",
+        "error.api.developer_archivo_vacio": "El archivo está vacío.",
+        "error.api.developer_captura_duplicada": "Ya existe una captura con ese UUID o ese video y etiqueta.",
+        "error.api.developer_captura_no_encontrada": "No existe una fila para ese UUID en developer_captures.",
+        "error.api.developer_captura_conflicto": "La fila de la base no coincide con el sidecar local.",
+        "error.api.developer_confianza_invalida": "La confianza de la etiqueta del sidecar no es válida.",
+        "error.api.developer_conflicto_guardado": "No se pudo guardar la marca en la base.",
+        "error.api.developer_cuenta_no_encontrada": "No se encontró una cuenta activa con el usuario y conjunto del sidecar.",
+        "error.api.developer_cuenta_no_permitida": "La cuenta del sidecar no tiene developer_mode habilitado.",
+        "error.api.developer_cuota_capturas": "La cuenta alcanzó el límite de capturas guardadas.",
+        "error.api.developer_duracion_invalida": "La duración del sidecar no es válida.",
+        "error.api.developer_etiqueta_invalida": "La etiqueta de capture.label no es válida.",
+        "error.api.developer_ingesta_conflicto": "La captura ya está marcada con otra versión de dataset.",
+        "error.api.developer_ingesta_version_invalida": "La versión de dataset indicada no es válida.",
+        "error.api.developer_logs_invalidos": "Los logs del sidecar no son válidos.",
+        "error.api.developer_metadatos_invalidos": "Los metadatos del sidecar no son válidos.",
+        "error.api.developer_mime_invalido": "El video no es un WebM o MP4 válido.",
+        "error.api.developer_notas_invalidas": "Las notas de la etiqueta del sidecar no son válidas.",
+        "error.api.developer_video_grande": "El video supera el tamaño máximo.",
+        "error.api.developer_video_invalido": "La ficha del video en el sidecar no es válida.",
+        "error.api.developer_video_no_coincide": "El video local no coincide con el SHA-256, tamaño o MIME del sidecar.",
+        "error.api.developer_video_requerido": "Falta el video local indicado por el sidecar.",
+    }
+
+    def texto(self, exc) -> str:
+        clave = getattr(exc, "clave", "")
+        plantilla = self.MENSAJES.get(clave)
+        if plantilla is None:
+            return f"Error de validación ({clave or type(exc).__name__})."
+        try:
+            return plantilla.format(**getattr(exc, "parametros", {}))
+        except Exception:
+            return plantilla
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Cura una captura local de /developer y la incorpora al dataset versionado."
@@ -247,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = modo_developer.cargar_sidecar_manual(ruta_json, args.video)
         if not payload["video_sha256"]:
             raise curacion.ErrorCuracion("La captura no registra video; no hay perfiles para curar.")
-        if args.etiqueta_confirmada is not None and str(args.etiqueta_confirmada).strip() != payload["label"]:
+        if args.etiqueta_confirmada is not None and not _etiqueta_coincide(args.etiqueta_confirmada, payload["label"]):
             print(
                 "El valor de --etiqueta-confirmada no coincide con capture.label "
                 f"({payload['label']!r}).",
@@ -392,43 +433,6 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         print(f"La curación no terminó correctamente: {_detalle_error(exc)}", file=sys.stderr)
         return 1
-
-
-class _Mensajes_error:
-    MENSAJES = {
-        "error.api.developer_archivo_invalido": "El sidecar JSON no es válido o está incompleto.",
-        "error.api.developer_archivo_vacio": "El archivo está vacío.",
-        "error.api.developer_captura_duplicada": "Ya existe una captura con ese UUID o ese video y etiqueta.",
-        "error.api.developer_captura_no_encontrada": "No existe una fila para ese UUID en developer_captures.",
-        "error.api.developer_captura_conflicto": "La fila de la base no coincide con el sidecar local.",
-        "error.api.developer_confianza_invalida": "La confianza de la etiqueta del sidecar no es válida.",
-        "error.api.developer_conflicto_guardado": "No se pudo guardar la marca en la base.",
-        "error.api.developer_cuenta_no_encontrada": "No se encontró una cuenta activa con el usuario y conjunto del sidecar.",
-        "error.api.developer_cuenta_no_permitida": "La cuenta del sidecar no tiene developer_mode habilitado.",
-        "error.api.developer_cuota_capturas": "La cuenta alcanzó el límite de capturas guardadas.",
-        "error.api.developer_duracion_invalida": "La duración del sidecar no es válida.",
-        "error.api.developer_etiqueta_invalida": "La etiqueta de capture.label no es válida.",
-        "error.api.developer_ingesta_conflicto": "La captura ya está marcada con otra versión de dataset.",
-        "error.api.developer_ingesta_version_invalida": "La versión de dataset indicada no es válida.",
-        "error.api.developer_logs_invalidos": "Los logs del sidecar no son válidos.",
-        "error.api.developer_metadatos_invalidos": "Los metadatos del sidecar no son válidos.",
-        "error.api.developer_mime_invalido": "El video no es un WebM o MP4 válido.",
-        "error.api.developer_notas_invalidas": "Las notas de la etiqueta del sidecar no son válidas.",
-        "error.api.developer_video_grande": "El video supera el tamaño máximo.",
-        "error.api.developer_video_invalido": "La ficha del video en el sidecar no es válida.",
-        "error.api.developer_video_no_coincide": "El video local no coincide con el SHA-256, tamaño o MIME del sidecar.",
-        "error.api.developer_video_requerido": "Falta el video local indicado por el sidecar.",
-    }
-
-    def texto(self, exc) -> str:
-        clave = getattr(exc, "clave", "")
-        plantilla = self.MENSAJES.get(clave)
-        if plantilla is None:
-            return f"Error de validación ({clave or type(exc).__name__})."
-        try:
-            return plantilla.format(**getattr(exc, "parametros", {}))
-        except Exception:
-            return plantilla
 
 
 if __name__ == "__main__":
