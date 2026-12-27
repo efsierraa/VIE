@@ -5351,8 +5351,9 @@ def estado_admin(
     if not data.activo and invitacion is not None and invitacion.revoked_at is None:
         invitacion.revoked_at = utcnow()  # el enlace pendiente deja de servir
         cambios.append("invitación pendiente revocada")
-    if not data.activo:
+    if not data.activo and user.sesion_hash is not None:
         user.sesion_hash = None
+        cambios.append("sesión vigente invalidada")
     if user.active != data.activo:
         user.active = data.activo
         cambios.append(f"cuenta {'activada' if data.activo else 'desactivada'}")

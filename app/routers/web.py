@@ -1352,6 +1352,8 @@ def logout(request: Request, db: Session = Depends(get_db)):
     try:
         invalidar_sesion_actual(request, db)
     except Exception:
+        # Best-effort: la cookie local se borra igual; el hash caduca con la
+        # sesión de 12 h o se reemplaza en el siguiente login de la cuenta.
         log.exception("logout_invalidacion_fallo sesion_servidor_vigente=true")
         db.rollback()
     destroy_session(response)

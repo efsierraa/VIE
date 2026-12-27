@@ -51,6 +51,7 @@ Cada código de respaldo sirve una vez. El consumo del código y la sesión nuev
 - Cerrar sesión desde un dispositivo desplazado no cierra la sesión vigente de la cuenta: solo limpia la cookie local de ese navegador.
 - El cierre condicional solo borra la sesión si la cookie coincide con la sesión vigente en la cuenta.
 - El enlace **Salir** usa `GET /logout`, igual que antes. La cookie `SameSite=Lax` no viaja en peticiones de terceros como `<img>`, así que otro sitio no puede invalidar la sesión en el servidor con un subrecurso; una navegación de nivel superior desde otro sitio sí puede llevar a `/login` y cerrar la sesión (sin exponer datos), y la persona vuelve a entrar cuando quiera.
+- Si la base de datos no responde al invalidar la sesión en el servidor, el navegador borra igualmente su cookie; el hash de la sesión queda hasta el siguiente inicio de sesión de la cuenta o hasta que expire la cookie (12 h).
 
 ## Dispositivo perdido o cambio de clave
 

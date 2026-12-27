@@ -51,6 +51,7 @@ Cada código de backup serve uma vez. O consumo do código e a sessão nova são
 - Sair de um dispositivo deslocado não encerra a sessão vigente da conta: só limpa o cookie local daquele navegador.
 - A saída condicional só apaga a sessão se o cookie coincidir com a sessão vigente na conta.
 - O link **Sair** usa `GET /logout`, como antes. O cookie `SameSite=Lax` não é enviado em requisições de terceiros como `<img>`, então outro site não pode invalidar a sessão no servidor com um sub-recurso; uma navegação de nível superior a partir de outro site ainda pode levar a `/login` e encerrar a sessão (sem expor dados), e a pessoa pode entrar de novo quando quiser.
+- Se o banco de dados não responder ao invalidar a sessão no servidor, o navegador apaga o cookie mesmo assim; o hash da sessão permanece até o próximo login da conta ou até o cookie expirar (12 h).
 
 ## Dispositivo perdido ou alteração de senha
 
