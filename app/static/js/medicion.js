@@ -96,6 +96,12 @@
 
   const SEGUNDOS_NIVEL = new Set(["com", "org", "net", "edu", "gov", "mil", "gob", "co", "ind", "nom", "nic"]);
 
+  function esIPv4(host) {
+    const partes = host.split(".");
+    return partes.length === 4
+      && partes.every((parte) => /^\d{1,3}$/.test(parte) && Number(parte) <= 255);
+  }
+
   function dominioRegistrable(host) {
     const etiquetas = host.split(".");
     if (etiquetas.length <= 2) return host;
@@ -108,8 +114,7 @@
   function dominiosDeBorrado() {
     const host = window.location.hostname;
     if (!host) return [""];
-    const esIp = /^[\d.]+$/.test(host) || host.includes(":");
-    if (esIp) return [""];
+    if (esIPv4(host) || host.includes(":")) return [""];
     const dominios = ["", "; domain=." + host];
     const registrable = dominioRegistrable(host);
     if (registrable !== host) dominios.push("; domain=." + registrable);
@@ -128,6 +133,9 @@
           nombre + "=; Max-Age=0; Path=/" + dominio + "; SameSite=Lax" + seguro;
       });
     });
+    if (nombres.size && cookiesActuales().some((c) => esCookieGoogle(c.nombre))) {
+      console.warn("VIE: no se pudieron borrar todas las cookies de medición visibles.");
+    }
   }
 
   function cargarContenedor() {
@@ -146,15 +154,15 @@
   // El orden es deliberado: primero el consentimiento por defecto, después el
   // contenedor. GTM se carga siempre en modo restringido para que Google Ads
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
-  let decisionActual = leerDecision();
+  let decisionEnMemoria = leerDecision();
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
     : function () { window.dataLayer.push(arguments); };
   window.gtag("consent", "default", consentimiento(false));
   window.gtag("js", new Date());
-  if (decisionActual === "1") window.gtag("consent", "update", consentimiento(true));
-  if (decisionActual === "0") borrarCookiesDeMedicion();
+  if (decisionEnMemoria === "1") window.gtag("consent", "update", consentimiento(true));
+  if (decisionEnMemoria === "0") borrarCookiesDeMedicion();
   cargarContenedor();
 
   const aviso = document.querySelector("[data-medicion-aviso]");
@@ -190,7 +198,7 @@
   }
 
   function decidir(valor, texto) {
-    decisionActual = valor;
+    decisionEnMemoria = valor;
     guardarDecision(valor);
     const concedido = valor === "1";
     window.gtag("consent", "update", consentimiento(concedido));
@@ -200,7 +208,7 @@
     devolverFoco();
   }
 
-  if (decisionActual === null) mostrarAviso(false);
+  if (decisionEnMemoria === null) mostrarAviso(false);
   else ocultarAviso();
 
   if (aceptar) {
@@ -217,12 +225,15 @@
     preferencias.hidden = false;
     preferencias.addEventListener("click", () => mostrarAviso(true));
   }
-  document.addEventListener("keydown", (evento) => {
+  // Escape solo cierra el aviso ya decidido y con el foco dentro; no inventa
+  // consentimiento en la primera aparición ni interfiere con otros diálogos.
+  function manejarEscape(evento) {
     if (evento.key !== "Escape" || !aviso || aviso.hidden) return;
     if (!aviso.contains(document.activeElement)) return;
-    if (decisionActual === null) return;
+    if (decisionEnMemoria === null) return;
     evento.preventDefault();
     ocultarAviso();
     devolverFoco();
-  });
+  }
+  document.addEventListener("keydown", manejarEscape);
 })();
