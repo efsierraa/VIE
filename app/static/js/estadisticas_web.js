@@ -572,7 +572,8 @@ function ocultarErrorWeb() {
   if (errorTextoWeb) errorTextoWeb.textContent = "";
 }
 
-function mostrarErrorWeb(mensaje) {
+// Recibe un mensaje ya traducido (texto plano), no una clave i18n.
+function mostrarMensajeErrorWeb(mensaje) {
   if (!errorWeb) return;
   if (errorTextoWeb) errorTextoWeb.textContent = mensaje;
   errorWeb.hidden = false;
@@ -770,7 +771,7 @@ async function cargarEstadisticasWeb(ventana) {
     cargaCompletadaWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
-    mostrarErrorWeb(
+    mostrarMensajeErrorWeb(
       error && error.mensajeError ? error.mensajeError : textoWeb("plataforma.web_error_carga"),
     );
   } finally {

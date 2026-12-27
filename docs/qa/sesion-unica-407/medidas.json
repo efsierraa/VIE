@@ -78,7 +78,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 322.75,
@@ -136,7 +137,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 322.75,
@@ -194,7 +196,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 322.75,
@@ -252,7 +255,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 343.75,
@@ -310,7 +314,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 386.56,
@@ -368,7 +373,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 386.56,
@@ -426,7 +432,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 386.56,
@@ -484,7 +491,8 @@
         "font_size": "16px",
         "color": "rgb(141, 110, 0)",
         "background_color": "rgb(255, 248, 225)",
-        "contraste": 4.53
+        "contraste": 4.53,
+        "contraste_aa": true
       },
       "formulario": {
         "top": 386.56,
@@ -644,7 +652,9 @@
       "Entrar"
     ],
     "contraste_texto_sobre_fondo": "4.53:1 (color rgb(141,110,0) sobre rgb(255,248,225)); WCAG AA texto normal 4.5:1, sin margen AAA",
-    "sin_desborde_horizontal_en_los_cuatro_idiomas": true
+    "sin_desborde_horizontal_en_los_cuatro_idiomas": true,
+    "contraste_ratio": 4.53,
+    "contraste_aa": true
   },
   "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda."
 }

@@ -64,7 +64,11 @@
       let datos = null;
       const codigoSesion = respuesta.headers.get("X-Vie-Error") || "";
       if (codigoSesion === "sesion_reemplazada") {
-        datos = await leerJsonRespuesta(respuesta);
+        try {
+          datos = await leerJsonRespuesta(respuesta);
+        } catch (error) {
+          datos = null;
+        }
       }
       try {
         window.location.reload();
