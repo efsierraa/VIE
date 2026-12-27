@@ -1805,6 +1805,36 @@ def _agregar_modo_developer_usuario() -> None:
         _vie_log.warning("users_developer_mode_columna_ya_existente error=%s", exc)
 
 
+def _agregar_sesion_hash_usuario() -> None:
+    """Agrega `users.sesion_hash` (#407) para la sesión única por cuenta.
+
+    Nullable y sin backfill: las cookies emitidas antes del despliegue no traen
+    `sid` y quedan rechazadas, pidiendo iniciar sesión de nuevo. Idempotente en
+    SQLite y PostgreSQL y tolerante a carreras entre instancias.
+    """
+    insp = inspect(engine)
+    if "users" not in insp.get_table_names():
+        return
+    if "sesion_hash" in {c["name"] for c in insp.get_columns("users")}:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE users {agregar} sesion_hash VARCHAR(64)")
+    except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
+        actuales = {c["name"] for c in inspect(engine).get_columns("users")}
+        if not _error_columna_existente(exc, "sesion_hash") or "sesion_hash" not in actuales:
+            _vie_log.exception("users_sesion_hash_migracion_fallo original=%s", exc)
+            raise RuntimeError(
+                "No se pudo agregar la columna sesion_hash a users"
+            ) from exc
+        _vie_log.warning("users_sesion_hash_columna_ya_existente error=%s", exc)
+
+
 def _indice_developer_valido(conn, dialecto: str) -> bool:
     if dialecto == "sqlite":
         filas = conn.exec_driver_sql("PRAGMA index_list('developer_captures')").all()
@@ -2321,6 +2351,7 @@ def _ensure_schema():
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
     _agregar_marca_organizacion_conjunto()  # #341: tema y logo por Organización/Conjunto
     _agregar_idioma_usuario()  # #315: preferencia de idioma por cuenta
+    _agregar_sesion_hash_usuario()  # #407: sesión única por cuenta (hash del sid)
     _agregar_modo_developer_usuario()  # #379: captura IA por cuenta designada
     _agregar_columnas_captura_developer()  # #379: sidecar liviano en la base
     _asegurar_indice_developer_captures()  # #379: índice único parcial

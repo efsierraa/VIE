@@ -53,8 +53,10 @@ from app.auth import (
     current_user_or_none,
     destroy_session,
     enforce_admin_2fa,
+    es_sesion_reemplazada,
     etiqueta_totp,
     hash_password,
+    invalidar_sesion_actual,
     leer_conjunto,
     leer_id_plataforma,
     read_confirmacion_compra,
@@ -995,6 +997,16 @@ def home(request: Request, db: Session = Depends(get_db)):
     return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
 
+def _aviso_sesion_reemplazada(request: Request, db: Session) -> bool:
+    """Aviso derivado en servidor: solo si la cookie actual fue desplazada.
+
+    Se evalúa igual en el GET y en el re-render de un POST fallido; no lee
+    `motivo` ni usuario de la URL y nunca precarga el nombre desde la cookie."""
+    if current_user_or_none(request, db) is not None:
+        return False
+    return es_sesion_reemplazada(request)
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(
     request: Request,
@@ -1005,6 +1017,7 @@ def login_page(
     user = current_user_or_none(request, db)
     if user:
         return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    sesion_reemplazada = es_sesion_reemplazada(request)
     codigo = normalizar_codigo(conjunto)
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
@@ -1017,14 +1030,16 @@ def login_page(
             "user": None,
             "conjunto": codigo,
             "username": usuario,
+            "sesion_reemplazada": sesion_reemplazada,
             "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
             "email_soporte": config_login.email_soporte,
             "prueba_habilitada": bool(config_login.prueba_habilitada),
         },
     )
-    if request.cookies.get(SESSION_COOKIE):
+    if request.cookies.get(SESSION_COOKIE) and not sesion_reemplazada:
         # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
-        # se borra para no arrastrarla en cada request.
+        # se borra para no arrastrarla en cada request. La desplazada se
+        # conserva hasta el login exitoso para que el aviso sobreviva recargas.
         destroy_session(response)
     return response
 
@@ -1104,6 +1119,7 @@ def login(
                 "error": i18n.tr(request, "login.error_credenciales"),
                 "conjunto": codigo,
                 "username": username,
+                "sesion_reemplazada": _aviso_sesion_reemplazada(request, db),
                 "perfil": perfil_traducido_seguro(
                     conjunto_actual.pais if conjunto_actual else None
                 ),
@@ -1128,7 +1144,7 @@ def login(
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    create_session(response, user)
+    create_session(response, user, db)
     recordar_conjunto(response, _codigo_de(user))
     return response
 
@@ -1179,11 +1195,12 @@ def login_2fa(
     if user is None:
         return RedirectResponse("/login", status_code=303)
     ok = False
+    consumio_respaldo = False
     if user.totp_secret and _totp.verificar(user.totp_secret, code):
         ok = True
     else:
-        # código de respaldo de un solo uso
-        import hashlib
+        # Código de respaldo de un solo uso: el consumo y la rotación del hash
+        # se confirman juntos en create_session; si la sesión falla no se quema.
         import json
 
         try:
@@ -1194,9 +1211,8 @@ def login_2fa(
         if h in guardados:
             guardados.remove(h)
             user.totp_backup_hashes = json.dumps(guardados)
-            db.commit()
             ok = True
-            log.info("login_2fa_respaldo_usado usuario=%s", user.username)
+            consumio_respaldo = True
     if not ok:
         registrar_intento(request, "login-2fa")
         log.warning("login_2fa_fallido usuario=%s", user.username)
@@ -1211,7 +1227,13 @@ def login_2fa(
         )
     log.info("login_2fa_ok usuario=%s", user.username)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    create_session(response, user)
+    try:
+        create_session(response, user, db)
+    except Exception:
+        db.rollback()
+        raise
+    if consumio_respaldo:
+        log.info("login_2fa_respaldo_usado usuario=%s", user.username)
     clear_pre2fa(response)
     recordar_conjunto(response, _codigo_de(user))
     return response
@@ -1281,15 +1303,16 @@ def login_2fa_setup(
     response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
-    create_session(response, user)
+    create_session(response, user, db)
     clear_pre2fa(response)
     recordar_conjunto(response, _codigo_de(user))
     return response
 
 
 @router.get("/logout")
-def logout():
+def logout(request: Request, db: Session = Depends(get_db)):
     response = RedirectResponse("/login", status_code=303)
+    invalidar_sesion_actual(request, db)
     destroy_session(response)
     return response
 

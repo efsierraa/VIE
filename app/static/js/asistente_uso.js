@@ -276,18 +276,23 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   } catch (error) {
     return {ok: false, error: window.tSeguro("js.plataforma.sin_conectar"), status: 0};
   }
-  if (respuesta.status === 401) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sesion_expirada"), status: 401};
-  }
-  if (respuesta.status === 403) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
-  }
   let datos = null;
   try {
     const tipo = respuesta.headers.get("content-type") || "";
     if (tipo.includes("application/json")) datos = await respuesta.json();
   } catch (error) {
     datos = null;
+  }
+  if (respuesta.status === 401) {
+    const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+    return {
+      ok: false,
+      error: detalle || window.tSeguro("js.plataforma.sesion_expirada"),
+      status: 401,
+    };
+  }
+  if (respuesta.status === 403) {
+    return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
   }
   if (!respuesta.ok) {
     const detalle = datos && typeof datos.detail === "string" ? datos.detail : "";
@@ -1961,8 +1966,11 @@ async function descargarExportacionUso(evento) {
           detalle = "";
         }
       }
-      if (respuesta.status === 401) detalle = window.tSeguro("js.plataforma.sesion_expirada");
-      else if (respuesta.status === 403) detalle = window.tSeguro("js.plataforma.sin_permisos");
+      if (respuesta.status === 401) {
+        detalle = detalle || window.tSeguro("js.plataforma.sesion_expirada");
+      } else if (respuesta.status === 403) {
+        detalle = window.tSeguro("js.plataforma.sin_permisos");
+      }
       mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
       return;
     }

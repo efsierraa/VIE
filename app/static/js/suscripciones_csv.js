@@ -61,12 +61,20 @@
   }
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
+      const codigoSesion = respuesta.headers.get("X-Vie-Error") || "";
       try {
         window.location.reload();
       } catch {
         window.location.assign(window.location.href);
       }
-      return {ok: false, status: 401, recargando: true, detail: texto("plataforma.suscripciones_csv_error_sesion")};
+      return {
+        ok: false,
+        status: 401,
+        recargando: true,
+        detail: codigoSesion === "sesion_reemplazada"
+          ? texto("error.api.sesion_reemplazada")
+          : texto("plataforma.suscripciones_csv_error_sesion"),
+      };
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
     const datos = await leerJsonRespuesta(respuesta);

@@ -746,8 +746,17 @@ async function cargarEstadisticasWeb(ventana) {
       {cache: "no-store", headers: {"Accept": "application/json"}},
     );
     if (!respuesta.ok) {
+      let detalle = "";
+      try {
+        const datosError = await respuesta.json();
+        if (datosError && typeof datosError.detail === "string") {
+          detalle = datosError.detail.trim();
+        }
+      } catch (error) {
+        detalle = "";
+      }
       const error = new Error(`HTTP ${respuesta.status}`);
-      error.claveError = mensajeErrorHttpWeb(respuesta.status);
+      error.claveError = detalle || mensajeErrorHttpWeb(respuesta.status);
       throw error;
     }
     const datos = await respuesta.json();
@@ -898,11 +907,11 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
-      if (respuesta.status === 401 || respuesta.status === 403) {
-        throw new Error(textoWeb(mensajeErrorHttpWeb(respuesta.status)));
-      }
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-      throw new Error(textoWeb(detalle || "plataforma.web_portada_error"));
+      if (respuesta.status === 401 || respuesta.status === 403) {
+        throw new Error(detalle || textoWeb(mensajeErrorHttpWeb(respuesta.status)));
+      }
+      throw new Error(detalle || textoWeb("plataforma.web_portada_error"));
     }
     const nuevoEstado = Boolean(
       datos && datos.config && datos.config.mostrar_en_landing !== undefined
