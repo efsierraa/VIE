@@ -67,8 +67,10 @@ apartamento 101. No se usó PII real ni se tocó `vie.db`.
    - El aviso tiene `role="alert"` y clase `alert alerta`; su contenido es texto
      explícito, no depende solo del color.
    - El campo `conjunto` conserva `autofocus` y es el foco inicial al llegar a
-     `/login`. El orden con `Tab` observado es: `conjunto` → `username` →
-     `password` → botón **Mostrar clave** (con `aria-label`) → **Entrar**.
+     `/login`. El orden de los controles de la plantilla es:
+     `input[name=conjunto]` → `input[name=username]` → `input[name=password]` →
+     `button[type=submit]`. El icono de mostrar clave del navegador no forma
+     parte de `login.html`.
    - El aviso sobrevive a la recarga y a un intento fallido de clave mientras la
      sesión sigue desplazada, y desaparece al iniciar sesión.
 

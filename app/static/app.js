@@ -50,6 +50,11 @@ async function leerJson(r) {
 // reemplazó a la de este navegador. Const de módulo compartida por los scripts
 // clásicos cargados después de app.js.
 const CODIGO_SESION_REEMPLAZADA = "sesion_reemplazada";
+Object.defineProperty(window, "CODIGO_SESION_REEMPLAZADA", {
+  value: CODIGO_SESION_REEMPLAZADA,
+  writable: false,
+  configurable: false,
+});
 
 // Mensaje de un 401 de sesión: solo toma el detalle traducido del servidor
 // cuando X-Vie-Error marca la sesión reemplazada; si falta, usa la clave del

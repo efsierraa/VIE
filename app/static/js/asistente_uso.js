@@ -1969,11 +1969,16 @@ async function descargarExportacionUso(evento) {
           datos = null;
         }
       }
-      let detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+      const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       if (respuesta.status === 401) {
-        detalle = mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada");
-      } else if (respuesta.status === 403) {
-        detalle = detalle || window.tSeguro("js.plataforma.sin_permisos");
+        mostrarErrorExportarUso(
+          mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
+        );
+        return;
+      }
+      if (respuesta.status === 403) {
+        mostrarErrorExportarUso(detalle || window.tSeguro("js.plataforma.sin_permisos"));
+        return;
       }
       mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
       return;

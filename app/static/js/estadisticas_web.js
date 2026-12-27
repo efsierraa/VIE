@@ -748,15 +748,14 @@ async function cargarEstadisticasWeb(ventana) {
     );
     if (!respuesta.ok) {
       let datosError = {};
-      try {
-        datosError = await respuesta.json();
-      } catch (error) {
-        datosError = {};
+      const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
+      if (tipoError.includes("application/json")) {
+        datosError = await leerJson(respuesta);
       }
       // En este panel el 401/403 se muestra inline con el detail del servidor
       // (reemplazo de sesión o error de permisos), sin recargar toda la página.
       const error = new Error(`HTTP ${respuesta.status}`);
-      error.mensajeError = mensajeSesionReemplazada(
+      error.textoError = mensajeSesionReemplazada(
         respuesta,
         datosError,
         claveErrorHttpWeb(respuesta.status),
@@ -774,9 +773,9 @@ async function cargarEstadisticasWeb(ventana) {
     limpiarDatosWeb();
     mostrarEstadoWeb("");
     // Fallo de red sin respuesta HTTP: mensaje genérico. Los HTTP no-ok ya
-    // traen error.mensajeError con el mapeo de su status.
+    // traen error.textoError con el mapeo de su status.
     mostrarMensajeErrorWeb(
-      error && error.mensajeError ? error.mensajeError : textoWeb("plataforma.web_error_carga"),
+      error && error.textoError ? error.textoError : textoWeb("plataforma.web_error_carga"),
     );
   } finally {
     if (token === solicitudWeb) cargaEnCursoWeb = false;

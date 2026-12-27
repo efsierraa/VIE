@@ -64,8 +64,8 @@
   // ver recargando y /login muestra el aviso del servidor.
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
-      // La recarga lleva a /login, donde el servidor muestra el aviso de
-      // sesión reemplazada (o el login normal si expiró).
+      // La recarga lleva a /login, donde el servidor decide si muestra el aviso
+      // de sesión reemplazada o el login normal de una sesión expirada.
       try {
         window.location.reload();
       } catch {

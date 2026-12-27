@@ -581,8 +581,8 @@
     "tras_post_fallido_clave_incorrecta": {
       "aviso_presente": true,
       "error_credenciales_visible": "Usuario o clave incorrectos",
-      "foco": "conjunto",
-      "usuario_escrito_en_formulario": "residente_qa"
+      "usuario_escrito_en_formulario": "residente_qa",
+      "foco_inicial": "conjunto"
     },
     "tras_login_exitoso": {
       "url_final": "/residente",
@@ -608,11 +608,10 @@
     "role_alert_en_aviso": true,
     "texto_no_depende_del_color": true,
     "orden_de_foco_observado_con_tab": [
-      "conjunto (inicial, autofocus)",
+      "conjunto",
       "username",
       "password",
-      "Mostrar clave (button con aria-label)",
-      "Entrar"
+      "button[type=submit]"
     ],
     "contraste_referencia": "Ver aviso.contraste y aviso.contraste_aa en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225).",
     "contraste_min": 4.53,

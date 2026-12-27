@@ -67,7 +67,7 @@ async function pedir(url, metodo, cuerpo, alError = null) {
     console.warn(AVISO_RESPUESTA_ERROR, {status: 401, codigo: codigoError});
     // Sesión reemplazada: el reload lleva a /login con el aviso del servidor;
     // no se anuncia como "sesión expirada".
-    if (codigoError !== CODIGO_SESION_REEMPLAZADA) {
+    if (codigoError !== window.CODIGO_SESION_REEMPLAZADA) {
       alert(window.t("js.plataforma.sesion_expirada"));
     }
     location.reload();
