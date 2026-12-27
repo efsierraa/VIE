@@ -66,7 +66,7 @@ La API devuelve `ventana`, `desde`, `hasta`, `granularidad`, `total`, `ciudades_
 `ciudades` (top 10), `otras_ciudades`, `sin_ciudad`, `serie`, `geo_disponible`, `hay_datos`,
 `promedio`, `pico`, `total_periodo_anterior`, `variacion_porcentaje` y `con_ciudad`.
 `promedio` divide el total entre los buckets de la ventana (horas, días o meses), `pico`
-identifica el bucket con más páginas vistas, `variacion_porcentaje` compara con el periodo
+identifica el bucket con más visitas de página, `variacion_porcentaje` compara con el periodo
 inmediatamente anterior de igual duración (`null` si aquel tenía cero) y `con_ciudad` resume
 la cobertura de ubicación conocida. Los porcentajes se calculan sobre el total de la
 ventana, incluidas las visitas sin ciudad y las agrupadas en «Otras ciudades».
@@ -115,7 +115,7 @@ Los bloques de la tarjeta enlazan al lugar donde la superadministración actúa 
 | Pruebas vencidas | Enlace | `suscripcion_estado=prueba_vencida` |
 | Exentas | Texto informativo | sin fila propia en la tabla de suscripciones |
 | Usuarios registrados, habilitados e inactivos | Texto informativo | no hay pantalla de plataforma sin exponer identificadores |
-| Páginas vistas | Enlace | `#estadisticas-web-serie-titulo` |
+| Visitas de página | Enlace | `#estadisticas-web-serie-titulo` |
 | Ciudades distintas, Con ubicación | Enlace | `#estadisticas-web-ciudades-titulo` |
 | Promedio, pico, variación | Texto informativo | derivados de la serie contigua |
 
@@ -175,7 +175,7 @@ agrupan en «Sin ciudad»; el panel lo explica con un aviso. La base debe descar
 - La tarjeta `#estadisticas-web` en `/plataforma` nace plegada, se ubica tras
   `#asistente-uso`, carga solo al abrirse o si la URL trae `?web_ventana=` o el hash
   `#estadisticas-web`, y refleja la ventana en la URL con `replaceState` sin tocar `org`,
-  `conjunto` ni otros parámetros. Muestra páginas vistas totales, ciudades distintas,
+  `conjunto` ni otros parámetros. Muestra visitas de página totales, ciudades distintas,
   promedio por hora/día/mes, pico del periodo, variación frente al periodo anterior y
   porcentaje con ubicación conocida, además de la serie, el top 10 de ciudades y el
   interruptor de la landing con botón **Guardar** explícito. Encima del bloque de tráfico
@@ -189,7 +189,7 @@ Con `mostrar_en_landing=True` y datos en los últimos 30 días, la landing (`/`)
 bloque estático entre «Cómo funciona» y «Código abierto» con:
 
 - título y periodo «últimos 30 días (UTC)»;
-- total de **páginas vistas**;
+- total de **visitas de página**;
 - cantidad de **ciudades distintas** solo si hay ciudad disponible y es mayor que cero;
 - nota de conteo anónimo.
 

@@ -1,0 +1,140 @@
+{
+  "escritorio_plataforma_trafico": {
+    "lang": "es",
+    "total": "1.145",
+    "etiquetaPaginas": "Visitas de página",
+    "etiquetaPaginasVisible": "VISITAS DE PÁGINA",
+    "sinGeoVisible": true,
+    "sinGeoTexto": "Este servidor no tiene una fuente de ciudad configurada; las visitas de página se agrupan como «Sin ciudad».",
+    "serieSubtitulo": "Visitas de página por día (UTC)",
+    "serieDescripcion": "Total: 1.145 visitas de página. Máximo: 120 el 19 de dic de 2026.",
+    "columnasCiudades": [
+      "Ciudad",
+      "País",
+      "Visitas de página",
+      "% del total"
+    ],
+    "captionCiudades": "Visitas de página por ciudad en el periodo seleccionado",
+    "portadaVisible": true,
+    "portadaEtiqueta": "Mostrar visitas de página en la landing",
+    "portadaAyuda": "Muestra las visitas de página de los últimos 30 días (UTC) y el número de ciudades distintas. No publica IP, datos personales ni nombres de ciudades.",
+    "portadaEstado": "Actualmente: visitas de página visibles en la landing.",
+    "notaPrivacidad": "Las visitas de página son anónimas (sin sesión) y excluyen bots y páginas internas. Los conteos de usuarios, suscripciones y pruebas son agregados sin nombres ni identificadores. No se guarda tu IP ni datos personales.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 1265,
+    "anchoCliente": 1265,
+    "anchoVentana": 1280,
+    "erroresConsola": []
+  },
+  "movil_320_plataforma": {
+    "lang": "es",
+    "total": "1.145",
+    "etiquetaPaginas": "Visitas de página",
+    "etiquetaPaginasVisible": "VISITAS DE PÁGINA",
+    "sinGeoVisible": true,
+    "sinGeoTexto": "Este servidor no tiene una fuente de ciudad configurada; las visitas de página se agrupan como «Sin ciudad».",
+    "serieSubtitulo": "Visitas de página por día (UTC)",
+    "serieDescripcion": "Total: 1.145 visitas de página. Máximo: 120 el 19 de dic de 2026.",
+    "columnasCiudades": [
+      "Ciudad",
+      "País",
+      "Visitas de página",
+      "% del total"
+    ],
+    "captionCiudades": "Visitas de página por ciudad en el periodo seleccionado",
+    "portadaVisible": true,
+    "portadaEtiqueta": "Mostrar visitas de página en la landing",
+    "portadaAyuda": "Muestra las visitas de página de los últimos 30 días (UTC) y el número de ciudades distintas. No publica IP, datos personales ni nombres de ciudades.",
+    "portadaEstado": "Actualmente: visitas de página visibles en la landing.",
+    "notaPrivacidad": "Las visitas de página son anónimas (sin sesión) y excluyen bots y páginas internas. Los conteos de usuarios, suscripciones y pruebas son agregados sin nombres ni identificadores. No se guarda tu IP ni datos personales.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 320,
+    "anchoCliente": 320,
+    "anchoVentana": 320,
+    "erroresConsola": []
+  },
+  "movil_390_plataforma_trafico": {
+    "lang": "es",
+    "total": "1.145",
+    "etiquetaPaginas": "Visitas de página",
+    "etiquetaPaginasVisible": "VISITAS DE PÁGINA",
+    "sinGeoVisible": true,
+    "sinGeoTexto": "Este servidor no tiene una fuente de ciudad configurada; las visitas de página se agrupan como «Sin ciudad».",
+    "serieSubtitulo": "Visitas de página por día (UTC)",
+    "serieDescripcion": "Total: 1.145 visitas de página. Máximo: 120 el 19 de dic de 2026.",
+    "columnasCiudades": [
+      "Ciudad",
+      "País",
+      "Visitas de página",
+      "% del total"
+    ],
+    "captionCiudades": "Visitas de página por ciudad en el periodo seleccionado",
+    "portadaVisible": true,
+    "portadaEtiqueta": "Mostrar visitas de página en la landing",
+    "portadaAyuda": "Muestra las visitas de página de los últimos 30 días (UTC) y el número de ciudades distintas. No publica IP, datos personales ni nombres de ciudades.",
+    "portadaEstado": "Actualmente: visitas de página visibles en la landing.",
+    "notaPrivacidad": "Las visitas de página son anónimas (sin sesión) y excluyen bots y páginas internas. Los conteos de usuarios, suscripciones y pruebas son agregados sin nombres ni identificadores. No se guarda tu IP ni datos personales.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 390,
+    "anchoCliente": 390,
+    "anchoVentana": 390,
+    "erroresConsola": []
+  },
+  "escritorio_landing": {
+    "lang": "es",
+    "bloquePresente": true,
+    "periodo": "Visitas de página en los últimos 30 días (UTC)",
+    "etiquetas": [
+      "Visitas de página"
+    ],
+    "cifras": [
+      "1.145"
+    ],
+    "nota": "Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 1265,
+    "anchoCliente": 1265,
+    "anchoVentana": 1280,
+    "erroresConsola": []
+  },
+  "movil_320_landing": {
+    "lang": "es",
+    "bloquePresente": true,
+    "periodo": "Visitas de página en los últimos 30 días (UTC)",
+    "etiquetas": [
+      "Visitas de página"
+    ],
+    "cifras": [
+      "1.145"
+    ],
+    "nota": "Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 320,
+    "anchoCliente": 320,
+    "anchoVentana": 320,
+    "erroresConsola": []
+  },
+  "movil_390_landing": {
+    "lang": "es",
+    "bloquePresente": true,
+    "periodo": "Visitas de página en los últimos 30 días (UTC)",
+    "etiquetas": [
+      "Visitas de página"
+    ],
+    "cifras": [
+      "1.145"
+    ],
+    "nota": "Conteo anónimo e indicativo: no se guarda tu IP ni datos personales. No se publican nombres de ciudades.",
+    "contienePaginasVistas": false,
+    "contieneVisitasDePagina": true,
+    "anchoScroll": 390,
+    "anchoCliente": 390,
+    "anchoVentana": 390,
+    "erroresConsola": []
+  }
+}
