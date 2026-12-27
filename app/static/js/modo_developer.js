@@ -1066,7 +1066,7 @@
   function enfocarEtiquetaAlFinal() {
     if (!etiquetaInput || etiquetaInput.disabled) return;
     try {
-      etiquetaInput.focus({preventScroll: true});
+      etiquetaInput.focus();
       const fin = etiquetaInput.value.length;
       if (typeof etiquetaInput.setSelectionRange === "function") {
         etiquetaInput.setSelectionRange(fin, fin);
@@ -1103,7 +1103,10 @@
         return;
       }
       const maximo = Number(etiquetaInput.maxLength);
-      if ((maximo > 0 && valor.length > maximo) || !etiquetaCumplePatron(valor)) {
+      const minimo = Number(etiquetaInput.minLength);
+      if ((maximo > 0 && valor.length > maximo)
+        || (minimo > 0 && valor.length < minimo)
+        || !etiquetaCumplePatron(valor)) {
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
         return;
       }
@@ -1122,7 +1125,6 @@
     if (!etiquetaInput || capturadorLectorEtiqueta) return;
     const api = window.LectorUSB;
     if (!api || typeof api.crearCapturador !== "function") return;
-    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
     try {
       capturadorLectorEtiqueta = api.crearCapturador({alEscanear: aplicarLecturaLectorEtiqueta});
     } catch (err) {
