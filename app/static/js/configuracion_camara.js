@@ -5,6 +5,11 @@
 (function () {
   "use strict";
 
+  // Si el script se incluye dos veces en la misma página, la primera carga ya
+  // expuso la API e instaló delegación y listeners globales: no se repiten ni
+  // se sobrescribe window.ConfiguracionCamara.
+  if (typeof window !== "undefined" && window.ConfiguracionCamara) return;
+
   const CLAVE_CAMARA = "vie_camara_id";
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
   const CLAVE_ESTABILIZACION = "vie_estabilizacion_imagen";
@@ -360,6 +365,17 @@
     }
   }
 
+  function esRechazoRestauracionForzada(api, resultado) {
+    if (api && typeof api.esRechazoRestauracionForzada === "function") {
+      try {
+        return Boolean(api.esRechazoRestauracionForzada(resultado));
+      } catch (err) {
+        console.error("comprobar rechazo de restauración forzada:", err);
+      }
+    }
+    return resultado === null;
+  }
+
   function guardarPreferenciaRestauracion(activa) {
     const api = apiRestauracion();
     if (!api) {
@@ -373,14 +389,15 @@
       console.error("guardar preferencia de restauración:", err);
       return false;
     }
-    if (resultado === null) {
+    if (esRechazoRestauracionForzada(api, resultado)) {
       // Rechazo esperado de solo lectura (restauración forzada activa): no
       // hubo escritura ni es un fallo de almacenamiento. Se refresca el
-      // estado efectivo sin liberar modelos ni avisar como error.
+      // estado efectivo sin liberar modelos ni avisar como error. Se conserva
+      // el valor devuelto por el módulo para que manejarEnvio lo reconozca.
       restauracionPendienteVisibilidad = "";
       actualizarMarcaRestauracionStorage();
       actualizarEstadoRestauracion();
-      return null;
+      return resultado;
     }
     if (!resultado) return false;
     restauracionPendienteVisibilidad = "";
@@ -1279,7 +1296,8 @@
           : "js.porteria.reversion_incompleta"), true);
         return;
       }
-      if (resultadoRestauracion) {
+      if (resultadoRestauracion
+        && !esRechazoRestauracionForzada(apiRestauracion(), resultadoRestauracion)) {
         transaccion.aplicar(function () {
           return guardarPreferenciaRestauracion(preferenciaActual);
         });

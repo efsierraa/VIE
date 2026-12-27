@@ -482,6 +482,121 @@ process.stdout.write(JSON.stringify({
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_pagehide_fallido_avisa_y_conserva_pendiente():
+    script = r"""
+const listeners = {};
+const advertencias = [];
+console.warn = (...args) => advertencias.push(
+  args.map((valor) => String(valor)).join(" ")
+);
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+  };
+}
+
+global.document = crearDocumento();
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) {
+    if (tipo === "pagehide") throw new Error("pagehide bloqueado");
+    (listeners[tipo] = listeners[tipo] || []).push(fn);
+  },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+};
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+delete require.cache[ruta];
+require(ruta);
+const espacio = global.window.__vieModoDeveloper;
+const pendientesPagehide = espacio && espacio.pendientes
+  ? espacio.pendientes.pagehide
+  : null;
+const inciertosPagehide = espacio && espacio.pendientesInciertos
+  ? espacio.pendientesInciertos.pagehide
+  : null;
+process.stdout.write(JSON.stringify({
+  advertenciasPagehide: advertencias.filter(
+    (texto) => texto.includes("pagehide")
+  ).length,
+  avisoPagehide: advertencias.some((texto) => texto.includes("pagehide")),
+  pageshow: (listeners.pageshow || []).length,
+  pagehide: (listeners.pagehide || []).length,
+  pendienteRegistrado: Boolean(
+    Array.isArray(pendientesPagehide)
+    && pendientesPagehide.length === 1
+    && typeof pendientesPagehide[0] === "function"
+  ),
+  inciertoRegistrado: Boolean(
+    Array.isArray(inciertosPagehide)
+    && inciertosPagehide.length === 1
+    && typeof inciertosPagehide[0] === "function"
+  ),
+  pageshowEnEspacio: Boolean(
+    espacio && espacio.manejadores
+    && typeof espacio.manejadores.pageshow === "function"
+  ),
+  pagehideEnEspacio: Boolean(
+    espacio && espacio.manejadores && espacio.manejadores.pagehide
+  ),
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "advertenciasPagehide": 1,
+        "avisoPagehide": True,
+        "pageshow": 1,
+        "pagehide": 0,
+        "pendienteRegistrado": True,
+        "inciertoRegistrado": True,
+        "pageshowEnEspacio": True,
+        "pagehideEnEspacio": False,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_modo_developer_ruta_compartida_y_ubicacion_invalida():
     script = r"""
 const listeners = {};
@@ -1630,6 +1745,7 @@ const forzadaPrimeraApi = primeraApi.restauracionIaActiva();
 const trasForzar = store.get("vie_restauracion_ia");
 const guardarForzadoTrue = api.guardarRestauracionIa(true);
 const guardarForzadoFalse = api.guardarRestauracionIa(false);
+const guardarForzadoFalseEsRechazo = api.esRechazoRestauracionForzada(guardarForzadoFalse);
 const siguenForzada = api.restauracionIaActiva();
 const trasGuardarForzado = store.get("vie_restauracion_ia");
 const escriturasForzado = escrituras.length;
@@ -1668,7 +1784,8 @@ process.stdout.write(JSON.stringify({
   rutas, rutasCentrales, rutasCentralesCongeladas,
   pagehideListeners, pageshowListeners, espacioCompartido, clavesSueltas,
   antes, forzado, forzada, forzadaPura, forzadaPrimeraApi, trasForzar,
-  guardarForzadoTrue, guardarForzadoFalse, siguenForzada, trasGuardarForzado, escriturasForzado,
+  guardarForzadoTrue, guardarForzadoFalse, guardarForzadoFalseEsRechazo,
+  siguenForzada, trasGuardarForzado, escriturasForzado,
   trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi, forzarParaRuta,
   fueraDeDeveloper, forzadaFuera, flagResidualTrasSalir,
   flagTrasPagehideFuera, forzadaTrasPagehideFuera,
@@ -1710,7 +1827,8 @@ process.stdout.write(JSON.stringify({
         "forzadaPrimeraApi": True,
         "trasForzar": "0",
         "guardarForzadoTrue": True,
-        "guardarForzadoFalse": None,
+        "guardarForzadoFalse": {"rechazo": "restauracion_forzada"},
+        "guardarForzadoFalseEsRechazo": True,
         "siguenForzada": True,
         "trasGuardarForzado": "0",
         "escriturasForzado": 0,
@@ -1786,6 +1904,7 @@ global.localStorage = storageQueFalla();
 const forzadaAntesDeGuardar = api.restauracionForzadaActiva();
 const forzadoTrue = api.guardarRestauracionIa(true);
 const forzadoFalse = api.guardarRestauracionIa(false);
+const forzadoFalseEsRechazo = api.esRechazoRestauracionForzada(forzadoFalse);
 const intentosForzado = escrituras.length;
 const forzadaTrasIntentos = api.restauracionForzadaActiva();
 const siguientesForzado = api.restauracionIaActiva();
@@ -1796,6 +1915,7 @@ process.stdout.write(JSON.stringify({
   falloSetItemTrue, falloSetItemFalse, intentosConFallo,
   sinStorageTrue, sinStorageFalse,
   forzado, forzadaAntesDeGuardar, forzadoTrue, forzadoFalse,
+  forzadoFalseEsRechazo,
   intentosForzado, forzadaTrasIntentos, siguientesForzado,
   forzadaActiva, liberada, forzadaTrasLiberar,
   errores: errores.length,
@@ -1819,7 +1939,8 @@ process.stdout.write(JSON.stringify({
         "forzado": True,
         "forzadaAntesDeGuardar": True,
         "forzadoTrue": True,
-        "forzadoFalse": None,
+        "forzadoFalse": {"rechazo": "restauracion_forzada"},
+        "forzadoFalseEsRechazo": True,
         "intentosForzado": 0,
         "forzadaTrasIntentos": True,
         "siguientesForzado": True,
@@ -6549,6 +6670,174 @@ process.stdout.write(JSON.stringify({
     }
 
 
+def test_restauracion_sin_helper_limpiar_forzada_muerto():
+    codigo = Path("app/static/js/restauracion_barras.js").read_text(encoding="utf-8")
+    assert "function limpiarRestauracionForzada(" not in codigo
+    assert "limpiarRestauracionForzada," not in codigo
+    assert "function limpiarRestauracionForzadaFueraDeDeveloper(" in codigo
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_inicio_fallido_conserva_refs_en_respaldo_y_limpia_luego():
+    script = r"""
+const listeners = {};
+const mensajesDebug = [];
+console.debug = (...args) => mensajesDebug.push(
+  args.map((valor) => String(valor)).join(" ")
+);
+let falloRemove = true;
+const intentosRemove = [];
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      intentosRemove.push([tipo, fn]);
+      if (falloRemove) throw new Error("remove bloqueado");
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+global.window = crearVentana();
+global.document = {};
+global.localStorage = { getItem() { return "0"; }, setItem() {}, removeItem() {} };
+const recuperadoPagehide = () => {};
+const recuperadoPageshow = () => {};
+const pendienteExtra = () => {};
+const espacioPrevio = {
+  estado: { restauracionForzada: true },
+  manejadorPagehide: recuperadoPagehide,
+  manejadorPageshow: recuperadoPageshow,
+  manejadorPopstate: null,
+  manejadorHashchange: null,
+  manejadorVisibilitychange: null,
+  manejadoresPendientes: { pagehide: [pendienteExtra] },
+};
+// Falla al validar el estado del espacio previo durante la inicialización
+// completa; los manejadores recuperables siguen accesibles.
+Object.defineProperty(espacioPrevio, "estado", {
+  configurable: true,
+  enumerable: true,
+  get() { throw new Error("estado roto"); },
+});
+global.window.__vieRestauracionBarras = espacioPrevio;
+listeners.pagehide = [recuperadoPagehide, pendienteExtra];
+listeners.pageshow = [recuperadoPageshow];
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const api = require(ruta);
+const respaldo = global.window.__vieRestauracionBarrasRespaldo;
+const pendientesPagehide = respaldo
+  && respaldo.manejadoresPendientes
+  && respaldo.manejadoresPendientes.pagehide;
+const pendientesPageshow = respaldo
+  && respaldo.manejadoresPendientes
+  && respaldo.manejadoresPendientes.pageshow;
+const trasFallo = {
+  catchEjecutado: mensajesDebug.some(
+    (texto) => texto.includes("iniciar espacio restauración")
+  ),
+  respaldoValido: Boolean(
+    respaldo && respaldo.estado && typeof respaldo.estado === "object"
+  ),
+  refPagehide: Boolean(
+    respaldo && respaldo.manejadorPagehide === recuperadoPagehide
+  ),
+  refPageshow: Boolean(
+    respaldo && respaldo.manejadorPageshow === recuperadoPageshow
+  ),
+  pendientePagehide: Boolean(
+    Array.isArray(pendientesPagehide)
+    && pendientesPagehide.indexOf(recuperadoPagehide) >= 0
+    && pendientesPagehide.indexOf(pendienteExtra) >= 0
+  ),
+  pendientePageshow: Boolean(
+    Array.isArray(pendientesPageshow)
+    && pendientesPageshow.indexOf(recuperadoPageshow) >= 0
+  ),
+  sinDuplicarPagehide: (listeners.pagehide || []).length === 2
+    && listeners.pagehide[0] === recuperadoPagehide
+    && listeners.pagehide[1] === pendienteExtra,
+  sinDuplicarPageshow: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === recuperadoPageshow,
+};
+// Al habilitar el retiro, la reevaluación reintenta limpiar las referencias
+// recuperadas desde el respaldo y registra manejadores nuevos una sola vez.
+intentosRemove.length = 0;
+falloRemove = false;
+delete require.cache[ruta];
+const apiReevaluada = require(ruta);
+const respaldoFinal = global.window.__vieRestauracionBarrasRespaldo;
+const pagehideFinal = (listeners.pagehide || [])[0];
+const pageshowFinal = (listeners.pageshow || [])[0];
+const intentosPerdidos = intentosRemove.filter(([tipo, fn]) => {
+  if (tipo === "pagehide") {
+    return fn === recuperadoPagehide || fn === pendienteExtra;
+  }
+  return tipo === "pageshow" && fn === recuperadoPageshow;
+}).length;
+const pendientesFinales = respaldoFinal && respaldoFinal.manejadoresPendientes
+  ? respaldoFinal.manejadoresPendientes
+  : {};
+const trasRecuperar = {
+  mismoRespaldo: respaldoFinal === respaldo,
+  pagehideUnico: (listeners.pagehide || []).length === 1,
+  pageshowUnico: (listeners.pageshow || []).length === 1,
+  refPagehideNueva: Boolean(
+    pagehideFinal
+    && pagehideFinal !== recuperadoPagehide
+    && pagehideFinal !== pendienteExtra
+    && respaldoFinal.manejadorPagehide === pagehideFinal
+  ),
+  refPageshowNueva: Boolean(
+    pageshowFinal
+    && pageshowFinal !== recuperadoPageshow
+    && respaldoFinal.manejadorPageshow === pageshowFinal
+  ),
+  intentosRecuperados: intentosPerdidos,
+  pendientesLimpiados: !(pendientesFinales.pagehide
+      && pendientesFinales.pagehide.length)
+    && !(pendientesFinales.pageshow && pendientesFinales.pageshow.length),
+  forzada: api.restauracionForzadaActiva(),
+  apiReevaluadaForzada: apiReevaluada.restauracionForzadaActiva(),
+};
+process.stdout.write(JSON.stringify({ trasFallo, trasRecuperar }));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasFallo": {
+            "catchEjecutado": True,
+            "respaldoValido": True,
+            "refPagehide": True,
+            "refPageshow": True,
+            "pendientePagehide": True,
+            "pendientePageshow": True,
+            "sinDuplicarPagehide": True,
+            "sinDuplicarPageshow": True,
+        },
+        "trasRecuperar": {
+            "mismoRespaldo": True,
+            "pagehideUnico": True,
+            "pageshowUnico": True,
+            "refPagehideNueva": True,
+            "refPageshowNueva": True,
+            "intentosRecuperados": 3,
+            "pendientesLimpiados": True,
+            "forzada": False,
+            "apiReevaluadaForzada": False,
+        },
+    }
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_guardar_restauracion_ia_usa_espacio_unico_entre_resoluciones():
     script = r"""
@@ -6608,6 +6897,7 @@ lecturas = 0;
 const resultadoForzado = api.guardarRestauracionIa(false);
 const trasGuardarForzado = {
   resultado: resultadoForzado,
+  esRechazo: api.esRechazoRestauracionForzada(resultadoForzado),
   lecturas,
   escrituras: escrituras.length,
   flagForzado: espacioForzado.estado.restauracionForzada,
@@ -6652,7 +6942,8 @@ process.stdout.write(JSON.stringify({
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
         "trasGuardarForzado": {
-            "resultado": None,
+            "resultado": {"rechazo": "restauracion_forzada"},
+            "esRechazo": True,
             "lecturas": 1,
             "escrituras": 0,
             "flagForzado": True,
@@ -6819,9 +7110,16 @@ const guardarNormalFalse = api.guardarRestauracionIa(false);
 const activaFinal = api.restauracionIaActiva();
 const rechazoForzado = {
   constante: api.RECHAZO_RESTAURACION_FORZADA,
+  congelado: Object.isFrozen(api.RECHAZO_RESTAURACION_FORZADA),
+  identidad: guardarForzadoFalse === api.RECHAZO_RESTAURACION_FORZADA,
+  noEsNull: guardarForzadoFalse !== null,
   esRechazo: api.esRechazoRestauracionForzada(guardarForzadoFalse),
   noConfundeFalso: guardarForzadoFalse !== false
     && !api.esRechazoRestauracionForzada(false),
+  noConfundeNull: !api.esRechazoRestauracionForzada(null),
+  noConfundeObjeto: !api.esRechazoRestauracionForzada({
+    rechazo: "restauracion_forzada",
+  }),
   noConfundeExito: !api.esRechazoRestauracionForzada(guardarForzadoTrue)
     && !api.esRechazoRestauracionForzada(guardarNormalFalse),
 };
@@ -6855,7 +7153,7 @@ process.stdout.write(JSON.stringify({
         "forzadaAntes": True,
         "guardoControlador": False,
         "guardarForzadoTrue": True,
-        "guardarForzadoFalse": None,
+        "guardarForzadoFalse": {"rechazo": "restauracion_forzada"},
         "sigueActiva": True,
         "flagTrasGuardar": True,
         "escriturasForzado": 0,
@@ -6864,9 +7162,14 @@ process.stdout.write(JSON.stringify({
         "activaFinal": False,
         "escrituras": [["vie_restauracion_ia", "0"]],
         "rechazoForzado": {
-            "constante": None,
+            "constante": {"rechazo": "restauracion_forzada"},
+            "congelado": True,
+            "identidad": True,
+            "noEsNull": True,
             "esRechazo": True,
             "noConfundeFalso": True,
+            "noConfundeNull": True,
+            "noConfundeObjeto": True,
             "noConfundeExito": True,
         },
     }
@@ -7663,7 +7966,7 @@ process.stdout.write(JSON.stringify({ trasReemplazos, trasReevaluar }));
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_restauracion_mutaciones_pendientes_revierten_si_falla_guardado():
+def test_restauracion_pendientes_no_mutan_persistido_si_falla_guardado():
     script = r"""
 const listeners = {};
 let fallarRemove = false;
@@ -7685,6 +7988,7 @@ require(ruta);
 const pendientePrevio = () => {};
 const fallido = () => {};
 const otro = () => {};
+const handlerInicial = (listeners.pagehide || [])[0];
 
 function crearEspacio(manejadorPagehide, coleccion) {
   return {
@@ -7698,60 +8002,81 @@ function crearEspacio(manejadorPagehide, coleccion) {
   };
 }
 
+function crearColeccionNoEscribible(valor) {
+  const coleccion = {};
+  Object.defineProperty(coleccion, "pagehide", {
+    configurable: false,
+    writable: false,
+    value: valor,
+  });
+  return coleccion;
+}
+
+function crearArregloVigilado(valores) {
+  const mutaciones = [];
+  const objetivo = valores.slice();
+  const proxy = new Proxy(objetivo, {
+    set(destino, prop, valor) {
+      mutaciones.push("set:" + String(prop));
+      destino[prop] = valor;
+      return true;
+    },
+    deleteProperty(destino, prop) {
+      mutaciones.push("delete:" + String(prop));
+      return Reflect.deleteProperty(destino, prop);
+    },
+    defineProperty(destino, prop, descriptor) {
+      mutaciones.push("define:" + String(prop));
+      return Reflect.defineProperty(destino, prop, descriptor);
+    },
+  });
+  return { proxy, mutaciones };
+}
+
 // Alta sobre entrada no limpia (función suelta) con propiedad no escribible:
-// no se persiste nada y la entrada queda intacta.
+// no se persiste nada y la entrada previa queda intacta.
 fallarRemove = true;
-const coleccionFuncion = {};
-Object.defineProperty(coleccionFuncion, "pagehide", {
-  configurable: false,
-  writable: false,
-  value: pendientePrevio,
-});
-const espacioAgregar = crearEspacio(null, coleccionFuncion);
-ventana.__vieRestauracionBarras = espacioAgregar;
-const trasAgregarFallido = {
+const coleccionFuncion = crearColeccionNoEscribible(pendientePrevio);
+const espacioFuncion = crearEspacio(null, coleccionFuncion);
+ventana.__vieRestauracionBarras = espacioFuncion;
+const trasAgregarFuncion = {
   valorSigueFuncion: coleccionFuncion.pagehide === pendientePrevio,
   noEsArreglo: !Array.isArray(coleccionFuncion.pagehide),
-  refActual: espacioAgregar.manejadorPagehide !== null,
+  refActual: espacioFuncion.manejadorPagehide === handlerInicial,
 };
 
-// Alta sobre arreglo limpio persistido con propiedad no escribible: se muta
-// el arreglo y se revierte al fallar el guardado.
-const pendientesArreglo = [pendientePrevio];
-const coleccionArreglo = {};
-Object.defineProperty(coleccionArreglo, "pagehide", {
-  configurable: false,
-  writable: false,
-  value: pendientesArreglo,
-});
-const espacioAgregarArreglo = crearEspacio(null, coleccionArreglo);
-ventana.__vieRestauracionBarras = espacioAgregarArreglo;
+// Alta sobre arreglo persistido con propiedad no escribible: al fallar el
+// guardado la lista previa queda intacta y la referencia compartida no se
+// muta en ningún momento.
+const arregloAlta = crearArregloVigilado([pendientePrevio]);
+const coleccionAlta = crearColeccionNoEscribible(arregloAlta.proxy);
+const espacioAlta = crearEspacio(null, coleccionAlta);
+ventana.__vieRestauracionBarras = espacioAlta;
+const listaAlta = coleccionAlta.pagehide;
 const trasAgregarArreglo = {
-  largo: pendientesArreglo.length,
-  conservaPrevio: pendientesArreglo[0] === pendientePrevio,
+  largo: listaAlta.length,
+  conservaPrevio: listaAlta[0] === pendientePrevio,
+  mutaciones: arregloAlta.mutaciones.slice(),
+  refActual: espacioAlta.manejadorPagehide === handlerInicial,
 };
 
-// Retiro sobre arreglo limpio persistido con propiedad no escribible: no se
-// pierde ninguno de los pendientes al revertir cada fallo de guardado.
+// Retiro sobre arreglo persistido con propiedad no escribible: cada fallo de
+// guardado deja la lista compartida intacta, sin perder ni reordenar.
 fallarRemove = false;
-const pendientesQuitar = [fallido, otro];
-const coleccionQuitar = {};
-Object.defineProperty(coleccionQuitar, "pagehide", {
-  configurable: false,
-  writable: false,
-  value: pendientesQuitar,
-});
+const arregloQuitar = crearArregloVigilado([fallido, otro]);
+const coleccionQuitar = crearColeccionNoEscribible(arregloQuitar.proxy);
 const espacioQuitar = crearEspacio(null, coleccionQuitar);
 ventana.__vieRestauracionBarras = espacioQuitar;
 const espacioDestino = crearEspacio(null, {});
 ventana.__vieRestauracionBarras = espacioDestino;
+const listaQuitar = coleccionQuitar.pagehide;
 const trasQuitarFallido = {
-  largo: pendientesQuitar.length,
-  conservaOrden: pendientesQuitar[0] === fallido
-    && pendientesQuitar[1] === otro,
+  largo: listaQuitar.length,
+  conservaOrden: listaQuitar[0] === fallido && listaQuitar[1] === otro,
+  mutaciones: arregloQuitar.mutaciones.slice(),
 };
 process.stdout.write(JSON.stringify({
-  trasAgregarFallido,
+  trasAgregarFuncion,
   trasAgregarArreglo,
   trasQuitarFallido,
 }));
@@ -7766,7 +8091,7 @@ process.stdout.write(JSON.stringify({
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
-        "trasAgregarFallido": {
+        "trasAgregarFuncion": {
             "valorSigueFuncion": True,
             "noEsArreglo": True,
             "refActual": True,
@@ -7774,10 +8099,13 @@ process.stdout.write(JSON.stringify({
         "trasAgregarArreglo": {
             "largo": 1,
             "conservaPrevio": True,
+            "mutaciones": [],
+            "refActual": True,
         },
         "trasQuitarFallido": {
             "largo": 2,
             "conservaOrden": True,
+            "mutaciones": [],
         },
     }
 

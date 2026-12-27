@@ -49,10 +49,12 @@
   // Contrato de sincronización de la ruta del laboratorio: el enrutador de la
   // app define `/developer` (sin prefijo de idioma); base.html la publica en
   // <body data-rutas-developer="/developer /developer/">. La variante con barra
-  // final es intencional para comparaciones exactas de consumidores;
-  // rutaEsDeveloper normaliza barras/query/hash antes de comparar. Si cambia la
-  // ruta en el enrutador, actualizar a la vez base.html y este único fallback,
-  // que la API expone con rutasDeveloperFallback() para modo_developer.js.
+  // final se conserva por compatibilidad hacia atrás y no implica coincidencia
+  // exacta: rutaEsDeveloper normaliza barras finales/duplicadas y query/hash
+  // antes de comparar, así que `/developer` y `/developer/` se aceptan como
+  // equivalentes. Si cambia la ruta en el enrutador, actualizar a la vez
+  // base.html y este único fallback, que la API expone con
+  // rutasDeveloperFallback() para modo_developer.js.
   // El módulo puede evaluarse antes de que exista el body (carga
   // diferida/dinámica), así que las rutas se resuelven perezosamente en el
   // primer uso y se cachean en cuanto el atributo aparece; si el valor crudo
@@ -232,14 +234,24 @@
   }
 
   function normalizarPendientes(valor) {
-    const base = Array.isArray(valor)
-      ? valor
-      : (typeof valor === "function" ? [valor] : []);
     const lista = [];
-    for (const manejador of base) {
-      if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
-        lista.push(manejador);
+    let base;
+    try {
+      base = Array.isArray(valor)
+        ? valor
+        : (typeof valor === "function" ? [valor] : []);
+    } catch (err) {
+      console.debug("normalizar pendientes restauración:", err);
+      return lista;
+    }
+    try {
+      for (const manejador of base) {
+        if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
+          lista.push(manejador);
+        }
       }
+    } catch (err) {
+      console.debug("recorrer pendientes restauración:", err);
     }
     return lista;
   }
@@ -292,6 +304,7 @@
   function actualizarPendientesDeTipo(espacio, tipo, mutar) {
     const coleccion = coleccionPendientesEspacio(espacio);
     if (!coleccion) return false;
+    if (typeof mutar !== "function") return false;
     let valor;
     try {
       valor = coleccion[tipo];
@@ -299,37 +312,22 @@
       console.debug("leer pendiente restauración:", err);
       return false;
     }
-    const lista = normalizarPendientes(valor);
-    const limpio = Array.isArray(valor)
-      && valor.length === lista.length
-      && valor.every((manejador, indice) => manejador === lista[indice]);
-    if (limpio) {
-      // La colección persistida ya es un arreglo limpio: se muta esa misma
-      // referencia y se confirma el guardado; si el guardado falla se revierte
-      // la mutación. Nunca se muta una copia temporal sin persistirla.
-      const original = lista.slice();
-      let mutado = false;
-      try {
-        mutado = mutar(valor) !== false;
-      } catch (err) {
-        console.debug("mutar pendiente restauración:", err);
-        mutado = false;
-      }
-      if (mutado) {
-        if (guardarPendientesDeTipo(espacio, tipo, valor)) return true;
-        try {
-          valor.length = 0;
-          for (const manejador of original) valor.push(manejador);
-        } catch (errRevertir) {
-          console.debug("revertir pendiente restauración:", errRevertir);
-        }
-        return false;
-      }
+    // Se parte siempre de un arreglo nuevo construido a partir de la lista
+    // actual y la mutación se aplica solo a esa copia; la referencia
+    // persistida nunca se modifica directamente. Si el guardado falla, la
+    // lista previa queda intacta sin necesidad de revertir mutaciones
+    // parciales, y el resultado refleja si se pudo persistir.
+    const nueva = normalizarPendientes(valor);
+    let aplicada;
+    try {
+      aplicada = mutar(nueva);
+    } catch (err) {
+      console.debug("mutar pendiente restauración:", err);
+      return false;
     }
-    // Entrada no limpia (función suelta, duplicados) o mutación fallida: se
-    // construye la lista nueva y solo se reporta éxito si se persiste.
-    const nueva = lista.slice();
-    if (mutar(nueva) === false) return true;
+    // El callback también puede rechazar la mutación (elemento ausente): no
+    // hay cambio que persistir y se informa éxito.
+    if (aplicada === false) return true;
     return guardarPendientesDeTipo(espacio, tipo, nueva);
   }
 
@@ -357,17 +355,23 @@
   }
 
   function capturarReferenciasManejadores(espacio) {
-    if (!espacioRestauracionValido(espacio)) return null;
-    asegurarCamposEspacio(espacio);
+    // Lectura tolerante: también se usa para recuperar referencias de un
+    // espacio previo que falló al inicializarse, aunque su estado no sea
+    // válido o alguna propiedad lance al leerse. Cada tipo se captura por
+    // separado para no perder los ya recuperados.
+    if (!espacio || typeof espacio !== "object") return null;
     const referencias = {};
     for (const tipo of TIPOS_MANEJADORES) {
       const campo = CAMPOS_MANEJADORES[tipo];
+      let actual = null;
+      try {
+        if (typeof espacio[campo] === "function") actual = espacio[campo];
+      } catch (err) {
+        console.debug("leer manejador previo restauración:", err);
+      }
       const pendientes = manejadoresPendientesDeTipo(espacio, tipo);
-      if (typeof espacio[campo] === "function" || pendientes.length > 0) {
-        referencias[tipo] = {
-          actual: typeof espacio[campo] === "function" ? espacio[campo] : null,
-          pendientes,
-        };
+      if (actual || pendientes.length > 0) {
+        referencias[tipo] = { actual, pendientes };
       }
     }
     return referencias;
@@ -424,8 +428,72 @@
       return null;
     }
   }
+  // Las referencias recuperadas de un espacio previo que no terminó de
+  // inicializarse se tratan como inciertas: se conservan en el respaldo
+  // compartido y en su colección de pendientes para que la limpieza pueda
+  // reintentarse más tarde.
+  function trasladarReferenciasInciertasRestauracion(espacio, referencias) {
+    if (!espacioRestauracionValido(espacio) || !referencias) return;
+    const inciertas = {};
+    for (const tipo of TIPOS_MANEJADORES) {
+      const ref = referencias[tipo];
+      if (!ref) continue;
+      const pendientes = [];
+      if (typeof ref.actual === "function") pendientes.push(ref.actual);
+      for (const pendiente of ref.pendientes || []) {
+        if (typeof pendiente === "function" && pendientes.indexOf(pendiente) < 0) {
+          pendientes.push(pendiente);
+        }
+      }
+      if (pendientes.length === 0) continue;
+      inciertas[tipo] = {
+        actual: typeof ref.actual === "function" ? ref.actual : null,
+        pendientes,
+      };
+    }
+    trasladarReferenciasManejadores(espacio, inciertas);
+  }
+  function conservarReferenciasRespaldoRestauracion(candidatos, referenciasPrevias) {
+    let respaldo = leerEspacioRespaldoRestauracion();
+    if (!respaldo) respaldo = crearEspacioRestauracion();
+    try {
+      asegurarCamposEspacio(respaldo);
+    } catch (err) {
+      console.debug("preparar respaldo restauración:", err);
+    }
+    const fuentes = [];
+    if (referenciasPrevias) fuentes.push(referenciasPrevias);
+    const vistos = [];
+    for (const candidato of candidatos) {
+      if (!candidato || typeof candidato !== "object" || candidato === respaldo) {
+        continue;
+      }
+      if (vistos.indexOf(candidato) >= 0) continue;
+      vistos.push(candidato);
+      const refs = capturarReferenciasManejadores(candidato);
+      if (refs) fuentes.push(refs);
+    }
+    for (const refs of fuentes) {
+      try {
+        trasladarReferenciasInciertasRestauracion(respaldo, refs);
+      } catch (err) {
+        console.debug("conservar refs en respaldo restauración:", err);
+      }
+    }
+    try {
+      const guardado = guardarEspacioRespaldoRestauracion(respaldo);
+      if (espacioRestauracionValido(guardado)) return guardado;
+    } catch (err) {
+      console.debug("guardar respaldo de restauración:", err);
+    }
+    return respaldo;
+  }
   const espacioRestauracion = (() => {
     if (typeof window === "undefined" || !window) return crearEspacioRestauracion();
+    let valorPrevio;
+    let respaldoPrevio = null;
+    let actual = null;
+    let referenciasPrevias = null;
     try {
       let descriptor = null;
       try {
@@ -436,7 +504,6 @@
       } catch (err) {
         console.debug("leer descriptor espacio restauración:", err);
       }
-      let valorPrevio;
       try {
         if (descriptor && typeof descriptor.get === "function") {
           valorPrevio = descriptor.get.call(window);
@@ -467,8 +534,8 @@
         && descriptor.configurable === false
         && typeof descriptor.get === "function"
       );
-      const respaldoPrevio = leerEspacioRespaldoRestauracion();
-      let actual = valorPrevio;
+      respaldoPrevio = leerEspacioRespaldoRestauracion();
+      actual = valorPrevio;
       let creado = false;
       let usarRespaldo = false;
       if (accesorNoConfigurable && espacioRestauracionValido(respaldoPrevio)) {
@@ -488,9 +555,17 @@
       const fuenteReferencias = espacioRestauracionValido(valorPrevio)
         ? valorPrevio
         : (usarRespaldo ? actual : null);
-      const referenciasPrevias = capturarReferenciasManejadores(fuenteReferencias);
+      referenciasPrevias = capturarReferenciasManejadores(fuenteReferencias);
+      const referenciasRespaldo = !usarRespaldo
+        && respaldoPrevio
+        && respaldoPrevio !== actual
+        ? capturarReferenciasManejadores(respaldoPrevio)
+        : null;
       asegurarCamposEspacio(actual);
       trasladarReferenciasManejadores(actual, referenciasPrevias);
+      if (referenciasRespaldo) {
+        trasladarReferenciasManejadores(actual, referenciasRespaldo);
+      }
       if (usarRespaldo) {
         usoEspacioRespaldo = true;
         return actual;
@@ -568,7 +643,12 @@
       return respaldo;
     } catch (err) {
       console.debug("iniciar espacio restauración:", err);
-      return crearEspacioRestauracion();
+      const respaldo = conservarReferenciasRespaldoRestauracion(
+        [actual, valorPrevio, respaldoPrevio],
+        referenciasPrevias
+      );
+      usoEspacioRespaldo = true;
+      return respaldo;
     }
   })();
 
@@ -649,10 +729,6 @@
     // guardarRestauracionIa), para que consultas repetidas de este predicado no
     // alteren el estado compartido.
     return restauracionForzadaActivaEnEspacio(espacioRestauracionVigente());
-  }
-
-  function limpiarRestauracionForzada() {
-    estadoRestauracionVigente().restauracionForzada = false;
   }
 
   function limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(espacio) {
@@ -885,11 +961,13 @@
   //   memoria), la preferencia compartida es de solo lectura: nunca se escribe
   //   localStorage y no cambia el estado. El retorno distingue la solicitud:
   //   activa=true devuelve true (la restauración ya está activa en memoria);
-  //   activa=false devuelve RECHAZO_RESTAURACION_FORZADA (null, consultable
-  //   con esRechazoRestauracionForzada; no es un fallo de almacenamiento, pero
-  //   el forzado no puede desactivarse por esta vía). Los llamadores deben
-  //   consultar `restauracionForzadaActiva()` antes de guardar y omitir la
-  //   escritura en ese caso; esta rama queda como red de seguridad.
+  //   activa=false devuelve RECHAZO_RESTAURACION_FORZADA (objeto centinela
+  //   congelado `{ rechazo: "restauracion_forzada" }`, consultable con
+  //   esRechazoRestauracionForzada; no es un fallo de almacenamiento y no debe
+  //   tratarse como null/false, pero el forzado no puede desactivarse por esta
+  //   vía). Los llamadores deben consultar `restauracionForzadaActiva()` antes
+  //   de guardar y omitir la escritura en ese caso; esta rama queda como red
+  //   de seguridad.
   // - Sin forzado activo (por ejemplo fuera de /developer o tras
   //   forzarRestauracionIa(false)) se guarda con normalidad y devuelve true si
   //   persistió o false solo ante un fallo real de localStorage (ausente o
@@ -903,8 +981,8 @@
     limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(espacio);
     if (restauracionForzadaActivaEnEspacio(espacio)) {
       // Solo lectura en memoria: no se toca localStorage. `false` solicitado
-      // devuelve RECHAZO_RESTAURACION_FORZADA (null), distinto de un fallo de
-      // almacenamiento real (false).
+      // devuelve RECHAZO_RESTAURACION_FORZADA (centinela congelado), distinto
+      // de un fallo de almacenamiento real (false).
       return Boolean(activa) ? true : RECHAZO_RESTAURACION_FORZADA;
     }
     try {
@@ -3647,23 +3725,30 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   // recalculando si el atributo cambia o desaparece; el fallback conservador
   // aplica solo sin DOM/body o sin el atributo) y
   // `rutaEsDeveloper` normaliza barras finales/duplicadas y query/hash antes
-  // de comparar; `restauracionForzadaActiva()` es un predicado puro que indica
-  // cuándo la preferencia es de solo lectura en /developer (sin persistencia)
-  // y los llamadores deben consultarlo antes de guardar; en modo forzado
-  // `guardarRestauracionIa(valor)` no escribe localStorage: devuelve true si
-  // valor=true coincide con el estado efectivo forzado, o
-  // RECHAZO_RESTAURACION_FORZADA (null, ver esRechazoRestauracionForzada) si
-  // valor=false (el forzado no puede desactivarse por esta vía; null no es un
-  // fallo de almacenamiento); sin forzado, devuelve true si persistió y false
-  // solo ante un fallo real de localStorage.
+  // de comparar, de modo que acepta tanto `/developer` como `/developer/` (la
+  // variante con barra se conserva por compatibilidad hacia atrás y no exige
+  // coincidencia exacta); `restauracionForzadaActiva()` es un predicado puro
+  // que indica cuándo la preferencia es de solo lectura en /developer (sin
+  // persistencia) y los llamadores deben consultarlo antes de guardar; en modo
+  // forzado `guardarRestauracionIa(valor)` no escribe localStorage: devuelve
+  // true si valor=true coincide con el estado efectivo forzado, o
+  // RECHAZO_RESTAURACION_FORZADA (centinela congelado, ver
+  // esRechazoRestauracionForzada) si valor=false (el forzado no puede
+  // desactivarse por esta vía; el centinela no es un fallo de almacenamiento);
+  // sin forzado, devuelve true si persistió y false solo ante un fallo real de
+  // localStorage (los únicos resultados falsos de almacenamiento son `false`
+  // o el centinela, que se detecta por identidad).
   // `restauracionIaActiva()` y `guardarRestauracionIa()` limpian de forma
   // explícita el forzado si la ruta vigente ya no es /developer.
   // `forzarRestauracionIa` se mantiene público para modo_developer.js (mismo
   // origen y privilegios de página) y pruebas.
-  const RECHAZO_RESTAURACION_FORZADA = null;
+  const RECHAZO_RESTAURACION_FORZADA = Object.freeze({
+    rechazo: "restauracion_forzada",
+  });
   // Valor de retorno explícito de `guardarRestauracionIa(false)` cuando la
-  // preferencia es de solo lectura por el forzado en memoria: es distinto de
-  // `false` (fallo real de localStorage) para que los consumidores puedan
+  // preferencia es de solo lectura por el forzado en memoria: se compara por
+  // identidad contra el objeto centinela congelado y es distinto de `false`
+  // (fallo real de localStorage) y de `null` para que los consumidores puedan
   // decidir sin confundir ambos casos. Se expone para comparar sin literales.
   function esRechazoRestauracionForzada(resultado) {
     return resultado === RECHAZO_RESTAURACION_FORZADA;

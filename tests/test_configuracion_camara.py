@@ -567,6 +567,13 @@ if (!config.sinRestauracionModulo) {
         globalThis.guardadosRestauracionNulo = (globalThis.guardadosRestauracionNulo || 0) + 1;
         return null;
       }
+      if (config.guardarRestauracionCentinela) {
+        globalThis.guardadosRestauracionCentinela = (globalThis.guardadosRestauracionCentinela || 0) + 1;
+        if (!globalThis.__centinelaRestauracion) {
+          globalThis.__centinelaRestauracion = Object.freeze({rechazo: true});
+        }
+        return globalThis.__centinelaRestauracion;
+      }
       if (config.fallarGuardarRestauracion) return false;
       if (config.fallarGuardarRestauracionTrasEscribir) {
         almacen.set('vie_restauracion_ia', v ? '1' : '0'); globalThis.restGuardada = v; return false;
@@ -582,6 +589,12 @@ if (!config.sinRestauracionModulo) {
     textoRestauracionDesactivada(){ return 'restauracion'; },
     liberarModelosCargados(){ globalThis.liberaciones = (globalThis.liberaciones || 0) + 1; },
   };
+  if (config.guardarRestauracionCentinela) {
+    window.RestauracionBarras.esRechazoRestauracionForzada = function (resultado) {
+      globalThis.consultasRechazoRestauracion = (globalThis.consultasRechazoRestauracion || 0) + 1;
+      return resultado === globalThis.__centinelaRestauracion;
+    };
+  }
 }
 const enumerar = config.dispositivos || [{kind:'videoinput', deviceId:'cam-a', label:'Cam A'}];
 const enumerateDevices = config.enumerarPendiente
@@ -2202,6 +2215,157 @@ def test_envio_con_rechazo_de_solo_lectura_no_avisa_fallo_de_almacenamiento():
         "guardadosNulo": 1,
         "guardados": 0,
         "liberaciones": 0,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_envio_con_centinela_de_restauracion_forzada_no_avisa_fallo_de_almacenamiento():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const select = ctx.document.getElementById('config-camara-select');
+  const form = ctx.document.getElementById('config-camara-form');
+  const rest = ctx.document.getElementById('config-camara-restauracion-ia');
+  const aviso = ctx.document.getElementById('config-camara-aviso');
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const inicial = {abierto: dialogo.open, rest: rest.checked};
+  rest.checked = false;
+  for (const fn of rest.listeners.change || []) fn({});
+  select.value = 'cam-b';
+  for (const fn of select.listeners.change || []) fn({});
+  for (const fn of form.listeners.submit || []) fn({preventDefault(){}});
+  console.log(JSON.stringify({
+    inicial,
+    abierto: dialogo.open,
+    camara: ctx.__almacen.get('vie_camara_id') || '',
+    restauracion: ctx.__almacen.get('vie_restauracion_ia'),
+    rest_checked: rest.checked,
+    aviso: aviso.hidden ? '' : aviso.textContent,
+    guardadosCentinela: ctx.guardadosRestauracionCentinela || 0,
+    guardados: ctx.guardadosRestauracion || 0,
+    liberaciones: ctx.liberaciones || 0,
+    consultado: (ctx.consultasRechazoRestauracion || 0) > 0,
+  }));
+})();
+"""
+    config = {
+        "guardarRestauracionCentinela": True,
+        "localStorage": {
+            "vie_camara_id": "cam-a",
+            "vie_restauracion_ia": "1",
+            "vie_estabilizacion_imagen": "0",
+        },
+        "dispositivos": [
+            {"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"},
+            {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
+        ],
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos == {
+        "inicial": {"abierto": True, "rest": True},
+        "abierto": False,
+        "camara": "cam-b",
+        "restauracion": "1",
+        "rest_checked": True,
+        "aviso": "",
+        "guardadosCentinela": 1,
+        "guardados": 0,
+        "liberaciones": 0,
+        "consultado": True,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_soporte_solo_camara_guarda_camara_sin_controles_de_preferencias():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const select = ctx.document.getElementById('config-camara-select');
+  const guardar = ctx.document.getElementById('config-camara-guardar');
+  const form = ctx.document.getElementById('config-camara-form');
+  const aviso = ctx.document.getElementById('config-camara-aviso');
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const inicial = {
+    abierto: dialogo.open,
+    guardarDeshabilitado: guardar.disabled,
+    seleccionada: select.value,
+    sinRestauracion: ctx.document.getElementById('config-camara-restauracion-ia') === null,
+    sinEstabilizacion: ctx.document.getElementById('config-camara-estabilizacion') === null,
+  };
+  select.value = 'cam-b';
+  for (const fn of select.listeners.change || []) fn({});
+  const trasSeleccion = {guardarDeshabilitado: guardar.disabled};
+  for (const fn of form.listeners.submit || []) fn({preventDefault(){}});
+  console.log(JSON.stringify({
+    inicial,
+    trasSeleccion,
+    abierto: dialogo.open,
+    camara: ctx.__almacen.get('vie_camara_id') || '',
+    restauracion: ctx.__almacen.get('vie_restauracion_ia'),
+    estabilizacion: ctx.__almacen.get('vie_estabilizacion_imagen'),
+    aviso: aviso.hidden ? '' : aviso.textContent,
+  }));
+})();
+"""
+    config = {
+        "sinRestauracion": True,
+        "sinEstabilizacion": True,
+        "localStorage": {
+            "vie_camara_id": "cam-a",
+            "vie_restauracion_ia": "1",
+            "vie_estabilizacion_imagen": "1",
+        },
+        "dispositivos": [
+            {"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"},
+            {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
+        ],
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos == {
+        "inicial": {
+            "abierto": True,
+            "guardarDeshabilitado": True,
+            "seleccionada": "cam-a",
+            "sinRestauracion": True,
+            "sinEstabilizacion": True,
+        },
+        "trasSeleccion": {"guardarDeshabilitado": False},
+        "abierto": False,
+        "camara": "cam-b",
+        "restauracion": "1",
+        "estabilizacion": "1",
+        "aviso": "",
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_carga_doble_del_controlador_es_idempotente():
+    cuerpo = """
+const api = ctx.window.ConfiguracionCamara;
+const contar = () => ({
+  mismaApi: ctx.window.ConfiguracionCamara === api,
+  click: (ctx.document.listeners.click || []).length,
+  storage: (ctx.window.listeners.storage || []).length,
+  devicechange: ((ctx.navigator.mediaDevices.listeners || {}).devicechange || []).length,
+});
+const antes = contar();
+vm.runInContext(codigo, ctx);
+const despues = contar();
+const dialogo = ctx.document.getElementById('dialogo-config-camara');
+const disparador = new ctx.FakeElement('menu-cam');
+disparador.closest = (sel) => sel === '[data-abrir-config-camara]' ? disparador : null;
+for (const fn of ctx.document.listeners.click || []) fn({target: disparador});
+console.log(JSON.stringify({antes, despues, abierto: dialogo.open}));
+"""
+    datos = _ejecutar_node(_script_node(cuerpo, {}))
+    assert datos == {
+        "antes": {"mismaApi": True, "click": 1, "storage": 1, "devicechange": 1},
+        "despues": {"mismaApi": True, "click": 1, "storage": 1, "devicechange": 1},
+        "abierto": True,
     }
 
 

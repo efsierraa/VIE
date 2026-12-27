@@ -7,9 +7,10 @@
 (() => {
   "use strict";
 
-  // Contrato: en /developer (/developer/ incluida) activa la restauración con
-  // IA solo en memoria mediante RestauracionBarras.forzarRestauracionIa, sin
-  // guardar la preferencia compartida. La sobrescritura se reaplica al iniciar,
+  // Contrato: en /developer (y en /developer/, aceptada por normalización de
+  // ruta) activa la restauración con IA solo en memoria mediante
+  // RestauracionBarras.forzarRestauracionIa, sin guardar la preferencia
+  // compartida. La sobrescritura se reaplica al iniciar,
   // al usar la cámara, al completar una carga pendiente y al volver desde la
   // caché de retroceso del navegador; pagehide la limpia para no filtrarla a
   // otras rutas. Si RestauracionBarras aún no cargó, se espera su
@@ -31,11 +32,12 @@
   // Contrato de sincronización de rutas: el enrutador de la app define
   // `/developer` y base.html lo publica en
   // <body data-rutas-developer="/developer /developer/">; la variante con barra
-  // final es intencional para el fallback/contrato compartido, pero todas las
-  // comparaciones normalizan query/hash, barras duplicadas y barra final. La
-  // API de restauración es la fuente prioritaria (rutaEsDeveloper y/o
-  // RUTAS_DEVELOPER); antes de que cargue se lee el body y se normaliza igual.
-  // Si cambia la ruta, actualizar a la vez el enrutador, base.html y
+  // final se conserva por compatibilidad hacia atrás y no exige coincidencia
+  // exacta: todas las comparaciones normalizan query/hash, barras duplicadas y
+  // barra final, de modo que `/developer` y `/developer/` se aceptan por
+  // igual. La API de restauración es la fuente prioritaria (rutaEsDeveloper
+  // y/o RUTAS_DEVELOPER); antes de que cargue se lee el body y se normaliza
+  // igual. Si cambia la ruta, actualizar a la vez el enrutador, base.html y
   // restauracion_barras.js.
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
   function eventoApiRestauracionLista() {
@@ -1006,7 +1008,11 @@
   }
 
   function registrarPagehideDeveloper(manejador) {
-    registrarManejadorDeveloper("pagehide", manejador);
+    const registrado = registrarManejadorDeveloper("pagehide", manejador);
+    if (!registrado) {
+      console.warn("no se pudo registrar el manejador pagehide de developer");
+    }
+    return registrado;
   }
 
   // Solo se fuerza cuando la página del laboratorio está disponible; así un
