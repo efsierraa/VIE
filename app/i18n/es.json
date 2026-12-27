@@ -3504,7 +3504,7 @@
   "developer.etiqueta_ayuda": "6 a 40 caracteres: letras, números y guiones. Si tienes un lector USB o Bluetooth de códigos de barras, dispara sobre la guía para llenar el campo; puedes corregirlo antes de guardar. Debe ser el texto real de la guía, no la lectura del restaurador experimental.",
   "developer.etiqueta_title": "6 a 40 letras, números o guiones",
   "developer.etiqueta_placeholder": "Ej.: JTC000282490061",
-  "developer.lector_etiqueta_llena": "Etiqueta llenada con el lector USB o Bluetooth; puedes corregirla.",
+  "developer.lector_etiqueta_aplicada": "Etiqueta llenada con el lector USB o Bluetooth; puedes corregirla.",
   "developer.lector_etiqueta_invalida": "La lectura del lector USB o Bluetooth no es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la etiqueta anterior.",
   "developer.lector_etiqueta_bloqueada": "No se aplicó la lectura del lector USB o Bluetooth: el campo de la etiqueta está bloqueado mientras la captura se guarda o envía.",
   "developer.camara_iniciar": "Abrir cámara",

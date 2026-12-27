@@ -3504,7 +3504,7 @@
   "developer.etiqueta_ayuda": "6 a 40 caracteres: letras, números e hífens. Se você tem um leitor USB ou Bluetooth de códigos de barras, dispare-o sobre a etiqueta para preencher o campo; pode corrigi-lo antes de salvar. Deve ser o texto real da etiqueta, não a leitura do restaurador experimental.",
   "developer.etiqueta_title": "6 a 40 letras, números ou hífens",
   "developer.etiqueta_placeholder": "Ex.: JTC000282490061",
-  "developer.lector_etiqueta_llena": "Etiqueta preenchida pelo leitor USB ou Bluetooth; você pode corrigi-la.",
+  "developer.lector_etiqueta_aplicada": "Etiqueta preenchida pelo leitor USB ou Bluetooth; você pode corrigi-la.",
   "developer.lector_etiqueta_invalida": "A leitura do leitor USB ou Bluetooth não é uma etiqueta válida: use de 6 a 40 letras, números ou hífens. A etiqueta anterior é mantida.",
   "developer.lector_etiqueta_bloqueada": "A leitura do leitor USB ou Bluetooth não foi aplicada: o campo da etiqueta fica bloqueado enquanto a captura é salva ou enviada.",
   "developer.camara_iniciar": "Abrir câmera",

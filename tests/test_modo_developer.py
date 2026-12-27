@@ -426,6 +426,9 @@ function crearEntorno(conLector) {
     querySelector(selector) {
       return selector === "dialog[open]" && this.dialogoAbierto ? {} : null;
     },
+    querySelectorAll(selector) {
+      return selector === "dialog[open]" && this.dialogoAbierto ? [{}] : [];
+    },
     addEventListener(tipo, fn) {
       (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
     },
@@ -435,7 +438,7 @@ function crearEntorno(conLector) {
     location: { pathname: "/developer" },
     t(clave) {
       const textos = {
-        "developer.lector_etiqueta_llena": "Etiqueta llenada",
+        "developer.lector_etiqueta_aplicada": "Etiqueta llenada",
         "developer.lector_etiqueta_invalida": "Lectura inválida",
         "developer.lector_etiqueta_bloqueada": "Campo bloqueado",
       };
@@ -627,7 +630,7 @@ process.stdout.write(JSON.stringify({
     }
     assert datos["sinTraduccion"] == {
         "valor": "VALIDA-456",
-        "estado": "developer.lector_etiqueta_llena",
+        "estado": "developer.lector_etiqueta_aplicada",
         "estadoOculto": False,
     }
     assert datos["invalida"] == {

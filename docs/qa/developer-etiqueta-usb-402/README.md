@@ -22,16 +22,16 @@
 - **Ráfaga del lector:** con el foco en `BODY` y la etiqueta vacía, una ráfaga de
   `JTC000282490061` seguida de Enter llenó `#developer-etiqueta` con
   `JTC000282490061`, dejó el campo enfocado con selección `[15, 15]`, mostró el aviso
-  «Etiqueta llenada con el lector USB; puedes corregirla.» y mantuvo
+  «Etiqueta llenada con el lector USB o Bluetooth; puedes corregirla.» y mantuvo
   `disabled=false`, `readOnly=false` y la confirmación sin marcar.
 - **Edición manual:** tras la lectura, Retroceso y `9` cambiaron el valor a
   `JTC000282490069` sin deshabilitar el campo y ocultaron el aviso del lector.
 - **Confirmación:** con la casilla marcada, una nueva lectura que cambió la etiqueta a
   `ABC12345` desmarcó la confirmación y dejó `Guardar captura` deshabilitado.
 - **Lectura inválida:** con una etiqueta válida ya cargada, una ráfaga de 41 `A`
-  se rechazó sin sobrescribir `JTC000282490061` y mostró «La lectura del lector USB no
-  es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la
-  etiqueta anterior.».
+  se rechazó sin sobrescribir `JTC000282490061` y mostró «La lectura del lector USB o
+  Bluetooth no es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se
+  conserva la etiqueta anterior.».
 - **Layout:** `scrollWidth == clientWidth` en escritorio (`1280/1280`) y móvil
   (`390/390`); en móvil el campo mide 324 px y el aviso queda visible.
 

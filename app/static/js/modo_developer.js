@@ -1001,7 +1001,6 @@
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
       iniciarLectorEtiqueta();
-      sincronizarLectorEtiqueta();
     };
     registrarManejadorDeveloper("pageshow", manejador);
   }
@@ -1087,12 +1086,14 @@
 
   function hayDialogoAbiertoQueBloqueaEtiqueta() {
     try {
-      const dialogo = document.querySelector && document.querySelector("dialog[open]");
-      if (!dialogo) return false;
+      const abiertos = document.querySelectorAll
+        ? document.querySelectorAll("dialog[open]")
+        : [];
+      if (!abiertos || !abiertos.length) return false;
       if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return true;
       return !etiquetaInput.closest("dialog[open]");
     } catch (err) {
-      return false;
+      return true;
     }
   }
 
@@ -1124,8 +1125,8 @@
         actualizarBotones();
       }
       etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
-      // El listener de input limpia el estado; se escribe después para conservar el aviso.
-      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_llena");
+      // El listener de input limpia el aviso del lector; se escribe después para conservarlo.
+      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_aplicada");
       enfocarEtiquetaAlFinal();
     } catch (err) {
       console.debug("aplicar lectura USB a la etiqueta:", err);
@@ -1151,21 +1152,9 @@
           mostrarEstadoEtiquetaLector(clave);
         },
       });
-      sincronizarLectorEtiqueta();
     } catch (err) {
       capturadorLectorEtiqueta = null;
       console.error("iniciar lector USB de la etiqueta:", err);
-    }
-  }
-
-  function sincronizarLectorEtiqueta() {
-    if (!capturadorLectorEtiqueta) return;
-    const bloquear = Boolean(etiquetaInput && etiquetaInput.disabled);
-    if (bloquear) {
-      mostrarEstadoEtiquetaLector("");
-      if (typeof capturadorLectorEtiqueta.pausar === "function") capturadorLectorEtiqueta.pausar();
-    } else if (typeof capturadorLectorEtiqueta.reanudar === "function") {
-      capturadorLectorEtiqueta.reanudar();
     }
   }
 
@@ -1735,7 +1724,6 @@
     if (notasInput) notasInput.disabled = guardada || ocupado;
     if (confianzaSelect) confianzaSelect.disabled = guardada || ocupado;
     actualizarControlesRecorte();
-    sincronizarLectorEtiqueta();
   }
 
   function fijarPreview(url, visible = true) {
@@ -2880,6 +2868,7 @@
     actualizarBotones();
   });
   if (etiquetaInput) etiquetaInput.addEventListener("blur", () => {
+    if (etiquetaInput.disabled) return;
     mostrarEstadoEtiquetaLector("");
   });
   consentimientoCheck.addEventListener("change", actualizarBotones);

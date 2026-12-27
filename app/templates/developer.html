@@ -85,7 +85,7 @@
   <div class="developer-paso" id="developer-paso-etiquetar">
     <h3>{{ t('developer.paso_etiquetar') }}</h3>
     <label for="developer-etiqueta">{{ t('developer.etiqueta') }}</label>
-    {# data-lector-usb marca el campo de escaneo para lector_usb.js: habilita la entrega por silencio sin sufijo y evita suprimir caracteres; el texto siempre llega por alEscanear a modo_developer.js, que aplica la lectura, mantiene el campo editable y desmarca la confirmación si cambia el valor. Mantener pattern, minlength y maxlength alineados con PATRON_ETIQUETA de modo_developer.js. #}
+    {# data-lector-usb marca el campo de escaneo; el texto llega por alEscanear a modo_developer.js. #}
     <input id="developer-etiqueta" name="etiqueta" data-lector-usb required minlength="6" maxlength="40"
            pattern="{{ patron_etiqueta }}" title="{{ t('developer.etiqueta_title') }}"
            placeholder="{{ t('developer.etiqueta_placeholder') }}" autocomplete="off"
