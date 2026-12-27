@@ -5,8 +5,9 @@ Estos archivos reproducen el modelo que usa el navegador en
 
 | Archivo | Función |
 |---|---|
-| `dataset.py` | Genera perfiles 1D Code128 B sintéticos y degradados de forma determinista |
-| `modelo.py` | Define `Restaurador1D`, la U-Net 1D de 517 009 parámetros |
+ | `dataset.py` | Genera perfiles 1D Code128 B sintéticos y degradados de forma determinista |
+ | `captura_developer.py` | Extrae perfiles del video de una captura `/developer`, asigna splits con guarda y construye la nueva versión del dataset |
+ | `modelo.py` | Define `Restaurador1D`, la U-Net 1D de 517 009 parámetros |
 | `entrenar.py` | Entrena con la base sintética y, opcionalmente, con pares reales |
 | `exportar_web.py` | Convierte el checkpoint `.pt` a los archivos JSON y bin que carga el navegador |
 | `dataset_publico.py` | Descarga una muestra del dataset público MIT `123metro/barcode-datasets` para contraste |
@@ -18,6 +19,19 @@ reales del video de cámara, prepara archivos `.npz` con arreglos `X` (perfiles 
 entrada), `Y` (patrón limpio) y, si existe, `F` (número de cuadro). Cada perfil debe
 tener 640 muestras o rellenarse con ceros en los extremos. Los archivos locales usados
 en la investigación están en `ignored/restauracion_proto/`.
+
+## Curación de capturas developer
+
+`scripts/curar_captura_developer.py` exige confirmación explícita de la etiqueta
+para aplicar; reutiliza `captura_developer.py`, actualiza
+`datasets/escaneo-guias/` y marca la captura en `developer_captures`. No entrena
+modelos. El procedimiento operativo está en
+[`docs/modo-developer.md`](../../docs/modo-developer.md) y
+[`datasets/escaneo-guias/README.md`](../../datasets/escaneo-guias/README.md).
+
+```powershell
+ python scripts/curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada <etiqueta>
+```
 
 ## Comandos
 

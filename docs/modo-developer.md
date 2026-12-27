@@ -200,9 +200,11 @@ envío responde que falta el video y hay que grabar otra captura.
 `developer_captures` conserva:
 
 - `uuid`, `user_id`, `username` (cifrado), `role`, `conjunto_id`;
-- `label`, `label_status` (`pendiente_confirmacion` inicial; admite `confirmada` y
-  `rechazada` para el flujo futuro), `label_source` (`humano`), `label_confidence`,
-  `label_notes` (cifrado), `label_confirmed_by_id`, `label_confirmed_at`;
+- `label`, `label_status` (`pendiente_confirmacion` inicial; `confirmada` cuando la
+  curación automática obtiene la confirmación explícita del mantenedor y actualiza el
+  dataset; `rechazada` si se descarta), `label_source` (`humano`), `label_confidence`,
+  `label_notes` (cifrado), `label_confirmed_by_id`, `label_confirmed_at` (atestación
+  de la persona al capturar; no es la verificación de curaduría);
 - `video_mime`, `video_size` y `sha256`: ficha declarada por el navegador y verificada
   contra el video real al enviar;
 - `duration_ms`, `recorte_inicio_ms`, `recorte_fin_ms`, `app_version`, `backend`,
@@ -256,12 +258,34 @@ cuenta, no imprime la URL de la base ni logs/metadatos, y opera sobre la base
 configurada por `VIE_DATABASE_URL` solo con instrucción explícita del mantenedor. El
 procedimiento operativo para agentes está también en `AGENTS.md`.
 
-**El dataset curado no se modifica.** `datasets/escaneo-guias/manifest.json`,
-`raw-material.json` y `real/perfiles.npz` conservan sus hashes y splits; la captura
-queda en staging hasta que exista una curaduría y la confirmación de etiqueta que se
-describe en el TBD. La carpeta local del equipo del mantenedor puede ser la misma
-`ignored/test_material` que usan los scripts de entrenamiento, pero la app no toca el
-dataset versionado.
+**Curación automática al dataset versionado.** El script
+`scripts/curar_captura_developer.py` toma el sidecar y el video locales, valida la fila
+de `developer_captures` y extrae perfiles reales con el mismo pipeline determinista del
+dataset (`scripts/restauracion/captura_developer.py`): filtro de calidad, splits por
+bloques de 8 con guarda de vecinos, tres muestras de cámara y actualización de
+`real/perfiles.npz`, `raw-material.json`, `manifest.json` y la versión del dataset.
+
+```txt
+ python scripts/curar_captura_developer.py --json <ruta>/captura-<uuid>.json --video <ruta> --aplicar --etiqueta-confirmada <etiqueta>
+```
+
+Por defecto es dry-run y muestra cuántos perfiles y splits se incorporarían. La
+confirmación de la etiqueta es un paso obligatorio para aplicar: el agente debe pedir
+al mantenedor que confirme que `capture.label` es correcta y solo después ejecutar con
+ `--etiqueta-confirmada <etiqueta>` con el valor exacto de `capture.label`; en una
+ terminal interactiva el script también acepta la etiqueta escrita por el mantenedor.
+ El script actualiza `label_status = "confirmada"`,
+`dataset_version = "<nueva versión>"`, `ingestado_at` e `ingested_from = "manual"`,
+valida el dataset con `validar.py` y revierte los archivos si falla la base. La
+confirmación de la persona al capturar (`label_confirmed_at` en el sidecar) no se
+sobrescribe.
+
+Antes de usar este script, la captura se registra o marca con
+`scripts/marcar_captura_developer.py`; si falta la fila puede usarse `--registrar`. La
+curación no guarda bytes del video en la base, no envía correo, no confirma etiquetas
+por sí sola y no modifica `email_status`. La etiqueta confirmada y las métricas de
+curación se registran en la bitácora y en la PR correspondiente; la inclusión del
+video en el dataset versionado no reentrena ningún modelo.
 
 ## Validación y envío
 
@@ -367,6 +391,7 @@ de abajo propone mover el video a un almacenamiento con enlace firmado.
 | `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Sube el video local de forma transitoria, arma el correo y lo envía a soporte; límite de 20 por hora por IP. |
 | `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga el sidecar JSON reconstruido desde la base. |
 | `scripts/marcar_captura_developer.py` | agente o mantenedor con acceso explícito a la base configurada | Valida sidecar/video local y marca la ingesta manual; dry-run por defecto, `--aplicar`, `--registrar`, `--forzar`. |
+| `scripts/curar_captura_developer.py` | agente o mantenedor con acceso explícito a la base configurada | Valida captura, pide/confirma la etiqueta, extrae perfiles, actualiza el dataset versionado y marca `label_status = confirmada` y `dataset_version`; dry-run por defecto. |
 
 Los errores nuevos usan claves `error.api.developer_*` en los cuatro catálogos de
 idioma y se traducen en la API. Los textos visibles de la página están en `es`, `en`,
@@ -374,6 +399,9 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
 
 ## Verificación
 
+- `tests/test_curacion_captura_developer.py`: versión y splits con guarda de vecinos,
+  filtros de calidad, rollback de archivos si falla la base, construcción del NPZ con
+  video_id largo y muestras, confirmación obligatoria de etiqueta y flujo dry-run.
 - `tests/test_modo_developer.py`: activación/revocación por superadmin, 403 sin flag,
   página y scripts, CSP, validaciones de etiqueta/consentimiento/confirmación/notas/
   confianza/logs/duración/tamaño, rango no destructivo y metadatos, duplicado
@@ -387,13 +415,14 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
 - `tests/test_sintaxis_js.py`: `node --check`.
 - QA visual en [`docs/qa/modo-developer-ia/README.md`](qa/modo-developer-ia/README.md).
 - `tests/test_dataset_escaneo.py` y `datasets/escaneo-guias/validar.py` deben seguir
-  en verde porque el dataset curado no se modifica.
+  en verde sobre la versión curada vigente.
 
 ## TBD: ingesta automática desde `soporte@vie-app.co` con confirmación agéntica
 
-Este issue deja la captura local, el envío y los campos de estado; **no** implementa
-la ingesta automática de correos ni la confirmación agéntica. El trabajo futuro debe
-partir de estos hechos y límites:
+La curación local desde archivos `--json`/`--video` ya está implementada y exige
+confirmación explícita del mantenedor; **no** implementa la ingesta automática de
+correos ni la verificación agéntica sin revisión humana. El trabajo futuro debe partir
+de estos hechos y límites:
 
 1. **Staging separado del dataset curado.** El marcado manual de ingesta ya existe
    (`ingestado_at`, `ingested_from = "manual"`, `dataset_version` opcional) y lo usa
@@ -424,11 +453,11 @@ partir de estos hechos y límites:
    autenticado o almacenamiento de objetos y envíe un manifiesto pequeño con enlace
    firmado, porque SMTP y los proveedores imponen límites y los adjuntos Base64 crecen
    cerca de un 33 % (RFC 5321; RFC 4648; Gmail Help).
-5. **Curación y versionado.** Solo tras confirmación determinista/agéntica y revisión
-   humana (o muestreo acordado) se extraen perfiles y se actualiza
+5. **Curación y versionado.** La curación local ya extrae perfiles y actualiza
    `datasets/escaneo-guias/` con manifiesto nuevo, hashes, splits sin fuga y
-   `validar.py` en verde. Mientras tanto, la captura permanece `pendiente_confirmacion`
-   y fuera del entrenamiento de producción.
+   `validar.py` en verde, pero solo tras la confirmación explícita del mantenedor; el
+   agente no puede confirmar la etiqueta por su cuenta. La ingesta automática desde el
+   correo debe seguir el mismo control humano antes de ejecutar la curación.
 6. **Privacidad y retención.** Definir plazo de conservación, borrado verificable,
    acceso restringido y, si aplica, cifrado en reposo del staging. La política PII
    debe actualizarse cuando se elija el proveedor de buzón/almacenamiento.

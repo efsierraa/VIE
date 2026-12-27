@@ -21,12 +21,16 @@ def test_dataset_valido_y_reproducible():
     assert "OK" in r.stdout
     manifiesto = json.loads((DATASET / "manifest.json").read_text(encoding="utf-8"))
     assert manifiesto["name"] == "escaneo-guias"
+    assert manifiesto["version"] == "2026-12-27.14"
     assert manifiesto["main_video"] == "2026-12-26 07-29-19.mp4"
+    assert "48921117900" in manifiesto["labels"]
     raw = json.loads((DATASET / "raw-material.json").read_text(encoding="utf-8"))
     expected_labels = {t for e in raw["files"] for t in e.get("groundtruth", [])}
     assert set(manifiesto["labels"]) == expected_labels
     assert set(manifiesto["real"]["by_label"]) == expected_labels
-    assert manifiesto["real"]["splits"] == {"train": 1613, "val": 251, "test": 208}
+    assert manifiesto["real"]["splits"] == {"train": 1661, "val": 258, "test": 210}
+    assert manifiesto["real"]["count"] == 2129
+    assert manifiesto["real"]["by_label"]["48921117900"] == 57
     assert any(p["license"] == "MIT" for p in manifiesto["public"])
     assert manifiesto["raw_material"]["path"] == "raw-material.json"
 

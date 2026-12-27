@@ -33,8 +33,20 @@ def validar_manifiesto(manifiesto):
             falla(f"no existe {rel}")
         if sha256(ruta) != esperado:
             falla(f"SHA-256 distinto para {rel}")
-    if manifiesto["main_video"] not in {v["id"] for v in manifiesto["videos"]}:
+    ids_videos = [v["id"] for v in manifiesto["videos"]]
+    ids_unicos = set(ids_videos)
+    if len(ids_videos) != len(ids_unicos):
+        duplicados = sorted({v for v in ids_videos if ids_videos.count(v) > 1})
+        falla(f"hay ids de video duplicados: {duplicados}")
+    for video in manifiesto["videos"]:
+        if video.get("role") not in {"principal", "secundario", "developer"}:
+            falla(f"rol de video inválido en {video.get('id')!r}")
+    if manifiesto["main_video"] not in ids_unicos:
         falla("main_video no está en videos")
+    capturas = [v.get("capture_uuid") for v in manifiesto["videos"] if v.get("capture_uuid")]
+    if len(capturas) != len(set(capturas)):
+        duplicadas = sorted({c for c in capturas if capturas.count(c) > 1})
+        falla(f"hay capture_uuid duplicados: {duplicadas}")
     pub = DS / "public" / "123metro"
     for nombre in ("00000.png", "00000.npz", "00001.png", "00001.npz", "manifest-muestra.jsonl"):
         if not (pub / nombre).is_file():

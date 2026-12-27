@@ -22,7 +22,9 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-26.13`: añade tres videos nuevos, `2026-12-26 07-28-18.mp4` (18,13 s, guía `6942103171574`, 37 perfiles), `2026-12-26 07-28-49.mp4` (23,05 s, guía `IA0096322190`, 98 perfiles) y `2026-12-26 07-29-19.mp4` (26,03 s, guía `48886087118`, 116 perfiles); **251 perfiles reales nuevos** y total de **2 072 observaciones reales** (1 613 train / 251 val / 208 test) de dieciocho videos. Los videos nuevos usan bloques temporales de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. El video principal actual es `07-29-19.mp4`.
+`2026-12-27.14`: añade la captura de `/developer` `captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s, grabada a 640×480 con la cámara del navegador, guía `48921117900`, 57 perfiles); **57 perfiles reales nuevos** y total de **2 129 observaciones reales** (1 661 train / 258 val / 210 test) de diecinueve videos. La captura usa el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también el sidecar de la captura. El video principal actual sigue siendo `07-29-19.mp4`.
+
+La versión anterior `2026-12-26.13` incorporó tres videos OBS (`07-28-18`, `07-28-49`, `07-29-19`) con 251 perfiles reales nuevos y sus tres muestras de cámara.
 
 ## Contenido
 
@@ -32,7 +34,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 2 072 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 2 129 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -44,7 +46,8 @@ datasets/escaneo-guias/
 Los videos de entrada se capturaron con OBS a 1920×1080 y 60 fps; la cámara útil
 ocupa `640×480` en `(618, 319)`. El video principal actual es
 `ignored/test_material/2026-12-26 07-29-19.mp4` (26,03 s) con la guía
-`48886087118` y 116 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
+`48886087118` y 116 perfiles; la captura developer `captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm`
+(25,148 s, 640×480, guía `48921117900`) aporta 57 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
 `21-45-49` (83), `21-45-11` (90), `21-39-53` (97), `14-22-46` (169), `14-22-14` (45),
 `19-12-39` (151), `22-33-30` (183), `22-07-31` (237), `20-55-16` (284), `17-31-53` (137),
 `17-08-34` (91), `16-38-59` (63), `14-39-59` (81), `11-37-41` (74) y `07-25-38` (36)
@@ -62,7 +65,13 @@ conservan sus perfiles. Las guías son:
 - `6942103171574` (video `07-28-18`)
 - `IA0096322190` (video `07-28-49`)
 - `48886087118` (video `07-29-19`)
+- `48921117900` (captura developer `3ffbdc91-bac5-4e41-946c-1c34a34c9ab9`)
 
+En `2026-12-27.14` se admitió la captura developer con el mismo criterio
+(`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`)
+y muestreo a 10 fps del video de 640×480; se descartó un perfil vecino en el borde
+de val para evitar fuga entre splits. El sidecar JSON queda catalogado en
+`raw-material.json` junto al video, sin bytes de video en la base.
 En `2026-12-26.13` se admitieron perfiles de los tres videos nuevos con criterio
 propio para códigos pequeños y de baja resolución (`width >= 100 px`, `filas >= 5`,
 `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`), porque sus módulos miden
@@ -75,6 +84,13 @@ entre perfil completo y zona del código >= 0.30, `w >= 0.8`) para incluir las g
 borrosas y los primeros cuadros del video; los videos previos mantienen su criterio. Los videos fuente no se versionan en el repo (pesan decenas de MB);
 su ruta y SHA-256 quedan en el manifiesto y en `raw-material.json`.
 
+Las entradas de `videos` de videos OBS históricos usan `role: "secundario"` o
+`"principal"` y solo `source_path`/`source_sha256`. Las capturas de `/developer`
+usan `role: "developer"` y añaden `capture_uuid`, `sidecar_path` y
+`sidecar_sha256`; el sidecar también queda catalogado en `raw-material.json`
+como `type: "sidecar"`. El `id` de esas capturas es el nombre canónico
+`captura-<uuid>.<ext>` del archivo de video.
+
 Cada perfil real del `.npz` tiene 640 muestras:
 
 - `x_raw`: perfil de tinta tal como sale de la extracción (rango aproximado 0–255).
@@ -83,9 +99,9 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (1 613), `val` (251) o `test` (208); en videos previos por bloques
-temporales y en los videos nuevos por bloques alternos con guarda de vecinos,
-descritos en `manifest.json`
+- `split`: `train` (1 661), `val` (258) o `test` (210); en videos previos por bloques
+temporales y en los videos nuevos y la captura developer por bloques alternos con
+guarda de vecinos, descritos en `manifest.json`
   orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
   nunca aparece en dos splits y no se separan cuadros vecinos inmediatos entre splits.
 
@@ -129,5 +145,6 @@ y ArteLab Medium Barcode 1D.
 ```powershell
 .venv\Scripts\python datasets\escaneo-guias\validar.py
 .venv\Scripts\python -m pytest -q tests\test_dataset_escaneo.py tests\test_restauracion_barras.py
+python scripts\curar_captura_developer.py --json <sidecar> --video <video> --aplicar --etiqueta-confirmada <etiqueta>
 python scripts\restauracion\dataset_publico.py --bucket mid --muestras 5
 ```

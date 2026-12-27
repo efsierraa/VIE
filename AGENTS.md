@@ -504,15 +504,29 @@ python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--
    activa con `developer_mode`; con `--forzar` corrige una `dataset_version` ya marcada
    y renueva `ingestado_at`.
 3. La marca no guarda el video en la base, no cambia `email_status` ni `label_status`,
-   no confirma la etiqueta y no modifica `datasets/escaneo-guias/`. La inclusión del
-   video en el dataset curado es un PR de curación aparte con su manifiesto, pruebas,
-   bitácora y headline.
-4. La base configurada por `VIE_DATABASE_URL` (en producción, PostgreSQL en
+   no confirma la etiqueta y no modifica `datasets/escaneo-guias/`.
+4. Para curar y versionar la captura en el dataset curado, un agente usa
+   `scripts/curar_captura_developer.py --json <ruta>/captura-<uuid>.json --video <ruta> [--aplicar]`:
+   valida sidecar, video y fila; extrae perfiles reales con filtro de calidad, splits
+   por bloques de 8 y guarda de vecinos; actualiza `real/perfiles.npz`, muestras,
+   `raw-material.json`, `manifest.json` y valida con `validar.py`. Por defecto es
+   dry-run; `--aplicar` escribe el dataset y marca en la base `label_status =
+   "confirmada"`, `dataset_version` e `ingestado_at`.
+   **Confirmación obligatoria de etiqueta:** antes de usar `--aplicar`, el agente
+   debe pedir explícitamente al mantenedor que confirme que `capture.label` es la
+   etiqueta correcta de la captura. Solo si el mantenedor confirma, el agente ejecuta
+   con `--etiqueta-confirmada <etiqueta>` usando exactamente el valor de
+   `capture.label` (o deja que el mantenedor escriba la etiqueta en una terminal
+   interactiva). El agente nunca confirma la etiqueta por sí mismo ni la
+   supone confirmada por el sidecar, la fila o la coincidencia de lectura; sin esa
+   confirmación no modifica el dataset ni la base. La curación no reentrena modelos;
+   el cambio de dataset y su bitácora/headline siguen en PR con sus pruebas.
+5. La base configurada por `VIE_DATABASE_URL` (en producción, PostgreSQL en
    `RAILWAY_DATABASE_PUBLIC_URL`) se usa solo con instrucción explícita del mantenedor
    para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env`, no se
    imprimen la URL ni secretos ni PII de logs/metadatos, y las pruebas usan SQLite
    aislado. `--dataset-version` solo se pasa cuando la captura realmente entró al
-   dataset curado; el marcado manual no sustituye la confirmación de la etiqueta.
+   dataset curado; el marcado manual no sustituye la confirmación ni la curación.
 
 ## Bitácora de experimentos
 

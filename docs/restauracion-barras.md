@@ -570,3 +570,18 @@ candidato de menor residuo. El límite sigue: 11/50 held-out y 38/251
 en los videos nuevos; la precisión de bits global incluye el fondo y no equivale a
 lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
 plantilla/geometría.
+
+### Captura developer `3ffbdc91-bac5-4e41-946c-1c34a34c9ab9` (dataset `.14`)
+
+El dataset `2026-12-27.14` añade **57 perfiles reales** de la captura de
+`/developer` `captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s,
+640×480, `video/webm`, guía `48921117900` confirmada por el mantenedor): 58
+candidatos extraídos, 57 curados (48 train / 7 val / 2 test) con el filtro
+`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`,
+`w >= 0.8` y guarda de vecinos. Total: **2 129** perfiles reales en diecinueve
+videos (`1 661 train / 258 val / 210 test`); tres muestras nuevas quedan en
+`real/muestras/` y el sidecar se cataloga en `raw-material.json`. El pipeline
+está en `scripts/curar_captura_developer.py` y
+`scripts/restauracion/captura_developer.py`; la confirmación de etiqueta es
+obligatoria antes de `--aplicar`. No se reentrenó ningún modelo y las métricas de
+v21/v22 siguen siendo las del dataset `.13`.
