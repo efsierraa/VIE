@@ -32,12 +32,22 @@
       "opciones": 2,
       "select_deshabilitado": false,
       "estado": "Se encontró 1 cámara.",
+      "seleccion": {
+        "texto_seleccionado": "fake_device_0",
+        "valor_seleccionado": "908103f1699594ade74b5a331cc4a0fc6d8e24f4495c159e3cc1a0d7156185fa",
+        "estabilizacion_marcada": true
+      },
       "guardada": {
         "abierto": false,
-        "camara_guardada": "b0d7a5970488829fc9aa0bb5aa97a80d8c33b050026fc3fa2bd03b961f56bff4",
-        "estabilizacion_guardada": null,
+        "camara_guardada": "908103f1699594ade74b5a331cc4a0fc6d8e24f4495c159e3cc1a0d7156185fa",
+        "estabilizacion_guardada": "1",
         "foco_toggle": true,
         "menu_cerrado": true
+      },
+      "escape": {
+        "abierto": false,
+        "foco_toggle": true,
+        "aria_expanded": "false"
       }
     },
     "revision": {
@@ -46,11 +56,11 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.203",
-      "fin_max": "2.203",
+      "inicio_max": "2.211",
+      "fin_max": "2.211",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
-      "scroll_width": 1265,
-      "client_width": 1265
+      "scroll_width": 1280,
+      "client_width": 1280
     },
     "movil_390": {
       "scroll_width": 390,
@@ -79,17 +89,17 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.webm": {
-          "bytes": 75042,
+        "captura-6c791b39-98df-4536-b797-3f231c18471d.webm": {
+          "bytes": 80141,
           "tipo": "video/webm"
         },
-        "captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.json": {
-          "bytes": 5309,
+        "captura-6c791b39-98df-4536-b797-3f231c18471d.json": {
+          "bytes": 5061,
           "tipo": "application/json"
         }
       },
       "camara_sidecar": {
-        "device_id": "b0d7a5970488829fc9aa0bb5aa97a80d8c33b050026fc3fa2bd03b961f56bff4",
+        "device_id": "908103f1699594ade74b5a331cc4a0fc6d8e24f4495c159e3cc1a0d7156185fa",
         "etiqueta": "fake_device_0",
         "facing_mode": "",
         "ancho_px": 640,
@@ -131,19 +141,19 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:27c61ec3-8b85-44c7-bcad-0cf181cac45f",
+        "captura:6c791b39-98df-4536-b797-3f231c18471d",
         "carpeta"
       ],
-      "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f"
+      "uuid": "6c791b39-98df-4536-b797-3f231c18471d"
     },
     "base_datos": {
-      "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f",
+      "uuid": "6c791b39-98df-4536-b797-3f231c18471d",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 75042,
-      "sha256": "94ecc3693f3f28b8fdd0c33107e99eb402a81275405940682c5eb8e580a447a5",
+      "video_size": 80141,
+      "sha256": "16799fdc8367c1a8006516315596406082c8bac4507f95098612d6b3970c7063",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -155,17 +165,17 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:27c61ec3-8b85-44c7-bcad-0cf181cac45f",
+        "captura:6c791b39-98df-4536-b797-3f231c18471d",
         "carpeta"
       ],
       "base_datos": {
-        "uuid": "27c61ec3-8b85-44c7-bcad-0cf181cac45f",
+        "uuid": "6c791b39-98df-4536-b797-3f231c18471d",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 75042,
-        "sha256": "94ecc3693f3f28b8fdd0c33107e99eb402a81275405940682c5eb8e580a447a5",
+        "video_size": 80141,
+        "sha256": "16799fdc8367c1a8006516315596406082c8bac4507f95098612d6b3970c7063",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true

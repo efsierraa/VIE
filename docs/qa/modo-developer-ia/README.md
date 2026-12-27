@@ -25,13 +25,13 @@
 
 | Archivo | Vista | Qué demuestra |
 |---|---|---|
-| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Tres pasos visibles (`1. Grabar`, `2. Revisar y editar`, `3. Etiquetar y confirmar`), aviso de privacidad con guardado local, estado de carpeta local y botón `Elegir carpeta local`; Configuración de cámara ya no está en la tarjeta |
+| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Pasos `1. Grabar` y `3. Etiquetar y confirmar` visibles (el paso 2 aparece tras grabar), aviso de privacidad con guardado local, estado de carpeta local y botón `Elegir carpeta local`; Configuración de cámara ya no está en la tarjeta |
 | `escritorio-1280-menu-developer.png` | `/developer`, 1280×900 | Menú flotante abierto con `Configuración de cámara` como acción del menú, después del separador y junto al asistente |
-| `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido abierto desde el menú (que quedó cerrado), con la cámara falsa elegida, casilla de estabilización por ráfaga y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
+| `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido abierto desde el menú (que quedó cerrado), con `fake_device_0` seleccionada, la casilla de estabilización por ráfaga marcada y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
 | `escritorio-1280-revision.png` | `/developer`, 1280×900 | Vista previa reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
 | `escritorio-1280-etiquetada.png` | `/developer`, 1280×900 | Etiqueta válida, notas, confianza y botones habilitados tras marcar la confirmación |
 | `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida y recordada con botón `Cambiar carpeta local`, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
-| `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta, confirmación y tabla sin desborde horizontal |
+| `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta y confirmación sin desborde de página; la tabla queda en `.table-wrap` con scroll horizontal interno |
 | `movil-390-menu-developer.png` | `/developer`, 390×844 | Menú flotante abierto en móvil con `Configuración de cámara`, sin desborde horizontal |
 | `movil-390-config-camara.png` | `/developer`, 390×844 | Diálogo de configuración de cámara abierto desde el menú en móvil, a 356 px de ancho útil y sin desborde |
 | `movil-320-revision.png` | `/developer`, 320×720 | Los tres pasos y el tramo a 320 px sin desborde |
@@ -50,34 +50,38 @@
   `#lab-ia` sin botón de cámara (`en_menu: true`, `separador_antes: true`,
   `en_tarjeta: false`, texto `Configuración de cámara`). Al pulsar la acción se cerró
   el menú y se abrió `#dialogo-config-camara` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId b0d7a597…`) seleccionable, la estabilización por ráfaga y
-  sin la casilla `#config-camara-restauracion-ia`. **Guardar** cerró el diálogo y
-  devolvió el foco a `#menu-toggle` (`foco_toggle: true`); el guardado dejó en
-  `localStorage` `vie_camara_id = b0d7a5970488829fc9aa0bb5aa97a80d8c33b050026fc3fa2bd03b961f56bff4`
-  y la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil
-  el menú abrió a 206 px de panel y el diálogo quedó a 356 px, ambos sin desborde
-  horizontal.
+  (`fake_device_0`, `deviceId 908103…`) seleccionable, la estabilización por ráfaga y
+  sin la casilla `#config-camara-restauracion-ia`. Se seleccionó `fake_device_0` y se
+  marcó la casilla de estabilización (`seleccion: {texto_seleccionado: "fake_device_0",
+  estabilizacion_marcada: true}`); **Guardar** cerró el diálogo y devolvió el foco a
+  `#menu-toggle` (`foco_toggle: true`), con `vie_camara_id = 908103f1699594ade74b5a331cc4a0fc6d8e24f4495c159e3cc1a0d7156185fa`
+  y `vie_estabilizacion_imagen = "1"` en `localStorage`. El código de
+  `CamaraDispositivo` aplica `deviceId: {exact: id}` a la cámara guardada; el sidecar
+  de la captura registró el mismo `device_id` `908103…`. Al reabrir el diálogo desde el
+  menú y pulsar `Escape`, el diálogo cerró, el foco volvió a `#menu-toggle` y
+  `aria-expanded` quedó en `false`. En móvil el menú abrió a 206 px de panel y el
+  diálogo quedó a 356 px, ambos sin desborde horizontal.
 - **Carpeta local persistente y modificable:** al pulsar `Elegir carpeta local` el
   estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí; el
   servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
   se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
   Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
-  ["captura:27c61ec3-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  ["captura:6c791b39-…", "carpeta"]`): el estado siguió mostrando la carpeta
   `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
 - **Guardado local:** al guardar se escribieron en el manejador OPFS
-  `captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.webm` (75 042 bytes, `video/webm`) y
-  `captura-27c61ec3-8b85-44c7-bcad-0cf181cac45f.json` (5 309 bytes,
+  `captura-6c791b39-98df-4536-b797-3f231c18471d.webm` (80 141 bytes, `video/webm`) y
+  `captura-6c791b39-98df-4536-b797-3f231c18471d.json` (5 061 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:27c61ec3-8b85-44c7-bcad-0cf181cac45f`.
+  `captura:6c791b39-98df-4536-b797-3f231c18471d`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `b0d7a597…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `908103…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 75042`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 80141`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
@@ -94,9 +98,10 @@
   mismo `503`. Las dos entradas de red `503` son esperadas; no hubo excepciones de
   JavaScript ni errores de consola inesperados.
 - **Layout:** `scrollWidth == clientWidth` en 1280, 390 y 320 para `/developer`, y en
-  1280 y 390 para `/plataforma`; los tres pasos quedan visibles en móvil, el menú
-  flotante móvil mide 206 px y la lista móvil de capturas no desborda. También se
-  comprobó en la QA que Guardar no lanza excepciones de JavaScript.
+  1280 y 390 para `/plataforma`; los tres pasos quedan visibles en móvil en estado de
+  revisión, el menú flotante móvil mide 206 px y la lista móvil de capturas queda dentro
+  de `.table-wrap` con scroll horizontal interno sin desbordar la página. También se
+  comprobó que Guardar y Escape no lanzan excepciones de JavaScript.
 - **Plataforma:** la tarjeta `#modo-developer` lista `guarda_qa`, no tiene
   `input[name=material_dir]` ni texto de carpeta del servidor, y explica que el video
   queda en el equipo local y se envía a soporte al mandarlo.
