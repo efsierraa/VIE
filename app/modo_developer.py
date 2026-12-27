@@ -772,11 +772,23 @@ def _payload_sidecar(contenido: bytes) -> dict:
     if not isinstance(etiqueta_cruda, str):
         raise CapturaInvalida("error.api.developer_etiqueta_invalida")
     etiqueta = normalizar_etiqueta(etiqueta_cruda)
-    label_status = capture.get("label_status") or "pendiente_confirmacion"
-    if label_status not in ("pendiente_confirmacion", "confirmada", "rechazada"):
+    label_status_crudo = capture.get("label_status")
+    if label_status_crudo is None:
+        label_status = "pendiente_confirmacion"
+    elif isinstance(label_status_crudo, str) and label_status_crudo in (
+        "pendiente_confirmacion", "confirmada", "rechazada"
+    ):
+        label_status = label_status_crudo
+    else:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
-    label_source = capture.get("label_source") or "humano"
-    if not isinstance(label_source, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", label_source):
+    label_source_crudo = capture.get("label_source")
+    if label_source_crudo is None:
+        label_source = "humano"
+    elif isinstance(label_source_crudo, str) and re.fullmatch(
+        r"[a-z][a-z0-9_]{0,15}", label_source_crudo
+    ):
+        label_source = label_source_crudo
+    else:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
     label_confidence = _confianza_sidecar(capture.get("label_confidence"))
     label_notes_crudo = capture.get("label_notes")
@@ -785,6 +797,12 @@ def _payload_sidecar(contenido: bytes) -> dict:
     label_notes = normalizar_notas_etiqueta(label_notes_crudo)
     label_confirmed_at = _leer_fecha_utc(capture.get("label_confirmed_at"))
     created_at = _leer_fecha_utc(capture.get("created_at"), obligatoria=True)
+    if created_at > utcnow() + timedelta(minutes=5):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    if label_confirmed_at is not None and label_confirmed_at < created_at:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    if label_status != "pendiente_confirmacion" and label_confirmed_at is None:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
     duracion = normalizar_duracion(capture.get("duration_ms"))
     metadata_cruda = capture.get("metadata")
     if metadata_cruda is None:
@@ -817,8 +835,7 @@ def _payload_sidecar(contenido: bytes) -> dict:
             or isinstance(fin, bool)
         ):
             raise CapturaInvalida("error.api.developer_metadatos_invalidos")
-        limite = duracion or MAX_DURACION_MS
-        if not (0 <= inicio < fin <= limite):
+        if duracion <= 0 or not (0 <= inicio < fin <= duracion):
             raise CapturaInvalida("error.api.developer_metadatos_invalidos")
         if recorte_meta is not None and (
             recorte_meta["inicio_ms"] != inicio or recorte_meta["fin_ms"] != fin
@@ -826,6 +843,8 @@ def _payload_sidecar(contenido: bytes) -> dict:
             raise CapturaInvalida("error.api.developer_metadatos_invalidos")
         recorte = {"inicio_ms": inicio, "fin_ms": fin}
     else:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    if recorte is not None and duracion <= 0:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
     logs_crudos = datos.get("logs", [])
     if not isinstance(logs_crudos, list):
@@ -921,7 +940,7 @@ def cargar_sidecar_manual(
     ruta_json: str | Path,
     ruta_video: str | Path | None = None,
 ) -> dict:
-    ruta = Path(ruta_json)
+    ruta = Path(ruta_json).resolve()
     try:
         contenido = ruta.read_bytes()
     except OSError as exc:
@@ -938,7 +957,7 @@ def cargar_sidecar_manual(
         if Path(nombre).name != nombre or ".." in Path(nombre).parts:
             raise CapturaInvalida("error.api.developer_archivo_invalido")
         ruta_v = ruta.parent.joinpath(nombre)
-        if ruta_v.parent.resolve() != ruta.parent.resolve():
+        if ruta_v.parent.resolve() != ruta.parent:
             raise CapturaInvalida("error.api.developer_archivo_invalido")
     try:
         if not ruta_v.is_file():
@@ -977,6 +996,8 @@ def verificar_captura_manual(db: Session, captura: DeveloperCapture, payload: di
     ):
         raise CapturaInvalida("error.api.developer_captura_conflicto")
     if (captura.duration_ms or 0) != payload["duration_ms"]:
+        raise CapturaInvalida("error.api.developer_captura_conflicto")
+    if captura.created_at != payload["created_at"]:
         raise CapturaInvalida("error.api.developer_captura_conflicto")
     recorte = payload["recorte"]
     if (

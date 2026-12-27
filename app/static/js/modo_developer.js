@@ -1423,11 +1423,12 @@
 
   function estadoIngestaDe(captura) {
     if (!captura || captura.ingestado_at === null || captura.ingestado_at === undefined) return "pendiente";
-    return captura.ingested_from === "manual" ? "manual" : "subida";
+    if (captura.ingested_from === "manual") return "manual";
+    return captura.ingested_from === "app" ? "subida" : "pendiente";
   }
 
-  function textoEstadoIngesta(captura) {
-    return texto(CLAVES_INGESTA[estadoIngestaDe(captura)] || CLAVES_INGESTA.pendiente);
+  function textoEstadoIngesta(estado) {
+    return texto(CLAVES_INGESTA[estado] || CLAVES_INGESTA.pendiente);
   }
 
   function agregarFilaCaptura(captura) {
@@ -1467,11 +1468,12 @@
     chipEnvio.textContent = textoEstadoEnvio(captura.email_status);
     estadoEnvio.appendChild(chipEnvio);
     celdas.push(estadoEnvio);
+    const ingestaEstado = estadoIngestaDe(captura);
     const estadoIngesta = document.createElement("td");
     const chipIngesta = document.createElement("span");
     chipIngesta.className = "chip";
-    chipIngesta.dataset.estadoIngesta = estadoIngestaDe(captura);
-    chipIngesta.textContent = textoEstadoIngesta(captura);
+    chipIngesta.dataset.estadoIngesta = ingestaEstado;
+    chipIngesta.textContent = textoEstadoIngesta(ingestaEstado);
     estadoIngesta.appendChild(chipIngesta);
     celdas.push(estadoIngesta);
     const acciones = document.createElement("td");
@@ -1513,8 +1515,13 @@
     }
     const chipIngesta = fila.querySelector("[data-estado-ingesta]");
     if (chipIngesta) {
-      chipIngesta.dataset.estadoIngesta = estadoIngestaDe(captura);
-      chipIngesta.textContent = textoEstadoIngesta(captura);
+      const ingestaEstado = estadoIngestaDe(captura);
+      chipIngesta.dataset.estadoIngesta = ingestaEstado;
+      chipIngesta.textContent = textoEstadoIngesta(ingestaEstado);
+    }
+    const etiquetaCelda = fila.querySelector("td");
+    if (etiquetaCelda && etiquetaCelda.firstChild && captura.label) {
+      etiquetaCelda.firstChild.textContent = captura.label;
     }
     const acciones = fila.querySelector(".developer-acciones");
     const boton = acciones ? acciones.querySelector("[data-enviar-captura]") : null;
