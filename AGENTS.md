@@ -161,6 +161,13 @@ entorno del host.
   contenga `test`, exige `VIE_TEST_DB_RESET=1` para vaciar su esquema y, si no hay
   URL de pruebas, usa SQLite local en lugar de `VIE_DATABASE_URL`. Los archivos
   `.env` e `ignored/` no se versionan ni se comparten.
+- **Base de producción en Railway.** La URL de PostgreSQL de producción está en
+  `RAILWAY_DATABASE_PUBLIC_URL`; `VIE_DATABASE_URL` en el entorno local puede
+  apuntar a otra base, por ejemplo SQLite. Con instrucción explícita del mantenedor
+  para una tarea concreta, el agente puede usar `RAILWAY_DATABASE_PUBLIC_URL` como
+  `VIE_DATABASE_URL` del proceso, sin imprimir, copiar ni registrar el valor. Esta
+  regla no amplía la autorización general para usar secretos de producción ni
+  permite que las pruebas apunten a producción.
 - **Operaciones destructivas.** Toda operación destructiva o potencialmente
   irreversible sobre una base de datos requiere aprobación explícita previa de un
   mantenedor humano, por operación. Incluye `DROP`, `TRUNCATE`, `DELETE` masivo o
@@ -500,8 +507,9 @@ python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--
    no confirma la etiqueta y no modifica `datasets/escaneo-guias/`. La inclusión del
    video en el dataset curado es un PR de curación aparte con su manifiesto, pruebas,
    bitácora y headline.
-4. La base configurada por `VIE_DATABASE_URL` se usa solo con instrucción explícita del
-   mantenedor para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env`, no se
+4. La base configurada por `VIE_DATABASE_URL` (en producción, PostgreSQL en
+   `RAILWAY_DATABASE_PUBLIC_URL`) se usa solo con instrucción explícita del mantenedor
+   para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env`, no se
    imprimen la URL ni secretos ni PII de logs/metadatos, y las pruebas usan SQLite
    aislado. `--dataset-version` solo se pasa cuando la captura realmente entró al
    dataset curado; el marcado manual no sustituye la confirmación de la etiqueta.
