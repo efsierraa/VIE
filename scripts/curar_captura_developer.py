@@ -84,7 +84,7 @@ def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, sal
     return False
 
 
-def _rutas_material(payload: dict, args) -> tuple[Path, Path, Path]:
+def _rutas_material(payload: dict, args) -> tuple[Path, Path]:
     ruta_json = Path(args.json_path).resolve()
     raiz = Path(args.raiz_material).resolve() if args.raiz_material else ruta_json.parent.resolve()
     if args.video:
@@ -100,7 +100,7 @@ def _rutas_material(payload: dict, args) -> tuple[Path, Path, Path]:
         raise curacion.ErrorCuracion(
             "El sidecar y el video deben estar dentro de --raiz-material."
         ) from exc
-    return raiz, ruta_json, ruta_video
+    return raiz, ruta_video
 
 
 def _cargar_captura_db(db, payload: dict, *, registrar: bool):
@@ -146,13 +146,17 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str):
         db.add(nueva)
         try:
             db.commit()
-            db.refresh(nueva)
         except IntegrityError as exc:
             db.rollback()
             raise curacion.ErrorCuracion("No se pudo registrar la captura en la base.") from exc
         except Exception:
             db.rollback()
             raise
+        try:
+            db.refresh(nueva)
+        except Exception:
+            # El commit ya quedó firme; un refresco fallido no debe revertir el dataset.
+            pass
         return nueva
     captura.label_status = "confirmada"
     captura.dataset_version = version
@@ -166,10 +170,14 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str):
     captura.updated_at = ahora
     try:
         db.commit()
-        db.refresh(captura)
     except Exception:
         db.rollback()
         raise
+    try:
+        db.refresh(captura)
+    except Exception:
+        # El commit ya quedó firme; un refresco fallido no debe revertir el dataset.
+        pass
     return captura
 
 
@@ -295,14 +303,13 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
-        raiz, ruta_json, ruta_video = _rutas_material(payload, args)
+        raiz, ruta_video = _rutas_material(payload, args)
         sidecar_rel = ruta_json.relative_to(raiz).as_posix()
         video_rel = ruta_video.relative_to(raiz).as_posix()
         sidecar_bytes = ruta_json.read_bytes()
         captura_datos = {
             "uuid": payload["uuid"],
             "label": payload["label"],
-            "video_archivo": payload["video_archivo"],
             "video_id": payload["video_archivo"],
             "video_rel": video_rel,
             "sidecar_rel": sidecar_rel,
@@ -349,10 +356,17 @@ def main(argv: list[str] | None = None) -> int:
                         f"{version_curada} y la base quedó confirmada con esa versión."
                     )
                     return 0
+                if not args.aplicar:
+                    print(
+                        f"La captura ya figura en el dataset {version_curada}, pero la fila de "
+                        "developer_captures no coincide con esa versión. Este dry-run no modificó "
+                        "nada; para reconciliar ejecuta con --aplicar --etiqueta-confirmada <etiqueta>.",
+                        file=sys.stderr,
+                    )
+                    return 2
                 raise curacion.ErrorCuracion(
-                    "La captura ya figura en el dataset pero la fila de la base no está "
-                    f"confirmada con dataset_version={version_curada}. Vuelve a ejecutar con "
-                    "--aplicar --etiqueta-confirmada <etiqueta> para reconciliar la base."
+                    "La captura ya figura en el dataset pero falta la fila de la base para "
+                    f"dataset_version={version_curada}; registra la captura antes de reconciliar."
                 )
             if args.aplicar and estado_base != "confirmada":
                 if not _confirmar_etiqueta(payload, args):

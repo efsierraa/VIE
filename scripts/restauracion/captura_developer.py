@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -83,7 +84,7 @@ class CapturaYaCurada(ErrorCuracion):
 
 
 def siguiente_version(version_actual: str, fecha: str | None = None) -> str:
-    """Incrementa el consecutivo global de la versión del dataset."""
+    """Incrementa el consecutivo global; no se reinicia al cambiar de día."""
     match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.(\d+)", str(version_actual or ""))
     if not match:
         raise ErrorCuracion(f"Versión de dataset inválida: {version_actual!r}")
@@ -103,18 +104,22 @@ def perfil_califica(texto: str, g, nr: int, quality) -> bool:
     if not texto or len(g) < 2 or len(quality) < 3:
         return False
     try:
-        valores = [float(g[0]), float(g[1]), float(quality[0]), float(quality[1]), float(quality[2])]
+        x0 = float(g[0])
+        ancho_modulo = float(g[1])
+        corr_hp = float(quality[0])
+        corr_ls = float(quality[1])
+        corr_xy = float(quality[2])
     except (TypeError, ValueError, IndexError):
         return False
-    if not all(math.isfinite(v) for v in valores):
+    if not all(math.isfinite(v) for v in (x0, ancho_modulo, corr_hp, corr_ls, corr_xy)):
         return False
-    ancho_etiqueta = (len(str(texto)) * 11 + 13) * valores[1]
+    ancho_etiqueta = (len(str(texto)) * 11 + 13) * ancho_modulo
     return (
         ancho_etiqueta >= MIN_ANCHO_ETIQUETA
-        and valores[1] >= MIN_ANCHO_MODULO
+        and ancho_modulo >= MIN_ANCHO_MODULO
         and int(nr) >= MIN_FILAS_ALINEADAS
-        and valores[2] >= MIN_CORR_HP
-        and valores[4] >= MIN_CORR_XY
+        and corr_hp >= MIN_CORR_HP
+        and corr_xy >= MIN_CORR_XY
     )
 
 
@@ -237,38 +242,40 @@ def decodificar_cuadros_video(
         exe, "-v", "error", "-i", str(ruta),
         "-vf", f"fps={int(fps)}", "-f", "rawvideo", "-pix_fmt", "gray", "-",
     ]
-    try:
-        proceso = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    except (subprocess.SubprocessError, OSError) as exc:
-        raise ErrorCuracion(f"No se pudo iniciar ffmpeg para decodificar el video: {exc}") from exc
-    nbytes = ESPACIO_PERFIL * ALTO_CUADRO
-    cuadros = []
-    try:
-        while True:
-            buf = proceso.stdout.read(nbytes)
-            if not buf:
-                break
-            if len(buf) != nbytes:
-                raise ErrorCuracion("El video terminó con un cuadro incompleto.")
-            cuadros.append(np.frombuffer(buf, np.uint8).reshape(ALTO_CUADRO, ESPACIO_PERFIL).copy())
-        error_ffmpeg = proceso.stderr.read().decode("utf-8", "replace").strip()
-    finally:
-        for flujo in (proceso.stdout, proceso.stderr):
-            if flujo:
-                flujo.close()
+    error_ffmpeg = ""
+    with tempfile.TemporaryFile() as error_ffmpeg_archivo:
         try:
-            if proceso.poll() is None:
-                proceso.kill()
-            proceso.wait(timeout=10)
-        except (OSError, subprocess.TimeoutExpired):
+            proceso = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=error_ffmpeg_archivo)
+        except (subprocess.SubprocessError, OSError) as exc:
+            raise ErrorCuracion(f"No se pudo iniciar ffmpeg para decodificar el video: {exc}") from exc
+        nbytes = ESPACIO_PERFIL * ALTO_CUADRO
+        cuadros = []
+        try:
+            while True:
+                buf = proceso.stdout.read(nbytes)
+                if not buf:
+                    break
+                if len(buf) != nbytes:
+                    raise ErrorCuracion("El video terminó con un cuadro incompleto.")
+                cuadros.append(np.frombuffer(buf, np.uint8).reshape(ALTO_CUADRO, ESPACIO_PERFIL).copy())
+        finally:
+            if proceso.stdout:
+                proceso.stdout.close()
             try:
-                proceso.kill()
-            except OSError:
-                pass
-            try:
-                proceso.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
+                if proceso.poll() is None:
+                    proceso.kill()
+                proceso.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    proceso.kill()
+                except OSError:
+                    pass
+                try:
+                    proceso.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+            error_ffmpeg_archivo.seek(0)
+            error_ffmpeg = error_ffmpeg_archivo.read().decode("utf-8", "replace").strip()
     if proceso.returncode not in (0, None) or not cuadros:
         raise ErrorCuracion(
             "No se pudieron decodificar cuadros del video"
@@ -664,7 +671,8 @@ def construir_actualizacion_dataset(
             campos[campo] = np.concatenate([old[campo].astype(str), nuevos[campo].astype(str)])
         else:
             campos[campo] = np.concatenate([old[campo], nuevos[campo]])
-    if len(campos["text"]) != len(set(zip(campos["video_id"].tolist(), campos["frame"].tolist(), campos["text"].tolist()))):
+    claves_nuevas = {(video_id, int(r["frame"]), label) for r in ordenados}
+    if len(claves_nuevas) != len(ordenados):
         raise ErrorCuracion("Los perfiles nuevos duplican una clave (video_id, frame, text).")
     if not np.isfinite(campos["g"]).all() or not np.isfinite(campos["quality"]).all():
         raise ErrorCuracion("Geometría o calidad con NaN/Inf.")

@@ -84,6 +84,13 @@ entre perfil completo y zona del código >= 0.30, `w >= 0.8`) para incluir las g
 borrosas y los primeros cuadros del video; los videos previos mantienen su criterio. Los videos fuente no se versionan en el repo (pesan decenas de MB);
 su ruta y SHA-256 quedan en el manifiesto y en `raw-material.json`.
 
+Las entradas de `videos` de videos OBS históricos usan `role: "secundario"` o
+`"principal"` y solo `source_path`/`source_sha256`. Las capturas de `/developer`
+usan `role: "developer"` y añaden `capture_uuid`, `sidecar_path` y
+`sidecar_sha256`; el sidecar también queda catalogado en `raw-material.json`
+como `type: "sidecar"`. El `id` de esas capturas es el nombre canónico
+`captura-<uuid>.<ext>` del archivo de video.
+
 Cada perfil real del `.npz` tiene 640 muestras:
 
 - `x_raw`: perfil de tinta tal como sale de la extracción (rango aproximado 0–255).
