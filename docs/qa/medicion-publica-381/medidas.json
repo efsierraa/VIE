@@ -743,7 +743,9 @@
       {
         "type": "network",
         "level": "error",
-        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "/suscripcion/estado/token-inexistente",
+        "status": 404
       }
     ],
     "landing_movil_390": [],

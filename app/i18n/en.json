@@ -410,6 +410,7 @@
   "medicion.aceptar": "Accept measurement",
   "medicion.rechazar": "Necessary only",
   "medicion.preferencias": "Measurement preferences",
+  "medicion.opciones": "Measurement options",
   "medicion.estado_aceptada": "Measurement accepted.",
   "medicion.estado_rechazada": "Measurement disabled.",
   "condiciones.prueba_titulo": "Free trial",

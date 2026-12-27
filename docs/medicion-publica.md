@@ -44,6 +44,9 @@ flowchart TD
   dominios padre; las HttpOnly y las cookies de dominios de terceros no son accesibles
   ni borrables desde el navegador. El borrado es best-effort y no toca cookies globales
   de Google como `CONSENT` o `SOCS`, que gestiona Consent Mode.
+- Al rechazar se actualiza `consent` a `denied`; las etiquetas que GTM ya tenía en
+  memoria dejan de guardar cookies y medir, y se recargan solo en la siguiente navegación.
+  No se recarga la página automáticamente para no interrumpir al visitante.
 - El estado se anuncia en `#medicion-estado` (`role="status"`, `aria-live="polite"`).
 
 ## CSP y carga del contenedor

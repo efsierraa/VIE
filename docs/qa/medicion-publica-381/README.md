@@ -75,6 +75,12 @@ mismo nombre.
 | [condiciones-escritorio-1280-medicion.png](condiciones-escritorio-1280-medicion.png) | 1280×900 | Sección `/condiciones#medicion` en escritorio. |
 | [condiciones-movil-390-medicion.png](condiciones-movil-390-medicion.png) | 390×844 | Sección `/condiciones#medicion` en móvil. |
 
+`red` registra las peticiones de Google en el aterrizaje inicial de `/` y en las páginas
+sin medición (`/login` y `/suscripcion/estado/...`); en los demás escenarios se midió el
+estado de consentimiento, cookies y errores, no la lista completa de red. `errores` está
+vacío en las páginas con medición; la única entrada es el 404 esperado de la navegación a
+`/suscripcion/estado/token-inexistente`, con `url` y `status` en `medidas.json`.
+
 ## Límites de esta QA
 
 - Chromium headless en Windows, sin dispositivos móviles reales ni Safari/Firefox.

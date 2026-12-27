@@ -24,7 +24,11 @@
     || DURACION_SEGUNDOS <= 0
     || DURACION_SEGUNDOS > MAX_DURACION_COOKIE_SEGUNDOS
   ) {
-    console.warn("VIE: configuración de medición inválida; no se carga el contenedor.");
+    console.warn("VIE: configuración de medición inválida; no se carga el contenedor.", {
+      contenedor: CONTENEDOR,
+      cookie: COOKIE,
+      duracion: duracionTexto,
+    });
     return;
   }
 
@@ -34,15 +38,24 @@
     return ES_HTTPS ? "__Host-" + COOKIE : COOKIE;
   }
 
+  function cookiesActuales() {
+    const cookies = [];
+    for (const fragmento of document.cookie.split(";")) {
+      const limpio = fragmento.trim();
+      const corte = limpio.indexOf("=");
+      if (corte <= 0) continue;
+      cookies.push({
+        nombre: limpio.slice(0, corte).trim(),
+        valor: limpio.slice(corte + 1).trim(),
+      });
+    }
+    return cookies;
+  }
+
   function leerDecision() {
-    const nombre = nombreCookieDecision();
-    const parte = document.cookie
-      .split(";")
-      .map((fragmento) => fragmento.trim())
-      .find((fragmento) => fragmento.split("=")[0].trim() === nombre);
-    if (!parte) return null;
-    const valor = parte.slice(parte.indexOf("=") + 1).trim();
-    return valor === "1" || valor === "0" ? valor : null;
+    const cookie = cookiesActuales().find((c) => c.nombre === nombreCookieDecision());
+    if (!cookie) return null;
+    return cookie.valor === "1" || cookie.valor === "0" ? cookie.valor : null;
   }
 
   function guardarDecision(valor) {
@@ -50,6 +63,9 @@
     document.cookie =
       nombreCookieDecision() + "=" + valor + "; Max-Age=" + DURACION_SEGUNDOS
       + "; Path=/; SameSite=Lax" + seguro;
+    if (leerDecision() !== valor) {
+      console.warn("VIE: no se pudo guardar la preferencia de medición; aplica solo a esta página.");
+    }
   }
 
   function consentimiento(concedido) {
@@ -78,25 +94,25 @@
       || PREFIJOS_COOKIE_GOOGLE.some((prefijo) => nombre.startsWith(prefijo));
   }
 
-  const SUFIJOS_PUBLICOS = new Set([
-    "com.co", "com.mx", "com.br", "com.ar", "com.pe", "com.cl",
-    "com.ec", "com.ve", "com.pa", "com.do", "com.gt", "com.sv",
-    "com.hn", "com.ni", "com.cr", "com.py", "com.uy", "com.bo",
-    "org.co", "net.co", "edu.co", "gov.co", "co.uk",
-  ]);
+  const SEGUNDOS_NIVEL = new Set(["com", "org", "net", "edu", "gov", "mil", "gob", "co", "ind", "nom", "nic"]);
+
+  function dominioRegistrable(host) {
+    const etiquetas = host.split(".");
+    if (etiquetas.length <= 2) return host;
+    const ultima = etiquetas[etiquetas.length - 1];
+    const penultima = etiquetas[etiquetas.length - 2];
+    const tresNiveles = ultima.length === 2 && SEGUNDOS_NIVEL.has(penultima);
+    return etiquetas.slice(tresNiveles ? -3 : -2).join(".");
+  }
 
   function dominiosDeBorrado() {
     const host = window.location.hostname;
     if (!host) return [""];
     const esIp = /^[\d.]+$/.test(host) || host.includes(":");
-    const dominios = [""];
-    if (!esIp) {
-      const etiquetas = host.split(".");
-      for (let i = 0; i < etiquetas.length - 1; i++) {
-        const dominio = etiquetas.slice(i).join(".");
-        if (!SUFIJOS_PUBLICOS.has(dominio)) dominios.push("; domain=." + dominio);
-      }
-    }
+    if (esIp) return [""];
+    const dominios = ["", "; domain=." + host];
+    const registrable = dominioRegistrable(host);
+    if (registrable !== host) dominios.push("; domain=." + registrable);
     return dominios;
   }
 
@@ -104,10 +120,7 @@
     const dominios = dominiosDeBorrado();
     const seguro = ES_HTTPS ? "; Secure" : "";
     const nombres = new Set(
-      document.cookie
-        .split(";")
-        .map((fragmento) => fragmento.split("=")[0].trim())
-        .filter(esCookieGoogle)
+      cookiesActuales().map((c) => c.nombre).filter(esCookieGoogle)
     );
     nombres.forEach((nombre) => {
       dominios.forEach((dominio) => {
@@ -123,6 +136,9 @@
     script.id = ID_SCRIPT_GTM;
     script.async = true;
     if (nonce) script.setAttribute("nonce", nonce);
+    script.onerror = () => {
+      console.warn("VIE: no se pudo cargar el contenedor de medición.");
+    };
     script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(CONTENEDOR);
     document.head.appendChild(script);
   }
@@ -130,15 +146,15 @@
   // El orden es deliberado: primero el consentimiento por defecto, después el
   // contenedor. GTM se carga siempre en modo restringido para que Google Ads
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
-  const decisionInicial = leerDecision();
+  let decisionActual = leerDecision();
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
     : function () { window.dataLayer.push(arguments); };
   window.gtag("consent", "default", consentimiento(false));
   window.gtag("js", new Date());
-  if (decisionInicial === "1") window.gtag("consent", "update", consentimiento(true));
-  if (decisionInicial === "0") borrarCookiesDeMedicion();
+  if (decisionActual === "1") window.gtag("consent", "update", consentimiento(true));
+  if (decisionActual === "0") borrarCookiesDeMedicion();
   cargarContenedor();
 
   const aviso = document.querySelector("[data-medicion-aviso]");
@@ -174,6 +190,7 @@
   }
 
   function decidir(valor, texto) {
+    decisionActual = valor;
     guardarDecision(valor);
     const concedido = valor === "1";
     window.gtag("consent", "update", consentimiento(concedido));
@@ -183,7 +200,7 @@
     devolverFoco();
   }
 
-  if (leerDecision() === null) mostrarAviso(false);
+  if (decisionActual === null) mostrarAviso(false);
   else ocultarAviso();
 
   if (aceptar) {
@@ -203,6 +220,7 @@
   document.addEventListener("keydown", (evento) => {
     if (evento.key !== "Escape" || !aviso || aviso.hidden) return;
     if (!aviso.contains(document.activeElement)) return;
+    if (decisionActual === null) return;
     evento.preventDefault();
     ocultarAviso();
     devolverFoco();
