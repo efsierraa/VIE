@@ -1,15 +1,18 @@
 # Modo developer: captura de video, logs y etiqueta del restaurador experimental
 
 El modo developer es una superficie interna de VIE para producir capturas del
-restaurador experimental Code128 con IA y enviarlas a los desarrolladores. La
-superadministración de plataforma lo activa en cuentas concretas; una cuenta con el
-modo activo ve un enlace **Modo developer** en la cabecera y puede entrar a
-`/developer`. El modo no cambia el rol de la cuenta ni le da acceso a datos
-operativos de otros conjuntos.
+restaurador experimental Code128 con IA y enviarlas a soporte. La superadministración de
+plataforma lo activa y alcanza solo a las cuentas que elige; una cuenta con el modo activo
+ve un enlace **Modo developer** en la cabecera y puede entrar a `/developer`. El modo no
+cambia el rol de la cuenta ni le da acceso a datos operativos de otros conjuntos.
 
-Este documento explica el alcance, los permisos, los datos que se guardan, los
-límites, el envío por correo y el trabajo futuro de ingesta automática. La
-investigación que fundamenta el diseño está en
+El video y su JSON se guardan en el equipo local de la persona que captura, no en el
+servidor. La base conserva solo metadatos livianos, logs acotados y estados; el servidor
+recibe el video únicamente cuando la persona lo envía por correo a `soporte@vie-app.co`
+(o al destino configurado en `VIE_DEVELOPER_EMAIL`) y no lo persiste.
+
+Este documento explica el alcance, los permisos, los datos que se guardan, los límites y
+el envío por correo. La investigación que fundamenta el diseño está en
 [`outputs/deep-research-modo-developer-ia-2026-12-26.md`](../outputs/deep-research-modo-developer-ia-2026-12-26.md)
 y su procedencia en
 [`outputs/deep-research-modo-developer-ia-2026-12-26.provenance.md`](../outputs/deep-research-modo-developer-ia-2026-12-26.provenance.md).
@@ -18,11 +21,11 @@ y su procedencia en
 
 | Término | Significado |
 |---|---|
-| **Superadministración** | Cuenta `superadmin` de plataforma; única que puede activar, revocar o consultar el modo developer por cuenta y editar la carpeta de capturas. |
+| **Superadministración** | Cuenta `superadmin` de plataforma; única que puede activar, revocar o consultar el modo developer por cuenta. |
 | **Cuenta developer** | Cuenta ordinaria de un conjunto (admin, guarda, residente, piscina u otra existente) con `users.developer_mode = true`. |
 | **Captura** | Paquete formado por un video WebM/MP4 (opcional si el navegador no permite grabar), un sidecar JSON con logs y metadatos, una etiqueta de guía y una fila en `developer_captures`. |
 | **Etiqueta** | Texto real de la guía que se espera leer, validado con `[A-Za-z0-9-]{6,40}`. No es la lectura del lector; es el ground truth declarado por la persona. |
-| **Staging** | La captura guardada tal cual, con `label_status = pendiente_confirmacion`; todavía no entra al dataset curado. |
+| **Staging** | La captura registrada tal cual, con `label_status = pendiente_confirmacion`; todavía no entra al dataset curado. |
 | **Dataset curado** | `datasets/escaneo-guias/` con `manifest.json`, `raw-material.json`, `real/perfiles.npz` y sus hashes y splits validados por `datasets/escaneo-guias/validar.py`. |
 
 ## Flujo
@@ -30,19 +33,18 @@ y su procedencia en
 ```mermaid
 flowchart TD
   S[Superadministración] -->|PATCH /api/plataforma/developer| F[users.developer_mode]
-  S -->|PATCH /api/plataforma/developer/config| D[Carpeta de capturas]
   F -->|en cada petición| P[/developer y /api/developer/*]
   P --> C[Cámara + EscaneoBarras + RestauracionBarras]
   C --> L[Logs acotados en memoria]
   C --> R[MediaRecorder sobre el stream de cámara]
   L --> G[Guardar captura]
   R --> G
-  G --> V[Video en la carpeta editable]
-  G --> J[Sidecar JSON con logs y metadatos]
-  G --> B[(developer_captures)]
+  G -->|sin video| B[(developer_captures: metadatos y logs)]
+  G -->|video y sidecar JSON| D[Equipo local: carpeta elegida en el navegador]
   B --> E[Enviar a soporte@vie-app.co]
-  E --> M[Correo con video + JSON adjuntos]
-  B -.-> T[TBD: ingesta desde correo y confirmación agéntica]
+  D -->|video subido solo al enviar| E
+  E --> M[Correo con video + JSON adjuntos; el servidor no los conserva]
+  M -.-> T[TBD: ingesta desde correo y confirmación agéntica]
 ```
 
 ## Activación y permisos
@@ -55,13 +57,11 @@ flowchart TD
   - habilitar cualquier otra cuenta escribiendo su **usuario** y el **código del
     conjunto**, sin listar nombres, correos ni teléfonos;
   - ver las cuentas habilitadas con su rol, código de conjunto, quién lo habilitó y
-    desde cuándo, y revocarlas;
-  - editar la **carpeta de capturas**.
-- Solo `ROLE_SUPERADMIN` puede cambiar el flag o la carpeta. Las rutas
-  `/api/plataforma/developer` y `/api/plataforma/developer/config` validan origen y
-  escriben en la bitácora estructurada. Los cambios de flag se guardan además en
-  `developer_access_audit` (actor, cuenta objetivo, acción, conjunto y fecha); los
-  nombres de usuario de esa tabla se cifran con la capa PII.
+    desde cuándo, y revocarlas.
+- Solo `ROLE_SUPERADMIN` puede cambiar el flag. Las rutas `/api/plataforma/developer`
+  validan origen y escriben en la bitácora estructurada. Los cambios de flag se guardan
+  además en `developer_access_audit` (actor, cuenta objetivo, acción, conjunto y fecha);
+  los nombres de usuario de esa tabla se cifran con la capa PII.
 - `/developer` y todos los endpoints `/api/developer/*` leen `developer_mode` de la
   cuenta en cada petición. Revocar el modo corta el acceso en la siguiente petición,
   sin esperar a que caduque la cookie de sesión. La suscripción vencida no bloquea
@@ -111,6 +111,12 @@ consentimiento, etiqueta válida y confirmación. Después de guardar aparece **
 soporte** si no se envió en el mismo paso y la lista propia muestra el estado de
 etiqueta y de envío.
 
+Antes de guardar, la interfaz pide elegir la **carpeta local** si el navegador soporta
+File System Access API (`showDirectoryPicker`): la elección se recuerda en IndexedDB
+del navegador y la cabecera de la tarjeta muestra su nombre. Si el navegador no la
+soporta, avisa que el video y el JSON se descargarán a la carpeta de descargas del
+equipo.
+
 El panel de logs, plegable y con contador, muestra hasta 80 eventos recientes del
 restaurador (`modelos_cargados`, `modelo_error`, `restauracion`, `lectura`) y el
 registro en memoria conserva hasta 2 000 eventos. Cada evento lleva solo tiempo
@@ -120,52 +126,40 @@ se vacía al iniciar una sesión nueva y no se escribe en `localStorage`.
 
 En **Capturas** se listan solo las capturas propias (últimas 30 en la página, 50 en
 la API) con etiqueta, fecha, duración, tamaño, estado de etiqueta, estado de envío y
-enlaces autenticados para descargar el video y el JSON. **Reenviar a soporte** solo
-está disponible cuando el envío anterior no terminó en `enviado`.
+un enlace autenticado **Descargar JSON**, que reconstruye el sidecar desde la base.
+El video no se descarga del servidor: vive en el equipo local donde se guardó.
+**Reenviar a soporte** solo está disponible cuando el envío anterior no terminó en
+`enviado`; si el video sigue en IndexedDB del navegador, lo vuelve a subir.
 
 ## Almacenamiento y estados
 
-### Carpeta editable
+### Equipo local y navegador
 
-La carpeta de capturas se resuelve en este orden:
+El navegador conserva el video y el sidecar JSON en el equipo de la persona:
 
-1. `integration_settings.developer_material_dir`, editable desde
-   `/plataforma → Modo developer`;
-2. `VIE_DEVELOPER_MATERIAL_DIR` si la anterior está vacía;
-3. `ignored/test_material` dentro de la raíz del repositorio.
+- Con File System Access API, escribe ambos archivos en la carpeta local elegida
+  (por ejemplo, `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material` en el
+  checkout local del mantenedor). El manejador de carpeta se guarda en IndexedDB y
+  el permiso de escritura se confirma en el mismo clic de guardado.
+- Sin esa API, los descarga a la carpeta de descargas del navegador.
+- Mientras la captura no se envía, el video también queda en IndexedDB del navegador
+  (`vie_developer_local`, clave `captura:<uuid>`) para poder subirlo al enviar o
+  reintentar. Al recibir `enviado`, ese blob se borra de IndexedDB; los archivos de
+  la carpeta local permanecen en el equipo y los controla la persona.
 
-La carpeta editable debe quedar dentro de `VIE_DEVELOPER_ALLOWED_ROOT` (por defecto,
-la carpeta `ignored/` del repositorio; nunca dentro de `app/static`). Para usar un volumen externo en Railway, define
-`VIE_DEVELOPER_ALLOWED_ROOT` con la raíz del volumen y configura allí la carpeta.
+Los nombres de archivo los arma el navegador a partir del UUID de la captura:
+`captura-<uuid8>.<ext>` para el video y `captura-<uuid8>.json` para el sidecar; el
+servidor usa los mismos nombres en los adjuntos del correo. El sidecar contiene
+`schema_version`, `capture` (UUID, etiqueta, estado, fuente, confianza, notas, fecha
+de confirmación, fecha, versión de la app, cuenta y rol, código del conjunto, duración
+original, rango `recorte`, backend, modelos, umbrales, metadatos de cámara y ficha del
+video con nombre, MIME, bytes y SHA-256, `ingested_from` y `dataset_version`) y `logs`
+(lista de eventos).
 
-En el checkout local principal, `ignored/test_material` corresponde a
-`C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material`. La ruta guardada en la
-base se resuelve a absoluta; una ruta relativa configurada en el entorno se resuelve
-contra la raíz del repositorio. El panel rechaza rutas con caracteres de control,
-segmentos `..` y rutas dentro de `app/static` (contenido público). La carpeta se crea
-al guardar la primera captura si no existe; si la ruta configurada no se puede usar
-como carpeta, guardar responde un error de validación.
-
-Si el despliegue usa un sistema de archivos efímero, esta carpeta debe apuntar a un
-volumen persistente; si no, los videos se pierden en el siguiente despliegue aunque la
-fila de la base permanezca. El respaldo de la base (`pg_dump`) no incluye videos; el
-respaldo de videos es una copia del volumen o de la carpeta configurada.
-
-### Archivos
-
-Cada captura crea, con nombre generado por el servidor (nunca por el cliente):
-
-- `<fecha-hora-UTC>-<etiqueta>-<uuid8>.<ext>` para el video, con extensión según el
-  contenido real detectado por firma y estructura mínima (WebM con DocType `webm` o caja `ftyp` MP4/MOV coherente);
-- `<fecha-hora-UTC>-<etiqueta>-<uuid8>.json` para el sidecar.
-
-El sidecar contiene `schema_version`, `capture` (UUID, etiqueta, estado, fuente,
-confianza, notas, fecha de confirmación, fecha, versión de la app, cuenta y rol,
-código del conjunto, duración original, rango `recorte`, backend, modelos, umbrales,
-metadatos de cámara, video con SHA-256 y bytes, `ingested_from` y `dataset_version`)
-y `logs` (lista de eventos). La escritura es atómica por archivo
-(`temporal → rename`) y si falla el commit se borran los archivos recién escritos; no
-quedan temporales ni filas huérfanas.
+El servidor no escribe videos ni sidecars en disco, no los guarda en la base y no
+necesita volumen para capturas. Si una persona borra los archivos locales o limpia
+IndexedDB antes de enviar, la captura sigue en la lista con sus metadatos pero el
+envío responde que falta el video y hay que grabar otra captura.
 
 ### Base de datos
 
@@ -175,29 +169,39 @@ quedan temporales ni filas huérfanas.
 - `label`, `label_status` (`pendiente_confirmacion` inicial; admite `confirmada` y
   `rechazada` para el flujo futuro), `label_source` (`humano`), `label_confidence`,
   `label_notes` (cifrado), `label_confirmed_by_id`, `label_confirmed_at`;
-- `video_key`, `sidecar_key`, `video_mime`, `video_size`, `sha256`, `duration_ms`,
-  `recorte_inicio_ms`, `recorte_fin_ms`, `app_version`, `backend`, `modelos_json`,
-  `umbrales_json`;
+- `video_mime`, `video_size` y `sha256`: ficha declarada por el navegador y verificada
+  contra el video real al enviar;
+- `duration_ms`, `recorte_inicio_ms`, `recorte_fin_ms`, `app_version`, `backend`,
+  `modelos_json`, `umbrales_json`;
+- `logs_json` y `metadata_json` (cifrados): sidecar reconstruible para el correo y la
+  descarga JSON;
 - `consentimiento_at`;
 - `email_status` (`no_enviado`, `enviando`, `enviado`, `error`, `no_configurado`),
   `email_enviado_at`, `email_message_id`, `email_error` (cifrado);
 - `ingested_from` (`app`), `ingestado_at`, `dataset_version`;
 - `created_at` y `updated_at`.
 
+Las columnas `video_key` y `sidecar_key` quedan por compatibilidad con filas de
+versiones anteriores; las filas nuevas las dejan vacías. La migración de arranque
+`_agregar_columnas_captura_developer` agrega `logs_json` y `metadata_json` de forma
+idempotente en SQLite y PostgreSQL.
+
 El índice único `(sha256, label)` evita duplicar el mismo video con la misma etiqueta.
 Un reintento del mismo usuario devuelve la captura existente (`creada = false`); otro
-usuario que intente subir el mismo par recibe un error sin ver la captura ajena. Las
-capturas sin video tienen `sha256 = NULL`, por lo que el índice no las bloquea.
+usuario que intente registrar el mismo par recibe un error sin ver la captura ajena.
+Las capturas sin video tienen `sha256 = NULL`, por lo que el índice no las bloquea.
 
 **El dataset curado no se modifica.** `datasets/escaneo-guias/manifest.json`,
 `raw-material.json` y `real/perfiles.npz` conservan sus hashes y splits; la captura
 queda en staging hasta que exista una curaduría y la confirmación de etiqueta que se
-describe en el TBD. Esto evita romper `datasets/escaneo-guias/validar.py` y
-`tests/test_dataset_escaneo.py`.
+describe en el TBD. La carpeta local del equipo del mantenedor puede ser la misma
+`ignored/test_material` que usan los scripts de entrenamiento, pero la app no toca el
+dataset versionado.
 
 ## Validación y envío
 
-El endpoint `POST /api/developer/capturas` recibe `multipart/form-data`:
+El endpoint `POST /api/developer/capturas` recibe `multipart/form-data` sin archivo de
+video:
 
 | Campo | Regla |
 |---|---|
@@ -206,29 +210,38 @@ El endpoint `POST /api/developer/capturas` recibe `multipart/form-data`:
 | `confirmacion_etiqueta` | Obligatoria; misma regla que `consentimiento`. |
 | `notas_etiqueta` | Opcional; hasta 500 caracteres, sin caracteres de control salvo salto de línea o tabulador. |
 | `confianza_etiqueta` | Opcional; `alta` (1,0), `media` (0,6), `baja` (0,3) o vacío. |
-| `video` | Opcional; hasta 15 MB; MIME declarado permitido (`video/webm`, `video/mp4`, `video/quicktime`, vacío u `application/octet-stream`) y firma/estructura mínima de contenido WebM (EBML + DocType `webm`) o ISO BMFF (`ftyp` con tamaño de caja válido). Un MIME que no coincide con la familia del contenido se rechaza. |
+| `video_sha256` | Opcional junto con las dos siguientes; 64 hex si hay video. |
+| `video_mime` | Opcional; `video/webm`, `video/mp4` o `video/quicktime` si hay video. |
+| `video_size` | Opcional; entero entre 1 y 15 MB si hay video. |
 | `duracion_ms` | Entero entre 0 y 60 000; es la duración del video original. |
 | `logs` | JSON con lista de hasta 2 500 objetos y hasta 1 MB; también acepta `{ "eventos": [...] }`. |
 | `metadata` | JSON objeto de hasta 20 KB; se conservan `session_id`, `backend`, `modelos` (hasta 12 entradas con `arch`, `c`, `total`), `umbrales` numéricos, `ancho`, `alto` y `recorte` (`inicio_ms` < `fin_ms` dentro de 60 000). |
 
-El servidor valida todo antes de escribir; los rechazos no dejan archivos ni filas.
-Las rutas de descarga y envío comprueban que la captura pertenezca al usuario de la
-sesión y que el archivo resuelto quede dentro de la carpeta configurada.
+El servidor valida todo antes de escribir; los rechazos no dejan filas. La respuesta
+incluye la captura y el sidecar que el navegador guarda en el equipo local.
 
 ### Correo a soporte
 
-`POST /api/developer/capturas/{uuid}/enviar`:
+`POST /api/developer/capturas/{uuid}/enviar` recibe `multipart/form-data` con el video
+local en el campo `video` (hasta 15 MB) cuando la captura tiene video:
 
-- verifica propiedad y flag vigente;
+- verifica propiedad, flag vigente y tamaño declarado de la solicitud;
+- valida el contenido real del video por firma y estructura mínima (EBML con DocType
+  `webm` o caja `ftyp` MP4/QuickTime coherente) y comprueba que tamaño, SHA-256 y
+  familia MIME coincidan con la ficha guardada en la fila; si falta el video, no
+  coincide o no es válido, responde `400` sin tocar el estado de envío;
 - usa el SMTP global configurado en `/plataforma → Integraciones de mensajes`
   (`recordatorios.adaptadores_actuales`), no un SMTP propio del modo developer;
 - envía a `VIE_DEVELOPER_EMAIL` (por defecto `soporte@vie-app.co`; el cliente no
   puede cambiar el destino), con asunto
   `[VIE Developer] Captura <etiqueta> <uuid8>`, cabecera `X-Vie-Capture-UUID` y
   `Message-ID` generado por el servidor;
-- adjunta el video (si existe) y el sidecar JSON; el cuerpo incluye UUID, etiqueta,
-  fecha UTC, cuenta, rol, código de conjunto, versión de app, backend, duración,
-  tamaño, MIME, SHA-256, cantidad de eventos de logs y estado de la etiqueta;
+- adjunta el video subido y el sidecar JSON reconstruido desde la base; el cuerpo
+  incluye UUID, etiqueta, fecha UTC, cuenta, rol, código de conjunto, versión de app,
+  backend, duración, tamaño, MIME, SHA-256, cantidad de eventos de logs y estado de
+  la etiqueta;
+- arma los adjuntos en memoria y no escribe archivos en el servidor; al terminar, la
+  única copia queda en el equipo local y en el buzón de `soporte@vie-app.co`;
 - si el SMTP no está configurado o el interruptor maestro está apagado, deja la
   captura en `no_configurado` y responde `503`; la captura local se conserva;
 - el envío se reclama de forma atómica con `email_status = enviando`; una segunda
@@ -237,49 +250,51 @@ sesión y que el archivo resuelto quede dentro de la carpeta configurada.
 - si el envío falla, deja `email_status = error`, guarda un detalle saneado (sin
   destinatario ni secretos) y responde `502`;
 - si ya está `enviado`, responde éxito con `ya_enviado = true` y no vuelve a abrir
-  SMTP; un reintento sobre `error` o `no_configurado` reutiliza la misma fila y los
-  mismos archivos.
+  SMTP ni necesita que se suba otra vez el video; un reintento sobre `error` o
+  `no_configurado` reutiliza la misma fila y vuelve a subir el video local.
 
-Cuota: cada cuenta puede conservar hasta 100 capturas activas; al superar el tope
-el servidor rechaza nuevas capturas (`error.api.developer_cuota_capturas`) para evitar
-agotar el disco. El límite se aplica por `user_id` en `developer_captures`.
+Cuota: cada cuenta puede conservar hasta 100 capturas registradas; al superar el tope
+el servidor rechaza nuevas capturas (`error.api.developer_cuota_capturas`). El límite
+se aplica por `user_id` en `developer_captures`.
 
 Límite operativo: el video máximo (15 MB) más el sidecar (hasta ~1 MB) queda por
 debajo de 20 MB, dentro del límite global de solicitud de 32 MiB y del límite típico
 de adjuntos SMTP de 25 MB. Si el proveedor de correo configurado tiene un límite menor,
-el envío falla de forma visible y la captura permanece guardada; el TBD de abajo
-propone mover el video a un almacenamiento con enlace firmado.
+el envío falla de forma visible y la captura local permanece para reintentar; el TBD
+de abajo propone mover el video a un almacenamiento con enlace firmado.
 
 ## Privacidad y seguridad
 
 - La cámara se enciende solo tras el consentimiento explícito y no se graba audio ni
   pantalla. El permiso de `getUserMedia` no sustituye la autorización de la persona.
-- El video puede contener una guía y contexto de portería. Se guarda fuera de
-  `app/static`, no se publica en GitHub y solo el dueño lo descarga con sesión válida.
-  No incluyas documentos de identidad, rostros ni datos de residentes en la captura.
-- Los logs no incluyen PII ni secretos; el servidor limita su tamaño y cantidad y el
-  cliente no persiste el registro en `localStorage`.
+- El video puede contener una guía y contexto de portería. No se sube al servidor al
+  guardar, no se publica en GitHub y solo se transmite al enviar el correo; se queda
+  en el equipo de la persona y en el buzón `soporte@vie-app.co`. No incluyas
+  documentos de identidad, rostros ni datos de residentes en la captura.
+- Los logs no incluyen PII ni secretos; el servidor limita su tamaño y cantidad, los
+  cifra en reposo en `logs_json` y `metadata_json`, y el cliente no persiste el
+  registro en `localStorage`.
 - El flag se verifica en cada petición; la revocación es inmediata. Los cambios de
   flag quedan auditados en `developer_access_audit`.
 - CSP: `app/main.py` añade `media-src 'self' blob:` para la vista previa local del
   video; `script-src` sigue siendo `'self'` y no hay scripts ni estilos inline.
-- La purga de pruebas gratuitas vencidas borra también las capturas del conjunto o
-  de sus usuarios, sus archivos y las filas de auditoría asociadas. La retención de
-  suscripciones pagadas no toca las capturas en esta versión; el responsable debe
-  definir su plazo de conservación antes de usar producción como fuente masiva.
+- La purga de pruebas gratuitas vencidas borra las filas de `developer_captures` del
+  conjunto o de sus usuarios y las filas de auditoría asociadas; no toca archivos
+  porque el servidor no los guarda, y no puede borrar las copias del equipo local ni
+  del buzón de soporte. La retención de suscripciones pagadas no toca las capturas en
+  esta versión; el responsable debe definir su plazo de conservación antes de usar
+  producción como fuente masiva.
 
 ## API
 
 | Método y ruta | Quién | Uso |
 |---|---|---|
 | `PATCH /api/plataforma/developer` | `superadmin` | `{habilitado, user_id}` o `{habilitado, username, conjunto_codigo}`. Devuelve `cambiado`, `habilitado` y datos mínimos de la cuenta. |
-| `PATCH /api/plataforma/developer/config` | `superadmin` | `{material_dir}`; vacío vuelve al entorno/defecto. Devuelve `configurado`, `entorno`, `efectivo`, `defecto` y `origen`. |
 | `GET /developer` | cuenta con `developer_mode` | Página del laboratorio y lista de capturas propias. |
 | `GET /api/developer/capturas` | cuenta con `developer_mode` | Últimas 50 capturas propias. |
-| `POST /api/developer/capturas` | cuenta con `developer_mode` | Crea una captura; límite de 30 por hora por IP y 100 capturas activas por cuenta. |
-| `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Envía o reintenta el correo; límite de 20 por hora por IP. |
-| `GET /api/developer/capturas/{uuid}/video` | dueño de la captura | Descarga autenticada del video. |
-| `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga autenticada del sidecar JSON. |
+| `POST /api/developer/capturas` | cuenta con `developer_mode` | Registra metadatos y sidecar; límite de 30 por hora por IP y 100 capturas por cuenta. No recibe el video. |
+| `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Sube el video local de forma transitoria, arma el correo y lo envía a soporte; límite de 20 por hora por IP. |
+| `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga el sidecar JSON reconstruido desde la base. |
 
 Los errores nuevos usan claves `error.api.developer_*` en los cuatro catálogos de
 idioma y se traducen en la API. Los textos visibles de la página están en `es`, `en`,
@@ -288,11 +303,12 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
 ## Verificación
 
 - `tests/test_modo_developer.py`: activación/revocación por superadmin, 403 sin flag,
-  página y scripts, CSP, validaciones de etiqueta/MIME/contenido/consentimiento/
-  confirmación/notas/confianza/logs/duración/tamaño, rango no destructivo y metadatos,
-  duplicado idempotente, descarga ajena 404, carpeta editable, envío con adjuntos,
-  idempotencia y reclamo concurrente, SMTP no configurado/error/reintento, purga de
-  conjunto y `AdaptadorEmail.enviar_con_adjuntos`.
+  página y scripts, CSP, validaciones de etiqueta/consentimiento/confirmación/notas/
+  confianza/logs/duración/tamaño, rango no destructivo y metadatos, duplicado
+  idempotente, ausencia de archivos en el servidor, descarga JSON ajena 404, envío con
+  video subido y adjuntos en memoria, coincidencia de SHA-256/MIME, idempotencia y
+  reclamo concurrente, SMTP no configurado/error/reintento, purga de conjunto y
+  `AdaptadorEmail.enviar_con_adjuntos`.
 - `tests/test_idiomas.py`: paridad de los cuatro catálogos.
 - `tests/test_sintaxis_js.py`: `node --check`.
 - QA visual en [`docs/qa/modo-developer-ia/README.md`](qa/modo-developer-ia/README.md).
@@ -342,10 +358,12 @@ partir de estos hechos y límites:
 
 ## Reversión
 
-- Para cortar el uso: revocar `developer_mode` a las cuentas desde `/plataforma` o
-  dejar vacía la carpeta configurada si se quiere volver al valor de entorno.
+- Para cortar el uso: revocar `developer_mode` a las cuentas desde `/plataforma`.
 - Para retirar la funcionalidad: revertir la PR. Las columnas y tablas son aditivas
-  (`users.developer_mode`, `integration_settings.developer_material_dir`,
-  `developer_captures`, `developer_access_audit`) y pueden quedar sin uso; los videos
-  y sidecars de la carpeta configurada no se borran automáticamente y su limpieza es
-  una decisión aparte.
+  (`users.developer_mode`, `developer_captures`, `developer_access_audit`) y pueden
+  quedar sin uso; las columnas `logs_json` y `metadata_json` también quedan sin uso.
+  Los videos y sidecars locales del equipo de la persona y los correos del buzón de
+  soporte no se borran automáticamente y su limpieza es una decisión aparte. Las
+  columnas heredadas `video_key`, `sidecar_key` e
+  `integration_settings.developer_material_dir` pueden quedar sin uso en bases ya
+  migradas.

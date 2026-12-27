@@ -35,6 +35,8 @@
   const tablaCapturas = $("developer-capturas-tabla");
   const cuerpoCapturas = $("developer-capturas-cuerpo");
   const vacioCapturas = $("developer-capturas-vacio");
+  const localEstadoEl = $("developer-local-estado");
+  const botonElegirCarpeta = $("developer-elegir-carpeta");
   if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) return;
 
   const botones = {
@@ -112,6 +114,230 @@
     altoPx: 0,
   };
   const enviosEnCurso = new Set();
+
+  // El video vive en el equipo de la persona: se escribe en la carpeta local
+  // elegida (File System Access API) y se guarda en IndexedDB hasta enviarlo.
+  // El servidor solo recibe el video de forma transitoria al mandar el correo.
+  const soportaCarpetaLocal = typeof window.showDirectoryPicker === "function";
+  const DB_LOCAL = "vie_developer_local";
+  const ALMACEN_LOCAL = "archivos";
+  let carpetaLocal = null;
+
+  function abrirDbLocal() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error("sin indexedDB")); return; }
+      const solicitud = window.indexedDB.open(DB_LOCAL, 1);
+      solicitud.onupgradeneeded = () => {
+        const db = solicitud.result;
+        if (!db.objectStoreNames.contains(ALMACEN_LOCAL)) db.createObjectStore(ALMACEN_LOCAL);
+      };
+      solicitud.onsuccess = () => resolve(solicitud.result);
+      solicitud.onerror = () => reject(solicitud.error || new Error("indexedDB"));
+    });
+  }
+
+  async function leerAlmacenLocal(clave) {
+    const db = await abrirDbLocal();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(ALMACEN_LOCAL, "readonly");
+        const peticion = tx.objectStore(ALMACEN_LOCAL).get(clave);
+        peticion.onsuccess = () => resolve(peticion.result ?? null);
+        peticion.onerror = () => reject(peticion.error || new Error("indexedDB"));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function guardarAlmacenLocal(clave, valor) {
+    const db = await abrirDbLocal();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ALMACEN_LOCAL, "readwrite");
+        tx.objectStore(ALMACEN_LOCAL).put(valor, clave);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("indexedDB"));
+        tx.onabort = () => reject(tx.error || new Error("indexedDB"));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function borrarAlmacenLocal(clave) {
+    const db = await abrirDbLocal();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(ALMACEN_LOCAL, "readwrite");
+        tx.objectStore(ALMACEN_LOCAL).delete(clave);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("indexedDB"));
+        tx.onabort = () => reject(tx.error || new Error("indexedDB"));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  function extensionDeMime(mime) {
+    const base = String(mime || "").split(";")[0].trim().toLowerCase();
+    if (base === "video/mp4") return ".mp4";
+    if (base === "video/quicktime") return ".mov";
+    return ".webm";
+  }
+
+  function nombreVideoDe(uuid, mime) {
+    return "captura-" + String(uuid || "").slice(0, 8) + extensionDeMime(mime);
+  }
+
+  function nombreJsonDe(uuid) {
+    return "captura-" + String(uuid || "").slice(0, 8) + ".json";
+  }
+
+  function mostrarEstadoCarpetaLocal(clave, datos) {
+    if (localEstadoEl) localEstadoEl.textContent = texto(clave, datos || {});
+  }
+
+  async function permisoCarpeta(handle, interactivo) {
+    if (!handle) return false;
+    try {
+      if (typeof handle.queryPermission !== "function") return true;
+      let permiso = await handle.queryPermission({mode: "readwrite"});
+      if (permiso === "granted") return true;
+      if (!interactivo || typeof handle.requestPermission !== "function") return false;
+      permiso = await handle.requestPermission({mode: "readwrite"});
+      return permiso === "granted";
+    } catch (err) {
+      console.debug("permiso carpeta local:", err);
+      return false;
+    }
+  }
+
+  async function cargarCarpetaLocal() {
+    if (botonElegirCarpeta) botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+    if (!soportaCarpetaLocal) {
+      mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
+      return;
+    }
+    try {
+      const guardada = await leerAlmacenLocal("carpeta");
+      if (guardada && await permisoCarpeta(guardada, false)) {
+        carpetaLocal = guardada;
+        mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
+        return;
+      }
+      if (guardada) mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: guardada.name || ""});
+      else mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+    } catch (err) {
+      console.debug("cargar carpeta local:", err);
+      mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+    }
+  }
+
+  async function elegirCarpetaLocal() {
+    if (!soportaCarpetaLocal) {
+      mostrarError("developer.local_sin_soporte");
+      return null;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({id: "vie-developer-capturas", mode: "readwrite"});
+      if (!await permisoCarpeta(handle, true)) {
+        mostrarError("developer.carpeta_permiso");
+        return null;
+      }
+      carpetaLocal = handle;
+      try { await guardarAlmacenLocal("carpeta", handle); } catch (err) { console.debug("guardar carpeta local:", err); }
+      mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: handle.name || ""});
+      return handle;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        mostrarError("developer.carpeta_requerida");
+      } else {
+        console.error("elegir carpeta local:", err);
+        mostrarError("developer.local_error");
+      }
+      return null;
+    }
+  }
+
+  async function carpetaListaParaGuardar() {
+    if (!soportaCarpetaLocal) return null;
+    if (!carpetaLocal) return elegirCarpetaLocal();
+    if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
+    carpetaLocal = null;
+    return elegirCarpetaLocal();
+  }
+
+  async function escribirArchivoLocal(carpeta, nombre, contenido) {
+    const archivo = await carpeta.getFileHandle(nombre, {create: true});
+    const escritor = await archivo.createWritable();
+    try {
+      await escritor.write(contenido);
+    } finally {
+      await escritor.close();
+    }
+  }
+
+  function descargarLocal(nombre, contenido, tipo) {
+    const blob = contenido instanceof Blob
+      ? contenido
+      : new Blob([contenido], {type: tipo || "application/octet-stream"});
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = nombre;
+    enlace.rel = "noopener";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch (err) { /* sin URL */ }
+    }, 30000);
+  }
+
+  async function sha256Hex(blob) {
+    const buffer = await blob.arrayBuffer();
+    const digest = await window.crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  async function persistirCapturaLocal(captura, blobVideo, sidecar, conVideo) {
+    if (!captura || !captura.uuid) return false;
+    const nombreJson = captura.json_archivo || nombreJsonDe(captura.uuid);
+    const nombreVideo = captura.video_archivo || nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
+    const json = JSON.stringify(sidecar || {}, null, 2);
+    if (soportaCarpetaLocal) {
+      if (!carpetaLocal) return false;
+      try {
+        if (conVideo && blobVideo) {
+          await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
+        }
+        await escribirArchivoLocal(
+          carpetaLocal,
+          nombreJson,
+          new Blob([json], {type: "application/json"})
+        );
+      } catch (err) {
+        console.error("escribir archivo local:", err);
+        return false;
+      }
+    } else {
+      if (conVideo && blobVideo) descargarLocal(nombreVideo, blobVideo, blobVideo.type);
+      descargarLocal(nombreJson, json, "application/json");
+    }
+    if (conVideo && blobVideo) {
+      try {
+        await guardarAlmacenLocal("captura:" + captura.uuid, blobVideo);
+      } catch (err) {
+        console.error("guardar video local:", err);
+        return false;
+      }
+    }
+    return true;
+  }
 
   function flujoOcupado() {
     return Boolean(estado.guardando || estado.enviando || enviosEnCurso.size > 0);
@@ -803,11 +1029,6 @@
     };
   }
 
-  function nombreArchivoVideo() {
-    const extension = estado.mime === "video/mp4" ? "mp4" : "webm";
-    return "captura." + extension;
-  }
-
   function asegurarLogsSnapshot() {
     if (!estado.logsSnapshot && window.RegistroIA && typeof window.RegistroIA.exportar === "function") {
       estado.logsSnapshot = window.RegistroIA.exportar(estado.sesionEventosDesde);
@@ -830,22 +1051,40 @@
       mostrarError("developer.nada_para_guardar");
       return;
     }
-    const form = new FormData();
-    form.append("label", etiqueta);
-    form.append("consentimiento", "1");
-    form.append("confirmacion_etiqueta", "1");
-    form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
-    form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
-    form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
-    form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
-    form.append("logs", JSON.stringify(snapshot.eventos || []));
-    if (conVideo) form.append("video", estado.blob, nombreArchivoVideo());
     estado.guardando = true;
     estado.enviando = true;
     actualizarBotones();
     mostrarEstado("developer.estado_guardando");
     let uuidParaEnviar = null;
     try {
+      // La carpeta local se resuelve dentro del gesto del botón, antes de la red.
+      if (soportaCarpetaLocal && !await carpetaListaParaGuardar()) {
+        mostrarEstado(estado.blob ? "developer.estado_revision" : "developer.estado_detenida");
+        return;
+      }
+      let videoSha = "";
+      if (conVideo) {
+        try {
+          videoSha = await sha256Hex(estado.blob);
+        } catch (err) {
+          console.error("hash local del video:", err);
+          mostrarError("developer.hash_error");
+          mostrarEstado("developer.estado_error");
+          return;
+        }
+      }
+      const form = new FormData();
+      form.append("label", etiqueta);
+      form.append("consentimiento", "1");
+      form.append("confirmacion_etiqueta", "1");
+      form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
+      form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
+      form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
+      form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
+      form.append("logs", JSON.stringify(snapshot.eventos || []));
+      form.append("video_sha256", videoSha);
+      form.append("video_mime", conVideo ? String(estado.mime || "video/webm").split(";")[0].trim() : "");
+      form.append("video_size", conVideo ? String(estado.blob.size) : "");
       const respuesta = await fetch("/api/developer/capturas", {method: "POST", body: form});
       const datos = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) {
@@ -854,11 +1093,29 @@
         return;
       }
       const captura = datos.captura || {};
-      estado.guardadaUuid = captura.uuid || null;
+      if (!captura.uuid) {
+        mostrarError("developer.error_generico");
+        mostrarEstado("developer.estado_error");
+        return;
+      }
+      const guardadoLocal = await persistirCapturaLocal(
+        captura,
+        conVideo ? estado.blob : null,
+        datos.sidecar || null,
+        conVideo
+      );
+      if (!guardadoLocal) {
+        carpetaLocal = null;
+        mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+        mostrarError("developer.local_error");
+        mostrarEstado("developer.estado_error");
+        return;
+      }
+      estado.guardadaUuid = captura.uuid;
       agregarFilaCaptura(captura);
       mostrarAviso("developer.guardado_ok");
       mostrarEstado("developer.estado_guardada");
-      if (enviarDespues && estado.guardadaUuid) uuidParaEnviar = estado.guardadaUuid;
+      if (enviarDespues) uuidParaEnviar = estado.guardadaUuid;
     } catch (err) {
       console.error("guardar captura:", err);
       mostrarError("developer.error_red");
@@ -907,6 +1164,8 @@
     }
     const fila = document.createElement("tr");
     fila.dataset.captura = captura.uuid;
+    fila.dataset.tieneVideo = captura.has_video ? "1" : "0";
+    fila.dataset.videoMime = captura.video_mime || "";
     const celdas = [];
     const etiqueta = document.createElement("td");
     etiqueta.textContent = captura.label || "";
@@ -936,13 +1195,6 @@
     celdas.push(estadoEnvio);
     const acciones = document.createElement("td");
     acciones.className = "developer-acciones";
-    if (captura.has_video) {
-      const enlaceVideo = document.createElement("a");
-      enlaceVideo.className = "small";
-      enlaceVideo.href = "/api/developer/capturas/" + encodeURIComponent(captura.uuid) + "/video";
-      enlaceVideo.textContent = texto("developer.descargar_video");
-      acciones.appendChild(enlaceVideo);
-    }
     const enlaceJson = document.createElement("a");
     enlaceJson.className = "small";
     enlaceJson.href = "/api/developer/capturas/" + encodeURIComponent(captura.uuid) + "/json";
@@ -1003,10 +1255,30 @@
     mostrarEstado("developer.estado_enviando");
     actualizarEstadoEnvioFila(uuid, "enviando");
     try {
+      const filaOrigen = filaDeCaptura(uuid);
+      const necesitaVideo = Boolean(filaOrigen && filaOrigen.dataset.tieneVideo === "1");
+      let cuerpo = null;
+      const cabeceras = {};
+      if (necesitaVideo) {
+        let blob = null;
+        try {
+          blob = await leerAlmacenLocal("captura:" + uuid);
+        } catch (err) {
+          console.debug("leer video local:", err);
+        }
+        if (!(blob instanceof Blob)) {
+          actualizarEstadoEnvioFila(uuid, "error");
+          mostrarError("developer.video_local_faltante");
+          mostrarEstado("developer.estado_error_envio");
+          return;
+        }
+        cuerpo = blob;
+        cabeceras["Content-Type"] = blob.type || "video/webm";
+      }
       const respuesta = await fetch("/api/developer/capturas/" + encodeURIComponent(uuid) + "/enviar", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: "{}",
+        headers: cabeceras,
+        body: cuerpo,
       });
       const datos = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) {
@@ -1028,6 +1300,13 @@
         mostrarError("developer.error_red");
         mostrarEstado("developer.estado_error_envio");
         return;
+      }
+      if (necesitaVideo) {
+        try {
+          await borrarAlmacenLocal("captura:" + uuid);
+        } catch (err) {
+          console.debug("borrar video local:", err);
+        }
       }
       if (estado.guardadaUuid === uuid) mostrarAviso("developer.enviado_ok");
       mostrarEstado("developer.estado_enviado");
@@ -1070,6 +1349,19 @@
   if (botones.guardarEnviar) botones.guardarEnviar.addEventListener("click", () => guardarCaptura(true));
   if (botones.enviar) botones.enviar.addEventListener("click", () => {
     if (estado.guardadaUuid) enviarCaptura(estado.guardadaUuid);
+  });
+  if (botonElegirCarpeta) botonElegirCarpeta.addEventListener("click", async () => {
+    limpiarAvisos();
+    estado.guardando = true;
+    botonElegirCarpeta.disabled = true;
+    actualizarBotones();
+    try {
+      await elegirCarpetaLocal();
+    } finally {
+      estado.guardando = false;
+      botonElegirCarpeta.disabled = false;
+      actualizarBotones();
+    }
   });
   if (botones.soloLogs) botones.soloLogs.addEventListener("click", () => {
     guardarSoloLogs().catch((err) => {
@@ -1134,5 +1426,6 @@
   });
 
   vaciarTablaSiVacia();
+  cargarCarpetaLocal().catch((err) => console.debug("cargar carpeta local:", err));
   actualizarBotones();
 })();

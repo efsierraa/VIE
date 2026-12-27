@@ -74,19 +74,7 @@
     </span>
   </summary>
   <p class="hint">{{ t('plataforma.developer_ayuda')|html_catalogo }}</p>
-  <h3>{{ t('plataforma.developer_directorio_titulo') }}</h3>
-  <form class="form inline" data-accion="developer-directorio">
-    <label>{{ t('plataforma.developer_directorio_label') }}
-      <input name="material_dir" maxlength="500" value="{{ (directorio_developer.configurado or directorio_developer.efectivo)|e }}" placeholder="{{ directorio_developer.defecto|e }}" autocomplete="off" spellcheck="false">
-    </label>
-    <button type="submit">{{ t('comun.guardar') }}</button>
-  </form>
-  {% set clave_origen = {
-    'plataforma': 'plataforma.developer_origen_plataforma',
-    'entorno': 'plataforma.developer_origen_entorno',
-    'defecto': 'plataforma.developer_origen_defecto',
-  }.get(directorio_developer.origen, 'plataforma.developer_origen_defecto') %}
-  <p class="hint">{{ t('plataforma.developer_directorio_ayuda') }} <code>{{ directorio_developer.efectivo|e }}</code> · {{ t('plataforma.developer_directorio_origen') }}: {{ t(clave_origen) }}</p>
+  <p class="hint">{{ t('plataforma.developer_local_ayuda') }}</p>
   <h3>{{ t('plataforma.developer_habilitar_titulo') }}</h3>
   <form class="form inline" data-accion="developer-credenciales" data-usuario-pattern="{{ USUARIO_PATTERN }}" data-codigo-pattern="{{ CODIGO_PATTERN }}">
     <label>{{ t('plataforma.developer_usuario') }}

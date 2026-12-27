@@ -171,8 +171,9 @@ Platform superadministration can enable **developer mode** on specific accounts 
 opens `/developer`: a lab that reuses the experimental reader and restorer, records the
 camera without audio with `MediaRecorder`, lets you play and inspect the video, trim it,
 correct the package label, and save or send the capture to `soporte@vie-app.co` (video +
-JSON with logs and metadata). The captures folder is editable in the same platform card
-and defaults to `ignored/test_material` (`VIE_DEVELOPER_MATERIAL_DIR` as fallback); the
+JSON with logs and metadata). The video and its JSON are saved in the local folder the
+person chooses in the browser (for example, `ignored/test_material` in their checkout);
+the server does not keep them and only receives the video when it is sent by email. The
 capture remains pending confirmation and does not modify `datasets/escaneo-guias/`.
 Details in [docs/modo-developer.md](docs/modo-developer.md).
 
@@ -475,8 +476,6 @@ Open `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
 | `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
-| `VIE_DEVELOPER_MATERIAL_DIR` | Developer-mode captures folder when `/plataforma` does not set another one; repo-relative or absolute path | `ignored/test_material` |
-| `VIE_DEVELOPER_ALLOWED_ROOT` | Allowed root for the editable captures folder; empty = repository `ignored/` | empty |
 | `VIE_DEVELOPER_EMAIL` | Address that receives captures sent to support from `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Support assistant model key as a fallback when none is saved in the panel; without either one the assistant responds unavailable | empty |
 | `VIE_AGENTE_MODELO` | Assistant model | `deepseek-v4.1-flash` |
@@ -562,7 +561,7 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
    - `VIE_CLIENT_IP_HEADER=x-real-ip` and `VIE_PROXY_CONFIABLE=1`: Railway terminates TLS at its edge and forwards `X-Real-IP` with the client IP (see [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
    - `VIE_GITHUB_REPO=efsierraa/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
    - `VIE_FEEDBACK_DIR=data/feedback`. Without a volume the disk is ephemeral: to keep attachments across redeploys, mount a volume in **Settings → Volumes** and point `VIE_FEEDBACK_DIR` inside it.
-   - If you use developer mode, edit the captures folder in `/plataforma → Developer mode` or set `VIE_DEVELOPER_MATERIAL_DIR`; on Railway point it to a volume so videos survive redeploys.
+   - If you use developer mode, the video and its JSON are saved in the local folder chosen in the browser; the server does not need a volume or space for captures.
    - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
    - Do not set `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA`, or `PORT`: Railway injects them. The app uses `RAILWAY_GIT_COMMIT_SHA` in `/health` and in reports.
 4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.

@@ -2812,7 +2812,6 @@ def plataforma_page(
                 "por": getattr(fila_auditoria, "actor_username", "") or "",
             }
         )
-    directorio_developer = modo_developer.info_directorio(db)
     try:
         ventana_web = estadisticas_web.normalizar_ventana(web_ventana)
     except estadisticas_web.VentanaInvalida:
@@ -2839,7 +2838,6 @@ def plataforma_page(
                 db, base_peticion=str(request.base_url)
             ),
             "cuentas_developer": lista_developer,
-            "directorio_developer": directorio_developer,
             "asistente": asistente_soporte.estado_publico_seguro(db),
             "suscripcion_config": panel_suscripciones["config"],
             "suscripciones_plataforma": panel_suscripciones["suscripciones"],
@@ -2918,7 +2916,6 @@ def developer_page(
             "user": user,
             "tabs": _nav_con_disputas(db, user, None),
             "capturas": capturas,
-            "directorio_developer": modo_developer.info_directorio(db),
             "email_developer": modo_developer.email_desarrolladores(),
             "max_video_mb": modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
             "max_duracion_s": modo_developer.MAX_DURACION_MS // 1000,

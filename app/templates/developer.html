@@ -15,7 +15,10 @@
 <section class="card" id="lab-ia" aria-labelledby="developer-lab-titulo" data-max-video-bytes="{{ max_video_bytes }}" data-max-duracion-ms="{{ max_duracion_ms }}">
   <h2 id="developer-lab-titulo">{{ t('developer.lab_titulo') }}</h2>
   <p class="hint">{{ t('developer.lab_ayuda', max_mb=max_video_mb, max_s=max_duracion_s)|html_catalogo }}</p>
-  <p class="hint">{{ t('developer.directorio_actual', ruta=directorio_developer.efectivo) }}</p>
+  <p id="developer-local-estado" class="hint" role="status" aria-live="polite">{{ t('developer.local_estado_inicial') }}</p>
+  <div class="row">
+    <button type="button" id="developer-elegir-carpeta" class="small secundario" hidden>{{ t('developer.elegir_carpeta') }}</button>
+  </div>
   <p id="developer-estado" class="alert alerta" role="status" aria-live="polite">{{ t('developer.estado_inicial') }}</p>
 
   <div class="developer-paso" id="developer-paso-grabar">
@@ -140,7 +143,7 @@
           'no_configurado': ('developer.envio_estado_no_configurado', 'SMTP no configurado'),
         } %}
         {% for c in capturas %}
-        <tr data-captura="{{ c.uuid }}">
+        <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if (c.sha256 or c.video_size or c.video_key) else '0' }}" data-video-mime="{{ (c.video_mime or '')|e }}">
           <td>{{ c.label }}</td>
           <td>{{ c.created_at|dt }}</td>
           <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>
@@ -150,7 +153,6 @@
           <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
           <td><span class="chip" data-estado-envio="{{ c.email_status }}">{{ t(clave_envio) }}</span></td>
           <td class="developer-acciones">
-            {% if c.video_key %}<a class="small" href="/api/developer/capturas/{{ c.uuid }}/video">{{ t('developer.descargar_video') }}</a>{% endif %}
             <a class="small" href="/api/developer/capturas/{{ c.uuid }}/json">{{ t('developer.descargar_json') }}</a>
             {% if c.email_status != 'enviado' and c.email_status != 'enviando' %}
             <button type="button" class="small" data-enviar-captura="{{ c.uuid }}">{{ t('developer.reenviar') }}</button>

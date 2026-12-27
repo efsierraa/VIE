@@ -147,7 +147,7 @@ reversible existente, **Excepción** documentada abajo.
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / entero | Nombre cifrado; se anonimiza al eliminar la Organización en la purga de prueba | Solo BD; `detalle` contiene temas y hashes; sin binarios |
 | `developer_captures` | `username`, `email_error` | P | Texto cifrado | Cifrado | Solo dueño de la captura; `email_error` es un detalle saneado sin destinatario ni secretos |
 | `developer_access_audit` | `actor_username`, `target_username` | P | Texto cifrado | Cifrado | Bitácora de plataforma; se borra en la purga de prueba del conjunto o usuario objetivo |
-| `developer_captures` + carpeta de capturas | video, sidecar JSON con logs y metadatos | P/Se | Archivos fuera de `app/static`; `label` y `sha256` en la base | Acceso solo con sesión del dueño; carpeta editable y fuera de Git; logs sin cookies, tokens ni PII | Descarga autenticada por UUID; retención definida por el responsable (TBD de ingesta) |
+| `developer_captures` | `logs_json`, `metadata_json` | P/Se | Texto cifrado | Cifrado | Solo dueño de la captura y `superadmin` para el alta; logs y metadatos acotados, sin cookies, tokens ni PII. El video y su JSON no se guardan en el servidor: viven en el equipo local y en el buzón `soporte@vie-app.co`; retención del buzón: TBD de ingesta |
 
 ### Exportaciones, notificaciones y logs
 

@@ -7205,10 +7205,6 @@ class ModoDeveloperIn(BaseModel):
     conjunto_codigo: str | None = None
 
 
-class DirectorioDeveloperIn(BaseModel):
-    material_dir: str = ""
-
-
 def _usuario_objetivo_developer(
     db: Session,
     data: ModoDeveloperIn,
@@ -7307,24 +7303,6 @@ def actualizar_modo_developer(
     }
 
 
-@router.patch("/plataforma/developer/config")
-def actualizar_directorio_developer(
-    data: DirectorioDeveloperIn,
-    request: Request,
-    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
-    db: Session = Depends(get_db),
-):
-    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
-    verificar_limite(request, "plataforma-developer-config", 30, 60)
-    registrar_intento(request, "plataforma-developer-config")
-    try:
-        info = modo_developer.configurar_directorio(db, data.material_dir, admin.username)
-    except modo_developer.CapturaInvalida as exc:
-        raise _captura_http_error(exc, request) from exc
-    log.info("plataforma_developer_directorio por=%s", admin.username)
-    return {"ok": True, **info}
-
-
 def _captura_http_error(exc: modo_developer.CapturaInvalida, request: Request):
     return HTTPException(
         getattr(exc, "estado_http", 400),
@@ -7361,10 +7339,13 @@ async def crear_captura_developer(
     duracion_ms: str = Form("0"),
     metadata: str = Form("{}"),
     logs: str = Form("[]"),
-    video: UploadFile | None = File(None),
+    video_sha256: str = Form(""),
+    video_mime: str = Form(""),
+    video_size: str = Form(""),
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
+    """Guarda metadatos, logs y etiqueta; el video queda solo en el navegador."""
     origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     verificar_limite(request, "developer-captura", 30, 3600)
     registrar_intento(request, "developer-captura")
@@ -7380,36 +7361,24 @@ async def crear_captura_developer(
                 i18n.t("error.api.developer_archivo_invalido"),
             )
         limite_declarado = (
-            modo_developer.MAX_VIDEO_BYTES
-            + modo_developer.MAX_LOGS_BYTES
+            modo_developer.MAX_LOGS_BYTES
+            + modo_developer.MAX_METADATA_BYTES
             + 512 * 1024
         )
         if largo_declarado > limite_declarado:
             raise HTTPException(
                 413,
-                i18n.t(
-                    "error.api.developer_video_grande",
-                    max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
-                ),
+                i18n.t("error.api.developer_archivo_invalido"),
             )
-    video_bytes = None
-    video_mime = None
-    if video is not None:
-        video_mime = (video.content_type or "").split(";", 1)[0].strip().lower()
-        try:
-            video_bytes = await modo_developer.leer_video(video)
-        except modo_developer.CapturaInvalida as exc:
-            raise _captura_http_error(exc, request) from exc
-        if not video_bytes:
-            raise HTTPException(400, i18n.t("error.api.developer_archivo_vacio"))
     try:
         captura, creada = await run_in_threadpool(
             modo_developer.guardar_captura,
             db,
             user,
             label=label,
-            video_bytes=video_bytes,
+            video_sha256=video_sha256,
             video_mime=video_mime,
+            video_size=video_size,
             duracion_ms=duracion_ms,
             metadata_raw=metadata,
             logs_raw=logs,
@@ -7427,10 +7396,17 @@ async def crear_captura_developer(
         user.username,
         creada,
     )
+    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     return {
         "ok": True,
         "creada": creada,
         "captura": modo_developer.captura_dict(captura),
+        "sidecar": modo_developer.construir_sidecar(
+            captura,
+            username=user.username,
+            role=user.role,
+            conjunto_codigo=conjunto_codigo,
+        ),
     }
 
 
@@ -7441,17 +7417,51 @@ async def enviar_captura_developer(
     user: User = Depends(require_developer_api()),
     db: Session = Depends(get_db),
 ):
+    """Envía el video local como cuerpo binario transitorio y el sidecar JSON."""
     origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     verificar_limite(request, "developer-envio", 20, 3600)
     registrar_intento(request, "developer-envio")
     captura = modo_developer.captura_de_usuario(db, uuid, user)
     if captura is None:
         raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
+    encabezado_largo = request.headers.get("content-length")
+    largo_declarado = None
+    if encabezado_largo is not None:
+        try:
+            largo_declarado = int(encabezado_largo)
+        except ValueError:
+            largo_declarado = -1
+        if largo_declarado < 0:
+            raise HTTPException(400, i18n.t("error.api.developer_archivo_invalido"))
+        if largo_declarado > modo_developer.MAX_VIDEO_BYTES + 1024:
+            raise HTTPException(
+                413,
+                i18n.t(
+                    "error.api.developer_video_grande",
+                    max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
+                ),
+            )
+    video_bytes = None
+    ya_enviado = captura.email_status == "enviado"
+    if captura.sha256 and not ya_enviado:
+        if largo_declarado == 0:
+            raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
+        try:
+            video_bytes = await modo_developer.leer_cuerpo(request)
+        except modo_developer.CapturaInvalida as exc:
+            raise _captura_http_error(exc, request) from exc
+        if not video_bytes:
+            raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
+    elif largo_declarado and not ya_enviado:
+        raise HTTPException(
+            400, i18n.tr(request, "error.api.developer_video_no_coincide")
+        )
     conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     try:
         resultado = await modo_developer.enviar_correo_captura(
             db,
             captura,
+            video_bytes,
             username=user.username,
             role=user.role,
             conjunto_codigo=conjunto_codigo,
@@ -7467,45 +7477,6 @@ async def enviar_captura_developer(
     return {"ok": True, **resultado, "captura": modo_developer.captura_dict(captura)}
 
 
-@router.get("/developer/capturas/{uuid}/video")
-def descargar_video_developer(
-    uuid: str,
-    request: Request,
-    user: User = Depends(require_developer_api()),
-    db: Session = Depends(get_db),
-):
-    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
-    verificar_limite(request, "developer-descarga", 120, 3600)
-    registrar_intento(request, "developer-descarga")
-    captura = modo_developer.captura_de_usuario(db, uuid, user)
-    if captura is None:
-        raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
-    try:
-        ruta = modo_developer.ruta_archivo(captura, "video", db=db)
-        tamano = ruta.stat().st_size
-    except (modo_developer.CapturaInvalida, OSError) as exc:
-        clave = (
-            exc.clave
-            if isinstance(exc, modo_developer.CapturaInvalida)
-            else "error.api.developer_archivo_no_encontrado"
-        )
-        raise HTTPException(404, i18n.tr(request, clave)) from exc
-    if tamano > modo_developer.MAX_VIDEO_BYTES:
-        raise HTTPException(
-            413,
-            i18n.t(
-                "error.api.developer_video_grande",
-                max=modo_developer.MAX_VIDEO_BYTES // (1024 * 1024),
-            ),
-        )
-    return FileResponse(
-        ruta,
-        media_type=captura.video_mime or "application/octet-stream",
-        filename=f"captura-{captura.uuid[:8]}{ruta.suffix}",
-        content_disposition_type="attachment",
-    )
-
-
 @router.get("/developer/capturas/{uuid}/json")
 def descargar_json_developer(
     uuid: str,
@@ -7519,21 +7490,22 @@ def descargar_json_developer(
     captura = modo_developer.captura_de_usuario(db, uuid, user)
     if captura is None:
         raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
+    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     try:
-        ruta = modo_developer.ruta_archivo(captura, "sidecar", db=db)
-        tamano = ruta.stat().st_size
-    except (modo_developer.CapturaInvalida, OSError) as exc:
-        clave = (
-            exc.clave
-            if isinstance(exc, modo_developer.CapturaInvalida)
-            else "error.api.developer_archivo_no_encontrado"
+        datos = modo_developer.sidecar_bytes(
+            captura,
+            username=user.username,
+            role=user.role,
+            conjunto_codigo=conjunto_codigo,
         )
-        raise HTTPException(404, i18n.tr(request, clave)) from exc
-    if tamano > modo_developer.MAX_SIDECAR_BYTES:
-        raise HTTPException(413, i18n.tr(request, "error.api.developer_archivo_invalido"))
-    return FileResponse(
-        ruta,
+    except modo_developer.CapturaInvalida as exc:
+        raise _captura_http_error(exc, request) from exc
+    return Response(
+        content=datos,
         media_type="application/json",
-        filename=f"captura-{captura.uuid[:8]}.json",
-        content_disposition_type="attachment",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{modo_developer.nombre_archivo_json(captura)}"'
+            )
+        },
     )

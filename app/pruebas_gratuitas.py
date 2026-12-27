@@ -33,7 +33,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import mercadopago, pii
-from app.modo_developer import CapturaInvalida, directorio_material
 from app.contactos import ContactoInvalido, normalizar_email
 from app.github_issues import directorio_adjuntos
 from app.models import (
@@ -735,10 +734,10 @@ def _purgar_datos_de_conjuntos(
     conjunto_ids: list[int],
     user_ids: list[int],
     suscripcion_ids: list[int],
-) -> tuple[dict[str, int], list[str | tuple[str, str]]]:
+) -> tuple[dict[str, int], list[str]]:
     """Borra datos operativos, cuentas ligadas y feedback de los Conjuntos."""
     conteo = _resumen_vacio()
-    archivos: list[str | tuple[str, str]] = []
+    archivos: list[str] = []
 
     # Paquetes propios y paquetes de otros conjuntos que referencian a un
     # residente/usuario que se elimina: sus avisos y cotejos se borran antes.
@@ -1015,13 +1014,9 @@ def _purgar_datos_de_conjuntos(
                 .all()
             )
     if capturas_ids:
+        # Las capturas solo guardan metadatos en la base; el video y su sidecar
+        # viven en el equipo local y en el buzón de soporte, no en el servidor.
         for lote in _lotes(sorted(capturas_ids)):
-            for video_key, sidecar_key in db.query(
-                DeveloperCapture.video_key, DeveloperCapture.sidecar_key
-            ).filter(DeveloperCapture.id.in_(lote)).all():
-                for clave in (video_key, sidecar_key):
-                    if clave:
-                        archivos.append(("developer", clave))
             conteo["capturas_developer"] += (
                 db.query(DeveloperCapture)
                 .filter(DeveloperCapture.id.in_(lote))
@@ -1305,36 +1300,14 @@ def _purgar_una_prueba(
     return {"conteo": conteo, "archivos": archivos}
 
 
-def _es_clave_archivo_developer(clave: object) -> bool:
-    return (
-        isinstance(clave, tuple)
-        and len(clave) == 2
-        and isinstance(clave[0], str)
-        and isinstance(clave[1], str)
-        and clave[0] == "developer"
-        and bool(clave[1])
-    )
-
-
 def _eliminar_archivos(
-    claves: list[str | tuple[str, str]],
+    claves: list[str],
     resumen: dict[str, int],
-    base_developer: Path | None,
 ) -> None:
     base_feedback = directorio_adjuntos().resolve()
     for clave in claves:
         try:
-            if isinstance(clave, tuple):
-                if not _es_clave_archivo_developer(clave):
-                    log.warning("prueba_purga_archivo_origen_invalido")
-                    resumen["archivos_adjuntos_error"] += 1
-                    continue
-                if base_developer is None:
-                    raise RuntimeError("directorio_developer_no_disponible")
-                nombre = str(clave[1])
-                base = base_developer
-            else:
-                base, nombre = base_feedback, str(clave)
+            base, nombre = base_feedback, str(clave)
             if (
                 not nombre
                 or nombre in (".", "..")
@@ -1380,16 +1353,6 @@ def purgar_pruebas_vencidas(
     momento = ahora or utcnow()
     candidatas = _pruebas_candidatas(db, momento)
     resumen = _resumen_vacio()
-    try:
-        base_developer = directorio_material(db).resolve()
-    except (OSError, ValueError, CapturaInvalida) as exc:
-        log.warning(
-            "prueba_purga_directorio_developer_error tipo=%s detalle=%s",
-            type(exc).__name__,
-            str(exc)[:200],
-            exc_info=True,
-        )
-        base_developer = None
 
     for prueba_id, suscripcion_id, conjunto_id in candidatas:
         resultado: dict | None = None
@@ -1426,16 +1389,6 @@ def purgar_pruebas_vencidas(
             resumen["pruebas_pospuestas"] += 1
             continue
         archivos_a_borrar = resultado.get("archivos") or []
-        if base_developer is None and any(
-            _es_clave_archivo_developer(clave) for clave in archivos_a_borrar
-        ):
-            db.rollback()
-            log.warning(
-                "prueba_purga_capturas_developer_pospuesta prueba_id=%s",
-                prueba_id,
-            )
-            resumen["errores"] += 1
-            continue
         # Cada candidata se confirma por separado: un fallo de commit revierte
         # solo su transacción y las altas anteriores ya persistidas siguen
         # contabilizadas; los archivos se eliminan únicamente tras el commit.
@@ -1452,7 +1405,7 @@ def purgar_pruebas_vencidas(
             resumen["errores"] += 1
             continue
         _sumar(resumen, resultado["conteo"])
-        _eliminar_archivos(archivos_a_borrar, resumen, base_developer)
+        _eliminar_archivos(archivos_a_borrar, resumen)
 
     if resumen["pruebas"] or resumen["conjuntos"]:
         log.info(

@@ -632,12 +632,13 @@ class EditLog(Base):
 class DeveloperCapture(Base):
     """Captura de video/logs del restaurador experimental con IA.
 
-    El video crudo y su sidecar JSON viven fuera del repositorio (por defecto
-    en ``ignored/test_material`` o en ``VIE_DEVELOPER_MATERIAL_DIR``); esta
-    fila conserva la trazabilidad y los estados necesarios para una curaduría
-    y una confirmación agéntica futuras. ``label_status`` y ``email_status``
-    son independientes: una captura local puede esperar envío o reintento sin
-    duplicar el archivo ni perder la etiqueta.
+    La fila guarda solo metadatos, etiqueta, logs y estados: el video no se
+    persiste en el servidor ni en la base. El navegador lo conserva en el
+    equipo de la persona y lo sube únicamente al enviarlo por correo a
+    soporte. ``label_status`` y ``email_status`` son independientes: una
+    captura puede esperar envío o reintento sin duplicar el video ni perder
+    la etiqueta. ``video_key`` y ``sidecar_key`` se conservan para filas de
+    versiones anteriores y ya no se escriben.
     """
 
     __tablename__ = "developer_captures"
@@ -686,10 +687,10 @@ class DeveloperCapture(Base):
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     label_confirmed_at = Column(DateTime)
-    # Nombres de archivo relativos al directorio de material; nunca rutas
-    # absolutas enviadas por el cliente.
+    # Columnas heredadas del almacenamiento en disco del servidor; las filas
+    # nuevas las dejan vacías porque el video vive en el equipo local.
     video_key = Column(String(200), nullable=True)
-    sidecar_key = Column(String(200), nullable=False)
+    sidecar_key = Column(String(200), nullable=False, default="", server_default="")
     video_mime = Column(String(80), nullable=True)
     video_size = Column(Integer, nullable=False, default=0, server_default="0")
     sha256 = Column(String(64), nullable=True)
@@ -702,6 +703,10 @@ class DeveloperCapture(Base):
     backend = Column(String(40), nullable=False, default="", server_default="")
     modelos_json = Column(Text, nullable=False, default="[]", server_default="[]")
     umbrales_json = Column(Text, nullable=False, default="{}", server_default="{}")
+    # Sidecar reconstruible: logs acotados y metadatos validados del cliente;
+    # se cifran en reposo como el resto de contenido de usuario.
+    logs_json = Column(pii.PiiText, nullable=False, default="[]", server_default="[]")
+    metadata_json = Column(pii.PiiText, nullable=False, default="{}", server_default="{}")
     consentimiento_at = Column(DateTime, nullable=False)
     email_status = Column(
         String(20), default="no_enviado", server_default="no_enviado", nullable=False
@@ -1508,9 +1513,6 @@ class IntegrationSetting(Base):
     whatsapp_modo = Column(String(20), default="sandbox", nullable=False)
     plantilla_invitacion_sid = Column(String(100), default="", nullable=False)
     plantilla_paquete_sid = Column(String(100), default="", nullable=False)
-    # Carpeta editable desde /plataforma para las capturas del modo developer;
-    # vacío hereda VIE_DEVELOPER_MATERIAL_DIR o ignored/test_material.
-    developer_material_dir = Column(String(500), nullable=False, default="", server_default=text("''"))
     actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
