@@ -1418,7 +1418,10 @@ def _render_suscribirse(
     prueba_ya_usada: bool = False,
     aviso_ventas_error: bool = False,
 ):
-    _marcar_medicion_publica(request, current_user_or_none(request, db))
+    if not getattr(request.state, "usuario_suscribirse_listo", False):
+        request.state.usuario_suscribirse = current_user_or_none(request, db)
+        request.state.usuario_suscribirse_listo = True
+    _marcar_medicion_publica(request, request.state.usuario_suscribirse)
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
@@ -1450,6 +1453,8 @@ def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get
     if user is not None:
         destino = "/suscripcion" if user.role == ROLE_ADMIN else HOME.get(user.role, "/acerca")
         return RedirectResponse(destino, status_code=303)
+    request.state.usuario_suscribirse = user
+    request.state.usuario_suscribirse_listo = True
     modo_pago = _modo_pago_valor(pago)
     return _render_suscribirse(
         request,
@@ -1488,6 +1493,8 @@ def suscribirse_post(
     pago: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    request.state.usuario_suscribirse = current_user_or_none(request, db)
+    request.state.usuario_suscribirse_listo = True
     plan_normalizado = (plan or "conjunto").strip().lower()
     extras = [
         {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}

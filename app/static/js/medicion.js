@@ -95,12 +95,14 @@
   // El orden es deliberado: primero el consentimiento por defecto, después el
   // contenedor. GTM se carga siempre en modo restringido para que Google Ads
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
+  const decisionInicial = leerDecision();
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
     : function () { window.dataLayer.push(arguments); };
-  window.gtag("consent", "default", consentimiento(leerDecision() === "1"));
+  window.gtag("consent", "default", consentimiento(decisionInicial === "1"));
   window.gtag("js", new Date());
+  if (decisionInicial === "0") borrarCookiesDeMedicion();
   cargarContenedor();
 
   const aviso = document.querySelector("[data-medicion-aviso]");
@@ -158,6 +160,7 @@
     });
   }
   if (preferencias) {
+    preferencias.hidden = false;
     preferencias.addEventListener("click", () => mostrarAviso(true));
   }
   document.addEventListener("keydown", (evento) => {

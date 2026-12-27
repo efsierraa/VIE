@@ -56,9 +56,9 @@ las cookies y las peticiones observadas por CDP.
 Las medidas están en `medidas.json` (`medidas.movil_320_*` y `escenarios`). En
 escritorio `innerWidth` incluye los 15 px del scrollbar vertical (1280) y
 `scrollWidth`/`clientWidth` miden el área de layout (1265); el desborde se calcula
-como `scrollWidth - clientWidth = 0`. `errores.condiciones_medicion` corresponde al
-escenario `condiciones_medicion`, y `errores.medida_movil_320_fr` a la medida del mismo
-nombre.
+como `scrollWidth - clientWidth = 0` en todos los escenarios. `errores.condiciones_medicion`
+corresponde al escenario `condiciones_medicion`, y `errores.movil_320_fr` a la medida del
+mismo nombre.
 
 ## Capturas
 

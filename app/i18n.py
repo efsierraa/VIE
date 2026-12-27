@@ -328,6 +328,7 @@ def contexto_plantilla(request) -> dict:
     idioma = idioma_contexto()
     datos = catalogos().get(idioma, {})
     estado = getattr(request, "state", None)
+    csp_nonce = getattr(estado, "csp_nonce", "") or ""
     return {
         "idioma": idioma,
         "lang_html": LANG_HTML.get(idioma, idioma),
@@ -340,8 +341,8 @@ def contexto_plantilla(request) -> dict:
         "catalogo_version": version_catalogo(idioma),
         # La plantilla y el middleware comparten el contrato de la medición pública:
         # `csp_nonce` solo se genera en las rutas públicas y se copia al <script>.
-        "medicion": bool(getattr(estado, "medicion", False)),
-        "csp_nonce": getattr(estado, "csp_nonce", "") or "",
+        "medicion": bool(getattr(estado, "medicion", False)) and bool(csp_nonce),
+        "csp_nonce": csp_nonce,
     }
 
 

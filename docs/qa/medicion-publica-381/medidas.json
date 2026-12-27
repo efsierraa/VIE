@@ -400,6 +400,7 @@
     "login": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1280,
       "scrollWidth": 1280,
       "overflowX": 0,
       "avisoHidden": null,
@@ -415,6 +416,7 @@
     "token": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1280,
       "scrollWidth": 1280,
       "overflowX": 0,
       "avisoHidden": null,
@@ -430,6 +432,7 @@
     "landing_movil_390": {
       "innerWidth": 390,
       "innerHeight": 844,
+      "clientWidth": 390,
       "scrollWidth": 390,
       "overflowX": 0,
       "avisoHidden": false,
@@ -480,6 +483,7 @@
     "condiciones_movil_390": {
       "innerWidth": 390,
       "innerHeight": 844,
+      "clientWidth": 390,
       "scrollWidth": 390,
       "overflowX": 0,
       "avisoHidden": false,
@@ -532,6 +536,7 @@
     "movil_320_es": {
       "overflowX": 0,
       "innerWidth": 320,
+      "clientWidth": 320,
       "scrollWidth": 320,
       "aviso": {
         "top": 362,
@@ -575,6 +580,7 @@
     "movil_320_en": {
       "overflowX": 0,
       "innerWidth": 320,
+      "clientWidth": 320,
       "scrollWidth": 320,
       "aviso": {
         "top": 382,
@@ -618,6 +624,7 @@
     "movil_320_pt": {
       "overflowX": 0,
       "innerWidth": 320,
+      "clientWidth": 320,
       "scrollWidth": 320,
       "aviso": {
         "top": 362,
@@ -661,6 +668,7 @@
     "movil_320_fr": {
       "overflowX": 0,
       "innerWidth": 320,
+      "clientWidth": 320,
       "scrollWidth": 320,
       "aviso": {
         "top": 342,
@@ -739,7 +747,7 @@
       }
     ],
     "landing_movil_390": [],
-    "medida_movil_320_fr": []
+    "movil_320_fr": []
   },
   "cookies_iniciales": [],
   "cookies_aceptada": [
