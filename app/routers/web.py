@@ -7,10 +7,10 @@ import io
 import logging
 import math
 import os
-import secrets
 import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+from secrets import token_urlsafe
 from urllib.parse import quote, urlencode
 
 import openpyxl
@@ -922,10 +922,27 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 # --- Sesión ----------------------------------------------------------------
 
 
+RUTAS_MEDICION_PUBLICA = frozenset({"/", "/suscribirse", "/acerca", "/condiciones"})
+
+
+def _marcar_medicion_publica(request: Request, user: User | None) -> None:
+    """Única fuente de verdad: marca la página y emite su nonce en el mismo acto.
+
+    El middleware lee `request.state.medicion` y `request.state.csp_nonce` después
+    del handler; así no puede haber cabecera con nonce sin plantilla que lo use ni
+    al revés. Solo aplica a visitantes sin sesión en las cuatro rutas públicas.
+    """
+    ruta = request.url.path.rstrip("/") or "/"
+    if user is None and ruta in RUTAS_MEDICION_PUBLICA:
+        request.state.medicion = True
+        request.state.csp_nonce = token_urlsafe(16)
+
+
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
+        _marcar_medicion_publica(request, user)
         config = suscripciones.config_lectura(db)
         estadisticas_landing = None
         try:
@@ -1254,6 +1271,7 @@ def logout():
 def acerca_page(request: Request, db: Session = Depends(get_db)):
     """Pública: la historia, principios y cómo colaborar. Sin sesión también."""
     user = current_user_or_none(request, db)
+    _marcar_medicion_publica(request, user)
     return templates.TemplateResponse(
         request,
         "acerca.html",
@@ -1400,7 +1418,9 @@ def _render_suscribirse(
     modo_pago: bool = False,
     prueba_ya_usada: bool = False,
     aviso_ventas_error: bool = False,
+    usuario: User | None,
 ):
+    _marcar_medicion_publica(request, usuario)
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
@@ -1447,6 +1467,7 @@ def suscribirse_page(request: Request, pago: str = "", db: Session = Depends(get
             "pago": "1" if modo_pago else "",
         },
         modo_pago=modo_pago,
+        usuario=user,
     )
 
 
@@ -1470,6 +1491,7 @@ def suscribirse_post(
     pago: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    usuario = current_user_or_none(request, db)
     plan_normalizado = (plan or "conjunto").strip().lower()
     extras = [
         {"conjunto": nombre, "codigo": (codigo_extra[i] if i < len(codigo_extra) else "").strip().lower()}
@@ -1508,6 +1530,7 @@ def suscribirse_post(
                 error,
                 status_code=429,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         if exc.status_code == 403:
             return _render_suscribirse(
@@ -1517,6 +1540,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.origen_invalido"),
                 status_code=403,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         raise
     config = suscripciones.config_lectura(db)
@@ -1538,6 +1562,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.accion_invalida"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if plan_normalizado not in ("conjunto", "organizacion"):
         return _render_suscribirse(
@@ -1547,6 +1572,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.plan_invalido"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if accion_normalizada == "mercadopago" and not config.pagos_habilitados:
         return _render_suscribirse(
@@ -1556,6 +1582,7 @@ def suscribirse_post(
             i18n.tr(request, "suscripcion.error.pagos_deshabilitados"),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
         )
     if plan_normalizado == "organizacion":
         maximo = int(config.max_conjuntos_organizacion)
@@ -1567,6 +1594,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.cantidad_invalida", maximo=maximo),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
                 aviso_ventas_error=True,
             )
         if (
@@ -1581,6 +1609,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.conjuntos_incompletos"),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         pares = [(conjunto, codigo)] + [
             (conjunto_extra[i], codigo_extra[i]) for i in range(cantidad - 1)
@@ -1614,6 +1643,7 @@ def suscribirse_post(
                 ),
                 status_code=429,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
     if intenta_prueba:
         solicitud_id = None
@@ -1657,6 +1687,7 @@ def suscribirse_post(
                 i18n.tr(request, exc.clave, **exc.parametros),
                 status_code=400,
                 modo_pago=modo_pago,
+                usuario=usuario,
                 prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
                 aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
             )
@@ -1673,6 +1704,7 @@ def suscribirse_post(
                 i18n.tr(request, "suscripcion.error.verificacion_correo"),
                 status_code=503,
                 modo_pago=modo_pago,
+                usuario=usuario,
             )
         except Exception:
             db.rollback()
@@ -1702,6 +1734,7 @@ def suscribirse_post(
             i18n.tr(request, exc.clave, **exc.parametros),
             status_code=400,
             modo_pago=modo_pago,
+            usuario=usuario,
             prueba_ya_usada=exc.clave == pruebas_gratuitas.CLAVE_PRUEBA_YA_USADA,
             aviso_ventas_error=exc.clave in _CLAVES_AVISO_VENTAS,
         )
@@ -2025,11 +2058,13 @@ def suscribirse_manual(
 
 @router.get("/condiciones", response_class=HTMLResponse)
 def condiciones_page(request: Request, db: Session = Depends(get_db)):
+    user = current_user_or_none(request, db)
+    _marcar_medicion_publica(request, user)
     return templates.TemplateResponse(
         request,
         "condiciones.html",
         {
-            "user": current_user_or_none(request, db),
+            "user": user,
             "tabs": [],
             "config": suscripciones.config_lectura(db),
             "email_ventas": suscripciones.email_ventas(),

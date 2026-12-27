@@ -1,4 +1,5 @@
 {% set marca_vie = marca_actual() %}
+{% set ruta_actual = request.url.path.rstrip('/') if request is defined and request.url else '' %}
 <!doctype html>
 <html lang="{{ lang_html|default(idioma)|e }}" dir="ltr">
 <head>
@@ -11,10 +12,12 @@
 <link rel="manifest" href="/static/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
+{% if medicion %}
+<script src="{{ estatico('/static/js/medicion.js') }}" nonce="{{ csp_nonce|e }}" data-gtm-contenedor="GTM-M8SMKDRH" data-medicion-cookie="vie_medicion" data-medicion-duracion="15552000" data-medicion-anuncio="{{ t('medicion.titulo')|e }}" defer></script>
+{% endif %}
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}
 <body data-tema="{{ marca_vie.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
-{% set ruta_actual = request.url.path.rstrip('/') if request is defined and request.url else '' %}
 {% set muestra_asistente = user is defined and user and (tabs|default([], true) or user.role == 'residente') and ruta_actual not in ('/soporte', '/admin/soporte') %}
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
@@ -71,7 +74,8 @@
 {% endif %}
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">{{ t('base.pie_software_libre') }} · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }} <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"><span class="solo-lector"> {{ t('base.colombia') }}</span></a> · <a href="/condiciones">{{ t('base.condiciones') }}</a></footer>
+<footer class="foot">{% if medicion %}<button type="button" class="link-como-boton" data-medicion-preferencias hidden>{{ t('medicion.preferencias') }}</button> · {% endif %}{{ t('base.pie_software_libre') }} · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }} <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"><span class="solo-lector"> {{ t('base.colombia') }}</span></a> · <a href="/condiciones">{{ t('base.condiciones') }}</a></footer>
+{% if medicion %}{% include "_aviso_medicion.html" %}{% endif %}
 {% if muestra_asistente %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">
@@ -133,8 +137,8 @@
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15 15 20M20 10 10 20M20 5 5 20"/></svg>
   </button>
 </dialog>
-<script src="{{ estatico('/static/js/asistente_markdown.js') }}" defer></script>
-<script src="{{ estatico('/static/js/asistente.js') }}" defer></script>
+<script src="{{ estatico('/static/js/asistente_markdown.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
+<script src="{{ estatico('/static/js/asistente.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
@@ -148,17 +152,17 @@
     </div>
   </div>
 </dialog>
-<script src="{{ estatico('/static/js/i18n_base.js') }}"></script>
-<script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
-<script src="{{ estatico('/static/js/texto.js') }}"></script>
-<script src="{{ estatico('/static/js/recursos_estaticos.js') }}"></script>
-<script src="{{ estatico('/static/js/camara_dispositivo.js') }}"></script>
-<script src="{{ estatico('/static/js/estabilizacion_imagen.js') }}"></script>
-<script src="{{ estatico('/static/app.js') }}"></script>
-<script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
-<script src="{{ estatico('/static/js/foto_camara.js') }}"></script>
+<script src="{{ estatico('/static/js/i18n_base.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/texto.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/recursos_estaticos.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/camara_dispositivo.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/estabilizacion_imagen.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/app.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/zoom_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/foto_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 {% if carga_handoff %}
-<script src="{{ estatico('/static/js/asistente_handoff.js') }}" defer></script>
+<script src="{{ estatico('/static/js/asistente_handoff.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}
 {% block scripts %}{% endblock %}
 </body>
