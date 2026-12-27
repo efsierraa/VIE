@@ -297,7 +297,7 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     inicio_input = html.index('id="developer-etiqueta"')
     bloque_input = html[inicio_input:html.index(">", inicio_input)]
     assert "data-lector-usb" in bloque_input
-    assert 'aria-describedby="developer-etiqueta-ayuda developer-etiqueta-estado"' in bloque_input
+    assert 'aria-describedby="developer-etiqueta-ayuda"' in bloque_input
     assert html.index('id="developer-etiqueta"') < html.index('id="developer-etiqueta-estado"')
     assert html.index('id="developer-etiqueta-estado"') < html.index('id="developer-confirmacion"')
     inicio_config = html.index('<script src="/static/js/configuracion_camara.js')

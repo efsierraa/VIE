@@ -1062,6 +1062,7 @@
 
   function enfocarEtiquetaAlFinal() {
     if (!etiquetaInput || etiquetaInput.disabled) return;
+    if (hayDialogoAbiertoQueBloqueaEtiqueta()) return;
     try {
       const activo = document.activeElement;
       if (activo && activo !== etiquetaInput
@@ -1081,7 +1082,6 @@
   // foco de la página y la deja editable; si la lectura cambia el valor, se
   // desmarca la confirmación para que la persona vuelva a confirmar la etiqueta.
   let capturadorLectorEtiqueta = null;
-  let falloCreacionLectorEtiqueta = false;
 
   function hayDialogoAbiertoQueBloqueaEtiqueta() {
     try {
@@ -1109,11 +1109,11 @@
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
         return;
       }
-      const maximo = Number(etiquetaInput.getAttribute("maxlength")) || 0;
-      const minimo = Number(etiquetaInput.getAttribute("minlength")) || 0;
-      if ((maximo > 0 && valor.length > maximo)
-        || (minimo > 0 && valor.length < minimo)
-        || !etiquetaCumplePatron(valor)) {
+      const maxAttr = Number(etiquetaInput.getAttribute("maxlength"));
+      const minAttr = Number(etiquetaInput.getAttribute("minlength"));
+      const maximo = Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : 40;
+      const minimo = Number.isFinite(minAttr) && minAttr > 0 ? minAttr : 6;
+      if (valor.length > maximo || valor.length < minimo || !etiquetaCumplePatron(valor)) {
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
         return;
       }
@@ -1140,9 +1140,7 @@
     // En /developer no hay otro capturador; si algún módulo ya instaló uno en
     // este documento no se duplican listeners globales (mismo criterio que
     // verificacion_documento.js).
-    if (!falloCreacionLectorEtiqueta
-      && typeof api.tieneCapturador === "function"
-      && api.tieneCapturador(document)) return;
+    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
     try {
       capturadorLectorEtiqueta = api.crearCapturador({
         alEscanear: aplicarLecturaLectorEtiqueta,
@@ -1154,10 +1152,8 @@
           mostrarEstadoEtiquetaLector(clave);
         },
       });
-      falloCreacionLectorEtiqueta = false;
     } catch (err) {
       capturadorLectorEtiqueta = null;
-      falloCreacionLectorEtiqueta = true;
       console.error("iniciar lector USB de la etiqueta:", err);
     }
   }
@@ -2867,14 +2863,17 @@
   if (recorteFin) recorteFin.addEventListener("input", leerRecorteSliders);
   if (botones.recorteReproducir) botones.recorteReproducir.addEventListener("click", reproducirTramo);
   if (botones.recorteRestablecer) botones.recorteRestablecer.addEventListener("click", restablecerTramo);
-  if (etiquetaInput) etiquetaInput.addEventListener("input", () => {
-    mostrarEstadoEtiquetaLector("");
-    actualizarBotones();
-  });
-  if (etiquetaInput) etiquetaInput.addEventListener("blur", () => {
-    if (etiquetaInput.disabled) return;
-    mostrarEstadoEtiquetaLector("");
-  });
+  if (etiquetaInput && etiquetaInput.dataset.lectorEtiqueta !== "1") {
+    etiquetaInput.dataset.lectorEtiqueta = "1";
+    etiquetaInput.addEventListener("input", () => {
+      mostrarEstadoEtiquetaLector("");
+      actualizarBotones();
+    });
+    etiquetaInput.addEventListener("blur", () => {
+      if (etiquetaInput.disabled) return;
+      mostrarEstadoEtiquetaLector("");
+    });
+  }
   consentimientoCheck.addEventListener("change", actualizarBotones);
   if (confirmacionCheck) confirmacionCheck.addEventListener("change", actualizarBotones);
   if (notasInput) notasInput.addEventListener("input", actualizarBotones);
