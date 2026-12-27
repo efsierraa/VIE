@@ -324,6 +324,8 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     assert "forzarRestauracionIa(true)" in codigo
     assert "guardarRestauracionIa" not in codigo
     assert "vie_restauracion_ia" not in codigo
+    assert "defineProperty" not in codigo
+    assert "vie-restauracion-barras-lista" in codigo
     assert 'addEventListener("pageshow"' in codigo
     assert codigo.index("if (!video") < codigo.index("forzarRestauracionDeveloper();")
     assert codigo.index("if (!video") < codigo.index('addEventListener("pageshow"')
@@ -631,7 +633,7 @@ def test_modo_developer_reintenta_forzar_sin_api_y_no_repite():
 const listeners = {};
 const documentListeners = {};
 const llamadas = [];
-let forzado = false;
+const estado = { forzado: false };
 
 function crearElemento() {
   return {
@@ -669,11 +671,16 @@ function crearDocumento() {
     addEventListener(tipo, fn) {
       (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
     },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
   };
 }
 
 function crearVentana() {
-  const ventana = {
+  return {
     location: { pathname: "/developer" },
     addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
     removeEventListener(tipo, fn) {
@@ -682,67 +689,118 @@ function crearVentana() {
       if (indice >= 0) lista.splice(indice, 1);
     },
   };
-  return ventana;
 }
 
-function apiCompleta(registro, estado) {
+function apiCompleta(registro, estadoActual, ventana) {
   return {
     RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
-    rutaEsDeveloper(pathname) { return this.RUTAS_DEVELOPER.includes(pathname); },
-    restauracionForzadaActiva() { return estado.forzado; },
+    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+    restauracionForzadaActiva() { return estadoActual.forzado; },
     forzarRestauracionIa(activo) {
       registro.push(activo);
-      estado.forzado = Boolean(activo) && this.rutaEsDeveloper(global.window.location.pathname);
-      return estado.forzado;
+      estadoActual.forzado = Boolean(activo)
+        && this.rutaEsDeveloper(ventana.location.pathname);
+      return estadoActual.forzado;
     },
   };
 }
 
+function reiniciarEventos() {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+  for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+}
+
+function disparar(tipo) {
+  for (const fn of (listeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function dispararDoc(tipo) {
+  for (const fn of (documentListeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+function descriptorNormal(ventana, valor) {
+  const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
+  return Boolean(
+    descriptor
+    && !descriptor.get && !descriptor.set
+    && descriptor.writable === true
+    && descriptor.value === valor
+  );
+}
+
+function tieneAccesor(ventana) {
+  const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
+  return Boolean(descriptor && typeof descriptor.get === "function"
+    && typeof descriptor.set === "function");
+}
+
 const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+// Módulo cargado después de load: la espera no se rinde y el evento fuerza.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
 global.document = crearDocumento();
-const ventana = crearVentana();
-global.window = ventana;
+const ventana1 = crearVentana();
+global.window = ventana1;
+delete require.cache[ruta];
 require(ruta);
-const antesDeApi = {
+const cargaTardia = {
   llamadas: llamadas.length,
-  pageshow: (listeners.pageshow || []).length,
-  load: (listeners.load || []).length,
-  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+  accesor: tieneAccesor(ventana1),
+  descriptorSinApi: Object.getOwnPropertyDescriptor(ventana1, "RestauracionBarras") === undefined,
 };
-const estado = { forzado };
-const api = {
-  RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
-  rutaEsDeveloper(pathname) { return this.RUTAS_DEVELOPER.includes(pathname); },
-  restauracionForzadaActiva() { return estado.forzado; },
-  forzarRestauracionIa(activo) {
-    llamadas.push(activo);
-    estado.forzado = Boolean(activo) && this.rutaEsDeveloper(ventana.location.pathname);
-    return estado.forzado;
-  },
+disparar("load");
+dispararDoc("DOMContentLoaded");
+disparar("pageshow");
+const trasLoadSinApi = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
 };
-ventana.RestauracionBarras = api;
-const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
-const trasAsignar = {
+const api1 = apiCompleta(llamadas, estado, ventana1);
+ventana1.RestauracionBarras = api1;
+const trasAsignarSinEvento = {
   llamadas: llamadas.length,
   forzado: estado.forzado,
-  activa: ventana.RestauracionBarras.restauracionForzadaActiva(),
-  pageshow: (listeners.pageshow || []).length,
-  propiedadRestaurada: Boolean(
-    descriptor && "value" in descriptor
-    && descriptor.value === api && descriptor.writable === true
-  ),
+  descriptorNormal: descriptorNormal(ventana1, api1),
+  accesor: tieneAccesor(ventana1),
+};
+disparar("vie-restauracion-barras-lista");
+const trasEventoApi = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+  descriptorNormal: descriptorNormal(ventana1, api1),
 };
 for (let i = 0; i < 3; i += 1) {
+  disparar("vie-restauracion-barras-lista");
+  disparar("load");
+  dispararDoc("DOMContentLoaded");
   for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-  for (const fn of (listeners.load || []).slice()) fn();
-  for (const fn of (documentListeners.DOMContentLoaded || []).slice()) fn();
 }
 const trasRepetir = { llamadas: llamadas.length, forzado: estado.forzado };
 
-for (const tipo of Object.keys(listeners)) delete listeners[tipo];
-for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
-const llamadas2 = [];
-const estado2 = { forzado: false };
+// Módulo nunca cargado: la espera permanece sin abandonar ni duplicar.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
 global.document = crearDocumento();
 const ventana2 = crearVentana();
 Object.defineProperty(ventana2, "RestauracionBarras", {
@@ -754,33 +812,73 @@ Object.defineProperty(ventana2, "RestauracionBarras", {
 global.window = ventana2;
 delete require.cache[ruta];
 require(ruta);
-const pendienteSinGancho = {
-  llamadas: llamadas2.length,
-  pageshow: (listeners.pageshow || []).length,
+const pendienteSinApi = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
 };
-ventana2.RestauracionBarras = apiCompleta(llamadas2, estado2);
-const trasAsignarSinGancho = {
-  llamadas: llamadas2.length,
-  forzado: estado2.forzado,
+for (let i = 0; i < 3; i += 1) {
+  disparar("load");
+  dispararDoc("DOMContentLoaded");
+  for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+}
+const descriptorPendiente = Object.getOwnPropertyDescriptor(ventana2, "RestauracionBarras");
+const trasReintentosSinApi = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  descriptorIntacto: Boolean(
+    descriptorPendiente
+    && descriptorPendiente.configurable === false
+    && descriptorPendiente.value === undefined
+    && !descriptorPendiente.get && !descriptorPendiente.set
+  ),
 };
-for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-const trasPageshow = {
-  llamadas: llamadas2.length,
-  forzado: estado2.forzado,
+const api2 = apiCompleta(llamadas, estado, ventana2);
+ventana2.RestauracionBarras = api2;
+disparar("vie-restauracion-barras-lista");
+const descriptorTrasEvento = Object.getOwnPropertyDescriptor(ventana2, "RestauracionBarras");
+const trasEventoApiTardia = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  descriptorNormal: descriptorNormal(ventana2, api2),
+  descriptorConfigurable: Boolean(
+    descriptorTrasEvento && descriptorTrasEvento.configurable === false
+  ),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
 };
-for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-for (const fn of (listeners.load || []).slice()) fn();
-const trasRepetirSinGancho = {
-  llamadas: llamadas2.length,
-  forzado: estado2.forzado,
+
+// Cambio de ruta fuera de /developer: limpia la espera sin forzar.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
+global.document = crearDocumento();
+const ventana3 = crearVentana();
+global.window = ventana3;
+delete require.cache[ruta];
+require(ruta);
+const pendienteAntesDeSalir = {
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
 };
-ventana2.location.pathname = "/guarda";
-for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-const trasSalir = { llamadas: llamadas2.length, forzado: estado2.forzado };
+ventana3.location.pathname = "/guarda";
+disparar("vie-restauracion-barras-lista");
+const trasSalir = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+
 process.stdout.write(JSON.stringify({
-  antesDeApi, trasAsignar, trasRepetir,
-  pendienteSinGancho, trasAsignarSinGancho, trasPageshow,
-  trasRepetirSinGancho, trasSalir,
+  cargaTardia, trasLoadSinApi, trasAsignarSinEvento, trasEventoApi,
+  trasRepetir, pendienteSinApi, trasReintentosSinApi, trasEventoApiTardia,
+  pendienteAntesDeSalir, trasSalir,
 }));
 """
     r = subprocess.run(
@@ -793,25 +891,70 @@ process.stdout.write(JSON.stringify({
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
-        "antesDeApi": {
+        "cargaTardia": {
             "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
             "pageshow": 1,
+            "accesor": False,
+            "descriptorSinApi": True,
+        },
+        "trasLoadSinApi": {
+            "llamadas": 0,
+            "eventoApi": 1,
             "load": 1,
             "domContentLoaded": 1,
         },
-        "trasAsignar": {
+        "trasAsignarSinEvento": {
+            "llamadas": 0,
+            "forzado": False,
+            "descriptorNormal": True,
+            "accesor": False,
+        },
+        "trasEventoApi": {
             "llamadas": 1,
             "forzado": True,
-            "activa": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
             "pageshow": 1,
-            "propiedadRestaurada": True,
+            "descriptorNormal": True,
         },
         "trasRepetir": {"llamadas": 1, "forzado": True},
-        "pendienteSinGancho": {"llamadas": 0, "pageshow": 1},
-        "trasAsignarSinGancho": {"llamadas": 0, "forzado": False},
-        "trasPageshow": {"llamadas": 1, "forzado": True},
-        "trasRepetirSinGancho": {"llamadas": 1, "forzado": True},
-        "trasSalir": {"llamadas": 1, "forzado": True},
+        "pendienteSinApi": {
+            "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+        },
+        "trasReintentosSinApi": {
+            "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "descriptorIntacto": True,
+        },
+        "trasEventoApiTardia": {
+            "llamadas": 1,
+            "forzado": True,
+            "descriptorNormal": True,
+            "descriptorConfigurable": True,
+            "eventoApi": 0,
+        },
+        "pendienteAntesDeSalir": {
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+        },
+        "trasSalir": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+        },
     }
 
 
@@ -988,8 +1131,8 @@ global.window = {
   },
   __vieRestauracionBarras: {
     estado: { restauracionForzada: true },
-    pagehideInstalado: false,
-    pageshowInstalado: false,
+    manejadorPagehide: null,
+    manejadorPageshow: null,
   },
 };
 global.document = {};
@@ -1354,14 +1497,705 @@ process.stdout.write(JSON.stringify({
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_modo_developer_gancho_se_limpia_sin_asignacion_y_en_carga_pendiente():
+def test_modo_developer_limpia_espera_en_cambio_de_ruta_y_sin_dom():
     script = r"""
 const listeners = {};
 const documentListeners = {};
 const llamadas = [];
 const estado = { forzado: false };
-const temporizadores = [];
-let cancelaciones = 0;
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento(opciones) {
+  const elementos = new Map();
+  return {
+    opciones: opciones,
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (this.opciones && !this.opciones.conLab && id === "developer-video") return null;
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function reiniciarEventos() {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+  for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+}
+
+function disparar(tipo, evento) {
+  for (const fn of (listeners[tipo] || []).slice()) fn(evento || { type: tipo });
+}
+
+function dispararDoc(tipo) {
+  for (const fn of (documentListeners[tipo] || []).slice()) fn({ type: tipo });
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+// pageshow fuera de /developer retira la espera pendiente sin forzar.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
+global.document = crearDocumento({ conLab: true });
+const ventana1 = crearVentana();
+global.window = ventana1;
+delete require.cache[ruta];
+require(ruta);
+const pendienteInicial = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+ventana1.location.pathname = "/guarda";
+disparar("pageshow", { persisted: true });
+const trasPageshowFuera = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+disparar("vie-restauracion-barras-lista");
+disparar("load");
+dispararDoc("DOMContentLoaded");
+const trasEventosTrasSalir = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+};
+
+// Retorno temprano sin DOM del laboratorio: limpia listeners previos.
+reiniciarEventos();
+llamadas.length = 0;
+estado.forzado = false;
+const documento2 = crearDocumento({ conLab: true });
+global.document = documento2;
+const ventana2 = crearVentana();
+global.window = ventana2;
+delete require.cache[ruta];
+require(ruta);
+const conDomAntes = {
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+documento2.opciones.conLab = false;
+delete require.cache[ruta];
+require(ruta);
+const trasRetornoSinDom = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+  claveEsperaEliminada: !Object.prototype.hasOwnProperty.call(
+    ventana2, "__vieModoDeveloperEsperaApi"
+  ),
+  clavePageshowEliminada: !Object.prototype.hasOwnProperty.call(
+    ventana2, "__vieModoDeveloperPageshow"
+  ),
+};
+process.stdout.write(JSON.stringify({
+  pendienteInicial, trasPageshowFuera, trasEventosTrasSalir,
+  conDomAntes, trasRetornoSinDom,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "pendienteInicial": {
+            "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+        },
+        "trasPageshowFuera": {
+            "llamadas": 0,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+        },
+        "trasEventosTrasSalir": {
+            "llamadas": 0,
+            "forzado": False,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+        },
+        "conDomAntes": {
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+        },
+        "trasRetornoSinDom": {
+            "llamadas": 0,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 0,
+            "claveEsperaEliminada": True,
+            "clavePageshowEliminada": True,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_reintenta_en_camara_tras_carga_tardia():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    checked: false,
+    _listeners: {},
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener(tipo, fn) {
+      (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn) {
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+function apiCompleta(registro, estadoActual, ventana) {
+  return {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+    restauracionForzadaActiva() { return estadoActual.forzado; },
+    forzarRestauracionIa(activo) {
+      registro.push(activo);
+      estadoActual.forzado = Boolean(activo)
+        && this.rutaEsDeveloper(ventana.location.pathname);
+      return estadoActual.forzado;
+    },
+  };
+}
+
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
+}
+
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+const documento = crearDocumento();
+const ventana = crearVentana();
+global.document = documento;
+global.window = ventana;
+global.localStorage = { getItem() { return null; }, setItem() {} };
+try {
+  Object.defineProperty(global, "navigator", {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        getUserMedia() { return new Promise(() => {}); },
+      },
+    },
+  });
+} catch (err) {
+  global.navigator.mediaDevices = {
+    getUserMedia() { return new Promise(() => {}); },
+  };
+}
+delete require.cache[ruta];
+require(ruta);
+const antesDeCamara = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+for (const fn of (listeners.load || []).slice()) fn({ type: "load" });
+for (const fn of (documentListeners.DOMContentLoaded || []).slice()) fn({ type: "DOMContentLoaded" });
+const trasLoadSinApi = {
+  llamadas: llamadas.length,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+};
+documento.getElementById("developer-consentimiento").checked = true;
+ventana.EscaneoBarras = { crearLector() { return {}; } };
+ventana.RestauracionBarras = apiCompleta(llamadas, estado, ventana);
+const botonIniciar = documento.getElementById("developer-camara-iniciar");
+const oyentesClick = botonIniciar._listeners.click || [];
+if (oyentesClick.length) oyentesClick[0]();
+const trasClickCamara = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+};
+process.stdout.write(JSON.stringify({
+  antesDeCamara, trasLoadSinApi, trasClickCamara,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "antesDeCamara": {
+            "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+        },
+        "trasLoadSinApi": {
+            "llamadas": 0,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+        },
+        "trasClickCamara": {
+            "llamadas": 1,
+            "forzado": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+        },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_pagehide_resuelve_el_espacio_vigente():
+    script = r"""
+const listeners = {};
+const store = new Map([["vie_restauracion_ia", "0"]]);
+const escrituras = [];
+let eventos = [];
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+    dispatchEvent(evento) {
+      eventos.push(evento && evento.type);
+      return true;
+    },
+  };
+}
+
+global.Event = function Event(type) { this.type = type; };
+global.window = crearVentana();
+global.document = {};
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) {
+    escrituras.push([clave, String(valor)]);
+    store.set(clave, String(valor));
+  },
+  removeItem(clave) {
+    escrituras.push([clave, null]);
+    store.delete(clave);
+  },
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const primeraApi = require(ruta);
+const espacioPrimero = global.window.__vieRestauracionBarras;
+const pagehidePrimero = (listeners.pagehide || []).slice();
+const pageshowPrimero = (listeners.pageshow || []).slice();
+const trasPrimera = {
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  referencias: Boolean(
+    espacioPrimero
+    && typeof espacioPrimero.manejadorPagehide === "function"
+    && espacioPrimero.manejadorPagehide === pagehidePrimero[0]
+    && typeof espacioPrimero.manejadorPageshow === "function"
+    && espacioPrimero.manejadorPageshow === pageshowPrimero[0]
+  ),
+  eventos: eventos.slice(),
+};
+const forzadoPrimero = primeraApi.forzarRestauracionIa(true);
+
+// Reevaluar con el mismo namespace reutiliza los manejadores sin duplicar.
+delete require.cache[ruta];
+const segundaApi = require(ruta);
+const trasReevaluar = {
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioPrimero,
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  pagehideReutilizado: (listeners.pagehide || []).length === 1
+    && listeners.pagehide[0] === pagehidePrimero[0],
+  pageshowReutilizado: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === pageshowPrimero[0],
+  forzada: segundaApi.restauracionForzadaActiva(),
+  eventos: eventos.length,
+};
+
+// Reemplazar el namespace retira los listeners anteriores antes de agregar.
+let asignacionesPagehide = 0;
+const estadoSegundo = { _forzada: true };
+Object.defineProperty(estadoSegundo, "restauracionForzada", {
+  get() { return this._forzada; },
+  set(valor) { this._forzada = valor; asignacionesPagehide += 1; },
+});
+const espacioSegundo = {
+  estado: estadoSegundo,
+  manejadorPagehide: null,
+  manejadorPageshow: null,
+};
+global.window.__vieRestauracionBarras = espacioSegundo;
+delete require.cache[ruta];
+const terceraApi = require(ruta);
+const pagehideTercero = (listeners.pagehide || []).slice();
+const pageshowTercero = (listeners.pageshow || []).slice();
+const trasReemplazarNamespace = {
+  mismoEspacio: global.window.__vieRestauracionBarras === espacioSegundo,
+  pagehide: (listeners.pagehide || []).length,
+  pageshow: (listeners.pageshow || []).length,
+  manejadorNuevo: pagehideTercero.length === 1
+    && pagehideTercero[0] !== pagehidePrimero[0]
+    && pageshowTercero.length === 1
+    && pageshowTercero[0] !== pageshowPrimero[0]
+    && espacioSegundo.manejadorPagehide === pagehideTercero[0]
+    && espacioSegundo.manejadorPageshow === pageshowTercero[0],
+  pagehidePrimeroRemovido: (listeners.pagehide || []).indexOf(pagehidePrimero[0]) < 0,
+  pageshowPrimeroRemovido: (listeners.pageshow || []).indexOf(pageshowPrimero[0]) < 0,
+  forzada: terceraApi.restauracionForzadaActiva(),
+  forzadaPrimera: espacioPrimero.estado.restauracionForzada,
+  eventos: eventos.length,
+};
+for (const fn of (listeners.pagehide || []).slice()) fn({ type: "pagehide" });
+const trasPagehide = {
+  asignaciones: asignacionesPagehide,
+  flagSegundo: estadoSegundo.restauracionForzada,
+  flagPrimero: espacioPrimero.estado.restauracionForzada,
+  activaTercera: terceraApi.restauracionIaActiva(),
+};
+
+// Módulo sin window al evaluar; al aparecer window no instala listeners.
+listeners.pagehide = [];
+listeners.pageshow = [];
+eventos = [];
+delete require.cache[ruta];
+global.window = undefined;
+const apiSinVentana = require(ruta);
+const espacioTercero = {
+  estado: { restauracionForzada: false },
+  manejadorPagehide: null,
+  manejadorPageshow: null,
+};
+global.window = crearVentana();
+global.window.__vieRestauracionBarras = espacioTercero;
+const forzadoTercero = apiSinVentana.forzarRestauracionIa(true);
+const activaTercera = apiSinVentana.restauracionIaActiva();
+const trasAparecerVentana = {
+  forzado: forzadoTercero,
+  activa: activaTercera,
+  flagTercero: espacioTercero.estado.restauracionForzada,
+  pagehideInstalados: (listeners.pagehide || []).length,
+  pageshowInstalados: (listeners.pageshow || []).length,
+  eventos: eventos.length,
+};
+process.stdout.write(JSON.stringify({
+  trasPrimera, forzadoPrimero, trasReevaluar,
+  trasReemplazarNamespace, trasPagehide, trasAparecerVentana,
+  escrituras,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasPrimera": {
+            "pagehide": 1,
+            "pageshow": 1,
+            "referencias": True,
+            "eventos": ["vie-restauracion-barras-lista"],
+        },
+        "forzadoPrimero": True,
+        "trasReevaluar": {
+            "mismoEspacio": True,
+            "pagehide": 1,
+            "pageshow": 1,
+            "pagehideReutilizado": True,
+            "pageshowReutilizado": True,
+            "forzada": True,
+            "eventos": 2,
+        },
+        "trasReemplazarNamespace": {
+            "mismoEspacio": True,
+            "pagehide": 1,
+            "pageshow": 1,
+            "manejadorNuevo": True,
+            "pagehidePrimeroRemovido": True,
+            "pageshowPrimeroRemovido": True,
+            "forzada": True,
+            "forzadaPrimera": True,
+            "eventos": 3,
+        },
+        "trasPagehide": {
+            "asignaciones": 1,
+            "flagSegundo": False,
+            "flagPrimero": True,
+            "activaTercera": False,
+        },
+        "trasAparecerVentana": {
+            "forzado": True,
+            "activa": True,
+            "flagTercero": True,
+            "pagehideInstalados": 0,
+            "pageshowInstalados": 0,
+            "eventos": 0,
+        },
+        "escrituras": [],
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_barras_avisa_api_lista_con_guardas():
+    script = r"""
+const listeners = {};
+let eventos = [];
+
+function crearVentana(conDispatch, lanza) {
+  const ventana = {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+  if (conDispatch) {
+    ventana.dispatchEvent = (evento) => {
+      eventos.push(evento && evento.type);
+      if (lanza) throw new Error("evento");
+      return true;
+    };
+  }
+  return ventana;
+}
+
+function reiniciarListeners() {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+}
+
+global.document = {};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const EventFalso = function Event(type) { this.type = type; };
+
+global.Event = EventFalso;
+global.window = crearVentana(true, false);
+reiniciarListeners();
+eventos = [];
+delete require.cache[ruta];
+const apiConEvento = require(ruta);
+const conEvento = {
+  tipo: eventos.slice(),
+  apiInstalada: Boolean(global.window.RestauracionBarras)
+    && apiConEvento === global.window.RestauracionBarras,
+};
+
+// Sin constructor Event: instala la API pero no intenta avisar.
+global.Event = undefined;
+global.window = crearVentana(true, false);
+reiniciarListeners();
+eventos = [];
+delete require.cache[ruta];
+const apiSinEvent = require(ruta);
+const sinEvento = {
+  tipo: eventos.slice(),
+  apiInstalada: Boolean(global.window.RestauracionBarras)
+    && apiSinEvent === global.window.RestauracionBarras,
+};
+
+// dispatchEvent lanza: el error no impide instalar la API.
+global.Event = EventFalso;
+global.window = crearVentana(true, true);
+reiniciarListeners();
+eventos = [];
+delete require.cache[ruta];
+const apiConError = require(ruta);
+const conError = {
+  intento: eventos.length,
+  apiInstalada: Boolean(global.window.RestauracionBarras)
+    && apiConError === global.window.RestauracionBarras,
+};
+
+// Sin dispatchEvent: instala la API sin fallar.
+global.window = crearVentana(false, false);
+reiniciarListeners();
+eventos = [];
+delete require.cache[ruta];
+const apiSinDispatch = require(ruta);
+const sinDispatch = {
+  tipo: eventos.length,
+  apiInstalada: Boolean(global.window.RestauracionBarras)
+    && apiSinDispatch === global.window.RestauracionBarras,
+};
+process.stdout.write(JSON.stringify({ conEvento, sinEvento, conError, sinDispatch }));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "conEvento": {
+            "tipo": ["vie-restauracion-barras-lista"],
+            "apiInstalada": True,
+        },
+        "sinEvento": {"tipo": [], "apiInstalada": True},
+        "conError": {"intento": 1, "apiInstalada": True},
+        "sinDispatch": {"tipo": 0, "apiInstalada": True},
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_escucha_evento_real_de_restauracion_barras():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const eventos = [];
+const store = new Map([["vie_restauracion_ia", "0"]]);
 
 function crearElemento() {
   return {
@@ -1399,347 +2233,67 @@ function crearDocumento() {
     addEventListener(tipo, fn) {
       (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
     },
-  };
-}
-
-function crearVentana() {
-  return {
-    location: { pathname: "/developer" },
-    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
     removeEventListener(tipo, fn) {
-      const lista = listeners[tipo] || [];
+      const lista = documentListeners[tipo] || [];
       const indice = lista.indexOf(fn);
       if (indice >= 0) lista.splice(indice, 1);
     },
   };
 }
 
-function apiCompleta(registro, estadoActual) {
-  return {
-    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
-    rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
-    restauracionForzadaActiva() { return estadoActual.forzado; },
-    forzarRestauracionIa(activo) {
-      registro.push(activo);
-      estadoActual.forzado = Boolean(activo)
-        && this.rutaEsDeveloper(global.window.location.pathname);
-      return estadoActual.forzado;
-    },
-  };
+function conteo(tipo) {
+  return (listeners[tipo] || []).length;
 }
 
-function reiniciarEventos() {
-  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
-  for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+function conteoDoc(tipo) {
+  return (documentListeners[tipo] || []).length;
 }
 
-function descriptorNormal(ventana, valor) {
-  const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
-  return Boolean(
-    descriptor
-    && !descriptor.get && !descriptor.set
-    && descriptor.writable === true
-    && descriptor.value === valor
-  );
-}
-
-function tieneAccesor(ventana) {
-  const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
-  return Boolean(descriptor && typeof descriptor.get === "function"
-    && typeof descriptor.set === "function");
-}
-
-const ruta = require.resolve("./app/static/js/modo_developer.js");
-const setTimeoutOriginal = global.setTimeout;
-const clearTimeoutOriginal = global.clearTimeout;
-global.setTimeout = (fn, ms) => {
-  const temporizador = {
-    fn, ms, cancelado: false, unrefLlamado: false,
-    unref() { this.unrefLlamado = true; },
-  };
-  temporizadores.push(temporizador);
-  return temporizador;
-};
-global.clearTimeout = (temporizador) => {
-  if (temporizador) temporizador.cancelado = true;
-  cancelaciones += 1;
-};
-
-// Módulo ya cargado antes de inicializar: no debe envolver la propiedad.
-reiniciarEventos();
-llamadas.length = 0;
-estado.forzado = false;
+global.Event = function Event(type) { this.type = type; };
 global.document = crearDocumento();
-const ventana1 = crearVentana();
-const api1 = apiCompleta(llamadas, estado);
-ventana1.RestauracionBarras = api1;
-global.window = ventana1;
-delete require.cache[ruta];
-require(ruta);
-const yaCargado = {
-  llamadas: llamadas.length,
-  forzado: estado.forzado,
-  descriptorNormal: descriptorNormal(ventana1, api1),
-  accesor: tieneAccesor(ventana1),
-  load: (listeners.load || []).length,
-  pageshow: (listeners.pageshow || []).length,
-};
-
-// Sin asignación posterior: el load cierra la espera y quita el accesor.
-reiniciarEventos();
-llamadas.length = 0;
-estado.forzado = false;
-temporizadores.length = 0;
-cancelaciones = 0;
-global.document = crearDocumento();
-const ventana2 = crearVentana();
-global.window = ventana2;
-delete require.cache[ruta];
-require(ruta);
-const cargaSinApi = {
-  llamadas: llamadas.length,
-  accesor: tieneAccesor(ventana2),
-  load: (listeners.load || []).length,
-  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
-  temporizador: temporizadores.length === 1 && temporizadores[0].ms > 0
-    && temporizadores[0].unrefLlamado,
-};
-for (const fn of (listeners.load || []).slice()) fn();
-const trasLoadSinApi = {
-  llamadas: llamadas.length,
-  descriptorNormal: descriptorNormal(ventana2, undefined),
-  accesor: tieneAccesor(ventana2),
-  temporizadorCancelado: temporizadores.length === 1
-    && temporizadores[0].cancelado && cancelaciones === 1,
-};
-const api2 = apiCompleta(llamadas, estado);
-ventana2.RestauracionBarras = api2;
-const trasAsignarSinGancho = {
-  llamadas: llamadas.length,
-  forzado: estado.forzado,
-  descriptorNormal: descriptorNormal(ventana2, api2),
-  accesor: tieneAccesor(ventana2),
-};
-for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-const trasPageshowBfcache = {
-  llamadas: llamadas.length,
-  forzado: estado.forzado,
-  descriptorNormal: descriptorNormal(ventana2, api2),
-};
-
-// Si el load nunca llega, el plazo también cierra la espera y quita el accesor.
-reiniciarEventos();
-llamadas.length = 0;
-estado.forzado = false;
-temporizadores.length = 0;
-cancelaciones = 0;
-global.document = crearDocumento();
-const ventana3 = crearVentana();
-global.window = ventana3;
-delete require.cache[ruta];
-require(ruta);
-const temporizador = temporizadores[0];
-if (temporizador && typeof temporizador.fn === "function") temporizador.fn();
-const trasTimeout = {
-  llamadas: llamadas.length,
-  descriptorNormal: descriptorNormal(ventana3, undefined),
-  accesor: tieneAccesor(ventana3),
-  temporizadorCancelado: Boolean(temporizador && temporizador.cancelado),
-};
-
-// Carga pendiente sin gancho (propiedad no configurable): el load reintenta.
-reiniciarEventos();
-llamadas.length = 0;
-estado.forzado = false;
-temporizadores.length = 0;
-cancelaciones = 0;
-global.document = crearDocumento();
-const ventana4 = crearVentana();
-Object.defineProperty(ventana4, "RestauracionBarras", {
-  configurable: false,
-  enumerable: true,
-  writable: true,
-  value: undefined,
-});
-global.window = ventana4;
-delete require.cache[ruta];
-require(ruta);
-const pendienteSinGancho = {
-  llamadas: llamadas.length,
-  accesor: tieneAccesor(ventana4),
-  load: (listeners.load || []).length,
-  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
-};
-const api3 = apiCompleta(llamadas, estado);
-ventana4.RestauracionBarras = api3;
-const antesDeLoad = { llamadas: llamadas.length, forzado: estado.forzado };
-for (const fn of (listeners.load || []).slice()) fn();
-const trasLoadPendiente = {
-  llamadas: llamadas.length,
-  forzado: estado.forzado,
-  descriptorNormal: descriptorNormal(ventana4, api3),
-  temporizadorCancelado: temporizadores.length === 1 && temporizadores[0].cancelado,
-};
-for (const fn of (listeners.load || []).slice()) fn();
-for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
-const trasRepetir = { llamadas: llamadas.length, forzado: estado.forzado };
-
-global.setTimeout = setTimeoutOriginal;
-global.clearTimeout = clearTimeoutOriginal;
-process.stdout.write(JSON.stringify({
-  yaCargado, cargaSinApi, trasLoadSinApi, trasAsignarSinGancho,
-  trasPageshowBfcache, trasTimeout, pendienteSinGancho, antesDeLoad,
-  trasLoadPendiente, trasRepetir,
-}));
-"""
-    r = subprocess.run(
-        ["node", "-e", script],
-        cwd=Path(__file__).resolve().parents[1],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert r.returncode == 0, r.stderr
-    datos = json.loads(r.stdout.strip().splitlines()[-1])
-    assert datos == {
-        "yaCargado": {
-            "llamadas": 1,
-            "forzado": True,
-            "descriptorNormal": True,
-            "accesor": False,
-            "load": 0,
-            "pageshow": 1,
-        },
-        "cargaSinApi": {
-            "llamadas": 0,
-            "accesor": True,
-            "load": 1,
-            "domContentLoaded": 1,
-            "temporizador": True,
-        },
-        "trasLoadSinApi": {
-            "llamadas": 0,
-            "descriptorNormal": True,
-            "accesor": False,
-            "temporizadorCancelado": True,
-        },
-        "trasAsignarSinGancho": {
-            "llamadas": 0,
-            "forzado": False,
-            "descriptorNormal": True,
-            "accesor": False,
-        },
-        "trasPageshowBfcache": {
-            "llamadas": 1,
-            "forzado": True,
-            "descriptorNormal": True,
-        },
-        "trasTimeout": {
-            "llamadas": 0,
-            "descriptorNormal": True,
-            "accesor": False,
-            "temporizadorCancelado": True,
-        },
-        "pendienteSinGancho": {
-            "llamadas": 0,
-            "accesor": False,
-            "load": 1,
-            "domContentLoaded": 1,
-        },
-        "antesDeLoad": {"llamadas": 0, "forzado": False},
-        "trasLoadPendiente": {
-            "llamadas": 1,
-            "forzado": True,
-            "descriptorNormal": True,
-            "temporizadorCancelado": True,
-        },
-        "trasRepetir": {"llamadas": 1, "forzado": True},
-    }
-
-
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_restauracion_pagehide_resuelve_el_espacio_vigente():
-    script = r"""
-const listeners = {};
-const store = new Map([["vie_restauracion_ia", "0"]]);
-const escrituras = [];
-
-function crearVentana() {
-  return {
-    location: { pathname: "/developer" },
-    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
-    removeEventListener(tipo, fn) {
-      const lista = listeners[tipo] || [];
-      const indice = lista.indexOf(fn);
-      if (indice >= 0) lista.splice(indice, 1);
-    },
-  };
-}
-
-global.window = crearVentana();
-global.document = {};
 global.localStorage = {
   getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
-  setItem(clave, valor) {
-    escrituras.push([clave, String(valor)]);
-    store.set(clave, String(valor));
+  setItem(clave, valor) { store.set(clave, String(valor)); },
+  removeItem(clave) { store.delete(clave); },
+};
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
   },
-  removeItem(clave) {
-    escrituras.push([clave, null]);
-    store.delete(clave);
+  dispatchEvent(evento) {
+    eventos.push(evento && evento.type);
+    for (const fn of (listeners[evento.type] || []).slice()) fn(evento);
+    return true;
   },
 };
-const ruta = require.resolve("./app/static/js/restauracion_barras.js");
-const primeraApi = require(ruta);
-const espacioPrimero = global.window.__vieRestauracionBarras;
-const pagehidePrimero = (listeners.pagehide || []).slice();
-const forzadoPrimero = primeraApi.forzarRestauracionIa(true);
-
-const espacioSegundo = {
-  estado: { restauracionForzada: true },
-  pagehideInstalado: true,
-  pageshowInstalado: true,
+const rutaDev = require.resolve("./app/static/js/modo_developer.js");
+const rutaRest = require.resolve("./app/static/js/restauracion_barras.js");
+delete require.cache[rutaDev];
+delete require.cache[rutaRest];
+require(rutaDev);
+const antes = {
+  api: Boolean(global.window.RestauracionBarras),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
 };
-global.window.__vieRestauracionBarras = espacioSegundo;
-delete require.cache[ruta];
-const segundaApi = require(ruta);
-const trasReevaluar = {
-  mismoEspacio: global.window.__vieRestauracionBarras === espacioSegundo,
-  pagehideInstalados: (listeners.pagehide || []).length,
-  pagehideReutilizado: (listeners.pagehide || []).length === 1
-    && listeners.pagehide[0] === pagehidePrimero[0],
-  forzadaSegunda: segundaApi.restauracionForzadaActiva(),
+require(rutaRest);
+const despues = {
+  api: Boolean(global.window.RestauracionBarras),
+  forzada: global.window.RestauracionBarras.restauracionForzadaActiva(),
+  eventoApi: conteo("vie-restauracion-barras-lista"),
+  load: conteo("load"),
+  domContentLoaded: conteoDoc("DOMContentLoaded"),
+  pageshow: conteo("pageshow"),
+  eventos: eventos.slice(),
+  preferencia: store.get("vie_restauracion_ia"),
 };
-for (const fn of pagehidePrimero) fn();
-const trasPagehideAntiguo = {
-  espacioSegundoFlag: espacioSegundo.estado.restauracionForzada,
-  espacioPrimeroFlag: espacioPrimero.estado.restauracionForzada,
-  segundaActiva: segundaApi.restauracionIaActiva(),
-};
-
-for (const tipo of Object.keys(listeners)) delete listeners[tipo];
-delete require.cache[ruta];
-global.window = undefined;
-const apiSinVentana = require(ruta);
-const espacioTercero = {
-  estado: { restauracionForzada: false },
-  pagehideInstalado: false,
-  pageshowInstalado: false,
-};
-global.window = crearVentana();
-global.window.__vieRestauracionBarras = espacioTercero;
-const forzadoTercero = apiSinVentana.forzarRestauracionIa(true);
-const activaTercera = apiSinVentana.restauracionIaActiva();
-const trasAparecerVentana = {
-  forzado: forzadoTercero,
-  activa: activaTercera,
-  flagTercero: espacioTercero.estado.restauracionForzada,
-  pagehideInstalados: (listeners.pagehide || []).length,
-};
-process.stdout.write(JSON.stringify({
-  forzadoPrimero, trasReevaluar, trasPagehideAntiguo,
-  trasAparecerVentana, escrituras,
-}));
+process.stdout.write(JSON.stringify({ antes, despues }));
 """
     r = subprocess.run(
         ["node", "-e", script],
@@ -1751,25 +2305,23 @@ process.stdout.write(JSON.stringify({
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
-        "forzadoPrimero": True,
-        "trasReevaluar": {
-            "mismoEspacio": True,
-            "pagehideInstalados": 1,
-            "pagehideReutilizado": True,
-            "forzadaSegunda": True,
+        "antes": {
+            "api": False,
+            "eventoApi": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
         },
-        "trasPagehideAntiguo": {
-            "espacioSegundoFlag": False,
-            "espacioPrimeroFlag": True,
-            "segundaActiva": False,
+        "despues": {
+            "api": True,
+            "forzada": True,
+            "eventoApi": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 2,
+            "eventos": ["vie-restauracion-barras-lista"],
+            "preferencia": "0",
         },
-        "trasAparecerVentana": {
-            "forzado": True,
-            "activa": True,
-            "flagTercero": True,
-            "pagehideInstalados": 0,
-        },
-        "escrituras": [],
     }
 
 

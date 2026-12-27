@@ -48,6 +48,17 @@ medidos quedaron en `medidas.json`.
   (`scrollWidth` igual a `clientWidth` en documento y diálogo).
 - La corrida no registró errores de consola ni excepciones JavaScript.
 
+## Mediciones
+
+`medidas.json` incluye `metadata` con fecha UTC, rama, commit, servidor, navegador,
+protocolo, páginas y anchos. En `pasos`, `antes` describe la página y el menú antes de
+abrir el diálogo; `estado` describe el diálogo abierto; `foco` describe el estado tras
+cerrarlo. Las claves booleanas `select`, `guardar`, `permitir`, `estabilizacion` y
+`restauracion` indican si ese elemento está presente en el DOM, no si está habilitado;
+`estado.abierto` indica si el `<dialog>` está abierto y `foco.dialogo_abierto` si quedó
+abierto después de cerrar. Las claves de presencia de página (`menu`, `fab`, `asistente`,
+`en_menu`, `en_botones`, etc.) viven solo en `antes`.
+
 ## Límites
 
 - La cámara fue el dispositivo falso de Chrome; no se probó hardware físico.

@@ -53,6 +53,15 @@
   // Un único espacio con nombre propio agrupa el estado compartido entre
   // evaluaciones del módulo y evita claves globales sueltas que colisionen.
   const ESPACIO_GLOBAL_RESTAURACION = "__vieRestauracionBarras";
+  // Evento que avisa que window.RestauracionBarras ya quedó instalada; los
+  // consumidores pueden escucharlo sin parchear la propiedad global.
+  const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
+  // Registro con clave Symbol de los manejadores de pagehide/pageshow para
+  // poder retirarlos cuando el namespace compartido se reemplaza o reevalúa.
+  // El namespace vigente también conserva las referencias a esos manejadores.
+  const CLAVE_REGISTRO_MANEJADORES = typeof Symbol === "function"
+    ? Symbol.for("vie.restauracionBarras.manejadores")
+    : "__vieRestauracionBarrasManejadores";
 
   // Sobrescritura en memoria para el laboratorio /developer: activa la
   // restauración sin escribir la preferencia del navegador. Solo vale dentro
@@ -65,8 +74,8 @@
   const espacioRestauracion = (() => {
     const crearEspacio = () => ({
       estado: { restauracionForzada: false },
-      pagehideInstalado: false,
-      pageshowInstalado: false,
+      manejadorPagehide: null,
+      manejadorPageshow: null,
     });
     if (typeof window !== "undefined" && window) {
       try {
@@ -152,39 +161,117 @@
     return estado.restauracionForzada;
   }
 
-  if (typeof window !== "undefined" && window
-    && typeof window.addEventListener === "function") {
-    const espacioActual = espacioRestauracionVigente();
-    if (!espacioActual.pagehideInstalado) {
-      const manejadorPagehide = () => {
-        // Resuelve el namespace vigente en el evento: si el módulo se reevaluó
-        // o el espacio cambió, limpia el estado activo y no uno huérfano.
-        const vigente = espacioRestauracionVigente();
-        if (vigente && vigente.estado && typeof vigente.estado === "object") {
-          vigente.estado.restauracionForzada = false;
-        }
-      };
+  function registroManejadoresVigente() {
+    if (typeof window !== "undefined" && window) {
       try {
-        window.addEventListener("pagehide", manejadorPagehide);
-        espacioActual.pagehideInstalado = true;
+        const registro = window[CLAVE_REGISTRO_MANEJADORES];
+        if (registro && typeof registro === "object") return registro;
       } catch (err) {
-        // Si registrar o marcar falla se reintenta en la próxima evaluación.
+        // Sin acceso al registro de window se continúa sin reutilización.
       }
     }
-    if (!espacioActual.pageshowInstalado) {
-      const manejadorPageshow = () => {
-        // En /developer un pageshow normal no limpia el forzado legítimo; la
-        // restauración desde bfcache la vuelve a forzar modo_developer.
-        if (!rutaActualEsDeveloper()) limpiarRestauracionForzada();
-      };
+    return null;
+  }
+
+  function retirarRegistroManejadores(registro) {
+    if (!registro || typeof registro !== "object") return;
+    if (typeof window === "undefined" || !window
+      || typeof window.removeEventListener !== "function") return;
+    const tipos = ["pagehide", "pageshow"];
+    for (const tipo of tipos) {
+      const manejador = registro[tipo];
+      if (typeof manejador !== "function") continue;
       try {
-        window.addEventListener("pageshow", manejadorPageshow);
-        espacioActual.pageshowInstalado = true;
+        window.removeEventListener(tipo, manejador);
       } catch (err) {
-        // Si registrar o marcar falla se reintenta en la próxima evaluación.
+        // Si no se puede retirar se reintenta en la próxima evaluación.
       }
     }
   }
+
+  function retirarManejadoresEspacio(espacio) {
+    if (!espacio || typeof espacio !== "object") return;
+    if (typeof window === "undefined" || !window
+      || typeof window.removeEventListener !== "function") return;
+    if (typeof espacio.manejadorPagehide === "function") {
+      try {
+        window.removeEventListener("pagehide", espacio.manejadorPagehide);
+      } catch (err) {
+        // El manejador ya no estaba registrado o no se puede retirar.
+      }
+    }
+    if (typeof espacio.manejadorPageshow === "function") {
+      try {
+        window.removeEventListener("pageshow", espacio.manejadorPageshow);
+      } catch (err) {
+        // El manejador ya no estaba registrado o no se puede retirar.
+      }
+    }
+  }
+
+  function guardarRegistroManejadores(registro) {
+    if (typeof window === "undefined" || !window) return;
+    try {
+      window[CLAVE_REGISTRO_MANEJADORES] = registro;
+    } catch (err) {
+      // Sin window extensible el namespace conserva las referencias.
+    }
+  }
+
+  function instalarManejadoresRestauracion() {
+    if (typeof window === "undefined" || !window
+      || typeof window.addEventListener !== "function") return;
+    const espacio = espacioRestauracionVigente();
+    const registro = registroManejadoresVigente();
+    const mismosManejadores = Boolean(
+      registro
+      && espacio
+      && typeof registro.pagehide === "function"
+      && typeof registro.pageshow === "function"
+      && registro.pagehide === espacio.manejadorPagehide
+      && registro.pageshow === espacio.manejadorPageshow
+    );
+    if (mismosManejadores) return;
+    // Retira los manejadores de evaluaciones o namespaces anteriores antes de
+    // registrar el par vigente, para no dejar listeners duplicados.
+    retirarRegistroManejadores(registro);
+    retirarManejadoresEspacio(espacio);
+    if (espacio) {
+      espacio.manejadorPagehide = null;
+      espacio.manejadorPageshow = null;
+    }
+    const manejadorPagehide = () => {
+      // Resuelve el namespace vigente en el evento: si el módulo se reevaluó
+      // o el espacio cambió, limpia el estado activo y no uno huérfano.
+      const vigente = espacioRestauracionVigente();
+      if (vigente && vigente.estado && typeof vigente.estado === "object") {
+        vigente.estado.restauracionForzada = false;
+      }
+    };
+    const manejadorPageshow = () => {
+      // En /developer un pageshow normal no limpia el forzado legítimo; la
+      // restauración desde bfcache la vuelve a forzar modo_developer.
+      if (!rutaActualEsDeveloper()) limpiarRestauracionForzada();
+    };
+    const nuevoRegistro = { pagehide: null, pageshow: null };
+    try {
+      window.addEventListener("pagehide", manejadorPagehide);
+      nuevoRegistro.pagehide = manejadorPagehide;
+      if (espacio) espacio.manejadorPagehide = manejadorPagehide;
+    } catch (err) {
+      // Si registrar falla se reintenta en la próxima evaluación.
+    }
+    try {
+      window.addEventListener("pageshow", manejadorPageshow);
+      nuevoRegistro.pageshow = manejadorPageshow;
+      if (espacio) espacio.manejadorPageshow = manejadorPageshow;
+    } catch (err) {
+      // Si registrar falla se reintenta en la próxima evaluación.
+    }
+    guardarRegistroManejadores(nuevoRegistro);
+  }
+
+  instalarManejadoresRestauracion();
 
   function textoRestauracionDesactivada() {
     if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
@@ -2956,6 +3043,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   // Contrato de la API pública que consume el controlador de preferencias:
+  // al instalarse en window se dispara `vie-restauracion-barras-lista` (si el
+  // entorno permite eventos) para consumidores que esperan la carga diferida;
   // `RUTAS_DEVELOPER` y `rutaEsDeveloper` definen la ruta única del
   // laboratorio (/developer y /developer/); `restauracionForzadaActiva()`
   // indica cuándo la preferencia es de solo lectura en /developer (sin
@@ -3005,6 +3094,21 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     estimarGeometrias,
     _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada, WGSL_RESTAURACION, restaurarPerfilNormalizado },
   };
-  if (typeof window !== "undefined") window.RestauracionBarras = api;
+  function avisarApiRestauracionLista() {
+    try {
+      if (typeof window === "undefined" || !window) return;
+      if (typeof Event !== "function"
+        || typeof window.dispatchEvent !== "function") return;
+      window.dispatchEvent(new Event(EVENTO_API_RESTAURACION_LISTA));
+    } catch (err) {
+      // Sin eventos disponibles, los consumidores reintentan por sus otros
+      // caminos (DOMContentLoaded/load/pageshow/cámara).
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    window.RestauracionBarras = api;
+    avisarApiRestauracionLista();
+  }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

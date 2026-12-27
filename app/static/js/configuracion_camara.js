@@ -21,6 +21,9 @@
   let textoRestauracionCapturado = false;
   let promesaRestauracion = null;
   let falloRestauracion = false;
+  // Diferido de carga/liberación cuando la pestaña está oculta; se resuelve al
+  // volver a ser visible para no inyectar el módulo pesado en segundo plano.
+  let restauracionPendienteVisibilidad = false;
   // Último estado efectivo aplicado por eventos storage; permite ignorar
   // repeticiones del mismo cambio entre pestañas y se refresca al sincronizar
   // o guardar preferencias.
@@ -62,6 +65,9 @@
     return document.getElementById(id);
   }
 
+  // Las claves "js.porteria.*" usadas aquí son un contrato compartido con
+  // app/static/js/porteria.js: no deben eliminarse al limpiar ese archivo
+  // mientras el diálogo compartido las siga consumiendo.
   // tSeguro puede faltar en contextos de prueba; se evita romper el diálogo.
   function texto(clave, datos) {
     try {
@@ -367,8 +373,14 @@
     }
     if (promesaRestauracion) return promesaRestauracion;
     const estado = elemento("estado-restauracion");
+    const atributoModulo = estado && estado.dataset ? estado.dataset.moduloRestauracion : "";
+    // Sin atributo (p. ej. plantillas que no renderizan #estado-restauracion) o
+    // vacío se usa la ruta fija; el atributo se conserva si viene versionado.
+    // Ambas entradas pasan por el mismo validador estricto.
     const url = urlModuloRestauracionValida(
-      estado && estado.dataset ? estado.dataset.moduloRestauracion : ""
+      typeof atributoModulo === "string" && atributoModulo
+        ? atributoModulo
+        : RUTA_MODULO_RESTAURACION
     );
     if (!url) {
       generacionRestauracion += 1;
@@ -432,12 +444,16 @@
     capturarTextoRestauracion();
     const api = apiRestauracion();
     const activa = preferenciaRestauracionActiva();
-    if (api) falloRestauracion = false;
+    // Con la preferencia activa, un fallo de carga manda sobre el texto
+    // capturado de la plantilla o del API: el estado no debe aparentar que la
+    // restauración funciona. Sin preferencia activa se conserva la
+    // descripción del estado desactivado.
     if (falloRestauracion && activa) {
       estado.hidden = false;
       estado.textContent = texto("js.porteria.restauracion_no_disponible");
       return;
     }
+    if (api) falloRestauracion = false;
     const textoApi = api && typeof api.textoRestauracionDesactivada === "function"
       ? api.textoRestauracionDesactivada()
       : (api && typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string"
@@ -518,14 +534,19 @@
   }
 
   function actualizarBotonGuardar() {
-    const dialogo = elemento("dialogo-config-camara");
-    if (!dialogo || !dialogo.open || permisoEnCurso(dialogo)) return;
-    const form = elemento("config-camara-form");
-    if (form && typeof form.getAttribute === "function"
-      && form.getAttribute("aria-busy") === "true") return;
     const guardar = elemento("config-camara-guardar");
     if (!guardar) return;
-    guardar.disabled = !puedeGuardarConfiguracion(elemento("config-camara-select"));
+    const dialogo = elemento("dialogo-config-camara");
+    const form = elemento("config-camara-form");
+    const abierto = Boolean(dialogo && dialogo.open);
+    const ocupadoFormulario = Boolean(
+      form && typeof form.getAttribute === "function"
+      && form.getAttribute("aria-busy") === "true"
+    );
+    // Se recalcula siempre, incluso con permiso en curso o formulario ocupado:
+    // así un cambio de storage/casilla no deja el botón desfasado.
+    guardar.disabled = !abierto || ocupadoFormulario || permisoEnCurso(dialogo)
+      || !puedeGuardarConfiguracion(elemento("config-camara-select"));
   }
 
   // --- Estados y avisos del diálogo ---
@@ -615,7 +636,12 @@
 
   function finalizarCarga(form, guardar, puedeGuardar) {
     if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
-    if (guardar) guardar.disabled = !puedeGuardar;
+    if (guardar) {
+      // Durante el flujo de permiso el token sigue activo aunque la carga de
+      // cámaras haya terminado; no se habilita Guardar hasta salir de finally.
+      guardar.disabled = !puedeGuardar
+        || permisoEnCurso(elemento("dialogo-config-camara"));
+    }
   }
 
   function enfocarInicial(dialogo) {
@@ -856,7 +882,7 @@
         delete dialogo.dataset.permisoEnCurso;
         permitir.disabled = false;
         if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
-        if (guardar) guardar.disabled = !puedeGuardarConfiguracion(select);
+        actualizarBotonGuardar();
       }
     }
   }
@@ -1140,6 +1166,40 @@
   }
 
   // --- Eventos globales ---
+  function pestanaOculta() {
+    try {
+      if (typeof document === "undefined") return false;
+      if (typeof document.hidden === "boolean" && document.hidden) return true;
+      return document.visibilityState === "hidden";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function reanudarRestauracionAlVisible() {
+    if (pestanaOculta()) return;
+    if (!restauracionPendienteVisibilidad) return;
+    const dialogo = elemento("dialogo-config-camara");
+    const abierto = Boolean(dialogo && dialogo.open);
+    const activa = preferenciaRestauracionActiva();
+    // Con el diálogo cerrado y la preferencia inactiva no se toca nada; con
+    // preferencia activa se completa la carga pendiente al volver visible.
+    if (!abierto && !activa) {
+      restauracionPendienteVisibilidad = false;
+      return;
+    }
+    restauracionPendienteVisibilidad = false;
+    const restauracion = elemento("config-camara-restauracion-ia");
+    if (!restauracion) return;
+    if (activa) {
+      cargarRestauracionSiActiva();
+    } else {
+      liberarModelosRestauracion();
+      actualizarEstadoRestauracion();
+    }
+    actualizarBotonGuardar();
+  }
+
   function manejarStorage(evento) {
     const e = evento || {};
     try {
@@ -1182,8 +1242,15 @@
         if (!restauracion.dataset || !restauracion.dataset.editado) {
           sincronizarRestauracion();
         }
-        if (activa) cargarRestauracionSiActiva();
-        else liberarModelosRestauracion();
+        if (pestanaOculta()) {
+          // En pestaña oculta solo se actualizan marcas y etiquetas; la carga
+          // pesada o liberación de modelos se difiere a visibilitychange.
+          restauracionPendienteVisibilidad = true;
+        } else if (activa) {
+          cargarRestauracionSiActiva();
+        } else {
+          liberarModelosRestauracion();
+        }
       }
     }
     if (estabilizacion && esEstabilizacion) {
@@ -1214,6 +1281,15 @@
     globalesInstaladas = true;
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     window.addEventListener("storage", manejarStorage);
+    try {
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", function () {
+          reanudarRestauracionAlVisible();
+        });
+      }
+    } catch (err) {
+      console.debug("visibilitychange:", err);
+    }
     try {
       if (typeof navigator !== "undefined" && navigator.mediaDevices
         && typeof navigator.mediaDevices.addEventListener === "function") {
