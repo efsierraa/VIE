@@ -113,6 +113,7 @@ def main() -> int:
             user.totp_secret = None
             user.totp_enabled = False
             user.totp_backup_hashes = None
+            user.sesion_hash = None
             try:
                 db.commit()
             except Exception as error:

@@ -139,7 +139,7 @@ def create_session(response, user: User, db: Session) -> None:
     hash SHA-256. El commit ocurre antes de devolver la respuesta para que la
     cookie no valga sin el hash persistido (en `/login/2fa` también confirma
     el consumo del código de respaldo en la misma transacción)."""
-    revisar_hash_previo = user.sesion_hash is not None
+    habia_sesion_previa = user.sesion_hash is not None
     codigo_conjunto = _codigo_conjunto_log(user)
     usuario_id = user.id
     version = _version_sesion(user)
@@ -155,7 +155,7 @@ def create_session(response, user: User, db: Session) -> None:
         samesite="lax",
         secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
     )
-    if revisar_hash_previo:
+    if habia_sesion_previa:
         _log.info(
             "sesion_reemplazada usuario=%s conjunto=%s",
             username,
@@ -310,9 +310,11 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     elif user.conjunto is None:
         # FK huérfana: la cuenta apunta a un conjunto inexistente.
         request.state.sesion_motivo = SESION_CONJUNTO_INVALIDO
+        _log.warning("sesion_conjunto_huerfano usuario=%s conjunto=%s", user.username, user.conjunto_id)
         return None
     elif not user.conjunto.active:
         request.state.sesion_motivo = SESION_CONJUNTO_INVALIDO
+        _log.info("sesion_conjunto_inactivo usuario=%s conjunto=%s", user.username, user.conjunto_id)
         return None
     version = data.get("sv")
     if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):

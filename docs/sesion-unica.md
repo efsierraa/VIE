@@ -54,13 +54,13 @@ Cada código de respaldo sirve una vez. El consumo del código y la sesión nuev
 
 - Si se pierde un dispositivo, entrar desde otro desplaza la sesión del dispositivo perdido en cuanto la cuenta completa el inicio de sesión.
 - Si se sospecha que otra persona conoce la clave, cambiarla cierra todas las sesiones y cookies de la cuenta; hay que volver a entrar con la clave nueva.
-- Administración puede cerrar la sesión de una cuenta sin esperar a que la persona la use: al asignar una clave, al reiniciar su 2FA, al desactivar la cuenta o, en plataforma, al devolver un administrador activo a estado pendiente con una invitación nueva.
+- Administración puede cerrar la sesión de una cuenta sin esperar a que la persona la use: al asignar una clave, al reiniciar su 2FA (por administración o por consola de plataforma), al desactivar la cuenta o, en plataforma, al devolver un administrador activo a estado pendiente con una invitación nueva.
 
 | Acción | Sesión activa |
 |---|---|
 | Cambiar la clave propia | Se cierra |
 | Administración asigna una clave | Se cierra |
-| Administración reinicia el 2FA | Se cierra; hay que entrar de nuevo y reconfigurar el 2FA |
+| Administración o consola de plataforma reinicia el 2FA | Se cierra; hay que entrar de nuevo y reconfigurar el 2FA |
 | Desactivar la cuenta | Se cierra |
 | Regenerar la invitación de un administrador activo (queda pendiente) | Se cierra; además pierde el 2FA |
 | Editar perfil, contactos, torre o apartamento | Se conserva |

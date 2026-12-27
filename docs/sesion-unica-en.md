@@ -54,13 +54,13 @@ Each backup code works once. Consuming the code and creating the new session are
 
 - If a device is lost, signing in from another one displaces the lost device's session as soon as the account completes sign-in.
 - If someone else is suspected of knowing the password, changing it closes every session and cookie for the account; the person must sign in again with the new password.
-- Administration can close an account's session without waiting for the person to use it: when assigning a password, when resetting their 2FA, when deactivating the account, or, on the platform, when returning an active administrator to pending status with a new invitation.
+- Administration can close an account's session without waiting for the person to use it: when assigning a password, when resetting their 2FA (from administration or the platform console), when deactivating the account, or, on the platform, when returning an active administrator to pending status with a new invitation.
 
 | Action | Active session |
 |---|---|
 | Changing your own password | Closes |
 | Administration assigns a password | Closes |
-| Administration resets 2FA | Closes; the person must sign in again and reconfigure 2FA |
+| Administration or platform console resets 2FA | Closes; the person must sign in again and reconfigure 2FA |
 | Deactivating the account | Closes |
 | Regenerating an active administrator's invitation (becomes pending) | Closes; also loses 2FA |
 | Editing profile, contacts, tower, or apartment | Stays open |

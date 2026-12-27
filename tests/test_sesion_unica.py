@@ -786,6 +786,30 @@ def test_columna_sesion_hash_existe_en_el_esquema():
     columnas = {c["name"] for c in inspect(main_mod.engine).get_columns("users")}
     assert "sesion_hash" in columnas
 
+def test_reset_2fa_de_consola_limpia_sesion_hash(entorno, monkeypatch):
+    import sys
+
+    import seed_platform
+
+    super_usuario, super_id = entorno.crear_usuario(
+        "jefe", role=ROLE_SUPERADMIN, conjunto_id=None
+    )
+    cliente = _cliente()
+    assert _login(cliente, super_usuario, codigo=CODIGO_PLATAFORMA).status_code == 303
+    assert cliente.get("/plataforma").status_code == 200
+    assert _sesion_hash(super_id)
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["seed_platform.py", "--reset-2fa", "--usuario", super_usuario],
+    )
+    assert seed_platform.main() == 0
+    assert _sesion_hash(super_id) is None
+    r = cliente.get("/plataforma", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login"
+
 
 def test_migracion_de_sesion_hash_es_idempotente(tmp_path, monkeypatch):
     motor = create_engine(f"sqlite:///{tmp_path / 'vie_vieja.db'}")

@@ -54,13 +54,13 @@ Chaque code de secours ne sert qu’une fois. La consommation du code et la nouv
 
 - Si un appareil est perdu, se connecter depuis un autre déplace la session de l’appareil perdu dès que le compte termine sa connexion.
 - En cas de soupçon qu’une autre personne connaît le mot de passe, le changer ferme toutes les sessions et tous les cookies du compte ; il faut se reconnecter avec le nouveau mot de passe.
-- L’administration peut fermer la session d’un compte sans attendre que la personne l’utilise : lors de l’attribution d’un mot de passe, de la réinitialisation de sa 2FA, de la désactivation du compte ou, sur la plateforme, du retour d’un administrateur actif à l’état en attente avec une nouvelle invitation.
+- L’administration peut fermer la session d’un compte sans attendre que la personne l’utilise : lors de l’attribution d’un mot de passe, de la réinitialisation de sa 2FA (par l’administration ou la console de la plateforme), de la désactivation du compte ou, sur la plateforme, du retour d’un administrateur actif à l’état en attente avec une nouvelle invitation.
 
 | Action | Session active |
 |---|---|
 | Changer son propre mot de passe | Se ferme |
 | L’administration attribue un mot de passe | Se ferme |
-| L’administration réinitialise la 2FA | Se ferme ; il faut se reconnecter et reconfigurer la 2FA |
+| L’administration ou la console de la plateforme réinitialise la 2FA | Se ferme ; il faut se reconnecter et reconfigurer la 2FA |
 | Désactiver le compte | Se ferme |
 | Régénérer l’invitation d’un administrateur actif (redevient en attente) | Se ferme ; perd aussi la 2FA |
 | Modifier le profil, les contacts, la tour ou l’appartement | Reste ouverte |

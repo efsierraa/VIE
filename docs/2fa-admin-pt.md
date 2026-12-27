@@ -42,7 +42,7 @@ Você tem 5 tentativas a cada 5 min. Na 6.ª, verá `429`. Aguarde e tente novam
 - Nem administração nem plataforma podem desativar o 2FA. A API `POST /api/me/2fa/disable` rejeita com `400`.
 - Guarda e residente: opcional, mesmo fluxo em **Meu perfil**.
 - Digitar a senha em outro dispositivo não substitui a sessão vigente se a conta tiver 2FA: apenas emite a pré-sessão para pedir o código. Concluir o segundo fator (código do app ou de backup) substitui a sessão anterior; ver [`docs/sesion-unica-pt.md`](sesion-unica-pt.md).
-- O reinício de 2FA pela administração encerra a sessão ativa da conta e obriga a entrar de novo; a pessoa reconfigura o segundo fator no próximo login (administração) ou em **Meu perfil** (outros papéis).
+- O reinício de 2FA (pela administração ou pelo console da plataforma com `--reset-2fa`) encerra a sessão ativa da conta e obriga a entrar de novo; a pessoa reconfigura o segundo fator no próximo login (administração) ou em **Meu perfil** (outros papéis).
 - Se a plataforma regenerar o convite de um admin ativo, a conta fica pendente e perde o 2FA: ao entrar, ele terá de configurá-lo de novo.
 - O segredo vive em `users.totp_secret`. Só é criado ao iniciar o setup. É ativado com `totp_enabled = true` após verificar um código.
 - A conta é registrada no seu app como `usuario@código-do-conjunto`. Se a plataforma mudar esse código, o nome exibido no app muda na próxima reconfiguração; o segredo e os códigos já gerados continuam funcionando.

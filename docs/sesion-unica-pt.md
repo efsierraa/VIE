@@ -54,13 +54,13 @@ Cada código de backup serve uma vez. O consumo do código e a sessão nova são
 
 - Se um dispositivo for perdido, entrar por outro desloca a sessão do dispositivo perdido assim que a conta concluir o login.
 - Se houver suspeita de que outra pessoa conhece a senha, alterá-la encerra todas as sessões e cookies da conta; é preciso entrar de novo com a senha nova.
-- A administração pode encerrar a sessão de uma conta sem esperar que a pessoa a use: ao atribuir uma senha, ao reiniciar seu 2FA, ao desativar a conta ou, na plataforma, ao devolver um administrador ativo ao estado pendente com um convite novo.
+- A administração pode encerrar a sessão de uma conta sem esperar que a pessoa a use: ao atribuir uma senha, ao reiniciar seu 2FA (pela administração ou pelo console da plataforma), ao desativar a conta ou, na plataforma, ao devolver um administrador ativo ao estado pendente com um convite novo.
 
 | Ação | Sessão ativa |
 |---|---|
 | Alterar a própria senha | Encerra |
 | Administração atribui uma senha | Encerra |
-| Administração reinicia o 2FA | Encerra; é preciso entrar de novo e reconfigurar o 2FA |
+| Administração ou console da plataforma reinicia o 2FA | Encerra; é preciso entrar de novo e reconfigurar o 2FA |
 | Desativar a conta | Encerra |
 | Regenerar o convite de um administrador ativo (fica pendente) | Encerra; também perde o 2FA |
 | Editar perfil, contatos, torre ou apartamento | Continua |

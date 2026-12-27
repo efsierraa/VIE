@@ -42,7 +42,7 @@ You have 5 attempts every 5 min. On the 6th you will see `429`. Wait and retry.
 - Neither administration nor platform can disable 2FA. The API `POST /api/me/2fa/disable` rejects it with `400`.
 - Guard and resident: optional, same flow from **My profile**.
 - Entering the password on another device does not replace the active session if the account has 2FA: it only issues the pre-session to ask for the code. Completing the second factor (app or backup code) does replace the previous session; see [`docs/sesion-unica-en.md`](sesion-unica-en.md).
-- Resetting 2FA from administration closes the account's active session and forces a new sign-in; the person reconfigures the second factor on their next sign-in (administration) or from **My profile** (other roles).
+- Resetting 2FA (from administration or from the platform console with `--reset-2fa`) closes the account's active session and forces a new sign-in; the person reconfigures the second factor on their next sign-in (administration) or from **My profile** (other roles).
 - If the platform regenerates an active admin's invitation, the account becomes pending and loses its 2FA: on next login it must configure it again.
 - The secret lives in `users.totp_secret`. It is only created when setup starts. It is activated with `totp_enabled = true` after verifying a code.
 - The account is registered in your app as `usuario@código-del-conjunto`. If the platform changes that code, the name shown by the app changes on the next reconfiguration; the secret and already generated codes keep working.
