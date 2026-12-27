@@ -298,6 +298,14 @@
   </form>
 </section>
 {% include "_verificar_documento.html" %}
+{% with mostrar_restauracion_camara = false %}
+  {% include "_configuracion_camara.html" %}
+{% endwith %}
+{% endblock %}
+
+{% block menu_extra %}
+<hr class="menu-separador">
+<button type="button" class="menu-accion" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">{{ t('comun.configuracion_camara') }}</button>
 {% endblock %}
 
 {% block scripts %}

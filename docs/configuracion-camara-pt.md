@@ -33,10 +33,16 @@ O diálogo **Configuração de câmera** (`#dialogo-config-camara`, em
 
 - **Câmera para escanear**: **Automática (a que o navegador escolher)** ou uma das
   câmeras de vídeo disponíveis. Fica salva em `localStorage` com a chave `vie_camara_id`
-  e contém só o `deviceId` escolhido. Em `/guarda`, `/guarda/paquetes` e `/developer`,
-  a ação **Configuração de câmera** fica no menu flutuante (`menu_extra`) e abre o
-  diálogo compartilhado; em `/developer` a caixa de restauração experimental não
-  aparece porque o laboratório a força ativa. A preferência é compartilhada neste
+  e contém só o `deviceId` escolhido. Em `/guarda`, `/guarda/paquetes`, `/developer` e
+  `/admin/historial`, a ação **Configuração de câmera** fica no menu flutuante
+  (`menu_extra`) e abre o diálogo compartilhado; `/admin/historial` mostra a câmera e a
+  estabilização por rajada e oculta a restauração experimental. Em `/soporte`, a mesma
+  ação é um botão secundário em linha ao lado dos controles de foto que abre o diálogo
+  e mostra só a câmera (sem estabilização nem restauração); `/soporte` continua sem menu
+  flutuante nem assistente. Em `/developer` a caixa de restauração experimental não
+  aparece porque o laboratório a força ativa em memória, mas a estabilização continua
+  disponível. `/admin/soporte` continua sem configuração de câmera porque não tem
+  captura com câmera. A preferência é compartilhada neste
   navegador com a câmera de documentos e com o diálogo de foto de encomenda, documento
   e suporte (`/guarda`, `/guarda/paquetes`, `/soporte` e `/admin/historial`), e o
   laboratório `/developer` também guarda a referência e as especificações da câmera
@@ -171,8 +177,8 @@ em cache), usam um fallback mínimo local que lê `vie_camara_id`, aplica
 
 O módulo `restauracion_barras.js` também não é baixado ao entrar em `/guarda` ou
 `/guarda/paquetes`. Sua URL versionada viaja em `data-modulo-restauracion` de
-`#estado-restauracion`; `porteria.js` o carrega ao abrir **Configuração de câmera** ou ao
-iniciar uma câmera com a preferência ativa. Sem o módulo, `escaneo_barras.js` continua
+`#estado-restauracion`; `configuracion_camara.js` o carrega ao abrir **Configuração de
+câmera** e `porteria.js` ao iniciar uma câmera com a preferência ativa. Sem o módulo, `escaneo_barras.js` continua
 lendo Code128 com o processamento de imagem normal. O texto inicial de
 `#estado-restauracion` é renderizado no template para ser visto sem esperar por JavaScript.
 
@@ -253,28 +259,38 @@ compartilhada de câmera em
 
 - O diálogo é um `<dialog>` nativo aberto com `showModal()`, com `aria-labelledby` e
   `aria-describedby`; ao abrir pelo menu flutuante, o menu fecha e o foco volta ao
-  gatilho se ele ainda estiver visível ou ao botão hambúrguer se ele ficou oculto.
+  gatilho visível ou a `#menu-toggle` se ele ficou oculto; ao abrir pelo botão em linha
+  de `/soporte`, o foco volta a esse botão.
 - O botão hambúrguer é um `<button>` real com `aria-expanded` e `aria-controls`; o
   painel fecha ao tocar fora ou com `Escape`.
 - O seletor de câmera tem rótulo visível; os estados usam
   `role="status"`/`role="alert"` e os botões respeitam os alvos de toque de 44 px.
-- Não há scripts nem estilos inline: o comportamento fica em `app/static/js/porteria.js`,
-  `app/static/js/modo_developer.js` e `app/static/js/app.js`; os estilos em `app/static/style.css`.
+- Não há scripts nem estilos inline: o comportamento fica em
+  `app/static/js/configuracion_camara.js`, `app/static/js/porteria.js`,
+  `app/static/js/modo_developer.js` e `app/static/js/app.js`; os estilos em
+  `app/static/style.css`.
 
 ## Onde fica o código
 
 - `app/templates/base.html`: menu flutuante acessível e bloco `menu_extra`.
 - `app/templates/_configuracion_camara.html`: diálogo compartilhado de configuração.
-- `app/templates/guarda.html`, `app/templates/guarda_paquetes.html` e
-  `app/templates/developer.html`: entrada de menu (`menu_extra`), diálogo e carregamento
-  de scripts; `developer.html` oculta a restauração e traz sua própria ajuda.
+- `app/templates/guarda.html`, `app/templates/guarda_paquetes.html`,
+  `app/templates/developer.html` e `app/templates/admin_historial.html`: entrada de menu
+  (`menu_extra`), inclusão de `_configuracion_camara.html` e carregamento de scripts;
+  `developer.html` e `admin_historial.html` ocultam a restauração experimental.
+  `app/templates/soporte.html` inclui `_configuracion_camara.html` com o botão
+  secundário em linha ao lado dos controles de foto e mostra só a câmera;
+  `admin_historial.html` e `soporte.html` usam a bandeira
+  `mostrar_estabilizacion_camara` para decidir se mostram a estabilização.
 - `app/templates/_vista_camara.html`: macro compartilhada do visor com o semáforo e a
   ajuda de foco; usada pelos três visores.
 - `app/static/js/camara_dispositivo.js`: leitura, escrita e restrições de `vie_camara_id`,
   e reconhecimento de câmera indisponível; carregado em `base.html`.
-- `app/static/js/porteria.js`: diálogo, enumeração, persistência, semáforo compartilhado e
-  helpers de inicialização de câmera; `app/static/js/modo_developer.js` implementa o mesmo
-  diálogo em `/developer` com fechamento do menu e foco visível de reserva.
+- `app/static/js/configuracion_camara.js`: controlador compartilhado do diálogo
+  (enumeração, persistência e foco), carregado em `base.html`.
+- `app/static/js/porteria.js`: helpers de câmera dos visores (semáforo compartilhado e
+  inicialização de câmera); `app/static/js/modo_developer.js` mantém a gravação do
+  streaming, os metadados e o forçado em memória da restauração.
 - `app/static/js/guarda_ingresos.js` e `app/static/js/guarda_paquetes.js`: uso dos
   helpers nos três visores.
 - `app/static/js/escaneo_barras.js`: leitor Code128 próprio, recorte do zoom e validação

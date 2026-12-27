@@ -373,17 +373,26 @@ def test_estabilizacion_presente_en_todos_los_lectores_y_configuracion():
     plantilla = Path("app/templates/_configuracion_camara.html").read_text(encoding="utf-8")
     assert 'id="config-camara-estabilizacion"' in plantilla
     assert 'id="config-camara-estabilizacion-ayuda"' in plantilla
+    assert "mostrar_estabilizacion_camara" in plantilla
+    controlador = Path("app/static/js/configuracion_camara.js").read_text(encoding="utf-8")
+    for texto in (
+        "EstabilizacionImagen",
+        "estabilizacionActiva",
+        "guardarEstabilizacion",
+        "config-camara-estabilizacion",
+        "config-camara-estabilizacion-sin-modulo",
+    ):
+        assert texto in controlador
     porteria = Path("app/static/js/porteria.js").read_text(encoding="utf-8")
     for texto in (
         "EstabilizacionImagen",
         "CLAVE_ESTABILIZACION",
-        "config-camara-estabilizacion",
-        "config-camara-estabilizacion-sin-modulo",
         "decodificarQrEstabilizado",
         "cargarJsQR",
         "textoQrDeVisor",
     ):
         assert texto in porteria
+    assert "config-camara-estabilizacion" not in porteria
     modulo = Path("app/static/js/estabilizacion_imagen.js").read_text(encoding="utf-8")
     assert 'vie_estabilizacion_imagen' in modulo
     assert 'CLAVE_ESTABILIZACION' in modulo

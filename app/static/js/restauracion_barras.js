@@ -46,6 +46,15 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+  // Sobrescritura en memoria para el laboratorio /developer: activa la
+  // restauración sin escribir la preferencia del navegador. Vive solo en este
+  // documento y se descarta al recargar o salir de la página.
+  let restauracionForzada = false;
+
+  function forzarRestauracionIa(activa) {
+    restauracionForzada = Boolean(activa);
+    return restauracionForzada;
+  }
 
   function textoRestauracionDesactivada() {
     if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
@@ -59,6 +68,7 @@
   }
 
   function restauracionIaActiva() {
+    if (restauracionForzada) return true;
     try {
       if (typeof localStorage === "undefined") return false;
       return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
@@ -68,6 +78,9 @@
   }
 
   function guardarRestauracionIa(activa) {
+    // Con la sobrescritura en memoria activa (/developer) nunca se toca la
+    // preferencia persistida: solo se confirma si coincide con la forzada.
+    if (restauracionForzada) return Boolean(activa);
     try {
       // Sin localStorage no hay persistencia entre sesiones; se devuelve false
       // para que el diálogo avise y no cierre como si se hubiera guardado.
@@ -2803,6 +2816,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   const api = {
     CLAVE_RESTAURACION_IA,
     textoRestauracionDesactivada,
+    forzarRestauracionIa,
     restauracionIaActiva,
     guardarRestauracionIa,
     liberarModelosCargados,

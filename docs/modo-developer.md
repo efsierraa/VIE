@@ -83,13 +83,19 @@ En **IA experimental** la página muestra tres pasos visibles en la misma superf
 captura y, si pulsa un botón de envío, mandar el video, sus logs y su etiqueta a
 `soporte@vie-app.co` (o al correo configurado en `VIE_DEVELOPER_EMAIL`). Abre la
 cámara; el laboratorio reutiliza `EscaneoBarras.crearLector` con `RestauracionBarras`
-activa (`vie_restauracion_ia = "1"`) y pide una cámara de 640×480 sin audio. La
+activa mediante `RestauracionBarras.forzarRestauracionIa(true)`, que fuerza la
+restauración en memoria sin escribir `vie_restauracion_ia` en `localStorage`; así no
+altera la preferencia compartida de `/guarda` y `/guarda/paquetes` y no necesita limpieza
+al salir, y pide una cámara de 640×480 sin audio. La
 cámara elegida sale de **Configuración de cámara**, acción del menú flotante que abre el
 mismo diálogo compartido de `/guarda` y guarda la preferencia en `localStorage`
 (`vie_camara_id`), compartida con los demás lectores del navegador; si la cámara guardada no está
 disponible, `iniciarCamara` reintenta en modo automático. En `/developer` el diálogo
 solo ofrece la cámara y la estabilización por ráfaga (sin la casilla de restauración
-experimental, porque el laboratorio la fuerza activa). Al abrir la cámara se leen la
+experimental, porque el laboratorio la fuerza activa en memoria). El diálogo lo controla
+`app/static/js/configuracion_camara.js`, compartido con el resto de superficies;
+`app/static/js/modo_developer.js` conserva la grabación de streaming y los metadatos.
+Al abrir la cámara se leen la
 referencia y las especificaciones de la pista (`deviceId`, etiqueta, resolución, fps,
 modo frontal/trasero y rangos de capacidades cuando el navegador los expone) y se
 guardan con la captura. Los modelos, umbrales y consenso son los mismos del lector de

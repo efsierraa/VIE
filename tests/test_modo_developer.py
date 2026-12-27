@@ -6,6 +6,8 @@ import asyncio
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
 from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -281,9 +283,11 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert "/static/js/registro_ia.js" in html
     assert "/static/js/escaneo_barras.js" in html
     assert "/static/js/restauracion_barras.js" in html
+    assert "/static/js/configuracion_camara.js" in html
     assert "/static/js/modo_developer.js" in html
     assert html.index('<script src="/static/js/registro_ia.js') < html.index('<script src="/static/js/escaneo_barras.js')
     assert html.index('<script src="/static/js/escaneo_barras.js') < html.index('<script src="/static/js/restauracion_barras.js')
+    assert html.index("/static/js/configuracion_camara.js") < html.index("/static/js/modo_developer.js")
     assert "media-src 'self' blob:" in pagina.headers["content-security-policy"]
     assert 'href="/developer"' in html
     assert 'id="developer-local-estado"' in html
@@ -298,7 +302,9 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert 'id="dialogo-config-camara"' in html
     assert 'id="config-camara-select"' in html
     assert 'id="config-camara-estabilizacion"' in html
+    assert 'id="config-camara-estabilizacion-ayuda"' in html
     assert 'id="config-camara-restauracion-ia"' not in html
+    assert 'id="config-camara-restauracion-ayuda"' not in html
 
     client.get("/logout")
     _login_super(client, entorno)
@@ -309,6 +315,58 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     login(client, username)
     assert client.get("/developer").status_code == 403
     assert client.get("/api/developer/capturas").status_code == 403
+
+
+def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
+    codigo = Path("app/static/js/modo_developer.js").read_text(encoding="utf-8")
+    assert "forzarRestauracionIa(true)" in codigo
+    assert "guardarRestauracionIa" not in codigo
+    assert "dialogo-config-camara" not in codigo
+    assert "config-camara-form" not in codigo
+    assert "abrirConfigCamaraDev" not in codigo
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_forzar_restauracion_ia_no_escribe_localstorage_y_se_aplica():
+    script = r"""
+const store = new Map([["vie_restauracion_ia", "0"]]);
+const escrituras = [];
+global.window = {};
+global.document = {};
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) { escrituras.push([clave, String(valor)]); store.set(clave, String(valor)); },
+  removeItem(clave) { escrituras.push([clave, null]); store.delete(clave); },
+};
+const api = require("./app/static/js/restauracion_barras.js");
+const antes = api.restauracionIaActiva();
+api.forzarRestauracionIa(true);
+const forzada = api.restauracionIaActiva();
+const trasForzar = store.get("vie_restauracion_ia");
+api.forzarRestauracionIa(false);
+const liberada = api.restauracionIaActiva();
+const trasLiberar = store.get("vie_restauracion_ia");
+process.stdout.write(JSON.stringify({
+  antes, forzada, trasForzar, liberada, trasLiberar, escrituras,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "antes": False,
+        "forzada": True,
+        "trasForzar": "0",
+        "liberada": False,
+        "trasLiberar": "0",
+        "escrituras": [],
+    }
 
 
 def test_superadmin_no_puede_habilitar_superadmin_y_da_404_generico(client, entorno):

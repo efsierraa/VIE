@@ -173,6 +173,7 @@
 <script src="{{ estatico('/static/app.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 <script src="{{ estatico('/static/js/foto_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
+<script src="{{ estatico('/static/js/configuracion_camara.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}></script>
 {% if carga_handoff %}
 <script src="{{ estatico('/static/js/asistente_handoff.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}

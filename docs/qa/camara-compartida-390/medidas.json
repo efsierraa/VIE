@@ -1,0 +1,262 @@
+{
+  "pasos": {
+    "guarda_pagina": {
+      "ruta": "/guarda",
+      "titulo": "Ingresos — Portería — VIE",
+      "menu": true,
+      "fab": true,
+      "asistente": true,
+      "dialogo": true,
+      "trigger_menu": true,
+      "trigger_inline": true,
+      "scroll_width": 1265,
+      "client_width": 1265
+    },
+    "guarda_camara": {
+      "antes": {
+        "en_menu": true,
+        "despues_separador": true,
+        "menu_abierto": true
+      },
+      "estado": {
+        "abierto": true,
+        "menu_cerrado": true,
+        "select": true,
+        "guardar": true,
+        "permitir": true,
+        "estabilizacion": true,
+        "restauracion": true,
+        "dialogo_scroll_width": 446,
+        "dialogo_client_width": 446,
+        "scroll_width": 1265,
+        "client_width": 1265
+      },
+      "foco": {
+        "abierto": false,
+        "foco_menu_toggle": true,
+        "aria_expanded": "false"
+      }
+    },
+    "guarda_paquetes_pagina": {
+      "ruta": "/guarda/paquetes",
+      "titulo": "Paquetes — Portería — VIE",
+      "menu": true,
+      "fab": true,
+      "asistente": true,
+      "dialogo": true,
+      "trigger_menu": true,
+      "trigger_inline": true,
+      "scroll_width": 1265,
+      "client_width": 1265
+    },
+    "guarda_paquetes_camara": {
+      "antes": {
+        "en_menu": true,
+        "despues_separador": true,
+        "menu_abierto": true
+      },
+      "estado": {
+        "abierto": true,
+        "menu_cerrado": true,
+        "select": true,
+        "guardar": true,
+        "permitir": true,
+        "estabilizacion": true,
+        "restauracion": true,
+        "dialogo_scroll_width": 446,
+        "dialogo_client_width": 446,
+        "scroll_width": 1265,
+        "client_width": 1265
+      },
+      "foco": {
+        "abierto": false,
+        "foco_menu_toggle": true,
+        "aria_expanded": "false"
+      }
+    },
+    "developer_pagina": {
+      "ruta": "/developer",
+      "titulo": "Modo developer",
+      "menu": true,
+      "fab": true,
+      "asistente": true,
+      "dialogo": true,
+      "trigger_menu": true,
+      "trigger_inline": true,
+      "scroll_width": 1265,
+      "client_width": 1265
+    },
+    "developer_camara": {
+      "antes": {
+        "en_menu": true,
+        "despues_separador": true,
+        "menu_abierto": true
+      },
+      "estado": {
+        "abierto": true,
+        "menu_cerrado": true,
+        "select": true,
+        "guardar": true,
+        "permitir": true,
+        "estabilizacion": true,
+        "restauracion": false,
+        "dialogo_scroll_width": 446,
+        "dialogo_client_width": 446,
+        "scroll_width": 1265,
+        "client_width": 1265
+      },
+      "foco": {
+        "abierto": false,
+        "foco_menu_toggle": true,
+        "aria_expanded": "false"
+      }
+    },
+    "developer_restauracion_memoria": {
+      "local_storage": "0",
+      "activa": true
+    },
+    "historial_pagina": {
+      "ruta": "/admin/historial",
+      "titulo": "Historial — Administración — VIE",
+      "menu": true,
+      "fab": true,
+      "asistente": true,
+      "dialogo": true,
+      "trigger_menu": true,
+      "trigger_inline": true,
+      "scroll_width": 1265,
+      "client_width": 1265
+    },
+    "historial_camara": {
+      "antes": {
+        "en_menu": true,
+        "despues_separador": true,
+        "menu_abierto": true
+      },
+      "estado": {
+        "abierto": true,
+        "menu_cerrado": true,
+        "select": true,
+        "guardar": true,
+        "permitir": true,
+        "estabilizacion": true,
+        "restauracion": false,
+        "dialogo_scroll_width": 446,
+        "dialogo_client_width": 446,
+        "scroll_width": 1265,
+        "client_width": 1265
+      },
+      "foco": {
+        "abierto": false,
+        "foco_menu_toggle": true,
+        "aria_expanded": "false"
+      }
+    },
+    "soporte_pagina": {
+      "ruta": "/soporte",
+      "titulo": "Soporte — VIE",
+      "menu": false,
+      "fab": false,
+      "asistente": false,
+      "dialogo": true,
+      "trigger_menu": false,
+      "trigger_inline": true,
+      "scroll_width": 1265,
+      "client_width": 1265
+    },
+    "soporte_camara": {
+      "antes": {
+        "en_botones": true,
+        "fab": false,
+        "asistente": false,
+        "menu": false,
+        "toma_foto": true,
+        "input_capture": "environment"
+      },
+      "estado": {
+        "abierto": true,
+        "select": true,
+        "guardar": true,
+        "ayuda": "Elige la cámara que se usa para tomar la foto en Soporte. La preferencia es la misma de los visores y de la cámara de documentos; el cambio se aplica en la próxima captura.",
+        "estabilizacion": false,
+        "restauracion": false,
+        "menu": false,
+        "fab": false,
+        "asistente": false,
+        "dialogo_scroll_width": 446,
+        "dialogo_client_width": 446,
+        "scroll_width": 1265,
+        "client_width": 1265
+      },
+      "foco": {
+        "abierto": false,
+        "foco_disparador": true
+      }
+    },
+    "soporte_movil_pagina": {
+      "ruta": "/soporte",
+      "titulo": "Soporte — VIE",
+      "menu": false,
+      "fab": false,
+      "asistente": false,
+      "dialogo": true,
+      "trigger_menu": false,
+      "trigger_inline": true,
+      "scroll_width": 390,
+      "client_width": 390
+    },
+    "soporte_movil_camara": {
+      "antes": {
+        "en_botones": true,
+        "fab": false,
+        "asistente": false,
+        "menu": false,
+        "toma_foto": true,
+        "input_capture": "environment"
+      },
+      "estado": {
+        "abierto": true,
+        "select": true,
+        "guardar": true,
+        "ayuda": "Elige la cámara que se usa para tomar la foto en Soporte. La preferencia es la misma de los visores y de la cámara de documentos; el cambio se aplica en la próxima captura.",
+        "estabilizacion": false,
+        "restauracion": false,
+        "menu": false,
+        "fab": false,
+        "asistente": false,
+        "dialogo_scroll_width": 356,
+        "dialogo_client_width": 356,
+        "scroll_width": 390,
+        "client_width": 390
+      },
+      "foco": {
+        "abierto": false,
+        "foco_disparador": true
+      }
+    },
+    "historial_movil_pagina": {
+      "ruta": "/admin/historial",
+      "titulo": "Historial — Administración — VIE",
+      "menu": true,
+      "fab": true,
+      "asistente": true,
+      "dialogo": true,
+      "trigger_menu": true,
+      "trigger_inline": true,
+      "scroll_width": 390,
+      "client_width": 390
+    },
+    "historial_movil_camara": {
+      "abierto": true,
+      "scroll_width": 390,
+      "client_width": 390,
+      "dialogo_scroll_width": 356,
+      "dialogo_client_width": 356,
+      "restauracion": false,
+      "estabilizacion": true
+    }
+  },
+  "errores_consola_esperados": [],
+  "errores_consola": [],
+  "excepciones_js": []
+}

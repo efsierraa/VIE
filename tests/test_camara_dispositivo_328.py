@@ -19,6 +19,7 @@ MODULO_CAMARA = RAIZ / "app" / "static" / "js" / "camara_dispositivo.js"
 MODULO_FOTO = RAIZ / "app" / "static" / "js" / "foto_camara.js"
 IDENTIFICACION = RAIZ / "app" / "static" / "js" / "identificacion.js"
 PORTERIA = RAIZ / "app" / "static" / "js" / "porteria.js"
+CONFIGURACION_CAMARA = RAIZ / "app" / "static" / "js" / "configuracion_camara.js"
 
 SCRIPT = r"""
 const fs = require('fs');
@@ -856,6 +857,28 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "restricciones": {"facingMode": {"ideal": "environment"}},
         "error": True,
     }
+
+
+def test_configuracion_camara_es_duena_del_dialogo_y_porteria_conserva_helpers():
+    controlador = CONFIGURACION_CAMARA.read_text(encoding="utf-8")
+    assert "ConfiguracionCamara" in controlador
+    for texto in (
+        "inicializar",
+        "abrir",
+        "cerrar",
+        "dialogo-config-camara",
+        "data-abrir-config-camara",
+    ):
+        assert texto in controlador
+    porteria = PORTERIA.read_text(encoding="utf-8")
+    for helper in (
+        "function leerCamaraGuardada(",
+        "function guardarCamaraSeleccionada(",
+        "function restriccionesVideoCamara(",
+        "function esErrorCamaraNoDisponible(",
+    ):
+        assert helper in porteria
+    assert "dialogo-config-camara" not in porteria
 
 
 def test_identificacion_conserva_preferencia_y_delega_al_modulo_compartido():
