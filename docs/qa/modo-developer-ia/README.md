@@ -1,7 +1,7 @@
 # QA visual y funcional — Modo developer de captura IA
 
 - Fecha: 2026-12-26.
-- Rama: `efsierraa/modo-developer-ia` (base `origin/main` `2df36017`).
+- Rama: `efsierraa/developer-video-local-382` (base `origin/main` `97ce4acd72`).
 - Entorno: Chrome headless por CDP sobre SQLite aislado en
   `ignored/qa_modo_developer/vie-qa.db`, servidor local `http://127.0.0.1:8798`.
 - Datos sintéticos: organización `Organización QA`, conjunto `qadev`, cuentas
@@ -22,11 +22,13 @@
 
 | Archivo | Vista | Qué demuestra |
 |---|---|---|
-| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Tres pasos visibles (`1. Grabar`, `2. Revisar y editar`, `3. Etiquetar y confirmar`), aviso de privacidad con guardado local, estado de carpeta local y botón `Elegir carpeta local` |
+| `escritorio-1280-inicial.png` | `/developer`, 1280×900 | Tres pasos visibles (`1. Grabar`, `2. Revisar y editar`, `3. Etiquetar y confirmar`), aviso de privacidad con guardado local, estado de carpeta local y botones `Elegir carpeta local` y `Configuración de cámara` |
+| `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido de cámara con la cámara falsa elegida, casilla de estabilización por ráfaga y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
 | `escritorio-1280-revision.png` | `/developer`, 1280×900 | Vista previa reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
 | `escritorio-1280-etiquetada.png` | `/developer`, 1280×900 | Etiqueta válida, notas, confianza y botones habilitados tras marcar la confirmación |
 | `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
 | `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta, confirmación y tabla sin desborde horizontal |
+| `movil-390-config-camara.png` | `/developer`, 390×844 | Diálogo de configuración de cámara en móvil, a 356 px de ancho útil y sin desborde |
 | `movil-320-revision.png` | `/developer`, 320×720 | Los tres pasos y el tramo a 320 px sin desborde |
 | `movil-390-guardada.png` | `/developer`, 390×844 | Lista de capturas guardada en móvil, sin enlace de descarga de video |
 | `escritorio-1280-plataforma-developer.png` | `/plataforma#modo-developer`, 1280×900 | Tarjeta de superadmin sin carpeta de servidor, ayuda de guardado local, alta por usuario+código y cuenta habilitada |
@@ -38,16 +40,31 @@
   el preview muestra un `blob:` local y el tramo queda en `0,0 s – 2,2 s` antes de
   mover los sliders a `0,4 s – 1,7 s` (el video original se conserva como rango no
   destructivo). El texto de estado informa «Se conserva el video original completo».
+- **Configuración de cámara:** el botón `Configuración de cámara` abrió
+  `#dialogo-config-camara` en `/developer` con la ayuda propia, la cámara falsa
+  (`fake_device_0`, `deviceId b8735c32…`) seleccionable, la estabilización por ráfaga y
+  sin la casilla `#config-camara-restauracion-ia`. Al guardar quedó en `localStorage`
+  `vie_camara_id = b8735c322443fe2d297a160fd3619598cbbe9375db12c71d4c88626c8a1a195d`;
+  la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil el
+  diálogo quedó abierto a 356 px sin desborde horizontal.
 - **Guardado local:** al pulsar `Elegir carpeta local` se pidió la carpeta una vez y
   el estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí;
   el servidor no conserva el video.` Al guardar se escribieron en el manejador local
-  `captura-5fed736d-e809-444d-a90a-de55488c94da.webm` (79 565 bytes, `video/webm`) y
-  `captura-5fed736d-e809-444d-a90a-de55488c94da.json` (4 340 bytes,
+  `captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.webm` (80 777 bytes, `video/webm`) y
+  `captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.json` (5 060 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:5fed736d-e809-444d-a90a-de55488c94da`.
+  `captura:7ff986ac-3bf4-44b5-a6a2-c1b086786dc1`.
+- **Cámara guardada con la captura:** el sidecar local incluyó
+  `capture.metadata.camara` con `device_id` `b8735c32…`, `etiqueta` `"fake_device_0"`,
+  `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
+  `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
+  `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
+  registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
+  (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 79565`, `sha256` y
-  `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`. La carpeta
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 80777`, `sha256` y
+  `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
+  la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
   anterior siguen intactos); la captura nueva no dejó ningún archivo en el servidor.
 - **Etiqueta y lista:** la etiqueta `JTC000282490061`, notas y confianza alta se

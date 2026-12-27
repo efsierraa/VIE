@@ -10,6 +10,7 @@ import secrets
 import threading
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote
 from uuid import uuid4
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -7452,25 +7453,23 @@ async def enviar_captura_developer(
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
     elif drenar:
-        # Cuerpo inesperado o ya enviado: se absorbe acotado para no dejar la
-        # conexión a medias, sin mantener el video en memoria.
+        # Cuerpo inesperado o ya enviado: se descarta por bloques para no dejar
+        # la conexión a medias, sin retener el video en memoria.
         try:
-            cuerpo = await modo_developer.leer_cuerpo(
-                request, maximo=modo_developer.MAX_DRENAJE_BYTES
-            )
+            bytes_drenados = await modo_developer.drenar_cuerpo(request)
         except modo_developer.CapturaInvalida as exc:
             raise _captura_http_error(exc, request) from exc
         # Sin Content-Length (chunked) el largo declarado no distingue cuerpo
-        # vacío de real: manda lo que devolvió el drenaje acotado.
-        if cuerpo and not ya_enviado:
+        # vacío de real: manda lo que devolvió el drenaje.
+        if bytes_drenados and not ya_enviado:
             raise HTTPException(
                 400, i18n.tr(request, "error.api.developer_video_no_coincide")
             )
-        if cuerpo and ya_enviado:
+        if bytes_drenados and ya_enviado:
             log.info(
                 "developer_envio_ignorado_ya_enviado uuid=%s bytes=%s",
                 uuid,
-                len(cuerpo),
+                bytes_drenados,
             )
     try:
         resultado = await modo_developer.enviar_correo_captura(
@@ -7509,12 +7508,13 @@ def descargar_json_developer(
         )
     except modo_developer.CapturaInvalida as exc:
         raise _captura_http_error(exc, request) from exc
+    nombre_json = modo_developer.nombre_archivo_json(captura)
     return Response(
         content=datos,
         media_type="application/json",
         headers={
             "Content-Disposition": (
-                f'attachment; filename="{modo_developer.nombre_archivo_json(captura)}"'
+                f'attachment; filename="{quote(nombre_json, safe=".-")}"'
             )
         },
     )

@@ -44,7 +44,6 @@ MAX_LOGS_EVENTOS = 2500
 MAX_METADATA_BYTES = 20_000
 MAX_DURACION_MS = 60_000
 MAX_TOTAL_CORREO = 20 * 1024 * 1024
-MAX_DRENAJE_BYTES = 64 * 1024
 CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
 CONFIRMACIONES_ETIQUETA = CONSENTIMIENTOS
 CONFIANZAS_ETIQUETA = {"alta": 1.0, "media": 0.6, "baja": 0.3}
@@ -244,9 +243,79 @@ def _texto_corto(valor, maximo: int) -> str:
     return str(valor or "").strip()[:maximo]
 
 
+def _numero_camara(valor, maximo: float, decimales: int = 2) -> float:
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return 0
+    numero = float(valor)
+    if not math.isfinite(numero) or numero < 0 or numero > maximo:
+        return 0
+    return round(numero, decimales)
+
+
+def _rango_camara(valor, maximo: float) -> dict | None:
+    if not isinstance(valor, dict):
+        return None
+    return {
+        "min": _numero_camara(valor.get("min"), maximo),
+        "max": _numero_camara(valor.get("max"), maximo),
+    }
+
+
+def _lista_camara(valor, maximo: int = 8, largo: int = 24) -> list[str]:
+    if not isinstance(valor, list):
+        return []
+    salida = []
+    for item in valor[:maximo]:
+        texto_item = _texto_corto(item, largo)
+        if texto_item:
+            salida.append(texto_item)
+    return salida
+
+
+def _validar_camara(camara_cruda) -> dict | None:
+    """Guarda la referencia y especificaciones de la cámara que grabó."""
+    if not isinstance(camara_cruda, dict):
+        return None
+    capacidades_crudas = camara_cruda.get("capacidades")
+    capacidades = {}
+    if isinstance(capacidades_crudas, dict):
+        for clave_cap, maximo in (
+            ("ancho", 20_000),
+            ("alto", 20_000),
+            ("fps", 240),
+            ("zoom", 100),
+        ):
+            rango = _rango_camara(capacidades_crudas.get(clave_cap), maximo)
+            if rango is not None:
+                capacidades[clave_cap] = rango
+        for clave_lista in ("facing_modes", "enfoque", "exposicion", "balance_blancos"):
+            lista = _lista_camara(capacidades_crudas.get(clave_lista))
+            if lista:
+                capacidades[clave_lista] = lista
+    return {
+        "device_id": _texto_corto(camara_cruda.get("device_id"), 128),
+        "etiqueta": _texto_corto(camara_cruda.get("etiqueta"), 120),
+        "facing_mode": _texto_corto(camara_cruda.get("facing_mode"), 24),
+        "ancho_px": int(_numero_camara(camara_cruda.get("ancho_px"), 20_000)),
+        "alto_px": int(_numero_camara(camara_cruda.get("alto_px"), 20_000)),
+        "fps": _numero_camara(camara_cruda.get("fps"), 240),
+        "relacion_aspecto": _numero_camara(camara_cruda.get("relacion_aspecto"), 20),
+        "capacidades": capacidades,
+    }
+
+
 def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
     if raw is None or not str(raw).strip():
-        return {"session_id": "", "backend": "", "modelos": [], "umbrales": {}, "ancho": 0, "alto": 0}
+        return {
+            "session_id": "",
+            "backend": "",
+            "modelos": [],
+            "umbrales": {},
+            "ancho": 0,
+            "alto": 0,
+            "recorte": None,
+            "camara": None,
+        }
     texto = str(raw)
     if len(texto.encode("utf-8")) > MAX_METADATA_BYTES:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
@@ -317,6 +386,7 @@ def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
         "ancho": entero_positivo(datos.get("ancho")),
         "alto": entero_positivo(datos.get("alto")),
         "recorte": recorte_limpio,
+        "camara": _validar_camara(datos.get("camara")),
     }
 
 
@@ -340,6 +410,7 @@ def normalizar_video_cliente(
         not PATRON_SHA256.fullmatch(sha)
         or mime not in MIMES_VIDEO
         or not size_txt.isdigit()
+        or (len(size_txt) > 1 and size_txt.startswith("0"))
     ):
         raise CapturaInvalida("error.api.developer_video_invalido")
     tamano = int(size_txt)
@@ -372,7 +443,12 @@ def nombre_archivo_json(captura: DeveloperCapture) -> str:
 def _logs_de_captura(captura: DeveloperCapture) -> list[dict]:
     try:
         datos = json.loads(captura.logs_json or "[]")
-    except (TypeError, ValueError):
+    except Exception as exc:
+        log.warning(
+            "developer_captura_logs_ilegibles uuid=%s tipo=%s",
+            getattr(captura, "uuid", ""),
+            type(exc).__name__,
+        )
         return []
     return datos if isinstance(datos, list) else []
 
@@ -380,7 +456,12 @@ def _logs_de_captura(captura: DeveloperCapture) -> list[dict]:
 def _metadata_de_captura(captura: DeveloperCapture) -> dict:
     try:
         datos = json.loads(captura.metadata_json or "{}")
-    except (TypeError, ValueError):
+    except Exception as exc:
+        log.warning(
+            "developer_captura_metadata_ilegible uuid=%s tipo=%s",
+            getattr(captura, "uuid", ""),
+            type(exc).__name__,
+        )
         return {}
     return datos if isinstance(datos, dict) else {}
 
@@ -621,6 +702,20 @@ def captura_dict(captura: DeveloperCapture) -> dict:
     }
 
 
+def _linea_camara(captura: DeveloperCapture) -> str:
+    metadata = _metadata_de_captura(captura)
+    camara = metadata.get("camara")
+    if not isinstance(camara, dict):
+        return "—"
+    etiqueta = camara.get("etiqueta") or "sin nombre"
+    device_id = camara.get("device_id") or "sin id"
+    ancho = camara.get("ancho_px") or 0
+    alto = camara.get("alto_px") or 0
+    fps = camara.get("fps") or 0
+    facing = camara.get("facing_mode") or "—"
+    return f"{etiqueta} · id {device_id} · {ancho}x{alto} · {fps} fps · facing {facing}"
+
+
 def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto_codigo: str, logs_count: int) -> str:
     lineas = [
         "Captura del restaurador experimental con IA (modo developer).",
@@ -636,6 +731,7 @@ def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto
         f"Etiqueta confirmada por la persona: {_fecha_iso(captura.label_confirmed_at) if captura.label_confirmed_at else '—'}",
         f"Confianza: {captura.label_confidence if captura.label_confidence is not None else '—'}",
         f"Notas: {captura.label_notes or '—'}",
+        f"Cámara: {_linea_camara(captura)}",
         f"Video: {'sí' if (captura.sha256 or captura.video_key) else 'no'} · {captura.video_size} bytes · {captura.video_mime or '—'}",
         f"SHA-256 del video: {captura.sha256 or '—'}",
         f"Logs: {logs_count} eventos",
@@ -896,31 +992,43 @@ async def enviar_correo_captura(
         raise
 
 
-async def leer_cuerpo(request, maximo: int | None = None) -> bytes:
-    """Lee el cuerpo de la petición por bloques y corta al superar ``maximo``.
+async def leer_cuerpo(request) -> bytes:
+    """Lee el cuerpo binario del video por bloques; tope ``MAX_VIDEO_BYTES``.
 
-    Sin ``maximo`` aplica el tope del video real; con ``maximo`` (p. ej. el
-    drenaje acotado de un cuerpo inesperado) usa ese tope. No usa archivos
-    temporales: el video vive en memoria el tiempo del envío y se descarta al
-    responder. Un cuerpo vacío devuelve ``b""``.
+    No usa archivos temporales: el video vive en memoria el tiempo del envío y
+    se descarta al responder. Un cuerpo vacío devuelve ``b""``.
     """
-    limite = MAX_VIDEO_BYTES if maximo is None else maximo
     bloques = []
     total = 0
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
-        if total > limite:
-            if maximo is None:
-                raise CapturaInvalida(
-                    "error.api.developer_video_grande",
-                    estado_http=413,
-                    max=MAX_VIDEO_BYTES // (1024 * 1024),
-                )
+        if total > MAX_VIDEO_BYTES:
             raise CapturaInvalida(
-                "error.api.developer_archivo_invalido",
+                "error.api.developer_video_grande",
                 estado_http=413,
+                max=MAX_VIDEO_BYTES // (1024 * 1024),
             )
         bloques.append(bloque)
     return b"".join(bloques)
+
+
+async def drenar_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> int:
+    """Descarta el cuerpo por bloques (sin guardarlo) y devuelve sus bytes.
+
+    Se usa para drenar cuerpos inesperados o de capturas ya enviadas sin dejar
+    la conexión a medias y sin retener el video en memoria.
+    """
+    total = 0
+    async for bloque in request.stream():
+        if not bloque:
+            continue
+        total += len(bloque)
+        if total > maximo:
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                estado_http=413,
+                max=MAX_VIDEO_BYTES // (1024 * 1024),
+            )
+    return total

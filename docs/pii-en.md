@@ -145,7 +145,7 @@ non-reversible hash, **Exception** documented below.
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Encrypted text / integer | Encrypted name; anonymized when the Organization is deleted in trial purge | DB only; `detalle` holds themes and hashes; no binaries |
 | `developer_captures` | `username`, `email_error` | P | Encrypted text | Encrypted | Capture owner only; `email_error` is a sanitized detail without recipient or secrets |
 | `developer_access_audit` | `actor_username`, `target_username` | P | Encrypted text | Encrypted | Platform audit log; deleted in the trial purge of the target community or user |
-| `developer_captures` | `logs_json`, `metadata_json` | P/Se | Encrypted text | Encrypted | Capture owner only and `superadmin` for enrollment; bounded logs and metadata without cookies, tokens, or PII. The video and its JSON are not stored on the server: they live on the person's local device and in the `soporte@vie-app.co` mailbox; mailbox retention: ingestion TBD |
+| `developer_captures` | `logs_json`, `metadata_json` | P/Se | Encrypted text | Encrypted | Capture owner only and `superadmin` for enrollment; bounded logs and metadata without cookies or tokens. `metadata_json` includes the capture camera reference and specifications (browser `device_id`, device label, and track capabilities). The video and its JSON are not stored on the server: they live on the person's local device and in the `soporte@vie-app.co` mailbox; mailbox retention: ingestion TBD |
 
 ### Exports, notifications, and logs
 

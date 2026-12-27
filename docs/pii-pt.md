@@ -145,7 +145,7 @@ existente não reversível, **Exceção** documentada abaixo.
 | `auditoria_marca_organizacion` | `actor_username`, `actor_id` | P | Texto cifrado / inteiro | Nome cifrado; é anonimizado ao eliminar a Organização na purga de teste | Somente BD; `detalle` contém temas e hashes; sem binários |
 | `developer_captures` | `username`, `email_error` | P | Texto cifrado | Cifrado | Apenas o dono da captura; `email_error` é um detalhe saneado sem destinatário nem segredos |
 | `developer_access_audit` | `actor_username`, `target_username` | P | Texto cifrado | Cifrado | Trilha de auditoria da plataforma; excluída na purga de teste do condomínio ou usuário alvo |
-| `developer_captures` | `logs_json`, `metadata_json` | P/Se | Texto cifrado | Cifrado | Apenas o dono da captura e `superadmin` para a ativação; logs e metadados limitados, sem cookies, tokens nem PII. O vídeo e o JSON não são guardados no servidor: ficam no equipamento local e na caixa `soporte@vie-app.co`; retenção da caixa: TBD de ingestão |
+| `developer_captures` | `logs_json`, `metadata_json` | P/Se | Texto cifrado | Cifrado | Apenas o dono da captura e `superadmin` para a ativação; logs e metadados limitados, sem cookies nem tokens. `metadata_json` inclui a referência e as especificações da câmera da captura (`device_id` do navegador, etiqueta do dispositivo e capacidades da faixa). O vídeo e o JSON não são guardados no servidor: ficam no equipamento local e na caixa `soporte@vie-app.co`; retenção da caixa: TBD de ingestão |
 
 ### Exportações, notificações e logs
 

@@ -18,6 +18,7 @@
   <p id="developer-local-estado" class="hint" role="status" aria-live="polite">{{ t('developer.local_estado_inicial') }}</p>
   <div class="row">
     <button type="button" id="developer-elegir-carpeta" class="small secundario" hidden>{{ t('developer.elegir_carpeta') }}</button>
+    <button type="button" class="small secundario" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">{{ t('comun.configuracion_camara') }}</button>
   </div>
   <p id="developer-estado" class="alert alerta" role="status" aria-live="polite">{{ t('developer.estado_inicial') }}</p>
 
@@ -168,6 +169,9 @@
 <p id="estado-restauracion" hidden
    data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}"
    data-worker-restauracion="{{ estatico('/static/js/restauracion_worker.js') }}">{{ t('guarda.estado_restauracion') }}</p>
+{% set mostrar_restauracion_camara = false %}
+{% set ayuda_config_camara_clave = 'developer.camara_config_ayuda' %}
+{% include "_configuracion_camara.html" %}
 {% endblock %}
 
 {% block scripts %}

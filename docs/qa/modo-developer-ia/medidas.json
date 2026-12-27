@@ -14,6 +14,20 @@
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "pedidos": 1
     },
+    "config_camara": {
+      "abierto": true,
+      "ayuda": "Elige la cámara para grabar y escanear y, si lo necesitas, la estabilización por ráfaga. La restauración experimental con IA queda activa en este laboratorio. La referencia y las especificaciones de la cámara se guardan con la captura.",
+      "sin_restauracion": true,
+      "estabilizacion_presente": true,
+      "permite_ver": false,
+      "opciones": 2,
+      "select_deshabilitado": false,
+      "estado": "Se encontró 1 cámara.",
+      "guardada": {
+        "abierto": false,
+        "camara_guardada": "b8735c322443fe2d297a160fd3619598cbbe9375db12c71d4c88626c8a1a195d"
+      }
+    },
     "revision": {
       "estado": "Revisa el video y guarda o descarta la captura.",
       "preview_visible": true,

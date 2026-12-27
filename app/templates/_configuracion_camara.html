@@ -4,7 +4,7 @@
       <h2 id="config-camara-titulo">{{ t('config_camara.titulo') }}</h2>
       <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="{{ t('comun.cerrar') }}">✕</button>
     </div>
-    <p id="config-camara-ayuda" class="hint">{{ t('config_camara.ayuda') }}</p>
+    <p id="config-camara-ayuda" class="hint">{{ t(ayuda_config_camara_clave) if ayuda_config_camara_clave is defined else t('config_camara.ayuda') }}</p>
     <label for="config-camara-select">{{ t('config_camara.camara') }}</label>
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
       <option value="">{{ t('config_camara.automatica') }}</option>
@@ -21,6 +21,7 @@
       <p id="config-camara-estabilizacion-sin-modulo" class="hint" hidden>{{ t('config_camara.estabilizacion_no_disponible') }}</p>
       <noscript><p class="hint">{{ t('config_camara.estabilizacion_no_disponible') }}</p></noscript>
     </fieldset>
+    {% if mostrar_restauracion_camara is not defined or mostrar_restauracion_camara %}
     <fieldset class="config-opcion-bloque">
       <legend>{{ t('config_camara.restauracion_legend') }}</legend>
       <div id="config-camara-restauracion-ayuda" class="hint">{{ t('config_camara.restauracion_ayuda') }}</div>
@@ -29,6 +30,7 @@
         {{ t('config_camara.restauracion_ia') }}
       </label>
     </fieldset>
+    {% endif %}
     <button type="button" id="config-camara-permitir" class="secundario" hidden>{{ t('config_camara.permitir') }}</button>
     <div class="row dialogo-camara-acciones">
       <button type="button" id="config-camara-cancelar" class="secundario">{{ t('config_camara.cancelar') }}</button>

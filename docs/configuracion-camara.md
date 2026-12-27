@@ -32,10 +32,13 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
 
 - **Cámara para escanear**: **Automática (la que elija el navegador)** o una de las
   cámaras de video disponibles. Se guarda en `localStorage` con la clave `vie_camara_id`
-  y solo contiene el `deviceId` elegido. El diálogo solo existe en `/guarda` y
-  `/guarda/paquetes`; la preferencia se comparte en este navegador con la cámara de
-  documentos y con el diálogo de foto de paquete, documento y soporte (`/guarda`,
-  `/guarda/paquetes`, `/soporte` y `/admin/historial`). En móvil los visores y la cámara
+  y solo contiene el `deviceId` elegido. El diálogo existe en `/guarda`,
+  `/guarda/paquetes` y `/developer` (en `/developer` sin la casilla de restauración
+  experimental, que el laboratorio fuerza activa); la preferencia se comparte en este
+  navegador con la cámara de documentos y con el diálogo de foto de paquete, documento
+  y soporte (`/guarda`, `/guarda/paquetes`, `/soporte` y `/admin/historial`), y el
+  laboratorio `/developer` guarda además la referencia y las especificaciones de la
+  cámara usada en los metadatos de cada captura. En móvil los visores y la cámara
   de documentos siguen usando `getUserMedia` con esta preferencia; solo el diálogo de foto
   en móvil usa la cámara nativa (`input capture`).
 - **Estabilización por ráfaga**: casilla desactivada por defecto. Se guarda en

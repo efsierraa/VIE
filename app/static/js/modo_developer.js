@@ -112,6 +112,7 @@
     guardando: false,
     grabacionIncompleta: false,
     capturaPendienteLocal: null,
+    camaraInfo: null,
     anchoPx: 0,
     altoPx: 0,
   };
@@ -279,12 +280,18 @@
   }
 
   async function escribirArchivoLocal(carpeta, nombre, contenido) {
-    const archivo = await carpeta.getFileHandle(nombre, {create: true});
-    const escritor = await archivo.createWritable();
+    let archivo = null;
     try {
-      await escritor.write(contenido);
-    } finally {
-      await escritor.close();
+      archivo = await carpeta.getFileHandle(nombre, {create: true});
+      const escritor = await archivo.createWritable();
+      try {
+        await escritor.write(contenido);
+      } finally {
+        await escritor.close();
+      }
+    } catch (err) {
+      err.archivoTocado = Boolean(archivo);
+      throw err;
     }
   }
 
@@ -338,20 +345,29 @@
         return false;
       }
     }
-    let escritoVideo = false;
-    let escritoJson = false;
+    const tocados = [];
     try {
       if (soportaCarpetaLocal) {
         if (conVideo && blobVideo) {
-          escritoVideo = true;
-          await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
+          try {
+            await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
+            tocados.push(nombreVideo);
+          } catch (err) {
+            if (err.archivoTocado) tocados.push(nombreVideo);
+            throw err;
+          }
         }
-        escritoJson = true;
-        await escribirArchivoLocal(
-          carpetaLocal,
-          nombreJson,
-          new Blob([json], {type: "application/json"})
-        );
+        try {
+          await escribirArchivoLocal(
+            carpetaLocal,
+            nombreJson,
+            new Blob([json], {type: "application/json"})
+          );
+          tocados.push(nombreJson);
+        } catch (err) {
+          if (err.archivoTocado) tocados.push(nombreJson);
+          throw err;
+        }
       } else if (conVideo && blobVideo) {
         // El JSON queda disponible en la acción Descargar JSON de la fila.
         descargarLocal(nombreVideo, blobVideo, blobVideo.type);
@@ -366,8 +382,7 @@
         }
       }
       if (soportaCarpetaLocal && typeof carpetaLocal.removeEntry === "function") {
-        for (const [nombre, escrito] of [[nombreVideo, escritoVideo], [nombreJson, escritoJson]]) {
-          if (!escrito) continue;
+        for (const nombre of tocados) {
           try {
             await carpetaLocal.removeEntry(nombre);
           } catch (borradoErr) {
@@ -677,6 +692,122 @@
     }, INTERVALO_LECTURA_MS);
   }
 
+  const CLAVE_CAMARA_ID = "vie_camara_id";
+  let generacionCamarasDev = 0;
+  let ultimoDisparadorCamara = null;
+
+  function leerCamaraGuardadaDev() {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.leerCamaraGuardada === "function") {
+      return modulo.leerCamaraGuardada();
+    }
+    try {
+      return localStorage.getItem(CLAVE_CAMARA_ID) || "";
+    } catch (err) {
+      console.error("leer preferencia de cámara:", err);
+      return "";
+    }
+  }
+
+  function guardarCamaraDev(deviceId) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.guardarCamaraSeleccionada === "function") {
+      return Boolean(modulo.guardarCamaraSeleccionada(deviceId));
+    }
+    try {
+      if (deviceId) localStorage.setItem(CLAVE_CAMARA_ID, String(deviceId));
+      else localStorage.removeItem(CLAVE_CAMARA_ID);
+      return true;
+    } catch (err) {
+      console.error("guardar preferencia de cámara:", err);
+      return false;
+    }
+  }
+
+  function restriccionesCamaraDev(base, automatica, idCamara) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
+      return modulo.restriccionesVideoCamara(base, automatica, idCamara);
+    }
+    if (automatica || !idCamara) return {...base, facingMode: {ideal: "environment"}};
+    return {...base, deviceId: {exact: String(idCamara)}};
+  }
+
+  function esCamaraNoDisponibleDev(err) {
+    const modulo = window.CamaraDispositivo;
+    if (modulo && typeof modulo.esErrorCamaraNoDisponible === "function") {
+      return Boolean(modulo.esErrorCamaraNoDisponible(err));
+    }
+    const nombre = err && err.name ? String(err.name) : "";
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError";
+  }
+
+  function leerInfoCamara(stream) {
+    const pista = stream && typeof stream.getVideoTracks === "function"
+      ? stream.getVideoTracks()[0]
+      : null;
+    if (!pista) return null;
+    const ajustes = typeof pista.getSettings === "function" ? pista.getSettings() || {} : {};
+    let capacidadesCrudas = {};
+    if (typeof pista.getCapabilities === "function") {
+      try {
+        capacidadesCrudas = pista.getCapabilities() || {};
+      } catch (err) {
+        console.debug("capacidades de cámara:", err);
+      }
+    }
+    const rango = (valor) => {
+      if (!valor || typeof valor !== "object") return null;
+      const minimo = Number(valor.min);
+      const maximo = Number(valor.max);
+      if (!Number.isFinite(minimo) || !Number.isFinite(maximo)) return null;
+      return {min: Math.max(0, minimo), max: Math.max(0, maximo)};
+    };
+    const lista = (valor, maximo) =>
+      Array.isArray(valor)
+        ? valor.slice(0, maximo).map((item) => String(item)).filter(Boolean)
+        : [];
+    const capacidades = {};
+    const rangos = {
+      ancho: "width",
+      alto: "height",
+      fps: "frameRate",
+      zoom: "zoom",
+    };
+    for (const [clave, origen] of Object.entries(rangos)) {
+      const valor = rango(capacidadesCrudas[origen]);
+      if (valor) capacidades[clave] = valor;
+    }
+    const listas = {
+      facing_modes: ["facingMode", 8],
+      enfoque: ["focusMode", 8],
+      exposicion: ["exposureMode", 8],
+      balance_blancos: ["whiteBalanceMode", 8],
+    };
+    for (const [clave, [origen, maximo]] of Object.entries(listas)) {
+      const valor = lista(capacidadesCrudas[origen], maximo);
+      if (valor.length) capacidades[clave] = valor;
+    }
+    const aNumero = (valor) => {
+      const numero = Number(valor);
+      return Number.isFinite(numero) && numero > 0 ? numero : 0;
+    };
+    const ancho = aNumero(ajustes.width) || video.videoWidth || 0;
+    const alto = aNumero(ajustes.height) || video.videoHeight || 0;
+    const fps = aNumero(ajustes.frameRate);
+    const relacion = aNumero(ajustes.aspectRatio);
+    return {
+      device_id: String(ajustes.deviceId || pista.id || "").slice(0, 128),
+      etiqueta: String(pista.label || "").slice(0, 120),
+      facing_mode: String(ajustes.facingMode || "").slice(0, 24),
+      ancho_px: Math.round(ancho),
+      alto_px: Math.round(alto),
+      fps: Math.round(fps * 100) / 100,
+      relacion_aspecto: Math.round(relacion * 1000) / 1000,
+      capacidades,
+    };
+  }
+
   async function iniciarCamara() {
     limpiarAvisos();
     if (!hayConsentimiento()) {
@@ -695,9 +826,22 @@
     mostrarEstado("developer.estado_abriendo_camara");
     actualizarBotones();
     try {
-      const restricciones = {video: {width: {ideal: 640}, height: {ideal: 480}}, audio: false};
-      const stream = await navigator.mediaDevices.getUserMedia(restricciones);
+      estado.camaraInfo = null;
+      const base = {width: {ideal: 640}, height: {ideal: 480}};
+      const camaraGuardada = leerCamaraGuardadaDev();
+      const pedirCamara = (automatica, id) => navigator.mediaDevices.getUserMedia({
+        video: restriccionesCamaraDev(base, automatica, id),
+        audio: false,
+      });
+      let stream;
+      try {
+        stream = await pedirCamara(false, camaraGuardada);
+      } catch (err) {
+        if (!camaraGuardada || !esCamaraNoDisponibleDev(err)) throw err;
+        stream = await pedirCamara(true, "");
+      }
       estado.stream = stream;
+      estado.camaraInfo = leerInfoCamara(stream);
       video.srcObject = stream;
       videoWrap.hidden = false;
       await video.play();
@@ -1069,6 +1213,7 @@
           conserva_original: true,
         }
         : null,
+      camara: estado.camaraInfo || null,
     };
   }
 
@@ -1283,6 +1428,9 @@
   function actualizarFilaCaptura(fila, captura) {
     if (!fila || !captura) return;
     fila.dataset.emailStatus = captura.email_status || "no_enviado";
+    if (captura.has_video !== undefined) {
+      fila.dataset.tieneVideo = captura.has_video ? "1" : "0";
+    }
     const chipEtiqueta = fila.querySelector("[data-estado-etiqueta]");
     if (chipEtiqueta) {
       chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
@@ -1341,6 +1489,11 @@
         }
         if (blob.size > MAX_VIDEO_BYTES) {
           actualizarEstadoEnvioFila(uuid, "error");
+          try {
+            await borrarAlmacenLocal(claveVideoLocal(uuid));
+          } catch (err) {
+            console.debug("borrar video sobredimensionado:", err);
+          }
           mostrarError(
             texto("error.api.developer_video_grande", {
               max: Math.round(MAX_VIDEO_BYTES / (1024 * 1024)),
@@ -1454,18 +1607,312 @@
         if (!boton || boton.dataset.revisado === "1") return;
         boton.dataset.revisado = "1";
         let blob = null;
+        let lecturaFallida = false;
         try {
           blob = await leerAlmacenLocal(claveVideoLocal(fila.dataset.captura));
         } catch (err) {
+          lecturaFallida = true;
           console.debug("leer video local:", err);
         }
-        if (blob instanceof Blob) return;
+        if (lecturaFallida || blob instanceof Blob) return;
         const aviso = document.createElement("span");
         aviso.className = "small";
         aviso.textContent = texto("developer.video_no_disponible");
         boton.replaceWith(aviso);
       });
     await Promise.all(tareas);
+  }
+
+  function apiEstabilizacionDev() {
+    const api = window.EstabilizacionImagen;
+    if (
+      api &&
+      typeof api.estabilizacionActiva === "function" &&
+      typeof api.guardarEstabilizacion === "function"
+    ) {
+      return api;
+    }
+    return null;
+  }
+
+  function ponerEstadoCamara(clave, datos) {
+    const estadoCamara = document.getElementById("config-camara-estado");
+    if (estadoCamara) estadoCamara.textContent = clave ? texto(clave, datos) : "";
+  }
+
+  function ponerAvisoCamara(clave, esError = false) {
+    const aviso = document.getElementById("config-camara-aviso");
+    if (!aviso) return;
+    const mensaje = clave ? texto(clave) : "";
+    aviso.textContent = mensaje;
+    aviso.hidden = !mensaje;
+    aviso.classList.toggle("error", Boolean(mensaje && esError));
+    aviso.classList.toggle("alerta", Boolean(mensaje && !esError));
+  }
+
+  function opcionCamara(select, valor, etiqueta) {
+    const opcion = document.createElement("option");
+    opcion.value = valor;
+    opcion.textContent = etiqueta;
+    select.appendChild(opcion);
+  }
+
+  function sincronizarEstabilizacionDialogo() {
+    const casilla = document.getElementById("config-camara-estabilizacion");
+    if (!casilla) return;
+    const api = apiEstabilizacionDev();
+    casilla.disabled = !api;
+    casilla.checked = api ? Boolean(api.estabilizacionActiva()) : false;
+    delete casilla.dataset.editado;
+    const sinModulo = document.getElementById("config-camara-estabilizacion-sin-modulo");
+    if (sinModulo) sinModulo.hidden = Boolean(api);
+  }
+
+  function pintarCamarasDev(camaras) {
+    const select = document.getElementById("config-camara-select");
+    if (!select) return {hayDispositivos: false, hayEtiquetasVacias: false};
+    select.replaceChildren();
+    opcionCamara(select, "", texto("config_camara.automatica"));
+    const guardada = leerCamaraGuardadaDev();
+    let encontrada = !guardada;
+    let hayEtiquetasVacias = false;
+    camaras.forEach((camara, indice) => {
+      if (!camara.deviceId) return;
+      if (!camara.label) hayEtiquetasVacias = true;
+      opcionCamara(
+        select,
+        camara.deviceId,
+        camara.label || texto("js.porteria.camara_n", {indice: indice + 1})
+      );
+      if (camara.deviceId === guardada) encontrada = true;
+    });
+    const hayDispositivos = select.options.length > 1;
+    if (guardada && !encontrada) {
+      select.value = "";
+      ponerAvisoCamara("js.porteria.camara_guardada_no_disponible");
+    } else {
+      select.value = encontrada ? guardada : "";
+    }
+    select.disabled = !hayDispositivos;
+    return {hayDispositivos, hayEtiquetasVacias};
+  }
+
+  function finalizarCargaCamara(guardar, habilitar) {
+    const form = document.getElementById("config-camara-form");
+    if (form) form.setAttribute("aria-busy", "false");
+    if (guardar) guardar.disabled = !habilitar;
+  }
+
+  async function cargarCamarasDev(trasPermiso = false) {
+    const dialogo = document.getElementById("dialogo-config-camara");
+    if (!dialogo || !dialogo.open) return;
+    const generacion = ++generacionCamarasDev;
+    const form = document.getElementById("config-camara-form");
+    const select = document.getElementById("config-camara-select");
+    const permitir = document.getElementById("config-camara-permitir");
+    const guardar = document.getElementById("config-camara-guardar");
+    if (form) form.setAttribute("aria-busy", "true");
+    if (select) {
+      select.replaceChildren();
+      opcionCamara(select, "", texto("config_camara.automatica"));
+      select.disabled = true;
+    }
+    if (guardar) guardar.disabled = true;
+    if (permitir) {
+      permitir.hidden = true;
+      permitir.disabled = false;
+      permitir.textContent = texto("config_camara.permitir");
+      delete permitir.dataset.accion;
+    }
+    ponerAvisoCamara("");
+    ponerEstadoCamara("js.porteria.comprobando_camaras");
+    const hayEstabilizacion = Boolean(apiEstabilizacionDev());
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
+      ponerEstadoCamara("js.porteria.camara_requiere_https");
+      finalizarCargaCamara(guardar, hayEstabilizacion);
+      return;
+    }
+    let camaras;
+    try {
+      camaras = (await navigator.mediaDevices.enumerateDevices()).filter(
+        (dispositivo) => dispositivo.kind === "videoinput"
+      );
+    } catch (err) {
+      console.error("enumerar cámaras:", err);
+      if (generacion !== generacionCamarasDev || !dialogo.open) return;
+      ponerEstadoCamara("js.porteria.no_acceder_camara");
+      if (permitir) {
+        permitir.textContent = texto("js.porteria.reintentar");
+        permitir.dataset.accion = "reintentar";
+        permitir.hidden = false;
+      }
+      finalizarCargaCamara(guardar, hayEstabilizacion);
+      return;
+    }
+    if (generacion !== generacionCamarasDev || !dialogo.open) return;
+    const info = pintarCamarasDev(camaras);
+    const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
+    if (permitir) {
+      if (trasPermiso && !info.hayDispositivos) {
+        permitir.textContent = texto("js.porteria.reintentar");
+        permitir.dataset.accion = "reintentar";
+        permitir.hidden = false;
+      } else if (faltaPermiso) {
+        permitir.hidden = false;
+      }
+    }
+    if (!info.hayDispositivos) {
+      ponerEstadoCamara(trasPermiso ? "js.porteria.ninguna_camara" : "js.porteria.permite_ver_camaras");
+    } else if (info.hayEtiquetasVacias) {
+      const total = select ? select.options.length - 1 : 0;
+      ponerEstadoCamara(
+        total === 1 ? "js.porteria.una_camara_con_nombre" : "js.porteria.varias_camaras_con_nombres",
+        {total}
+      );
+    } else {
+      const total = select ? select.options.length - 1 : 0;
+      ponerEstadoCamara(
+        total === 1 ? "js.porteria.una_camara" : "js.porteria.varias_camaras",
+        {total}
+      );
+    }
+    const puedeGuardar = info.hayDispositivos || Boolean(leerCamaraGuardadaDev()) || hayEstabilizacion;
+    finalizarCargaCamara(guardar, puedeGuardar);
+  }
+
+  function abrirConfigCamaraDev(disparador) {
+    const dialogo = document.getElementById("dialogo-config-camara");
+    if (!dialogo || dialogo.open) return;
+    ultimoDisparadorCamara = disparador;
+    ponerAvisoCamara("");
+    sincronizarEstabilizacionDialogo();
+    dialogo.showModal();
+    cargarCamarasDev().catch((err) => console.error("cargar cámaras:", err));
+  }
+
+  function inicializarConfigCamaraDev() {
+    const dialogo = document.getElementById("dialogo-config-camara");
+    if (!dialogo) return;
+    const cerrar = document.getElementById("config-camara-cerrar");
+    const cancelar = document.getElementById("config-camara-cancelar");
+    const form = document.getElementById("config-camara-form");
+    const select = document.getElementById("config-camara-select");
+    const permitir = document.getElementById("config-camara-permitir");
+    const guardar = document.getElementById("config-camara-guardar");
+    const estabilizacion = document.getElementById("config-camara-estabilizacion");
+    if (estabilizacion) {
+      estabilizacion.addEventListener("change", () => {
+        estabilizacion.dataset.editado = "1";
+      });
+    }
+    if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
+    if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
+    if (select) select.addEventListener("change", () => ponerAvisoCamara(""));
+    if (form) {
+      form.addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        if (!guardar || guardar.disabled || form.getAttribute("aria-busy") === "true") return;
+        const apiEst = apiEstabilizacionDev();
+        const estabilidadCambiada = Boolean(
+          estabilizacion &&
+          !estabilizacion.disabled &&
+          apiEst &&
+          estabilizacion.checked !== Boolean(apiEst.estabilizacionActiva())
+        );
+        if (estabilidadCambiada && !apiEst.guardarEstabilizacion(estabilizacion.checked)) {
+          ponerAvisoCamara("js.porteria.no_guardar_estabilizacion", true);
+          return;
+        }
+        const camaraDisponible = Boolean(select && !select.disabled);
+        if (
+          camaraDisponible &&
+          select.value !== leerCamaraGuardadaDev() &&
+          !guardarCamaraDev(select.value)
+        ) {
+          if (estabilidadCambiada && apiEst) {
+            apiEst.guardarEstabilizacion(!estabilizacion.checked);
+          }
+          ponerAvisoCamara("js.porteria.no_guardar_preferencia", true);
+          return;
+        }
+        dialogo.close();
+      });
+    }
+    if (permitir) {
+      permitir.addEventListener("click", async () => {
+        if (permitir.disabled) return;
+        if (permitir.dataset.accion === "reintentar") {
+          cargarCamarasDev().catch((err) => console.error("cargar cámaras:", err));
+          return;
+        }
+        const generacion = generacionCamarasDev;
+        permitir.disabled = true;
+        ponerEstadoCamara("js.porteria.permitiendo_camara");
+        ponerAvisoCamara("");
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({video: true});
+          if (generacion !== generacionCamarasDev || !dialogo.open) {
+            for (const pista of stream.getTracks()) {
+              try { pista.stop(); } catch (err) { /* ya cerrada */ }
+            }
+            return;
+          }
+          for (const pista of stream.getTracks()) {
+            try { pista.stop(); } catch (err) { /* ya cerrada */ }
+          }
+          permitir.disabled = false;
+          await cargarCamarasDev(true);
+        } catch (err) {
+          if (generacion !== generacionCamarasDev || !dialogo.open) return;
+          console.error("permiso de cámara:", err);
+          const nombre = err && err.name ? err.name : "";
+          if (nombre === "NotAllowedError" || nombre === "SecurityError") {
+            ponerEstadoCamara("js.porteria.sin_permiso_camara");
+          } else if (nombre === "NotFoundError") {
+            ponerEstadoCamara("js.porteria.ninguna_camara");
+            permitir.hidden = true;
+            if (select) select.disabled = true;
+            if (guardar) guardar.disabled = !apiEstabilizacionDev();
+          } else {
+            ponerEstadoCamara("js.porteria.no_acceder_camara");
+          }
+          permitir.disabled = false;
+        }
+      });
+    }
+    dialogo.addEventListener("click", (evento) => {
+      if (evento.target !== dialogo) return;
+      const rect = dialogo.getBoundingClientRect();
+      const fuera =
+        evento.clientX < rect.left ||
+        evento.clientX > rect.right ||
+        evento.clientY < rect.top ||
+        evento.clientY > rect.bottom;
+      if (fuera) dialogo.close();
+    });
+    dialogo.addEventListener("close", () => {
+      generacionCamarasDev += 1;
+      if (form) form.setAttribute("aria-busy", "false");
+      if (estabilizacion) delete estabilizacion.dataset.editado;
+      if (ultimoDisparadorCamara && ultimoDisparadorCamara.isConnected) {
+        ultimoDisparadorCamara.focus();
+      }
+      ultimoDisparadorCamara = null;
+    });
+    document.addEventListener("click", (evento) => {
+      const boton = evento.target instanceof Element
+        ? evento.target.closest("[data-abrir-config-camara]")
+        : null;
+      if (!boton) return;
+      abrirConfigCamaraDev(boton);
+    });
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
+      navigator.mediaDevices.addEventListener("devicechange", () => {
+        if (!dialogo.open) return;
+        if (form && form.getAttribute("aria-busy") === "true") return;
+        cargarCamarasDev().catch((err) => console.error("recargar cámaras:", err));
+      });
+    }
   }
 
   function descartarCaptura() {
@@ -1567,6 +2014,7 @@
     if (window.RegistroIA && typeof window.RegistroIA.detener === "function") window.RegistroIA.detener();
   });
 
+  inicializarConfigCamaraDev();
   vaciarTablaSiVacia();
   cargarCarpetaLocal().catch((err) => console.debug("cargar carpeta local:", err));
   limpiarBlobsEnviados().catch((err) => console.debug("limpiar blobs enviados:", err));

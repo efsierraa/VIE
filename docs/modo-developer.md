@@ -81,9 +81,18 @@ En **IA experimental** la página muestra tres pasos visibles en la misma superf
 captura y, si pulsa un botón de envío, mandar el video, sus logs y su etiqueta a
 `soporte@vie-app.co` (o al correo configurado en `VIE_DEVELOPER_EMAIL`). Abre la
 cámara; el laboratorio reutiliza `EscaneoBarras.crearLector` con `RestauracionBarras`
-activa (`vie_restauracion_ia = "1"`) y pide una cámara de 640×480 sin audio. Los
-modelos, umbrales y consenso son los mismos del lector de portería; no hay una copia
-del decodificador. Pulsa **Grabar video**: se graba el `MediaStream` de la cámara con
+activa (`vie_restauracion_ia = "1"`) y pide una cámara de 640×480 sin audio. La
+cámara elegida sale de **Configuración de cámara**: el botón abre el mismo diálogo
+compartido de `/guarda` y guarda la preferencia en `localStorage` (`vie_camara_id`),
+compartida con los demás lectores del navegador; si la cámara guardada no está
+disponible, `iniciarCamara` reintenta en modo automático. En `/developer` el diálogo
+solo ofrece la cámara y la estabilización por ráfaga (sin la casilla de restauración
+experimental, porque el laboratorio la fuerza activa). Al abrir la cámara se leen la
+referencia y las especificaciones de la pista (`deviceId`, etiqueta, resolución, fps,
+modo frontal/trasero y rangos de capacidades cuando el navegador los expone) y se
+guardan con la captura. Los modelos, umbrales y consenso son los mismos del lector de
+portería; no hay una copia del decodificador. Pulsa **Grabar video**: se graba el
+`MediaStream` de la cámara con
 `MediaRecorder` en WebM (`vp8`/`vp9`) o MP4 si el navegador lo soporta, sin audio ni
 pantalla. La grabación se detiene automáticamente al llegar a 60 s o 15 MB, y avisa
 al cerrar o recargar si queda trabajo sin guardar. Si el navegador no trae
@@ -220,7 +229,7 @@ video:
 | `video_size` | Opcional; entero entre 1 y 15 MB si hay video. |
 | `duracion_ms` | Entero entre 0 y 60 000; es la duración del video original. |
 | `logs` | JSON con lista de hasta 2 500 objetos y hasta 1 MB; también acepta `{ "eventos": [...] }`. |
-| `metadata` | JSON objeto de hasta 20 KB; se conservan `session_id`, `backend`, `modelos` (hasta 12 entradas con `arch`, `c`, `total`), `umbrales` numéricos, `ancho`, `alto` y `recorte` (`inicio_ms` < `fin_ms` dentro de 60 000). |
+| `metadata` | JSON objeto de hasta 20 KB; se conservan `session_id`, `backend`, `modelos` (hasta 12 entradas con `arch`, `c`, `total`), `umbrales` numéricos, `ancho`, `alto`, `recorte` (`inicio_ms` < `fin_ms` dentro de 60 000) y `camara` con la referencia y las especificaciones de la pista (`device_id` hasta 128, `etiqueta` hasta 120, `facing_mode`, `ancho_px`, `alto_px`, `fps`, `relacion_aspecto` y `capacidades` acotadas: rangos `ancho`, `alto`, `fps`, `zoom` y listas `facing_modes`, `enfoque`, `exposicion`, `balance_blancos`). |
 
 El servidor valida todo antes de escribir; los rechazos no dejan filas. La respuesta
 incluye la captura y el sidecar que el navegador guarda en el equipo local.
@@ -280,7 +289,11 @@ de abajo propone mover el video a un almacenamiento con enlace firmado.
   documentos de identidad, rostros ni datos de residentes en la captura.
 - Los logs no incluyen PII ni secretos; el servidor limita su tamaño y cantidad, los
   cifra en reposo en `logs_json` y `metadata_json`, y el cliente no persiste el
-  registro en `localStorage`.
+  registro en `localStorage`. La referencia y las especificaciones de la cámara
+  (`device_id` del navegador, etiqueta del dispositivo y capacidades de la pista) se
+  guardan dentro de `metadata_json` cifrado, viajan en el sidecar local y en el
+  correo de soporte; el `device_id` es el identificador que asigna el navegador a ese
+  origen, no un número de serie del hardware.
 - El flag se verifica en cada petición; la revocación es inmediata. Los cambios de
   flag quedan auditados en `developer_access_audit`.
 - CSP: `app/main.py` añade `media-src 'self' blob:` para la vista previa local del

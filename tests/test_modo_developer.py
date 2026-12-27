@@ -194,6 +194,23 @@ def _payload(**cambios):
                     "origen": "humano_seleccion",
                     "aplicado": False,
                 },
+                "camara": {
+                    "device_id": "camara-qa-1",
+                    "etiqueta": "Webcam QA",
+                    "facing_mode": "environment",
+                    "ancho_px": 640,
+                    "alto_px": 480,
+                    "fps": 30,
+                    "relacion_aspecto": 1.333,
+                    "capacidades": {
+                        "ancho": {"min": 320, "max": 1920},
+                        "alto": {"min": 240, "max": 1080},
+                        "fps": {"min": 1, "max": 60},
+                        "facing_modes": ["environment"],
+                        "enfoque": ["continuous"],
+                    },
+                    "ignorado": "x",
+                },
             }
         ),
         "logs": json.dumps(
@@ -271,6 +288,11 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert 'id="developer-local-estado"' in html
     assert 'id="developer-elegir-carpeta"' in html
     assert "/api/developer/capturas/" not in html
+    assert "data-abrir-config-camara" in html
+    assert 'id="dialogo-config-camara"' in html
+    assert 'id="config-camara-select"' in html
+    assert 'id="config-camara-estabilizacion"' in html
+    assert 'id="config-camara-restauracion-ia"' not in html
 
     client.get("/logout")
     _login_super(client, entorno)
@@ -335,6 +357,14 @@ def test_guardar_captura_guarda_metadatos_y_no_escribe_en_el_servidor(client, en
     assert sidecar["capture"]["label_confidence"] == 1.0
     assert sidecar["capture"]["recorte"] == {"inicio_ms": 200, "fin_ms": 1200}
     assert sidecar["capture"]["metadata"]["ancho"] == 640
+    camara = sidecar["capture"]["metadata"]["camara"]
+    assert camara["device_id"] == "camara-qa-1"
+    assert camara["etiqueta"] == "Webcam QA"
+    assert camara["ancho_px"] == 640 and camara["alto_px"] == 480
+    assert camara["fps"] == 30
+    assert camara["capacidades"]["ancho"] == {"min": 320.0, "max": 1920.0}
+    assert camara["capacidades"]["facing_modes"] == ["environment"]
+    assert "ignorado" not in camara
     assert sidecar["capture"]["duration_ms"] == 1500
     assert len(sidecar["logs"]) == 2
 
@@ -460,6 +490,7 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     assert uuid[:8] in envio["asunto"] and ETIQUETA in envio["asunto"]
     assert envio["cabeceras"]["X-Vie-Capture-UUID"] == uuid
     assert ETIQUETA in envio["texto"] and "logs" in envio["texto"]
+    assert "Cámara: Webcam QA" in envio["texto"]
     nombres = {adj["filename"]: adj for adj in envio["adjuntos"]}
     assert set(nombres) == {
         f"captura-{uuid}.webm",
@@ -580,6 +611,34 @@ def test_purga_de_conjunto_limpia_capturas_de_la_base(client, entorno):
     # archivos locales del equipo no se alcanzan desde el servidor.
     assert archivos == []
     assert list(Path(entorno["dir"]).iterdir()) == []
+
+
+def test_validar_metadata_camara_sanea():
+    datos = modo_developer.validar_metadata(
+        json.dumps(
+            {
+                "camara": {
+                    "device_id": "a" * 200,
+                    "etiqueta": "b" * 200,
+                    "fps": -1,
+                    "ancho_px": 999999,
+                    "capacidades": {
+                        "ancho": {"min": -1, "max": 9999999},
+                        "facing_modes": ["x" * 50],
+                    },
+                }
+            }
+        ),
+        1000,
+    )
+    camara = datos["camara"]
+    assert len(camara["device_id"]) == 128
+    assert len(camara["etiqueta"]) == 120
+    assert camara["fps"] == 0
+    assert camara["ancho_px"] == 0
+    assert camara["capacidades"]["ancho"] == {"min": 0, "max": 0}
+    assert camara["capacidades"]["facing_modes"] == ["x" * 24]
+    assert modo_developer.validar_metadata("{}", 1000)["camara"] is None
 
 
 def test_sidecar_conserva_la_identidad_de_la_captura(client, entorno):
