@@ -101,8 +101,9 @@ def main() -> int:
         except Exception as error:
             db.rollback()
             print(
-                f"No se pudo consultar la base: {error}. Si la base es nueva, "
-                "ejecuta primero el alta para migrar el esquema.",
+                f"No se pudo consultar la base: {error}. Si la base es de una versión "
+                "anterior (o es nueva), ejecuta primero el alta o prepara el esquema "
+                "con la aplicación antes de reintentar.",
                 file=sys.stderr,
             )
             return 1
@@ -121,7 +122,10 @@ def main() -> int:
                 traceback.print_exc()
                 print(f"No se pudo reiniciar el 2FA: {error}", file=sys.stderr)
                 return 1
-            print(f"2FA reiniciado para el superadministrador '{args.usuario}'.")
+            print(
+                f"2FA reiniciado para el superadministrador '{args.usuario}'; "
+                "se cerraron sus sesiones activas."
+            )
             return 0
         if user is not None:
             estado = "activa" if user.active else "inactiva"

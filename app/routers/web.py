@@ -1003,7 +1003,10 @@ def _crear_sesion_o_revertir(response, user: User, db: Session) -> None:
 
     El commit incluye a propósito el respaldo 2FA consumido en `/login/2fa`.
     Ante cualquier fallo revierte y re-lanza; la respuesta con la cookie no se
-    entrega porque la excepción la descarta el manejador de errores."""
+    entrega porque la excepción la descarta el manejador de errores.
+    `sesion_reemplazada` registra que la cuenta ya tenía un hash de sesión
+    previo al completar este login; no implica que otro dispositivo lo estuviera
+    usando en ese instante."""
     habia_sesion_previa = user.sesion_hash is not None
     username = user.username
     codigo_conjunto = codigo_conjunto_log(user)
@@ -1167,9 +1170,10 @@ def login(
         create_pre2fa(response, user.id)
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
+    codigo_cookie = _codigo_de(user)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     _crear_sesion_o_revertir(response, user, db)
-    recordar_conjunto(response, _codigo_de(user))
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
@@ -1251,7 +1255,9 @@ def login_2fa(
                 "perfil": _perfil_de_usuario(user),
             },
         )
-    log.info("login_2fa_ok usuario=%s", user.username)
+    username = user.username
+    codigo_cookie = _codigo_de(user)
+    log.info("login_2fa_ok usuario=%s", username)
     if consumio_respaldo:
         user.totp_backup_hashes = respaldo_restante
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
@@ -1259,9 +1265,9 @@ def login_2fa(
     # falla, el rollback del helper deja el código disponible para reintentar.
     _crear_sesion_o_revertir(response, user, db)
     if consumio_respaldo:
-        log.info("login_2fa_respaldo_usado usuario=%s", user.username)
+        log.info("login_2fa_respaldo_usado usuario=%s", username)
     clear_pre2fa(response)
-    recordar_conjunto(response, _codigo_de(user))
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
@@ -1319,19 +1325,21 @@ def login_2fa_setup(
                 "perfil": _perfil_de_usuario(user),
             },
         )
+    username = user.username
+    codigo_cookie = _codigo_de(user)
     user.totp_enabled = True
     respaldo = _totp.generar_respaldo()
     user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
-    db.commit()
-    log.info("setup_2fa_ok usuario=%s", user.username)
     # Los códigos solo se muestran una vez; la sesión se crea sobre esta misma
     # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
+    # El commit del helper confirma también la activación del 2FA y el respaldo.
     response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
     _crear_sesion_o_revertir(response, user, db)
+    log.info("setup_2fa_ok usuario=%s", username)
     clear_pre2fa(response)
-    recordar_conjunto(response, _codigo_de(user))
+    recordar_conjunto(response, codigo_cookie)
     return response
 
 
