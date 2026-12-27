@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.auth import (
+    cerrar_sesion_vigente,
     current_user_or_none,
     etiqueta_totp,
     hash_password,
@@ -2358,7 +2359,7 @@ def assign_password(
             "La cuenta está pendiente de aceptar la invitación; no se puede asignar clave manualmente",
         )
     user.password_hash = hash_password(data.nueva)
-    user.sesion_hash = None
+    cerrar_sesion_vigente(user)
     db.commit()
     log.info("clave_asignada admin=%s destino=%s", admin.username, user.username)
     return {"ok": True}
@@ -2387,7 +2388,7 @@ def reset_2fa(
     user.totp_secret = None
     user.totp_enabled = False
     user.totp_backup_hashes = None
-    user.sesion_hash = None
+    cerrar_sesion_vigente(user)
     _registrar_edicion(
         db,
         "usuario",
@@ -2628,7 +2629,7 @@ def change_my_password(
             "La clave no puede superar 72 caracteres; los acentos y emojis ocupan más",
         )
     user.password_hash = hash_password(data.nueva)
-    user.sesion_hash = None
+    cerrar_sesion_vigente(user)
     db.commit()
     log.info("clave_cambiada usuario=%s", user.username)
     return {"ok": True}
@@ -4799,7 +4800,7 @@ def toggle_user(
         )
     user.active = not user.active
     if not user.active:
-        user.sesion_hash = None
+        cerrar_sesion_vigente(user)
     db.commit()
     log.info("cuenta_%s username=%s por=%s", "activada" if user.active else "desactivada", user.username, admin.username)
     return {"ok": True, "active": user.active}
@@ -5294,7 +5295,7 @@ async def regenerar_invitacion(
         user.totp_secret = None
         user.totp_enabled = False
         user.totp_backup_hashes = None
-        user.sesion_hash = None
+        cerrar_sesion_vigente(user)
     try:
         token = invitaciones.nueva_invitacion(db, user)
     except ValueError as exc:
@@ -5352,7 +5353,7 @@ def estado_admin(
         invitacion.revoked_at = utcnow()  # el enlace pendiente deja de servir
         cambios.append("invitación pendiente revocada")
     if not data.activo and user.sesion_hash is not None:
-        user.sesion_hash = None
+        cerrar_sesion_vigente(user)
         cambios.append("sesión vigente invalidada")
     if user.active != data.activo:
         user.active = data.activo

@@ -1827,7 +1827,7 @@ def _agregar_sesion_hash_usuario() -> None:
         if _error_de_conexion(exc):
             raise
         actuales = {c["name"] for c in inspect(engine).get_columns("users")}
-        if not _error_columna_existente(exc, "sesion_hash") or "sesion_hash" not in actuales:
+        if "sesion_hash" not in actuales:
             _vie_log.exception("users_sesion_hash_migracion_fallo original=%s", exc)
             raise RuntimeError(
                 "No se pudo agregar la columna sesion_hash a users"

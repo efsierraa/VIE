@@ -22,7 +22,7 @@ import traceback
 
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import hash_password
+from app.auth import cerrar_sesion_vigente, hash_password
 from app.database import SessionLocal
 from app.main import preparar_esquema
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User, validar_usuario
@@ -114,7 +114,7 @@ def main() -> int:
             user.totp_secret = None
             user.totp_enabled = False
             user.totp_backup_hashes = None
-            user.sesion_hash = None
+            cerrar_sesion_vigente(user)
             try:
                 db.commit()
             except Exception as error:

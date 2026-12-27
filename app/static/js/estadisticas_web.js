@@ -579,7 +579,7 @@ function mostrarMensajeErrorWeb(mensaje) {
   errorWeb.hidden = false;
 }
 
-function mensajeErrorHttpWeb(status) {
+function claveErrorHttpWeb(status) {
   if (status === 401) return "js.plataforma.sesion_expirada";
   if (status === 403) return "js.plataforma.sin_permisos";
   return "plataforma.web_error_carga";
@@ -759,7 +759,7 @@ async function cargarEstadisticasWeb(ventana) {
       error.mensajeError = mensajeSesionReemplazada(
         respuesta,
         datosError,
-        mensajeErrorHttpWeb(respuesta.status),
+        claveErrorHttpWeb(respuesta.status),
       );
       throw error;
     }
@@ -918,7 +918,7 @@ async function guardarPortadaWeb(evento) {
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       if (respuesta.status === 401 || respuesta.status === 403) {
         throw new Error(
-          mensajeSesionReemplazada(respuesta, datos, mensajeErrorHttpWeb(respuesta.status)),
+          mensajeSesionReemplazada(respuesta, datos, claveErrorHttpWeb(respuesta.status)),
         );
       }
       throw new Error(detalle || textoWeb("plataforma.web_portada_error"));

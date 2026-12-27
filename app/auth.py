@@ -9,7 +9,7 @@ import bcrypt
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy.orm.exc import DetachedInstanceError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import i18n
 from app.database import get_db
@@ -131,15 +131,20 @@ def codigo_conjunto_log(user: User) -> str:
     """Código de conjunto para los logs de sesión, sin PII adicional.
 
     Acepta un User de una sesión viva (puede resolver la relación perezosa) o
-    detached: en ese caso usa un marcador fijo en lugar de fallar.
+    detached/fuera de sesión: en ese caso usa un marcador fijo en lugar de fallar.
     """
     if user.conjunto_id is None:
         return CODIGO_PLATAFORMA
     try:
         conjunto = user.conjunto
-    except DetachedInstanceError:
+    except SQLAlchemyError:
         return "conjunto-desconocido"
     return conjunto.code if conjunto is not None else "conjunto-huerfano"
+
+
+def cerrar_sesion_vigente(user: User) -> None:
+    """Anula el hash de la sesión vigente de la cuenta (sin commit)."""
+    user.sesion_hash = None
 
 
 def create_session(response, user: User) -> None:
