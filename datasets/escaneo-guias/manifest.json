@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
   "name": "escaneo-guias",
-  "version": "2026-12-26.13",
-  "updated": "2026-12-26",
+  "version": "2026-12-27.14",
+  "updated": "2026-12-27",
   "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: perfiles reales curados de los videos de cámara, sintéticos deterministas y muestra pública de contraste.",
   "main_video": "2026-12-26 07-29-19.mp4",
   "labels": [
@@ -17,7 +17,8 @@
     "JTC000270453477",
     "6942103171574",
     "IA0096322190",
-    "48886087118"
+    "48886087118",
+    "48921117900"
   ],
   "videos": [
     {
@@ -687,6 +688,40 @@
         }
       ],
       "source_sha256": "07910643d0cbfbf76c63eb95bc98ae43fe82be02c4fc8ffd79fb5654afd5eebc"
+    },
+    {
+      "id": "captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm",
+      "role": "developer",
+      "source_path": "ignored/test_material/captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm",
+      "sidecar_path": "ignored/test_material/captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.json",
+      "capture_uuid": "3ffbdc91-bac5-4e41-946c-1c34a34c9ab9",
+      "duration_s": 25.148,
+      "resolution": [
+        640,
+        480
+      ],
+      "fps": 30,
+      "sample_fps": 10,
+      "camera_crop": {
+        "x": 0,
+        "y": 0,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48921117900"
+      ],
+      "segments": [
+        {
+          "label": "48921117900",
+          "frames": [
+            0,
+            251
+          ]
+        }
+      ],
+      "source_sha256": "83e68b51e5978b32eed3a0cf98f8a79ab50e97646b4a8c007ee6fe7a90da9bd0",
+      "sidecar_sha256": "8fc886c46cefa78944c53a163d5c770f6162de4c734a6467fe0e79db11aaef21"
     }
   ],
   "preprocessing": {
@@ -697,12 +732,12 @@
   },
   "real": {
     "path": "real/perfiles.npz",
-    "sha256": "ca51dde363a2e10316a13bab165fb74e7b08f6615bcd4e543e9df94f5bd36a07",
-    "count": 2072,
+    "sha256": "a72bbff578f03a31d681ea50a77129314f92c1afa8765bdd166eb97f1404a535",
+    "count": 2129,
     "splits": {
-      "train": 1613,
-      "val": 251,
-      "test": 208
+      "train": 1661,
+      "val": 258,
+      "test": 210
     },
     "by_label": {
       "48751783997": 432,
@@ -712,6 +747,7 @@
       "48861231231": 97,
       "48869477736": 90,
       "48886087118": 116,
+      "48921117900": 57,
       "6942103171574": 37,
       "IA0096322190": 98,
       "JTC000270453477": 83,
@@ -731,8 +767,8 @@
       "yc",
       "nr"
     ],
-    "quality_filter": "histórico: width >= 260 px, filas >= 18, corr_hp >= 0.45, corr_xy >= 0.38, w >= 1.2; v8 (2026-12-16.5): width >= 220 px, filas >= 12, corr_hp >= 0.35, corr_xy >= 0.28, w >= 1.1 ; video 20-55-16: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-07-31: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-33-30: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 19-12-39: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 14-22-14 y 14-22-46: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 21-39-53, 21-45-11 y 21-45-49: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 2026-12-26 07-28-18.mp4, 2026-12-26 07-28-49.mp4 y 2026-12-26 07-29-19.mp4: width >= 100 px, filas >= 5, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8",
-    "split_policy": "videos previos: temporal contiguo o bloques por video; videos 20-55-16, 22-07-31 y 22-33-30: bloques de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits ; video 19-12-39: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 14-22-14 y 14-22-46: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 21-39-53, 21-45-11 y 21-45-49: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 2026-12-26 07-28-18.mp4, 2026-12-26 07-28-49.mp4 y 2026-12-26 07-29-19.mp4: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos",
+    "quality_filter": "histórico: width >= 260 px, filas >= 18, corr_hp >= 0.45, corr_xy >= 0.38, w >= 1.2; v8 (2026-12-16.5): width >= 220 px, filas >= 12, corr_hp >= 0.35, corr_xy >= 0.28, w >= 1.1 ; video 20-55-16: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-07-31: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-33-30: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 19-12-39: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 14-22-14 y 14-22-46: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 21-39-53, 21-45-11 y 21-45-49: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; videos 2026-12-26 07-28-18.mp4, 2026-12-26 07-28-49.mp4 y 2026-12-26 07-29-19.mp4: width >= 100 px, filas >= 5, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; captura developer captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm: width >= 100 px, filas >= 5, corr_hp >= 0.36, corr_xy >= 0.30, w >= 0.8",
+    "split_policy": "videos previos: temporal contiguo o bloques por video; videos 20-55-16, 22-07-31 y 22-33-30: bloques de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits ; video 19-12-39: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 14-22-14 y 14-22-46: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 21-39-53, 21-45-11 y 21-45-49: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; videos 2026-12-26 07-28-18.mp4, 2026-12-26 07-28-49.mp4 y 2026-12-26 07-29-19.mp4: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos ; captura developer captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm: bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos",
     "sample_frames": [
       "real/muestras/cuadro-038-48751783997.png",
       "real/muestras/cuadro-160-JTC000272949224.png",
@@ -782,7 +818,10 @@
       "real/muestras/v15b-cuadro-154-IA0096322190.png",
       "real/muestras/v15c-cuadro-039-48886087118.png",
       "real/muestras/v15c-cuadro-131-48886087118.png",
-      "real/muestras/v15c-cuadro-231-48886087118.png"
+      "real/muestras/v15c-cuadro-231-48886087118.png",
+      "real/muestras/dev-3ffbdc91-cuadro-023-48921117900.png",
+      "real/muestras/dev-3ffbdc91-cuadro-117-48921117900.png",
+      "real/muestras/dev-3ffbdc91-cuadro-245-48921117900.png"
     ]
   },
   "synthetic": {
@@ -867,8 +906,8 @@
     "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
     "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
     "public/123metro/manifest-muestra.jsonl": "e984ae4f0e1ac1abe6b8fa7d5c913717cf32ea89cea4c4e133cbc58676d4c730",
-    "raw-material.json": "56fee457572cc317cd33620f2d3bc9fd9e8098d0b81d6b95390d70c52fc76b98",
-    "README.md": "1cd853941657e938c84485b7ffc329d9e438577c58c0156c64eda8effe35c8ba",
+    "raw-material.json": "48613213ea2317124f6601aacf7055ef874406b46088540fe1df232daa5a391d",
+    "README.md": "0ece6a1722da69804ae8c7c3446d299430683201b4808d67050b902a75ef5507",
     "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
     "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
     "real/muestras/cuadro-240-JTC000282490061.png": "53dcc0729fbc6c139509013d820736cf33db1e9f1fd1b1f6b5291d5365f6ae21",
@@ -878,7 +917,7 @@
     "real/muestras/v7-cuadro-080-48751783997.png": "3afbb48c7e94bd6933c98d919a928a0efa2a0eb8c32474bf1744b9782f43a9f8",
     "real/muestras/v7-cuadro-160-JTC000272949224.png": "187d29441260f8bac39687cf39e6ca62b1b71fbb76af6e164d9088f5b4875518",
     "real/muestras/v7-cuadro-280-JTC000282490061.png": "dd9eb5c1d213e9e3a0cf88ae8d756c709ac7fde1b8da75510805bd12a44dc688",
-    "real/perfiles.npz": "ca51dde363a2e10316a13bab165fb74e7b08f6615bcd4e543e9df94f5bd36a07",
+    "real/perfiles.npz": "a72bbff578f03a31d681ea50a77129314f92c1afa8765bdd166eb97f1404a535",
     "synthetic/muestra_val.npz": "0a031bf07f64a7095da28b3cf0c0a5026eca0e1a3b3d7050c40e324291893d39",
     "validar.py": "33b5d8c95c0fb81bd641578b5d8f2e7688874215b1046b7cb6085a6512923157",
     "real/muestras/v8-cuadro-080-48751783997.png": "3c230a4aa0aec7b2d0ca709c1e1f9acce4925a7a35303d862035efe870454ec8",
@@ -920,7 +959,10 @@
     "real/muestras/v15b-cuadro-154-IA0096322190.png": "cf4388c30e141bb6bd1abc5aa667cd35914536341604c3fb659c3032fb936e56",
     "real/muestras/v15c-cuadro-039-48886087118.png": "23ec5783a07e3a1768d0f397492ef76e8bf70eb8857d8c932c616cec41ddf401",
     "real/muestras/v15c-cuadro-131-48886087118.png": "a7262cb6bfa1196a18db252e86c836ca18c656596f5dcc09af5a124b8385ec0b",
-    "real/muestras/v15c-cuadro-231-48886087118.png": "61a93774aae9474b3606fc38d6cecc0216507832751715ab8858ee4bca342bb9"
+    "real/muestras/v15c-cuadro-231-48886087118.png": "61a93774aae9474b3606fc38d6cecc0216507832751715ab8858ee4bca342bb9",
+    "real/muestras/dev-3ffbdc91-cuadro-023-48921117900.png": "0190b9153c4f3e9a68a1a0ed4d608570353461c168f5fa06ca1a9900027bac9f",
+    "real/muestras/dev-3ffbdc91-cuadro-117-48921117900.png": "d1e4ab1b56eb1fb6fa0b677685e690706217cc50d6edd69766203392b1832d48",
+    "real/muestras/dev-3ffbdc91-cuadro-245-48921117900.png": "d1d19df2e017a2f79ec99bb0885b1bd4aa8882b53a42837ce2190087df70d68e"
   },
   "maintenance": {
     "rule": "dataset primero: cambios con manifiesto, checksums, validación y sin fuga entre splits",
@@ -929,7 +971,7 @@
   },
   "raw_material": {
     "path": "raw-material.json",
-    "sha256": "56fee457572cc317cd33620f2d3bc9fd9e8098d0b81d6b95390d70c52fc76b98",
+    "sha256": "48613213ea2317124f6601aacf7055ef874406b46088540fe1df232daa5a391d",
     "root": "ignored/test_material"
   }
 }
