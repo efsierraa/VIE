@@ -63,6 +63,7 @@
     } else if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)) {
       campoInvalido = "transaccion";
     } else if (!/^AW-\d+\/[A-Za-z0-9_-]+$/.test(destinoCompra)) {
+      // Solo se acepta la etiqueta completa AW-<cuenta>/<etiqueta>.
       campoInvalido = "destino";
     }
     if (campoInvalido) {
@@ -224,22 +225,15 @@
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
   let compraPublicada = false;
-  let avisoGtagEmitido = false;
   let contenedorListo = false;
   let scriptSolicitado = false;
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
-    if (typeof window.gtag !== "function") {
-      if (!avisoGtagEmitido) {
-        avisoGtagEmitido = true;
-        console.warn("VIE: gtag no disponible; no se emite la conversión de compra.");
-      }
-      return;
-    }
     try {
-      // Event snippet de Google Ads: la etiqueta de Google del contenedor ya
-      // tiene configurada la cuenta de Ads; aquí solo se envía la conversión.
+      // El contenedor GTM del script incluye la etiqueta de Google que configura
+      // la cuenta de Ads; por eso no se llama gtag("config") aquí. El destino es
+      // la etiqueta completa AW-<cuenta>/<etiqueta> que entrega el servidor.
       window.gtag("event", "conversion", {
         send_to: compra.destino,
         value: compra.valor,
