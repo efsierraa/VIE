@@ -1,7 +1,7 @@
 # QA visual y funcional — Modo developer de captura IA
 
 - Fecha: 2026-12-26.
-- Rama: `efsierraa/auditoria-menu-camara-consistencia` (base `origin/main` `812fd703`).
+- Rama: `efsierraa/ingesta-manual-developer` (base `origin/main` `dda3e7c5`).
 - Entorno: Chrome headless por CDP sobre SQLite aislado en
   `ignored/qa_modo_developer/vie-qa.db`, servidor local `http://127.0.0.1:8798`.
 - Datos sintéticos: organización `Organización QA`, conjunto `qadev`, cuentas
@@ -30,7 +30,8 @@
 | `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido abierto desde el menú (que quedó cerrado), con `fake_device_0` seleccionada, la casilla de estabilización por ráfaga marcada y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
 | `escritorio-1280-revision.png` | `/developer`, 1280×900 | Vista previa reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
 | `escritorio-1280-etiquetada.png` | `/developer`, 1280×900 | Etiqueta válida, notas, confianza y botones habilitados tras marcar la confirmación |
-| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida y recordada con botón `Cambiar carpeta local`, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
+| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida y recordada con botón `Cambiar carpeta local`, captura guardada en la lista con estado de etiqueta, envío y **Base de datos** «Sin marcar», y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
+| `escritorio-1280-ingesta-manual.png` | `/developer`, 1280×900 | La misma captura tras marcar la ingesta manual en `developer_captures`: la columna **Base de datos** muestra «Ingerida (manual)» y el resto de estados no cambia |
 | `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta y confirmación sin desborde de página; la tabla queda en `.table-wrap` con scroll horizontal interno |
 | `movil-390-menu-developer.png` | `/developer`, 390×844 | Menú flotante abierto en móvil con `Configuración de cámara`, sin desborde horizontal |
 | `movil-390-config-camara.png` | `/developer`, 390×844 | Diálogo de configuración de cámara abierto desde el menú en móvil, a 356 px de ancho útil y sin desborde |
@@ -50,15 +51,15 @@
   `#lab-ia` sin botón de cámara (`en_menu: true`, `separador_antes: true`,
   `en_tarjeta: false`, texto `Configuración de cámara`). Al pulsar la acción se cerró
   el menú y se abrió `#dialogo-config-camara` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId 908103…`) seleccionable, la estabilización por ráfaga y
+  (`fake_device_0`, `deviceId cea7011d…`) seleccionable, la estabilización por ráfaga y
   sin la casilla `#config-camara-restauracion-ia`. Se seleccionó `fake_device_0` y se
   marcó la casilla de estabilización (`seleccion: {texto_seleccionado: "fake_device_0",
   estabilizacion_marcada: true}`); **Guardar** cerró el diálogo y devolvió el foco a
-  `#menu-toggle` (`foco_toggle: true`), con `vie_camara_id = 908103f1699594ade74b5a331cc4a0fc6d8e24f4495c159e3cc1a0d7156185fa`
+  `#menu-toggle` (`foco_toggle: true`), con `vie_camara_id = cea7011df96626b4005cd07c005fad02e142fcd24d4ba0d41990ebbabb80cf36`
   y `vie_estabilizacion_imagen = "1"` en `localStorage`. El código de
   `CamaraDispositivo` aplica `deviceId: {exact: id}` a la cámara guardada; el sidecar
-  de la captura registró el mismo `device_id` `908103…`. Al reabrir el diálogo desde el
-  menú y pulsar `Escape`, el diálogo cerró, el foco volvió a `#menu-toggle` y
+  de la captura registró el mismo `device_id` `cea7011d…`. Al reabrir el diálogo desde
+  el menú y pulsar `Escape`, el diálogo cerró, el foco volvió a `#menu-toggle` y
   `aria-expanded` quedó en `false`. En móvil el menú abrió a 206 px de panel y el
   diálogo quedó a 356 px, ambos sin desborde horizontal.
 - **Carpeta local persistente y modificable:** al pulsar `Elegir carpeta local` el
@@ -66,30 +67,38 @@
   servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
   se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
   Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
-  ["captura:6c791b39-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  ["captura:f1f98de0-…", "carpeta"]`): el estado siguió mostrando la carpeta
   `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
 - **Guardado local:** al guardar se escribieron en el manejador OPFS
-  `captura-6c791b39-98df-4536-b797-3f231c18471d.webm` (80 141 bytes, `video/webm`) y
-  `captura-6c791b39-98df-4536-b797-3f231c18471d.json` (5 061 bytes,
+  `captura-f1f98de0-c382-4d46-9170-66e23013b417.webm` (83 401 bytes, `video/webm`) y
+  `captura-f1f98de0-c382-4d46-9170-66e23013b417.json` (5 335 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:6c791b39-98df-4536-b797-3f231c18471d`.
+  `captura:f1f98de0-c382-4d46-9170-66e23013b417`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `908103…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `cea7011d…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 80141`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 83401`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
   anterior siguen intactos); la captura nueva no dejó ningún archivo en el servidor.
-- **Etiqueta y lista:** la etiqueta `JTC000282490061`, notas y confianza alta se
-  guardaron; la tabla muestra «Pendiente de confirmación» y «No enviada». La fila
-  tiene `data-tiene-video="1"`, muestra `Descargar JSON` y no tiene enlace de descarga
-  de video.
+ - **Ingesta manual en la lista:** los encabezados de la tabla son `Etiqueta`, `Fecha`,
+   `Duración`, `Tamaño`, `Envío`, `Base de datos` y `Acciones`; la captura recién
+   guardada muestra el chip «Sin marcar» (`pendiente`). Tras marcar la fila en
+   `developer_captures` con `ingestado_at` e `ingested_from='manual'` y recargar
+   `/developer`, el chip cambió a **Ingerida (manual)** (`manual`) sin cambiar etiqueta
+   ni envío. La página mantuvo `scrollWidth == clientWidth` (1265/1265 en escritorio y
+   390/390 en móvil) y en escritorio el `.table-wrap` midió 1014/1014 sin scroll
+   horizontal interno.
+ - **Etiqueta y lista:** la etiqueta `JTC000282490061`, notas y confianza alta se
+   guardaron; la tabla muestra «Pendiente de confirmación», «No enviada» y «Sin
+   marcar» en Base de datos. La fila tiene `data-tiene-video="1"`, muestra
+   `Descargar JSON` y no tiene enlace de descarga de video.
 - **Envío sin SMTP:** `Reenviar a soporte` subió el `Blob` local por el cuerpo binario
   de la petición; el servidor respondió `503` porque SMTP no está configurado en esta
   QA, la interfaz mostró el aviso correspondiente, el chip quedó en «SMTP no
@@ -100,8 +109,10 @@
 - **Layout:** `scrollWidth == clientWidth` en 1280, 390 y 320 para `/developer`, y en
   1280 y 390 para `/plataforma`; los tres pasos quedan visibles en móvil en estado de
   revisión, el menú flotante móvil mide 206 px y la lista móvil de capturas queda dentro
-  de `.table-wrap` con scroll horizontal interno sin desbordar la página. También se
-  comprobó que Guardar y Escape no lanzan excepciones de JavaScript.
+  de `.table-wrap` con scroll horizontal interno sin desbordar la página. En escritorio
+  la página usa un contenedor de 1080 px para mostrar la tabla completa sin scroll
+  horizontal. También se comprobó que Guardar y Escape no lanzan excepciones de
+  JavaScript.
 - **Plataforma:** la tarjeta `#modo-developer` lista `guarda_qa`, no tiene
   `input[name=material_dir]` ni texto de carpeta del servidor, y explica que el video
   queda en el equipo local y se envía a soporte al mandarlo.
@@ -122,7 +133,12 @@
   volvió a ejecutar en esta QA de `/developer`; su estructura se cubre en
   `tests/test_configuracion_camara.py` y su comportamiento en la QA histórica
   `docs/qa/selector-camara-164/README.md`.
-- El botón `Reenviar a soporte` de una fila con video se reemplaza por un aviso
+ - La QA marcó la ingesta con una actualización directa de `ingestado_at`/`ingested_from`
+   en la SQLite aislada para verificar el render de la columna; el comando CLI y sus
+   validaciones de sidecar/video se cubren en `tests/test_modo_developer.py` con SQLite
+   aislada. La base real configurada por el mantenedor no fue accesible desde esta
+   sesión y no se tocó.
+ - El botón `Reenviar a soporte` de una fila con video se reemplaza por un aviso
   cuando el blob no está en este navegador; en esta QA el blob sí estaba presente.
 - El modo de respaldo sin File System Access API (descarga del video a la carpeta de
   descargas del navegador y JSON desde **Descargar JSON**) no se ejecutó en esta QA.

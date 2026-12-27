@@ -19,8 +19,9 @@ import logging
 import math
 import os
 import re
-from datetime import timedelta, timezone
-from uuid import uuid4
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import UUID, uuid4
 
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -549,6 +550,7 @@ def construir_sidecar(
                 else None
             ),
             "ingested_from": captura.ingested_from,
+            "ingestado_at": _fecha_iso(captura.ingestado_at) if captura.ingestado_at else None,
             "dataset_version": captura.dataset_version,
         },
         "logs": _logs_de_captura(captura),
@@ -681,6 +683,414 @@ def guardar_captura(
         raise
 
 
+def _leer_fecha_utc(valor, *, obligatoria: bool = False) -> datetime | None:
+    if valor in (None, ""):
+        if obligatoria:
+            raise CapturaInvalida("error.api.developer_archivo_invalido")
+        return None
+    if not isinstance(valor, str):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    try:
+        momento = datetime.fromisoformat(valor.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=timezone.utc)
+    return momento.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _confianza_sidecar(valor) -> float | None:
+    if valor in (None, ""):
+        return None
+    if isinstance(valor, bool):
+        raise CapturaInvalida("error.api.developer_confianza_invalida")
+    if isinstance(valor, (int, float)):
+        numero = float(valor)
+        if not math.isfinite(numero) or not 0 <= numero <= 1:
+            raise CapturaInvalida("error.api.developer_confianza_invalida")
+        return numero
+    if isinstance(valor, str):
+        return normalizar_confianza_etiqueta(valor)
+    raise CapturaInvalida("error.api.developer_confianza_invalida")
+
+
+def validar_version_ingesta(valor: str | None) -> str | None:
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        raise CapturaInvalida("error.api.developer_ingesta_version_invalida")
+    texto = valor.strip()
+    if not texto:
+        return None
+    if len(texto) > 40 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", texto):
+        raise CapturaInvalida("error.api.developer_ingesta_version_invalida")
+    return texto
+
+
+def _validar_video_sidecar(payload: dict, video_bytes: bytes | None) -> None:
+    if not payload["video_sha256"]:
+        if video_bytes is not None:
+            raise CapturaInvalida("error.api.developer_video_no_coincide")
+        return
+    if video_bytes is None:
+        raise CapturaInvalida("error.api.developer_video_requerido")
+    if len(video_bytes) != payload["video_size"]:
+        raise CapturaInvalida("error.api.developer_video_no_coincide")
+    if hashlib.sha256(video_bytes).hexdigest() != payload["video_sha256"]:
+        raise CapturaInvalida("error.api.developer_video_no_coincide")
+    mime_real, _ = detectar_mime_video(video_bytes, payload["video_mime"])
+    if mime_real != payload["video_mime"]:
+        raise CapturaInvalida("error.api.developer_video_no_coincide")
+
+
+def _payload_sidecar(contenido: bytes) -> dict:
+    if len(contenido) > MAX_SIDECAR_BYTES:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    try:
+        datos = _json_estricto(contenido.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
+    if not isinstance(datos, dict) or datos.get("schema_version") != "1.0":
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    capture = datos.get("capture")
+    if not isinstance(capture, dict):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    uuid_crudo = capture.get("uuid")
+    if not isinstance(uuid_crudo, str):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    try:
+        uuid_valido = str(UUID(uuid_crudo.strip()))
+    except ValueError as exc:
+        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
+    if uuid_crudo.strip() != uuid_valido:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    etiqueta_cruda = capture.get("label")
+    if not isinstance(etiqueta_cruda, str):
+        raise CapturaInvalida("error.api.developer_etiqueta_invalida")
+    etiqueta = normalizar_etiqueta(etiqueta_cruda)
+    label_status = capture.get("label_status") or "pendiente_confirmacion"
+    if label_status not in ("pendiente_confirmacion", "confirmada", "rechazada"):
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    label_source = capture.get("label_source") or "humano"
+    if not isinstance(label_source, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", label_source):
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    label_confidence = _confianza_sidecar(capture.get("label_confidence"))
+    label_notes_crudo = capture.get("label_notes")
+    if label_notes_crudo is not None and not isinstance(label_notes_crudo, str):
+        raise CapturaInvalida("error.api.developer_notas_invalidas")
+    label_notes = normalizar_notas_etiqueta(label_notes_crudo)
+    label_confirmed_at = _leer_fecha_utc(capture.get("label_confirmed_at"))
+    created_at = _leer_fecha_utc(capture.get("created_at"), obligatoria=True)
+    duracion = normalizar_duracion(capture.get("duration_ms"))
+    metadata_cruda = capture.get("metadata")
+    if metadata_cruda is None:
+        metadata_cruda = {}
+    if not isinstance(metadata_cruda, dict):
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    metadata = validar_metadata(
+        json.dumps(metadata_cruda, ensure_ascii=False),
+        duracion,
+    )
+    backend_crudo = _texto_corto(capture.get("backend"), 40)
+    if backend_crudo and metadata.get("backend") and backend_crudo != metadata["backend"]:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    backend = metadata.get("backend") or backend_crudo
+    recorte_crudo = capture.get("recorte")
+    recorte_meta = metadata.get("recorte")
+    recorte = None
+    if recorte_crudo is None:
+        recorte = recorte_meta
+    elif isinstance(recorte_crudo, dict):
+        try:
+            inicio = int(recorte_crudo.get("inicio_ms"))
+            fin = int(recorte_crudo.get("fin_ms"))
+        except (TypeError, ValueError) as exc:
+            raise CapturaInvalida("error.api.developer_metadatos_invalidos") from exc
+        limite = duracion or MAX_DURACION_MS
+        if not (0 <= inicio < fin <= limite):
+            raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+        if recorte_meta is not None and (
+            recorte_meta["inicio_ms"] != inicio or recorte_meta["fin_ms"] != fin
+        ):
+            raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+        recorte = {"inicio_ms": inicio, "fin_ms": fin}
+    else:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos")
+    logs_crudos = datos.get("logs", [])
+    if not isinstance(logs_crudos, list):
+        raise CapturaInvalida("error.api.developer_logs_invalidos")
+    logs = validar_logs(json.dumps(logs_crudos, ensure_ascii=False))
+    video_crudo = capture.get("video")
+    video_sha256 = None
+    video_mime = None
+    video_size = 0
+    video_archivo = None
+    if video_crudo is not None:
+        if not isinstance(video_crudo, dict):
+            raise CapturaInvalida("error.api.developer_video_invalido")
+        try:
+            video_sha256, video_mime, video_size = normalizar_video_cliente(
+                video_crudo.get("sha256"),
+                video_crudo.get("mime"),
+                video_crudo.get("bytes"),
+            )
+        except (AttributeError, TypeError) as exc:
+            raise CapturaInvalida("error.api.developer_video_invalido") from exc
+        if not video_sha256:
+            raise CapturaInvalida("error.api.developer_video_invalido")
+        video_archivo = f"captura-{uuid_valido}{extension_de_mime(video_mime)}"
+        if video_crudo.get("file") != video_archivo:
+            raise CapturaInvalida("error.api.developer_video_invalido")
+    account = capture.get("account")
+    if not isinstance(account, dict):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    username = account.get("username")
+    conjunto_code = account.get("conjunto_code")
+    role = account.get("role") or ""
+    if not isinstance(username, str) or not isinstance(conjunto_code, str) or not isinstance(role, str):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    username = username.strip()[:80]
+    conjunto_code = conjunto_code.strip()[:40]
+    role = role.strip()[:20]
+    if not username or not conjunto_code:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
+    app_version = _texto_corto(capture.get("app_version"), 80) or "dev"
+    return {
+        "uuid": uuid_valido,
+        "label": etiqueta,
+        "label_status": label_status,
+        "label_source": label_source,
+        "label_confidence": label_confidence,
+        "label_notes": label_notes,
+        "label_confirmed_at": label_confirmed_at,
+        "created_at": created_at,
+        "app_version": app_version,
+        "account_username": username,
+        "account_role": role,
+        "account_conjunto_code": conjunto_code,
+        "duration_ms": duracion,
+        "recorte": recorte,
+        "backend": backend,
+        "modelos": metadata["modelos"],
+        "umbrales": metadata["umbrales"],
+        "metadata": metadata,
+        "logs": logs,
+        "video_sha256": video_sha256,
+        "video_mime": video_mime,
+        "video_size": video_size,
+        "video_archivo": video_archivo,
+    }
+
+
+def validar_sidecar_manual(contenido: bytes, video_bytes: bytes | None = None) -> dict:
+    payload = _payload_sidecar(contenido)
+    _validar_video_sidecar(payload, video_bytes)
+    return payload
+
+
+def cargar_sidecar_manual(
+    ruta_json: str | Path,
+    ruta_video: str | Path | None = None,
+) -> dict:
+    ruta = Path(ruta_json)
+    try:
+        contenido = ruta.read_bytes()
+    except OSError as exc:
+        raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
+    payload = _payload_sidecar(contenido)
+    if not payload["video_sha256"]:
+        if ruta_video is not None:
+            raise CapturaInvalida("error.api.developer_video_no_coincide")
+        return payload
+    ruta_v = Path(ruta_video) if ruta_video is not None else ruta.with_name(payload["video_archivo"])
+    if not ruta_v.is_file():
+        raise CapturaInvalida("error.api.developer_video_requerido")
+    tamano = ruta_v.stat().st_size
+    if tamano > MAX_VIDEO_BYTES:
+        raise CapturaInvalida(
+            "error.api.developer_video_grande",
+            max=MAX_VIDEO_BYTES // (1024 * 1024),
+        )
+    try:
+        video_bytes = ruta_v.read_bytes()
+    except OSError as exc:
+        raise CapturaInvalida("error.api.developer_video_requerido") from exc
+    _validar_video_sidecar(payload, video_bytes)
+    return payload
+
+
+def verificar_captura_manual(db: Session, captura: DeveloperCapture, payload: dict) -> None:
+    if (
+        captura.uuid != payload["uuid"]
+        or captura.label != payload["label"]
+        or (captura.username or "") != payload["account_username"]
+        or (payload["account_role"] and captura.role != payload["account_role"])
+        or (
+            payload["account_conjunto_code"]
+            and conjunto_codigo_captura(db, captura) != payload["account_conjunto_code"]
+        )
+    ):
+        raise CapturaInvalida("error.api.developer_captura_conflicto")
+    if (captura.duration_ms or 0) != payload["duration_ms"]:
+        raise CapturaInvalida("error.api.developer_captura_conflicto")
+    recorte = payload["recorte"]
+    if (
+        captura.recorte_inicio_ms != (recorte["inicio_ms"] if recorte else None)
+        or captura.recorte_fin_ms != (recorte["fin_ms"] if recorte else None)
+    ):
+        raise CapturaInvalida("error.api.developer_captura_conflicto")
+    if (
+        captura.sha256 != payload["video_sha256"]
+        or (captura.video_mime or None) != payload["video_mime"]
+        or (captura.video_size or 0) != payload["video_size"]
+    ):
+        raise CapturaInvalida("error.api.developer_video_no_coincide")
+
+
+def resolver_cuenta_manual(db: Session, payload: dict) -> User:
+    cuenta = (
+        db.query(User)
+        .join(Conjunto, User.conjunto_id == Conjunto.id)
+        .filter(
+            User.username == payload["account_username"],
+            Conjunto.code == payload["account_conjunto_code"],
+        )
+        .first()
+    )
+    if cuenta is None or not cuenta.active or cuenta.conjunto is None or not cuenta.conjunto.active:
+        raise CapturaInvalida("error.api.developer_cuenta_no_encontrada")
+    if payload["account_role"] and cuenta.role != payload["account_role"]:
+        raise CapturaInvalida("error.api.developer_cuenta_no_encontrada")
+    if not cuenta.developer_mode:
+        raise CapturaInvalida("error.api.developer_cuenta_no_permitida")
+    return cuenta
+
+
+def registrar_captura_manual(
+    db: Session,
+    payload: dict,
+    cuenta: User,
+    *,
+    dataset_version: str | None = None,
+    aplicar: bool = True,
+) -> DeveloperCapture:
+    version = validar_version_ingesta(dataset_version)
+    if db.query(DeveloperCapture.id).filter(DeveloperCapture.uuid == payload["uuid"]).first():
+        raise CapturaInvalida("error.api.developer_captura_duplicada")
+    if payload["video_sha256"]:
+        duplicada = (
+            db.query(DeveloperCapture.id)
+            .filter(
+                DeveloperCapture.sha256 == payload["video_sha256"],
+                DeveloperCapture.label == payload["label"],
+            )
+            .first()
+        )
+        if duplicada is not None:
+            raise CapturaInvalida("error.api.developer_captura_duplicada")
+    total_usuario = (
+        db.query(DeveloperCapture)
+        .filter(DeveloperCapture.user_id == cuenta.id)
+        .count()
+    )
+    if total_usuario >= MAX_CAPTURAS_POR_USUARIO:
+        raise CapturaInvalida("error.api.developer_cuota_capturas")
+    ahora = utcnow()
+    recorte = payload["recorte"]
+    captura = DeveloperCapture(
+        uuid=payload["uuid"],
+        user_id=cuenta.id,
+        username=cuenta.username,
+        role=cuenta.role,
+        conjunto_id=cuenta.conjunto_id,
+        label=payload["label"],
+        label_status=payload["label_status"],
+        label_source=payload["label_source"],
+        label_confidence=payload["label_confidence"],
+        label_notes=payload["label_notes"],
+        label_confirmed_by_id=cuenta.id if payload["label_confirmed_at"] else None,
+        label_confirmed_at=payload["label_confirmed_at"],
+        video_key=None,
+        sidecar_key="",
+        video_mime=payload["video_mime"],
+        video_size=payload["video_size"],
+        sha256=payload["video_sha256"],
+        duration_ms=payload["duration_ms"],
+        recorte_inicio_ms=recorte["inicio_ms"] if recorte else None,
+        recorte_fin_ms=recorte["fin_ms"] if recorte else None,
+        app_version=payload["app_version"],
+        backend=payload["backend"],
+        modelos_json=json.dumps(payload["modelos"], ensure_ascii=False),
+        umbrales_json=json.dumps(payload["umbrales"], ensure_ascii=False),
+        logs_json=json.dumps(payload["logs"], ensure_ascii=False),
+        metadata_json=json.dumps(payload["metadata"], ensure_ascii=False),
+        consentimiento_at=payload["created_at"] or ahora,
+        email_status="no_enviado",
+        ingested_from="manual",
+        ingestado_at=ahora,
+        dataset_version=version,
+        created_at=payload["created_at"] or ahora,
+        updated_at=ahora,
+    )
+    if not aplicar:
+        return captura
+    try:
+        db.add(captura)
+        db.commit()
+        db.refresh(captura)
+        return captura
+    except IntegrityError as exc:
+        db.rollback()
+        raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
+    except Exception as exc:
+        db.rollback()
+        raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
+
+
+def marcar_ingesta_manual(
+    db: Session,
+    captura: DeveloperCapture,
+    *,
+    dataset_version: str | None = None,
+    forzar: bool = False,
+    aplicar: bool = True,
+) -> bool:
+    """Marca la captura como ingerida manualmente; no toca etiqueta ni correo.
+
+    Devuelve True si la marca cambió (o cambiaría en dry-run). Solo
+    ``ingestado_at`` distinto de NULL significa que la captura ya está marcada;
+    ``dataset_version`` solo se llena cuando se indica explícitamente.
+    """
+    version = validar_version_ingesta(dataset_version)
+    if captura.ingestado_at is not None:
+        if version is None or version == captura.dataset_version:
+            return False
+        if not forzar:
+            raise CapturaInvalida("error.api.developer_ingesta_conflicto")
+        if aplicar:
+            captura.dataset_version = version
+            captura.ingested_from = "manual"
+            try:
+                db.commit()
+                db.refresh(captura)
+            except Exception as exc:
+                db.rollback()
+                raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
+        return True
+    if aplicar:
+        captura.ingestado_at = utcnow()
+        captura.ingested_from = "manual"
+        if version is not None:
+            captura.dataset_version = version
+        try:
+            db.commit()
+            db.refresh(captura)
+        except Exception as exc:
+            db.rollback()
+            raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
+    return True
+
+
 def captura_de_usuario(db: Session, uuid: str, user: User) -> DeveloperCapture | None:
     return (
         db.query(DeveloperCapture)
@@ -715,6 +1125,8 @@ def captura_dict(captura: DeveloperCapture) -> dict:
         "backend": captura.backend,
         "app_version": captura.app_version,
         "has_video": captura.tiene_video,
+        "ingested_from": captura.ingested_from,
+        "ingestado_at": _fecha_iso(captura.ingestado_at) if captura.ingestado_at else None,
         "dataset_version": captura.dataset_version,
     }
 

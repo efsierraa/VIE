@@ -227,7 +227,8 @@ está desativada, lê apenas com o leitor Code128 e o processamento de imagens, 
 mostra o aviso. Se a câmera salva desaparecer, o app usa a automática, avisa e conserva a
 preferência. No celular a câmera salva também se aplica aos visores e à câmera de
 documentos; o diálogo de foto no celular usa a câmera nativa (`input capture`), que não
-aceita `deviceId`.
+aceita `deviceId`. A lista de capturas indica com **Banco de dados** se a ingestão foi
+marcada manualmente; a marca não guarda o vídeo no banco.
 Detalhes em [docs/configuracion-camara-pt.md](docs/configuracion-camara-pt.md).
 
 **Documentos de identidade**: os campos de identificação aceitam os tipos do país do

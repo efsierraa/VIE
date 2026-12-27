@@ -225,8 +225,9 @@ le lecteur Code128 et le traitement d’image, et la page affiche l’avis. Si l
 enregistrée disparaît, l’application utilise la caméra automatique, l’avertit et conserve
 la préférence. Sur mobile, la caméra enregistrée s’applique aussi aux visionneuses et à la
 caméra des pièces; le dialogue de photo sur mobile utilise la caméra native (`input
-capture`), qui n’accepte pas `deviceId`. Détails dans
-[docs/configuracion-camara-fr.md](docs/configuracion-camara-fr.md).
+capture`), qui n’accepte pas `deviceId`. La liste des captures indique avec **Base de
+données** si l’ingestion a été marquée manuellement ; la marque ne stocke pas la vidéo
+dans la base. Détails dans [docs/configuracion-camara-fr.md](docs/configuracion-camara-fr.md).
 
 **Pièces d’identité :** les champs d’identification acceptent les types de pièces du pays
 de l’immeuble. La liste initiale active la Colombie (`CO` : carte d’identité de

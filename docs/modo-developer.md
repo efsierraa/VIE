@@ -41,6 +41,8 @@ flowchart TD
   R --> G
   G -->|sin video| B[(developer_captures: metadatos y logs)]
   G -->|video y sidecar JSON| D[Equipo local: carpeta elegida en el navegador]
+  D -->|sidecar y video locales validados| H[Marca manual de ingesta\nscripts/marcar_captura_developer.py]
+  H --> B
   B --> E[Enviar a soporte@vie-app.co]
   D -->|video subido solo al enviar| E
   E --> M[Correo con video + JSON adjuntos; el servidor no los conserva]
@@ -134,9 +136,14 @@ incluye cookies, tokens, cabeceras, correo, celular, nombres ni secretos. El reg
 se vacía al iniciar una sesión nueva y no se escribe en `localStorage`.
 
 En **Capturas** se listan solo las capturas propias (últimas 30 en la página, 50 en
-la API) con etiqueta, fecha, duración, tamaño, estado de etiqueta, estado de envío y
+la API) con etiqueta, fecha, duración, tamaño, estado de etiqueta, estado de envío,
+la columna **Base de datos** (`Sin marcar`, `Ingerida (manual)` o `Ingerida`) y
 un enlace autenticado **Descargar JSON**, que reconstruye el sidecar desde la base.
-El video no se descarga del servidor: vive en el equipo local donde se guardó.
+El video no se descarga del servidor: vive en el equipo local donde se guardó. La
+marca de ingesta es independiente del estado de etiqueta y de `email_status`; no
+guarda el video en la base ni confirma la etiqueta. La página amplía su contenedor a
+1080 px en escritorio para mostrar la tabla completa; en móvil la tabla conserva scroll
+horizontal interno sin desbordar la página.
 **Reenviar a soporte** solo está disponible cuando el envío anterior no terminó en
 `enviado`; si el video sigue en IndexedDB del navegador, lo vuelve a subir.
 
@@ -199,7 +206,11 @@ envío responde que falta el video y hay que grabar otra captura.
 - `consentimiento_at`;
 - `email_status` (`no_enviado`, `enviando`, `enviado`, `error`, `no_configurado`),
   `email_enviado_at`, `email_message_id`, `email_error` (cifrado);
-- `ingested_from` (`app`), `ingestado_at`, `dataset_version`;
+- `ingested_from` (`app` al crear la fila) y `ingestado_at`: `ingestado_at` distinto de
+  `NULL` significa que la captura fue marcada como subida a la base de datos;
+  `ingested_from` indica el origen de esa marca (`manual` cuando la hace un agente o
+  el mantenedor); `dataset_version` solo se llena cuando la captura realmente entró
+  en una versión del dataset curado;
 - `created_at` y `updated_at`.
 
 Las columnas `video_key` y `sidecar_key` quedan por compatibilidad con filas de
@@ -211,6 +222,33 @@ El índice único `(sha256, label)` evita duplicar el mismo video con la misma e
 Un reintento del mismo usuario devuelve la captura existente (`creada = false`); otro
 usuario que intente registrar el mismo par recibe un error sin ver la captura ajena.
 Las capturas sin video tienen `sha256 = NULL`, por lo que el índice no las bloquea.
+
+## Ingesta manual para agentes
+
+Un agente o el mantenedor pueden marcar una captura local como ingerida en la base de
+datos con el comando versionado `scripts/marcar_captura_developer.py`:
+
+```txt
+python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--video <ruta>] [--aplicar] [--registrar] [--dataset-version <versión>] [--forzar]
+```
+
+El comando valida el sidecar (`schema_version`, UUID, `capture.label`, fechas,
+metadatos, logs y ficha del video) y el archivo local (SHA-256, tamaño y MIME reales).
+Por defecto hace un **dry-run** sin escribir; `--aplicar` guarda `ingestado_at` e
+`ingested_from = "manual"`. `--registrar` crea la fila desde el sidecar validado si
+falta, resolviendo una cuenta activa con `developer_mode` por usuario y código de
+conjunto; el consentimiento se conserva con la fecha `created_at` del sidecar, que es
+la misma que usó el guardado original. Un segundo `--aplicar` es idempotente; si se
+indica otra `dataset_version` sobre una captura ya marcada, sin `--forzar` devuelve
+conflicto.
+
+La marca no modifica `email_status`, `label_status` ni los archivos locales, y nunca
+escribe bytes del video en la base. La etiqueta de guía es `capture.label` del JSON
+(por ejemplo `48921117900` en una captura real); `capture.metadata.camara.etiqueta` es
+el nombre del dispositivo de cámara. El comando no lee `.env` ni secretos por su
+cuenta, no imprime la URL de la base ni logs/metadatos, y opera sobre la base
+configurada por `VIE_DATABASE_URL` solo con instrucción explícita del mantenedor. El
+procedimiento operativo para agentes está también en `AGENTS.md`.
 
 **El dataset curado no se modifica.** `datasets/escaneo-guias/manifest.json`,
 `raw-material.json` y `real/perfiles.npz` conservan sus hashes y splits; la captura
@@ -322,6 +360,7 @@ de abajo propone mover el video a un almacenamiento con enlace firmado.
 | `POST /api/developer/capturas` | cuenta con `developer_mode` | Registra metadatos y sidecar; límite de 30 por hora por IP y 100 capturas por cuenta. No recibe el video. |
 | `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Sube el video local de forma transitoria, arma el correo y lo envía a soporte; límite de 20 por hora por IP. |
 | `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga el sidecar JSON reconstruido desde la base. |
+| `scripts/marcar_captura_developer.py` | agente o mantenedor con acceso explícito a la base configurada | Valida sidecar/video local y marca la ingesta manual; dry-run por defecto, `--aplicar`, `--registrar`, `--forzar`. |
 
 Los errores nuevos usan claves `error.api.developer_*` en los cuatro catálogos de
 idioma y se traducen en la API. Los textos visibles de la página están en `es`, `en`,
@@ -334,7 +373,9 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
   confianza/logs/duración/tamaño, rango no destructivo y metadatos, duplicado
   idempotente, ausencia de archivos en el servidor, descarga JSON ajena 404, envío con
   video subido y adjuntos en memoria, coincidencia de SHA-256/MIME, idempotencia y
-  reclamo concurrente, SMTP no configurado/error/reintento, purga de conjunto y
+  reclamo concurrente, SMTP no configurado/error/reintento, purga de conjunto,
+  marcado manual de ingesta dry-run/aplicado/idempotente/conflicto, rechazo por hash
+  alterado, `--registrar`, captura solo-logs, estado en `/developer` y
   `AdaptadorEmail.enviar_con_adjuntos`.
 - `tests/test_idiomas.py`: paridad de los cuatro catálogos.
 - `tests/test_sintaxis_js.py`: `node --check`.
@@ -348,12 +389,15 @@ Este issue deja la captura local, el envío y los campos de estado; **no** imple
 la ingesta automática de correos ni la confirmación agéntica. El trabajo futuro debe
 partir de estos hechos y límites:
 
-1. **Staging separado del dataset curado.** El correo entrante y sus adjuntos se
-   guardan en staging inmutable con `Message-ID`, remitente autenticado, hashes,
-   `capture_uuid`, etiqueta declarada y versión del modelo. `developer_captures` ya
-   tiene `ingested_from`, `ingestado_at`, `dataset_version`, `label_source`,
-   `label_confidence`, `label_confirmed_by_id/at` y `label_status`; falta el flujo que
-   los llena.
+1. **Staging separado del dataset curado.** El marcado manual de ingesta ya existe
+   (`ingestado_at`, `ingested_from = "manual"`, `dataset_version` opcional) y lo usa
+   `scripts/marcar_captura_developer.py`; la ingesta automática del correo entrante y
+   sus adjuntos sigue pendiente. El correo y sus adjuntos se guardan en staging
+   inmutable con `Message-ID`, remitente autenticado, hashes, `capture_uuid`, etiqueta
+   declarada y versión del modelo. `developer_captures` ya tiene `ingested_from`,
+   `ingestado_at`, `dataset_version`, `label_source`, `label_confidence`,
+   `label_confirmed_by_id/at` y `label_status`; falta el flujo automático que los
+   llena.
 2. **Verificación de la etiqueta como hipótesis.** La etiqueta escrita por la persona
    y la lectura del restaurador no son verdad automática. La confirmación agéntica
    debe emitir una propuesta estructurada (etiqueta, evidencia de checksum, geometría,

@@ -229,7 +229,9 @@ captura sigue borrosa. Mientras está desactivada, lee solo con el lector Code12
 procesamiento de imágenes, y la página muestra el aviso. Si la cámara guardada desaparece,
 la app usa la automática, lo avisa y conserva la preferencia. En móvil la cámara guardada
 también se aplica a los visores y a la cámara de documentos; el diálogo de foto de móvil
-usa la cámara nativa (`input capture`), que no admite `deviceId`.
+usa la cámara nativa (`input capture`), que no admite `deviceId`. La lista de capturas
+indica con **Base de datos** si la ingesta se marcó manualmente; la marca no guarda el
+video en la base.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Documentos de identidad**: los campos de identificación aceptan los tipos del país del

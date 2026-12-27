@@ -5357,6 +5357,10 @@ button.foto-paquete-ampliar:hover { background: none; }
 }
 .developer-logs li { margin: 0 0 0.25rem; }
 .developer-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.wrap.wrap-amplio { max-width: 1080px; }
+#developer-capturas-tabla { font-size: 0.82rem; }
+#developer-capturas-tabla th, #developer-capturas-tabla td { padding: 0.35rem 0.3rem; }
+#developer-capturas-tabla .developer-acciones { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 @media (max-width: 640px) {
   .developer-camara video,
   .developer-previa { max-height: 260px; }

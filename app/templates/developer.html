@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t('developer.titulo_pagina') }}{% endblock %}
+{% block wrap_clase %} wrap-amplio{% endblock %}
 {% block content %}
 <h1>{{ t('developer.titulo') }}</h1>
 <noscript><p class="alert alerta">{{ t('developer.sin_script') }}</p></noscript>
@@ -124,8 +125,8 @@
           <th>{{ t('developer.col_fecha') }}</th>
           <th>{{ t('developer.col_duracion') }}</th>
           <th>{{ t('developer.col_tamano') }}</th>
-          <th>{{ t('developer.col_etiqueta_estado') }}</th>
           <th>{{ t('developer.col_envio') }}</th>
+          <th>{{ t('developer.col_ingesta') }}</th>
           <th>{{ t('comun.acciones') }}</th>
         </tr>
       </thead>
@@ -142,16 +143,22 @@
           'error': ('developer.envio_estado_error', 'Error de envío'),
           'no_configurado': ('developer.envio_estado_no_configurado', 'SMTP no configurado'),
         } %}
+        {% set estados_ingesta = {
+          'pendiente': 'developer.ingesta_estado_pendiente',
+          'manual': 'developer.ingesta_estado_manual',
+          'subida': 'developer.ingesta_estado_subida',
+        } %}
         {% for c in capturas %}
+        {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
+        {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
+        {% set estado_ingesta = 'manual' if c.ingestado_at and c.ingested_from == 'manual' else ('subida' if c.ingestado_at else 'pendiente') %}
         <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if c.tiene_video else '0' }}" data-email-status="{{ (c.email_status or 'no_enviado')|e }}">
-          <td>{{ c.label }}</td>
+          <td>{{ c.label }}<br><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
           <td>{{ c.created_at|dt }}</td>
           <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>
           <td>{{ (c.video_size / 1024)|round|int }} KB</td>
-          {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
-          {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
-          <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
           <td><span class="chip" data-estado-envio="{{ c.email_status or 'no_enviado' }}">{{ t(clave_envio) }}</span></td>
+          <td><span class="chip" data-estado-ingesta="{{ estado_ingesta }}">{{ t(estados_ingesta[estado_ingesta]) }}</span></td>
           <td class="developer-acciones">
             <a class="small" href="/api/developer/capturas/{{ c.uuid }}/json">{{ t('developer.descargar_json') }}</a>
             {% if c.email_status != 'enviado' and c.email_status != 'enviando' %}

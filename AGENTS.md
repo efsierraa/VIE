@@ -475,6 +475,36 @@ comportamiento de producto aprobado: la aprobación previa por operación de la 
 operaciones destructivas aplica a las acciones que un agente o worker lanza manualmente,
 no a este barrido programado.
 
+## Capturas del modo developer e ingesta manual
+
+Las capturas de `/developer` se guardan en la carpeta local elegida como
+`captura-<uuid>.webm|mp4` y `captura-<uuid>.json`. `developer_captures` conserva
+metadatos, logs y estados, no los bytes del video. La etiqueta de guía es
+`capture.label` del sidecar; `capture.metadata.camara.etiqueta` es el nombre de la
+cámara y no sirve como etiqueta.
+
+Para marcar manualmente que una captura se subió a la base de datos, un agente usa:
+
+```txt
+python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--video <ruta>] [--aplicar] [--registrar] [--dataset-version <versión>] [--forzar]
+```
+
+1. El comando valida el sidecar y el video local (UUID, `capture.label`, SHA-256,
+   tamaño, MIME, metadatos y logs) y verifica que la fila de `developer_captures`
+   coincida con ellos. Por defecto es dry-run.
+2. Con `--aplicar` escribe `ingestado_at` e `ingested_from = "manual"` y, solo si se
+   indica, `dataset_version`. Con `--registrar` crea la fila si falta para una cuenta
+   activa con `developer_mode`; con `--forzar` corrige una `dataset_version` ya marcada.
+3. La marca no guarda el video en la base, no cambia `email_status` ni `label_status`,
+   no confirma la etiqueta y no modifica `datasets/escaneo-guias/`. La inclusión del
+   video en el dataset curado es un PR de curación aparte con su manifiesto, pruebas,
+   bitácora y headline.
+4. La base configurada por `VIE_DATABASE_URL` se usa solo con instrucción explícita del
+   mantenedor para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env`, no se
+   imprimen la URL ni secretos ni PII de logs/metadatos, y las pruebas usan SQLite
+   aislado. `--dataset-version` solo se pasa cuando la captura realmente entró al
+   dataset curado; el marcado manual no sustituye la confirmación de la etiqueta.
+
 ## Bitácora de experimentos
 
 Todo intento de datos, modelo o decodificador se registra en

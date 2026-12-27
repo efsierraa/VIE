@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import importlib.util
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -749,3 +750,150 @@ def test_plataforma_no_expone_carpeta_de_servidor(client, entorno):
     assert "material_dir" not in html
     assert "equipo local" in html
     assert str(entorno["dir"]) not in html
+
+
+def _cli_marcar_ingesta():
+    ruta = Path(__file__).resolve().parents[1] / "scripts" / "marcar_captura_developer.py"
+    spec = importlib.util.spec_from_file_location("marcar_captura_developer_test", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _captura_local_para_cli(client, entorno, tmp_path, *, con_video=True):
+    username, user_id = entorno["crear_usuario"]("man")
+    _login_super(client, entorno)
+    assert _enseñar(client, user_id, True).status_code == 200
+    client.get("/logout")
+    login(client, username)
+    payload = _payload() if con_video else _sin_video(_payload())
+    r = client.post("/api/developer/capturas", data=payload)
+    assert r.status_code == 200, r.text
+    datos = r.json()
+    sidecar = datos["sidecar"]
+    uuid = datos["captura"]["uuid"]
+    ruta_json = tmp_path / f"captura-{uuid}.json"
+    ruta_json.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2), encoding="utf-8")
+    ruta_video = tmp_path / f"captura-{uuid}.webm" if con_video else None
+    if ruta_video is not None:
+        ruta_video.write_bytes(WEBM)
+    return username, uuid, ruta_json, ruta_video
+
+
+def test_cli_marcar_ingesta_manual_dry_run_aplica_y_conflicto(client, entorno, tmp_path, capsys):
+    _, uuid, ruta_json, _ = _captura_local_para_cli(client, entorno, tmp_path)
+    cli = _cli_marcar_ingesta()
+
+    assert cli.main(["--json", str(ruta_json)]) == 0
+    salida = capsys.readouterr().out
+    assert "[dry-run]" in salida
+    assert ETIQUETA in salida
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at is None
+        assert fila.ingested_from == "app"
+        assert fila.email_status == "no_enviado"
+        assert fila.label_status == "pendiente_confirmacion"
+
+    assert cli.main(["--json", str(ruta_json), "--dataset-version", "2026-12-27.1"]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at is None
+
+    assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at is not None
+        assert fila.ingested_from == "manual"
+        assert fila.dataset_version is None
+        assert fila.email_status == "no_enviado"
+        assert fila.label_status == "pendiente_confirmacion"
+        assert fila.video_key is None and fila.sidecar_key == ""
+        marca = fila.ingestado_at
+
+    sidecar = json.loads(client.get(f"/api/developer/capturas/{uuid}/json").content)
+    assert sidecar["capture"]["ingested_from"] == "manual"
+    assert sidecar["capture"]["ingestado_at"] is not None
+    listado = client.get("/api/developer/capturas").json()["capturas"]
+    assert listado[0]["ingestado_at"] is not None
+    assert listado[0]["ingested_from"] == "manual"
+
+    assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at == marca
+
+    assert cli.main(["--json", str(ruta_json), "--aplicar", "--dataset-version", "2026-12-27.1"]) == 2
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.dataset_version is None
+
+    assert cli.main([
+        "--json", str(ruta_json), "--aplicar",
+        "--dataset-version", "2026-12-27.1", "--forzar",
+    ]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.dataset_version == "2026-12-27.1"
+        assert fila.ingestado_at == marca
+
+    html = client.get("/developer").text
+    assert "Base de datos" in html
+    assert 'data-estado-ingesta="manual"' in html
+    assert "Ingerida (manual)" in html
+
+
+def test_cli_rechaza_video_alterado_y_no_escribe(client, entorno, tmp_path, capsys):
+    _, uuid, ruta_json, ruta_video = _captura_local_para_cli(client, entorno, tmp_path)
+    ruta_video.write_bytes(WEBM + b"x")
+    cli = _cli_marcar_ingesta()
+    assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 2
+    assert "no coincide" in capsys.readouterr().err
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at is None
+
+
+def test_cli_registra_fila_ausente_con_sidecar_validado(client, entorno, tmp_path, capsys):
+    usuario, uuid, ruta_json, _ = _captura_local_para_cli(client, entorno, tmp_path)
+    with SessionLocal() as db:
+        db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).delete()
+        db.commit()
+    cli = _cli_marcar_ingesta()
+
+    assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 2
+    assert "usa --registrar" in capsys.readouterr().err
+    with SessionLocal() as db:
+        assert db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).count() == 0
+
+    assert cli.main(["--json", str(ruta_json), "--registrar"]) == 0
+    with SessionLocal() as db:
+        assert db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).count() == 0
+
+    assert cli.main(["--json", str(ruta_json), "--registrar", "--aplicar"]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.username == usuario
+        assert fila.label == ETIQUETA
+        assert fila.label_status == "pendiente_confirmacion"
+        assert fila.sha256 == hashlib.sha256(WEBM).hexdigest()
+        assert fila.video_size == len(WEBM)
+        assert fila.video_mime == "video/webm"
+        assert fila.video_key is None and fila.sidecar_key == ""
+        assert fila.ingestado_at is not None
+        assert fila.ingested_from == "manual"
+        assert fila.email_status == "no_enviado"
+        assert fila.consentimiento_at == fila.created_at
+        assert fila.recorte_inicio_ms == 200 and fila.recorte_fin_ms == 1200
+
+
+def test_cli_marca_captura_solo_logs(client, entorno, tmp_path, capsys):
+    _, uuid, ruta_json, ruta_video = _captura_local_para_cli(client, entorno, tmp_path, con_video=False)
+    assert ruta_video is None
+    cli = _cli_marcar_ingesta()
+    assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 0
+    with SessionLocal() as db:
+        fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
+        assert fila.ingestado_at is not None
+        assert fila.ingested_from == "manual"
+        assert fila.sha256 is None and fila.video_size == 0
