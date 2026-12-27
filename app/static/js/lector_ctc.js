@@ -82,10 +82,41 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   let promesaCarga = null;
   let generacion = 0;
   const estadoGpu = {
-    probado: false, disponible: false, roto: false, device: null,
-    pipeline: null, layout: null, modulo: null, lista: null,
-    grafos: new WeakMap(), pesos: new WeakMap(), cola: Promise.resolve(),
+    probado: false, disponible: false, roto: false, fallos: 0,
+    bloqueadoHasta: 0, device: null, pipeline: null, layout: null,
+    modulo: null, grafos: new WeakMap(), pesos: new WeakMap(),
+    buffers: new Set(), cola: Promise.resolve(),
   };
+
+  function marcarFalloGpu() {
+    estadoGpu.roto = true;
+    estadoGpu.disponible = false;
+    estadoGpu.fallos += 1;
+    estadoGpu.bloqueadoHasta = Date.now()
+      + Math.min(60000, 3000 * Math.pow(2, estadoGpu.fallos - 1));
+  }
+
+  function registrarBufferGpu(buffer) {
+    estadoGpu.buffers.add(buffer);
+    return buffer;
+  }
+
+  function destruirBufferGpu(buffer) {
+    if (!buffer) return;
+    estadoGpu.buffers.delete(buffer);
+    try {
+      if (typeof buffer.destroy === "function") buffer.destroy();
+    } catch (err) {
+      // El buffer ya puede estar destruido o el dispositivo perdido.
+    }
+  }
+
+  function limpiarGpu() {
+    for (const buffer of Array.from(estadoGpu.buffers)) destruirBufferGpu(buffer);
+    estadoGpu.buffers.clear();
+    estadoGpu.grafos = new WeakMap();
+    estadoGpu.pesos = new WeakMap();
+  }
 
   function erfAprox(x) {
     const signo = x >= 0 ? 1 : -1;
@@ -113,12 +144,18 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function normalizar(perfil) {
-    const [lo, hi] = percentiles(perfil);
+    const n = perfil ? Math.min(perfil.length, LARGO_PERFIL) : 0;
+    if (!n) return new Float32Array(LARGO_PERFIL);
+    const validos = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const v = perfil[i];
+      validos[i] = Number.isFinite(v) ? v : 0;
+    }
+    const [lo, hi] = percentiles(validos);
     const rango = hi - lo + 1e-6;
     const out = new Float32Array(LARGO_PERFIL);
     for (let i = 0; i < LARGO_PERFIL; i += 1) {
-      const v = i < perfil.length ? perfil[i] : 0;
-      out[i] = Math.max(0, Math.min(1.3, (v - lo) / rango));
+      out[i] = i < n ? Math.max(0, Math.min(1.3, (validos[i] - lo) / rango)) : 0;
     }
     return out;
   }
@@ -429,38 +466,56 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function prepararGpu() {
     if (estadoGpu.disponible) return true;
-    if (estadoGpu.probado && (estadoGpu.roto || !estadoGpu.disponible)) return false;
-    if (estadoGpu.probado) return false;
+    if (estadoGpu.probado) {
+      if (estadoGpu.fallos >= 3) return false;
+      if (Date.now() < estadoGpu.bloqueadoHasta) return false;
+    }
     estadoGpu.probado = true;
     try {
-      if (typeof navigator === "undefined" || !navigator.gpu) return false;
+      if (typeof navigator === "undefined" || !navigator.gpu) {
+        estadoGpu.fallos = 3;
+        estadoGpu.roto = true;
+        return false;
+      }
       const adapter = await conTiempo(navigator.gpu.requestAdapter(), 3000, null);
-      if (!adapter) return false;
+      if (!adapter) {
+        estadoGpu.fallos = 3;
+        estadoGpu.roto = true;
+        return false;
+      }
       const device = await conTiempo(adapter.requestDevice(), 3000, null);
-      if (!device) return false;
+      if (!device) {
+        marcarFalloGpu();
+        return false;
+      }
       const modulo = device.createShaderModule({ code: WGSL_CTC, label: "lector-ctc" });
       const pipeline = await conTiempo(device.createComputePipelineAsync({
         layout: "auto", compute: { module: modulo, entryPoint: "conv" },
       }), 5000, null);
-      if (!pipeline) return false;
+      if (!pipeline) {
+        marcarFalloGpu();
+        return false;
+      }
       estadoGpu.device = device;
       estadoGpu.modulo = modulo;
       estadoGpu.pipeline = pipeline;
       estadoGpu.layout = pipeline.getBindGroupLayout(0);
-      estadoGpu.lista = new Set();
+      estadoGpu.fallos = 0;
+      estadoGpu.roto = false;
+      estadoGpu.bloqueadoHasta = 0;
       estadoGpu.disponible = true;
       return true;
     } catch (err) {
-      estadoGpu.roto = true;
+      marcarFalloGpu();
       return false;
     }
   }
 
   function bufferGpu(device, flotantes, uso) {
-    return device.createBuffer({
+    return registrarBufferGpu(device.createBuffer({
       size: Math.max(16, flotantes * 4),
       usage: uso,
-    });
+    }));
   }
 
   function obtenerPesosGpu(device, modelo) {
@@ -481,20 +536,31 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return cache;
   }
 
+  function destruirGrafoGpu(grafo) {
+    if (!grafo) return;
+    for (const buffer of grafo.buffers || []) destruirBufferGpu(buffer);
+  }
+
   function construirGrafoGpu(device, modelo) {
     const capas = modelo.capas;
     const buffers = new Map();
     const ops = [];
+    const propios = [];
     let dummy = null;
+    const nuevoBuffer = (flotantes, uso) => {
+      const buffer = bufferGpu(device, flotantes, uso);
+      propios.push(buffer);
+      return buffer;
+    };
     const getDummy = () => {
       if (!dummy) {
-        dummy = bufferGpu(device, 1, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+        dummy = nuevoBuffer(1, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
         device.queue.writeBuffer(dummy, 0, new Float32Array([0]));
       }
       return dummy;
     };
     const addBuf = (nombre, ch, len) => {
-      const buf = bufferGpu(device, ch * len,
+      const buf = nuevoBuffer(ch * len,
         GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
       buffers.set(nombre, { buf, ch, len });
     };
@@ -505,11 +571,14 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!capa || !capa.w || !capa.b) throw new Error("Falta capa CTC: " + capaNombre);
       const inInfo = buffers.get(entrada);
       const outC = capa.b.length;
+      if (capa.w.length !== outC * inInfo.ch * k) {
+        throw new Error("Forma de pesos CTC no concuerda con el grafo: " + capaNombre);
+      }
       const outLen = Math.floor(
         (inInfo.len + 2 * pad - dil * (k - 1) - 1) / stride) + 1;
       if (!buffers.has(salida)) addBuf(salida, outC, outLen);
       const outInfo = buffers.get(salida);
-      const uni = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const uni = nuevoBuffer(12, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
       const valores = new Uint32Array(12);
       valores.set([inInfo.ch, outC, outLen, inInfo.len, k, dil, pad, modo, stride, 0, 0, 0]);
       device.queue.writeBuffer(uni, 0, valores);
@@ -525,7 +594,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           { binding: 5, resource: { buffer: resBuf } },
         ],
       });
-      ops.push({ bindGroup, len: outLen, out_c: outC, uni });
+      ops.push({ bindGroup, len: outLen, out_c: outC });
       return salida;
     };
     let h = addConv("in", "stem0", "stem.0", 7, 1, 3, 1, 1, null);
@@ -549,13 +618,18 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     addConv(h, "head", "head", 1, 1, 0, 1, 0, null);
     const outInfo = buffers.get("head");
-    const staging = bufferGpu(device, outInfo.ch * outInfo.len,
+    if (outInfo.len !== PASOS_CTC) {
+      throw new Error("El grafo CTC debe producir T=" + PASOS_CTC + "; produjo " + outInfo.len);
+    }
+    const staging = nuevoBuffer(outInfo.ch * outInfo.len,
       GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
     return {
       ops,
+      buffers: propios,
       inBuf: buffers.get("in").buf,
       outBuf: outInfo.buf,
       outSize: outInfo.ch * outInfo.len,
+      T: outInfo.len,
       staging,
     };
   }
@@ -569,10 +643,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   async function inferirGpu(modelo, perfil) {
     if (!(await prepararGpu())) throw new Error("WebGPU no disponible");
     const device = estadoGpu.device;
-    let grafo = estadoGpu.grafos.get(modelo);
-    if (!grafo) {
-      grafo = construirGrafoGpu(device, modelo);
-      estadoGpu.grafos.set(modelo, grafo);
+    if (!estadoGpu.grafos.has(modelo)) {
+      estadoGpu.grafos.set(modelo, construirGrafoGpu(device, modelo));
+    }
+    const grafo = estadoGpu.grafos.get(modelo);
+    if (grafo.T !== PASOS_CTC) {
+      throw new Error("Longitud T inesperada en el grafo CTC: " + grafo.T);
     }
     device.queue.writeBuffer(grafo.inBuf, 0, perfil);
     const encoder = device.createCommandEncoder({ label: "lector-ctc" });
@@ -585,15 +661,42 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     encoder.copyBufferToBuffer(grafo.outBuf, 0, grafo.staging, 0, grafo.outSize * 4);
     device.queue.submit([encoder.finish()]);
-    await grafo.staging.mapAsync(GPUMapMode.READ);
-    let copia;
+    let mapeado = false;
+    let copia = null;
+    let errorMapa = null;
     try {
+      await grafo.staging.mapAsync(GPUMapMode.READ);
+      mapeado = true;
       copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
+    } catch (err) {
+      errorMapa = err;
     } finally {
-      grafo.staging.unmap();
+      if (mapeado) {
+        try {
+          grafo.staging.unmap();
+        } catch (err) {
+          // Ya desmapeado o dispositivo perdido.
+        }
+      }
+    }
+    if (errorMapa) {
+      estadoGpu.grafos.delete(modelo);
+      destruirGrafoGpu(grafo);
+      throw errorMapa;
     }
     const logits = new Float32Array(copia);
     return { logp: logSoftmaxDesdeLogits(logits, CLASES, PASOS_CTC), T: PASOS_CTC };
+  }
+
+  async function fetchConTiempo(url, ms) {
+    if (typeof AbortController !== "function") return fetch(url);
+    const control = new AbortController();
+    const temporizador = setTimeout(() => control.abort(), ms);
+    try {
+      return await fetch(url, { signal: control.signal });
+    } finally {
+      clearTimeout(temporizador);
+    }
   }
 
   async function cargar() {
@@ -601,7 +704,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (promesaCarga) return promesaCarga;
     const gen = generacion;
     const promesa = Promise.all(URLS.map(async (u) => {
-      const [rm, rb] = await Promise.all([fetch(u.meta), fetch(u.bin)]);
+      const [rm, rb] = await Promise.all([
+        fetchConTiempo(u.meta, 15000), fetchConTiempo(u.bin, 15000),
+      ]);
       if (!rm.ok || !rb.ok) throw new Error("No se pudo cargar el modelo CTC: " + u.meta);
       const meta = await rm.json();
       const buffer = await rb.arrayBuffer();
@@ -624,6 +729,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     generacion += 1;
     modelosCargados = null;
     promesaCarga = null;
+    limpiarGpu();
+    estadoGpu.roto = false;
+    estadoGpu.bloqueadoHasta = 0;
+    if (estadoGpu.device) estadoGpu.disponible = true;
   }
 
   function leerPerfil(perfil, opciones) {
@@ -654,8 +763,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         });
         return politica(lecturas.b, lecturas.d, op.umbral);
       } catch (err) {
-        estadoGpu.roto = true;
-        estadoGpu.disponible = false;
+        limpiarGpu();
+        marcarFalloGpu();
       }
     }
     const lecturaB = candidatoDeModelo(modelosCargados.b, normalizado, op);

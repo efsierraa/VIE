@@ -876,6 +876,11 @@
     return "len:" + texto.length;
   }
 
+  function resumirErrorLog(err) {
+    const texto = err && err.message ? err.message : String(err || "");
+    return texto.slice(0, 120);
+  }
+
   const TIPOS_EVENTO_IA = Object.freeze({
     lectura: "lectura",
     restauracion: "restauracion",
@@ -1022,6 +1027,7 @@
       indiceLegacy: 0,
       modeloPrincipal: null,
       ctcCargando: null,
+      ctcFallido: false,
       cuentas: new Map(),
       observaciones: [],
     };
@@ -1081,6 +1087,7 @@
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
       restauracion.ctcCargando = null;
+      if (liberarModelo) restauracion.ctcFallido = false;
       if (liberarModelo && typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
         window.LectorCTC.liberar();
@@ -1274,9 +1281,7 @@
     async function intentarRestauracionCTC(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       const lector = typeof window !== "undefined" ? window.LectorCTC : null;
-      if (!api || !lector || typeof lector.leerPerfilAsync !== "function") {
-        return resultadoRestauracionVacio();
-      }
+      if (!api || !lector || typeof lector.leerPerfilAsync !== "function") return null;
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
         return resultadoRestauracionVacio();
       }
@@ -1284,29 +1289,49 @@
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) {
         return resultadoRestauracionVacio();
       }
-      restauracion.enCurso = true;
+      const ahoraPurga = Date.now();
+      for (const [texto, cuenta] of restauracion.cuentas) {
+        if (ahoraPurga - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
+          restauracion.cuentas.delete(texto);
+        }
+      }
       const inicioIntento = Date.now();
+      let modelos = null;
+      try {
+        if (!restauracion.ctcCargando) {
+          const promesa = lector.cargar().catch((err) => {
+            if (restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
+            throw err;
+          });
+          restauracion.ctcCargando = promesa;
+        }
+        modelos = await restauracion.ctcCargando;
+      } catch (err) {
+        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        restauracion.ctcCargando = null;
+        restauracion.ctcFallido = true;
+        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
+        return null;
+      }
+      if (!modelos) {
+        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        restauracion.ctcCargando = null;
+        restauracion.ctcFallido = true;
+        return null;
+      }
+      if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
+        return resultadoRestauracionVacio();
+      }
+      restauracion.enCurso = true;
       let perfilesResumen = 0;
       let candidatosResumen = [];
       let resumenTexto = null;
       let resumenCalidad = 0;
       let errorIntento = null;
       try {
-        if (!restauracion.ctcCargando) {
-          restauracion.ctcCargando = lector.cargar().catch((err) => {
-            restauracion.ctcCargando = null;
-            throw err;
-          });
-        }
-        await restauracion.ctcCargando;
-        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         const ahora = Date.now();
-        for (const [texto, cuenta] of restauracion.cuentas) {
-          if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
-            restauracion.cuentas.delete(texto);
-          }
-        }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
         const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
         const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
@@ -1318,8 +1343,12 @@
           lote.push(bandas[(inicioBanda + k) % bandas.length]);
         }
         restauracion.indiceBanda = (restauracion.indiceBanda + maxLote) % bandas.length;
-        const patronGuia = new RegExp(PATRON_TEXTO_GUIA.source,
-          PATRON_TEXTO_GUIA.flags.replace(/[gy]/g, ""));
+        const patronGuia = typeof api.normalizarPatron === "function"
+          ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
+          : new RegExp(
+            (api.patronGuia instanceof RegExp ? api.patronGuia.source : PATRON_TEXTO_GUIA.source),
+            (api.patronGuia instanceof RegExp ? api.patronGuia.flags : PATRON_TEXTO_GUIA.flags).replace(/[gy]/g, ""),
+          );
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
         for (const yc of lote) {
@@ -1328,7 +1357,14 @@
             detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)),
           });
           perfilesResumen += 1;
-          const lectura = await lector.leerPerfilAsync(perfil, { validador });
+          let lectura = null;
+          try {
+            lectura = await lector.leerPerfilAsync(perfil, { validador });
+          } catch (err) {
+            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            console.warn("Lectura CTC de una banda falló:", resumirErrorLog(err));
+            continue;
+          }
           if (estado.generacion !== generacion) return resultadoRestauracionVacio();
           if (!lectura || typeof lectura.texto !== "string" || !validador(lectura.texto)) continue;
           const calidad = lectura.acuerdo ? 0.9 : 0.78;
@@ -1348,7 +1384,10 @@
             cuenta.frames += 1;
             cuenta.veces += c.veces;
             if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
-            cuenta.ultimaCalidad = c.calidad;
+            cuenta.ultimaCalidad = Math.max(
+              Number.isFinite(cuenta.ultimaCalidad) ? cuenta.ultimaCalidad : 0,
+              c.calidad,
+            );
             restauracion.cuentas.set(c.texto, cuenta);
           }
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
@@ -1371,6 +1410,9 @@
               calidad: c.ultimaCalidad,
             }));
         }
+        // No se usa consensoCaracteres: la política calibrada (acuerdo o
+        // umbral) ya descarta lecturas aproximadas y ese consenso ampliaría
+        // los FP fuera de la calibración de validación.
         const orden = Array.from(restauracion.cuentas.values())
           .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
@@ -1383,8 +1425,8 @@
         }
         return resultadoRestauracionVacio();
       } catch (err) {
-        errorIntento = err && err.message ? err.message : String(err);
-        console.error("lector CTC de códigos:", err);
+        errorIntento = resumirErrorLog(err);
+        console.error("lector CTC de códigos:", errorIntento);
         return resultadoRestauracionVacio();
       } finally {
         restauracion.enCurso = false;
@@ -1409,9 +1451,17 @@
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (typeof window !== "undefined" && window.LectorCTC
-        && typeof window.LectorCTC.leerPerfilAsync === "function") {
-        return intentarRestauracionCTC(generacion);
+        && typeof window.LectorCTC.leerPerfilAsync === "function"
+        && !restauracion.ctcFallido) {
+        const lectura = await intentarRestauracionCTC(generacion);
+        if (lectura !== null) return lectura;
       }
+      return intentarRestauracionLegacy(generacion);
+    }
+
+    async function intentarRestauracionLegacy(generacion) {
+      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+      if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();

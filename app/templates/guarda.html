@@ -200,6 +200,7 @@
 
 {% block scripts %}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<!-- lector_ctc.js depende de escaneo_barras.js (módulos y utilidades): debe ir después -->
 <script src="{{ estatico('/static/js/lector_ctc.js') }}" defer></script>
 <script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>

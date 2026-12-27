@@ -323,6 +323,7 @@
 {% block scripts %}
 {# Mismo orden que guarda.html: porteria.js define los helpers del lector USB; lector_usb.js expone LectorUSB; guarda_paquetes.js los usa al final. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<!-- lector_ctc.js depende de escaneo_barras.js (módulos y utilidades): debe ir después -->
 <script src="{{ estatico('/static/js/lector_ctc.js') }}" defer></script>
 <script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
 <script src="{{ estatico('/static/js/verificacion_documento.js') }}" defer></script>
