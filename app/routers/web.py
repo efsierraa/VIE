@@ -923,7 +923,6 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 
 
 RUTAS_MEDICION_PUBLICA = frozenset({"/", "/suscribirse", "/acerca", "/condiciones"})
-_USUARIO_NO_RESUELTO = object()
 
 
 def _marcar_medicion_publica(request: Request, user: User | None) -> None:
@@ -1419,10 +1418,8 @@ def _render_suscribirse(
     modo_pago: bool = False,
     prueba_ya_usada: bool = False,
     aviso_ventas_error: bool = False,
-    usuario=_USUARIO_NO_RESUELTO,
+    usuario: User | None,
 ):
-    if usuario is _USUARIO_NO_RESUELTO:
-        usuario = current_user_or_none(request, db)
     _marcar_medicion_publica(request, usuario)
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(

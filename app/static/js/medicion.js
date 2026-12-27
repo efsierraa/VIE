@@ -7,9 +7,11 @@
   const scriptActual = document.currentScript || document.querySelector("script[data-gtm-contenedor]");
   if (!scriptActual) return;
   const datos = scriptActual.dataset || {};
+  const ID_SCRIPT_GTM = "vie-gtm";
   const CONTENEDOR = datos.gtmContenedor || "";
   const COOKIE = datos.medicionCookie || "";
-  const DURACION_SEGUNDOS = Number(datos.medicionDuracion);
+  const duracionTexto = String(datos.medicionDuracion || "");
+  const DURACION_SEGUNDOS = /^\d+$/.test(duracionTexto) ? Number(duracionTexto) : NaN;
   const DURACION_MAXIMA = 400 * 24 * 60 * 60;
   const nonce = scriptActual.nonce || "";
   if (
@@ -18,7 +20,10 @@
     || !Number.isFinite(DURACION_SEGUNDOS)
     || DURACION_SEGUNDOS <= 0
     || DURACION_SEGUNDOS > DURACION_MAXIMA
-  ) return;
+  ) {
+    console.warn("VIE: configuración de medición inválida; no se carga el contenedor.");
+    return;
+  }
 
   function nombreCookieDecision() {
     // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
@@ -54,10 +59,12 @@
     };
   }
 
+  // Solo se pueden borrar las cookies visibles en document.cookie; las HttpOnly
+  // (como __Host-FPID si el navegador las marca así) no las expone JavaScript.
   const NOMBRES_COOKIE_GOOGLE = new Set([
     "_ga", "_gid", "_gat", "_gcl", "_gac",
     "__gads", "__gpi", "__eoi",
-    "FPID", "FPAU", "_fplc",
+    "FPAU", "_fplc",
     "IDE", "NID", "AEC", "SOCS", "CONSENT",
   ]);
   const PREFIJOS_COOKIE_GOOGLE = ["_ga_", "_gat_", "_gcl_", "_gac_", "__gads_", "__gpi_"];
@@ -84,9 +91,13 @@
   function borrarCookiesDeMedicion() {
     const dominios = dominiosDeBorrado();
     const seguro = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie.split(";").forEach((fragmento) => {
-      const nombre = fragmento.split("=")[0].trim();
-      if (!esCookieGoogle(nombre)) return;
+    const nombres = new Set(
+      document.cookie
+        .split(";")
+        .map((fragmento) => fragmento.split("=")[0].trim())
+        .filter(esCookieGoogle)
+    );
+    nombres.forEach((nombre) => {
       dominios.forEach((dominio) => {
         document.cookie =
           nombre + "=; Max-Age=0; Path=/" + dominio + "; SameSite=Lax" + seguro;
@@ -95,9 +106,9 @@
   }
 
   function cargarContenedor() {
-    if (document.getElementById("vie-gtm")) return;
+    if (document.getElementById(ID_SCRIPT_GTM)) return;
     const script = document.createElement("script");
-    script.id = "vie-gtm";
+    script.id = ID_SCRIPT_GTM;
     script.async = true;
     if (nonce) script.setAttribute("nonce", nonce);
     script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(CONTENEDOR);
@@ -178,6 +189,7 @@
   }
   document.addEventListener("keydown", (evento) => {
     if (evento.key !== "Escape" || !aviso || aviso.hidden) return;
+    if (!aviso.contains(document.activeElement)) return;
     evento.preventDefault();
     ocultarAviso();
     devolverFoco();

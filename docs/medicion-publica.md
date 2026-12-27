@@ -40,7 +40,8 @@ flowchart TD
   `vie_medicion`.
 - El aviso se abre desde el pie con «Preferencias de medición» y desde
   `/condiciones#medicion`. Al rechazar se actualiza el consentimiento y se borran las
-  cookies de medición de Google del dominio actual.
+  cookies de medición de Google visibles para JavaScript en el dominio actual y sus
+  dominios padre; las HttpOnly no son accesibles ni borrables desde el navegador.
 - El estado se anuncia en `#medicion-estado` (`role="status"`, `aria-live="polite"`).
 
 ## CSP y carga del contenedor

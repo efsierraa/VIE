@@ -22,9 +22,10 @@ las cookies y las peticiones observadas por CDP.
   `denied`.
 - **Reabrir preferencias:** el botón del pie vuelve a mostrar el aviso y enfoca
   «Aceptar medición»; `Escape` cierra el aviso y devuelve el foco al botón del pie.
-- **Cookies de Google:** al rechazar tras aceptar se borran `_gcl_au`, `_ga`, `FPID`,
-  `FPAU` e `IDE` del dominio actual, además de actualizar el consentimiento a
-  `denied`.
+- **Cookies de Google:** al rechazar tras aceptar se borran `_gcl_au`, `_ga`, `IDE`
+  y las demás cookies visibles para JavaScript en el dominio actual y sus dominios
+  padre, además de actualizar el consentimiento a `denied`. Las HttpOnly no son
+  accesibles desde `document.cookie`.
 - **Sin medición:** `/login` y `/suscripcion/estado/token-inexistente` no tienen
   `medicion.js`, no muestran aviso y conservan la CSP con `script-src 'self'`.
   El 404 de la página con token inexistente es el esperado.
