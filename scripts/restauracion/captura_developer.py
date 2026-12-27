@@ -458,20 +458,24 @@ def _sha256_bytes(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
 
 
-def _agregar_entrada_raw(raw: dict, *, ruta: str, datos: bytes, tipo: str, groundtruth=None):
+def _agregar_entrada_raw(raw: dict, *, ruta: str, size: int, sha256: str, tipo: str, groundtruth=None):
+    """Registra una entrada con ruta relativa a la raíz de material crudo."""
+    if Path(ruta).is_absolute() or ".." in Path(ruta).parts:
+        raise ErrorCuracion("La ruta de raw-material.json debe ser relativa a la raíz de material.")
+    if tipo not in ("video", "sidecar"):
+        raise ErrorCuracion(f"Tipo de material crudo no soportado: {tipo!r}.")
     entradas = raw.setdefault("files", [])
     existente = next((e for e in entradas if e.get("path") == ruta), None)
-    sha = _sha256_bytes(datos)
     if existente is not None:
-        if existente.get("sha256") != sha or existente.get("size") != len(datos):
+        if existente.get("sha256") != sha256 or existente.get("size") != int(size):
             raise ErrorCuracion(f"El material local {ruta!r} no coincide con raw-material.json.")
         if groundtruth:
             existente["groundtruth"] = list(groundtruth)
         return
     entrada = {
         "path": ruta,
-        "size": len(datos),
-        "sha256": sha,
+        "size": int(size),
+        "sha256": str(sha256),
         "type": tipo,
     }
     if groundtruth:
@@ -493,8 +497,9 @@ def construir_actualizacion_dataset(
 
     No escribe en disco. ``captura`` debe incluir ``uuid``, ``label``,
     ``video_archivo``, ``sidecar_archivo``, ``video_sha256``,
-    ``sidecar_sha256``, ``duration_ms``, ``metadata`` y ``video_rel`` /
-    ``sidecar_rel`` (rutas relativas a la raíz de material crudo).
+    ``sidecar_sha256``, ``video_size``, ``sidecar_size``, ``duration_ms``,
+    ``metadata`` y ``video_rel`` / ``sidecar_rel`` (rutas relativas a la raíz de
+    material crudo).
     """
     try:
         import numpy as np
@@ -604,12 +609,12 @@ def construir_actualizacion_dataset(
     archivos["real/perfiles.npz"] = buf_npz.getvalue()
 
     _agregar_entrada_raw(
-        raw, ruta=str(captura["video_rel"]), datos=_leer_video_para_raw(captura),
-        tipo="video", groundtruth=[label],
+        raw, ruta=str(captura["video_rel"]), size=captura["video_size"],
+        sha256=str(captura["video_sha256"]), tipo="video", groundtruth=[label],
     )
     _agregar_entrada_raw(
-        raw, ruta=str(captura["sidecar_rel"]), datos=_leer_sidecar_para_raw(captura),
-        tipo="sidecar",
+        raw, ruta=str(captura["sidecar_rel"]), size=captura["sidecar_size"],
+        sha256=str(captura["sidecar_sha256"]), tipo="sidecar",
     )
     raw["updated"] = fecha
     archivos["raw-material.json"] = (json.dumps(raw, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -674,6 +679,9 @@ def construir_actualizacion_dataset(
             ruta = ds / rel
             if ruta.is_file():
                 files[rel] = _sha256_bytes(ruta.read_bytes())
+    for rel in ("real/perfiles.npz", "raw-material.json"):
+        if rel in archivos:
+            files[rel] = _sha256_bytes(archivos[rel])
     for rel in archivos:
         if rel.startswith("real/muestras/"):
             files[rel] = _sha256_bytes(archivos[rel])
@@ -693,20 +701,6 @@ def construir_actualizacion_dataset(
             "label_nueva": label not in set(json.loads(manifest_path.read_text(encoding="utf-8")).get("labels", [])),
         },
     }
-
-
-def _leer_video_para_raw(captura: dict) -> bytes:
-    ruta = captura.get("_video_path")
-    if not ruta:
-        raise ErrorCuracion("Falta la ruta local del video para raw-material.")
-    return Path(ruta).read_bytes()
-
-
-def _leer_sidecar_para_raw(captura: dict) -> bytes:
-    ruta = captura.get("_sidecar_path")
-    if not ruta:
-        raise ErrorCuracion("Falta la ruta local del sidecar para raw-material.")
-    return Path(ruta).read_bytes()
 
 
 def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_confirmar=None) -> None:

@@ -149,11 +149,11 @@ def test_construir_actualizacion_dataset_conserva_dataset_y_texto_largo(tmp_path
         "sidecar_rel": sidecar.name,
         "video_sha256": hashlib.sha256(b"video").hexdigest(),
         "sidecar_sha256": hashlib.sha256(b"{}").hexdigest(),
+        "video_size": 5,
+        "sidecar_size": 2,
         "duration_s": 30.0,
-        "duration_ms": 30000,
+        "duration_ms": 25148,
         "metadata": {"camara": {"fps": 30}},
-        "_video_path": str(video),
-        "_sidecar_path": str(sidecar),
     }
     actualizacion = curacion.construir_actualizacion_dataset(
         ds, captura=captura, perfiles=[perfil(0), perfil(1), perfil(2)],
@@ -165,6 +165,7 @@ def test_construir_actualizacion_dataset_conserva_dataset_y_texto_largo(tmp_path
     assert label in manifiesto["labels"]
     assert manifiesto["videos"][-1]["capture_uuid"] == uuid
     assert manifiesto["videos"][-1]["role"] == "developer"
+    assert manifiesto["videos"][-1]["duration_s"] == 25.148
     assert manifiesto["real"]["count"] == 4
     assert manifiesto["real"]["splits"] == {"train": 2, "val": 1, "test": 1}
     assert manifiesto["real"]["by_label"][label] == 3
@@ -223,8 +224,6 @@ def _preparar_cli_temporal(tmp_path, monkeypatch):
     (dataset / "manifest.json").write_text(json.dumps({
         "version": "2026-12-26.13", "videos": [], "labels": ["VIEJO001"],
     }), encoding="utf-8")
-    monkeypatch.setattr(cli.curacion, "_leer_video_para_raw", lambda c: b"video")
-    monkeypatch.setattr(cli.curacion, "_leer_sidecar_para_raw", lambda c: b"{}")
     monkeypatch.setattr(cli.curacion, "extraer_perfiles_de_video", lambda *a, **k: ([
         {"frame": 10, "text": label, "g": [0, 1.5, 2.0], "nr": 10, "quality": [0.5, 0.8, 0.4, 0.6]}
     ], object(), 0))

@@ -61,15 +61,16 @@ def _pedir_etiqueta_al_mantenedor(label: str, *, entrada=input, salida=print) ->
     return False
 
 
-def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print) -> bool:
+def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, salida_error=None) -> bool:
     if args.etiqueta_confirmada:
         return True
     if sys.stdin.isatty():
         return _pedir_etiqueta_al_mantenedor(payload["label"], entrada=entrada, salida=salida)
-    print(
+    if salida_error is None:
+        salida_error = lambda mensaje: print(mensaje, file=sys.stderr)
+    salida_error(
         "La etiqueta está pendiente de confirmación. Pide al mantenedor que confirme "
-        f"{payload['label']!r} y vuelve a ejecutar con --etiqueta-confirmada.",
-        file=sys.stderr,
+        f"{payload['label']!r} y vuelve a ejecutar con --etiqueta-confirmada."
     )
     return False
 
@@ -93,7 +94,7 @@ def _rutas_material(payload: dict, args) -> tuple[Path, Path, Path]:
     return raiz, ruta_json, ruta_video
 
 
-def _cargar_captura_db(db, payload: dict, *, registrar: bool, aplicar: bool):
+def _cargar_captura_db(db, payload: dict, *, registrar: bool):
     from app import modo_developer
     from app.models import DeveloperCapture
 
@@ -113,8 +114,6 @@ def _cargar_captura_db(db, payload: dict, *, registrar: bool, aplicar: bool):
             "Usa --registrar o ejecuta antes marcar_captura_developer.py --registrar --aplicar."
         )
     cuenta = modo_developer.resolver_cuenta_manual(db, payload)
-    if not aplicar:
-        return None, cuenta
     return None, cuenta
 
 
@@ -164,6 +163,10 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str, *, 
 def _validar_dataset(dataset_dir: Path) -> None:
     validador = dataset_dir / "validar.py"
     if not validador.is_file():
+        print(
+            f"Aviso: no existe {validador}; el dataset se actualizó sin ejecutar validar.py.",
+            file=sys.stderr,
+        )
         return
     resultado = subprocess.run(
         [sys.executable, str(validador)],
@@ -231,7 +234,6 @@ def main(argv: list[str] | None = None) -> int:
         sidecar_rel = ruta_json.relative_to(raiz).as_posix()
         video_rel = ruta_video.relative_to(raiz).as_posix()
         sidecar_bytes = ruta_json.read_bytes()
-        video_bytes = ruta_video.read_bytes()
         captura_datos = {
             "uuid": payload["uuid"],
             "label": payload["label"],
@@ -245,8 +247,6 @@ def main(argv: list[str] | None = None) -> int:
             "sidecar_size": len(sidecar_bytes),
             "duration_ms": payload["duration_ms"],
             "metadata": payload["metadata"],
-            "_video_path": str(ruta_video),
-            "_sidecar_path": str(ruta_json),
         }
         manifiesto_path = dataset_dir / "manifest.json"
         if not manifiesto_path.is_file():
@@ -256,8 +256,8 @@ def main(argv: list[str] | None = None) -> int:
         version_nueva = curacion.siguiente_version(version_actual)
 
         with SessionLocal() as db:
-            captura, cuenta = _cargar_captura_db(db, payload, registrar=args.registrar, aplicar=args.aplicar)
-            estado_base = captura.label_status if captura is not None else "pendiente_confirmacion"
+            captura, cuenta = _cargar_captura_db(db, payload, registrar=args.registrar)
+            estado_base = captura.label_status if captura is not None else None
             video_en_manifiesto = next(
                 (v for v in manifiesto_previo.get("videos", []) if v.get("capture_uuid") == payload["uuid"]),
                 None,
