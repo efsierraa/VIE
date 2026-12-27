@@ -1422,7 +1422,7 @@
   }
 
   function estadoIngestaDe(captura) {
-    if (!captura || !captura.ingestado_at) return "pendiente";
+    if (!captura || captura.ingestado_at === null || captura.ingestado_at === undefined) return "pendiente";
     return captura.ingested_from === "manual" ? "manual" : "subida";
   }
 

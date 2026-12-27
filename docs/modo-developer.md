@@ -240,7 +240,7 @@ falta, resolviendo una cuenta activa con `developer_mode` por usuario y código 
 conjunto; el consentimiento se conserva con la fecha `created_at` del sidecar, que es
 la misma que usó el guardado original. Un segundo `--aplicar` es idempotente; si se
 indica otra `dataset_version` sobre una captura ya marcada, sin `--forzar` devuelve
-conflicto.
+conflicto; con `--forzar` se cambia la versión y se renueva `ingestado_at`.
 
 La marca no modifica `email_status`, `label_status` ni los archivos locales, y nunca
 escribe bytes del video en la base. La etiqueta de guía es `capture.label` del JSON

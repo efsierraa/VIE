@@ -835,7 +835,7 @@ def test_cli_marcar_ingesta_manual_dry_run_aplica_y_conflicto(client, entorno, t
     with SessionLocal() as db:
         fila = db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).one()
         assert fila.dataset_version == "2026-12-27.1"
-        assert fila.ingestado_at == marca
+        assert fila.ingestado_at >= marca
 
     html = client.get("/developer").text
     assert "Base de datos" in html
@@ -948,3 +948,21 @@ def test_validar_sidecar_manual_rechaza_fechas_y_surrogados():
             json.dumps(logs_surrogate).encode("ascii")
         )
     assert exc.value.clave == "error.api.developer_logs_invalidos"
+
+    recorte_flotante = _sidecar_minimo(
+        duration_ms=1000,
+        recorte={"inicio_ms": 0.5, "fin_ms": 900},
+        metadata={
+            "recorte": {
+                "inicio_ms": 0,
+                "fin_ms": 900,
+                "origen": "humano_seleccion",
+                "aplicado": False,
+            }
+        },
+    )
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_sidecar_manual(
+            json.dumps(recorte_flotante).encode("ascii")
+        )
+    assert exc.value.clave == "error.api.developer_metadatos_invalidos"

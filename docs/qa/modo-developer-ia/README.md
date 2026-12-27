@@ -51,14 +51,14 @@
   `#lab-ia` sin botón de cámara (`en_menu: true`, `separador_antes: true`,
   `en_tarjeta: false`, texto `Configuración de cámara`). Al pulsar la acción se cerró
   el menú y se abrió `#dialogo-config-camara` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId cea7011d…`) seleccionable, la estabilización por ráfaga y
+  (`fake_device_0`, `deviceId c747dd3a…`) seleccionable, la estabilización por ráfaga y
   sin la casilla `#config-camara-restauracion-ia`. Se seleccionó `fake_device_0` y se
   marcó la casilla de estabilización (`seleccion: {texto_seleccionado: "fake_device_0",
   estabilizacion_marcada: true}`); **Guardar** cerró el diálogo y devolvió el foco a
-  `#menu-toggle` (`foco_toggle: true`), con `vie_camara_id = cea7011df96626b4005cd07c005fad02e142fcd24d4ba0d41990ebbabb80cf36`
+  `#menu-toggle` (`foco_toggle: true`), con `vie_camara_id = c747dd3a2330ab27d1c729b805fa390e5706aa80dd61268ab8864e4ae7cd47c1`
   y `vie_estabilizacion_imagen = "1"` en `localStorage`. El código de
   `CamaraDispositivo` aplica `deviceId: {exact: id}` a la cámara guardada; el sidecar
-  de la captura registró el mismo `device_id` `cea7011d…`. Al reabrir el diálogo desde
+  de la captura registró el mismo `device_id` `c747dd3a…`. Al reabrir el diálogo desde
   el menú y pulsar `Escape`, el diálogo cerró, el foco volvió a `#menu-toggle` y
   `aria-expanded` quedó en `false`. En móvil el menú abrió a 206 px de panel y el
   diálogo quedó a 356 px, ambos sin desborde horizontal.
@@ -67,22 +67,22 @@
   servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
   se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
   Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
-  ["captura:f1f98de0-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  ["captura:2676fd30-…", "carpeta"]`): el estado siguió mostrando la carpeta
   `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
 - **Guardado local:** al guardar se escribieron en el manejador OPFS
-  `captura-f1f98de0-c382-4d46-9170-66e23013b417.webm` (83 401 bytes, `video/webm`) y
-  `captura-f1f98de0-c382-4d46-9170-66e23013b417.json` (5 335 bytes,
+  `captura-2676fd30-569b-44d8-9f9f-619eee39e137.webm` (76 498 bytes, `video/webm`) y
+  `captura-2676fd30-569b-44d8-9f9f-619eee39e137.json` (5 087 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:f1f98de0-c382-4d46-9170-66e23013b417`.
+  `captura:2676fd30-569b-44d8-9f9f-619eee39e137`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `cea7011d…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `c747dd3a…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 83401`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 76498`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
@@ -93,8 +93,8 @@
    `developer_captures` con `ingestado_at` e `ingested_from='manual'` y recargar
    `/developer`, el chip cambió a **Ingerida (manual)** (`manual`) sin cambiar etiqueta
    ni envío. La página mantuvo `scrollWidth == clientWidth` (1265/1265 en escritorio y
-   390/390 en móvil) y en escritorio el `.table-wrap` midió 1014/1014 sin scroll
-   horizontal interno.
+  390/390 en móvil) y en escritorio el `.table-wrap` midió 1014/1014 (y la tabla
+  1014/1014) sin scroll horizontal interno.
  - **Etiqueta y lista:** la etiqueta `JTC000282490061`, notas y confianza alta se
    guardaron; la tabla muestra «Pendiente de confirmación», «No enviada» y «Sin
    marcar» en Base de datos. La fila tiene `data-tiene-video="1"`, muestra

@@ -700,8 +700,6 @@ def _leer_fecha_utc(valor, *, obligatoria: bool = False) -> datetime | None:
         momento = datetime.fromisoformat(texto_fecha.replace("Z", "+00:00"))
     except ValueError as exc:
         raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
-    if momento.tzinfo is None:
-        momento = momento.replace(tzinfo=timezone.utc)
     return momento.astimezone(timezone.utc).replace(tzinfo=None)
 
 
@@ -810,11 +808,15 @@ def _payload_sidecar(contenido: bytes) -> dict:
     if recorte_crudo is None:
         recorte = recorte_meta
     elif isinstance(recorte_crudo, dict):
-        try:
-            inicio = int(recorte_crudo.get("inicio_ms"))
-            fin = int(recorte_crudo.get("fin_ms"))
-        except (TypeError, ValueError) as exc:
-            raise CapturaInvalida("error.api.developer_metadatos_invalidos") from exc
+        inicio = recorte_crudo.get("inicio_ms")
+        fin = recorte_crudo.get("fin_ms")
+        if (
+            not isinstance(inicio, int)
+            or isinstance(inicio, bool)
+            or not isinstance(fin, int)
+            or isinstance(fin, bool)
+        ):
+            raise CapturaInvalida("error.api.developer_metadatos_invalidos")
         limite = duracion or MAX_DURACION_MS
         if not (0 <= inicio < fin <= limite):
             raise CapturaInvalida("error.api.developer_metadatos_invalidos")
@@ -917,7 +919,15 @@ def cargar_sidecar_manual(
         if ruta_video is not None:
             raise CapturaInvalida("error.api.developer_video_no_coincide")
         return payload
-    ruta_v = Path(ruta_video) if ruta_video is not None else ruta.with_name(payload["video_archivo"])
+    if ruta_video is not None:
+        ruta_v = Path(ruta_video)
+    else:
+        nombre = payload["video_archivo"]
+        if Path(nombre).name != nombre or ".." in Path(nombre).parts:
+            raise CapturaInvalida("error.api.developer_archivo_invalido")
+        ruta_v = ruta.parent.joinpath(nombre)
+        if ruta_v.parent.resolve() != ruta.parent.resolve():
+            raise CapturaInvalida("error.api.developer_archivo_invalido")
     if not ruta_v.is_file():
         raise CapturaInvalida("error.api.developer_video_requerido")
     tamano = ruta_v.stat().st_size
@@ -1057,6 +1067,9 @@ def registrar_captura_manual(
     except IntegrityError as exc:
         db.rollback()
         raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
+    except CapturaInvalida:
+        db.rollback()
+        raise
     except Exception as exc:
         db.rollback()
         raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc
@@ -1085,6 +1098,7 @@ def marcar_ingesta_manual(
         if aplicar:
             captura.dataset_version = version
             captura.ingested_from = "manual"
+            captura.ingestado_at = utcnow()
             try:
                 db.commit()
                 db.refresh(captura)

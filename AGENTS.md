@@ -494,7 +494,8 @@ python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--
    coincida con ellos. Por defecto es dry-run.
 2. Con `--aplicar` escribe `ingestado_at` e `ingested_from = "manual"` y, solo si se
    indica, `dataset_version`. Con `--registrar` crea la fila si falta para una cuenta
-   activa con `developer_mode`; con `--forzar` corrige una `dataset_version` ya marcada.
+   activa con `developer_mode`; con `--forzar` corrige una `dataset_version` ya marcada
+   y renueva `ingestado_at`.
 3. La marca no guarda el video en la base, no cambia `email_status` ni `label_status`,
    no confirma la etiqueta y no modifica `datasets/escaneo-guias/`. La inclusión del
    video en el dataset curado es un PR de curación aparte con su manifiesto, pruebas,

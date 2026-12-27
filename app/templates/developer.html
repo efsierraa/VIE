@@ -151,7 +151,7 @@
         {% for c in capturas %}
         {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
         {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
-        {% set estado_ingesta = 'manual' if c.ingestado_at and c.ingested_from == 'manual' else ('subida' if c.ingestado_at else 'pendiente') %}
+        {% set estado_ingesta = 'manual' if c.ingestado_at is not none and c.ingested_from == 'manual' else ('subida' if c.ingestado_at is not none else 'pendiente') %}
         <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if c.tiene_video else '0' }}" data-email-status="{{ (c.email_status or 'no_enviado')|e }}">
           <td>{{ c.label }}<br><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
           <td>{{ c.created_at|dt }}</td>
