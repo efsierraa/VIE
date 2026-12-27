@@ -9,6 +9,7 @@
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
   const CLAVE_ESTABILIZACION = "vie_estabilizacion_imagen";
   const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
+  const RUTA_SCRIPT_CONFIGURACION = "/static/js/configuracion_camara.js";
   const MS_CARGA_SCRIPT = 10000;
 
   let generacionCamaras = 0;
@@ -30,14 +31,81 @@
   let ultimoEstadoRestauracionStorage = "";
   let ultimoEstadoEstabilizacionStorage = "";
 
-  const scriptPropio = typeof document !== "undefined" ? document.currentScript : null;
-  let noncePropio = "";
-  if (scriptPropio) {
-    noncePropio = scriptPropio.nonce || "";
-    if (!noncePropio && typeof scriptPropio.getAttribute === "function") {
-      noncePropio = scriptPropio.getAttribute("nonce") || "";
+  function leerNonceScript(script) {
+    if (!script) return "";
+    let nonce = "";
+    try {
+      if (typeof script.nonce === "string") nonce = script.nonce;
+    } catch (err) {
+      nonce = "";
     }
+    if (!nonce && typeof script.getAttribute === "function") {
+      try {
+        const atributo = script.getAttribute("nonce");
+        if (typeof atributo === "string") nonce = atributo;
+      } catch (err) {
+        /* sin atributo nonce */
+      }
+    }
+    return nonce;
   }
+
+  function rutaScriptConfiguracionValida(url) {
+    if (!url || typeof url !== "string") return false;
+    let base = "http://localhost";
+    try {
+      if (window.location && window.location.origin) base = window.location.origin;
+    } catch (err) {
+      /* origen por defecto */
+    }
+    if (typeof URL === "function") {
+      let baseUrl = base + "/";
+      try {
+        if (window.location && typeof window.location.href === "string"
+          && window.location.href) baseUrl = window.location.href;
+      } catch (err) {
+        baseUrl = base + "/";
+      }
+      try {
+        const destino = new URL(url, baseUrl);
+        if (destino.origin !== base) return false;
+        return destino.pathname === RUTA_SCRIPT_CONFIGURACION;
+      } catch (err) {
+        return false;
+      }
+    }
+    if (url.indexOf("\\") !== -1) return false;
+    if (url.charAt(0) === "/" && url.charAt(1) === "/") return false;
+    const indiceQuery = url.indexOf("?");
+    const indiceHash = url.indexOf("#");
+    let fin = url.length;
+    if (indiceQuery !== -1 && indiceQuery < fin) fin = indiceQuery;
+    if (indiceHash !== -1 && indiceHash < fin) fin = indiceHash;
+    let ruta = url.slice(0, fin);
+    const absoluta = /^(https?):\/\/([^/?#]+)(\/.*)$/.exec(ruta);
+    if (absoluta) {
+      let hostActual = "";
+      try {
+        if (window.location && window.location.host) {
+          hostActual = String(window.location.host).toLowerCase();
+        } else if (window.location && window.location.origin) {
+          const origen = /^https?:\/\/([^/]+)$/.exec(String(window.location.origin).toLowerCase());
+          if (origen) hostActual = origen[1];
+        }
+      } catch (err) {
+        hostActual = "";
+      }
+      if (!hostActual || absoluta[2].toLowerCase() !== hostActual) return false;
+      ruta = absoluta[3];
+    } else if (ruta.indexOf("://") !== -1) {
+      return false;
+    }
+    if (ruta.charAt(0) !== "/") ruta = "/" + ruta;
+    return ruta === RUTA_SCRIPT_CONFIGURACION;
+  }
+
+  const scriptPropio = typeof document !== "undefined" ? document.currentScript : null;
+  let noncePropio = leerNonceScript(scriptPropio);
   if (!noncePropio && typeof document !== "undefined"
     && typeof document.querySelectorAll === "function") {
     try {
@@ -48,11 +116,8 @@
         const src = typeof candidato.getAttribute === "function"
           ? candidato.getAttribute("src")
           : candidato.src;
-        if (typeof src !== "string" || src.indexOf("configuracion_camara.js") === -1) continue;
-        noncePropio = candidato.nonce || "";
-        if (!noncePropio && typeof candidato.getAttribute === "function") {
-          noncePropio = candidato.getAttribute("nonce") || "";
-        }
+        if (!rutaScriptConfiguracionValida(src)) continue;
+        noncePropio = leerNonceScript(candidato);
         if (noncePropio) break;
       }
     } catch (err) {
@@ -87,6 +152,17 @@
       console.debug("t:", err);
     }
     return clave;
+  }
+
+  function mensajeCompuesto() {
+    const partes = [];
+    for (let i = 0; i < arguments.length; i += 1) {
+      const parte = arguments[i];
+      if (typeof parte !== "string") continue;
+      const limpia = parte.trim();
+      if (limpia) partes.push(limpia);
+    }
+    return partes.join(" ");
   }
 
   function almacenLocal() {
@@ -355,6 +431,43 @@
     });
   }
 
+  function capturarEstadoRestauracionPrevio() {
+    const estado = { propia: false, descriptor: null, valor: undefined };
+    try {
+      estado.propia = Object.prototype.hasOwnProperty.call(window, "RestauracionBarras");
+      estado.valor = window.RestauracionBarras;
+      if (estado.propia && typeof Object.getOwnPropertyDescriptor === "function") {
+        estado.descriptor = Object.getOwnPropertyDescriptor(window, "RestauracionBarras") || null;
+      }
+    } catch (err) {
+      /* estado no inspeccionable */
+    }
+    return estado;
+  }
+
+  function limpiarRestauracionParcial(estadoPrevio, objetoCargado) {
+    if (!objetoCargado || apiRestauracion()) return;
+    let actual;
+    try {
+      actual = window.RestauracionBarras;
+    } catch (err) {
+      return;
+    }
+    if (actual !== objetoCargado) return;
+    if (estadoPrevio && actual === estadoPrevio.valor) return;
+    try {
+      if (estadoPrevio && estadoPrevio.propia && estadoPrevio.descriptor) {
+        Object.defineProperty(window, "RestauracionBarras", estadoPrevio.descriptor);
+      } else if (estadoPrevio && estadoPrevio.propia) {
+        window.RestauracionBarras = estadoPrevio.valor;
+      } else {
+        delete window.RestauracionBarras;
+      }
+    } catch (err) {
+      console.debug("limpiar restauración parcial:", err);
+    }
+  }
+
   function invalidarRestauracion(limpiarFallo) {
     generacionRestauracion += 1;
     promesaRestauracion = null;
@@ -390,8 +503,18 @@
       return Promise.reject(new Error(texto("js.porteria.modulo_url_invalida")));
     }
     const generacion = ++generacionRestauracion;
+    const estadoPrevio = capturarEstadoRestauracionPrevio();
+    let objetoCargado = null;
     const promesa = cargarScript(url, {
-      validar: function () { return Boolean(apiRestauracion()); },
+      validar: function () {
+        if (apiRestauracion()) return true;
+        try {
+          objetoCargado = window.RestauracionBarras || null;
+        } catch (err) {
+          objetoCargado = null;
+        }
+        return false;
+      },
       errorInvalido: texto("js.porteria.modulo_no_disponible"),
     }).then(function () {
       if (generacion !== generacionRestauracion) return null;
@@ -406,6 +529,7 @@
       falloRestauracion = false;
       return cargada;
     }).catch(function (err) {
+      limpiarRestauracionParcial(estadoPrevio, objetoCargado);
       if (generacion === generacionRestauracion) {
         if (promesaRestauracion === promesa) promesaRestauracion = null;
         falloRestauracion = true;
@@ -574,10 +698,27 @@
     select.appendChild(opcion);
   }
 
+  function vaciarElemento(el) {
+    if (!el) return;
+    if (typeof el.replaceChildren === "function") {
+      el.replaceChildren();
+      return;
+    }
+    if (typeof el.removeChild === "function") {
+      try {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        return;
+      } catch (err) {
+        console.debug("vaciar elemento:", err);
+      }
+    }
+    el.textContent = "";
+  }
+
   function pintarListaCamaras(camaras) {
     const select = elemento("config-camara-select");
     if (!select) return { hayDispositivos: false, hayEtiquetasVacias: false };
-    select.replaceChildren();
+    vaciarElemento(select);
     agregarOpcion(select, "", texto("config_camara.automatica"));
     const guardada = leerCamaraGuardada();
     let encontrada = !guardada;
@@ -695,7 +836,7 @@
     const guardar = elemento("config-camara-guardar");
     if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "true");
     if (select) {
-      select.replaceChildren();
+      vaciarElemento(select);
       agregarOpcion(select, "", texto("config_camara.automatica"));
       select.disabled = true;
     }
@@ -714,8 +855,10 @@
       if (!cargaCamarasVigente(dialogo, generacion)) return;
       sincronizarPreferencias();
       const preferencias = hayCasillaPreferencias();
-      estadoCamara(texto("js.porteria.camara_requiere_https")
-        + (preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""));
+      estadoCamara(mensajeCompuesto(
+        texto("js.porteria.camara_requiere_https"),
+        preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""
+      ));
       finalizarCarga(form, guardar, puedeGuardarConfiguracion(select));
       return;
     }
@@ -732,8 +875,10 @@
       if (!cargaCamarasVigente(dialogo, generacion)) return;
       sincronizarPreferencias();
       const preferencias = hayCasillaPreferencias();
-      estadoCamara(texto("js.porteria.no_acceder_camara")
-        + (preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""));
+      estadoCamara(mensajeCompuesto(
+        texto("js.porteria.no_acceder_camara"),
+        preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""
+      ));
       if (permitir) {
         permitir.textContent = texto("js.porteria.reintentar");
         if (permitir.dataset) permitir.dataset.accion = "reintentar";
@@ -880,8 +1025,10 @@
       } else if (nombre === "NotFoundError") {
         sincronizarPreferencias();
         const preferencias = hayCasillaPreferencias();
-        estadoCamara(texto("js.porteria.ninguna_camara")
-          + (preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""));
+        estadoCamara(mensajeCompuesto(
+          texto("js.porteria.ninguna_camara"),
+          preferencias ? texto("js.porteria.guardar_solo_preferencias") : ""
+        ));
         permitir.hidden = true;
         if (select) select.disabled = true;
         finalizarCarga(form, guardar, puedeGuardarConfiguracion(select));
@@ -898,6 +1045,9 @@
         permitir.disabled = false;
         if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
         actualizarBotonGuardar();
+      } else if (dialogo && dialogo.dataset
+        && dialogo.dataset.permisoEnCurso === tokenPermiso) {
+        delete dialogo.dataset.permisoEnCurso;
       }
     }
   }
@@ -910,7 +1060,8 @@
         if (typeof revertir === "function") revertirLista.push(revertir);
       },
       revertir: function () {
-        let completa = true;
+        let fallidas = 0;
+        const aplicadas = revertirLista.length;
         while (revertirLista.length) {
           const revertirPreferencia = revertirLista.pop();
           let revertida = false;
@@ -920,12 +1071,23 @@
             console.debug("revertir preferencia:", err);
             revertida = false;
           }
-          if (!revertida) completa = false;
+          if (!revertida) fallidas += 1;
         }
-        actualizarMarcasStorage();
-        return completa;
+        try {
+          actualizarMarcasStorage();
+        } catch (err) {
+          console.debug("actualizar marcas storage:", err);
+        }
+        return { completa: fallidas === 0, fallidas: fallidas, aplicadas: aplicadas };
       },
     };
+  }
+
+  function resincronizarTrasFallo() {
+    restaurarSeleccionCamaraDesdeAlmacen();
+    sincronizarPreferencias();
+    if (elemento("config-camara-restauracion-ia")) actualizarEstadoRestauracion();
+    actualizarBotonGuardar();
   }
 
   function restauracionForzadaActiva() {
@@ -964,7 +1126,11 @@
     if (estabilizacion && !estabilizacion.disabled
       && estabilizacion.checked !== preferenciaEstActual) {
       if (!guardarPreferenciaEstabilizacion(estabilizacion.checked)) {
-        avisoCamara(texto("js.porteria.no_guardar_estabilizacion"), true);
+        const resultado = transaccion.revertir();
+        resincronizarTrasFallo();
+        avisoCamara(texto(resultado.completa
+          ? "js.porteria.no_guardar_estabilizacion"
+          : "js.porteria.reversion_incompleta"), true);
         return;
       }
       transaccion.aplicar(function () {
@@ -974,11 +1140,9 @@
     if (restauracion && !restauracionForzada && !restauracion.disabled
       && restauracion.checked !== preferenciaActual) {
       if (!guardarPreferenciaRestauracion(restauracion.checked)) {
-        const revertida = transaccion.revertir();
-        restaurarSeleccionCamaraDesdeAlmacen();
-        sincronizarPreferencias();
-        actualizarBotonGuardar();
-        avisoCamara(texto(revertida
+        const resultado = transaccion.revertir();
+        resincronizarTrasFallo();
+        avisoCamara(texto(resultado.completa
           ? "js.porteria.no_guardar_restauracion"
           : "js.porteria.reversion_incompleta"), true);
         return;
@@ -1000,11 +1164,9 @@
     if (camaraDisponible && !preferenciaFaltante
       && select.value !== camaraPrevia) {
       if (!guardarCamaraSeleccionada(select.value)) {
-        const revertida = transaccion.revertir();
-        restaurarSeleccionCamaraDesdeAlmacen();
-        sincronizarPreferencias();
-        actualizarBotonGuardar();
-        avisoCamara(texto(revertida
+        const resultado = transaccion.revertir();
+        resincronizarTrasFallo();
+        avisoCamara(texto(resultado.completa
           ? "js.porteria.no_guardar_preferencia"
           : "js.porteria.reversion_incompleta"), true);
         return;
