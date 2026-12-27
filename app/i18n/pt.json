@@ -3488,6 +3488,7 @@
   "developer.carpeta_permiso": "Sem permissão de escrita na pasta local.",
   "developer.local_error": "Não foi possível salvar a captura na pasta local. Tente novamente.",
   "developer.hash_error": "Não foi possível calcular a impressão digital do vídeo. Este navegador precisa de HTTPS e crypto.subtle para guardá-lo.",
+  "developer.video_descargado_aviso": "Vídeo baixado para a pasta de downloads do navegador; o JSON fica em Baixar JSON.",
   "developer.video_local_faltante": "O vídeo desta captura não está neste navegador; só pode ser enviado de onde foi salvo.",
   "developer.video_no_disponible": "Vídeo local não disponível neste navegador.",
   "developer.confirmar_borrar_local": "O vídeo e o JSON já foram enviados ao suporte. Quer apagá-los também da sua pasta local?",

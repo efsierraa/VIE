@@ -300,7 +300,7 @@ def _validar_camara(camara_cruda) -> dict | None:
             lista = _lista_camara(capacidades_crudas.get(clave_lista))
             if lista:
                 capacidades[clave_lista] = lista
-    return {
+    camara = {
         "device_id": _texto_corto(camara_cruda.get("device_id"), 128),
         "etiqueta": _texto_corto(camara_cruda.get("etiqueta"), 120),
         "facing_mode": _texto_corto(camara_cruda.get("facing_mode"), 24),
@@ -310,6 +310,18 @@ def _validar_camara(camara_cruda) -> dict | None:
         "relacion_aspecto": _numero_camara(camara_cruda.get("relacion_aspecto"), 20),
         "capacidades": capacidades,
     }
+    if not (
+        camara["device_id"]
+        or camara["etiqueta"]
+        or camara["facing_mode"]
+        or camara["ancho_px"]
+        or camara["alto_px"]
+        or camara["fps"]
+        or camara["relacion_aspecto"]
+        or capacidades
+    ):
+        return None
+    return camara
 
 
 def validar_metadata(raw: str | None, duracion_ms: int | None = None) -> dict:
@@ -642,13 +654,10 @@ def guardar_captura(
         updated_at=ahora,
     )
     conjunto = getattr(user, "conjunto", None)
-    try:
-        sidecar_bytes(
-            captura,
-            conjunto_codigo=getattr(conjunto, "code", "") or "",
-        )
-    except CapturaInvalida as exc:
-        raise CapturaInvalida("error.api.developer_logs_invalidos") from exc
+    sidecar_bytes(
+        captura,
+        conjunto_codigo=getattr(conjunto, "code", "") or "",
+    )
     try:
         db.add(captura)
         db.commit()
@@ -717,9 +726,9 @@ def _linea_camara(captura: DeveloperCapture) -> str:
         return "—"
     etiqueta = camara.get("etiqueta") or "sin nombre"
     device_id = camara.get("device_id") or "sin id"
-    ancho = camara.get("ancho_px") or 0
-    alto = camara.get("alto_px") or 0
-    fps = camara.get("fps") or 0
+    ancho = int(_numero_camara(camara.get("ancho_px"), 20_000))
+    alto = int(_numero_camara(camara.get("alto_px"), 20_000))
+    fps = _numero_camara(camara.get("fps"), 240)
     partes = [
         etiqueta,
         f"id {device_id}",
@@ -764,7 +773,7 @@ def validar_video_para_envio(
 ) -> tuple[str, str]:
     """Comprueba que el video subido coincide con la ficha de la captura."""
     if not captura.sha256:
-        if video_bytes:
+        if captura.tiene_video or video_bytes:
             raise CapturaInvalida("error.api.developer_video_no_coincide")
         return "", ""
     if not video_bytes:

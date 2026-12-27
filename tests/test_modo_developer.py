@@ -648,6 +648,15 @@ def test_validar_metadata_camara_sanea():
     assert camara["capacidades"]["ancho"] == {"min": 0, "max": 0}
     assert camara["capacidades"]["facing_modes"] == ["x" * 24]
     assert modo_developer.validar_metadata("{}", 1000)["camara"] is None
+    assert modo_developer.validar_metadata('{"camara": {}}', 1000)["camara"] is None
+    assert modo_developer.validar_metadata('{"camara": {"otro": 1}}', 1000)["camara"] is None
+
+
+def test_video_heredado_sin_sha_no_se_envia():
+    captura = DeveloperCapture(sha256=None, video_size=0, video_key="viejo.webm")
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_video_para_envio(captura, None)
+    assert exc.value.clave == "error.api.developer_video_no_coincide"
 
 
 def test_sidecar_conserva_la_identidad_de_la_captura(client, entorno):

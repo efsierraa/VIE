@@ -308,18 +308,29 @@
   }
 
   async function escribirArchivoLocal(carpeta, nombre, contenido) {
+    let existia = true;
+    try {
+      await carpeta.getFileHandle(nombre);
+    } catch (err) {
+      existia = false;
+    }
     let archivo = null;
     let escritor = null;
     try {
       archivo = await carpeta.getFileHandle(nombre, {create: true});
       escritor = await archivo.createWritable();
-      try {
-        await escritor.write(contenido);
-      } finally {
-        await escritor.close();
-      }
+      await escritor.write(contenido);
+      await escritor.close();
+      escritor = null;
     } catch (err) {
-      err.archivoTocado = Boolean(escritor);
+      if (escritor) {
+        try {
+          await escritor.abort();
+        } catch (abortErr) {
+          console.debug("abortar archivo local:", abortErr);
+        }
+      }
+      err.archivoTocado = Boolean(archivo) && !existia;
       throw err;
     }
   }
@@ -1353,7 +1364,12 @@
       estado.capturaPendienteLocal = null;
       estado.guardadaUuid = captura.uuid;
       agregarFilaCaptura(captura);
-      mostrarAviso("developer.guardado_ok");
+      revisarVideosLocales().catch((err) => console.debug("revisar videos locales:", err));
+      if (!soportaCarpetaLocal && conVideo) {
+        mostrarAviso("developer.video_descargado_aviso");
+      } else {
+        mostrarAviso("developer.guardado_ok");
+      }
       mostrarEstado("developer.estado_guardada");
       if (enviarDespues) uuidParaEnviar = estado.guardadaUuid;
     } catch (err) {
@@ -1569,16 +1585,9 @@
         mostrarEstado("developer.estado_error_envio");
         return;
       }
-      if (necesitaVideo) {
-        try {
-          await borrarAlmacenLocal(claveVideoLocal(uuid));
-        } catch (err) {
-          console.debug("borrar video local:", err);
-        }
-      }
       if (estado.guardadaUuid === uuid) mostrarAviso("developer.enviado_ok");
       mostrarEstado("developer.estado_enviado");
-      await ofrecerBorrarArchivosLocales(datos.captura || {});
+      await ofrecerBorrarArchivosLocales(datos.captura || {}, uuid, necesitaVideo);
     } catch (err) {
       console.error("enviar captura:", err);
       actualizarEstadoEnvioFila(uuid, "error");
@@ -1594,10 +1603,25 @@
     }
   }
 
-  async function ofrecerBorrarArchivosLocales(captura) {
-    if (!captura || !carpetaLocal || typeof carpetaLocal.removeEntry !== "function") return;
+  async function borrarBlobEnviado(uuid, necesitaVideo) {
+    if (!necesitaVideo || !uuid) return;
+    try {
+      await borrarAlmacenLocal(claveVideoLocal(uuid));
+    } catch (err) {
+      console.debug("borrar video local:", err);
+    }
+  }
+
+  async function ofrecerBorrarArchivosLocales(captura, uuid, necesitaVideo) {
+    if (!captura || !carpetaLocal || typeof carpetaLocal.removeEntry !== "function") {
+      await borrarBlobEnviado(uuid, necesitaVideo);
+      return;
+    }
     const archivos = [captura.video_archivo, captura.json_archivo].filter(Boolean);
-    if (!archivos.length) return;
+    if (!archivos.length) {
+      await borrarBlobEnviado(uuid, necesitaVideo);
+      return;
+    }
     if (!confirm(texto("developer.confirmar_borrar_local"))) {
       mostrarAviso("developer.local_conservado_ok");
       return;
@@ -1611,6 +1635,7 @@
         console.debug("borrar archivo local:", err);
       }
     }
+    await borrarBlobEnviado(uuid, necesitaVideo);
     if (borrados) mostrarAviso("developer.local_borrado_ok");
     else mostrarError("developer.borrar_local_error");
   }
@@ -1634,7 +1659,6 @@
       .map(async (fila) => {
         const boton = fila.querySelector("[data-enviar-captura]");
         if (!boton || boton.dataset.revisado === "1") return;
-        boton.dataset.revisado = "1";
         let blob = null;
         let lecturaFallida = false;
         try {
@@ -1643,7 +1667,9 @@
           lecturaFallida = true;
           console.debug("leer video local:", err);
         }
-        if (lecturaFallida || blob instanceof Blob) return;
+        if (lecturaFallida) return;
+        boton.dataset.revisado = "1";
+        if (blob instanceof Blob) return;
         const aviso = document.createElement("span");
         aviso.className = "small";
         aviso.textContent = texto("developer.video_no_disponible");
@@ -1925,6 +1951,7 @@
     dialogo.addEventListener("close", () => {
       generacionCamarasDev += 1;
       if (form) form.setAttribute("aria-busy", "false");
+      if (permitir) permitir.disabled = false;
       if (estabilizacion) delete estabilizacion.dataset.editado;
       if (ultimoDisparadorCamara && ultimoDisparadorCamara.isConnected) {
         ultimoDisparadorCamara.focus();

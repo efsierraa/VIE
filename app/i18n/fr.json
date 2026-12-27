@@ -3488,6 +3488,7 @@
   "developer.carpeta_permiso": "Aucune autorisation d’écriture pour le dossier local.",
   "developer.local_error": "La capture n’a pas pu être enregistrée dans le dossier local. Réessayez.",
   "developer.hash_error": "L’empreinte de la vidéo n’a pas pu être calculée. Ce navigateur nécessite HTTPS et crypto.subtle pour l’enregistrer.",
+  "developer.video_descargado_aviso": "Vidéo téléchargée dans le dossier Téléchargements du navigateur ; le JSON se trouve dans Télécharger le JSON.",
   "developer.video_local_faltante": "La vidéo de cette capture n’est pas dans ce navigateur ; elle ne peut être envoyée que depuis l’appareil où elle a été enregistrée.",
   "developer.video_no_disponible": "Vidéo locale non disponible dans ce navigateur.",
   "developer.confirmar_borrar_local": "La vidéo et son JSON ont déjà été envoyés au soutien. Les supprimer aussi de votre dossier local ?",

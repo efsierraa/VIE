@@ -154,9 +154,11 @@ El navegador conserva el video y el sidecar JSON en el equipo de la persona:
   carpeta local** abre el selector para cambiar de dirección sin perder la carpeta
   anterior si se cancela. El navegador solo expone el nombre de la carpeta, no su
   ruta absoluta; la interfaz muestra ese nombre y recuerda el manejador para seguir
-  escribiendo en la misma carpeta entre recargas.
-- Sin esa API, descarga el video a la carpeta de descargas del navegador; el JSON
-  queda disponible en la acción **Descargar JSON** de la fila.
+  escribiendo en la misma carpeta entre recargas. El hash SHA-256 del video usa
+  `crypto.subtle`, disponible solo en contexto seguro (HTTPS o localhost); si falta,
+  la página avisa que necesita HTTPS y no guarda el video.
+- Sin esa API, descarga el video a la carpeta de descargas del navegador con un aviso
+  visible que indica que el JSON queda en **Descargar JSON**, la acción de la fila.
 - Mientras la captura no se envía, el video también queda en IndexedDB del navegador
   (`vie_developer_local`, clave `captura:<uuid>`) para poder subirlo al enviar o
   reintentar. Al recibir `enviado`, ese blob se borra de IndexedDB y el de capturas

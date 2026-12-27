@@ -7452,6 +7452,12 @@ async def enviar_captura_developer(
             raise _captura_http_error(exc, request) from exc
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
+    elif not ya_enviado and not captura.sha256 and largo_declarado not in (None, 0):
+        # Una captura solo-logs con Content-Length explícito no drena el cuerpo
+        # para rechazar el video inesperado sin gastar CPU en descartarlo.
+        raise HTTPException(
+            400, i18n.tr(request, "error.api.developer_video_no_coincide")
+        )
     elif drenar:
         # Cuerpo inesperado o ya enviado: se descarta por bloques para no dejar
         # la conexión a medias, sin retener el video en memoria.
@@ -7513,8 +7519,6 @@ def descargar_json_developer(
         content=datos,
         media_type="application/json",
         headers={
-            "Content-Disposition": (
-                f'attachment; filename="{quote(nombre_json, safe=".-")}"'
-            )
+            "Content-Disposition": f'attachment; filename="{quote(nombre_json, safe="")}"'
         },
     )

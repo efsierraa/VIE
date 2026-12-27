@@ -169,9 +169,9 @@
 <p id="estado-restauracion" hidden
    data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}"
    data-worker-restauracion="{{ estatico('/static/js/restauracion_worker.js') }}">{{ t('guarda.estado_restauracion') }}</p>
-{% set mostrar_restauracion_camara = false %}
-{% set ayuda_config_camara_clave = 'developer.camara_config_ayuda' %}
-{% include "_configuracion_camara.html" %}
+{% with mostrar_restauracion_camara = false, ayuda_config_camara_clave = 'developer.camara_config_ayuda' %}
+  {% include "_configuracion_camara.html" %}
+{% endwith %}
 {% endblock %}
 
 {% block scripts %}
