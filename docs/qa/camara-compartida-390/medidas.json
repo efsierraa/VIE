@@ -15,7 +15,7 @@
     "guarda_camara": {
       "antes": {
         "en_menu": true,
-        "despues_separador": true,
+        "disparador_despues_de_separador": true,
         "menu_abierto": true
       },
       "estado": {
@@ -52,7 +52,7 @@
     "guarda_paquetes_camara": {
       "antes": {
         "en_menu": true,
-        "despues_separador": true,
+        "disparador_despues_de_separador": true,
         "menu_abierto": true
       },
       "estado": {
@@ -89,7 +89,7 @@
     "developer_camara": {
       "antes": {
         "en_menu": true,
-        "despues_separador": true,
+        "disparador_despues_de_separador": true,
         "menu_abierto": true
       },
       "estado": {
@@ -130,7 +130,7 @@
     "historial_camara": {
       "antes": {
         "en_menu": true,
-        "despues_separador": true,
+        "disparador_despues_de_separador": true,
         "menu_abierto": true
       },
       "estado": {
@@ -247,14 +247,28 @@
       "client_width": 390
     },
     "historial_movil_camara": {
+      "antes": {
+        "en_menu": true,
+        "disparador_despues_de_separador": true,
+        "menu_abierto": true
+      },
       "estado": {
         "abierto": true,
-        "scroll_width": 390,
-        "client_width": 390,
+        "menu_cerrado": true,
+        "select": true,
+        "guardar": true,
+        "permitir": true,
+        "estabilizacion": true,
+        "restauracion": false,
         "dialogo_scroll_width": 356,
         "dialogo_client_width": 356,
-        "restauracion": false,
-        "estabilizacion": true
+        "scroll_width": 390,
+        "client_width": 390
+      },
+      "foco": {
+        "abierto": false,
+        "foco_menu_toggle": true,
+        "aria_expanded": "false"
       }
     }
   },

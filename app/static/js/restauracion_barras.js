@@ -46,9 +46,13 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+  // La ruta del laboratorio es fija en el enrutador de la app (sin prefijo de
+  // idioma en la URL); se centraliza aquí y solo se consulta con
+  // rutaEsDeveloper().
   const RUTAS_DEVELOPER = Object.freeze(["/developer", "/developer/"]);
-  const CLAVE_ESTADO_RESTAURACION = "__vieRestauracionBarrasEstado";
-  const CLAVE_PAGEHIDE_RESTAURACION = "__vieRestauracionBarrasPagehide";
+  // Un único espacio con nombre propio agrupa el estado compartido entre
+  // evaluaciones del módulo y evita claves globales sueltas que colisionen.
+  const ESPACIO_GLOBAL_RESTAURACION = "__vieRestauracionBarras";
 
   // Sobrescritura en memoria para el laboratorio /developer: activa la
   // restauración sin escribir la preferencia del navegador. Solo vale dentro
@@ -56,20 +60,29 @@
   // bfcache ni filtrarse a /guarda o /guarda/paquetes.
   // El estado compartido en window evita que una reevaluación del módulo deje
   // manejadores de pagehide duplicados o banderas desincronizadas.
-  const estadoRestauracion = (() => {
+  const espacioRestauracion = (() => {
+    const crearEspacio = () => ({
+      estado: { restauracionForzada: false },
+      pagehideInstalado: false,
+    });
     if (typeof window !== "undefined" && window) {
-      const existente = window[CLAVE_ESTADO_RESTAURACION];
-      if (existente && typeof existente === "object") return existente;
-      const nuevo = { restauracionForzada: false };
       try {
-        window[CLAVE_ESTADO_RESTAURACION] = nuevo;
+        const existente = window[ESPACIO_GLOBAL_RESTAURACION];
+        if (existente && typeof existente === "object"
+          && existente.estado && typeof existente.estado === "object") {
+          return existente;
+        }
+        const nuevo = crearEspacio();
+        window[ESPACIO_GLOBAL_RESTAURACION] = nuevo;
+        return nuevo;
       } catch (err) {
         // Sin window extensible se conserva el estado local del módulo.
       }
-      return nuevo;
     }
-    return { restauracionForzada: false };
+    return crearEspacio();
   })();
+
+  const estadoRestauracion = espacioRestauracion.estado;
 
   function rutaEsDeveloper(ruta) {
     return typeof ruta === "string" && RUTAS_DEVELOPER.includes(ruta);
@@ -102,18 +115,16 @@
   }
 
   if (typeof window !== "undefined" && window
-    && typeof window.addEventListener === "function") {
-    let manejadorPagehide = window[CLAVE_PAGEHIDE_RESTAURACION];
-    if (typeof manejadorPagehide !== "function") {
-      manejadorPagehide = () => {
-        limpiarRestauracionForzada();
-      };
-      try {
-        window[CLAVE_PAGEHIDE_RESTAURACION] = manejadorPagehide;
-      } catch (err) {
-        // Sin window extensible se registra igual; el estado local sigue vivo.
-      }
+    && typeof window.addEventListener === "function"
+    && !espacioRestauracion.pagehideInstalado) {
+    const manejadorPagehide = () => {
+      limpiarRestauracionForzada();
+    };
+    try {
       window.addEventListener("pagehide", manejadorPagehide);
+      espacioRestauracion.pagehideInstalado = true;
+    } catch (err) {
+      // Si registrar o marcar falla se reintenta en la próxima evaluación.
     }
   }
 
@@ -140,12 +151,17 @@
 
   // Persiste la preferencia compartida del navegador en localStorage.
   // En /developer con la sobrescritura forzada activa la preferencia
-  // compartida es de solo lectura: nunca se escribe localStorage y se devuelve
-  // false para que el llamador no asuma persistencia. Sin forzado activo (por
-  // ejemplo fuera de /developer o tras forzarRestauracionIa(false)) se guarda
-  // con normalidad. El estado efectivo se consulta con restauracionIaActiva().
+  // compartida es de solo lectura: nunca se escribe localStorage. En ese modo
+  // devolver true significa que la preferencia solicitada coincide con el
+  // estado forzado en memoria y queda aplicada solo en memoria, sin persistir;
+  // guardar false devuelve false porque no puede desactivar el modo forzado.
+  // Sin forzado activo (por ejemplo fuera de /developer o tras
+  // forzarRestauracionIa(false)) se guarda con normalidad y un fallo real de
+  // localStorage (ausente o setItem lanza) devuelve false para que el diálogo
+  // avise y no cierre como si se hubiera guardado. El estado efectivo se
+  // consulta con restauracionIaActiva().
   function guardarRestauracionIa(activa) {
-    if (restauracionForzadaActiva()) return false;
+    if (restauracionForzadaActiva()) return Boolean(activa);
     try {
       // Sin localStorage no hay persistencia entre sesiones; se devuelve false
       // para que el diálogo avise y no cierre como si se hubiera guardado.

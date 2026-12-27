@@ -489,8 +489,13 @@ global.localStorage = {
 };
 const ruta = require.resolve("./app/static/js/restauracion_barras.js");
 const primeraApi = require(ruta);
+const espacioPrimero = window.__vieRestauracionBarras;
 delete require.cache[ruta];
 const api = require(ruta);
+const espacioCompartido = Boolean(espacioPrimero)
+  && window.__vieRestauracionBarras === espacioPrimero;
+const clavesSueltas = ["__vieRestauracionBarrasEstado", "__vieRestauracionBarrasPagehide"]
+  .filter((clave) => Object.prototype.hasOwnProperty.call(window, clave));
 const rutas = {
   developer: api.rutaEsDeveloper("/developer"),
   conBarra: api.rutaEsDeveloper("/developer/"),
@@ -537,7 +542,7 @@ const guardaConPreferencia = api.restauracionIaActiva();
 const guardarEnGuarda = api.guardarRestauracionIa(false);
 const trasGuardarEnGuarda = store.get("vie_restauracion_ia");
 process.stdout.write(JSON.stringify({
-  rutas, pagehideListeners,
+  rutas, pagehideListeners, espacioCompartido, clavesSueltas,
   antes, forzado, forzada, forzadaPura, forzadaPrimeraApi, trasForzar,
   guardarForzadoTrue, guardarForzadoFalse, siguenForzada, trasGuardarForzado, escriturasForzado,
   trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi, forzarParaRuta,
@@ -567,13 +572,15 @@ process.stdout.write(JSON.stringify({
             "nula": False,
         },
         "pagehideListeners": 1,
+        "espacioCompartido": True,
+        "clavesSueltas": [],
         "antes": False,
         "forzado": True,
         "forzada": True,
         "forzadaPura": True,
         "forzadaPrimeraApi": True,
         "trasForzar": "0",
-        "guardarForzadoTrue": False,
+        "guardarForzadoTrue": True,
         "guardarForzadoFalse": False,
         "siguenForzada": True,
         "trasGuardarForzado": "0",
@@ -601,6 +608,79 @@ process.stdout.write(JSON.stringify({
             ["vie_restauracion_ia", "0"],
             ["vie_restauracion_ia", "0"],
         ],
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_guardar_restauracion_ia_semantica_de_fallo_y_modo_forzado():
+    script = r"""
+const errores = [];
+console.error = (...args) => errores.push(args.length);
+const escrituras = [];
+function storageQueFalla() {
+  return {
+    getItem() { return "0"; },
+    setItem(clave, valor) {
+      escrituras.push([clave, String(valor)]);
+      throw new Error("cuota");
+    },
+    removeItem() {},
+  };
+}
+const listeners = {};
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+};
+global.document = {};
+global.localStorage = storageQueFalla();
+const api = require("./app/static/js/restauracion_barras.js");
+const falloSetItemTrue = api.guardarRestauracionIa(true);
+const falloSetItemFalse = api.guardarRestauracionIa(false);
+const intentosConFallo = escrituras.length;
+global.localStorage = undefined;
+const sinStorageTrue = api.guardarRestauracionIa(true);
+const sinStorageFalse = api.guardarRestauracionIa(false);
+const forzado = api.forzarRestauracionIa(true);
+escrituras.length = 0;
+global.localStorage = storageQueFalla();
+const forzadoTrue = api.guardarRestauracionIa(true);
+const forzadoFalse = api.guardarRestauracionIa(false);
+const intentosForzado = escrituras.length;
+const siguientesForzado = api.restauracionIaActiva();
+process.stdout.write(JSON.stringify({
+  falloSetItemTrue, falloSetItemFalse, intentosConFallo,
+  sinStorageTrue, sinStorageFalse,
+  forzado, forzadoTrue, forzadoFalse, intentosForzado, siguientesForzado,
+  errores: errores.length,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "falloSetItemTrue": False,
+        "falloSetItemFalse": False,
+        "intentosConFallo": 2,
+        "sinStorageTrue": False,
+        "sinStorageFalse": False,
+        "forzado": True,
+        "forzadoTrue": True,
+        "forzadoFalse": False,
+        "intentosForzado": 0,
+        "siguientesForzado": True,
+        "errores": 2,
     }
 
 
