@@ -217,11 +217,11 @@ acercar el código. El límite de lectura depende de los píxeles que la cámara
 recorte; detalle y bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
-**Configuración de cámara**: en `/guarda`, `/guarda/paquetes` y `/developer`, el menú flotante incluye
+**Configuración de cámara**: en `/guarda`, `/guarda/paquetes`, `/developer` y `/admin/historial`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan en este dispositivo los
 tres visores de portería y paquetes, la cámara de documentos y el diálogo de foto de
 escritorio (paquete, documento y soporte), y para activar o desactivar la **estabilización por ráfaga** y la **restauración
-experimental con IA** (en `/developer` la restauración se fuerza activa y no muestra casilla). El diálogo está en `/guarda`, `/guarda/paquetes` y `/developer`; la
+experimental con IA** (en `/developer` la restauración se fuerza activa y no muestra casilla; queda aislada en memoria y no modifica la preferencia compartida de `/guarda`). El diálogo es compartido (misma interfaz) y está en `/guarda`, `/guarda/paquetes`, `/developer`, `/admin/historial` y `/soporte`; en `/soporte` se abre con un botón en línea junto a los controles de foto y no hay menú flotante ni asistente, y `/admin/soporte` no tiene configuración de cámara. La
 preferencia de cámara se comparte en este navegador con la cámara de documentos y el
 diálogo de foto. Las tres preferencias se guardan en el navegador. La estabilización está
 desactivada por defecto: con ella activa, el lector de cada visor y la cámara de
@@ -394,7 +394,7 @@ recibe el video al enviarlo por correo. La captura queda pendiente de confirmaci
 modifica `datasets/escaneo-guias/`. En `/developer` la cámara se elige con
 **Configuración de cámara** del menú flotante (misma preferencia del navegador que `/guarda`), con
 respaldo automático si la guardada no está disponible; la restauración experimental
-sigue activa y la referencia y las especificaciones de la cámara grabada se guardan
+sigue activa, aislada en memoria y sin modificar la preferencia compartida de `/guarda`, y la referencia y las especificaciones de la cámara grabada se guardan
 en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanear código**, la primera tarjeta de

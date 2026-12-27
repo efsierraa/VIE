@@ -1066,7 +1066,7 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert "async function leerJsonRespuesta(respuesta)" in js
     assert "objetoJson(await leerJsonRespuesta(respuesta))" in js
 
-    # En /soporte no se pinta el menú flotante ni el diálogo.
+    # En /soporte no se pinta el menú flotante ni el diálogo del asistente.
     soporte = client.get("/soporte").text
     assert 'class="fab"' not in soporte
     assert 'id="dialogo-asistente"' not in soporte
@@ -1109,6 +1109,52 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert 'aria-controls="dialogo-asistente"' in residente
 
 
+def test_soporte_incluye_configuracion_camara_inline_y_dialogo_sin_estabilizacion_ni_restauracion(client):
+    login(client, "guarda1")
+    soporte = client.get("/soporte").text
+
+    botones = re.search(
+        r'<div[^>]*\bclass="[^"]*\bsoporte-botones\b[^"]*"[^>]*>(.*?)</div>',
+        soporte,
+        re.S,
+    )
+    assert botones is not None
+    bloque = botones.group(1)
+    assert 'id="soporte-foto"' in bloque
+    input_foto = soporte.split('id="soporte-foto"', 1)[1].split(">", 1)[0]
+    assert 'capture="environment"' in input_foto
+    assert 'id="soporte-tomar-foto"' in bloque
+    assert re.search(
+        r'<button(?=[^>]*\bclass="[^"]*\bsecundario\b)(?=[^>]*\bdata-abrir-config-camara\b)[^>]*>',
+        bloque,
+    )
+    assert soporte.count("data-abrir-config-camara") == 1
+
+    assert 'id="dialogo-config-camara"' in soporte
+    assert 'id="config-camara-select"' in soporte
+    assert "/static/js/configuracion_camara.js" in soporte
+    assert 'id="config-camara-estabilizacion"' not in soporte
+    assert 'id="config-camara-estabilizacion-ayuda"' not in soporte
+    assert 'id="config-camara-estabilizacion-sin-modulo"' not in soporte
+    assert 'id="config-camara-restauracion-ia"' not in soporte
+    assert 'id="config-camara-restauracion-ayuda"' not in soporte
+
+    assert 'class="fab"' not in soporte
+    assert 'id="menu-panel"' not in soporte
+    assert 'id="dialogo-asistente"' not in soporte
+    assert "asistente.js" not in soporte
+
+
+def test_admin_soporte_sin_disparador_ni_dialogo_de_camara(client):
+    login(client, "admin1")
+    pagina = client.get("/admin/soporte")
+    assert pagina.status_code == 200
+    html = pagina.text
+    assert "data-abrir-config-camara" not in html
+    assert 'id="dialogo-config-camara"' not in html
+    assert 'id="config-camara-estabilizacion"' not in html
+
+
 def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
     _mock_modelo(monkeypatch)
     login(client, "residente1")
@@ -1141,7 +1187,7 @@ def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
         assert 'aria-controls="dialogo-asistente"' in html_ruta
         assert "asistente.js" in html_ruta
 
-    # /soporte sigue sin menú flotante ni diálogo.
+    # /soporte sigue sin menú flotante ni diálogo del asistente.
     soporte = client.get("/soporte").text
     assert 'class="fab"' not in soporte
     assert 'id="dialogo-asistente"' not in soporte

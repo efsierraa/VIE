@@ -46,6 +46,887 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+  // Contrato de sincronización de la ruta del laboratorio: el enrutador de la
+  // app define `/developer` (sin prefijo de idioma); base.html la publica en
+  // <body data-rutas-developer="/developer /developer/">. La variante con barra
+  // final se conserva por compatibilidad hacia atrás y no implica coincidencia
+  // exacta: rutaEsDeveloper normaliza barras finales/duplicadas y query/hash
+  // antes de comparar, así que `/developer` y `/developer/` se aceptan como
+  // equivalentes. Si cambia la ruta en el enrutador, actualizar a la vez
+  // base.html y este único fallback, que la API expone con
+  // rutasDeveloperFallback() para modo_developer.js.
+  // El módulo puede evaluarse antes de que exista el body (carga
+  // diferida/dinámica), así que las rutas se resuelven perezosamente en el
+  // primer uso y se cachean en cuanto el atributo aparece; si el valor crudo
+  // del atributo cambia o desaparece, la caché se invalida al comparar. El
+  // fallback conservador solo cubre entornos sin DOM/body o plantillas sin el
+  // atributo (por ejemplo Node/VM); no se cachea para permitir que un body
+  // posterior aporte las rutas reales. La API pública expone `RUTAS_DEVELOPER`
+  // con esta misma resolución perezosa.
+  const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
+  function rutasDeveloperFallback() {
+    return RUTAS_DEVELOPER_FALLBACK;
+  }
+  let rutasDeveloperDomCache = null;
+  let rutasDeveloperDomCrudo = null;
+  function leerRutasDeveloperDom() {
+    try {
+      if (typeof document === "undefined" || !document || !document.body) {
+        rutasDeveloperDomCache = null;
+        rutasDeveloperDomCrudo = null;
+        return null;
+      }
+      const body = document.body;
+      const candidatos = [
+        body.dataset && typeof body.dataset.rutasDeveloper === "string"
+          ? body.dataset.rutasDeveloper
+          : null,
+        typeof body.getAttribute === "function"
+          ? body.getAttribute("data-rutas-developer")
+          : null,
+      ];
+      for (const valor of candidatos) {
+        if (typeof valor !== "string" || !valor.trim()) continue;
+        // La caché se valida contra el valor crudo del atributo: si cambia
+        // (o desaparece) se recalcula; si no, se evita volver a dividir.
+        if (rutasDeveloperDomCache && valor === rutasDeveloperDomCrudo) {
+          return rutasDeveloperDomCache;
+        }
+        const rutas = valor.split(/\s+/).filter(Boolean);
+        if (rutas.length > 0) {
+          rutasDeveloperDomCrudo = valor;
+          rutasDeveloperDomCache = Object.freeze(rutas);
+          return rutasDeveloperDomCache;
+        }
+      }
+    } catch (err) {
+      // Sin acceso al body se usa el fallback conservador.
+      console.debug("leer rutas developer del DOM:", err);
+    }
+    rutasDeveloperDomCache = null;
+    rutasDeveloperDomCrudo = null;
+    return null;
+  }
+  function rutasDeveloperVigentes() {
+    const rutasDom = leerRutasDeveloperDom();
+    if (rutasDom) return rutasDom;
+    return rutasDeveloperFallback();
+  }
+  // Un único espacio con nombre propio agrupa el estado compartido entre
+  // evaluaciones del módulo y el registro de manejadores de ciclo de vida; no
+  // hay registro paralelo en Symbol ni claves globales sueltas. Reemplazar
+  // `window.__vieRestauracionBarras` retira los listeners del namespace
+  // anterior y conserva como pendientes los que no se pudieron retirar (o las
+  // altas que fallaron después de poder haberse registrado), para reintentar su
+  // retiro en la próxima evaluación.
+  const ESPACIO_GLOBAL_RESTAURACION = "__vieRestauracionBarras";
+  // Evento que avisa que window.RestauracionBarras ya quedó instalada; los
+  // consumidores pueden escucharlo sin parchear la propiedad global.
+  const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
+  // Opciones explícitas compartidas entre alta y retiro de listeners de ciclo
+  // de vida para que removeEventListener coincida con addEventListener.
+  const OPCIONES_MANEJADOR = Object.freeze({ capture: false });
+  const TIPOS_MANEJADORES = Object.freeze([
+    "pagehide",
+    "pageshow",
+    "popstate",
+    "hashchange",
+    "visibilitychange",
+  ]);
+  const CAMPOS_MANEJADORES = Object.freeze({
+    pagehide: "manejadorPagehide",
+    pageshow: "manejadorPageshow",
+    popstate: "manejadorPopstate",
+    hashchange: "manejadorHashchange",
+    visibilitychange: "manejadorVisibilitychange",
+  });
+
+  // Sobrescritura en memoria para el laboratorio /developer: activa la
+  // restauración sin escribir la preferencia del navegador. Solo vale dentro
+  // de la ruta /developer; se descarta en pagehide, al salir de /developer
+  // (pageshow, popstate, hashchange, visibilitychange) y al aplicar
+  // forzarRestauracionIa fuera de /developer. La consulta
+  // restauracionForzadaActiva es pura y no limpia estado; los consumidores de
+  // ruta (restauracionIaActiva y guardarRestauracionIa) realizan la limpieza
+  // explícita si el evento no llegó. En una carga normal de /developer no se
+  // limpia un forzado legítimo.
+  // El estado compartido en window evita que una reevaluación del módulo deje
+  // manejadores de ciclo de vida duplicados o banderas desincronizadas.
+  function crearEspacioRestauracion() {
+    return {
+      estado: { restauracionForzada: false },
+      manejadorPagehide: null,
+      manejadorPageshow: null,
+      manejadorPopstate: null,
+      manejadorHashchange: null,
+      manejadorVisibilitychange: null,
+      manejadoresPendientes: {},
+    };
+  }
+
+  function espacioRestauracionValido(espacio) {
+    return Boolean(espacio && typeof espacio === "object"
+      && espacio.estado && typeof espacio.estado === "object");
+  }
+
+  function eliminarPendienteDeTipo(coleccion, tipo) {
+    if (!coleccion || typeof coleccion !== "object") return true;
+    if (!Object.prototype.hasOwnProperty.call(coleccion, tipo)) return true;
+    try {
+      delete coleccion[tipo];
+      return true;
+    } catch (err) {
+      console.debug("limpiar pendiente restauración:", err);
+    }
+    try {
+      coleccion[tipo] = [];
+      return true;
+    } catch (err) {
+      console.debug("vaciar pendiente restauración:", err);
+      return false;
+    }
+  }
+
+  function asegurarCamposEspacio(espacio) {
+    if (!espacio || typeof espacio !== "object") return;
+    for (const tipo of TIPOS_MANEJADORES) {
+      const campo = CAMPOS_MANEJADORES[tipo];
+      if (typeof espacio[campo] === "undefined") {
+        try {
+          espacio[campo] = null;
+        } catch (err) {
+          console.debug("preparar campo manejador restauración:", err);
+        }
+      }
+    }
+    try {
+      if (!espacio.manejadoresPendientes
+        || typeof espacio.manejadoresPendientes !== "object") {
+        espacio.manejadoresPendientes = {};
+      }
+      const coleccion = espacio.manejadoresPendientes;
+      for (const tipo of Object.keys(coleccion)) {
+        let valor;
+        try {
+          valor = coleccion[tipo];
+        } catch (err) {
+          console.debug("leer pendiente restauración:", err);
+          continue;
+        }
+        const lista = normalizarPendientes(valor);
+        if (lista.length === 0) {
+          eliminarPendienteDeTipo(coleccion, tipo);
+          continue;
+        }
+        const limpio = Array.isArray(valor)
+          && valor.length === lista.length
+          && valor.every((manejador, indice) => manejador === lista[indice]);
+        if (limpio) continue;
+        try {
+          coleccion[tipo] = lista;
+        } catch (err) {
+          console.debug("normalizar pendiente restauración:", err);
+        }
+      }
+    } catch (err) {
+      console.debug("preparar pendientes restauración:", err);
+    }
+  }
+
+  function normalizarPendientes(valor) {
+    const lista = [];
+    let base;
+    try {
+      base = Array.isArray(valor)
+        ? valor
+        : (typeof valor === "function" ? [valor] : []);
+    } catch (err) {
+      console.debug("normalizar pendientes restauración:", err);
+      return lista;
+    }
+    try {
+      for (const manejador of base) {
+        if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
+          lista.push(manejador);
+        }
+      }
+    } catch (err) {
+      console.debug("recorrer pendientes restauración:", err);
+    }
+    return lista;
+  }
+
+  function coleccionPendientesEspacio(espacio) {
+    if (!espacio || typeof espacio !== "object") return null;
+    try {
+      if (!espacio.manejadoresPendientes
+        || typeof espacio.manejadoresPendientes !== "object") {
+        espacio.manejadoresPendientes = {};
+      }
+      return espacio.manejadoresPendientes;
+    } catch (err) {
+      console.debug("leer pendientes restauración:", err);
+      return null;
+    }
+  }
+
+  function guardarPendientesDeTipo(espacio, tipo, valor) {
+    const coleccion = coleccionPendientesEspacio(espacio);
+    if (!coleccion) return false;
+    const lista = normalizarPendientes(valor);
+    if (lista.length === 0) return eliminarPendienteDeTipo(coleccion, tipo);
+    try {
+      coleccion[tipo] = lista;
+      return true;
+    } catch (err) {
+      console.debug("guardar pendiente restauración:", err);
+      return false;
+    }
+  }
+
+  function manejadoresPendientesDeTipo(espacio, tipo) {
+    // Lectura pura: normaliza la vista devuelta pero no reescribe la
+    // colección; las escrituras viven en agregar/quitar/guardar. Así las
+    // lecturas repetidas no fallan ni parecen mutar espacios sellados.
+    const coleccion = coleccionPendientesEspacio(espacio);
+    if (!coleccion) return [];
+    let valor;
+    try {
+      valor = coleccion[tipo];
+    } catch (err) {
+      console.debug("leer pendiente restauración:", err);
+      return [];
+    }
+    if (typeof valor === "undefined") return [];
+    return normalizarPendientes(valor);
+  }
+
+  function actualizarPendientesDeTipo(espacio, tipo, mutar) {
+    const coleccion = coleccionPendientesEspacio(espacio);
+    if (!coleccion) return false;
+    if (typeof mutar !== "function") return false;
+    let valor;
+    try {
+      valor = coleccion[tipo];
+    } catch (err) {
+      console.debug("leer pendiente restauración:", err);
+      return false;
+    }
+    // Se parte siempre de un arreglo nuevo construido a partir de la lista
+    // actual y la mutación se aplica solo a esa copia; la referencia
+    // persistida nunca se modifica directamente. Si el guardado falla, la
+    // lista previa queda intacta sin necesidad de revertir mutaciones
+    // parciales, y el resultado refleja si se pudo persistir.
+    const nueva = normalizarPendientes(valor);
+    let aplicada;
+    try {
+      aplicada = mutar(nueva);
+    } catch (err) {
+      console.debug("mutar pendiente restauración:", err);
+      return false;
+    }
+    // El callback también puede rechazar la mutación (elemento ausente): no
+    // hay cambio que persistir y se informa éxito.
+    if (aplicada === false) return true;
+    return guardarPendientesDeTipo(espacio, tipo, nueva);
+  }
+
+  function agregarManejadorPendiente(espacio, tipo, manejador) {
+    if (!espacioRestauracionValido(espacio) || typeof manejador !== "function") {
+      return false;
+    }
+    const lista = manejadoresPendientesDeTipo(espacio, tipo);
+    if (lista.indexOf(manejador) >= 0) return true;
+    return actualizarPendientesDeTipo(espacio, tipo, (destino) => {
+      destino.push(manejador);
+      return true;
+    });
+  }
+
+  function quitarManejadorPendiente(espacio, tipo, manejador) {
+    const lista = manejadoresPendientesDeTipo(espacio, tipo);
+    if (lista.indexOf(manejador) < 0) return true;
+    return actualizarPendientesDeTipo(espacio, tipo, (destino) => {
+      const indice = destino.indexOf(manejador);
+      if (indice < 0) return false;
+      destino.splice(indice, 1);
+      return true;
+    });
+  }
+
+  function capturarReferenciasManejadores(espacio) {
+    // Lectura tolerante: también se usa para recuperar referencias de un
+    // espacio previo que falló al inicializarse, aunque su estado no sea
+    // válido o alguna propiedad lance al leerse. Cada tipo se captura por
+    // separado para no perder los ya recuperados.
+    if (!espacio || typeof espacio !== "object") return null;
+    const referencias = {};
+    for (const tipo of TIPOS_MANEJADORES) {
+      const campo = CAMPOS_MANEJADORES[tipo];
+      let actual = null;
+      try {
+        if (typeof espacio[campo] === "function") actual = espacio[campo];
+      } catch (err) {
+        console.debug("leer manejador previo restauración:", err);
+      }
+      const pendientes = manejadoresPendientesDeTipo(espacio, tipo);
+      if (actual || pendientes.length > 0) {
+        referencias[tipo] = { actual, pendientes };
+      }
+    }
+    return referencias;
+  }
+
+  function trasladarReferenciasManejadores(espacio, referencias) {
+    if (!espacioRestauracionValido(espacio) || !referencias) return;
+    asegurarCamposEspacio(espacio);
+    for (const tipo of TIPOS_MANEJADORES) {
+      const ref = referencias[tipo];
+      if (!ref) continue;
+      const campo = CAMPOS_MANEJADORES[tipo];
+      if (typeof ref.actual === "function") {
+        if (typeof espacio[campo] !== "function") {
+          try {
+            espacio[campo] = ref.actual;
+          } catch (err) {
+            console.debug("conservar manejador previo restauración:", err);
+          }
+        } else if (espacio[campo] !== ref.actual) {
+          agregarManejadorPendiente(espacio, tipo, ref.actual);
+        }
+      }
+      for (const pendiente of ref.pendientes || []) {
+        agregarManejadorPendiente(espacio, tipo, pendiente);
+      }
+    }
+  }
+
+  const ESPACIO_GLOBAL_RESPALDO_RESTAURACION = "__vieRestauracionBarrasRespaldo";
+  let usoEspacioRespaldo = false;
+  function leerEspacioRespaldoRestauracion() {
+    try {
+      if (typeof window === "undefined" || !window) return null;
+      const valor = window[ESPACIO_GLOBAL_RESPALDO_RESTAURACION];
+      return espacioRestauracionValido(valor) ? valor : null;
+    } catch (err) {
+      console.debug("leer respaldo espacio restauración:", err);
+      return null;
+    }
+  }
+  function guardarEspacioRespaldoRestauracion(espacio) {
+    try {
+      if (typeof window === "undefined" || !window) return null;
+      try {
+        window[ESPACIO_GLOBAL_RESPALDO_RESTAURACION] = espacio;
+      } catch (err) {
+        console.debug("guardar respaldo espacio restauración:", err);
+      }
+      const efectivo = window[ESPACIO_GLOBAL_RESPALDO_RESTAURACION];
+      return espacioRestauracionValido(efectivo) ? efectivo : null;
+    } catch (err) {
+      console.debug("verificar respaldo espacio restauración:", err);
+      return null;
+    }
+  }
+  // Las referencias recuperadas de un espacio previo que no terminó de
+  // inicializarse se tratan como inciertas: se conservan en el respaldo
+  // compartido y en su colección de pendientes para que la limpieza pueda
+  // reintentarse más tarde.
+  function trasladarReferenciasInciertasRestauracion(espacio, referencias) {
+    if (!espacioRestauracionValido(espacio) || !referencias) return;
+    const inciertas = {};
+    for (const tipo of TIPOS_MANEJADORES) {
+      const ref = referencias[tipo];
+      if (!ref) continue;
+      const pendientes = [];
+      if (typeof ref.actual === "function") pendientes.push(ref.actual);
+      for (const pendiente of ref.pendientes || []) {
+        if (typeof pendiente === "function" && pendientes.indexOf(pendiente) < 0) {
+          pendientes.push(pendiente);
+        }
+      }
+      if (pendientes.length === 0) continue;
+      inciertas[tipo] = {
+        actual: typeof ref.actual === "function" ? ref.actual : null,
+        pendientes,
+      };
+    }
+    trasladarReferenciasManejadores(espacio, inciertas);
+  }
+  function conservarReferenciasRespaldoRestauracion(candidatos, referenciasPrevias) {
+    let respaldo = leerEspacioRespaldoRestauracion();
+    if (!respaldo) respaldo = crearEspacioRestauracion();
+    try {
+      asegurarCamposEspacio(respaldo);
+    } catch (err) {
+      console.debug("preparar respaldo restauración:", err);
+    }
+    const fuentes = [];
+    if (referenciasPrevias) fuentes.push(referenciasPrevias);
+    const vistos = [];
+    for (const candidato of candidatos) {
+      if (!candidato || typeof candidato !== "object" || candidato === respaldo) {
+        continue;
+      }
+      if (vistos.indexOf(candidato) >= 0) continue;
+      vistos.push(candidato);
+      const refs = capturarReferenciasManejadores(candidato);
+      if (refs) fuentes.push(refs);
+    }
+    for (const refs of fuentes) {
+      try {
+        trasladarReferenciasInciertasRestauracion(respaldo, refs);
+      } catch (err) {
+        console.debug("conservar refs en respaldo restauración:", err);
+      }
+    }
+    try {
+      const guardado = guardarEspacioRespaldoRestauracion(respaldo);
+      if (espacioRestauracionValido(guardado)) return guardado;
+    } catch (err) {
+      console.debug("guardar respaldo de restauración:", err);
+    }
+    return respaldo;
+  }
+  const espacioRestauracion = (() => {
+    if (typeof window === "undefined" || !window) return crearEspacioRestauracion();
+    let valorPrevio;
+    let respaldoPrevio = null;
+    let actual = null;
+    let referenciasPrevias = null;
+    try {
+      let descriptor = null;
+      try {
+        descriptor = Object.getOwnPropertyDescriptor(
+          window,
+          ESPACIO_GLOBAL_RESTAURACION
+        );
+      } catch (err) {
+        console.debug("leer descriptor espacio restauración:", err);
+      }
+      try {
+        if (descriptor && typeof descriptor.get === "function") {
+          valorPrevio = descriptor.get.call(window);
+          if (descriptor.configurable === false) {
+            // Un accesor no configurable que devuelve objetos nuevos en cada
+            // lectura no sirve para conservar refs entre evaluaciones.
+            try {
+              const segunda = descriptor.get.call(window);
+              if (segunda !== valorPrevio) {
+                console.debug("espacio restauración inestable; se usa respaldo");
+                valorPrevio = undefined;
+              }
+            } catch (err) {
+              console.debug("releer espacio restauración:", err);
+              valorPrevio = undefined;
+            }
+          }
+        } else if (descriptor) {
+          valorPrevio = descriptor.value;
+        } else {
+          valorPrevio = window[ESPACIO_GLOBAL_RESTAURACION];
+        }
+      } catch (err) {
+        console.debug("leer espacio restauración previo:", err);
+      }
+      const accesorNoConfigurable = Boolean(
+        descriptor
+        && descriptor.configurable === false
+        && typeof descriptor.get === "function"
+      );
+      respaldoPrevio = leerEspacioRespaldoRestauracion();
+      actual = valorPrevio;
+      let creado = false;
+      let usarRespaldo = false;
+      if (accesorNoConfigurable && espacioRestauracionValido(respaldoPrevio)) {
+        // Se prefiere el respaldo guardado para no quedar atado a un accesor
+        // que puede devolver otro objeto en lecturas posteriores.
+        actual = respaldoPrevio;
+        usarRespaldo = true;
+      } else if (!espacioRestauracionValido(actual)) {
+        if (espacioRestauracionValido(respaldoPrevio)) {
+          actual = respaldoPrevio;
+          usarRespaldo = true;
+        } else {
+          actual = crearEspacioRestauracion();
+          creado = true;
+        }
+      }
+      const fuenteReferencias = espacioRestauracionValido(valorPrevio)
+        ? valorPrevio
+        : (usarRespaldo ? actual : null);
+      referenciasPrevias = capturarReferenciasManejadores(fuenteReferencias);
+      const referenciasRespaldo = !usarRespaldo
+        && respaldoPrevio
+        && respaldoPrevio !== actual
+        ? capturarReferenciasManejadores(respaldoPrevio)
+        : null;
+      asegurarCamposEspacio(actual);
+      trasladarReferenciasManejadores(actual, referenciasPrevias);
+      if (referenciasRespaldo) {
+        trasladarReferenciasManejadores(actual, referenciasRespaldo);
+      }
+      if (usarRespaldo) {
+        usoEspacioRespaldo = true;
+        return actual;
+      }
+      if (accesorNoConfigurable) {
+        // El espacio efectivo debe ser el mismo que se instala/consulta: se
+        // fija en la colección de respaldo y se usa siempre esa referencia.
+        let respaldo = guardarEspacioRespaldoRestauracion(actual);
+        if (!espacioRestauracionValido(respaldo)) respaldo = actual;
+        usoEspacioRespaldo = true;
+        if (respaldo !== actual) {
+          const refsActual = capturarReferenciasManejadores(actual);
+          asegurarCamposEspacio(respaldo);
+          trasladarReferenciasManejadores(respaldo, refsActual);
+        }
+        return respaldo;
+      }
+      const configurable = !descriptor || descriptor.configurable !== false;
+      if (configurable) {
+        try {
+          Object.defineProperty(window, ESPACIO_GLOBAL_RESTAURACION, {
+            configurable: true,
+            enumerable: true,
+            get() { return actual; },
+            set(nuevo) {
+              if (nuevo === actual) return;
+              const anterior = actual;
+              actual = nuevo;
+              trasladarManejadoresPendientes(anterior, nuevo);
+            },
+          });
+          return actual;
+        } catch (err) {
+          console.debug("accesor espacio restauración:", err);
+        }
+      }
+      if (!creado) {
+        // Propiedad no configurable o ajena con un espacio válido: se conserva
+        // tal cual y sus manejadores y pendientes ya quedaron capturados.
+        return actual;
+      }
+      // Propiedad no configurable o sin acceso: se intenta una asignación
+      // simple sin lanzar y se usa el espacio efectivo solo si es estable.
+      try {
+        window[ESPACIO_GLOBAL_RESTAURACION] = actual;
+      } catch (err) {
+        console.debug("asignar espacio restauración:", err);
+      }
+      let efectivo = null;
+      try {
+        const primero = window[ESPACIO_GLOBAL_RESTAURACION];
+        if (espacioRestauracionValido(primero)) {
+          const segundo = window[ESPACIO_GLOBAL_RESTAURACION];
+          if (espacioRestauracionValido(segundo) && segundo === primero) {
+            efectivo = primero;
+          }
+        }
+      } catch (err) {
+        efectivo = null;
+        console.debug("leer espacio restauración efectivo:", err);
+      }
+      if (espacioRestauracionValido(efectivo)) {
+        asegurarCamposEspacio(efectivo);
+        trasladarReferenciasManejadores(efectivo, referenciasPrevias);
+        return efectivo;
+      }
+      // No se pudo fijar un espacio estable en la propiedad global: se usa
+      // una colección de respaldo compartida entre evaluaciones para que las
+      // refs de listeners no queden en un objeto que no se vuelve a leer.
+      let respaldo = guardarEspacioRespaldoRestauracion(actual);
+      if (!espacioRestauracionValido(respaldo)) respaldo = actual;
+      usoEspacioRespaldo = true;
+      asegurarCamposEspacio(respaldo);
+      trasladarReferenciasManejadores(respaldo, referenciasPrevias);
+      return respaldo;
+    } catch (err) {
+      console.debug("iniciar espacio restauración:", err);
+      const respaldo = conservarReferenciasRespaldoRestauracion(
+        [actual, valorPrevio, respaldoPrevio],
+        referenciasPrevias
+      );
+      usoEspacioRespaldo = true;
+      return respaldo;
+    }
+  })();
+
+  const estadoRestauracion = espacioRestauracion.estado;
+
+  // El espacio compartido en window puede cambiar al reevaluar el módulo o al
+  // reemplazarse el namespace; el estado efectivo se resuelve en cada uso y no
+  // se captura solo en la evaluación que instaló los listeners. Cuando la
+  // propiedad global no permite un espacio estable se usa el respaldo local.
+  function espacioRestauracionVigente() {
+    if (usoEspacioRespaldo) return espacioRestauracion;
+    if (typeof window !== "undefined" && window) {
+      try {
+        const actual = window[ESPACIO_GLOBAL_RESTAURACION];
+        if (espacioRestauracionValido(actual)) return actual;
+      } catch (err) {
+        console.debug("leer espacio restauración:", err);
+      }
+    }
+    return espacioRestauracion;
+  }
+
+  function estadoRestauracionVigente() {
+    const espacio = espacioRestauracionVigente();
+    return espacio && espacio.estado ? espacio.estado : estadoRestauracion;
+  }
+
+  function normalizarRutaComparacion(ruta) {
+    if (typeof ruta !== "string") return "";
+    let normalizada = ruta.trim();
+    if (!normalizada) return "";
+    const corte = normalizada.search(/[?#]/);
+    if (corte >= 0) normalizada = normalizada.slice(0, corte);
+    if (!normalizada) return "";
+    normalizada = normalizada.replace(/\/{2,}/g, "/");
+    if (!normalizada.startsWith("/")) normalizada = "/" + normalizada;
+    if (normalizada.length > 1) normalizada = normalizada.replace(/\/+$/, "");
+    return normalizada || "/";
+  }
+
+  function rutaEsDeveloper(ruta) {
+    const normalizada = normalizarRutaComparacion(ruta);
+    if (!normalizada) return false;
+    for (const candidata of rutasDeveloperVigentes()) {
+      if (normalizarRutaComparacion(candidata) === normalizada) return true;
+    }
+    return false;
+  }
+
+  function rutaActualEsDeveloper() {
+    try {
+      const loc = (typeof window !== "undefined" && window.location)
+        || (typeof location !== "undefined" ? location : null);
+      if (!loc) return false;
+      return rutaEsDeveloper(loc.pathname);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function estadoDeEspacioRestauracion(espacio) {
+    if (espacio && espacio.estado && typeof espacio.estado === "object") {
+      return espacio.estado;
+    }
+    return estadoRestauracion;
+  }
+
+  function restauracionForzadaActivaEnEspacio(espacio) {
+    const estado = estadoDeEspacioRestauracion(espacio);
+    return Boolean(estado && estado.restauracionForzada) && rutaActualEsDeveloper();
+  }
+
+  function restauracionForzadaActiva() {
+    // Predicado puro: consulta el estado y la ruta vigentes sin mutar la
+    // bandera. La limpieza explícita vive en pagehide, en pageshow/popstate/
+    // hashchange/visibilitychange fuera de /developer, en forzarRestauracionIa
+    // y en los consumidores de ruta (restauracionIaActiva y
+    // guardarRestauracionIa), para que consultas repetidas de este predicado no
+    // alteren el estado compartido.
+    return restauracionForzadaActivaEnEspacio(espacioRestauracionVigente());
+  }
+
+  function limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(espacio) {
+    const estado = estadoDeEspacioRestauracion(espacio);
+    if (!estado || !estado.restauracionForzada) return;
+    if (!rutaActualEsDeveloper()) estado.restauracionForzada = false;
+  }
+
+  function limpiarRestauracionForzadaFueraDeDeveloper() {
+    limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(
+      espacioRestauracionVigente()
+    );
+  }
+
+  function forzarRestauracionIa(activa) {
+    // Solo se acepta en /developer; en cualquier otra ruta se limpia para que
+    // el modo forzado no afecte el comportamiento gobernado por la preferencia.
+    // Se exporta en la API porque modo_developer.js (script del mismo origen y
+    // con los mismos privilegios de página) lo usa para activar la
+    // sobrescritura en memoria; no concede privilegios adicionales y mantener
+    // el contrato público evita romper consumidores y pruebas. En VIE no hay
+    // navegación SPA: cada ruta es una carga de página completa, así que la
+    // sobrescritura solo se aplica/reaplica en /developer al iniciar, al abrir
+    // la cámara, al completar una carga pendiente y en pageshow (bfcache).
+    const estado = estadoRestauracionVigente();
+    estado.restauracionForzada = Boolean(activa) && rutaActualEsDeveloper();
+    return estado.restauracionForzada;
+  }
+
+  function retirarManejador(tipo, manejador) {
+    if (typeof manejador !== "function") return true;
+    if (typeof window === "undefined" || !window) return true;
+    if (typeof window.removeEventListener !== "function") return false;
+    try {
+      window.removeEventListener(tipo, manejador, OPCIONES_MANEJADOR);
+      return true;
+    } catch (err) {
+      console.debug("retirar manejador " + tipo + " restauración:", err);
+      return false;
+    }
+  }
+
+  function retirarManejadoresDeEspacio(espacio) {
+    if (!espacioRestauracionValido(espacio)) return {};
+    const fallidos = {};
+    for (const tipo of TIPOS_MANEJADORES) {
+      const campo = CAMPOS_MANEJADORES[tipo];
+      const candidatos = [];
+      const agregar = (manejador) => {
+        if (typeof manejador === "function" && candidatos.indexOf(manejador) < 0) {
+          candidatos.push(manejador);
+        }
+      };
+      agregar(espacio[campo]);
+      for (const pendiente of manejadoresPendientesDeTipo(espacio, tipo)) {
+        agregar(pendiente);
+      }
+      for (const candidato of candidatos) {
+        if (retirarManejador(tipo, candidato)) {
+          quitarManejadorPendiente(espacio, tipo, candidato);
+        } else {
+          if (!fallidos[tipo]) fallidos[tipo] = [];
+          fallidos[tipo].push(candidato);
+        }
+      }
+    }
+    return fallidos;
+  }
+
+  function trasladarManejadoresPendientes(anterior, nuevo) {
+    const fallidos = retirarManejadoresDeEspacio(anterior);
+    if (!espacioRestauracionValido(nuevo)) {
+      // Sin un espacio válido de destino, las referencias no retiradas se
+      // conservan en el espacio anterior para no perderlas.
+      for (const tipo of TIPOS_MANEJADORES) {
+        for (const fallido of fallidos[tipo] || []) {
+          agregarManejadorPendiente(anterior, tipo, fallido);
+        }
+      }
+      return;
+    }
+    asegurarCamposEspacio(nuevo);
+    for (const tipo of TIPOS_MANEJADORES) {
+      const listaFallidos = fallidos[tipo] || [];
+      if (listaFallidos.length === 0) continue;
+      const campo = CAMPOS_MANEJADORES[tipo];
+      for (const fallido of listaFallidos) {
+        if (typeof fallido !== "function") continue;
+        agregarManejadorPendiente(nuevo, tipo, fallido);
+        if (typeof nuevo[campo] !== "function") {
+          try {
+            nuevo[campo] = fallido;
+          } catch (err) {
+            console.debug("guardar referencia pendiente restauración:", err);
+          }
+        }
+      }
+    }
+  }
+
+  function crearManejadorPagehide() {
+    return () => {
+      // Resuelve el namespace vigente en el evento: si el módulo se reevaluó
+      // o el espacio cambió, limpia el estado activo y no uno huérfano.
+      const vigente = espacioRestauracionVigente();
+      if (vigente && vigente.estado && typeof vigente.estado === "object") {
+        vigente.estado.restauracionForzada = false;
+      }
+    };
+  }
+
+  function crearManejadorLimpiezaRuta() {
+    return () => {
+      // Un único manejador para pageshow, popstate, hashchange y
+      // visibilitychange: limpia solo cuando la ruta vigente ya no es
+      // /developer; dentro del laboratorio conserva el forzado legítimo (en
+      // pageshow persistido, modo_developer lo vuelve a forzar).
+      limpiarRestauracionForzadaFueraDeDeveloper();
+    };
+  }
+
+  function crearManejadorParaTipo(tipo) {
+    if (tipo === "pagehide") return crearManejadorPagehide();
+    return crearManejadorLimpiezaRuta();
+  }
+
+  function instalarManejadoresRestauracion() {
+    if (typeof window === "undefined" || !window
+      || typeof window.addEventListener !== "function") return;
+    const espacio = espacioRestauracionVigente();
+    asegurarCamposEspacio(espacio);
+    for (const tipo of TIPOS_MANEJADORES) {
+      const campo = CAMPOS_MANEJADORES[tipo];
+      const actual = espacio[campo];
+      const pendientesTipo = manejadoresPendientesDeTipo(espacio, tipo);
+      if (pendientesTipo.length > 0) {
+        let falloRetiro = false;
+        for (const pendiente of pendientesTipo) {
+          if (retirarManejador(tipo, pendiente)) continue;
+          falloRetiro = true;
+          // No se pudo retirar el manejador anterior: se conserva su
+          // referencia y se evita duplicar el listener hasta poder retirarlo.
+          if (typeof espacio[campo] !== "function") {
+            try {
+              espacio[campo] = pendiente;
+            } catch (err) {
+              console.debug("conservar manejador pendiente restauración:", err);
+            }
+          }
+        }
+        if (falloRetiro) continue;
+        if (typeof actual === "function"
+          && pendientesTipo.indexOf(actual) < 0) {
+          // El campo apunta a un manejador vigente ajeno a las referencias
+          // retiradas: se reutiliza sin duplicar listeners.
+          guardarPendientesDeTipo(espacio, tipo, []);
+          continue;
+        }
+      } else if (typeof actual === "function") {
+        // Ya está registrado para este namespace: se conserva sin duplicar.
+        continue;
+      }
+      const manejador = crearManejadorParaTipo(tipo);
+      let registrado = false;
+      try {
+        window.addEventListener(tipo, manejador, OPCIONES_MANEJADOR);
+        registrado = true;
+      } catch (err) {
+        console.debug("registrar manejador " + tipo + " restauración:", err);
+      }
+      if (registrado) {
+        try {
+          espacio[campo] = manejador;
+        } catch (err) {
+          console.debug("guardar manejador restauración:", err);
+        }
+        // Referencias previas ya retiradas: se limpia la colección sin dejar
+        // marcadores null huérfanos.
+        guardarPendientesDeTipo(espacio, tipo, []);
+        continue;
+      }
+      // Alta fallida: el navegador pudo haber registrado el listener antes de
+      // lanzar; se intenta revertir, pero como removeEventListener no confirma
+      // si realmente lo retiró, la referencia se conserva como pendiente para
+      // reintentar la limpieza en la próxima evaluación. Cada referencia
+      // pendiente se guarda una sola vez en la colección única.
+      try {
+        if (typeof window.removeEventListener === "function") {
+          window.removeEventListener(tipo, manejador, OPCIONES_MANEJADOR);
+        }
+      } catch (errRetiro) {
+        console.debug("revertir manejador " + tipo + " restauración:", errRetiro);
+      }
+      agregarManejadorPendiente(espacio, tipo, manejador);
+    }
+  }
+
+  instalarManejadoresRestauracion();
 
   function textoRestauracionDesactivada() {
     if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
@@ -59,6 +940,13 @@
   }
 
   function restauracionIaActiva() {
+    // Consumidor de ruta: si un evento de ciclo de vida no llegó a limpiar la
+    // sobrescritura al salir de /developer, se limpia aquí antes de consultar.
+    // Se toma un único espacio por operación para no mezclar namespaces si la
+    // propiedad global se reemplaza entre consultas.
+    const espacio = espacioRestauracionVigente();
+    limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(espacio);
+    if (restauracionForzadaActivaEnEspacio(espacio)) return true;
     try {
       if (typeof localStorage === "undefined") return false;
       return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
@@ -67,7 +955,36 @@
     }
   }
 
+  // Persiste la preferencia compartida del navegador en localStorage.
+  // Contrato de `guardarRestauracionIa(activa)`:
+  // - Mientras el modo forzado esté activo (/developer con sobrescritura en
+  //   memoria), la preferencia compartida es de solo lectura: nunca se escribe
+  //   localStorage y no cambia el estado. El retorno distingue la solicitud:
+  //   activa=true devuelve true (la restauración ya está activa en memoria);
+  //   activa=false devuelve RECHAZO_RESTAURACION_FORZADA (objeto centinela
+  //   congelado `{ rechazo: "restauracion_forzada" }`, consultable con
+  //   esRechazoRestauracionForzada; no es un fallo de almacenamiento y no debe
+  //   tratarse como null/false, pero el forzado no puede desactivarse por esta
+  //   vía). Los llamadores deben consultar `restauracionForzadaActiva()` antes
+  //   de guardar y omitir la escritura en ese caso; esta rama queda como red
+  //   de seguridad.
+  // - Sin forzado activo (por ejemplo fuera de /developer o tras
+  //   forzarRestauracionIa(false)) se guarda con normalidad y devuelve true si
+  //   persistió o false solo ante un fallo real de localStorage (ausente o
+  //   setItem lanza), para que el diálogo avise y no cierre como si hubiera
+  //   guardado.
+  // El estado efectivo se consulta con restauracionIaActiva().
   function guardarRestauracionIa(activa) {
+    // Snapshot único del espacio para que la limpieza y el chequeo de forzado
+    // no resuelvan namespaces distintos si la propiedad global cambia.
+    const espacio = espacioRestauracionVigente();
+    limpiarRestauracionForzadaFueraDeDeveloperEnEspacio(espacio);
+    if (restauracionForzadaActivaEnEspacio(espacio)) {
+      // Solo lectura en memoria: no se toca localStorage. `false` solicitado
+      // devuelve RECHAZO_RESTAURACION_FORZADA (centinela congelado), distinto
+      // de un fallo de almacenamiento real (false).
+      return Boolean(activa) ? true : RECHAZO_RESTAURACION_FORZADA;
+    }
     try {
       // Sin localStorage no hay persistencia entre sesiones; se devuelve false
       // para que el diálogo avise y no cierre como si se hubiera guardado.
@@ -2800,9 +3717,53 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { bandas, salidas, ranking };
   }
 
+  // Contrato de la API pública que consume el controlador de preferencias:
+  // al instalarse en window se dispara `vie-restauracion-barras-lista` (si el
+  // entorno permite eventos) para consumidores que esperan la carga diferida;
+  // `RUTAS_DEVELOPER` es un getter perezoso de las rutas del laboratorio
+  // (resuelve el DOM en el primer uso y cachea el valor crudo del atributo,
+  // recalculando si el atributo cambia o desaparece; el fallback conservador
+  // aplica solo sin DOM/body o sin el atributo) y
+  // `rutaEsDeveloper` normaliza barras finales/duplicadas y query/hash antes
+  // de comparar, de modo que acepta tanto `/developer` como `/developer/` (la
+  // variante con barra se conserva por compatibilidad hacia atrás y no exige
+  // coincidencia exacta); `restauracionForzadaActiva()` es un predicado puro
+  // que indica cuándo la preferencia es de solo lectura en /developer (sin
+  // persistencia) y los llamadores deben consultarlo antes de guardar; en modo
+  // forzado `guardarRestauracionIa(valor)` no escribe localStorage: devuelve
+  // true si valor=true coincide con el estado efectivo forzado, o
+  // RECHAZO_RESTAURACION_FORZADA (centinela congelado, ver
+  // esRechazoRestauracionForzada) si valor=false (el forzado no puede
+  // desactivarse por esta vía; el centinela no es un fallo de almacenamiento);
+  // sin forzado, devuelve true si persistió y false solo ante un fallo real de
+  // localStorage (los únicos resultados falsos de almacenamiento son `false`
+  // o el centinela, que se detecta por identidad).
+  // `restauracionIaActiva()` y `guardarRestauracionIa()` limpian de forma
+  // explícita el forzado si la ruta vigente ya no es /developer.
+  // `forzarRestauracionIa` se mantiene público para modo_developer.js (mismo
+  // origen y privilegios de página) y pruebas.
+  const RECHAZO_RESTAURACION_FORZADA = Object.freeze({
+    rechazo: "restauracion_forzada",
+  });
+  // Valor de retorno explícito de `guardarRestauracionIa(false)` cuando la
+  // preferencia es de solo lectura por el forzado en memoria: se compara por
+  // identidad contra el objeto centinela congelado y es distinto de `false`
+  // (fallo real de localStorage) y de `null` para que los consumidores puedan
+  // decidir sin confundir ambos casos. Se expone para comparar sin literales.
+  function esRechazoRestauracionForzada(resultado) {
+    return resultado === RECHAZO_RESTAURACION_FORZADA;
+  }
   const api = {
     CLAVE_RESTAURACION_IA,
+    EVENTO_API_RESTAURACION_LISTA,
+    RECHAZO_RESTAURACION_FORZADA,
+    esRechazoRestauracionForzada,
+    get RUTAS_DEVELOPER() { return rutasDeveloperVigentes(); },
+    rutasDeveloperFallback,
+    rutaEsDeveloper,
     textoRestauracionDesactivada,
+    forzarRestauracionIa,
+    restauracionForzadaActiva,
     restauracionIaActiva,
     guardarRestauracionIa,
     liberarModelosCargados,
@@ -2837,6 +3798,22 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     estimarGeometrias,
     _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada, WGSL_RESTAURACION, restaurarPerfilNormalizado },
   };
-  if (typeof window !== "undefined") window.RestauracionBarras = api;
+  function avisarApiRestauracionLista() {
+    try {
+      if (typeof window === "undefined" || !window) return;
+      if (typeof window.Event !== "function"
+        || typeof window.dispatchEvent !== "function") return;
+      window.dispatchEvent(new window.Event(EVENTO_API_RESTAURACION_LISTA));
+    } catch (err) {
+      // Sin eventos disponibles, los consumidores reintentan por sus otros
+      // caminos (DOMContentLoaded/load/pageshow/cámara).
+      console.debug("avisar API restauración:", err);
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    window.RestauracionBarras = api;
+    avisarApiRestauracionLista();
+  }
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

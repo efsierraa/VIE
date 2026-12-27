@@ -32,6 +32,7 @@
     <div class="row soporte-botones">
       <input id="soporte-foto" class="solo-lector" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" tabindex="-1" aria-label="{{ t('soporte.tomar_foto') }}">
       <button type="button" id="soporte-tomar-foto" class="secundario">{{ t('soporte.tomar_foto') }}</button>
+      <button type="button" class="secundario" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">{{ t('comun.configuracion_camara') }}</button>
       <button type="button" id="soporte-grabar" class="secundario" hidden>{{ t('soporte.grabar_pantalla') }}</button>
       <button type="button" id="soporte-cancelar-grabacion" class="secundario" hidden>{{ t('soporte.cancelar_grabacion') }}</button>
     </div>
@@ -51,6 +52,9 @@
 
   <button type="submit" id="soporte-enviar">{{ t('soporte.enviar') }}</button>
 </form>
+{% with mostrar_restauracion_camara = false, mostrar_estabilizacion_camara = false, ayuda_config_camara_clave = 'config_camara.ayuda_solo_camara' %}
+{% include "_configuracion_camara.html" %}
+{% endwith %}
 {% endblock %}
 
 {% block scripts %}

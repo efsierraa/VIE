@@ -215,11 +215,11 @@ aproximar o código. O limite de leitura depende dos pixels que a câmera entreg
 recorte; detalhes e bitácora em [docs/zoom-camara.md](docs/zoom-camara.md) e
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
-**Configurações da câmera**: em `/guarda`, `/guarda/paquetes` e `/developer`, o menu flutuante inclui
+**Configurações da câmera**: em `/guarda`, `/guarda/paquetes`, `/developer` e `/admin/historial`, o menu flutuante inclui
 **Configurações da câmera** para escolher qual câmera de vídeo os três visores de portaria
 e pacotes, a câmera de documentos e o diálogo de foto no desktop (encomenda, documento e
 suporte) usam neste dispositivo, e para ativar ou desativar a **estabilização por rajada** e a **restauração experimental
-com IA** (em `/developer` a restauração é forçada ativa e não mostra caixa). O diálogo existe em `/guarda`, `/guarda/paquetes` e `/developer`; a preferência de câmera é
+com IA** (em `/developer` a restauração é forçada ativa e não mostra caixa; fica isolada em memória e não altera a preferência compartilhada de `/guarda`). O diálogo é compartilhado (mesma interface) e existe em `/guarda`, `/guarda/paquetes`, `/developer`, `/admin/historial` e `/soporte`; em `/soporte` abre-se com um botão em linha junto aos controles de foto e não há menu flutuante nem assistente, e `/admin/soporte` não tem configurações da câmera. A preferência de câmera é
 compartilhada neste navegador com a câmera de documentos e o diálogo de foto. As três
 preferências ficam salvas no navegador. A estabilização está desativada por padrão: com
 ela ativa, o leitor de cada visor e a câmera de documentos capturam uma rajada curta,
@@ -390,7 +390,7 @@ sua cópia do repositório); o servidor não os mantém e só recebe o vídeo ao
 e-mail. A captura fica pendente de confirmação e não modifica `datasets/escaneo-guias/`.
 Em `/developer`, a câmera é escolhida em **Configurações da câmera** no menu flutuante (mesma
 preferência do navegador que `/guarda`), com retorno automático se a salva não
-estiver disponível; a restauração experimental fica ativa e a referência e as
+estiver disponível; a restauração experimental fica ativa, isolada em memória e sem alterar a preferência compartilhada de `/guarda`, e a referência e as
 especificações da câmera gravada são salvas nos metadados da captura. Detalhes em
 [docs/modo-developer.md](docs/modo-developer.md).
 
