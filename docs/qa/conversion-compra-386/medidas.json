@@ -1,0 +1,1042 @@
+{
+  "escenarios": {
+    "escritorio_sin_decision": {
+      "antes": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 1280,
+          "inner_height": 900,
+          "client_width": 1280,
+          "scroll_width": 1280,
+          "overflow_x": 0,
+          "aviso_oculto": false,
+          "aviso": {
+            "top": 676,
+            "left": 180,
+            "right": 1100,
+            "bottom": 884,
+            "width": 920,
+            "height": 208
+          },
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 159,
+              "h": 39
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 160,
+              "h": 39
+            }
+          ],
+          "cookie_js": "",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "50000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-1"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:11.750Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=18&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~120385423~121049589~124411064~125040403~125040411&tft=1798336152144&tfd=710&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=18&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&tft=1798336154747&tfd=3313&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=438997570.1798336155&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=1&ipr=y",
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=14&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938468~120385422~121049589~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/ccm/collect?rcb=14&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 54,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-VC22sjWFWYJM7ct-jNSbCQ' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      },
+      "despues": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 1280,
+          "inner_height": 900,
+          "client_width": 1280,
+          "scroll_width": 1280,
+          "overflow_x": 0,
+          "aviso_oculto": true,
+          "aviso": null,
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 0,
+              "h": 0
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 0,
+              "h": 0
+            }
+          ],
+          "cookie_js": "vie_medicion=1; _gcl_au=1.1.438997570.1798336155",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "50000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-1"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:11.750Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "granted",
+                  "ad_user_data": "granted",
+                  "ad_personalization": "granted",
+                  "analytics_storage": "granted"
+                }
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "value",
+                "currency",
+                "transaction_id",
+                "gtm.uniqueEventId"
+              ],
+              "event": "vie_compra",
+              "value": 50000,
+              "currency": "COP",
+              "transaction_id": "vie-suscripcion-1"
+            }
+          ],
+          "eventos_compra": [
+            {
+              "value": 50000,
+              "currency": "COP",
+              "transaction_id": "vie-suscripcion-1"
+            }
+          ]
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=1; _gcl_au=1.1.438997570.1798336155",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=18&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~120385423~121049589~124411064~125040403~125040411&tft=1798336152144&tfd=710&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=18&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&tft=1798336154747&tfd=3313&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=438997570.1798336155&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=1&ipr=y",
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=14&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938468~120385422~121049589~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/ccm/collect?rcb=14&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 54,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-VC22sjWFWYJM7ct-jNSbCQ' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      },
+      "recarga": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 1280,
+          "inner_height": 900,
+          "client_width": 1280,
+          "scroll_width": 1280,
+          "overflow_x": 0,
+          "aviso_oculto": true,
+          "aviso": null,
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 0,
+              "h": 0
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 0,
+              "h": 0
+            }
+          ],
+          "cookie_js": "vie_medicion=1; _gcl_au=1.1.438997570.1798336155",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": null,
+            "compra_moneda": null,
+            "compra_transaccion": null
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:16.354Z"
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "granted",
+                  "ad_user_data": "granted",
+                  "ad_personalization": "granted",
+                  "analytics_storage": "granted"
+                }
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=1; _gcl_au=1.1.438997570.1798336155",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=18&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~120385423~121049589~124411064~125040403~125040411&tft=1798336152144&tfd=710&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336154738&cv=11&fst=1798336154738&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=18&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1512627852.1798336152&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&tft=1798336154747&tfd=3313&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=438997570.1798336155&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336154738&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~120385423~121049589~123322201~124411064~125040403~125040411&rcb=18&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dclOmoefMfRhUxgXeUYqBDbydd9El0W_qN9D0Q4cWeUjqGKojob7vwNentTHkKF4i-OSs3UsWWwUs6fuou7OhEj4fmZ09mOyoktnZjuE2mCOteevb79NOy7QC8Dn98pNLcwkvA92KRlZGnM0cMDUckhIvyKwW4QVFbn54ESmJz5p3VFBk8JJ_yUqwI7KMxOctj5RJkO2eSWo7m2jbBdDaa3lu9R-Lkq9F6settZEZ6wv7VvmK8tiTdQKh_XDGMh3FoQ6Y47SUhDDz236p9Nh&random=1292256627&rmt_tld=1&ipr=y",
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336156416&cv=11&fst=1798336156416&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=14&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938468~120385422~121049589~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/ccm/collect?rcb=14&frm=0&apvc=1&auid=438997570.1798336155&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1617776053.1798336156&navt=r&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&tft=1798336156424&tfd=99&tids=AW-18659109268&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336156416&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938468~120385422~121049589~123322201~124411063~125040403~125040411&rcb=14&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=438997570.1798336155&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS4QEAogo4dWQelVrIvdLgK4en5TGueAoG_piTgnZfRBLe5t_GMZIe3yCJc1MIxpCdp8RVZajJpwEYokXnEJEhQUuYmkrKJUvQWbsLyxTwSGMpMLxTUYuO74yQx7zxHH5_suBHDI8jhf2hBfBjtPUeEliwo2e0hXW4elCidITxtvjso059Wcs-HTHqc16Qm2ZRbMI9-bqntTkcw0EXVYjQcabvL-9YSkVnATxaMSj7T4f3g_-raovt7GVK90QZKwWNn9ZTWDcOJF7YQgi72mSVhS6QkTyrGkeDwMcAOeRsY-D1DXo&random=2524073539&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 54,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-VC22sjWFWYJM7ct-jNSbCQ' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      }
+    },
+    "movil_rechazo": {
+      "antes": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 390,
+          "inner_height": 844,
+          "client_width": 390,
+          "scroll_width": 390,
+          "overflow_x": 0,
+          "aviso_oculto": false,
+          "aviso": {
+            "top": 498,
+            "left": 8,
+            "right": 382,
+            "bottom": 836,
+            "width": 374,
+            "height": 338
+          },
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 169,
+              "h": 44
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 170,
+              "h": 44
+            }
+          ],
+          "cookie_js": "",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "50000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-2"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:18.852Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=1; _gcl_au=1.1.2106077175.1798336163",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=17&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~124896446~125040403~125040411&tft=1798336159250&tfd=509&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=17&frm=0&apvc=1&auid=2106077175.1798336163&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&tft=1798336163397&tfd=4656&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=2106077175.1798336163&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 28,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-XIzIx-hb_VfocEBu8D8rQw' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      },
+      "rechazada": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 390,
+          "inner_height": 844,
+          "client_width": 390,
+          "scroll_width": 390,
+          "overflow_x": 0,
+          "aviso_oculto": true,
+          "aviso": null,
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 0,
+              "h": 0
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 0,
+              "h": 0
+            }
+          ],
+          "cookie_js": "vie_medicion=0",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "50000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-2"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:18.852Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=0",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=17&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~124896446~125040403~125040411&tft=1798336159250&tfd=509&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=17&frm=0&apvc=1&auid=2106077175.1798336163&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&tft=1798336163397&tfd=4656&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=2106077175.1798336163&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 28,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-XIzIx-hb_VfocEBu8D8rQw' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      },
+      "aceptada_tras_rechazo": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 390,
+          "inner_height": 844,
+          "client_width": 390,
+          "scroll_width": 390,
+          "overflow_x": 0,
+          "aviso_oculto": true,
+          "aviso": null,
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 0,
+              "h": 0
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 0,
+              "h": 0
+            }
+          ],
+          "cookie_js": "vie_medicion=1; _gcl_au=1.1.2106077175.1798336163",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Activa Vigente hasta 25/01 20:49 Pago aprobado Tu conjunto está activo. Entra con el código y el usuario de administración que elegiste; la app te pedirá configurar el segundo factor. Iniciar sesión Tus datos personales. Los datos personales que la app necesita mostrar o enviar se guardan cifrados de forma reversible en la base de datos. Aplicamos controles de seguridad y confidencialidad alineados con los criterios de SOC 2. Cómo tratamos tus datos Volver a suscripciones · Condiciones del servicio Preferencias de medición · VIE",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "50000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-2"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:18.852Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "granted",
+                  "ad_user_data": "granted",
+                  "ad_personalization": "granted",
+                  "analytics_storage": "granted"
+                }
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "value",
+                "currency",
+                "transaction_id",
+                "gtm.uniqueEventId"
+              ],
+              "event": "vie_compra",
+              "value": 50000,
+              "currency": "COP",
+              "transaction_id": "vie-suscripcion-2"
+            }
+          ],
+          "eventos_compra": [
+            {
+              "value": 50000,
+              "currency": "COP",
+              "transaction_id": "vie-suscripcion-2"
+            }
+          ]
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=1; _gcl_au=1.1.2106077175.1798336163",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=17&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~124896446~125040403~125040411&tft=1798336159250&tfd=509&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336163388&cv=11&fst=1798336163388&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=17&frm=0&apvc=1&auid=2106077175.1798336163&dt=Estado%20de%20la%20suscripci%C3%B3n%20%E2%80%94%20VIE&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1698819443.1798336159&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&tft=1798336163397&tfd=4656&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=2106077175.1798336163&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336163388&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938465~115938469~119404697~120385422~121049589~123322203~124896446~125040403~125040411&rcb=17&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=2106077175.1798336163&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4dYx8DG4zm1Sl3-OfOlox5ul5ugPxLABBSpPEecXVbX360K1gbJlSyHgcrjeHOMgcLxUvB-t-H5Z00UQtvBJQ1UGxM3vPGlSHFTWYwsfi3ybya73IO-AHlacVLgR1Cc3FI226kFc9lKzU1VmdEHv6HCNOsrYuZxxwBNNRKzU-02wVKQZWv7oOWP-dOPTsXMxsnosF-jHxU8FD5bH3MDhzZ9KzTCLe4mbfeC3hmMOU2vGJWsUOIfF_MUr7LTdr3SGQdBBiK-I1xoI1tfBkAtG1&random=3771928049&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 28,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-XIzIx-hb_VfocEBu8D8rQw' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      }
+    },
+    "movil_320_fr": {
+      "antes": {
+        "medicion": {
+          "path": "/suscripcion/confirmada",
+          "href_sin_origen": "/suscripcion/confirmada",
+          "lang": "fr-CA",
+          "title": "État de l’abonnement — VIE",
+          "inner_width": 320,
+          "inner_height": 720,
+          "client_width": 320,
+          "scroll_width": 320,
+          "overflow_x": 0,
+          "aviso_oculto": false,
+          "aviso": {
+            "top": 241,
+            "left": 8,
+            "right": 312,
+            "bottom": 712,
+            "width": 304,
+            "height": 471
+          },
+          "botones": [
+            {
+              "text": "Accepter la mesure",
+              "w": 276,
+              "h": 44
+            },
+            {
+              "text": "Nécessaire seulement",
+              "w": 276,
+              "h": 44
+            }
+          ],
+          "cookie_js": "vie_idioma=fr",
+          "texto_visible": "VIE Se connecter ES EN PT FR PAIEMENT EN COURS État de votre abonnement Actif Actif jusqu’au 25/01 20:49 Paiement approuvé Votre immeuble est actif. Connectez-vous avec le code et l’utilisateur d’administration que vous avez choisis ; l’app vous demandera de configurer le second facteur. Se connecter Vos données personnelles. Les données personnelles que l’app doit afficher ou envoyer sont enregistrées avec un chiffrement réversible dans la base de données. Nous appliquons des contrôles de sécurité et de confidentialité alignés sur les critères SOC 2. Comment nous traitons vos données Retour a",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": "135000",
+            "compra_moneda": "COP",
+            "compra_transaccion": "vie-suscripcion-3"
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:25.192Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "vie_idioma=fr",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+            "status": 200
+          },
+          "confirmacion_con_cookie": true
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=5&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fsuscripcion%2Fconfirmada&scrsrc=www.googletagmanager.com&rnd=1062023103.1798336166&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938466~115938468~120385422~121049589~124411062~125040403~125040411&tft=1798336165629&tfd=582&tids=AW-18659109268&fmt=8"
+        ],
+        "peticiones_total": 22,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce--XiA4AEUylI43dGbVFCAWA' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/confirmada",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      }
+    },
+    "pendiente_sin_medicion": {
+      "antes": {
+        "medicion": {
+          "path": "/suscripcion/estado/qa386-token-pendiente-_CekoQTSYp5S6x3zCbyj3w",
+          "href_sin_origen": "/suscripcion/estado/qa386-token-pendiente-_CekoQTSYp5S6x3zCbyj3w",
+          "lang": "es",
+          "title": "Estado de la suscripción — VIE",
+          "inner_width": 1280,
+          "inner_height": 900,
+          "client_width": 1265,
+          "scroll_width": 1265,
+          "overflow_x": 0,
+          "aviso_oculto": null,
+          "aviso": null,
+          "botones": [],
+          "cookie_js": "",
+          "texto_visible": "VIE Ingresar ES EN PT FR PAGO EN PROCESO Estado de tu suscripción Pendiente de pago Pago pendiente Aún no hemos recibido la confirmación de Mercado Pago. Si ya pagaste, espera unos segundos o solicita ayuda. Estamos confirmando el pago. Esta página se actualizará sola. Reintentar con Mercado Pago Pago manual Si Mercado Pago falla o prefieres transferir, escríbenos con la referencia de tu suscripción. Al confirmar el pago, superadministración activa o extiende tu conjunto por un mes. Referencia VIE-4 Monto 50.000 COP Soporte soporte@vie-app.co Solicitar pago manual Volver a suscripciones · Cond",
+          "secreto_en_html": [],
+          "token_en_html": true,
+          "token_en_url": true,
+          "medicion_script": null,
+          "data_layer": [],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/suscripcion/estado/qa386-token-pendiente-_CekoQTSYp5S6x3zCbyj3w",
+            "status": 200
+          },
+          "confirmacion_con_cookie": false
+        },
+        "peticiones_google": [],
+        "peticiones_total": 19,
+        "csp": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-ancestors 'none'",
+        "csp_nonce_publica": false,
+        "documento": {
+          "url": "http://127.0.0.1:8792/suscripcion/estado/qa386-token-pendiente-_CekoQTSYp5S6x3zCbyj3w",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      }
+    },
+    "landing_aceptada": {
+      "antes": {
+        "medicion": {
+          "path": "/",
+          "href_sin_origen": "/",
+          "lang": "es",
+          "title": "VIE — control de acceso para conjuntos residenciales",
+          "inner_width": 1280,
+          "inner_height": 900,
+          "client_width": 1265,
+          "scroll_width": 1265,
+          "overflow_x": 0,
+          "aviso_oculto": true,
+          "aviso": null,
+          "botones": [
+            {
+              "text": "Aceptar medición",
+              "w": 0,
+              "h": 0
+            },
+            {
+              "text": "Solo lo necesario",
+              "w": 0,
+              "h": 0
+            }
+          ],
+          "cookie_js": "vie_medicion=1; _gcl_au=1.1.536785099.1798336174",
+          "texto_visible": "VIE Ingresar ES EN PT FR SOFTWARE LIBRE PARA PORTERÍAS La portería de tu conjunto, sin libreta. Pases de visita de un solo uso, paquetes con foto y acuse de recibo, piscina e historial. Desde el navegador del celular o del computador, para guarda, residente y administración. Suscribir mi conjunto Ya tengo cuenta Funciona en celular y en computador. En portería, con cámara web y lector de códigos de barras para mejor desempeño. Ver dispositivos y requisitos Código abierto (MIT): puedes copiarlo y autoalojarlo gratis. La suscripción mantiene el servicio oficial. Recorrido de ejemplo de VIE: la r",
+          "secreto_en_html": [],
+          "token_en_html": false,
+          "token_en_url": false,
+          "medicion_script": {
+            "src": "/static/js/medicion.js?v=d6e470d390",
+            "compra_valor": null,
+            "compra_moneda": null,
+            "compra_transaccion": null
+          },
+          "data_layer": [
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "default",
+                {
+                  "ad_storage": "denied",
+                  "ad_user_data": "denied",
+                  "ad_personalization": "denied",
+                  "analytics_storage": "denied"
+                }
+              ]
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "js",
+                "2026-12-27T01:49:31.163Z"
+              ]
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.dom"
+            },
+            {
+              "tipo": "objeto",
+              "claves": [
+                "event",
+                "gtm.uniqueEventId"
+              ],
+              "event": "gtm.load"
+            },
+            {
+              "tipo": "gtag",
+              "valores": [
+                "consent",
+                "update",
+                {
+                  "ad_storage": "granted",
+                  "ad_user_data": "granted",
+                  "ad_personalization": "granted",
+                  "analytics_storage": "granted"
+                }
+              ]
+            }
+          ],
+          "eventos_compra": []
+        },
+        "cookies": {
+          "visible_js": "vie_medicion=1; _gcl_au=1.1.536785099.1798336174",
+          "pagina": {
+            "url": "http://127.0.0.1:8792/",
+            "status": 200
+          },
+          "confirmacion_con_cookie": false
+        },
+        "peticiones_google": [
+          "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+          "https://pagead2.googlesyndication.com/ccm/collect?rcb=4&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2F&scrsrc=www.googletagmanager.com&rnd=1815706132.1798336172&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~125040403~125040411&tft=1798336171620&tfd=604&tids=AW-18659109268&fmt=8",
+          "https://googleads.g.doubleclick.net/pagead/viewthroughconversion/18659109268/?random=1798336174127&cv=11&fst=1798336174127&fmt=4&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~123322203~125040403~125040411&rcb=4&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=536785099.1798336174&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9",
+          "https://www.google.com/rmkt/collect/18659109268/?random=1798336174127&cv=11&fst=1798336174127&fmt=8&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~123322203~125040403~125040411&rcb=4&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=536785099.1798336174&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=68&gcp=5",
+          "https://www.google.com/ccm/collect?rcb=4&frm=0&apvc=1&auid=536785099.1798336174&dt=VIE%20%E2%80%94%20control%20de%20acceso%20para%20conjuntos%20residenciales&tid=AW-18659109268&en=consent_update&dl=http%3A%2F%2F127.0.0.1%3A8792%2F&scrsrc=www.googletagmanager.com&rnd=1815706132.1798336172&navt=n&npa=0&gcu=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G111&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~123322203~125040403~125040411&tft=1798336174138&tfd=3122&tids=AW-18659109268&fmt=8",
+          "https://ad.doubleclick.net/ccm/s/collect?auid=536785099.1798336174&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&fmt=8",
+          "https://www.google.com/pagead/1p-user-list/18659109268/?random=1798336174127&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~123322203~125040403~125040411&rcb=4&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=536785099.1798336174&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4ddEbdGHWaJO7rEtyPj-abccQnbwxt4JMb4lPcIGhQkZwRyOPYqLWBpF0rWhMvZAbKVYgvHtFyV8qiJh9R59FwuIrgje8v7mniIMaY9pH2Okz0dVaHkuPKVx3B5Bg4k3uhS4c-DG2qjyYqirhwhbynEtZXLzl8X4scNB9tZi6qji_nA9MOyGP1W2RernnmVS2Ldq9rYr9w5uy3z3fb_cHJl0cJi8yWiHJd2EQAaJjbL3Ty6EihYdRT26WNdQcWCX5bz_gRjACi_HOZfRsZn8N&random=4246818817&rmt_tld=0&ipr=y",
+          "https://www.google.com.co/pagead/1p-user-list/18659109268/?random=1798336174127&cv=11&fst=1798333200000&fmt=3&bg=ffffff&guid=ON&async=1&en=gtag.config&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcd=13r3r3r3r5l1&dma=0&tag_exp=115938466~115938468~119404697~120385422~121049589~123322203~125040403~125040411&rcb=4&frm=0&hn=www.googleadservices.com&npa=0&pscdl=noapi&auid=536785099.1798336174&uaa=x86&uab=64&uafvl=Google%2520Chrome%3B159.0.8154.113%7CNot%252FA)Brand%3B8.0.0.0%7CChromium%3B159.0.8154.113&uamb=0&uam=&uap=Windows&uapv=19.0.0&uaw=0&data=event%3Dgtag.config&ept=9&is_vtc=1&cid=CAQS0wEAogo4ddEbdGHWaJO7rEtyPj-abccQnbwxt4JMb4lPcIGhQkZwRyOPYqLWBpF0rWhMvZAbKVYgvHtFyV8qiJh9R59FwuIrgje8v7mniIMaY9pH2Okz0dVaHkuPKVx3B5Bg4k3uhS4c-DG2qjyYqirhwhbynEtZXLzl8X4scNB9tZi6qji_nA9MOyGP1W2RernnmVS2Ldq9rYr9w5uy3z3fb_cHJl0cJi8yWiHJd2EQAaJjbL3Ty6EihYdRT26WNdQcWCX5bz_gRjACi_HOZfRsZn8N&random=4246818817&rmt_tld=1&ipr=y"
+        ],
+        "peticiones_total": 32,
+        "csp": "default-src 'self'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; media-src 'self' blob:; style-src 'self'; script-src 'nonce-EWFCd9UZNpTHsJVAR1Ph9A' 'strict-dynamic'; connect-src 'self' https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://*.google.com https://www.google.com.co https://*.google.com.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co https://mercadopago.com https://*.mercadopago.com; frame-src https://www.googletagmanager.com; frame-ancestors 'none'",
+        "csp_nonce_publica": true,
+        "documento": {
+          "url": "http://127.0.0.1:8792/",
+          "status": 200
+        },
+        "errores_consola": [],
+        "avisos_consola": []
+      }
+    }
+  }
+}

@@ -1966,8 +1966,11 @@ def iniciar_pago_mercadopago(
         raise SuscripcionInvalida("suscripcion.error.email_invalido") from exc
     if not correo:
         raise SuscripcionInvalida("suscripcion.error.email_invalido")
+    # El retorno de Mercado Pago usa una ruta propia para distinguir la vuelta
+    # del pago de una visita cualquiera al estado público (#386).
     back_url = (
-        f"{base_url.rstrip('/')}/suscripcion/estado/{suscripcion.checkout_token}"
+        f"{base_url.rstrip('/')}/suscripcion/estado/"
+        f"{quote(suscripcion.checkout_token, safe='')}/pago"
     )
     anterior = suscripcion.preapproval_id
     if suscripcion.preapproval_id and suscripcion.estado == ESTADO_PENDIENTE:

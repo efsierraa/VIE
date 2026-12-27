@@ -109,9 +109,12 @@ automaticamente; o alcance dessa exceção segue pendente de decisão do mantene
 As páginas públicas anônimas `/`, `/suscribirse`, `/acerca` e `/condiciones` carregam o
 Google Tag Manager (`GTM-M8SMKDRH`) com Consent Mode v2 negado por padrão para medir
 visitas e campanhas do Google Ads; o aviso no rodapé permite aceitar ou recusar cookies de
-medição. Não são enviados dados de moradores, visitantes, contas, formulários nem tokens, e
-o app autenticado e as páginas com token não carregam a tag. O aviso está em
-`/condiciones#medicion` e o detalhe técnico em [docs/medicion-publica.md](docs/medicion-publica.md).
+medição. A confirmação de compra `/suscripcion/confirmada`, sem token nem dados da conta,
+mede a conversão de compra com o valor pago, a moeda e o número interno da assinatura só
+se a medição for aceita. Não são enviados dados de moradores, visitantes, contas,
+formulários nem tokens, e o app autenticado e as páginas com token não carregam a tag. O
+aviso está em `/condiciones#medicion` e o detalhe técnico em
+[docs/medicion-publica.md](docs/medicion-publica.md).
 
 ### Dispositivos e requisitos
 

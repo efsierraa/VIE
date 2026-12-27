@@ -908,6 +908,47 @@ def _agregar_prueba_gratuita_config() -> None:
         )
 
 
+def _agregar_conversion_google_suscripcion() -> None:
+    """Agrega la marca de conversión de compra a `suscripciones` (#386).
+
+    `create_all` no toca una tabla existente. La columna nace nullable y sin
+    default para que las suscripciones anteriores no queden marcadas.
+    """
+    if "suscripciones" not in set(inspect(engine).get_table_names()):
+        return
+    existentes = {columna["name"] for columna in inspect(engine).get_columns("suscripciones")}
+    if "conversion_google_en" in existentes:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS "
+        if engine.dialect.name == "postgresql"
+        else "ADD COLUMN "
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE suscripciones {agregar}conversion_google_en TIMESTAMP"
+            )
+    except SQLAlchemyError as error:
+        actuales = {
+            columna["name"] for columna in inspect(engine).get_columns("suscripciones")
+        }
+        duplicada = _error_columna_existente(error, "conversion_google_en")
+        if (
+            _error_de_conexion(error)
+            or not duplicada
+            or "conversion_google_en" not in actuales
+        ):
+            _vie_log.exception("conversion_google_migracion_fallo original=%s", error)
+            raise RuntimeError(
+                "No se pudo agregar la columna de conversión de compra"
+            ) from error
+        _vie_log.warning(
+            "conversion_google_columna_ya_existente error=%s",
+            _sin_credenciales(str(error))[:200],
+        )
+
+
 def _agregar_presupuesto_asistente() -> None:
     """Agrega columnas de presupuesto, límites y token de exportación (#265).
 
@@ -2218,6 +2259,7 @@ def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
     _agregar_prueba_gratuita_config()
+    _agregar_conversion_google_suscripcion()  # #386: marca de conversión de compra
     columnas_suscripcion = {
         columna["name"] for columna in inspect(engine).get_columns("suscripcion_config")
     }
