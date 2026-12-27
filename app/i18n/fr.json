@@ -3506,6 +3506,7 @@
   "developer.etiqueta_placeholder": "Ex. : JTC000282490061",
   "developer.lector_etiqueta_llena": "Étiquette remplie par le lecteur USB ; vous pouvez la corriger.",
   "developer.lector_etiqueta_invalida": "La lecture du lecteur USB n’est pas une étiquette valide : utilisez de 6 à 40 lettres, chiffres ou tirets.",
+  "developer.lector_etiqueta_bloqueada": "Lecture non appliquée : le champ de l’étiquette est bloqué pendant l’enregistrement ou l’envoi de la capture.",
   "developer.camara_iniciar": "Ouvrir la caméra",
   "developer.camara_detener": "Fermer la caméra",
   "developer.camara_config_ayuda": "Choisissez la caméra pour enregistrer et scanner et, au besoin, la stabilisation par rafale. La restauration expérimentale par IA reste active dans ce laboratoire. La référence et les spécifications de la caméra sont enregistrées avec la capture.",

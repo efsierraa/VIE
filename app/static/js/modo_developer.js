@@ -1000,6 +1000,7 @@
       // pageshow sintético sin persisted se reaplica de forma conservadora.
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
+      iniciarLectorEtiqueta();
     };
     registrarManejadorDeveloper("pageshow", manejador);
   }
@@ -1068,10 +1069,19 @@
   // El lector USB o Bluetooth en modo teclado llena la etiqueta desde cualquier
   // foco de la página. El campo sigue editable: la persona corrige el valor y
   // marca la confirmación a mano.
+  let capturadorLectorEtiqueta = null;
+
   function aplicarLecturaLectorEtiqueta(lectura) {
-    if (!etiquetaInput || etiquetaInput.disabled) return;
+    if (!etiquetaInput) return;
     const valor = String(lectura || "").trim();
-    if (!valor) return;
+    if (!valor) {
+      mostrarEstadoEtiquetaLector("");
+      return;
+    }
+    if (etiquetaInput.disabled) {
+      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
+      return;
+    }
     if (!PATRON_ETIQUETA.test(valor)) {
       mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
       return;
@@ -1083,14 +1093,26 @@
   }
 
   function iniciarLectorEtiqueta() {
-    if (!etiquetaInput) return;
+    if (!etiquetaInput || capturadorLectorEtiqueta) return;
     const api = window.LectorUSB;
     if (!api || typeof api.crearCapturador !== "function") return;
+    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
     try {
-      api.crearCapturador({alEscanear: aplicarLecturaLectorEtiqueta});
+      capturadorLectorEtiqueta = api.crearCapturador({alEscanear: aplicarLecturaLectorEtiqueta});
     } catch (err) {
+      capturadorLectorEtiqueta = null;
       console.error("iniciar lector USB de la etiqueta:", err);
     }
+  }
+
+  function detenerLectorEtiqueta() {
+    if (!capturadorLectorEtiqueta) return;
+    try {
+      capturadorLectorEtiqueta.destruir();
+    } catch (err) {
+      console.debug("detener lector USB de la etiqueta:", err);
+    }
+    capturadorLectorEtiqueta = null;
   }
 
   const labIa = $("lab-ia");
@@ -2832,6 +2854,7 @@
     estado.grabando = false;
     estado.camara = false;
     estado.reader = null;
+    detenerLectorEtiqueta();
     estado.chunks = [];
     liberarPreview();
     detenerStream();

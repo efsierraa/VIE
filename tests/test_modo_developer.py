@@ -409,7 +409,7 @@ function crearEntorno(conLector) {
   const listeners = {};
   const documentListeners = {};
   const elementos = new Map();
-  const capturador = { opciones: null, creado: 0 };
+  const capturador = { opciones: null, creado: 0, destruido: 0, activo: 0 };
   const documento = {
     documentElement: { lang: "es-CO" },
     activeElement: null,
@@ -444,10 +444,20 @@ function crearEntorno(conLector) {
     ventana.LectorUSB = {
       crearCapturador(opciones) {
         capturador.creado += 1;
+        capturador.activo = 1;
         capturador.opciones = opciones;
-        return { destruir() {}, pausar() {}, reanudar() {}, reiniciarDedupe() {} };
+        return {
+          destruir() {
+            if (!capturador.activo) return;
+            capturador.destruido += 1;
+            capturador.activo = 0;
+          },
+          pausar() {},
+          reanudar() {},
+          reiniciarDedupe() {},
+        };
       },
-      tieneCapturador() { return capturador.creado > 0; },
+      tieneCapturador() { return capturador.activo > 0; },
     };
   }
   global.document = documento;
@@ -509,6 +519,19 @@ const manual = {
   estadoOculto: estado.hidden,
 };
 
+for (const fn of (entorno.listeners.pagehide || []).slice()) fn({ persisted: true });
+const pagehide = {
+  creado: entorno.capturador.creado,
+  destruido: entorno.capturador.destruido,
+  activo: entorno.capturador.activo,
+};
+for (const fn of (entorno.listeners.pageshow || []).slice()) fn({ persisted: true });
+const pageshow = {
+  creado: entorno.capturador.creado,
+  destruido: entorno.capturador.destruido,
+  activo: entorno.capturador.activo,
+};
+
 // Sin LectorUSB disponible, la página sigue cargando y el campo queda manual.
 const sinLector = crearEntorno(false);
 const etiquetaSinLector = sinLector.documento.getElementById("developer-etiqueta");
@@ -516,7 +539,7 @@ etiquetaSinLector.value = "MANUAL-456";
 etiquetaSinLector.dispatchEvent(new Event("input", {bubbles: true}));
 
 process.stdout.write(JSON.stringify({
-  valida, invalida, deshabilitada, manual,
+  valida, invalida, deshabilitada, manual, pagehide, pageshow,
   sinLector: {
     creado: sinLector.capturador.creado,
     valor: etiquetaSinLector.value,
@@ -553,7 +576,7 @@ process.stdout.write(JSON.stringify({
     }
     assert datos["deshabilitada"] == {
         "valor": "JTC000282490061",
-        "estado": "developer.lector_etiqueta_invalida",
+        "estado": "developer.lector_etiqueta_bloqueada",
         "disabled": True,
     }
     assert datos["manual"] == {
@@ -562,6 +585,8 @@ process.stdout.write(JSON.stringify({
         "estado": "",
         "estadoOculto": True,
     }
+    assert datos["pagehide"] == {"creado": 1, "destruido": 1, "activo": 0}
+    assert datos["pageshow"] == {"creado": 2, "destruido": 1, "activo": 1}
     assert datos["sinLector"] == {
         "creado": 0,
         "valor": "MANUAL-456",

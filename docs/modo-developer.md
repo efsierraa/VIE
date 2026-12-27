@@ -124,7 +124,8 @@ que ya esté en la lista.
 teclado** mediante `app/static/js/lector_usb.js`: una lectura que cumpla el patrón
 llena el campo, actualiza los botones, avisa junto al campo y lo deja enfocado y
 editable para corregir; una lectura que no cumpla el patrón avisa sin sobrescribir el
-valor. Sin lector disponible, el campo se escribe a mano. El lector solo llena la
+valor y, si el campo está bloqueado mientras la captura se guarda o envía, avisa que la
+lectura no se aplicó. Sin lector disponible, el campo se escribe a mano. El lector solo llena la
 etiqueta y no marca la confirmación. Es obligatoria
 la casilla «Confirmo que revisé el video y que esta etiqueta es el texto real de la
 guía, no la lectura del lector»; además se aceptan notas opcionales (máximo 500

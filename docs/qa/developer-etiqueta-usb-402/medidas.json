@@ -1,0 +1,48 @@
+{
+  "fecha": "2026-12-27",
+  "rama": "efsierraa/developer-etiqueta-lector-usb-402",
+  "entorno": "Chromium headless sobre SQLite aislado, http://127.0.0.1:8799",
+  "cuenta": "guarda_qa (developer_mode=true)",
+  "escaneo": {
+    "foco_inicial": "BODY",
+    "lectura": "JTC000282490061",
+    "valor": "JTC000282490061",
+    "enfocado": true,
+    "seleccion": [
+      15,
+      15
+    ],
+    "estado": "Etiqueta llenada con el lector USB; puedes corregirla.",
+    "estado_oculto": false,
+    "confirmacion_marcada": false,
+    "disabled": false,
+    "readOnly": false,
+    "editable_tras_retroceso": "JTC000282490069"
+  },
+  "lectura_invalida": {
+    "lectura": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "valor_conservado": "JTC000282490061",
+    "estado": "La lectura del lector USB no es una etiqueta válida: usa de 6 a 40 letras, números o guiones.",
+    "estado_oculto": false
+  },
+  "layout": {
+    "escritorio_1280": {
+      "viewport": [
+        1280,
+        900
+      ],
+      "scrollWidth": 1280,
+      "clientWidth": 1280
+    },
+    "movil_390": {
+      "viewport": [
+        390,
+        844
+      ],
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "inputWidth": 324,
+      "estado_visible": true
+    }
+  }
+}
