@@ -15,17 +15,50 @@
   // otras rutas. Si RestauracionBarras aún no cargó, se espera su
   // evento `vie-restauracion-barras-lista` y se reintenta en DOMContentLoaded,
   // load, cámara y pageshow sin duplicar listeners al reevaluar el módulo.
-  const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
+  // RestauracionBarras publica el nombre en EVENTO_API_RESTAURACION_LISTA; se
+  // lee de la API cuando está disponible y el literal queda como respaldo.
+  const EVENTO_API_RESTAURACION_LISTA_FALLBACK = "vie-restauracion-barras-lista";
   const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
   const CLAVE_HANDLER_PAGEHIDE = "__vieModoDeveloperPagehide";
   const CLAVE_ESPERA_API = "__vieModoDeveloperEsperaApi";
-  // El servidor expone la ruta única del laboratorio en
-  // <body data-rutas-developer="/developer /developer/">; restauracion_barras.js
-  // la parsea del DOM y la publica en su API. En cuanto la API está disponible
-  // se prioriza rutaEsDeveloper()/RUTAS_DEVELOPER; si aún no cargó se lee el
-  // atributo del body y el fallback conservador solo cubre su ausencia (por
-  // ejemplo Node/VM sin DOM de body).
+  // Opciones explícitas compartidas entre alta y retiro de listeners para que
+  // removeEventListener coincida con addEventListener.
+  const OPCIONES_LISTENER = Object.freeze({ capture: false });
+  // Contrato de sincronización de rutas: el enrutador de la app define
+  // `/developer` y base.html lo publica en
+  // <body data-rutas-developer="/developer /developer/">; la variante con barra
+  // final es intencional para comparaciones exactas y la API normaliza antes de
+  // comparar. restauracion_barras.js concentra el fallback canónico y lo expone
+  // con rutasDeveloperFallback(); este módulo lo reutiliza cuando la API ya
+  // cargó, lee después el atributo del body y solo conserva el literal como
+  // último recurso cuando corre aislado sin DOM de body ni API (Node/VM). Si
+  // cambia la ruta, actualizar a la vez el enrutador, base.html y
+  // restauracion_barras.js.
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
+  function eventoApiRestauracionLista() {
+    try {
+      const api = window.RestauracionBarras;
+      if (api && typeof api.EVENTO_API_RESTAURACION_LISTA === "string"
+        && api.EVENTO_API_RESTAURACION_LISTA) {
+        return api.EVENTO_API_RESTAURACION_LISTA;
+      }
+    } catch (err) {
+      console.debug("leer evento API restauración:", err);
+    }
+    return EVENTO_API_RESTAURACION_LISTA_FALLBACK;
+  }
+  function rutasDeveloperFallback() {
+    try {
+      const api = window.RestauracionBarras;
+      if (api && typeof api.rutasDeveloperFallback === "function") {
+        const rutas = api.rutasDeveloperFallback();
+        if (rutas && typeof rutas.includes === "function") return rutas;
+      }
+    } catch (err) {
+      console.debug("leer fallback rutas developer:", err);
+    }
+    return RUTAS_DEVELOPER_FALLBACK;
+  }
   function leerRutasDeveloperDom() {
     try {
       if (typeof document === "undefined" || !document || !document.body) {
@@ -110,7 +143,7 @@
       }
       const rutasDom = leerRutasDeveloperDom();
       if (rutasDom) return rutasDom.includes(pathname);
-      return RUTAS_DEVELOPER_FALLBACK.includes(pathname);
+      return rutasDeveloperFallback().includes(pathname);
     } catch (err) {
       return false;
     }
@@ -184,14 +217,21 @@
         return;
       }
       try {
-        destino.removeEventListener(tipo, registro[campo]);
+        destino.removeEventListener(
+          tipo,
+          registro[campo],
+          OPCIONES_LISTENER
+        );
         marcarEsperaListenerRetirado(registro, campo);
       } catch (err) {
         fallo = true;
         console.debug("retirar espera RestauracionBarras:", err);
       }
     };
-    retirarListener(window, EVENTO_API_RESTAURACION_LISTA, "apiLista");
+    const eventoApi = typeof registro.eventoApi === "string" && registro.eventoApi
+      ? registro.eventoApi
+      : eventoApiRestauracionLista();
+    retirarListener(window, eventoApi, "apiLista");
     retirarListener(window, "load", "load");
     if (typeof document !== "undefined" && document) {
       retirarListener(document, "DOMContentLoaded", "domContentLoaded");
@@ -267,6 +307,7 @@
     }
     const reintentar = () => reintentarForzarPendiente();
     const registro = {
+      eventoApi: eventoApiRestauracionLista(),
       apiLista: reintentar,
       load: reintentar,
       domContentLoaded: reintentar,
@@ -281,7 +322,7 @@
     }
     const instalarListener = (destino, tipo, campo) => {
       try {
-        destino.addEventListener(tipo, registro[campo]);
+        destino.addEventListener(tipo, registro[campo], OPCIONES_LISTENER);
         registro.instalados[campo] = true;
         return true;
       } catch (err) {
@@ -296,7 +337,7 @@
       } else {
         instalado = instalarListener(
           window,
-          EVENTO_API_RESTAURACION_LISTA,
+          registro.eventoApi || eventoApiRestauracionLista(),
           "apiLista"
         );
         if (instalado && !soloEventoApi) {
@@ -359,7 +400,6 @@
       // bucle desde cada evento con una API rota.
       forzadoPendiente = false;
       retirarEsperaApiRestauracion();
-      forzadoPendiente = false;
       return false;
     }
   }
@@ -409,7 +449,7 @@
     if (typeof manejador === "function") {
       if (typeof window.removeEventListener !== "function") return false;
       try {
-        window.removeEventListener(tipo, manejador);
+        window.removeEventListener(tipo, manejador, OPCIONES_LISTENER);
       } catch (err) {
         // Se conserva la referencia anterior para reintentar la retirada.
         console.debug("retirar " + tipo + " developer:", err);
@@ -450,12 +490,12 @@
       return false;
     }
     try {
-      window.addEventListener(tipo, manejador);
+      window.addEventListener(tipo, manejador, OPCIONES_LISTENER);
     } catch (err) {
       console.debug("registrar " + tipo + " developer:", err);
       try {
         if (typeof window.removeEventListener === "function") {
-          window.removeEventListener(tipo, manejador);
+          window.removeEventListener(tipo, manejador, OPCIONES_LISTENER);
         }
       } catch (errRetiro) {
         console.debug("revertir " + tipo + " developer:", errRetiro);
@@ -484,6 +524,11 @@
         limpiarEsperaRestauracionBarras();
         return;
       }
+      // Contrato: pagehide limpia la sobrescritura al abandonar la página. Al
+      // volver desde la caché de retroceso (persisted === true) hay que
+      // reaplicarla; en una carga normal (persisted === false) ya la aplicó el
+      // arranque del módulo, así que se omite para no duplicar trabajo. Un
+      // pageshow sintético sin persisted se reaplica de forma conservadora.
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
     };

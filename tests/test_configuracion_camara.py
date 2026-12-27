@@ -996,6 +996,49 @@ def test_permiso_en_curso_bloquea_guardar_y_restaura_estado():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_manejar_permiso_sin_elemento_permitir_completa_flujo():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const form = ctx.document.getElementById('config-camara-form');
+  const select = ctx.document.getElementById('config-camara-select');
+  const guardar = ctx.document.getElementById('config-camara-guardar');
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const permitir = ctx.document.getElementById('config-camara-permitir');
+  ctx.__elementos.delete('config-camara-permitir');
+  for (const fn of permitir.listeners.click || []) fn({});
+  const durante = {
+    ausente: ctx.document.getElementById('config-camara-permitir') === null,
+    token: dialogo.dataset.permisoEnCurso || '',
+    busy: form.getAttribute('aria-busy'),
+  };
+  ctx.__resolverPermiso({getTracks(){ return [{stop(){}}]; }});
+  await new Promise(r => setTimeout(r, 20));
+  const tras = {
+    ausente: ctx.document.getElementById('config-camara-permitir') === null,
+    token: dialogo.dataset.permisoEnCurso || '',
+    busy: form.getAttribute('aria-busy'),
+    guardarDeshabilitado: guardar.disabled,
+    opciones: select.options.length,
+  };
+  console.log(JSON.stringify({durante, tras}));
+})();
+"""
+    config = {"getUserMediaPendiente": True}
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["durante"] == {"ausente": True, "token": "1", "busy": "true"}
+    assert datos["tras"] == {
+        "ausente": True,
+        "token": "",
+        "busy": "false",
+        "guardarDeshabilitado": True,
+        "opciones": 2,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_cambios_y_storage_durante_permiso_recalculan_guardar_sin_habilitarlo():
     cuerpo = """
 (async () => {
@@ -1087,7 +1130,7 @@ def test_cambios_y_storage_durante_permiso_recalculan_guardar_sin_habilitarlo():
         "guardar": False,
         "token": "",
         "busy": "false",
-        "restauracion": False,
+        "restauracion": True,
         "estabilizacion": True,
         "opciones": 2,
     }
@@ -2214,6 +2257,105 @@ def test_storage_tras_error_de_enumeracion_no_descarta_cambio_externo_de_restaur
         "estado": "restauracion",
         "liberaciones": 1,
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_storage_durante_carga_en_curso_se_aplica_al_terminar():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const select = ctx.document.getElementById('config-camara-select');
+  const rest = ctx.document.getElementById('config-camara-restauracion-ia');
+  const estab = ctx.document.getElementById('config-camara-estabilizacion');
+  const estado = ctx.document.getElementById('estado-restauracion');
+  const form = ctx.document.getElementById('config-camara-form');
+  const guardar = ctx.document.getElementById('config-camara-guardar');
+  const emitir = (key) => {
+    for (const fn of ctx.window.listeners.storage || []) {
+      fn({key, storageArea: ctx.window.localStorage});
+    }
+  };
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const duranteInicial = {
+    busy: form.getAttribute('aria-busy'),
+    rest: rest.checked,
+    oculto: estado.hidden,
+    liberaciones: ctx.liberaciones || 0,
+  };
+  ctx.__almacen.set('vie_restauracion_ia', '0');
+  ctx.__almacen.set('vie_estabilizacion_imagen', '1');
+  emitir(null);
+  const durante = {
+    busy: form.getAttribute('aria-busy'),
+    rest: rest.checked,
+    estab: estab.checked,
+    oculto: estado.hidden,
+    liberaciones: ctx.liberaciones || 0,
+    opciones: select.options.length,
+  };
+  ctx.__enumeracionesPendientes[0].res([
+    {kind: 'videoinput', deviceId: 'cam-a', label: 'Cam A'},
+  ]);
+  await new Promise(r => setTimeout(r, 20));
+  const tras = {
+    busy: form.getAttribute('aria-busy'),
+    rest: rest.checked,
+    estab: estab.checked,
+    oculto: estado.hidden,
+    texto: estado.textContent,
+    liberaciones: ctx.liberaciones || 0,
+    opciones: select.options.length,
+    guardarDeshabilitado: guardar.disabled,
+    abierto: dialogo.open,
+  };
+  emitir(null);
+  const repetido = {
+    liberaciones: ctx.liberaciones || 0,
+    rest: rest.checked,
+    estab: estab.checked,
+  };
+  console.log(JSON.stringify({duranteInicial, durante, tras, repetido}));
+})();
+"""
+    config = {
+        "enumerarPendiente": True,
+        "estadoTextoInicial": "base",
+        "localStorage": {
+            "vie_camara_id": "cam-a",
+            "vie_restauracion_ia": "1",
+            "vie_estabilizacion_imagen": "0",
+        },
+        "dispositivos": [{"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"}],
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["duranteInicial"] == {
+        "busy": "true",
+        "rest": True,
+        "oculto": True,
+        "liberaciones": 0,
+    }
+    assert datos["durante"] == {
+        "busy": "true",
+        "rest": True,
+        "estab": False,
+        "oculto": True,
+        "liberaciones": 0,
+        "opciones": 1,
+    }
+    assert datos["tras"] == {
+        "busy": "false",
+        "rest": False,
+        "estab": True,
+        "oculto": False,
+        "texto": "restauracion",
+        "liberaciones": 1,
+        "opciones": 2,
+        "guardarDeshabilitado": True,
+        "abierto": True,
+    }
+    assert datos["repetido"] == {"liberaciones": 1, "rest": False, "estab": True}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -3386,6 +3528,60 @@ console.log(JSON.stringify(salida));
     assert datos["src"] == "/static/js/restauracion_barras.js?v=9"
     assert datos["nonce"] == esperado
     assert datos["attr"] == (esperado or None)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_url_modulo_invalida_limpia_parcial_e_invalida_promesa_previa():
+    cuerpo = r"""
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const estado = ctx.document.getElementById('estado-restauracion');
+  const head = ctx.document.head;
+  estado.dataset.moduloRestauracion = '/static/js/restauracion_barras.js?v=1';
+  api.abrir();
+  const primerScript = head.children[0];
+  ctx.window.RestauracionBarras = { restauracionIaActiva(){ return true; } };
+  api.cerrar();
+  estado.dataset.moduloRestauracion = '/otro/modulo.js';
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const trasInvalida = {
+    abierto: dialogo.open,
+    scripts: head.children.length,
+    existeParcial: Object.prototype.hasOwnProperty.call(ctx.window, 'RestauracionBarras'),
+    texto: estado.textContent,
+    oculto: estado.hidden,
+  };
+  api.cerrar();
+  estado.dataset.moduloRestauracion = '/static/js/restauracion_barras.js?v=2';
+  api.abrir();
+  const segundoScript = head.children[head.children.length - 1];
+  const reintento = {
+    scripts: head.children.length,
+    src: segundoScript ? segundoScript.src : null,
+  };
+  if (primerScript && typeof primerScript.onerror === 'function') primerScript.onerror();
+  if (segundoScript && typeof segundoScript.onerror === 'function') segundoScript.onerror();
+  console.log(JSON.stringify({trasInvalida, reintento}));
+})();
+"""
+    config = {
+        "sinRestauracionModulo": True,
+        "localStorage": {"vie_restauracion_ia": "1"},
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["trasInvalida"] == {
+        "abierto": True,
+        "scripts": 1,
+        "existeParcial": False,
+        "texto": "js.porteria.restauracion_no_disponible",
+        "oculto": False,
+    }
+    assert datos["reintento"] == {
+        "scripts": 2,
+        "src": "/static/js/restauracion_barras.js?v=2",
+    }
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

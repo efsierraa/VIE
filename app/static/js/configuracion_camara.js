@@ -26,6 +26,12 @@
   // resuelve al volver visible solo si el diálogo sigue abierto y la
   // preferencia efectiva aún coincide con la acción pendiente.
   let restauracionPendienteVisibilidad = "";
+  // Eventos storage recibidos mientras el diálogo está ocupado (permiso o
+  // carga/guardado en curso): se recuerdan por clave para reaplicarlos cuando
+  // el flujo termine, sin tocar DOM ni cargar/liberar módulos mientras tanto.
+  let storagePendienteCamara = false;
+  let storagePendienteRestauracion = false;
+  let storagePendienteEstabilizacion = false;
   // Último estado efectivo aplicado por eventos storage; permite ignorar
   // repeticiones del mismo cambio entre pestañas y se refresca al sincronizar
   // o guardar preferencias.
@@ -520,8 +526,17 @@
         : RUTA_MODULO_RESTAURACION
     );
     if (!url) {
-      generacionRestauracion += 1;
-      promesaRestauracion = null;
+      // Sin carga de script en este intento: se descarta solo un objeto
+      // parcial inválido que haya quedado de un intento previo y se invalidan
+      // generación, promesa y pendiente de visibilidad como en otros fallos.
+      let parcial = null;
+      try {
+        parcial = window.RestauracionBarras || null;
+      } catch (err) {
+        parcial = null;
+      }
+      limpiarRestauracionParcial(null, parcial);
+      invalidarRestauracion(false);
       registrarFalloRestauracion();
       return Promise.reject(new Error(texto("js.porteria.modulo_url_invalida")));
     }
@@ -790,6 +805,19 @@
     return false;
   }
 
+  function aplicarSeleccionCamara(select, guardada, mostrarAvisos, teniaFaltante) {
+    if (guardada && !opcionCamaraPresente(select, guardada)) {
+      select.value = "";
+      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
+      if (mostrarAvisos) avisoCamara(texto("js.porteria.camara_guardada_no_disponible"));
+    } else {
+      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
+      select.value = guardada || "";
+      if (mostrarAvisos && teniaFaltante) avisoCamara("");
+    }
+    if (select.dataset) delete select.dataset.editado;
+  }
+
   function sincronizarCamaraDesdeAlmacen() {
     const dialogo = elemento("dialogo-config-camara");
     const select = elemento("config-camara-select");
@@ -797,31 +825,14 @@
     if (select.dataset && select.dataset.editado) return false;
     const guardada = leerCamaraGuardada();
     const teniaFaltante = Boolean(select.dataset && select.dataset.camaraGuardadaFaltante === "1");
-    if (guardada && !opcionCamaraPresente(select, guardada)) {
-      select.value = "";
-      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
-      avisoCamara(texto("js.porteria.camara_guardada_no_disponible"));
-    } else {
-      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
-      select.value = guardada || "";
-      if (teniaFaltante) avisoCamara("");
-    }
-    if (select.dataset) delete select.dataset.editado;
+    aplicarSeleccionCamara(select, guardada, true, teniaFaltante);
     return true;
   }
 
   function restaurarSeleccionCamaraDesdeAlmacen() {
     const select = elemento("config-camara-select");
     if (!select) return false;
-    const guardada = leerCamaraGuardada();
-    if (guardada && !opcionCamaraPresente(select, guardada)) {
-      select.value = "";
-      if (select.dataset) select.dataset.camaraGuardadaFaltante = "1";
-    } else {
-      if (select.dataset) delete select.dataset.camaraGuardadaFaltante;
-      select.value = guardada || "";
-    }
-    if (select.dataset) delete select.dataset.editado;
+    aplicarSeleccionCamara(select, leerCamaraGuardada(), false, false);
     return true;
   }
 
@@ -833,6 +844,7 @@
       guardar.disabled = !puedeGuardar
         || permisoEnCurso(elemento("dialogo-config-camara"));
     }
+    procesarStoragePendiente();
   }
 
   function enfocarInicial(dialogo) {
@@ -1084,10 +1096,11 @@
         && flujoPermisoVigente(dialogo, generacionVigente, tokenPermiso);
       if (esTokenDeEsteFlujo) delete dialogo.dataset.permisoEnCurso;
       if (esFlujoVigente) {
-        permitir.disabled = false;
+        if (permitir) permitir.disabled = false;
         if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
         actualizarBotonGuardar();
       }
+      procesarStoragePendiente();
     }
   }
 
@@ -1249,6 +1262,7 @@
   function alCerrarDialogo(dialogo) {
     generacionCamaras += 1;
     invalidarRestauracion(true);
+    limpiarStoragePendiente();
     if (dialogo && dialogo.dataset) {
       dialogo.dataset.focoListo = "0";
       delete dialogo.dataset.permisoEnCurso;
@@ -1282,6 +1296,7 @@
     if (estabaAbierto) {
       generacionCamaras += 1;
       invalidarRestauracion(true);
+      limpiarStoragePendiente();
     }
     if (typeof dialogo.close === "function") {
       try {
@@ -1354,6 +1369,7 @@
     if (!dialogo || dialogo.open) return;
     prepararDialogo(dialogo);
     invalidarRestauracion(true);
+    limpiarStoragePendiente();
     actualizarMarcasStorage();
     cerrarMenuFlotanteSeguro();
     capturarTextoRestauracion();
@@ -1449,35 +1465,21 @@
     actualizarBotonGuardar();
   }
 
-  function manejarStorage(evento) {
-    const e = evento || {};
-    try {
-      const almacen = almacenLocal();
-      if (e.storageArea && almacen && e.storageArea !== almacen) return;
-    } catch (err) {
-      return;
-    }
+  function limpiarStoragePendiente() {
+    storagePendienteCamara = false;
+    storagePendienteRestauracion = false;
+    storagePendienteEstabilizacion = false;
+  }
+
+  function hayStoragePendiente() {
+    return storagePendienteCamara || storagePendienteRestauracion
+      || storagePendienteEstabilizacion;
+  }
+
+  function aplicarCambiosStorage(dialogo, esCamara, esRestauracion, esEstabilizacion) {
     const restauracion = elemento("config-camara-restauracion-ia");
     const estabilizacion = elemento("config-camara-estabilizacion");
-    const claveEst = claveEstabilizacionActual();
-    const esLimpieza = e.key === null;
-    const esCamara = esLimpieza || e.key === CLAVE_CAMARA;
-    const esRestauracion = esLimpieza || e.key === claveRestauracionActual();
-    const esEstabilizacion = esLimpieza || (Boolean(claveEst) && e.key === claveEst);
-    if (!esCamara && !esRestauracion && !esEstabilizacion) return;
-    const dialogo = elemento("dialogo-config-camara");
     const abierto = Boolean(dialogo && dialogo.open);
-    if (abierto) {
-      const form = elemento("config-camara-form");
-      const ocupadoFormulario = Boolean(
-        form && typeof form.getAttribute === "function"
-        && form.getAttribute("aria-busy") === "true"
-      );
-      // Mientras hay un permiso o una carga/guardado en curso no se toca el
-      // DOM del diálogo ni se cargan/liberan módulos; el flujo en curso
-      // resincroniza al terminar o el siguiente evento storage lo hará.
-      if (permisoEnCurso(dialogo) || ocupadoFormulario) return;
-    }
     if (esCamara) sincronizarCamaraDesdeAlmacen();
     // Con el diálogo cerrado no se toca el DOM, no se inyecta el módulo y no
     // se liberan modelos; se refrescan las marcas desde el estado efectivo
@@ -1529,6 +1531,65 @@
       }
     }
     actualizarBotonGuardar();
+  }
+
+  function procesarStoragePendiente() {
+    if (!hayStoragePendiente()) return;
+    const dialogo = elemento("dialogo-config-camara");
+    if (!dialogo || !dialogo.open) {
+      limpiarStoragePendiente();
+      return;
+    }
+    const form = elemento("config-camara-form");
+    const ocupadoFormulario = Boolean(
+      form && typeof form.getAttribute === "function"
+      && form.getAttribute("aria-busy") === "true"
+    );
+    if (permisoEnCurso(dialogo) || ocupadoFormulario) return;
+    const esCamara = storagePendienteCamara;
+    const esRestauracion = storagePendienteRestauracion;
+    const esEstabilizacion = storagePendienteEstabilizacion;
+    limpiarStoragePendiente();
+    aplicarCambiosStorage(dialogo, esCamara, esRestauracion, esEstabilizacion);
+  }
+
+  function manejarStorage(evento) {
+    const e = evento || {};
+    try {
+      const almacen = almacenLocal();
+      if (e.storageArea && almacen && e.storageArea !== almacen) return;
+    } catch (err) {
+      return;
+    }
+    const claveEst = claveEstabilizacionActual();
+    const esLimpieza = e.key === null;
+    let esCamara = esLimpieza || e.key === CLAVE_CAMARA;
+    let esRestauracion = esLimpieza || e.key === claveRestauracionActual();
+    let esEstabilizacion = esLimpieza || (Boolean(claveEst) && e.key === claveEst);
+    if (!esCamara && !esRestauracion && !esEstabilizacion) return;
+    const dialogo = elemento("dialogo-config-camara");
+    const abierto = Boolean(dialogo && dialogo.open);
+    if (abierto) {
+      const form = elemento("config-camara-form");
+      const ocupadoFormulario = Boolean(
+        form && typeof form.getAttribute === "function"
+        && form.getAttribute("aria-busy") === "true"
+      );
+      // Mientras hay un permiso o una carga/guardado en curso no se toca el
+      // DOM del diálogo ni se cargan/liberan módulos; se recuerda el cambio
+      // por clave para reaplicarlo al terminar el flujo en curso.
+      if (permisoEnCurso(dialogo) || ocupadoFormulario) {
+        if (esCamara) storagePendienteCamara = true;
+        if (esRestauracion) storagePendienteRestauracion = true;
+        if (esEstabilizacion) storagePendienteEstabilizacion = true;
+        return;
+      }
+      esCamara = esCamara || storagePendienteCamara;
+      esRestauracion = esRestauracion || storagePendienteRestauracion;
+      esEstabilizacion = esEstabilizacion || storagePendienteEstabilizacion;
+    }
+    limpiarStoragePendiente();
+    aplicarCambiosStorage(dialogo, esCamara, esRestauracion, esEstabilizacion);
   }
 
   function manejarDeviceChange() {

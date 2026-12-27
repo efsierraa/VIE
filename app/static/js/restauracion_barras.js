@@ -46,16 +46,24 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
-  // La ruta del laboratorio es fija en el enrutador de la app (sin prefijo de
-  // idioma en la URL); el servidor la expone una sola vez en
-  // <body data-rutas-developer="/developer /developer/">. El módulo puede
-  // evaluarse antes de que exista el body (carga diferida/dinámica), así que
-  // las rutas se resuelven perezosamente en el primer uso y se cachean en
-  // cuanto el atributo aparece. El fallback conservador solo cubre entornos
-  // sin DOM/body o plantillas sin el atributo (por ejemplo Node/VM); no se
-  // cachea para permitir que un body posterior aporte las rutas reales. La
-  // API pública expone `RUTAS_DEVELOPER` con esta misma resolución perezosa.
+  // Contrato de sincronización de la ruta del laboratorio: el enrutador de la
+  // app define `/developer` (sin prefijo de idioma); base.html la publica en
+  // <body data-rutas-developer="/developer /developer/">. La variante con barra
+  // final es intencional para comparaciones exactas de consumidores;
+  // rutaEsDeveloper normaliza barras/query/hash antes de comparar. Si cambia la
+  // ruta en el enrutador, actualizar a la vez base.html y este único fallback,
+  // que la API expone con rutasDeveloperFallback() para modo_developer.js.
+  // El módulo puede evaluarse antes de que exista el body (carga
+  // diferida/dinámica), así que las rutas se resuelven perezosamente en el
+  // primer uso y se cachean en cuanto el atributo aparece. El fallback
+  // conservador solo cubre entornos sin DOM/body o plantillas sin el atributo
+  // (por ejemplo Node/VM); no se cachea para permitir que un body posterior
+  // aporte las rutas reales. La API pública expone `RUTAS_DEVELOPER` con esta
+  // misma resolución perezosa.
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
+  function rutasDeveloperFallback() {
+    return RUTAS_DEVELOPER_FALLBACK;
+  }
   let rutasDeveloperDomCache = null;
   function leerRutasDeveloperDom() {
     try {
@@ -88,7 +96,7 @@
       rutasDeveloperDomCache = Object.freeze(rutasDom);
       return rutasDeveloperDomCache;
     }
-    return RUTAS_DEVELOPER_FALLBACK;
+    return rutasDeveloperFallback();
   }
   // Un único espacio con nombre propio agrupa el estado compartido entre
   // evaluaciones del módulo y el registro de manejadores de ciclo de vida; no
@@ -101,6 +109,9 @@
   // Evento que avisa que window.RestauracionBarras ya quedó instalada; los
   // consumidores pueden escucharlo sin parchear la propiedad global.
   const EVENTO_API_RESTAURACION_LISTA = "vie-restauracion-barras-lista";
+  // Opciones explícitas compartidas entre alta y retiro de listeners de ciclo
+  // de vida para que removeEventListener coincida con addEventListener.
+  const OPCIONES_MANEJADOR = Object.freeze({ capture: false });
   const TIPOS_MANEJADORES = Object.freeze([
     "pagehide",
     "pageshow",
@@ -136,7 +147,6 @@
       manejadorHashchange: null,
       manejadorVisibilitychange: null,
       manejadoresPendientes: {},
-      manejadoresAltasFallidas: {},
     };
   }
 
@@ -162,21 +172,39 @@
         || typeof espacio.manejadoresPendientes !== "object") {
         espacio.manejadoresPendientes = {};
       }
+      const coleccion = espacio.manejadoresPendientes;
+      for (const tipo of Object.keys(coleccion)) {
+        const lista = normalizarPendientes(coleccion[tipo]);
+        if (lista.length === 0) {
+          try {
+            delete coleccion[tipo];
+          } catch (err) {
+            try { coleccion[tipo] = []; } catch (err2) { /* sellado */ }
+          }
+        } else {
+          try { coleccion[tipo] = lista; } catch (err) { /* sellado */ }
+        }
+      }
     } catch (err) {
       console.debug("preparar pendientes restauración:", err);
     }
-    try {
-      if (!espacio.manejadoresAltasFallidas
-        || typeof espacio.manejadoresAltasFallidas !== "object") {
-        espacio.manejadoresAltasFallidas = {};
-      }
-    } catch (err) {
-      console.debug("preparar altas fallidas restauración:", err);
-    }
   }
 
-  function manejadoresPendientesEspacio(espacio) {
-    if (!espacio || typeof espacio !== "object") return {};
+  function normalizarPendientes(valor) {
+    const base = Array.isArray(valor)
+      ? valor
+      : (typeof valor === "function" ? [valor] : []);
+    const lista = [];
+    for (const manejador of base) {
+      if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
+        lista.push(manejador);
+      }
+    }
+    return lista;
+  }
+
+  function coleccionPendientesEspacio(espacio) {
+    if (!espacio || typeof espacio !== "object") return null;
     try {
       if (!espacio.manejadoresPendientes
         || typeof espacio.manejadoresPendientes !== "object") {
@@ -185,65 +213,72 @@
       return espacio.manejadoresPendientes;
     } catch (err) {
       console.debug("leer pendientes restauración:", err);
-      return {};
+      return null;
     }
   }
 
-  function manejadoresAltasFallidasEspacio(espacio) {
-    if (!espacio || typeof espacio !== "object") return {};
+  function guardarPendientesDeTipo(espacio, tipo, valor) {
+    const coleccion = coleccionPendientesEspacio(espacio);
+    if (!coleccion) return false;
+    const lista = normalizarPendientes(valor);
     try {
-      if (!espacio.manejadoresAltasFallidas
-        || typeof espacio.manejadoresAltasFallidas !== "object") {
-        espacio.manejadoresAltasFallidas = {};
+      if (lista.length === 0) {
+        if (Object.prototype.hasOwnProperty.call(coleccion, tipo)) {
+          try {
+            delete coleccion[tipo];
+          } catch (err) {
+            console.debug("limpiar pendiente restauración:", err);
+            try { coleccion[tipo] = []; } catch (err2) {
+              console.debug("vaciar pendiente restauración:", err2);
+              return false;
+            }
+          }
+        }
+        return true;
       }
-      return espacio.manejadoresAltasFallidas;
+      coleccion[tipo] = lista;
+      return true;
     } catch (err) {
-      console.debug("leer altas fallidas restauración:", err);
-      return {};
+      console.debug("guardar pendiente restauración:", err);
+      return false;
     }
   }
 
   function manejadoresPendientesDeTipo(espacio, tipo) {
-    const pendientes = manejadoresPendientesEspacio(espacio);
-    const extras = manejadoresAltasFallidasEspacio(espacio);
-    const lista = [];
-    const agregar = (manejador) => {
-      if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
-        lista.push(manejador);
-      }
-    };
-    agregar(pendientes[tipo]);
-    const extra = extras[tipo];
-    if (Array.isArray(extra)) {
-      for (const manejador of extra) agregar(manejador);
-    } else {
-      agregar(extra);
+    const coleccion = coleccionPendientesEspacio(espacio);
+    if (!coleccion) return [];
+    let valor;
+    try {
+      valor = coleccion[tipo];
+    } catch (err) {
+      console.debug("leer pendiente restauración:", err);
+      return [];
     }
+    if (typeof valor === "undefined") return [];
+    const lista = normalizarPendientes(valor);
+    const limpio = Array.isArray(valor)
+      && valor.length === lista.length
+      && valor.every((manejador, indice) => manejador === lista[indice]);
+    if (!limpio) guardarPendientesDeTipo(espacio, tipo, lista);
     return lista;
   }
 
-  function agregarAltaFallida(espacio, tipo, manejador) {
-    if (!espacioRestauracionValido(espacio) || typeof manejador !== "function") return;
-    const pendientes = manejadoresPendientesEspacio(espacio);
-    if (typeof pendientes[tipo] !== "function") {
-      try {
-        pendientes[tipo] = manejador;
-      } catch (err) {
-        console.debug("guardar pendiente restauración:", err);
-      }
-      return;
+  function agregarManejadorPendiente(espacio, tipo, manejador) {
+    if (!espacioRestauracionValido(espacio) || typeof manejador !== "function") {
+      return false;
     }
-    if (pendientes[tipo] === manejador) return;
-    const extras = manejadoresAltasFallidasEspacio(espacio);
-    let lista = extras[tipo];
-    if (typeof lista === "function") lista = [lista];
-    else if (!Array.isArray(lista)) lista = [];
-    if (lista.indexOf(manejador) < 0) lista.push(manejador);
-    try {
-      extras[tipo] = lista;
-    } catch (err) {
-      console.debug("guardar alta fallida restauración:", err);
-    }
+    const lista = manejadoresPendientesDeTipo(espacio, tipo);
+    if (lista.indexOf(manejador) >= 0) return true;
+    lista.push(manejador);
+    return guardarPendientesDeTipo(espacio, tipo, lista);
+  }
+
+  function quitarManejadorPendiente(espacio, tipo, manejador) {
+    const lista = manejadoresPendientesDeTipo(espacio, tipo);
+    const indice = lista.indexOf(manejador);
+    if (indice < 0) return true;
+    lista.splice(indice, 1);
+    return guardarPendientesDeTipo(espacio, tipo, lista);
   }
 
   function capturarReferenciasManejadores(espacio) {
@@ -270,15 +305,19 @@
       const ref = referencias[tipo];
       if (!ref) continue;
       const campo = CAMPOS_MANEJADORES[tipo];
-      if (typeof ref.actual === "function" && typeof espacio[campo] !== "function") {
-        try {
-          espacio[campo] = ref.actual;
-        } catch (err) {
-          console.debug("conservar manejador previo restauración:", err);
+      if (typeof ref.actual === "function") {
+        if (typeof espacio[campo] !== "function") {
+          try {
+            espacio[campo] = ref.actual;
+          } catch (err) {
+            console.debug("conservar manejador previo restauración:", err);
+          }
+        } else if (espacio[campo] !== ref.actual) {
+          agregarManejadorPendiente(espacio, tipo, ref.actual);
         }
       }
       for (const pendiente of ref.pendientes || []) {
-        agregarAltaFallida(espacio, tipo, pendiente);
+        agregarManejadorPendiente(espacio, tipo, pendiente);
       }
     }
   }
@@ -461,7 +500,7 @@
     if (typeof window === "undefined" || !window) return true;
     if (typeof window.removeEventListener !== "function") return false;
     try {
-      window.removeEventListener(tipo, manejador);
+      window.removeEventListener(tipo, manejador, OPCIONES_MANEJADOR);
       return true;
     } catch (err) {
       console.debug("retirar manejador " + tipo + " restauración:", err);
@@ -472,8 +511,6 @@
   function retirarManejadoresDeEspacio(espacio) {
     if (!espacioRestauracionValido(espacio)) return {};
     const fallidos = {};
-    const pendientesPrevios = manejadoresPendientesEspacio(espacio);
-    const extrasPrevios = manejadoresAltasFallidasEspacio(espacio);
     for (const tipo of TIPOS_MANEJADORES) {
       const campo = CAMPOS_MANEJADORES[tipo];
       const candidatos = [];
@@ -483,15 +520,13 @@
         }
       };
       agregar(espacio[campo]);
-      agregar(pendientesPrevios[tipo]);
-      const extra = extrasPrevios[tipo];
-      if (Array.isArray(extra)) {
-        for (const manejador of extra) agregar(manejador);
-      } else {
-        agregar(extra);
+      for (const pendiente of manejadoresPendientesDeTipo(espacio, tipo)) {
+        agregar(pendiente);
       }
       for (const candidato of candidatos) {
-        if (!retirarManejador(tipo, candidato)) {
+        if (retirarManejador(tipo, candidato)) {
+          quitarManejadorPendiente(espacio, tipo, candidato);
+        } else {
           if (!fallidos[tipo]) fallidos[tipo] = [];
           fallidos[tipo].push(candidato);
         }
@@ -502,24 +537,24 @@
 
   function trasladarManejadoresPendientes(anterior, nuevo) {
     const fallidos = retirarManejadoresDeEspacio(anterior);
-    if (!espacioRestauracionValido(nuevo)) return;
+    if (!espacioRestauracionValido(nuevo)) {
+      // Sin un espacio válido de destino, las referencias no retiradas se
+      // conservan en el espacio anterior para no perderlas.
+      for (const tipo of TIPOS_MANEJADORES) {
+        for (const fallido of fallidos[tipo] || []) {
+          agregarManejadorPendiente(anterior, tipo, fallido);
+        }
+      }
+      return;
+    }
     asegurarCamposEspacio(nuevo);
-    const pendientesNuevos = manejadoresPendientesEspacio(nuevo);
     for (const tipo of TIPOS_MANEJADORES) {
       const listaFallidos = fallidos[tipo] || [];
       if (listaFallidos.length === 0) continue;
       const campo = CAMPOS_MANEJADORES[tipo];
       for (const fallido of listaFallidos) {
         if (typeof fallido !== "function") continue;
-        if (typeof pendientesNuevos[tipo] !== "function") {
-          try {
-            pendientesNuevos[tipo] = fallido;
-          } catch (err) {
-            console.debug("guardar pendiente restauración:", err);
-          }
-        } else if (pendientesNuevos[tipo] !== fallido) {
-          agregarAltaFallida(nuevo, tipo, fallido);
-        }
+        agregarManejadorPendiente(nuevo, tipo, fallido);
         if (typeof nuevo[campo] !== "function") {
           try {
             nuevo[campo] = fallido;
@@ -562,8 +597,6 @@
       || typeof window.addEventListener !== "function") return;
     const espacio = espacioRestauracionVigente();
     asegurarCamposEspacio(espacio);
-    const pendientes = manejadoresPendientesEspacio(espacio);
-    const extras = manejadoresAltasFallidasEspacio(espacio);
     for (const tipo of TIPOS_MANEJADORES) {
       const campo = CAMPOS_MANEJADORES[tipo];
       const actual = espacio[campo];
@@ -584,6 +617,13 @@
           }
         }
         if (falloRetiro) continue;
+        if (typeof actual === "function"
+          && pendientesTipo.indexOf(actual) < 0) {
+          // El campo apunta a un manejador vigente ajeno a las referencias
+          // retiradas: se reutiliza sin duplicar listeners.
+          guardarPendientesDeTipo(espacio, tipo, []);
+          continue;
+        }
       } else if (typeof actual === "function") {
         // Ya está registrado para este namespace: se conserva sin duplicar.
         continue;
@@ -591,7 +631,7 @@
       const manejador = crearManejadorParaTipo(tipo);
       let registrado = false;
       try {
-        window.addEventListener(tipo, manejador);
+        window.addEventListener(tipo, manejador, OPCIONES_MANEJADOR);
         registrado = true;
       } catch (err) {
         console.debug("registrar manejador " + tipo + " restauración:", err);
@@ -602,42 +642,24 @@
         } catch (err) {
           console.debug("guardar manejador restauración:", err);
         }
-        try {
-          delete pendientes[tipo];
-        } catch (err) {
-          console.debug("limpiar pendiente restauración:", err);
-          try {
-            pendientes[tipo] = null;
-          } catch (err2) {
-            console.debug("marcar pendiente restauración:", err2);
-          }
-        }
-        try {
-          delete extras[tipo];
-        } catch (err) {
-          console.debug("limpiar alta fallida restauración:", err);
-          try {
-            extras[tipo] = null;
-          } catch (err2) {
-            console.debug("marcar alta fallida restauración:", err2);
-          }
-        }
+        // Referencias previas ya retiradas: se limpia la colección sin dejar
+        // marcadores null huérfanos.
+        guardarPendientesDeTipo(espacio, tipo, []);
         continue;
       }
       // Alta fallida: el navegador pudo haber registrado el listener antes de
       // lanzar; se intenta revertir, pero como removeEventListener no confirma
       // si realmente lo retiró, la referencia se conserva como pendiente para
-      // reintentar la limpieza en la próxima evaluación. Si ya había un
-      // pendiente anterior, se mantiene como primario y esta alta fallida se
-      // guarda aparte para no perder ninguna referencia.
+      // reintentar la limpieza en la próxima evaluación. Cada referencia
+      // pendiente se guarda una sola vez en la colección única.
       try {
         if (typeof window.removeEventListener === "function") {
-          window.removeEventListener(tipo, manejador);
+          window.removeEventListener(tipo, manejador, OPCIONES_MANEJADOR);
         }
       } catch (errRetiro) {
         console.debug("revertir manejador " + tipo + " restauración:", errRetiro);
       }
-      agregarAltaFallida(espacio, tipo, manejador);
+      agregarManejadorPendiente(espacio, tipo, manejador);
     }
   }
 
@@ -3443,7 +3465,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   // origen y privilegios de página) y pruebas.
   const api = {
     CLAVE_RESTAURACION_IA,
+    EVENTO_API_RESTAURACION_LISTA,
     get RUTAS_DEVELOPER() { return rutasDeveloperVigentes(); },
+    rutasDeveloperFallback,
     rutaEsDeveloper,
     textoRestauracionDesactivada,
     forzarRestauracionIa,

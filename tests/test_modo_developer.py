@@ -439,6 +439,8 @@ for (const fn of manejadores) fn({ persisted: false });
 const llamadasPersistedFalse = llamadas.length;
 for (const fn of manejadores) fn({ persisted: true });
 const llamadasPersistedTrue = llamadas.length;
+for (const fn of manejadores) fn({ persisted: undefined });
+const llamadasPersistedUndefined = llamadas.length;
 global.window.location.pathname = "/guarda";
 for (const fn of manejadores) fn({ persisted: true });
 const llamadasFueraDeveloper = llamadas.length;
@@ -451,6 +453,7 @@ process.stdout.write(JSON.stringify({
   listenerInicial, listenerTrasRecargar,
   llamadasIniciales, llamadasTrasRecargar,
   llamadasPersistedFalse, llamadasPersistedTrue,
+  llamadasPersistedUndefined,
   llamadasFueraDeveloper, llamadasVueltaDeveloper,
 }));
 """
@@ -472,8 +475,9 @@ process.stdout.write(JSON.stringify({
         "llamadasTrasRecargar": 2,
         "llamadasPersistedFalse": 2,
         "llamadasPersistedTrue": 3,
-        "llamadasFueraDeveloper": 3,
-        "llamadasVueltaDeveloper": 4,
+        "llamadasPersistedUndefined": 4,
+        "llamadasFueraDeveloper": 4,
+        "llamadasVueltaDeveloper": 5,
     }
 
 
@@ -4033,9 +4037,14 @@ const normalizacion = {
   query: apiNorm.rutaEsDeveloper("/developer?x=1#y"),
   queryLocation: Boolean(forzadoConQuery && apiNorm.restauracionForzadaActiva()),
 };
+const contratoApi = {
+  evento: apiNorm.EVENTO_API_RESTAURACION_LISTA,
+  fallback: Array.from(apiNorm.rutasDeveloperFallback()),
+  fallbackCongelado: Object.isFrozen(apiNorm.rutasDeveloperFallback()),
+};
 process.stdout.write(JSON.stringify({
   porDataset, porAtributo, espaciosMultiples, sinBody, sinAtributo, bodyVacio,
-  antesDeBody, trasBody, trasCambiarBody, normalizacion,
+  antesDeBody, trasBody, trasCambiarBody, normalizacion, contratoApi,
 }));
 """
     r = subprocess.run(
@@ -4118,6 +4127,11 @@ process.stdout.write(JSON.stringify({
             "extraSlash": True,
             "query": True,
             "queryLocation": True,
+        },
+        "contratoApi": {
+            "evento": "vie-restauracion-barras-lista",
+            "fallback": ["/developer", "/developer/"],
+            "fallbackCongelado": True,
         },
     }
 
@@ -4590,8 +4604,13 @@ const trasReemplazoSinRemove = {
   refPageshowPreservada: espacioSegundo.manejadorPageshow === pageshowPrimero,
   pendientes: Boolean(
     espacioSegundo.manejadoresPendientes
-    && espacioSegundo.manejadoresPendientes.pagehide === pagehidePrimero
-    && espacioSegundo.manejadoresPendientes.pageshow === pageshowPrimero
+    && Array.isArray(espacioSegundo.manejadoresPendientes.pagehide)
+    && espacioSegundo.manejadoresPendientes.pagehide.indexOf(pagehidePrimero) >= 0
+    && Array.isArray(espacioSegundo.manejadoresPendientes.pageshow)
+    && espacioSegundo.manejadoresPendientes.pageshow.indexOf(pageshowPrimero) >= 0
+  ),
+  sinAltasFallidas: !Object.prototype.hasOwnProperty.call(
+    espacioSegundo, "manejadoresAltasFallidas"
   ),
 };
 
@@ -4621,7 +4640,8 @@ const trasAltaBloqueada = {
   refPageshowPreservada: espacioSegundo.manejadorPageshow === pageshowPrimero,
   pendientePagehide: Boolean(
     espacioSegundo.manejadoresPendientes
-    && espacioSegundo.manejadoresPendientes.pagehide === pagehidePrimero
+    && Array.isArray(espacioSegundo.manejadoresPendientes.pagehide)
+    && espacioSegundo.manejadoresPendientes.pagehide.indexOf(pagehidePrimero) >= 0
   ),
   intentoAlta: intentosAdd.length > intentosAntesAlta,
 };
@@ -4640,8 +4660,12 @@ const trasRecuperar = {
     && pagehideNuevo !== pagehidePrimero,
   refPageshowNueva: espacioSegundo.manejadorPageshow === pageshowNuevo
     && pageshowNuevo !== pageshowPrimero,
-  sinPendientes: !espacioSegundo.manejadoresPendientes.pagehide
-    && !espacioSegundo.manejadoresPendientes.pageshow,
+  sinPendientes: !(espacioSegundo.manejadoresPendientes
+    && espacioSegundo.manejadoresPendientes.pagehide
+    && espacioSegundo.manejadoresPendientes.pagehide.length)
+    && !(espacioSegundo.manejadoresPendientes
+      && espacioSegundo.manejadoresPendientes.pageshow
+      && espacioSegundo.manejadoresPendientes.pageshow.length),
 };
 
 // Reemplazo posterior limpia los listeners vigentes sin dejar pendientes.
@@ -4683,6 +4707,7 @@ process.stdout.write(JSON.stringify({
             "refPagehidePreservada": True,
             "refPageshowPreservada": True,
             "pendientes": True,
+            "sinAltasFallidas": True,
         },
         "trasReevalSinRemove": {
             "pagehide": 1,
@@ -4760,6 +4785,7 @@ delete require.cache[ruta];
 const apiConEvento = require(ruta);
 const conEvento = {
   tipo: eventos.slice(),
+  constante: apiConEvento.EVENTO_API_RESTAURACION_LISTA,
   apiInstalada: Boolean(global.window.RestauracionBarras)
     && apiConEvento === global.window.RestauracionBarras,
 };
@@ -4830,6 +4856,7 @@ process.stdout.write(JSON.stringify({
     assert datos == {
         "conEvento": {
             "tipo": ["vie-restauracion-barras-lista"],
+            "constante": "vie-restauracion-barras-lista",
             "apiInstalada": True,
         },
         "sinEvento": {"tipo": [], "apiInstalada": True},
@@ -4939,6 +4966,8 @@ const antes = {
 require(rutaRest);
 const despues = {
   api: Boolean(global.window.RestauracionBarras),
+  constanteApi: global.window.RestauracionBarras.EVENTO_API_RESTAURACION_LISTA,
+  fallbackApi: Array.from(global.window.RestauracionBarras.rutasDeveloperFallback()),
   forzada: global.window.RestauracionBarras.restauracionForzadaActiva(),
   eventoApi: conteo("vie-restauracion-barras-lista"),
   load: conteo("load"),
@@ -4968,6 +4997,8 @@ process.stdout.write(JSON.stringify({ antes, despues }));
         },
         "despues": {
             "api": True,
+            "constanteApi": "vie-restauracion-barras-lista",
+            "fallbackApi": ["/developer", "/developer/"],
             "forzada": True,
             "eventoApi": 0,
             "load": 0,
@@ -4976,6 +5007,262 @@ process.stdout.write(JSON.stringify({ antes, despues }));
             "eventos": ["vie-restauracion-barras-lista"],
             "preferencia": "0",
         },
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_opciones_listeners_coinciden_entre_alta_y_retiro():
+    script = r"""
+const listeners = {};
+const altas = [];
+const retiros = [];
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn, opciones) {
+      altas.push({ tipo, fn, opciones });
+      (listeners[tipo] = listeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn, opciones) {
+      retiros.push({ tipo, fn, opciones });
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+global.window = crearVentana();
+global.document = {};
+global.localStorage = {
+  getItem() { return "0"; },
+  setItem() {},
+  removeItem() {},
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const api = require(ruta);
+const trasInicial = {
+  altas: altas.length,
+  retiros: retiros.length,
+  paginaOculta: (listeners.pagehide || []).length,
+};
+
+const espacioNuevo = {
+  estado: { restauracionForzada: true },
+  manejadorPagehide: null,
+  manejadorPageshow: null,
+};
+global.window.__vieRestauracionBarras = espacioNuevo;
+const trasReemplazo = {
+  altas: altas.length,
+  retiros: retiros.length,
+  sinDuplicados: (listeners.pagehide || []).length <= 1
+    && (listeners.pageshow || []).length <= 1
+    && (listeners.popstate || []).length <= 1
+    && (listeners.hashchange || []).length <= 1
+    && (listeners.visibilitychange || []).length <= 1,
+  constanteEvento: api.EVENTO_API_RESTAURACION_LISTA,
+  fallback: Array.from(api.rutasDeveloperFallback()),
+  fallbackCongelado: Object.isFrozen(api.rutasDeveloperFallback()),
+};
+const paresCoinciden = retiros.length > 0 && retiros.every((retiro) =>
+  altas.some((alta) => alta.tipo === retiro.tipo
+    && alta.fn === retiro.fn
+    && alta.opciones === retiro.opciones)
+);
+const opcionesCoherentes = altas.concat(retiros).every((call) =>
+  Boolean(call.opciones)
+  && typeof call.opciones === "object"
+  && call.opciones.capture === false
+);
+process.stdout.write(JSON.stringify({
+  trasInicial,
+  trasReemplazo,
+  paresCoinciden,
+  opcionesCoherentes,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "trasInicial": {
+            "altas": 5,
+            "retiros": 0,
+            "paginaOculta": 1,
+        },
+        "trasReemplazo": {
+            "altas": 5,
+            "retiros": 5,
+            "sinDuplicados": True,
+            "constanteEvento": "vie-restauracion-barras-lista",
+            "fallback": ["/developer", "/developer/"],
+            "fallbackCongelado": True,
+        },
+        "paresCoinciden": True,
+        "opcionesCoherentes": True,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_lee_constantes_api_y_opciones_listeners():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const altas = [];
+const retiros = [];
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn, opciones) {
+      altas.push({ destino: "document", tipo, fn, opciones });
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener(tipo, fn, opciones) {
+      retiros.push({ destino: "document", tipo, fn, opciones });
+      const lista = documentListeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+}
+
+const api = {
+  EVENTO_API_RESTAURACION_LISTA: "evento-api-custom",
+  rutasDeveloperFallback() { return Object.freeze(["/ruta-custom"]); },
+  restauracionForzadaActiva() { return estado.forzado; },
+};
+global.document = crearDocumento();
+global.window = {
+  location: { pathname: "/ruta-custom" },
+  RestauracionBarras: api,
+  addEventListener(tipo, fn, opciones) {
+    if (tipo !== "beforeunload") {
+      altas.push({ destino: "window", tipo, fn, opciones });
+    }
+    (listeners[tipo] = listeners[tipo] || []).push(fn);
+  },
+  removeEventListener(tipo, fn, opciones) {
+    retiros.push({ destino: "window", tipo, fn, opciones });
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+};
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+delete require.cache[ruta];
+require(ruta);
+const duranteEspera = {
+  eventoCustom: (listeners["evento-api-custom"] || []).length,
+  eventoLiteral: (listeners["vie-restauracion-barras-lista"] || []).length,
+  load: (listeners.load || []).length,
+  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
+  pageshow: (listeners.pageshow || []).length,
+};
+api.forzarRestauracionIa = function (activo) {
+  llamadas.push(activo);
+  estado.forzado = Boolean(activo);
+  return estado.forzado;
+};
+for (const fn of (listeners["evento-api-custom"] || []).slice()) {
+  fn({ type: "evento-api-custom" });
+}
+const trasEvento = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  eventoCustom: (listeners["evento-api-custom"] || []).length,
+  load: (listeners.load || []).length,
+  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
+  pageshow: (listeners.pageshow || []).length,
+};
+const paresCoinciden = retiros.length > 0 && retiros.every((retiro) =>
+  altas.some((alta) => alta.destino === retiro.destino
+    && alta.tipo === retiro.tipo
+    && alta.fn === retiro.fn
+    && alta.opciones === retiro.opciones)
+);
+const opcionesCoherentes = altas.concat(retiros).every((call) =>
+  Boolean(call.opciones)
+  && typeof call.opciones === "object"
+  && call.opciones.capture === false
+);
+const tiposRetirados = retiros.map((retiro) => retiro.tipo).sort();
+process.stdout.write(JSON.stringify({
+  duranteEspera,
+  trasEvento,
+  paresCoinciden,
+  opcionesCoherentes,
+  tiposRetirados,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "duranteEspera": {
+            "eventoCustom": 1,
+            "eventoLiteral": 0,
+            "load": 1,
+            "domContentLoaded": 1,
+            "pageshow": 1,
+        },
+        "trasEvento": {
+            "llamadas": 1,
+            "forzado": True,
+            "eventoCustom": 0,
+            "load": 0,
+            "domContentLoaded": 0,
+            "pageshow": 1,
+        },
+        "paresCoinciden": True,
+        "opcionesCoherentes": True,
+        "tiposRetirados": ["DOMContentLoaded", "evento-api-custom", "load"],
     }
 
 
@@ -5028,10 +5315,9 @@ const espacioConAccesor = {
   manejadorHashchange: null,
   manejadorVisibilitychange: null,
   manejadoresPendientes: {
-    pagehide: pendientePagehide,
-    pageshow: pendientePageshow,
+    pagehide: [pendientePagehide],
+    pageshow: [pendientePageshow],
   },
-  manejadoresAltasFallidas: {},
 };
 Object.defineProperty(global.window, "__vieRestauracionBarras", {
   configurable: true,
@@ -5051,9 +5337,14 @@ const trasAccesor = {
     && descriptorAcces.get.call(global.window) === espacioConAccesor
   ),
   mismoEspacio: global.window.__vieRestauracionBarras === espacioConAccesor,
-  pendientesConservados: espacioConAccesor.manejadoresPendientes.pagehide
-    === pendientePagehide
-    && espacioConAccesor.manejadoresPendientes.pageshow === pendientePageshow,
+  pendientesConservados: Array.isArray(
+      espacioConAccesor.manejadoresPendientes.pagehide
+    )
+    && espacioConAccesor.manejadoresPendientes.pagehide
+      .indexOf(pendientePagehide) >= 0
+    && Array.isArray(espacioConAccesor.manejadoresPendientes.pageshow)
+    && espacioConAccesor.manejadoresPendientes.pageshow
+      .indexOf(pendientePageshow) >= 0,
   listenersConservados: (listeners.pagehide || []).length === 1
     && (listeners.pageshow || []).length === 1,
   forzada: apiAcces.restauracionForzadaActiva(),
@@ -5062,8 +5353,11 @@ delete require.cache[ruta];
 const apiAccesReeval = require(ruta);
 const trasAccesReeval = {
   mismoEspacio: global.window.__vieRestauracionBarras === espacioConAccesor,
-  pendientesConservados: espacioConAccesor.manejadoresPendientes.pagehide
-    === pendientePagehide,
+  pendientesConservados: Array.isArray(
+      espacioConAccesor.manejadoresPendientes.pagehide
+    )
+    && espacioConAccesor.manejadoresPendientes.pagehide
+      .indexOf(pendientePagehide) >= 0,
   sinDuplicar: (listeners.pagehide || []).length === 1
     && (listeners.pageshow || []).length === 1,
   forzada: apiAccesReeval.restauracionForzadaActiva(),
@@ -5080,8 +5374,10 @@ const trasAccesRecuperado = {
   unicoPageshow: (listeners.pageshow || []).length === 1
     && pageshowNuevo !== pendientePageshow
     && espacioConAccesor.manejadorPageshow === pageshowNuevo,
-  pendientesLimpiados: !espacioConAccesor.manejadoresPendientes.pagehide
-    && !espacioConAccesor.manejadoresPendientes.pageshow,
+  pendientesLimpiados: !(espacioConAccesor.manejadoresPendientes.pagehide
+      && espacioConAccesor.manejadoresPendientes.pagehide.length)
+    && !(espacioConAccesor.manejadoresPendientes.pageshow
+      && espacioConAccesor.manejadoresPendientes.pageshow.length),
   forzada: apiAccesRecuperado.restauracionForzadaActiva(),
 };
 
@@ -5097,7 +5393,6 @@ const espacioNoConfig = {
   manejadorHashchange: null,
   manejadorVisibilitychange: null,
   manejadoresPendientes: {},
-  manejadoresAltasFallidas: {},
 };
 Object.defineProperty(global.window, "__vieRestauracionBarras", {
   configurable: false,
@@ -5151,7 +5446,6 @@ const espacioAccesNoConfig = {
   manejadorHashchange: null,
   manejadorVisibilitychange: null,
   manejadoresPendientes: {},
-  manejadoresAltasFallidas: {},
 };
 const getterAccesNoConfig = () => espacioAccesNoConfig;
 Object.defineProperty(global.window, "__vieRestauracionBarras", {
@@ -5303,40 +5597,71 @@ const primeraApi = require(ruta);
 const espacio = global.window.__vieRestauracionBarras;
 const parcialPrimero = (listeners.pageshow || [])[0];
 const forzadaPrimera = primeraApi.forzarRestauracionIa(true);
+const pendientesDe = (tipo) => {
+  const valor = espacio.manejadoresPendientes
+    ? espacio.manejadoresPendientes[tipo]
+    : null;
+  return Array.isArray(valor) ? valor : [];
+};
+const sinMarcadoresNull = () => {
+  const coleccion = espacio.manejadoresPendientes || {};
+  return Object.keys(coleccion).every((tipo) => {
+    const valor = coleccion[tipo];
+    return Array.isArray(valor)
+      && valor.length > 0
+      && valor.every((manejador) => typeof manejador === "function");
+  });
+};
 const trasPrimera = {
   pagehide: (listeners.pagehide || []).length,
   pageshow: (listeners.pageshow || []).length,
-  pendienteConservado: Boolean(
-    espacio.manejadoresPendientes
-    && espacio.manejadoresPendientes.pageshow === parcialPrimero
+  pendienteConservado: pendientesDe("pageshow").indexOf(parcialPrimero) >= 0,
+  sinMarcadoresNull: sinMarcadoresNull(),
+  sinAltasFallidas: !Object.prototype.hasOwnProperty.call(
+    espacio, "manejadoresAltasFallidas"
   ),
   campoNoMiente: !espacio.manejadorPageshow,
   forzada: forzadaPrimera,
 };
 
 // Reevaluar con remove no-op y alta aún fallando: la referencia parcial sigue
-// pendiente y la nueva alta fallida no pisa la anterior.
+// pendiente y cada alta fallida se agrega una sola vez a la colección única.
 delete require.cache[ruta];
 require(ruta);
 const parcialSegundo = (listeners.pageshow || [])[1];
 const trasReevalFallo = {
   pageshow: (listeners.pageshow || []).length,
-  pendienteConservado: Boolean(
-    espacio.manejadoresPendientes
-    && espacio.manejadoresPendientes.pageshow === parcialPrimero
-  ),
+  pendienteConservado: pendientesDe("pageshow").indexOf(parcialPrimero) >= 0,
   altaFallidaRegistrada: Boolean(
     parcialSegundo
     && parcialSegundo !== parcialPrimero
-    && espacio.manejadoresAltasFallidas
-    && Array.isArray(espacio.manejadoresAltasFallidas.pageshow)
-    && espacio.manejadoresAltasFallidas.pageshow.indexOf(parcialSegundo) >= 0
+    && pendientesDe("pageshow").indexOf(parcialSegundo) >= 0
   ),
+  sinDuplicados: new Set(pendientesDe("pageshow")).size
+    === pendientesDe("pageshow").length,
+  sinMarcadoresNull: sinMarcadoresNull(),
   campoNoMiente: !espacio.manejadorPageshow,
 };
 
-// Con remove funcional y alta permitida se retiran todas las referencias
-// pendientes y se registra un único manejador nuevo.
+// Repetir el fallo de alta una vez más conserva todas las referencias una sola
+// vez y sin marcadores null; luego con remove funcional y alta permitida se
+// retiran todas y se registra un único manejador nuevo.
+delete require.cache[ruta];
+require(ruta);
+const parcialTercero = (listeners.pageshow || [])[2];
+const trasSegundoFallo = {
+  pageshow: (listeners.pageshow || []).length,
+  pendientes: pendientesDe("pageshow").length,
+  parcialTerceroRegistrado: Boolean(
+    parcialTercero
+    && parcialTercero !== parcialPrimero
+    && parcialTercero !== parcialSegundo
+    && pendientesDe("pageshow").indexOf(parcialTercero) >= 0
+  ),
+  sinDuplicados: new Set(pendientesDe("pageshow")).size
+    === pendientesDe("pageshow").length,
+  sinMarcadoresNull: sinMarcadoresNull(),
+};
 removeNoOp = false;
 fallarAltaPageshow = false;
 delete require.cache[ruta];
@@ -5347,16 +5672,19 @@ const trasRecuperar = {
   manejadorUnico: pageshowFinal.length === 1
     && pageshowFinal[0] === espacio.manejadorPageshow
     && pageshowFinal[0] !== parcialPrimero
-    && pageshowFinal[0] !== parcialSegundo,
-  pendientesLimpiados: !espacio.manejadoresPendientes.pageshow
-    && !(espacio.manejadoresAltasFallidas
-      && espacio.manejadoresAltasFallidas.pageshow),
+    && pageshowFinal[0] !== parcialSegundo
+    && pageshowFinal[0] !== parcialTercero,
+  pendientesLimpiados: pendientesDe("pageshow").length === 0,
+  claveEliminada: !Object.prototype.hasOwnProperty.call(
+    espacio.manejadoresPendientes, "pageshow"
+  ),
   pagehide: (listeners.pagehide || []).length,
   intentosAltaPageshow: intentosAltaPageshow,
 };
 process.stdout.write(JSON.stringify({
   trasPrimera,
   trasReevalFallo,
+  trasSegundoFallo,
   trasRecuperar,
 }));
 """
@@ -5374,6 +5702,8 @@ process.stdout.write(JSON.stringify({
             "pagehide": 1,
             "pageshow": 1,
             "pendienteConservado": True,
+            "sinMarcadoresNull": True,
+            "sinAltasFallidas": True,
             "campoNoMiente": True,
             "forzada": True,
         },
@@ -5381,14 +5711,24 @@ process.stdout.write(JSON.stringify({
             "pageshow": 2,
             "pendienteConservado": True,
             "altaFallidaRegistrada": True,
+            "sinDuplicados": True,
+            "sinMarcadoresNull": True,
             "campoNoMiente": True,
+        },
+        "trasSegundoFallo": {
+            "pageshow": 3,
+            "pendientes": 3,
+            "parcialTerceroRegistrado": True,
+            "sinDuplicados": True,
+            "sinMarcadoresNull": True,
         },
         "trasRecuperar": {
             "pageshow": 1,
             "manejadorUnico": True,
             "pendientesLimpiados": True,
+            "claveEliminada": True,
             "pagehide": 1,
-            "intentosAltaPageshow": 3,
+            "intentosAltaPageshow": 4,
         },
     }
 
