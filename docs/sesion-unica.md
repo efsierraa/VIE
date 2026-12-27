@@ -32,6 +32,7 @@ sequenceDiagram
 - Lo que la persona estaba escribiendo en ese dispositivo no se guarda. Si iba a cambiar de dispositivo a mitad de una tarea, conviene guardar antes.
 - Si no reconoce el inicio de sesión, debe cambiar su clave desde **Mi perfil** o pedir a administración que la asigne; el cambio cierra todas las cookies de la cuenta.
 - Al iniciar sesión de nuevo se llega al inicio del rol, no a la pantalla donde estaba antes.
+- El aviso de «otro dispositivo» solo aparece cuando la sesión fue reemplazada por un inicio de sesión completo. Si la sesión se cerró por cerrar sesión, por un reinicio de 2FA, por desactivación, por cambio de clave o porque la cookie es anterior al despliegue, la app pide iniciar sesión de nuevo sin ese aviso.
 
 ## Con 2FA activo
 

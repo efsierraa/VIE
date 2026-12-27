@@ -32,6 +32,7 @@ sequenceDiagram
 - Ce que la personne était en train de saisir sur cet appareil n’est pas enregistré. Si elle doit changer d’appareil au milieu d’une tâche, mieux vaut enregistrer avant.
 - Si elle ne reconnaît pas la connexion, elle doit changer son mot de passe depuis **Mon profil** ou demander à l’administration de l’attribuer ; ce changement ferme tous les cookies du compte.
 - Après une nouvelle connexion, elle arrive à l’accueil de son rôle, pas à l’écran où elle se trouvait.
+- L’avis « autre appareil » n’apparaît que lorsque la session a été remplacée par une connexion complète. Si la session s’est terminée par une déconnexion, une réinitialisation de la 2FA par l’administration, une désactivation, un changement de mot de passe ou un cookie antérieur au déploiement, l’application demande de se reconnecter sans cet avis.
 
 ## Avec la 2FA activée
 

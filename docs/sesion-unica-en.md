@@ -32,6 +32,7 @@ sequenceDiagram
 - Anything the person was typing on that device is not saved. If they are about to switch devices in the middle of a task, they should save first.
 - If they do not recognize the sign-in, they should change their password from **My profile** or ask administration to assign one; the change closes every cookie for the account.
 - Signing in again lands on the role's home page, not on the screen where they were before.
+- The “another device” notice only appears when the session was replaced by a complete sign-in. If the session ended because of signing out, an administrative 2FA reset, deactivation, a password change, or a cookie issued before deployment, the app asks you to sign in again without that notice.
 
 ## With 2FA enabled
 

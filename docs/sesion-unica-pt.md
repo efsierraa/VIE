@@ -32,6 +32,7 @@ sequenceDiagram
 - O que a pessoa estava preenchendo naquele dispositivo não é salvo. Se for trocar de dispositivo no meio de uma tarefa, convém salvar antes.
 - Se não reconhece o login, deve alterar a senha em **Meu perfil** ou pedir à administração que a atribua; a alteração encerra todos os cookies da conta.
 - Ao entrar de novo, a pessoa chega à página inicial do seu papel, não à tela onde estava.
+- O aviso de «outro dispositivo» só aparece quando a sessão foi substituída por um login completo. Se a sessão terminou por sair, por reinício de 2FA pela administração, desativação, troca de senha ou por um cookie anterior ao deploy, o app pede para entrar de novo sem esse aviso.
 
 ## Com 2FA ativo
 

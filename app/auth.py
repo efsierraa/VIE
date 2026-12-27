@@ -9,6 +9,7 @@ import bcrypt
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm.exc import DetachedInstanceError
 
 from app import i18n
 from app.database import get_db
@@ -127,10 +128,17 @@ def _hash_sid(sid: str) -> str:
 
 
 def codigo_conjunto_log(user: User) -> str:
-    """Código de conjunto para los logs de sesión, sin PII adicional."""
+    """Código de conjunto para los logs de sesión, sin PII adicional.
+
+    Acepta un User de una sesión viva (puede resolver la relación perezosa) o
+    detached: en ese caso usa un marcador fijo en lugar de fallar.
+    """
     if user.conjunto_id is None:
         return CODIGO_PLATAFORMA
-    conjunto = user.conjunto
+    try:
+        conjunto = user.conjunto
+    except DetachedInstanceError:
+        return "conjunto-desconocido"
     return conjunto.code if conjunto is not None else "conjunto-huerfano"
 
 
@@ -331,7 +339,7 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     sid = data.get("sid")
     if not isinstance(sid, str) or not sid:
         return _rechazar_sesion(request, SESION_LEGADA)
-    if not user.sesion_hash:
+    if not isinstance(user.sesion_hash, str) or not user.sesion_hash:
         return _rechazar_sesion(request, SESION_HASH_NULO)
     if not hmac.compare_digest(_hash_sid(sid), user.sesion_hash):
         return _rechazar_sesion(request, SESION_REEMPLAZADA)
