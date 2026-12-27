@@ -111,6 +111,14 @@ attente de la décision du mainteneur.
   publie les conditions du service. Le flux technique, les variables Mercado Pago et essai,
   et le test avec tunnel sont dans [docs/suscripciones.md](docs/suscripciones.md).
 
+Les pages publiques anonymes `/`, `/suscribirse`, `/acerca` et `/condiciones` chargent
+Google Tag Manager (`GTM-M8SMKDRH`) avec Consent Mode v2 refusé par défaut pour mesurer les
+visites et les campagnes Google Ads ; l’avis au pied de page permet d’accepter ou de
+refuser les cookies de mesure. Aucune donnée sur les résidents, les visiteurs, les comptes,
+les formulaires ou les jetons n’est envoyée, et l’application authentifiée et les pages avec
+jeton ne chargent pas la balise. L’avis se trouve dans `/condiciones#medicion` et le détail
+technique dans [docs/medicion-publica.md](docs/medicion-publica.md).
+
 ### Appareils et exigences
 
 La page d’accueil publique (`/`) explique dans `#dispositivos` sur quoi VIE fonctionne et montre une démonstration animée du parcours avec de nouvelles captures dans `app/static/img/landing/landing-demo-*.webp`, générées depuis l’app locale avec des données synthétiques. La démonstration peut être mise en pause, respecte `prefers-reduced-motion` et laisse la première scène et les étapes lisibles sans JavaScript.

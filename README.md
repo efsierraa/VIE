@@ -107,6 +107,13 @@ mantenedor.
   las variables de Mercado Pago y de la prueba y la prueba con túnel están en
   [docs/suscripciones.md](docs/suscripciones.md).
 
+Las páginas públicas anónimas `/`, `/suscribirse`, `/acerca` y `/condiciones` cargan
+Google Tag Manager (`GTM-M8SMKDRH`) con Consent Mode v2 denegado por defecto para medir
+visitas y campañas de Google Ads; el aviso del pie permite aceptar o rechazar cookies de
+medición. No se envían datos de residentes, visitantes, cuentas, formularios ni tokens, y
+la app autenticada y las páginas con token no cargan la etiqueta. El aviso está en
+`/condiciones#medicion` y el detalle técnico en [docs/medicion-publica.md](docs/medicion-publica.md).
+
 ### Dispositivos y requisitos
 
 La landing pública (`/`) explica en `#dispositivos` con qué se usa VIE y muestra una demo animada del flujo con capturas nuevas en `app/static/img/landing/landing-demo-*.webp`, generadas desde la app local con datos sintéticos. La demo se pausa, respeta `prefers-reduced-motion` y deja la primera escena y los pasos visibles sin JavaScript.

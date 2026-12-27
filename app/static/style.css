@@ -5361,3 +5361,47 @@ button.foto-paquete-ampliar:hover { background: none; }
   .developer-camara video,
   .developer-previa { max-height: 260px; }
 }
+/* Aviso de medición de campañas en páginas públicas (#381) */
+.aviso-medicion {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 1rem 1.1rem;
+  color: var(--texto-oscuro);
+  background: var(--superficie);
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radio);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.aviso-medicion[hidden] { display: none; }
+.aviso-medicion-texto { flex: 1 1 320px; min-width: 0; }
+.aviso-medicion h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+.aviso-medicion p { margin: 0.25rem 0; font-size: 0.9rem; line-height: 1.4; }
+.aviso-medicion-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.aviso-medicion-acciones .button { width: auto; margin: 0; }
+button.link-como-boton {
+  display: inline;
+  width: auto;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+}
+button.link-como-boton:hover { color: inherit; background: none; }
+@media (max-width: 639px) {
+  .aviso-medicion { right: 0.5rem; bottom: 0.5rem; left: 0.5rem; padding: 0.8rem; }
+  .aviso-medicion-acciones { width: 100%; }
+  .aviso-medicion-acciones .button { flex: 1 1 auto; }
+}

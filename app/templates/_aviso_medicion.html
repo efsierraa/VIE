@@ -1,0 +1,12 @@
+<section class="aviso-medicion" id="aviso-medicion" data-medicion-aviso aria-labelledby="aviso-medicion-titulo" data-msg-aceptada="{{ t('medicion.estado_aceptada')|e }}" data-msg-rechazada="{{ t('medicion.estado_rechazada')|e }}" hidden>
+  <div class="aviso-medicion-texto">
+    <h2 id="aviso-medicion-titulo">{{ t('medicion.titulo') }}</h2>
+    <p>{{ t('medicion.texto') }}</p>
+    <p class="hint"><a href="/condiciones#medicion">{{ t('medicion.mas_info') }}</a></p>
+  </div>
+  <div class="aviso-medicion-acciones">
+    <button type="button" class="button" data-medicion-aceptar>{{ t('medicion.aceptar') }}</button>
+    <button type="button" class="button secundario" data-medicion-rechazar>{{ t('medicion.rechazar') }}</button>
+  </div>
+</section>
+<p class="solo-lector" id="medicion-estado" role="status" aria-live="polite"></p>

@@ -922,10 +922,20 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 # --- Sesión ----------------------------------------------------------------
 
 
+RUTAS_MEDICION_PUBLICA = frozenset({"/", "/suscribirse", "/acerca", "/condiciones"})
+
+
+def _marcar_medicion_publica(request: Request, user: User | None = None) -> None:
+    """Solo las páginas públicas anónimas pueden cargar el contenedor GTM."""
+    if user is None and request.url.path in RUTAS_MEDICION_PUBLICA:
+        request.state.medicion = True
+
+
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
+        _marcar_medicion_publica(request, user)
         config = suscripciones.config_lectura(db)
         estadisticas_landing = None
         try:
@@ -1254,6 +1264,7 @@ def logout():
 def acerca_page(request: Request, db: Session = Depends(get_db)):
     """Pública: la historia, principios y cómo colaborar. Sin sesión también."""
     user = current_user_or_none(request, db)
+    _marcar_medicion_publica(request, user)
     return templates.TemplateResponse(
         request,
         "acerca.html",
@@ -1401,6 +1412,7 @@ def _render_suscribirse(
     prueba_ya_usada: bool = False,
     aviso_ventas_error: bool = False,
 ):
+    _marcar_medicion_publica(request, None)
     config = suscripciones.config_lectura(db)
     return templates.TemplateResponse(
         request,
@@ -2025,11 +2037,13 @@ def suscribirse_manual(
 
 @router.get("/condiciones", response_class=HTMLResponse)
 def condiciones_page(request: Request, db: Session = Depends(get_db)):
+    user = current_user_or_none(request, db)
+    _marcar_medicion_publica(request, user)
     return templates.TemplateResponse(
         request,
         "condiciones.html",
         {
-            "user": current_user_or_none(request, db),
+            "user": user,
             "tabs": [],
             "config": suscripciones.config_lectura(db),
             "email_ventas": suscripciones.email_ventas(),

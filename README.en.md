@@ -100,6 +100,13 @@ automatically; the scope of that exception is still pending the maintainer's dec
   The technical flow, Mercado Pago and trial variables, and tunnel test are in
   [docs/suscripciones.md](docs/suscripciones.md).
 
+Anonymous public pages `/`, `/suscribirse`, `/acerca`, and `/condiciones` load Google Tag
+Manager (`GTM-M8SMKDRH`) with Consent Mode v2 denied by default to measure visits and
+Google Ads campaigns; the footer notice lets visitors accept or reject measurement cookies.
+No resident, visitor, account, form, or token data is sent, and the authenticated app and
+token pages do not load the tag. The notice is in `/condiciones#medicion` and the technical
+details are in [docs/medicion-publica.md](docs/medicion-publica.md).
+
 ### Devices and requirements
 
 The public landing page (`/`) explains in `#dispositivos` what VIE runs on and shows an animated demo of the flow with new screenshots in `app/static/img/landing/landing-demo-*.webp`, generated from the local app with synthetic data. The demo can be paused, respects `prefers-reduced-motion`, and leaves the first scene and the steps readable without JavaScript.

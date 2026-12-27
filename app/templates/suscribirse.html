@@ -172,5 +172,5 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ estatico('/static/js/suscripcion_plan.js') }}" defer></script>
+<script src="{{ estatico('/static/js/suscripcion_plan.js') }}" nonce="{{ request.state.csp_nonce|e }}" defer></script>
 {% endblock %}

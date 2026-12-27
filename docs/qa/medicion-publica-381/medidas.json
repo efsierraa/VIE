@@ -1,0 +1,777 @@
+{
+  "escenarios": {
+    "landing_sin_decision": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 716,
+        "bottom": 884,
+        "left": 173,
+        "right": 1093,
+        "width": 920,
+        "height": 168
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 160,
+          "h": 39
+        }
+      ],
+      "cookie": "",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "OaLOMf5X0mfxeT0Q6mvZuA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:16.522Z"
+        ],
+        [],
+        []
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "landing_aceptada": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": true,
+      "aviso": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "width": 0,
+        "height": 0
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 0,
+          "h": 0
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 0,
+          "h": 0
+        }
+      ],
+      "cookie": "vie_medicion=1; _gcl_au=1.1.1404683968.1798330220",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "OaLOMf5X0mfxeT0Q6mvZuA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:16.522Z"
+        ],
+        [],
+        [],
+        [
+          "consent",
+          "update",
+          {
+            "ad_storage": "granted",
+            "ad_user_data": "granted",
+            "ad_personalization": "granted",
+            "analytics_storage": "granted"
+          }
+        ]
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "landing_preferencias_abiertas": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 716,
+        "bottom": 884,
+        "left": 173,
+        "right": 1093,
+        "width": 920,
+        "height": 168
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 160,
+          "h": 39
+        }
+      ],
+      "cookie": "vie_medicion=1; _gcl_au=1.1.1404683968.1798330220",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "OaLOMf5X0mfxeT0Q6mvZuA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:16.522Z"
+        ],
+        [],
+        [],
+        [
+          "consent",
+          "update",
+          {
+            "ad_storage": "granted",
+            "ad_user_data": "granted",
+            "ad_personalization": "granted",
+            "analytics_storage": "granted"
+          }
+        ]
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "landing_rechazada": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": true,
+      "aviso": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "width": 0,
+        "height": 0
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 0,
+          "h": 0
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 0,
+          "h": 0
+        }
+      ],
+      "cookie": "vie_medicion=0",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "OaLOMf5X0mfxeT0Q6mvZuA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:16.522Z"
+        ],
+        [],
+        [],
+        [
+          "consent",
+          "update",
+          {
+            "ad_storage": "granted",
+            "ad_user_data": "granted",
+            "ad_personalization": "granted",
+            "analytics_storage": "granted"
+          }
+        ],
+        [
+          "consent",
+          "update",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ]
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "landing_rechazada_recargada": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": true,
+      "aviso": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0,
+        "width": 0,
+        "height": 0
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 0,
+          "h": 0
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 0,
+          "h": 0
+        }
+      ],
+      "cookie": "vie_medicion=0",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "D7eEC-Agp39TansJmnglGg",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:22.896Z"
+        ],
+        [],
+        []
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "condiciones_medicion": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 716,
+        "bottom": 884,
+        "left": 173,
+        "right": 1093,
+        "width": 920,
+        "height": 168
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 160,
+          "h": 39
+        }
+      ],
+      "cookie": "",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "ZjzZZQk6RutEcF3WgNZLqw",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:25.565Z"
+        ],
+        [],
+        []
+      ],
+      "title": "Condiciones del servicio — VIE"
+    },
+    "suscribirse": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1265,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 716,
+        "bottom": 884,
+        "left": 173,
+        "right": 1093,
+        "width": 920,
+        "height": 168
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 159,
+          "h": 39
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 160,
+          "h": 39
+        }
+      ],
+      "cookie": "",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "7vtcNBCt1fFk9zhUyLWU6w",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:28.692Z"
+        ],
+        [],
+        []
+      ],
+      "title": "Suscribir un conjunto — VIE"
+    },
+    "login": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1280,
+      "overflowX": 0,
+      "avisoHidden": null,
+      "aviso": null,
+      "buttons": [],
+      "cookie": "",
+      "gtmScript": false,
+      "gtmSrc": null,
+      "gtmNonce": null,
+      "dataLayer": [],
+      "title": "Ingresar — VIE"
+    },
+    "token": {
+      "innerWidth": 1280,
+      "innerHeight": 900,
+      "scrollWidth": 1280,
+      "overflowX": 0,
+      "avisoHidden": null,
+      "aviso": null,
+      "buttons": [],
+      "cookie": "",
+      "gtmScript": false,
+      "gtmSrc": null,
+      "gtmNonce": null,
+      "dataLayer": [],
+      "title": "Estado de la suscripción — VIE"
+    },
+    "landing_movil_390": {
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 578,
+        "bottom": 836,
+        "left": 8,
+        "right": 382,
+        "width": 374,
+        "height": 258
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 169,
+          "h": 44
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 170,
+          "h": 44
+        }
+      ],
+      "cookie": "",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "a7MlM_b6VWcoUabB2K6iAA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:36.194Z"
+        ],
+        [],
+        []
+      ],
+      "title": "VIE — control de acceso para conjuntos residenciales"
+    },
+    "condiciones_movil_390": {
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "scrollWidth": 390,
+      "overflowX": 0,
+      "avisoHidden": false,
+      "aviso": {
+        "top": 578,
+        "bottom": 836,
+        "left": 8,
+        "right": 382,
+        "width": 374,
+        "height": 258
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 169,
+          "h": 44
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 170,
+          "h": 44
+        }
+      ],
+      "cookie": "vie_idioma=es",
+      "gtmScript": true,
+      "gtmSrc": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "gtmNonce": "PhQb2X69U0eLDCbe1FAXcA",
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:49.261Z"
+        ],
+        [],
+        []
+      ],
+      "title": "Condiciones del servicio — VIE"
+    }
+  },
+  "medidas": {
+    "movil_320_es": {
+      "overflowX": 0,
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "aviso": {
+        "top": 362,
+        "bottom": 712,
+        "left": 8,
+        "right": 312,
+        "width": 304,
+        "height": 350
+      },
+      "buttons": [
+        {
+          "text": "Aceptar medición",
+          "w": 276,
+          "h": 44
+        },
+        {
+          "text": "Solo lo necesario",
+          "w": 276,
+          "h": 44
+        }
+      ],
+      "avisoHidden": false,
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:38.938Z"
+        ],
+        []
+      ]
+    },
+    "movil_320_en": {
+      "overflowX": 0,
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "aviso": {
+        "top": 382,
+        "bottom": 712,
+        "left": 8,
+        "right": 312,
+        "width": 304,
+        "height": 330
+      },
+      "buttons": [
+        {
+          "text": "Accept measurement",
+          "w": 276,
+          "h": 44
+        },
+        {
+          "text": "Necessary only",
+          "w": 276,
+          "h": 44
+        }
+      ],
+      "avisoHidden": false,
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:41.508Z"
+        ],
+        []
+      ]
+    },
+    "movil_320_pt": {
+      "overflowX": 0,
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "aviso": {
+        "top": 362,
+        "bottom": 712,
+        "left": 8,
+        "right": 312,
+        "width": 304,
+        "height": 350
+      },
+      "buttons": [
+        {
+          "text": "Aceitar medição",
+          "w": 276,
+          "h": 44
+        },
+        {
+          "text": "Apenas o necessário",
+          "w": 276,
+          "h": 44
+        }
+      ],
+      "avisoHidden": false,
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:44.063Z"
+        ],
+        []
+      ]
+    },
+    "movil_320_fr": {
+      "overflowX": 0,
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "aviso": {
+        "top": 342,
+        "bottom": 712,
+        "left": 8,
+        "right": 312,
+        "width": 304,
+        "height": 370
+      },
+      "buttons": [
+        {
+          "text": "Accepter la mesure",
+          "w": 276,
+          "h": 44
+        },
+        {
+          "text": "Nécessaire seulement",
+          "w": 276,
+          "h": 44
+        }
+      ],
+      "avisoHidden": false,
+      "dataLayer": [
+        [
+          "consent",
+          "default",
+          {
+            "ad_storage": "denied",
+            "ad_user_data": "denied",
+            "ad_personalization": "denied",
+            "analytics_storage": "denied"
+          }
+        ],
+        [
+          "js",
+          "2026-12-27T00:10:46.620Z"
+        ],
+        []
+      ]
+    }
+  },
+  "capturas": [
+    "landing-escritorio-1280-aviso.png",
+    "landing-escritorio-1280-aceptada.png",
+    "landing-escritorio-1280-preferencias.png",
+    "condiciones-escritorio-1280-medicion.png",
+    "suscribirse-escritorio-1280-aviso.png",
+    "landing-movil-390-aviso.png",
+    "landing-movil-320-fr-aviso.png",
+    "condiciones-movil-390-medicion.png"
+  ],
+  "red": {
+    "landing_sin_decision": [
+      {
+        "url": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+        "status": "finished"
+      },
+      {
+        "url": "https://pagead2.googlesyndication.com/ccm/collect?rcb=18&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2F&scrsrc=www.googletagmanager.com&rnd=1159290503.1798330217&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115616986~115938466~115938468~120385423~121049589~125040403~125040411&tft=1798330216538&tfd=52&tids=AW-18659109268&fmt=8",
+        "status": "finished"
+      }
+    ],
+    "login": [],
+    "token": []
+  },
+  "errores": {
+    "landing_sin_decision": [],
+    "landing_aceptada": [],
+    "condiciones": [],
+    "login": [],
+    "token": [
+      {
+        "type": "network",
+        "level": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+    ],
+    "landing_movil_390": [],
+    "movil_320_fr": []
+  },
+  "cookies_iniciales": [],
+  "cookies_aceptada": [
+    {
+      "name": "vie_medicion",
+      "domain": "127.0.0.1",
+      "value": "1"
+    },
+    {
+      "name": "_gcl_au",
+      "domain": "127.0.0.1",
+      "value": "1.1.1404683968.17983"
+    },
+    {
+      "name": "test_cookie",
+      "domain": ".doubleclick.net",
+      "value": "CheckForPermission"
+    }
+  ],
+  "cookies_rechazada": [
+    {
+      "name": "test_cookie",
+      "domain": ".doubleclick.net",
+      "value": "CheckForPermission"
+    },
+    {
+      "name": "vie_medicion",
+      "domain": "127.0.0.1",
+      "value": "0"
+    }
+  ],
+  "gtm_global": [
+    {
+      "url": "https://www.googletagmanager.com/gtm.js?id=GTM-M8SMKDRH",
+      "status": "finished"
+    },
+    {
+      "url": "https://pagead2.googlesyndication.com/ccm/collect?rcb=3&frm=0&apvc=1&tid=AW-18659109268&en=page_view&dl=http%3A%2F%2F127.0.0.1%3A8792%2Fcondiciones&scrsrc=www.googletagmanager.com&rnd=153142718.1798330249&navt=n&npa=1&gtm=45He6cg1v9329705965za208zd9329705965xecxf1&gcs=G100&gcd=13p3p3p3p5l1&dma_cps=-&dma=0&tag_exp=115938466~115938468~120385422~121049589~124411062~125040403~125040411&tft=1798330249273&tfd=27&tids=AW-18659109268&fmt=8",
+      "status": "finished"
+    }
+  ]
+}

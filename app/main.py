@@ -11,6 +11,7 @@ import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager, contextmanager, suppress
+from secrets import token_urlsafe
 from urllib.parse import unquote, urlparse
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -3214,11 +3215,49 @@ def health() -> JSONResponse:
         return JSONResponse({"ok": False, "db": "down", "version": version}, status_code=503)
 
 
+_CSP_BASE = (
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+    "style-src 'self'; script-src 'self'; connect-src 'self'; "
+    "font-src 'self'; object-src 'none'; base-uri 'self'; "
+    "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
+    "https://mercadopago.com https://*.mercadopago.com; "
+    "frame-ancestors 'none'"
+)
+# Páginas públicas con medición (GTM-M8SMKDRH): el script propio recibe un nonce
+# por respuesta y strict-dynamic deja que GTM cargue sus etiquetas. La red de
+# Google Ads y Analytics se permite en img/connect/frame para no romper las
+# etiquetas configuradas en el contenedor. Nada de unsafe-inline ni unsafe-eval.
+_ORIGENES_PUBLICIDAD = (
+    "https://www.googletagmanager.com https://*.googletagmanager.com "
+    "https://*.google-analytics.com https://*.analytics.google.com "
+    "https://www.googleadservices.com https://googleads.g.doubleclick.net "
+    "https://pagead2.googlesyndication.com https://ad.doubleclick.net "
+    "https://*.g.doubleclick.net https://www.google.com https://*.google.com "
+    "https://www.google.com.co https://*.google.com.co"
+)
+
+
+def _csp_medicion(nonce: str) -> str:
+    return (
+        "default-src 'self'; "
+        "img-src 'self' data: blob: " + _ORIGENES_PUBLICIDAD + "; "
+        "media-src 'self' blob:; style-src 'self'; "
+        "script-src 'nonce-" + nonce + "' 'strict-dynamic'; "
+        "connect-src 'self' " + _ORIGENES_PUBLICIDAD + "; "
+        "font-src 'self'; object-src 'none'; base-uri 'self'; "
+        "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
+        "https://mercadopago.com https://*.mercadopago.com; "
+        "frame-src https://www.googletagmanager.com; frame-ancestors 'none'"
+    )
+
+
 @app.middleware("http")
 async def cabeceras_seguridad(request: Request, call_next):
     """Cabeceras básicas de seguridad en todas las respuestas. Las páginas HTML
     nunca se guardan en caché: un HTML viejo del navegador mostraba conteos y
     botones de un estado pasado (el 'con 2' fantasma tras un exito)."""
+    nonce = token_urlsafe(16)
+    request.state.csp_nonce = nonce
     respuesta = await call_next(request)
     h = respuesta.headers
     if respuesta.headers.get("content-type", "").startswith("text/html"):
@@ -3229,12 +3268,9 @@ async def cabeceras_seguridad(request: Request, call_next):
     h.setdefault("Permissions-Policy", "camera=(self), geolocation=(), payment=()")
     h.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
-        "style-src 'self'; script-src 'self'; connect-src 'self'; "
-        "font-src 'self'; object-src 'none'; base-uri 'self'; "
-        "form-action 'self' https://mercadopago.com.co https://*.mercadopago.com.co "
-        "https://mercadopago.com https://*.mercadopago.com; "
-        "frame-ancestors 'none'",
+        _csp_medicion(nonce)
+        if getattr(request.state, "medicion", False)
+        else _CSP_BASE,
     )
     if os.environ.get("VIE_COOKIE_SECURE") == "1":
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
