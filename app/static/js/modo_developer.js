@@ -146,11 +146,39 @@
     return null;
   }
 
-  function retirarEsperaApiRestauracion() {
-    esperaApiInstalada = false;
+  function apiRestauracionForzable() {
     try {
-      if (typeof window === "undefined" || !window) return true;
+      const api = window.RestauracionBarras;
+      if (api && typeof api.forzarRestauracionIa === "function") return api;
     } catch (err) {
+      console.debug("leer restauración en developer:", err);
+    }
+    return null;
+  }
+
+  function esperaListenerDebeRetirarse(registro, campo) {
+    if (registro && registro.instalados
+      && typeof registro.instalados === "object") {
+      return registro.instalados[campo] === true;
+    }
+    return typeof registro[campo] === "function";
+  }
+
+  function marcarEsperaListenerRetirado(registro, campo) {
+    if (registro && registro.instalados
+      && typeof registro.instalados === "object") {
+      try { registro.instalados[campo] = false; } catch (err) { /* sellado */ }
+    }
+  }
+
+  function retirarEsperaApiRestauracion() {
+    try {
+      if (typeof window === "undefined" || !window) {
+        esperaApiInstalada = false;
+        return true;
+      }
+    } catch (err) {
+      esperaApiInstalada = false;
       return false;
     }
     let registro;
@@ -158,40 +186,34 @@
       registro = window[CLAVE_ESPERA_API];
     } catch (err) {
       console.debug("retirar espera RestauracionBarras:", err);
+      esperaApiInstalada = false;
       return false;
     }
-    if (!registro || typeof registro !== "object") return true;
-    let fallo = false;
-    if (typeof window.removeEventListener === "function") {
-      if (typeof registro.apiLista === "function") {
-        try {
-          window.removeEventListener(
-            EVENTO_API_RESTAURACION_LISTA,
-            registro.apiLista
-          );
-        } catch (err) {
-          fallo = true;
-          console.debug("retirar espera RestauracionBarras:", err);
-        }
-      }
-      if (typeof registro.load === "function") {
-        try {
-          window.removeEventListener("load", registro.load);
-        } catch (err) {
-          fallo = true;
-          console.debug("retirar load RestauracionBarras:", err);
-        }
-      }
+    if (!registro || typeof registro !== "object") {
+      esperaApiInstalada = false;
+      return true;
     }
-    if (typeof document !== "undefined" && document
-      && typeof document.removeEventListener === "function"
-      && typeof registro.domContentLoaded === "function") {
+    let fallo = false;
+    const retirarListener = (destino, tipo, campo) => {
+      if (!esperaListenerDebeRetirarse(registro, campo)) return;
+      if (!destino || typeof destino.removeEventListener !== "function") {
+        fallo = true;
+        return;
+      }
       try {
-        document.removeEventListener("DOMContentLoaded", registro.domContentLoaded);
+        destino.removeEventListener(tipo, registro[campo]);
+        marcarEsperaListenerRetirado(registro, campo);
       } catch (err) {
         fallo = true;
-        console.debug("retirar DOMContentLoaded RestauracionBarras:", err);
+        console.debug("retirar espera RestauracionBarras:", err);
       }
+    };
+    retirarListener(window, EVENTO_API_RESTAURACION_LISTA, "apiLista");
+    retirarListener(window, "load", "load");
+    if (typeof document !== "undefined" && document) {
+      retirarListener(document, "DOMContentLoaded", "domContentLoaded");
+    } else if (esperaListenerDebeRetirarse(registro, "domContentLoaded")) {
+      fallo = true;
     }
     if (fallo) {
       // Conserva el registro en window para reintentar la retirada sin perder
@@ -211,6 +233,7 @@
       // con null) para no perder las referencias ya retiradas.
       console.debug("limpiar espera RestauracionBarras:", err);
     }
+    esperaApiInstalada = false;
     return true;
   }
 
@@ -228,7 +251,8 @@
     forzarRestauracionDeveloper();
   }
 
-  function instalarEsperaRestauracionBarras() {
+  function instalarEsperaRestauracionBarras(opciones = {}) {
+    const soloEventoApi = Boolean(opciones && opciones.soloEventoApi);
     try {
       if (typeof window === "undefined" || !window) return;
     } catch (err) {
@@ -244,9 +268,13 @@
       existente && typeof existente === "object" && existente.activa === true
     );
     if (esperaApiInstalada) {
-      // Reevaluación del módulo: la espera ya está activa en window; se
-      // reutiliza y se sincroniza el estado local para no duplicar listeners.
+      // Reevaluación o reintento con la espera ya activa: si la API ya está
+      // disponible se intenta forzar antes de conservar la espera; solo se
+      // mantiene la espera mientras la API siga ausente.
       forzadoPendiente = true;
+      if (apiRestauracionForzable()) {
+        forzarRestauracionDeveloper();
+      }
       return;
     }
     if (!retirarEsperaApiRestauracion()) {
@@ -259,7 +287,8 @@
       apiLista: reintentar,
       load: reintentar,
       domContentLoaded: reintentar,
-      activa: true,
+      instalados: { apiLista: false, load: false, domContentLoaded: false },
+      activa: false,
     };
     try {
       window[CLAVE_ESPERA_API] = registro;
@@ -267,34 +296,65 @@
       console.debug("esperar RestauracionBarras:", err);
       return;
     }
-    try {
-      esperaApiInstalada = true;
-      if (typeof window.addEventListener === "function") {
-        window.addEventListener(EVENTO_API_RESTAURACION_LISTA, registro.apiLista);
-        window.addEventListener("load", registro.load);
+    const instalarListener = (destino, tipo, campo) => {
+      try {
+        destino.addEventListener(tipo, registro[campo]);
+        registro.instalados[campo] = true;
+        return true;
+      } catch (err) {
+        console.debug("esperar RestauracionBarras:", err);
+        return false;
       }
-      if (typeof document !== "undefined" && document
-        && typeof document.addEventListener === "function") {
-        document.addEventListener("DOMContentLoaded", registro.domContentLoaded);
+    };
+    let instalado = true;
+    try {
+      if (typeof window.addEventListener !== "function") {
+        instalado = false;
+      } else {
+        instalado = instalarListener(
+          window,
+          EVENTO_API_RESTAURACION_LISTA,
+          "apiLista"
+        );
+        if (instalado && !soloEventoApi) {
+          instalado = instalarListener(window, "load", "load");
+        }
+        if (instalado && !soloEventoApi && typeof document !== "undefined"
+          && document && typeof document.addEventListener === "function") {
+          instalado = instalarListener(
+            document,
+            "DOMContentLoaded",
+            "domContentLoaded"
+          );
+        }
       }
     } catch (err) {
+      instalado = false;
       console.debug("esperar RestauracionBarras:", err);
-      retirarEsperaApiRestauracion();
     }
+    if (!instalado) {
+      // Alta fallida: solo se conservan referencias de lo realmente agregado
+      // para poder retirarlo, y el registro queda inactivo (no bloquea).
+      retirarEsperaApiRestauracion();
+      esperaApiInstalada = false;
+      return;
+    }
+    registro.activa = true;
+    esperaApiInstalada = true;
   }
 
-  function forzarRestauracionDeveloper() {
+  function forzarRestauracionDeveloper(opciones = {}) {
     if (!rutaEsDeveloper()) {
       limpiarEsperaRestauracionBarras();
       return false;
     }
+    const api = apiRestauracionForzable();
+    if (!api) {
+      forzadoPendiente = true;
+      instalarEsperaRestauracionBarras(opciones);
+      return false;
+    }
     try {
-      const api = window.RestauracionBarras;
-      if (!api || typeof api.forzarRestauracionIa !== "function") {
-        forzadoPendiente = true;
-        instalarEsperaRestauracionBarras();
-        return false;
-      }
       if (typeof api.restauracionForzadaActiva === "function"
         && api.restauracionForzadaActiva()) {
         limpiarEsperaRestauracionBarras();
@@ -307,38 +367,135 @@
         return true;
       }
       forzadoPendiente = true;
-      instalarEsperaRestauracionBarras();
+      if (!esperaApiInstalada) instalarEsperaRestauracionBarras(opciones);
       return false;
     } catch (err) {
       console.debug("forzar restauración en developer:", err);
-      // En /developer no se descarta la espera: una carga tardía o una
-      // reevaluación del módulo pueden volver a intentarlo sin polling.
-      forzadoPendiente = true;
-      instalarEsperaRestauracionBarras();
+      // La API está presente pero su invocación falló: se distingue de la API
+      // ausente, se limpia la espera y no se reinstala para no reintentar en
+      // bucle desde cada evento con una API rota.
+      forzadoPendiente = false;
+      retirarEsperaApiRestauracion();
+      forzadoPendiente = false;
       return false;
     }
   }
 
-  function retirarPageshowDeveloper() {
+  function reintentarForzarAlUsarCamara() {
+    if (!rutaEsDeveloper()) {
+      limpiarEsperaRestauracionBarras();
+      return;
+    }
+    if (apiRestauracionForzable()) {
+      forzarRestauracionDeveloper({ soloEventoApi: true });
+      return;
+    }
+    // API ausente: si ya hay una espera activa se conserva tal cual, sin
+    // rearmar load/DOMContentLoaded (ya ocurridos al usar la cámara); si no
+    // existe, se instala escuchando solo el evento de API lista.
+    forzadoPendiente = true;
+    let activa = false;
     try {
-      const manejador = window[CLAVE_HANDLER_PAGESHOW];
-      if (typeof manejador === "function"
-        && typeof window.removeEventListener === "function") {
-        window.removeEventListener("pageshow", manejador);
-      }
-      try {
-        delete window[CLAVE_HANDLER_PAGESHOW];
-      } catch (err) {
-        window[CLAVE_HANDLER_PAGESHOW] = null;
-      }
+      const registro = window[CLAVE_ESPERA_API];
+      activa = Boolean(registro && typeof registro === "object"
+        && registro.activa === true);
     } catch (err) {
-      console.debug("retirar pageshow developer:", err);
+      activa = false;
+    }
+    esperaApiInstalada = activa;
+    if (!activa) {
+      instalarEsperaRestauracionBarras({ soloEventoApi: true });
     }
   }
 
+  function retirarManejadorDeveloper(tipo, clave) {
+    let hayVentana = false;
+    try {
+      hayVentana = typeof window !== "undefined" && Boolean(window);
+    } catch (err) {
+      hayVentana = false;
+    }
+    if (!hayVentana) return true;
+    let manejador;
+    try {
+      manejador = window[clave];
+    } catch (err) {
+      console.debug("leer " + tipo + " developer:", err);
+      return false;
+    }
+    if (typeof manejador === "function") {
+      if (typeof window.removeEventListener !== "function") return false;
+      try {
+        window.removeEventListener(tipo, manejador);
+      } catch (err) {
+        // Se conserva la referencia anterior para reintentar la retirada.
+        console.debug("retirar " + tipo + " developer:", err);
+        return false;
+      }
+    }
+    try {
+      if (Object.prototype.hasOwnProperty.call(window, clave)) {
+        delete window[clave];
+      }
+    } catch (err) {
+      // Propiedad no configurable: se conserva la referencia anterior (nunca
+      // se sobrescribe con null) para reintentar el borrado.
+      console.debug("limpiar " + tipo + " developer:", err);
+    }
+    return true;
+  }
+
+  function registrarManejadorDeveloper(tipo, clave, manejador) {
+    if (typeof manejador !== "function") return false;
+    if (!retirarManejadorDeveloper(tipo, clave)) {
+      // No se pudo retirar el manejador anterior: no se agrega otro para no
+      // duplicar listeners.
+      return false;
+    }
+    try {
+      if (typeof window === "undefined" || !window
+        || typeof window.addEventListener !== "function") return false;
+    } catch (err) {
+      return false;
+    }
+    // Se guarda la referencia antes de registrar; si el alta falla se revierte
+    // la referencia y se retira un posible alta parcial (sin huérfanos).
+    try {
+      window[clave] = manejador;
+    } catch (err) {
+      console.debug("guardar " + tipo + " developer:", err);
+      return false;
+    }
+    try {
+      window.addEventListener(tipo, manejador);
+    } catch (err) {
+      console.debug("registrar " + tipo + " developer:", err);
+      try {
+        if (typeof window.removeEventListener === "function") {
+          window.removeEventListener(tipo, manejador);
+        }
+      } catch (errRetiro) {
+        console.debug("revertir " + tipo + " developer:", errRetiro);
+      }
+      try {
+        if (window[clave] === manejador) delete window[clave];
+      } catch (errBorrado) {
+        console.debug("limpiar " + tipo + " developer:", errBorrado);
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function retirarPageshowDeveloper() {
+    return retirarManejadorDeveloper("pageshow", CLAVE_HANDLER_PAGESHOW);
+  }
+
   function registrarPageshowDeveloper() {
-    retirarPageshowDeveloper();
-    if (!rutaEsDeveloper()) return;
+    if (!rutaEsDeveloper()) {
+      retirarPageshowDeveloper();
+      return;
+    }
     const manejador = (evento) => {
       if (!rutaEsDeveloper()) {
         limpiarEsperaRestauracionBarras();
@@ -347,45 +504,15 @@
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
     };
-    try {
-      if (typeof window.addEventListener === "function") {
-        window.addEventListener("pageshow", manejador);
-        window[CLAVE_HANDLER_PAGESHOW] = manejador;
-      }
-    } catch (err) {
-      console.debug("registrar pageshow developer:", err);
-    }
+    registrarManejadorDeveloper("pageshow", CLAVE_HANDLER_PAGESHOW, manejador);
   }
 
   function retirarPagehideDeveloper() {
-    try {
-      if (typeof window === "undefined" || !window) return;
-      const manejador = window[CLAVE_HANDLER_PAGEHIDE];
-      if (typeof manejador === "function"
-        && typeof window.removeEventListener === "function") {
-        window.removeEventListener("pagehide", manejador);
-      }
-      try {
-        delete window[CLAVE_HANDLER_PAGEHIDE];
-      } catch (err) {
-        window[CLAVE_HANDLER_PAGEHIDE] = null;
-      }
-    } catch (err) {
-      console.debug("retirar pagehide developer:", err);
-    }
+    return retirarManejadorDeveloper("pagehide", CLAVE_HANDLER_PAGEHIDE);
   }
 
   function registrarPagehideDeveloper(manejador) {
-    retirarPagehideDeveloper();
-    try {
-      if (typeof manejador === "function"
-        && typeof window.addEventListener === "function") {
-        window.addEventListener("pagehide", manejador);
-        window[CLAVE_HANDLER_PAGEHIDE] = manejador;
-      }
-    } catch (err) {
-      console.debug("registrar pagehide developer:", err);
-    }
+    registrarManejadorDeveloper("pagehide", CLAVE_HANDLER_PAGEHIDE, manejador);
   }
 
   // Solo se fuerza cuando la página del laboratorio está disponible; así un
@@ -1210,7 +1337,7 @@
       mostrarError("developer.lector_no_disponible");
       return;
     }
-    forzarRestauracionDeveloper();
+    reintentarForzarAlUsarCamara();
     mostrarEstado("developer.estado_abriendo_camara");
     actualizarBotones();
     try {
@@ -1229,9 +1356,10 @@
         stream = await pedirCamara(true, "");
       }
       // Si RestauracionBarras cargó mientras se obtenía el permiso/stream, se
-      // reintenta la fuerza pendiente antes de usar el stream; si el evento de
-      // API ya la aplicó, reintentarForzarPendiente no repite el forzado.
-      reintentarForzarPendiente();
+      // reintenta el forzado según el estado actual de la API antes de usar el
+      // stream; si la API sigue ausente se conserva la espera por evento de API
+      // sin rearmar listeners load/DOMContentLoaded ya ocurridos.
+      reintentarForzarAlUsarCamara();
       estado.stream = stream;
       video.srcObject = stream;
       videoWrap.hidden = false;

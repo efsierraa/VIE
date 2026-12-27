@@ -257,13 +257,24 @@
       console.error("guardar preferencia de estabilización:", err);
       return false;
     }
-    if (escrito) actualizarMarcasStorage();
+    if (escrito) actualizarMarcaEstabilizacionStorage();
     return escrito;
   }
 
-  function actualizarMarcasStorage() {
+  // Cada marca refleja el último estado cuyo efecto ya se aplicó (DOM y carga
+  // o liberación de modelos); así un cambio reflejado por otro flujo no hace
+  // que el primer evento storage real se descarte.
+  function actualizarMarcaRestauracionStorage() {
     ultimoEstadoRestauracionStorage = preferenciaRestauracionActiva() ? "1" : "0";
+  }
+
+  function actualizarMarcaEstabilizacionStorage() {
     ultimoEstadoEstabilizacionStorage = preferenciaEstabilizacionActiva() ? "1" : "0";
+  }
+
+  function actualizarMarcasStorage() {
+    actualizarMarcaRestauracionStorage();
+    actualizarMarcaEstabilizacionStorage();
   }
 
   function liberarModelosRestauracion() {
@@ -328,7 +339,7 @@
       return false;
     }
     if (!escrito) return false;
-    actualizarMarcasStorage();
+    actualizarMarcaRestauracionStorage();
     if (!activa) liberarModelosRestauracion();
     actualizarEstadoRestauracion();
     return true;
@@ -612,7 +623,6 @@
   function sincronizarPreferencias() {
     sincronizarRestauracion();
     sincronizarEstabilizacion();
-    actualizarMarcasStorage();
   }
 
   function hayCasillaRestauracion() {
@@ -705,9 +715,24 @@
       return;
     }
     if (typeof el.removeChild === "function") {
+      let maxIntentos = 8;
       try {
-        while (el.firstChild) el.removeChild(el.firstChild);
-        return;
+        const contenedor = el.childNodes && typeof el.childNodes.length === "number"
+          ? el.childNodes
+          : el.children;
+        if (contenedor && typeof contenedor.length === "number") {
+          maxIntentos = Math.max(1, contenedor.length) * 2 + 1;
+        }
+      } catch (err) {
+        maxIntentos = 8;
+      }
+      try {
+        let intentos = 0;
+        while (el.firstChild && intentos < maxIntentos) {
+          intentos += 1;
+          el.removeChild(el.firstChild);
+        }
+        if (!el.firstChild) return;
       } catch (err) {
         console.debug("vaciar elemento:", err);
       }
@@ -1039,15 +1064,19 @@
         estadoCamara(texto("js.porteria.no_acceder_camara"));
       }
     } finally {
-      const esFlujoVigente = flujoPermisoVigente(dialogo, generacionVigente, tokenPermiso);
+      // Solo este flujo puede retirar su propio token: uno viejo nunca debe
+      // limpiar el token de un flujo nuevo tras cerrar y reabrir el diálogo.
+      const esTokenDeEsteFlujo = Boolean(
+        dialogo && dialogo.dataset
+        && dialogo.dataset.permisoEnCurso === tokenPermiso
+      );
+      const esFlujoVigente = esTokenDeEsteFlujo
+        && flujoPermisoVigente(dialogo, generacionVigente, tokenPermiso);
+      if (esTokenDeEsteFlujo) delete dialogo.dataset.permisoEnCurso;
       if (esFlujoVigente) {
-        delete dialogo.dataset.permisoEnCurso;
         permitir.disabled = false;
         if (form && typeof form.setAttribute === "function") form.setAttribute("aria-busy", "false");
         actualizarBotonGuardar();
-      } else if (dialogo && dialogo.dataset
-        && dialogo.dataset.permisoEnCurso === tokenPermiso) {
-        delete dialogo.dataset.permisoEnCurso;
       }
     }
   }
@@ -1073,11 +1102,6 @@
           }
           if (!revertida) fallidas += 1;
         }
-        try {
-          actualizarMarcasStorage();
-        } catch (err) {
-          console.debug("actualizar marcas storage:", err);
-        }
         return { completa: fallidas === 0, fallidas: fallidas, aplicadas: aplicadas };
       },
     };
@@ -1086,7 +1110,25 @@
   function resincronizarTrasFallo() {
     restaurarSeleccionCamaraDesdeAlmacen();
     sincronizarPreferencias();
-    if (elemento("config-camara-restauracion-ia")) actualizarEstadoRestauracion();
+    const restauracion = elemento("config-camara-restauracion-ia");
+    if (restauracion) actualizarEstadoRestauracion();
+    // Solo se actualiza la marca de restauración cuando su estado efectivo se
+    // aplica aquí; si otra preferencia cambió mientras tanto, conserva su
+    // marca para que el siguiente evento storage haga carga o liberación.
+    const estadoRestauracion = preferenciaRestauracionActiva() ? "1" : "0";
+    if (!restauracion) {
+      ultimoEstadoRestauracionStorage = estadoRestauracion;
+    } else if (estadoRestauracion !== ultimoEstadoRestauracionStorage) {
+      ultimoEstadoRestauracionStorage = estadoRestauracion;
+      if (pestanaOculta()) {
+        restauracionPendienteVisibilidad = true;
+      } else if (estadoRestauracion === "1") {
+        cargarRestauracionSiActiva();
+      } else {
+        liberarModelosRestauracion();
+      }
+    }
+    actualizarMarcaEstabilizacionStorage();
     actualizarBotonGuardar();
   }
 
@@ -1101,6 +1143,11 @@
     }
   }
 
+  function casillaDeshabilitadaCambiada(casilla, preferenciaActual, ignorar) {
+    if (!casilla || ignorar || !casilla.disabled) return false;
+    return casilla.checked !== preferenciaActual;
+  }
+
   function manejarEnvio(dialogo, form) {
     const guardar = elemento("config-camara-guardar");
     if (permisoEnCurso(dialogo)
@@ -1113,12 +1160,14 @@
     const restauracionForzada = restauracionForzadaActiva();
     const preferenciaActual = restauracion ? preferenciaRestauracionActiva() : false;
     const preferenciaEstActual = preferenciaEstabilizacionActiva();
-    if (restauracion && !restauracionForzada && restauracion.disabled
-      && restauracion.checked !== preferenciaActual) {
+    // Una casilla deshabilitada no puede persistirse: si su estado visible
+    // difiere del efectivo se avisa y no se cierra el diálogo. La restauración
+    // forzada es la única excepción porque su valor no lo gobierna la casilla.
+    if (casillaDeshabilitadaCambiada(restauracion, preferenciaActual, restauracionForzada)) {
       avisoCamara(texto("js.porteria.restauracion_no_cambiar"), true);
       return;
     }
-    if (estabilizacion && estabilizacion.disabled && estabilizacion.checked !== preferenciaEstActual) {
+    if (casillaDeshabilitadaCambiada(estabilizacion, preferenciaEstActual)) {
       avisoCamara(texto("js.porteria.estabilizacion_no_cambiar"), true);
       return;
     }
@@ -1418,10 +1467,10 @@
       return;
     }
     if (!restauracion && !estabilizacion) {
-      // Sin casillas no hay DOM que resincronizar; una limpieza global puede
-      // haber cambiado el estado efectivo que se usará al volver a abrir.
+      // Sin casillas no hay DOM que resincronizar, pero las marcas deben quedar
+      // al día para que un cambio posterior en esta misma pestaña no se omita.
+      actualizarMarcasStorage();
       actualizarBotonGuardar();
-      if (esLimpieza) actualizarMarcasStorage();
       return;
     }
     if (restauracion && esRestauracion) {
