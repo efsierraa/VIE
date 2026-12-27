@@ -619,7 +619,7 @@
   },
   "fetch_401_dispositivo_desplazado": {
     "status": 401,
-    "xVieError": "sesion_reemplazada",
+    "vieError": "sesion_reemplazada",
     "contentType": "application/json",
     "body": {
       "detail": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Vuelve a iniciar sesión."
@@ -634,8 +634,8 @@
   },
   "accesibilidad": {
     "role_alert_en_aviso": true,
-    "texto_no_depende_solo_del_color": true,
-    "autofocus_en_campo_codigo": true,
+    "texto_no_depende_del_color": true,
+    "autofocus_en_campo_conjunto": true,
     "orden_de_foco_observado_con_tab": [
       "conjunto (inicial, autofocus)",
       "username",
@@ -644,7 +644,7 @@
       "Entrar"
     ],
     "contraste_texto_sobre_fondo": "4.53:1 (color rgb(141,110,0) sobre rgb(255,248,225)); WCAG AA texto normal 4.5:1, sin margen AAA",
-    "sin_solape_con_cabecera": {
+    "solapa_con_cabecera": {
       "escritorio": false,
       "movil": false
     },

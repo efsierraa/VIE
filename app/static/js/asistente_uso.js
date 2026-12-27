@@ -284,12 +284,12 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
     datos = null;
   }
   if (respuesta.status === 401) {
+    const codigo = respuesta.headers.get("X-Vie-Error") || "";
     const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-    return {
-      ok: false,
-      error: detalle || window.tSeguro("js.plataforma.sesion_expirada"),
-      status: 401,
-    };
+    const mensaje = codigo === "sesion_reemplazada" && detalle
+      ? detalle
+      : window.tSeguro("js.plataforma.sesion_expirada");
+    return {ok: false, error: mensaje, status: 401};
   }
   if (respuesta.status === 403) {
     return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
@@ -1967,7 +1967,10 @@ async function descargarExportacionUso(evento) {
         }
       }
       if (respuesta.status === 401) {
-        detalle = detalle || window.tSeguro("js.plataforma.sesion_expirada");
+        const codigo = respuesta.headers.get("X-Vie-Error") || "";
+        detalle = codigo === "sesion_reemplazada" && detalle
+          ? detalle
+          : window.tSeguro("js.plataforma.sesion_expirada");
       } else if (respuesta.status === 403) {
         detalle = window.tSeguro("js.plataforma.sin_permisos");
       }

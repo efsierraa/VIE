@@ -572,9 +572,9 @@ function ocultarErrorWeb() {
   if (errorTextoWeb) errorTextoWeb.textContent = "";
 }
 
-function mostrarErrorWeb(mensajeClave) {
+function mostrarErrorWeb(mensaje) {
   if (!errorWeb) return;
-  if (errorTextoWeb) errorTextoWeb.textContent = textoWeb(mensajeClave);
+  if (errorTextoWeb) errorTextoWeb.textContent = mensaje;
   errorWeb.hidden = false;
 }
 
@@ -755,8 +755,13 @@ async function cargarEstadisticasWeb(ventana) {
       } catch (error) {
         detalle = "";
       }
+      const codigo = respuesta.headers.get("X-Vie-Error") || "";
       const error = new Error(`HTTP ${respuesta.status}`);
-      error.claveError = detalle || mensajeErrorHttpWeb(respuesta.status);
+      error.claveError = respuesta.status === 401
+        && codigo === "sesion_reemplazada"
+        && detalle
+        ? detalle
+        : textoWeb(mensajeErrorHttpWeb(respuesta.status));
       throw error;
     }
     const datos = await respuesta.json();
@@ -769,7 +774,7 @@ async function cargarEstadisticasWeb(ventana) {
     cargaCompletadaWeb = false;
     limpiarDatosWeb();
     mostrarEstadoWeb("");
-    mostrarErrorWeb(error && error.claveError ? error.claveError : "plataforma.web_error_carga");
+    mostrarErrorWeb(error && error.claveError ? error.claveError : textoWeb("plataforma.web_error_carga"));
   } finally {
     if (token === solicitudWeb) cargaEnCursoWeb = false;
   }
@@ -907,9 +912,13 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
+      const codigo = respuesta.headers.get("X-Vie-Error") || "";
       const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       if (respuesta.status === 401 || respuesta.status === 403) {
-        throw new Error(detalle || textoWeb(mensajeErrorHttpWeb(respuesta.status)));
+        const mensaje = codigo === "sesion_reemplazada" && detalle
+          ? detalle
+          : textoWeb(mensajeErrorHttpWeb(respuesta.status));
+        throw new Error(mensaje);
       }
       throw new Error(detalle || textoWeb("plataforma.web_portada_error"));
     }
