@@ -7463,7 +7463,7 @@ async def enviar_captura_developer(
         # vacío de real: manda lo que devolvió el drenaje.
         if bytes_drenados and not ya_enviado:
             raise HTTPException(
-                400, i18n.t("error.api.developer_video_no_coincide")
+                400, i18n.tr(request, "error.api.developer_video_no_coincide")
             )
         if bytes_drenados and ya_enviado:
             log.info(
@@ -7478,11 +7478,11 @@ async def enviar_captura_developer(
             video_bytes,
         )
     except modo_developer.SMTPNoDisponible as exc:
-        raise HTTPException(503, i18n.t(exc.clave)) from exc
+        raise HTTPException(503, i18n.tr(request, exc.clave)) from exc
     except modo_developer.EnvioFallido as exc:
-        raise HTTPException(502, i18n.t(exc.clave)) from exc
+        raise HTTPException(502, i18n.tr(request, exc.clave)) from exc
     except modo_developer.EnvioEnCurso as exc:
-        raise HTTPException(409, i18n.t(exc.clave)) from exc
+        raise HTTPException(409, i18n.tr(request, exc.clave)) from exc
     except modo_developer.CapturaInvalida as exc:
         raise _captura_http_error(exc, request) from exc
     return {"ok": True, **resultado, "captura": modo_developer.captura_dict(captura)}

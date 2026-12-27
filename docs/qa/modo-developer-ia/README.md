@@ -45,9 +45,9 @@
   destructivo). El texto de estado informa «Se conserva el video original completo».
 - **Configuración de cámara:** el botón `Configuración de cámara` abrió
   `#dialogo-config-camara` en `/developer` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId e1cd923a…`) seleccionable, la estabilización por ráfaga y
+  (`fake_device_0`, `deviceId dd8f00f1…`) seleccionable, la estabilización por ráfaga y
   sin la casilla `#config-camara-restauracion-ia`. Al guardar quedó en `localStorage`
-  `vie_camara_id = e1cd923a3414eaf1da1f61bd0a8bc8a38844758296838ab85dcdb90e73d65b75`;
+  `vie_camara_id = dd8f00f1c3cfc045fc304ff20810904b66616d6945a1e9c821c8de08a636508f`;
   la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil el
   diálogo quedó abierto a 356 px sin desborde horizontal.
 - **Carpeta local persistente y modificable:** al pulsar `Elegir carpeta local` el
@@ -55,22 +55,22 @@
   servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
   se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
   Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
-  ["captura:6c832688-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  ["captura:fbfc23ae-…", "carpeta"]`): el estado siguió mostrando la carpeta
   `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
 - **Guardado local:** al guardar se escribieron en el manejador OPFS
-  `captura-6c832688-0d87-474d-9af5-a814657c9d65.webm` (75 520 bytes, `video/webm`) y
-  `captura-6c832688-0d87-474d-9af5-a814657c9d65.json` (5 060 bytes,
+  `captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.webm` (67 949 bytes, `video/webm`) y
+  `captura-fbfc23ae-26d9-4ff5-821b-d71f04259e8b.json` (5 060 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:6c832688-0d87-474d-9af5-a814657c9d65`.
+  `captura:fbfc23ae-26d9-4ff5-821b-d71f04259e8b`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `e1cd923a…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `dd8f00f1…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 75520`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 67949`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA

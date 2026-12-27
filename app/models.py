@@ -705,8 +705,8 @@ class DeveloperCapture(Base):
     umbrales_json = Column(Text, nullable=False, default="{}", server_default="{}")
     # Sidecar reconstruible: logs acotados y metadatos validados del cliente;
     # se cifran en reposo como el resto de contenido de usuario.
-    logs_json = Column(pii.PiiText, nullable=False, default="[]")
-    metadata_json = Column(pii.PiiText, nullable=False, default="{}")
+    logs_json = Column(pii.PiiText, nullable=False, default="[]", server_default="[]")
+    metadata_json = Column(pii.PiiText, nullable=False, default="{}", server_default="{}")
     consentimiento_at = Column(DateTime, nullable=False)
     email_status = Column(
         String(20), default="no_enviado", server_default="no_enviado", nullable=False

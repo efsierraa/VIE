@@ -1008,50 +1008,45 @@ async def enviar_correo_captura(
 async def leer_cuerpo(request) -> bytes:
     """Lee el cuerpo binario del video por bloques; tope ``MAX_VIDEO_BYTES``.
 
-    Si el cuerpo excede el tope, se sigue drenando sin acumular bloques para no
-    dejar bytes sin leer en la conexión y se responde 413 al terminar. El
-    middleware global de 32 MB corta cuerpos mayores. No usa archivos
-    temporales: el video vive en memoria el tiempo del envío y se descarta al
-    responder. Un cuerpo vacío devuelve ``b""``.
+    Si el cuerpo excede el tope, se limpian los bloques acumulados y se corta la
+    lectura con 413 sin seguir consumiendo bytes. El middleware global de 32 MB
+    es otra barrera para cuerpos chunked. No usa archivos temporales: el video
+    vive en memoria el tiempo del envío y se descarta al responder. Un cuerpo
+    vacío devuelve ``b""``.
     """
     bloques = []
     total = 0
-    excedido = False
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
         if total > MAX_VIDEO_BYTES:
-            excedido = True
             bloques.clear()
-            continue
-        if not excedido:
-            bloques.append(bloque)
-    if excedido:
-        raise CapturaInvalida(
-            "error.api.developer_video_grande",
-            estado_http=413,
-            max=MAX_VIDEO_BYTES // (1024 * 1024),
-        )
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                estado_http=413,
+                max=MAX_VIDEO_BYTES // (1024 * 1024),
+            )
+        bloques.append(bloque)
     return b"".join(bloques)
 
 
 async def drenar_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> int:
     """Descarta el cuerpo por bloques (sin guardarlo) y devuelve sus bytes.
 
-    Se usa para drenar cuerpos inesperados o de capturas ya enviadas sin dejar
-    la conexión a medias y sin retener el video en memoria. El middleware
-    global de 32 MB corta cuerpos mayores antes de que sigan creciendo.
+    Se usa para drenar cuerpos inesperados o de capturas ya enviadas sin
+    retener el video en memoria; corta en cuanto supera ``maximo`` y el
+    middleware global de 32 MB es otra barrera para chunked.
     """
     total = 0
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
-    if total > maximo:
-        raise CapturaInvalida(
-            "error.api.developer_video_grande",
-            estado_http=413,
-            max=maximo // (1024 * 1024),
-        )
+        if total > maximo:
+            raise CapturaInvalida(
+                "error.api.developer_video_grande",
+                estado_http=413,
+                max=maximo // (1024 * 1024),
+            )
     return total
