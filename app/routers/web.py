@@ -2146,29 +2146,30 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
     )
     moneda = (suscripcion.moneda or "COP").strip().upper()
-    marcada = (
-        db.query(Suscripcion)
-        .filter(
-            Suscripcion.id == suscripcion.id,
-            Suscripcion.conversion_google_en.is_(None),
-            Suscripcion.estado.in_(
-                (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
-            ),
-            Suscripcion.periodo_fin.isnot(None),
-            Suscripcion.periodo_fin > ahora,
-            Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
-        )
-        .update(
-            {Suscripcion.conversion_google_en: ahora},
-            synchronize_session=False,
-        )
-    )
+    marcada = 0
     try:
+        marcada = (
+            db.query(Suscripcion)
+            .filter(
+                Suscripcion.id == suscripcion.id,
+                Suscripcion.conversion_google_en.is_(None),
+                Suscripcion.estado.in_(
+                    (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
+                ),
+                Suscripcion.periodo_fin.isnot(None),
+                Suscripcion.periodo_fin > ahora,
+                Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
+            )
+            .update(
+                {Suscripcion.conversion_google_en: ahora},
+                synchronize_session=False,
+            )
+        )
         db.commit()
     except SQLAlchemyError:
         db.rollback()
         log.exception("suscripcion_confirmada_marca_error id=%s", suscripcion.id)
-        raise
+        marcada = 0
     db.refresh(suscripcion)
     medicion_compra = None
     if (

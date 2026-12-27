@@ -66,7 +66,7 @@ def clear_pre2fa(response) -> None:
 CONFIRMACION_COMPRA_COOKIE = "vie_confirmacion"
 CONFIRMACION_COMPRA_MAX_AGE = 3600
 _confirmacion_compra = URLSafeTimedSerializer(
-    os.environ.get("VIE_SECRET", "dev-secret-change-me"),
+    SECRET,
     salt="vie-confirmacion-compra-v1",
 )
 
