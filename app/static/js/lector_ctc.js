@@ -183,7 +183,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (m[1] === "weight") capas[nombre].w = datos;
       else capas[nombre].b = datos;
     }
-    for (const nombre of ["head", "down", "stem.0", "stem.2"]) {
+    const requeridas = ["head", "down", "stem.0", "stem.2"];
+    for (let i = 0; i < 4; i += 1) {
+      requeridas.push(`bloques.${i}.conv1`, `bloques.${i}.conv2`,
+        `bloques2.${i}.conv1`, `bloques2.${i}.conv2`);
+    }
+    for (const nombre of requeridas) {
       if (!capas[nombre] || !capas[nombre].w || !capas[nombre].b) {
         throw new Error("Modelo CTC incompleto: falta " + nombre);
       }
@@ -315,6 +320,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     // beams: Map clave (fase + seq) -> [pb, pnb]
     let beams = new Map();
     beams.set("0", [0, -Infinity]);
+    const accPorSeq = new Map();
+    const checksumDeSeq = (seq) => {
+      let valor = accPorSeq.get(seq);
+      if (valor === undefined) {
+        valor = checksum(seq);
+        accPorSeq.set(seq, valor);
+      }
+      return valor;
+    };
 
     function acumular(mapa, seq, fase, pb, pnb) {
       const clave = chr(48 + fase) + seq;
@@ -355,7 +369,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           acumular(nuevo, seq, fase, baseLp + blankLp, undefined);
         }
         const ultimo = seq.length ? seq.charCodeAt(seq.length - 1) : -1;
-        const acc = seq.length ? checksum(seq) : 0;
+        const acc = seq.length ? checksumDeSeq(seq) : 0;
         for (let ti = 0; ti < tokens.length; ti += 1) {
           const c = tokens[ti];
           const lp = logp[base + c];
@@ -458,10 +472,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function conTiempo(promesa, ms, respaldo) {
-    return Promise.race([
-      promesa,
-      new Promise((resolver) => setTimeout(() => resolver(respaldo), ms)),
-    ]);
+    let temporizador = null;
+    const limite = new Promise((resolver) => {
+      temporizador = setTimeout(() => resolver(respaldo), ms);
+    });
+    return Promise.race([promesa, limite]).finally(() => clearTimeout(temporizador));
   }
 
   async function prepararGpu() {
@@ -745,15 +760,19 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   async function leerPerfilAsync(perfil, opciones) {
+    const gen = generacion;
     if (!modelosCargados) await cargar();
-    if (!modelosCargados) return null;
+    if (gen !== generacion || !modelosCargados) return null;
+    const modelos = modelosCargados;
     const op = opciones || {};
     const normalizado = normalizar(perfil);
     if (await prepararGpu()) {
+      if (gen !== generacion || !modelosCargados) return null;
       try {
         const lecturas = await enColaGpu(async () => {
           const rl = async (clave) => {
-            const inf = await inferirGpu(modelosCargados[clave], normalizado);
+            if (gen !== generacion) return null;
+            const inf = await inferirGpu(modelos[clave], normalizado);
             const res = decodificarBeam(inf.logp, inf.T, op);
             if (!res) return null;
             if (typeof op.validador === "function" && !op.validador(res.texto)) return null;
@@ -761,14 +780,19 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           };
           return { b: await rl("b"), d: await rl("d") };
         });
+        if (gen !== generacion) return null;
         return politica(lecturas.b, lecturas.d, op.umbral);
       } catch (err) {
+        if (gen !== generacion || !modelosCargados) return null;
+        console.warn("Inferencia WebGPU del lector CTC falló; se usa CPU:",
+          err && err.message ? err.message : String(err));
         limpiarGpu();
         marcarFalloGpu();
       }
     }
-    const lecturaB = candidatoDeModelo(modelosCargados.b, normalizado, op);
-    const lecturaD = candidatoDeModelo(modelosCargados.d, normalizado, op);
+    if (gen !== generacion) return null;
+    const lecturaB = candidatoDeModelo(modelos.b, normalizado, op);
+    const lecturaD = candidatoDeModelo(modelos.d, normalizado, op);
     return politica(lecturaB, lecturaD, op.umbral);
   }
 
@@ -785,6 +809,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     },
   };
   if (typeof window !== "undefined") window.LectorCTC = api;
-  if (typeof self !== "undefined" && typeof self === "object") self.LectorCTC = api;
+  else if (typeof self !== "undefined") self.LectorCTC = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

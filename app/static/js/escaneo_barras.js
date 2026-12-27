@@ -1027,7 +1027,8 @@
       indiceLegacy: 0,
       modeloPrincipal: null,
       ctcCargando: null,
-      ctcFallido: false,
+      ctcFallos: 0,
+      ctcFallidoHasta: 0,
       cuentas: new Map(),
       observaciones: [],
     };
@@ -1087,7 +1088,10 @@
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
       restauracion.ctcCargando = null;
-      if (liberarModelo) restauracion.ctcFallido = false;
+      if (liberarModelo) {
+        restauracion.ctcFallos = 0;
+        restauracion.ctcFallidoHasta = 0;
+      }
       if (liberarModelo && typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
         window.LectorCTC.liberar();
@@ -1278,6 +1282,13 @@
     // restauración experimental lee el perfil crudo con el par B+D y la
     // política de acuerdo/umbral calibrada en validación. La cadena anterior
     // queda como código histórico para el flag de reversión.
+    function registrarFalloCTC() {
+      restauracion.ctcFallos += 1;
+      restauracion.ctcFallidoHasta = Date.now()
+        + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcFallos - 1));
+      restauracion.ctcCargando = null;
+    }
+
     async function intentarRestauracionCTC(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       const lector = typeof window !== "undefined" ? window.LectorCTC : null;
@@ -1308,20 +1319,21 @@
         modelos = await restauracion.ctcCargando;
       } catch (err) {
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-        restauracion.ctcCargando = null;
-        restauracion.ctcFallido = true;
+        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+        registrarFalloCTC();
         console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
         return null;
       }
       if (!modelos) {
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-        restauracion.ctcCargando = null;
-        restauracion.ctcFallido = true;
+        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+        registrarFalloCTC();
         return null;
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
+        restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
       restauracion.enCurso = true;
@@ -1343,12 +1355,15 @@
           lote.push(bandas[(inicioBanda + k) % bandas.length]);
         }
         restauracion.indiceBanda = (restauracion.indiceBanda + maxLote) % bandas.length;
-        const patronGuia = typeof api.normalizarPatron === "function"
+        const basePatron = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
+        const candidatoPatron = typeof api.normalizarPatron === "function"
           ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
-          : new RegExp(
-            (api.patronGuia instanceof RegExp ? api.patronGuia.source : PATRON_TEXTO_GUIA.source),
-            (api.patronGuia instanceof RegExp ? api.patronGuia.flags : PATRON_TEXTO_GUIA.flags).replace(/[gy]/g, ""),
-          );
+          : basePatron;
+        const elegidoPatron = candidatoPatron instanceof RegExp ? candidatoPatron : basePatron;
+        const patronGuia = new RegExp(
+          elegidoPatron.source,
+          elegidoPatron.flags.replace(/[gy]/g, ""),
+        );
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
         for (const yc of lote) {
@@ -1452,7 +1467,8 @@
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.leerPerfilAsync === "function"
-        && !restauracion.ctcFallido) {
+        && restauracion.ctcFallos < 3
+        && Date.now() >= restauracion.ctcFallidoHasta) {
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
       }
