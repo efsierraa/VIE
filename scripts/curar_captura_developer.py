@@ -67,7 +67,7 @@ def _pedir_etiqueta_al_mantenedor(label: str, *, entrada=input, salida=print) ->
 def _confirmar_etiqueta(payload: dict, args, *, entrada=input, salida=print, salida_error=None) -> bool:
     if salida_error is None:
         salida_error = lambda mensaje: print(mensaje, file=sys.stderr)
-    if args.etiqueta_confirmada:
+    if args.etiqueta_confirmada is not None:
         if not _etiqueta_coincide(args.etiqueta_confirmada, payload["label"]):
             salida_error(
                 "El valor de --etiqueta-confirmada no coincide con capture.label "

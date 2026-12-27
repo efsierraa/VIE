@@ -205,7 +205,7 @@ def test_pedir_confirmacion_etiqueta_en_terminal():
     original = cli.sys.stdin
     cli.sys.stdin = EntradaFalsa()
     try:
-        args = Namespace(etiqueta_confirmada=False)
+        args = Namespace(etiqueta_confirmada=None)
         mensajes = []
         assert cli._confirmar_etiqueta(
             {"label": "48921117900"}, args,
