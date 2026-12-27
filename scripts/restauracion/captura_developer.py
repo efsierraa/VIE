@@ -104,19 +104,29 @@ def asignar_splits(registros: list[dict]) -> tuple[list[dict], dict[str, int]]:
         asignado = PATRON_SPLITS[bloque % len(PATRON_SPLITS)]
         for i in range(inicio, min(inicio + 8, len(ordenados))):
             splits[i] = asignado
+    # Lista enlazada de activos: cada descarte solo puede crear una nueva
+    # adyacencia en su vecino, así que el barrido es O(n) sin rescanear todo.
+    siguiente = list(range(1, len(ordenados))) + [-1]
+    anterior = [-1] + list(range(len(ordenados) - 1))
     keep = [True] * len(ordenados)
-    cambio = True
-    while cambio:
-        cambio = False
-        validos = [i for i, conservar in enumerate(keep) if conservar]
-        for a, b in zip(validos, validos[1:]):
-            if splits[a] != splits[b] and abs(int(ordenados[a]["frame"]) - int(ordenados[b]["frame"])) <= 1:
-                # Si un vecino queda fuera de train, se descarta el no-train;
-                # si ambos son no-train entre sí, se descarta el segundo.
-                descartar = b if splits[b] != "train" else a
-                keep[descartar] = False
-                cambio = True
-                break
+    a = 0
+    while a != -1:
+        b = siguiente[a]
+        if b == -1:
+            break
+        if splits[a] != splits[b] and abs(int(ordenados[a]["frame"]) - int(ordenados[b]["frame"])) <= 1:
+            # Si un vecino queda fuera de train, se descarta el no-train;
+            # si ambos son no-train entre sí, se descarta el segundo.
+            descartar = b if splits[b] != "train" else a
+            keep[descartar] = False
+            p, q = anterior[descartar], siguiente[descartar]
+            if p != -1:
+                siguiente[p] = q
+            if q != -1:
+                anterior[q] = p
+            a = p if p != -1 else q
+        else:
+            a = b
     resultado = []
     conteo = {"train": 0, "val": 0, "test": 0}
     for i, registro in enumerate(ordenados):
@@ -173,12 +183,15 @@ def decodificar_cuadros_video(
     if not ruta.is_file():
         raise ErrorCuracion(f"No existe el video local: {ruta}")
     exe = _ffmpeg()
-    sonda = subprocess.run(
-        [exe, "-hide_banner", "-i", str(ruta)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        timeout=30,
-    )
+    try:
+        sonda = subprocess.run(
+            [exe, "-hide_banner", "-i", str(ruta)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            timeout=30,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise ErrorCuracion(f"No se pudo analizar el video con ffmpeg: {exc}") from exc
     coincidencia = re.search(rb"Video:.*?(\d{2,5})x(\d{2,5})", sonda.stderr)
     if not coincidencia:
         raise ErrorCuracion("No se pudieron leer las dimensiones del video.")
@@ -192,7 +205,10 @@ def decodificar_cuadros_video(
         exe, "-v", "error", "-i", str(ruta),
         "-vf", f"fps={int(fps)}", "-f", "rawvideo", "-pix_fmt", "gray", "-",
     ]
-    proceso = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        proceso = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise ErrorCuracion(f"No se pudo iniciar ffmpeg para decodificar el video: {exc}") from exc
     nbytes = ESPACIO_PERFIL * ALTO_CUADRO
     cuadros = []
     try:
@@ -458,10 +474,16 @@ def _sha256_bytes(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
 
 
+def _ruta_relativa_segura(ruta: str) -> str:
+    texto = str(ruta or "").strip()
+    if not texto or Path(texto).is_absolute() or ".." in Path(texto).parts:
+        raise ErrorCuracion("La ruta debe ser relativa a la raíz de material crudo y sin '..'.")
+    return Path(texto).as_posix()
+
+
 def _agregar_entrada_raw(raw: dict, *, ruta: str, size: int, sha256: str, tipo: str, groundtruth=None):
     """Registra una entrada con ruta relativa a la raíz de material crudo."""
-    if Path(ruta).is_absolute() or ".." in Path(ruta).parts:
-        raise ErrorCuracion("La ruta de raw-material.json debe ser relativa a la raíz de material.")
+    ruta = _ruta_relativa_segura(ruta)
     if tipo not in ("video", "sidecar"):
         raise ErrorCuracion(f"Tipo de material crudo no soportado: {tipo!r}.")
     entradas = raw.setdefault("files", [])
@@ -470,7 +492,10 @@ def _agregar_entrada_raw(raw: dict, *, ruta: str, size: int, sha256: str, tipo: 
         if existente.get("sha256") != sha256 or existente.get("size") != int(size):
             raise ErrorCuracion(f"El material local {ruta!r} no coincide con raw-material.json.")
         if groundtruth:
-            existente["groundtruth"] = list(groundtruth)
+            lista = list(groundtruth)
+            if existente.get("groundtruth") not in (None, lista):
+                raise ErrorCuracion(f"El groundtruth de {ruta!r} no coincide con raw-material.json.")
+            existente["groundtruth"] = lista
         return
     entrada = {
         "path": ruta,
@@ -593,14 +618,21 @@ def construir_actualizacion_dataset(
         idx_cuadro = frame - int(frame_inicial)
         if idx_cuadro < 0 or idx_cuadro >= len(cuadros):
             raise ErrorCuracion("El cuadro de muestra no está dentro del video decodificado.")
-        nombre = f"dev-{uuid[:8]}-cuadro-{frame:03d}-{label}.png"
-        rel = f"real/muestras/{nombre}"
-        if rel in manifiesto.get("files", {}):
-            raise ErrorCuracion(f"La muestra {rel} ya existe en el dataset.")
         imagen = Image.fromarray(np.asarray(cuadros[idx_cuadro], dtype=np.uint8))
         buf = io.BytesIO()
         imagen.save(buf, format="PNG")
-        archivos[rel] = buf.getvalue()
+        datos_png = buf.getvalue()
+        cancelo = _sha256_bytes(datos_png)
+        rel = f"real/muestras/dev-{uuid[:8]}-cuadro-{frame:03d}-{label}.png"
+        if rel in manifiesto.get("files", {}):
+            if manifiesto["files"][rel] == cancelo:
+                continue
+            rel = f"real/muestras/dev-{uuid[:8]}-{version}-cuadro-{frame:03d}-{label}.png"
+            if rel in manifiesto.get("files", {}):
+                if manifiesto["files"][rel] == cancelo:
+                    continue
+                raise ErrorCuracion(f"La muestra {rel} ya existe con otro contenido.")
+        archivos[rel] = datos_png
         muestras_nuevas.append(rel)
 
     # Serializar NPZ en memoria.
@@ -608,12 +640,14 @@ def construir_actualizacion_dataset(
     np.savez_compressed(buf_npz, **campos)
     archivos["real/perfiles.npz"] = buf_npz.getvalue()
 
+    video_rel = _ruta_relativa_segura(str(captura["video_rel"]))
+    sidecar_rel = _ruta_relativa_segura(str(captura["sidecar_rel"]))
     _agregar_entrada_raw(
-        raw, ruta=str(captura["video_rel"]), size=captura["video_size"],
+        raw, ruta=video_rel, size=captura["video_size"],
         sha256=str(captura["video_sha256"]), tipo="video", groundtruth=[label],
     )
     _agregar_entrada_raw(
-        raw, ruta=str(captura["sidecar_rel"]), size=captura["sidecar_size"],
+        raw, ruta=sidecar_rel, size=captura["sidecar_size"],
         sha256=str(captura["sidecar_sha256"]), tipo="sidecar",
     )
     raw["updated"] = fecha
@@ -621,8 +655,10 @@ def construir_actualizacion_dataset(
 
     manifiesto["version"] = version
     manifiesto["updated"] = fecha
-    if label not in manifiesto.setdefault("labels", []):
-        manifiesto["labels"].append(label)
+    labels = manifiesto.setdefault("labels", [])
+    label_es_nueva = label not in labels
+    if label_es_nueva:
+        labels.append(label)
     metadatos = captura.get("metadata") or {}
     camara = metadatos.get("camara") if isinstance(metadatos.get("camara"), dict) else {}
     fps_camara = camara.get("fps")
@@ -635,8 +671,8 @@ def construir_actualizacion_dataset(
     manifiesto.setdefault("videos", []).append({
         "id": video_id,
         "role": "developer",
-        "source_path": f"ignored/test_material/{captura['video_rel']}",
-        "sidecar_path": f"ignored/test_material/{captura['sidecar_rel']}",
+        "source_path": f"ignored/test_material/{video_rel}",
+        "sidecar_path": f"ignored/test_material/{sidecar_rel}",
         "capture_uuid": uuid,
         "duration_s": round(float(captura["duration_ms"]) / 1000.0, 3),
         "resolution": [ESPACIO_PERFIL, ALTO_CUADRO],
@@ -653,7 +689,11 @@ def construir_actualizacion_dataset(
     real["count"] = len(campos["text"])
     real["splits"] = splits
     real["by_label"] = by_label
-    real["sample_frames"] = list(real.get("sample_frames", [])) + muestras_nuevas
+    sample_frames = list(real.get("sample_frames", []))
+    for muestra in muestras_nuevas:
+        if muestra not in sample_frames:
+            sample_frames.append(muestra)
+    real["sample_frames"] = sample_frames
     frase_split = (
         f"captura developer {video_id}: bloques de 8 perfiles con patrón alterno "
         "70/15/15 y guarda de vecinos"
@@ -698,7 +738,7 @@ def construir_actualizacion_dataset(
             "total_perfiles": len(campos["text"]),
             "splits_nuevos": splits,
             "muestras": muestras_nuevas,
-            "label_nueva": label not in set(json.loads(manifest_path.read_text(encoding="utf-8")).get("labels", [])),
+            "label_nueva": label_es_nueva,
         },
     }
 
@@ -716,6 +756,7 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
         if al_confirmar:
             al_confirmar()
     except Exception:
+        errores_rollback = 0
         for rel, previo in respaldos.items():
             ruta = ds / rel
             try:
@@ -724,6 +765,14 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
                         ruta.unlink()
                 else:
                     ruta.write_bytes(previo)
-            except OSError:
-                pass
+            except OSError as exc:
+                errores_rollback += 1
+                print(f"No se pudo restaurar {rel}: {exc}", file=sys.stderr)
+        if errores_rollback:
+            print(
+                f"El rollback del dataset quedó incompleto ({errores_rollback} archivo(s)).",
+                file=sys.stderr,
+            )
+        else:
+            print("Se revirtieron los archivos del dataset.", file=sys.stderr)
         raise

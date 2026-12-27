@@ -270,11 +270,13 @@ def test_actualizar_captura_db_confirma_version_y_revierte_si_commit_falla():
     cli = _modulo("curar_captura_developer_db_test", RAIZ / "scripts" / "curar_captura_developer.py")
 
     class Captura:
+        user_id = 7
         label_status = "pendiente_confirmacion"
         dataset_version = None
         ingested_from = "app"
         ingestado_at = None
         label_confirmed_at = None
+        label_confirmed_by_id = None
         updated_at = None
 
     class Db:
@@ -307,6 +309,7 @@ def test_actualizar_captura_db_confirma_version_y_revierte_si_commit_falla():
     assert captura.ingested_from == "manual"
     assert captura.ingestado_at is not None
     assert captura.label_confirmed_at is not None
+    assert captura.label_confirmed_by_id == 7
     assert db.commits == 1 and db.refreshes == 1
 
     falla = Captura()

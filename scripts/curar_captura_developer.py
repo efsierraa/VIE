@@ -132,6 +132,8 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str, *, 
         nueva.label_status = "confirmada"
         if nueva.label_confirmed_at is None:
             nueva.label_confirmed_at = ahora
+        if nueva.label_confirmed_by_id is None:
+            nueva.label_confirmed_by_id = cuenta.id
         db.add(nueva)
         try:
             db.commit()
@@ -150,6 +152,8 @@ def _actualizar_captura_db(db, payload: dict, captura, cuenta, version: str, *, 
         captura.ingestado_at = ahora
     if captura.label_confirmed_at is None:
         captura.label_confirmed_at = ahora
+    if captura.label_confirmed_by_id is None:
+        captura.label_confirmed_by_id = captura.user_id
     captura.updated_at = ahora
     try:
         db.commit()
@@ -164,18 +168,23 @@ def _validar_dataset(dataset_dir: Path) -> None:
     validador = dataset_dir / "validar.py"
     if not validador.is_file():
         print(
-            f"Aviso: no existe {validador}; el dataset se actualizó sin ejecutar validar.py.",
+            f"Aviso: no existe {validador}; el dataset no podrá validarse antes de confirmar.",
             file=sys.stderr,
         )
         return
-    resultado = subprocess.run(
-        [sys.executable, str(validador)],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=180,
-    )
+    try:
+        resultado = subprocess.run(
+            [sys.executable, str(validador)],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise curacion.ErrorCuracion("validar.py tardó más de 180 s y se abortó la curación.") from exc
+    except OSError as exc:
+        raise curacion.ErrorCuracion(f"No se pudo ejecutar validar.py: {exc}") from exc
     if resultado.returncode != 0:
         detalle = (resultado.stderr or resultado.stdout or "").strip().splitlines()
         raise curacion.ErrorCuracion(
@@ -238,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
             "uuid": payload["uuid"],
             "label": payload["label"],
             "video_archivo": payload["video_archivo"],
-            "video_id": ruta_video.name,
+            "video_id": payload["video_archivo"],
             "video_rel": video_rel,
             "sidecar_rel": sidecar_rel,
             "video_sha256": payload["video_sha256"],
@@ -357,7 +366,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     except Exception as exc:
-        print(f"La curación no terminó correctamente: {_detalle_error(exc)}", file=sys.stderr)
+        print(
+            "La curación no terminó correctamente; si alcanzó a escribir el dataset, "
+            "se revirtieron los archivos o se informó el fallo del rollback: "
+            f"{_detalle_error(exc)}",
+            file=sys.stderr,
+        )
         return 1
 
 
