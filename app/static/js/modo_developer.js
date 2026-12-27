@@ -69,6 +69,7 @@
   const INTERVALO_LECTURA_MS = 150;
   const MAX_LOGS_VISIBLES = 80;
   const URL_REVOKE_DELAY_MS = 30000;
+  const descargasActivas = new Set();
   const CLAVES_ETIQUETA = Object.freeze({
     pendiente_confirmacion: "developer.etiqueta_estado_pendiente_confirmacion",
     confirmada: "developer.etiqueta_estado_confirmada",
@@ -340,6 +341,7 @@
       ? contenido
       : new Blob([contenido], {type: tipo || "application/octet-stream"});
     const url = URL.createObjectURL(blob);
+    descargasActivas.add(url);
     const enlace = document.createElement("a");
     enlace.href = url;
     enlace.download = nombre;
@@ -348,6 +350,7 @@
     enlace.click();
     enlace.remove();
     setTimeout(() => {
+      descargasActivas.delete(url);
       try { URL.revokeObjectURL(url); } catch { /* sin URL */ }
     }, URL_REVOKE_DELAY_MS);
   }
@@ -1293,11 +1296,13 @@
         return;
       }
       const pendiente = estado.capturaPendienteLocal;
+      const blobPendiente = conVideo ? estado.blob : null;
       const reutilizarPendiente = Boolean(
         pendiente &&
         pendiente.captura &&
         pendiente.captura.label === etiqueta &&
-        Boolean(pendiente.conVideo) === conVideo
+        Boolean(pendiente.conVideo) === conVideo &&
+        pendiente.blob === blobPendiente
       );
       let captura;
       let sidecar = null;
@@ -1348,7 +1353,7 @@
         sidecar = datos.sidecar || null;
         // Si falla la persistencia local, el siguiente Guardar reintenta solo
         // esta parte con el mismo UUID y sin volver a crear la captura.
-        estado.capturaPendienteLocal = {captura, sidecar, conVideo};
+        estado.capturaPendienteLocal = {captura, sidecar, conVideo, blob: blobPendiente};
       }
       const guardadoLocal = await persistirCapturaLocal(
         captura,
@@ -1718,7 +1723,6 @@
     const api = apiEstabilizacionDev();
     casilla.disabled = !api;
     casilla.checked = api ? Boolean(api.estabilizacionActiva()) : false;
-    delete casilla.dataset.editado;
     const sinModulo = document.getElementById("config-camara-estabilizacion-sin-modulo");
     if (sinModulo) sinModulo.hidden = Boolean(api);
   }
@@ -1857,12 +1861,6 @@
     const select = document.getElementById("config-camara-select");
     const permitir = document.getElementById("config-camara-permitir");
     const guardar = document.getElementById("config-camara-guardar");
-    const estabilizacion = document.getElementById("config-camara-estabilizacion");
-    if (estabilizacion) {
-      estabilizacion.addEventListener("change", () => {
-        estabilizacion.dataset.editado = "1";
-      });
-    }
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
     if (select) {
@@ -1963,7 +1961,6 @@
       generacionCamarasDev += 1;
       if (form) form.setAttribute("aria-busy", "false");
       if (permitir) permitir.disabled = false;
-      if (estabilizacion) delete estabilizacion.dataset.editado;
       if (ultimoDisparadorCamara && ultimoDisparadorCamara.isConnected) {
         ultimoDisparadorCamara.focus();
       }
@@ -2063,6 +2060,10 @@
   window.addEventListener("pagehide", () => {
     clearInterval(estado.intervaloIndicador);
     clearTimeout(estado.bucle);
+    for (const url of descargasActivas) {
+      try { URL.revokeObjectURL(url); } catch { /* sin URL */ }
+    }
+    descargasActivas.clear();
     if (estado.recorder) {
       try {
         estado.recorder.onstop = null;

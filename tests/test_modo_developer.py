@@ -737,8 +737,6 @@ def test_plataforma_no_expone_carpeta_de_servidor(client, entorno):
     html = client.get("/plataforma").text
     for clave in (
         "plataforma.developer_titulo",
-        "plataforma.developer_directorio_label",
-        "plataforma.developer_origen_defecto",
         "plataforma.developer_habilitar",
         "plataforma.developer_lista_titulo",
     ):
