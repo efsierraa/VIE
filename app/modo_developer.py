@@ -940,9 +940,12 @@ def cargar_sidecar_manual(
         ruta_v = ruta.parent.joinpath(nombre)
         if ruta_v.parent.resolve() != ruta.parent.resolve():
             raise CapturaInvalida("error.api.developer_archivo_invalido")
-    if not ruta_v.is_file():
-        raise CapturaInvalida("error.api.developer_video_requerido")
-    tamano = ruta_v.stat().st_size
+    try:
+        if not ruta_v.is_file():
+            raise CapturaInvalida("error.api.developer_video_requerido")
+        tamano = ruta_v.stat().st_size
+    except OSError as exc:
+        raise CapturaInvalida("error.api.developer_video_requerido") from exc
     if tamano > MAX_VIDEO_BYTES:
         raise CapturaInvalida(
             "error.api.developer_video_grande",
@@ -1018,6 +1021,7 @@ def registrar_captura_manual(
     dataset_version: str | None = None,
     aplicar: bool = True,
 ) -> DeveloperCapture:
+    """Crea la fila validada; con ``aplicar=False`` devuelve una instancia temporal no persistida."""
     version = validar_version_ingesta(dataset_version)
     if db.query(DeveloperCapture.id).filter(DeveloperCapture.uuid == payload["uuid"]).first():
         raise CapturaInvalida("error.api.developer_captura_duplicada")
@@ -1086,9 +1090,6 @@ def registrar_captura_manual(
     except IntegrityError as exc:
         db.rollback()
         raise CapturaInvalida("error.api.developer_captura_duplicada") from exc
-    except CapturaInvalida:
-        db.rollback()
-        raise
     except Exception as exc:
         db.rollback()
         raise CapturaInvalida("error.api.developer_conflicto_guardado") from exc

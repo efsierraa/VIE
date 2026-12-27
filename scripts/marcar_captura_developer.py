@@ -55,10 +55,7 @@ def _texto_error(exc) -> str:
     plantilla = MENSAJES_ERROR.get(exc.clave)
     if plantilla is None:
         return f"Error de validación ({exc.clave})."
-    try:
-        return plantilla.format(**exc.parametros)
-    except Exception:
-        return f"{plantilla} [{exc.clave}]"
+    return plantilla.format(**exc.parametros)
 
 
 def _detalle_error(exc) -> str:
@@ -119,6 +116,12 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         payload = modo_developer.cargar_sidecar_manual(args.json_path, args.video)
+    except modo_developer.CapturaInvalida as exc:
+        print(_texto_error(exc), file=sys.stderr)
+        return 2
+
+    try:
+        args.dataset_version = modo_developer.validar_version_ingesta(args.dataset_version)
     except modo_developer.CapturaInvalida as exc:
         print(_texto_error(exc), file=sys.stderr)
         return 2
