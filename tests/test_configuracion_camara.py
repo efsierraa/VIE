@@ -2096,11 +2096,13 @@ def test_storage_en_pestana_oculta_difiere_carga_hasta_ser_visible():
   ctx.document.visibilityState = 'visible';
   for (const fn of ctx.document.listeners.visibilitychange || []) fn({});
   await new Promise(r => setTimeout(r, 20));
+  const visibleScript = head.children[0];
   const visible = {
     scripts: head.children.length,
     src: head.children[0] ? head.children[0].src : null,
     check: checkbox.checked,
   };
+  if (typeof visibleScript.onerror === 'function') visibleScript.onerror();
   console.log(JSON.stringify({trasFallo, oculta, visible}));
 })();
 """

@@ -1,4 +1,23 @@
 {
+  "metadata": {
+    "fecha_hora": "2026-12-27T05:36:28Z",
+    "rama": "efsierraa/issue-390-camara-compartida",
+    "commit": "b93721bc2101021c4fc5c8345e4e7c6f195df0ef",
+    "servidor": "servidor QA local puerto 8798 con SQLite aislada ignored/qa_modo_developer/vie-qa.db y seed qadev",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "paginas": [
+      "/guarda",
+      "/guarda/paquetes",
+      "/developer",
+      "/admin/historial",
+      "/soporte"
+    ],
+    "anchos": [
+      1280,
+      390
+    ]
+  },
   "pasos": {
     "guarda_pagina": {
       "ruta": "/guarda",
@@ -177,6 +196,7 @@
         "abierto": true,
         "select": true,
         "guardar": true,
+        "permitir": true,
         "ayuda": "Elige la cámara que se usa para tomar la foto en Soporte. La preferencia es la misma de los visores y de la cámara de documentos; el cambio se aplica en la próxima captura.",
         "estabilizacion": false,
         "restauracion": false,
@@ -215,6 +235,7 @@
         "abierto": true,
         "select": true,
         "guardar": true,
+        "permitir": true,
         "ayuda": "Elige la cámara que se usa para tomar la foto en Soporte. La preferencia es la misma de los visores y de la cámara de documentos; el cambio se aplica en la próxima captura.",
         "estabilizacion": false,
         "restauracion": false,
