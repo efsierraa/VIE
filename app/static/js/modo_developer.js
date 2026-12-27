@@ -10,9 +10,17 @@
   // memoria (RestauracionBarras.forzarRestauracionIa) y no persiste en el
   // navegador. Se aplica al iniciar, antes de usar la cámara y al volver desde
   // bfcache (pagehide limpia la sobrescritura para no filtrarla a otras rutas).
-  // El manejador de pageshow se guarda en window para no duplicarlo si el
-  // script se evalúa de nuevo.
+  // Si RestauracionBarras aún no cargó (script diferido) se reintenta en cuanto
+  // se asigna window.RestauracionBarras, en load/DOMContentLoaded, en cámara y
+  // en pageshow, sin escribir localStorage. El manejador de pageshow se guarda
+  // en window y se reemplaza al reevaluar para no duplicar ni perder eventos.
   const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
+  // Fallback anterior a la carga de RestauracionBarras; debe coincidir con el
+  // contrato RUTAS_DEVELOPER del módulo compartido.
+  const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
+  let forzadoPendiente = false;
+  let esperaCargaInstalada = false;
+  let ganchoApiInstalado = false;
 
   const $ = (id) => document.getElementById(id);
   const video = $("developer-video");
@@ -50,44 +58,146 @@
   function rutaEsDeveloper() {
     try {
       const loc = window.location;
-      if (!loc || typeof loc.pathname !== "string") return true;
+      const pathname = loc && loc.pathname;
+      if (typeof pathname !== "string") return false;
       const api = window.RestauracionBarras;
-      if (api && typeof api.rutaEsDeveloper === "function") {
-        return Boolean(api.rutaEsDeveloper(loc.pathname));
+      if (api) {
+        if (typeof api.rutaEsDeveloper === "function") {
+          return Boolean(api.rutaEsDeveloper(pathname));
+        }
+        const rutas = api.RUTAS_DEVELOPER;
+        if (rutas && typeof rutas.includes === "function") {
+          return Boolean(rutas.includes(pathname));
+        }
       }
-      return loc.pathname === "/developer" || loc.pathname === "/developer/";
+      return RUTAS_DEVELOPER_FALLBACK.includes(pathname);
     } catch (err) {
       return false;
+    }
+  }
+
+  function reintentarForzarPendiente() {
+    if (!forzadoPendiente) return;
+    forzarRestauracionDeveloper();
+  }
+
+  function instalarEsperaRestauracionBarras() {
+    if (typeof window === "undefined" || !window) return;
+    if (!esperaCargaInstalada) {
+      esperaCargaInstalada = true;
+      try {
+        if (typeof window.addEventListener === "function") {
+          window.addEventListener("load", reintentarForzarPendiente);
+        }
+        if (typeof document !== "undefined" && document
+          && typeof document.addEventListener === "function") {
+          document.addEventListener("DOMContentLoaded", reintentarForzarPendiente);
+        }
+      } catch (err) {
+        console.debug("esperar carga de RestauracionBarras:", err);
+      }
+    }
+    try {
+      if (ganchoApiInstalado
+        || typeof Object.defineProperty !== "function"
+        || typeof Object.getOwnPropertyDescriptor !== "function") return;
+      const descriptor = Object.getOwnPropertyDescriptor(window, "RestauracionBarras");
+      if (descriptor && !descriptor.configurable) return;
+      let valor;
+      if (descriptor) {
+        if ("value" in descriptor) valor = descriptor.value;
+        else if (typeof descriptor.get === "function") {
+          try { valor = descriptor.get.call(window); } catch (err) { valor = undefined; }
+        }
+      }
+      Object.defineProperty(window, "RestauracionBarras", {
+        configurable: true,
+        enumerable: true,
+        get() { return valor; },
+        set(nuevo) {
+          valor = nuevo;
+          reintentarForzarPendiente();
+          if (!forzadoPendiente) {
+            try {
+              Object.defineProperty(window, "RestauracionBarras", {
+                configurable: true,
+                enumerable: true,
+                writable: true,
+                value: nuevo,
+              });
+              ganchoApiInstalado = false;
+            } catch (err) {
+              // Se conserva el descriptor si no se puede restaurar.
+            }
+          }
+        },
+      });
+      ganchoApiInstalado = true;
+    } catch (err) {
+      console.debug("esperar RestauracionBarras:", err);
     }
   }
 
   function forzarRestauracionDeveloper() {
-    if (!rutaEsDeveloper()) return false;
+    if (!rutaEsDeveloper()) {
+      forzadoPendiente = false;
+      return false;
+    }
     try {
-      if (!window.RestauracionBarras
-        || typeof window.RestauracionBarras.forzarRestauracionIa !== "function") return false;
-      return Boolean(window.RestauracionBarras.forzarRestauracionIa(true));
+      const api = window.RestauracionBarras;
+      if (!api || typeof api.forzarRestauracionIa !== "function") {
+        forzadoPendiente = true;
+        instalarEsperaRestauracionBarras();
+        return false;
+      }
+      if (typeof api.restauracionForzadaActiva === "function"
+        && api.restauracionForzadaActiva()) {
+        forzadoPendiente = false;
+        return true;
+      }
+      const aplicado = Boolean(api.forzarRestauracionIa(true));
+      forzadoPendiente = false;
+      return aplicado;
     } catch (err) {
       console.debug("forzar restauración en developer:", err);
+      forzadoPendiente = false;
       return false;
     }
   }
 
+  function retirarPageshowDeveloper() {
+    try {
+      const manejador = window[CLAVE_HANDLER_PAGESHOW];
+      if (typeof manejador === "function"
+        && typeof window.removeEventListener === "function") {
+        window.removeEventListener("pageshow", manejador);
+      }
+      try {
+        delete window[CLAVE_HANDLER_PAGESHOW];
+      } catch (err) {
+        window[CLAVE_HANDLER_PAGESHOW] = null;
+      }
+    } catch (err) {
+      console.debug("retirar pageshow developer:", err);
+    }
+  }
+
   function registrarPageshowDeveloper() {
+    retirarPageshowDeveloper();
     if (!rutaEsDeveloper()) return;
-    let manejador = window[CLAVE_HANDLER_PAGESHOW];
-    if (typeof manejador === "function") return;
-    manejador = (evento) => {
+    const manejador = (evento) => {
       if (!rutaEsDeveloper()) return;
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
     };
     try {
-      window[CLAVE_HANDLER_PAGESHOW] = manejador;
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("pageshow", manejador);
+        window[CLAVE_HANDLER_PAGESHOW] = manejador;
+      }
     } catch (err) {
       console.debug("registrar pageshow developer:", err);
     }
-    window.addEventListener("pageshow", manejador);
   }
 
   // Solo se fuerza cuando la página del laboratorio está disponible; así un

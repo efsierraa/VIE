@@ -2417,6 +2417,7 @@
   "js.porteria.no_guardar_preferencia": "Não foi possível salvar a preferência neste navegador.",
   "js.porteria.no_guardar_restauracion": "Não foi possível salvar a preferência de restauração neste navegador.",
   "js.porteria.no_guardar_estabilizacion": "Não foi possível salvar a preferência de estabilização neste navegador.",
+  "js.porteria.reversion_incompleta": "Não foi possível reverter todas as preferências; o estado salvo pode estar incompleto.",
   "js.porteria.qr_parcial": "Não foi possível ativar o leitor de QR; o visualizador continuará com o leitor de códigos de barras disponível.",
   "js.porteria.reclamo_qr_evidencia": "Retirada verificada por QR: fica como evidência da entrega.",
   "js.porteria.sin_permiso_camara": "Não há permissão para usar a câmera. Ative-a nas configurações do navegador e tente novamente.",

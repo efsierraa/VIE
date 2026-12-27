@@ -1938,6 +1938,7 @@
   "js.porteria.no_guardar_restauracion": "Could not save the restoration preference in this browser.",
   "js.porteria.no_guardar_estabilizacion": "Could not save the stabilization preference in this browser.",
   "js.porteria.no_guardar_preferencia": "Could not save the preference in this browser.",
+  "js.porteria.reversion_incompleta": "Could not revert all preferences; the saved state may be incomplete.",
   "js.porteria.permitiendo_camara": "Allowing camera access…",
   "js.porteria.sin_permiso_camara": "No permission to use the camera. Enable it in browser settings and try again.",
   "js.porteria.tiempo_espera": "Timed out. ",

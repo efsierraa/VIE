@@ -1940,6 +1940,7 @@
   "js.porteria.no_guardar_restauracion": "Impossible d’enregistrer la préférence de restauration dans ce navigateur.",
   "js.porteria.no_guardar_estabilizacion": "Impossible d’enregistrer la préférence de stabilisation dans ce navigateur.",
   "js.porteria.no_guardar_preferencia": "Impossible d’enregistrer la préférence dans ce navigateur.",
+  "js.porteria.reversion_incompleta": "Impossible d’annuler toutes les préférences ; l’état enregistré peut être incomplet.",
   "js.porteria.permitiendo_camara": "Autorisation de la caméra…",
   "js.porteria.sin_permiso_camara": "Aucune permission pour utiliser la caméra. Activez-la dans les paramètres du navigateur et réessayez.",
   "js.porteria.tiempo_espera": "Délai dépassé. ",

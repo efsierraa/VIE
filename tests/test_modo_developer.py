@@ -467,6 +467,658 @@ process.stdout.write(JSON.stringify({
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_ruta_compartida_y_ubicacion_invalida():
+    script = r"""
+const listeners = {};
+const llamadas = [];
+let forzado = false;
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener() {},
+  };
+}
+
+function crearApi(extra) {
+  const base = {
+    forzarRestauracionIa(activo) {
+      llamadas.push(activo);
+      forzado = Boolean(activo);
+      return forzado;
+    },
+    restauracionForzadaActiva() { return forzado; },
+  };
+  return Object.assign(base, extra || {});
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function evaluar(location, api) {
+  for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+  llamadas.length = 0;
+  forzado = false;
+  global.document = crearDocumento();
+  const ventana = {
+    location,
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+  if (api) ventana.RestauracionBarras = api;
+  global.window = ventana;
+  delete require.cache[ruta];
+  require(ruta);
+  return {
+    llamadas: llamadas.length,
+    pageshow: (listeners.pageshow || []).length,
+    forzado,
+  };
+}
+
+const rutasCompartidas = Object.freeze(["/developer", "/developer/"]);
+const escenarios = {
+  developer: evaluar(
+    { pathname: "/developer" },
+    crearApi({ RUTAS_DEVELOPER: rutasCompartidas })
+  ),
+  developerConBarra: evaluar(
+    { pathname: "/developer/" },
+    crearApi({ RUTAS_DEVELOPER: rutasCompartidas })
+  ),
+  subruta: evaluar(
+    { pathname: "/developer/otra" },
+    crearApi({ RUTAS_DEVELOPER: rutasCompartidas })
+  ),
+  guarda: evaluar(
+    { pathname: "/guarda" },
+    crearApi({ RUTAS_DEVELOPER: rutasCompartidas })
+  ),
+  fallbackDeveloper: evaluar({ pathname: "/developer" }, crearApi()),
+  fallbackDeveloperConBarra: evaluar({ pathname: "/developer/" }, crearApi()),
+  fallbackGuarda: evaluar({ pathname: "/guarda" }, crearApi()),
+  contratoCompartido: evaluar(
+    { pathname: "/solo-developer" },
+    crearApi({ RUTAS_DEVELOPER: Object.freeze(["/solo-developer"]) })
+  ),
+  contratoCompartidoDeveloper: evaluar(
+    { pathname: "/developer" },
+    crearApi({ RUTAS_DEVELOPER: Object.freeze(["/solo-developer"]) })
+  ),
+  rutaApiPrioritaria: evaluar(
+    { pathname: "/ruta-api" },
+    crearApi({
+      RUTAS_DEVELOPER: rutasCompartidas,
+      rutaEsDeveloper(ruta) { return ruta === "/ruta-api"; },
+    })
+  ),
+  rutaApiDeveloper: evaluar(
+    { pathname: "/developer" },
+    crearApi({
+      RUTAS_DEVELOPER: rutasCompartidas,
+      rutaEsDeveloper(ruta) { return ruta === "/ruta-api"; },
+    })
+  ),
+  sinLocation: evaluar(undefined, crearApi()),
+  locationNula: evaluar(null, crearApi()),
+  pathnameInvalido: evaluar({ pathname: 42 }, crearApi()),
+};
+process.stdout.write(JSON.stringify(escenarios));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "developer": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "developerConBarra": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "subruta": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "guarda": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "fallbackDeveloper": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "fallbackDeveloperConBarra": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "fallbackGuarda": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "contratoCompartido": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "contratoCompartidoDeveloper": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "rutaApiPrioritaria": {"llamadas": 1, "pageshow": 1, "forzado": True},
+        "rutaApiDeveloper": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "sinLocation": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "locationNula": {"llamadas": 0, "pageshow": 0, "forzado": False},
+        "pathnameInvalido": {"llamadas": 0, "pageshow": 0, "forzado": False},
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_reintenta_forzar_sin_api_y_no_repite():
+    script = r"""
+const listeners = {};
+const documentListeners = {};
+const llamadas = [];
+let forzado = false;
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+  };
+}
+
+function crearVentana() {
+  const ventana = {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+  };
+  return ventana;
+}
+
+function apiCompleta(registro, estado) {
+  return {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(pathname) { return this.RUTAS_DEVELOPER.includes(pathname); },
+    restauracionForzadaActiva() { return estado.forzado; },
+    forzarRestauracionIa(activo) {
+      registro.push(activo);
+      estado.forzado = Boolean(activo) && this.rutaEsDeveloper(global.window.location.pathname);
+      return estado.forzado;
+    },
+  };
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+global.document = crearDocumento();
+const ventana = crearVentana();
+global.window = ventana;
+require(ruta);
+const antesDeApi = {
+  llamadas: llamadas.length,
+  pageshow: (listeners.pageshow || []).length,
+  load: (listeners.load || []).length,
+  domContentLoaded: (documentListeners.DOMContentLoaded || []).length,
+};
+const estado = { forzado };
+const api = {
+  RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+  rutaEsDeveloper(pathname) { return this.RUTAS_DEVELOPER.includes(pathname); },
+  restauracionForzadaActiva() { return estado.forzado; },
+  forzarRestauracionIa(activo) {
+    llamadas.push(activo);
+    estado.forzado = Boolean(activo) && this.rutaEsDeveloper(ventana.location.pathname);
+    return estado.forzado;
+  },
+};
+ventana.RestauracionBarras = api;
+const descriptor = Object.getOwnPropertyDescriptor(ventana, "RestauracionBarras");
+const trasAsignar = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+  activa: ventana.RestauracionBarras.restauracionForzadaActiva(),
+  pageshow: (listeners.pageshow || []).length,
+  propiedadRestaurada: Boolean(
+    descriptor && "value" in descriptor
+    && descriptor.value === api && descriptor.writable === true
+  ),
+};
+for (let i = 0; i < 3; i += 1) {
+  for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+  for (const fn of (listeners.load || []).slice()) fn();
+  for (const fn of (documentListeners.DOMContentLoaded || []).slice()) fn();
+}
+const trasRepetir = { llamadas: llamadas.length, forzado: estado.forzado };
+
+for (const tipo of Object.keys(listeners)) delete listeners[tipo];
+for (const tipo of Object.keys(documentListeners)) delete documentListeners[tipo];
+const llamadas2 = [];
+const estado2 = { forzado: false };
+global.document = crearDocumento();
+const ventana2 = crearVentana();
+Object.defineProperty(ventana2, "RestauracionBarras", {
+  configurable: false,
+  enumerable: true,
+  writable: true,
+  value: undefined,
+});
+global.window = ventana2;
+delete require.cache[ruta];
+require(ruta);
+const pendienteSinGancho = {
+  llamadas: llamadas2.length,
+  pageshow: (listeners.pageshow || []).length,
+};
+ventana2.RestauracionBarras = apiCompleta(llamadas2, estado2);
+const trasAsignarSinGancho = {
+  llamadas: llamadas2.length,
+  forzado: estado2.forzado,
+};
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasPageshow = {
+  llamadas: llamadas2.length,
+  forzado: estado2.forzado,
+};
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+for (const fn of (listeners.load || []).slice()) fn();
+const trasRepetirSinGancho = {
+  llamadas: llamadas2.length,
+  forzado: estado2.forzado,
+};
+ventana2.location.pathname = "/guarda";
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasSalir = { llamadas: llamadas2.length, forzado: estado2.forzado };
+process.stdout.write(JSON.stringify({
+  antesDeApi, trasAsignar, trasRepetir,
+  pendienteSinGancho, trasAsignarSinGancho, trasPageshow,
+  trasRepetirSinGancho, trasSalir,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "antesDeApi": {
+            "llamadas": 0,
+            "pageshow": 1,
+            "load": 1,
+            "domContentLoaded": 1,
+        },
+        "trasAsignar": {
+            "llamadas": 1,
+            "forzado": True,
+            "activa": True,
+            "pageshow": 1,
+            "propiedadRestaurada": True,
+        },
+        "trasRepetir": {"llamadas": 1, "forzado": True},
+        "pendienteSinGancho": {"llamadas": 0, "pageshow": 1},
+        "trasAsignarSinGancho": {"llamadas": 0, "forzado": False},
+        "trasPageshow": {"llamadas": 1, "forzado": True},
+        "trasRepetirSinGancho": {"llamadas": 1, "forzado": True},
+        "trasSalir": {"llamadas": 1, "forzado": True},
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_pageshow_reemplaza_manejador_obsoleto():
+    script = r"""
+const listeners = {};
+const llamadas = [];
+const estado = { forzado: false };
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento() {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    addEventListener() {},
+  };
+}
+
+const ventana = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+  RestauracionBarras: {
+    RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+    rutaEsDeveloper(pathname) { return this.RUTAS_DEVELOPER.includes(pathname); },
+    restauracionForzadaActiva() { return estado.forzado; },
+    forzarRestauracionIa(activo) {
+      llamadas.push(activo);
+      estado.forzado = Boolean(activo) && this.rutaEsDeveloper(ventana.location.pathname);
+      return estado.forzado;
+    },
+  },
+};
+const obsoleto = () => {};
+ventana.__vieModoDeveloperPageshow = obsoleto;
+global.document = crearDocumento();
+global.window = ventana;
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+require(ruta);
+const inicial = {
+  pageshow: (listeners.pageshow || []).length,
+  manejadorValido: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === ventana.__vieModoDeveloperPageshow
+    && listeners.pageshow.indexOf(obsoleto) < 0,
+  llamadas: llamadas.length,
+};
+
+ventana.removeEventListener("pageshow", ventana.__vieModoDeveloperPageshow);
+ventana.__vieModoDeveloperPageshow = obsoleto;
+delete require.cache[ruta];
+require(ruta);
+const trasReevalConClaveObsoleta = {
+  pageshow: (listeners.pageshow || []).length,
+  manejadorValido: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === ventana.__vieModoDeveloperPageshow
+    && listeners.pageshow.indexOf(obsoleto) < 0,
+  llamadas: llamadas.length,
+};
+
+estado.forzado = false;
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasRestablecerForzado = {
+  llamadas: llamadas.length,
+  forzado: estado.forzado,
+};
+
+const anterior = ventana.__vieModoDeveloperPageshow;
+delete require.cache[ruta];
+require(ruta);
+const trasReevaluacionDuplicada = {
+  pageshow: (listeners.pageshow || []).length,
+  manejadorVigente: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === ventana.__vieModoDeveloperPageshow
+    && listeners.pageshow.indexOf(anterior) < 0,
+  llamadas: llamadas.length,
+  contieneAnterior: (listeners.pageshow || []).indexOf(anterior) >= 0,
+};
+
+ventana.location.pathname = "/guarda";
+delete require.cache[ruta];
+require(ruta);
+const fueraDeveloper = {
+  pageshow: (listeners.pageshow || []).length,
+  claveEliminada: !Object.prototype.hasOwnProperty.call(ventana, "__vieModoDeveloperPageshow"),
+};
+
+ventana.location.pathname = "/developer";
+delete require.cache[ruta];
+require(ruta);
+const vueltaDeveloper = {
+  pageshow: (listeners.pageshow || []).length,
+  manejadorValido: (listeners.pageshow || []).length === 1
+    && listeners.pageshow[0] === ventana.__vieModoDeveloperPageshow,
+};
+process.stdout.write(JSON.stringify({
+  inicial, trasReevalConClaveObsoleta, trasRestablecerForzado,
+  trasReevaluacionDuplicada, fueraDeveloper, vueltaDeveloper,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "inicial": {"pageshow": 1, "manejadorValido": True, "llamadas": 1},
+        "trasReevalConClaveObsoleta": {
+            "pageshow": 1,
+            "manejadorValido": True,
+            "llamadas": 1,
+        },
+        "trasRestablecerForzado": {"llamadas": 2, "forzado": True},
+        "trasReevaluacionDuplicada": {
+            "pageshow": 1,
+            "manejadorVigente": True,
+            "llamadas": 2,
+            "contieneAnterior": False,
+        },
+        "fueraDeveloper": {"pageshow": 0, "claveEliminada": True},
+        "vueltaDeveloper": {"pageshow": 1, "manejadorValido": True},
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_restauracion_pageshow_limpia_fuera_developer_y_conserva_en_developer():
+    script = r"""
+const listeners = {};
+const store = new Map([["vie_restauracion_ia", "0"]]);
+const escrituras = [];
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
+  __vieRestauracionBarras: {
+    estado: { restauracionForzada: true },
+    pagehideInstalado: false,
+    pageshowInstalado: false,
+  },
+};
+global.document = {};
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) {
+    escrituras.push([clave, String(valor)]);
+    store.set(clave, String(valor));
+  },
+  removeItem(clave) {
+    escrituras.push([clave, null]);
+    store.delete(clave);
+  },
+};
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const api = require(ruta);
+const cargaInicialDeveloper = {
+  forzada: api.restauracionForzadaActiva(),
+  activa: api.restauracionIaActiva(),
+  pageshow: (listeners.pageshow || []).length,
+  pagehide: (listeners.pagehide || []).length,
+};
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: false });
+const trasPageshowDeveloperNormal = api.restauracionForzadaActiva();
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasPageshowDeveloperPersistido = api.restauracionForzadaActiva();
+
+delete require.cache[ruta];
+require(ruta);
+const reevaluacion = {
+  pageshow: (listeners.pageshow || []).length,
+  pagehide: (listeners.pagehide || []).length,
+  forzada: api.restauracionForzadaActiva(),
+};
+
+global.window.location.pathname = "/guarda";
+const consultaFuera = {
+  forzada: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+  activa: api.restauracionIaActiva(),
+};
+global.window.location.pathname = "/developer";
+const vuelveSinForzar = api.restauracionForzadaActiva();
+
+const forzadoDeNuevo = api.forzarRestauracionIa(true);
+global.window.location.pathname = "/guarda";
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: false });
+const trasPageshowFuera = {
+  forzada: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+  activa: api.restauracionIaActiva(),
+};
+
+global.window.location.pathname = "/developer";
+const forzadoParaPersistido = api.forzarRestauracionIa(true);
+global.window.location.pathname = "/guarda";
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasPageshowFueraPersistido = {
+  forzada: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+};
+
+global.window.location.pathname = "/developer";
+const forzarParaBfcache = api.forzarRestauracionIa(true);
+for (const fn of (listeners.pageshow || []).slice()) fn({ persisted: true });
+const trasPageshowDeveloperPersistidoBfcache = {
+  forzada: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+};
+
+for (const fn of (listeners.pagehide || []).slice()) fn();
+const trasPagehide = {
+  forzada: api.restauracionForzadaActiva(),
+  flag: global.window.__vieRestauracionBarras.estado.restauracionForzada,
+};
+process.stdout.write(JSON.stringify({
+  cargaInicialDeveloper,
+  trasPageshowDeveloperNormal,
+  trasPageshowDeveloperPersistido,
+  reevaluacion,
+  consultaFuera,
+  vuelveSinForzar,
+  forzadoDeNuevo,
+  trasPageshowFuera,
+  forzadoParaPersistido,
+  trasPageshowFueraPersistido,
+  forzarParaBfcache,
+  trasPageshowDeveloperPersistidoBfcache,
+  trasPagehide,
+  pageshowFinal: (listeners.pageshow || []).length,
+  pagehideFinal: (listeners.pagehide || []).length,
+  escrituras,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "cargaInicialDeveloper": {
+            "forzada": True,
+            "activa": True,
+            "pageshow": 1,
+            "pagehide": 1,
+        },
+        "trasPageshowDeveloperNormal": True,
+        "trasPageshowDeveloperPersistido": True,
+        "reevaluacion": {"pageshow": 1, "pagehide": 1, "forzada": True},
+        "consultaFuera": {"forzada": False, "flag": False, "activa": False},
+        "vuelveSinForzar": False,
+        "forzadoDeNuevo": True,
+        "trasPageshowFuera": {"forzada": False, "flag": False, "activa": False},
+        "forzadoParaPersistido": True,
+        "trasPageshowFueraPersistido": {"forzada": False, "flag": False},
+        "forzarParaBfcache": True,
+        "trasPageshowDeveloperPersistidoBfcache": {"forzada": True, "flag": True},
+        "trasPagehide": {"forzada": False, "flag": False},
+        "pageshowFinal": 1,
+        "pagehideFinal": 1,
+        "escrituras": [],
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_forzar_restauracion_ia_no_escribe_localstorage_y_se_aplica():
     script = r"""
 const store = new Map([["vie_restauracion_ia", "0"]]);
@@ -504,7 +1156,10 @@ const rutas = {
   vacia: api.rutaEsDeveloper(""),
   nula: api.rutaEsDeveloper(null),
 };
+const rutasCentrales = Array.from(api.RUTAS_DEVELOPER);
+const rutasCentralesCongeladas = Object.isFrozen(api.RUTAS_DEVELOPER);
 const pagehideListeners = (listeners.pagehide || []).length;
+const pageshowListeners = (listeners.pageshow || []).length;
 const antes = api.restauracionIaActiva();
 const forzado = api.forzarRestauracionIa(true);
 const forzada = api.restauracionIaActiva();
@@ -526,6 +1181,7 @@ const forzarParaRuta = api.forzarRestauracionIa(true);
 window.location.pathname = "/guarda";
 const fueraDeDeveloper = api.restauracionIaActiva();
 const forzadaFuera = api.restauracionForzadaActiva();
+const flagResidualTrasSalir = window.__vieRestauracionBarras.estado.restauracionForzada;
 window.location.pathname = "/developer";
 const sigueForzadaTrasConsultar = api.restauracionIaActiva();
 window.location.pathname = "/guarda";
@@ -542,11 +1198,13 @@ const guardaConPreferencia = api.restauracionIaActiva();
 const guardarEnGuarda = api.guardarRestauracionIa(false);
 const trasGuardarEnGuarda = store.get("vie_restauracion_ia");
 process.stdout.write(JSON.stringify({
-  rutas, pagehideListeners, espacioCompartido, clavesSueltas,
+  rutas, rutasCentrales, rutasCentralesCongeladas,
+  pagehideListeners, pageshowListeners, espacioCompartido, clavesSueltas,
   antes, forzado, forzada, forzadaPura, forzadaPrimeraApi, trasForzar,
   guardarForzadoTrue, guardarForzadoFalse, siguenForzada, trasGuardarForzado, escriturasForzado,
   trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi, forzarParaRuta,
-  fueraDeDeveloper, forzadaFuera, sigueForzadaTrasConsultar, forzarEnGuarda,
+  fueraDeDeveloper, forzadaFuera, flagResidualTrasSalir,
+  sigueForzadaTrasConsultar, forzarEnGuarda,
   trasVolverDeveloper, guardarDeveloperSinForzar, trasGuardarDeveloperSinForzar,
   guardarDeveloperSinForzarFalse, trasGuardarDeveloperSinForzarFalse,
   guardaConPreferencia, guardarEnGuarda, trasGuardarEnGuarda,
@@ -571,7 +1229,10 @@ process.stdout.write(JSON.stringify({
             "vacia": False,
             "nula": False,
         },
+        "rutasCentrales": ["/developer", "/developer/"],
+        "rutasCentralesCongeladas": True,
         "pagehideListeners": 1,
+        "pageshowListeners": 1,
         "espacioCompartido": True,
         "clavesSueltas": [],
         "antes": False,
@@ -593,7 +1254,8 @@ process.stdout.write(JSON.stringify({
         "forzarParaRuta": True,
         "fueraDeDeveloper": False,
         "forzadaFuera": False,
-        "sigueForzadaTrasConsultar": True,
+        "flagResidualTrasSalir": False,
+        "sigueForzadaTrasConsultar": False,
         "forzarEnGuarda": False,
         "trasVolverDeveloper": False,
         "guardarDeveloperSinForzar": True,
@@ -653,10 +1315,14 @@ const forzadoTrue = api.guardarRestauracionIa(true);
 const forzadoFalse = api.guardarRestauracionIa(false);
 const intentosForzado = escrituras.length;
 const siguientesForzado = api.restauracionIaActiva();
+const forzadaActiva = api.restauracionForzadaActiva();
+const liberada = api.forzarRestauracionIa(false);
+const forzadaTrasLiberar = api.restauracionForzadaActiva();
 process.stdout.write(JSON.stringify({
   falloSetItemTrue, falloSetItemFalse, intentosConFallo,
   sinStorageTrue, sinStorageFalse,
   forzado, forzadoTrue, forzadoFalse, intentosForzado, siguientesForzado,
+  forzadaActiva, liberada, forzadaTrasLiberar,
   errores: errores.length,
 }));
 """
@@ -680,6 +1346,9 @@ process.stdout.write(JSON.stringify({
         "forzadoFalse": False,
         "intentosForzado": 0,
         "siguientesForzado": True,
+        "forzadaActiva": True,
+        "liberada": False,
+        "forzadaTrasLiberar": False,
         "errores": 2,
     }
 

@@ -47,8 +47,8 @@
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
   // La ruta del laboratorio es fija en el enrutador de la app (sin prefijo de
-  // idioma en la URL); se centraliza aquí y solo se consulta con
-  // rutaEsDeveloper().
+  // idioma en la URL); se centraliza aquí, se expone en la API pública y solo
+  // se consulta con rutaEsDeveloper().
   const RUTAS_DEVELOPER = Object.freeze(["/developer", "/developer/"]);
   // Un único espacio con nombre propio agrupa el estado compartido entre
   // evaluaciones del módulo y evita claves globales sueltas que colisionen.
@@ -56,14 +56,17 @@
 
   // Sobrescritura en memoria para el laboratorio /developer: activa la
   // restauración sin escribir la preferencia del navegador. Solo vale dentro
-  // de la ruta /developer y se descarta en pagehide para no sobrevivir en
-  // bfcache ni filtrarse a /guarda o /guarda/paquetes.
+  // de la ruta /developer; se descarta en pagehide, en pageshow fuera de
+  // /developer y al detectar un cambio de ruta al consultar el estado, para no
+  // sobrevivir en bfcache ni filtrarse a /guarda o /guarda/paquetes. En una
+  // carga normal de /developer no se limpia un forzado legítimo.
   // El estado compartido en window evita que una reevaluación del módulo deje
-  // manejadores de pagehide duplicados o banderas desincronizadas.
+  // manejadores de pagehide/pageshow duplicados o banderas desincronizadas.
   const espacioRestauracion = (() => {
     const crearEspacio = () => ({
       estado: { restauracionForzada: false },
       pagehideInstalado: false,
+      pageshowInstalado: false,
     });
     if (typeof window !== "undefined" && window) {
       try {
@@ -100,7 +103,14 @@
   }
 
   function restauracionForzadaActiva() {
-    return Boolean(estadoRestauracion.restauracionForzada && rutaActualEsDeveloper());
+    if (!estadoRestauracion.restauracionForzada) return false;
+    // Si la ruta cambió por navegación SPA, la bandera residual no debe
+    // reactivarse al volver a /developer ni quedar activa fuera de allí.
+    if (!rutaActualEsDeveloper()) {
+      limpiarRestauracionForzada();
+      return false;
+    }
+    return true;
   }
 
   function limpiarRestauracionForzada() {
@@ -115,16 +125,30 @@
   }
 
   if (typeof window !== "undefined" && window
-    && typeof window.addEventListener === "function"
-    && !espacioRestauracion.pagehideInstalado) {
-    const manejadorPagehide = () => {
-      limpiarRestauracionForzada();
-    };
-    try {
-      window.addEventListener("pagehide", manejadorPagehide);
-      espacioRestauracion.pagehideInstalado = true;
-    } catch (err) {
-      // Si registrar o marcar falla se reintenta en la próxima evaluación.
+    && typeof window.addEventListener === "function") {
+    if (!espacioRestauracion.pagehideInstalado) {
+      const manejadorPagehide = () => {
+        limpiarRestauracionForzada();
+      };
+      try {
+        window.addEventListener("pagehide", manejadorPagehide);
+        espacioRestauracion.pagehideInstalado = true;
+      } catch (err) {
+        // Si registrar o marcar falla se reintenta en la próxima evaluación.
+      }
+    }
+    if (!espacioRestauracion.pageshowInstalado) {
+      const manejadorPageshow = () => {
+        // En /developer un pageshow normal no limpia el forzado legítimo; la
+        // restauración desde bfcache la vuelve a forzar modo_developer.
+        if (!rutaActualEsDeveloper()) limpiarRestauracionForzada();
+      };
+      try {
+        window.addEventListener("pageshow", manejadorPageshow);
+        espacioRestauracion.pageshowInstalado = true;
+      } catch (err) {
+        // Si registrar o marcar falla se reintenta en la próxima evaluación.
+      }
     }
   }
 
@@ -150,16 +174,19 @@
   }
 
   // Persiste la preferencia compartida del navegador en localStorage.
-  // En /developer con la sobrescritura forzada activa la preferencia
-  // compartida es de solo lectura: nunca se escribe localStorage. En ese modo
-  // devolver true significa que la preferencia solicitada coincide con el
-  // estado forzado en memoria y queda aplicada solo en memoria, sin persistir;
-  // guardar false devuelve false porque no puede desactivar el modo forzado.
-  // Sin forzado activo (por ejemplo fuera de /developer o tras
-  // forzarRestauracionIa(false)) se guarda con normalidad y un fallo real de
-  // localStorage (ausente o setItem lanza) devuelve false para que el diálogo
-  // avise y no cierre como si se hubiera guardado. El estado efectivo se
-  // consulta con restauracionIaActiva().
+  // Contrato booleano de `guardarRestauracionIa(activa)`:
+  // - En modo forzado activo (/developer con sobrescritura en memoria) la
+  //   preferencia compartida es de solo lectura y nunca se escribe
+  //   localStorage. Devolver true con activa=true significa que el estado
+  //   efectivo en memoria quedó aceptado (coincide con el forzado); devolver
+  //   false con activa=false significa que la solicitud de desactivar no puede
+  //   vencer al forzado (no es un error de almacenamiento). El modo de solo
+  //   lectura se consulta con `restauracionForzadaActiva()`.
+  // - Sin forzado activo (por ejemplo fuera de /developer o tras
+  //   forzarRestauracionIa(false)) se guarda con normalidad y un fallo real de
+  //   localStorage (ausente o setItem lanza) devuelve false para que el diálogo
+  //   avise y no cierre como si se hubiera guardado.
+  // El estado efectivo se consulta con restauracionIaActiva().
   function guardarRestauracionIa(activa) {
     if (restauracionForzadaActiva()) return Boolean(activa);
     try {
@@ -2894,6 +2921,15 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     return { bandas, salidas, ranking };
   }
 
+  // Contrato de la API pública que consume el controlador de preferencias:
+  // `RUTAS_DEVELOPER` y `rutaEsDeveloper` definen la ruta única del
+  // laboratorio (/developer y /developer/); `restauracionForzadaActiva()`
+  // indica cuándo la preferencia es de solo lectura en /developer (sin
+  // persistencia); `guardarRestauracionIa(valor)` devuelve true cuando el
+  // estado solicitado es el efectivo en memoria y false solo cuando no puede
+  // aplicarse o persistirse (en forzado, activa=false se rechaza sin escribir
+  // y no representa un error de almacenamiento); `restauracionIaActiva()`
+  // devuelve el estado efectivo.
   const api = {
     CLAVE_RESTAURACION_IA,
     RUTAS_DEVELOPER,
