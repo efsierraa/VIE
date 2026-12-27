@@ -141,11 +141,16 @@ El navegador conserva el video y el sidecar JSON en el equipo de la persona:
   (por ejemplo, `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material` en el
   checkout local del mantenedor). El manejador de carpeta se guarda en IndexedDB y
   el permiso de escritura se confirma en el mismo clic de guardado.
-- Sin esa API, los descarga a la carpeta de descargas del navegador.
+- Sin esa API, descarga el video a la carpeta de descargas del navegador; el JSON
+  queda disponible en la acción **Descargar JSON** de la fila.
 - Mientras la captura no se envía, el video también queda en IndexedDB del navegador
   (`vie_developer_local`, clave `captura:<uuid>`) para poder subirlo al enviar o
-  reintentar. Al recibir `enviado`, ese blob se borra de IndexedDB; los archivos de
-  la carpeta local permanecen en el equipo y los controla la persona.
+  reintentar. Al recibir `enviado`, ese blob se borra de IndexedDB y el de capturas
+  ya enviadas se limpia al cargar la página. Los archivos de la carpeta local
+  permanecen en el equipo y los controla la persona: tras un envío exitoso, si el
+  navegador conserva la carpeta local, la página pregunta si borra el video y el
+  JSON locales; si la persona acepta se eliminan, y si no, se conservan. El correo
+  a `soporte@vie-app.co` es la copia de archivo y no depende de esa decisión.
 
 Los nombres de archivo los arma el navegador a partir del UUID de la captura:
 `captura-<uuid>.<ext>` para el video y `captura-<uuid>.json` para el sidecar; el
@@ -251,7 +256,9 @@ local en el campo `video` (hasta 15 MB) cuando la captura tiene video:
   destinatario ni secretos) y responde `502`;
 - si ya está `enviado`, responde éxito con `ya_enviado = true` y no vuelve a abrir
   SMTP ni necesita que se suba otra vez el video; un reintento sobre `error` o
-  `no_configurado` reutiliza la misma fila y vuelve a subir el video local.
+  `no_configurado` reutiliza la misma fila y vuelve a subir el video local;
+- tras el envío exitoso, el navegador pregunta si borra el video y el JSON de la
+  carpeta local elegida; la copia del correo en `soporte@vie-app.co` queda intacta.
 
 Cuota: cada cuenta puede conservar hasta 100 capturas registradas; al superar el tope
 el servidor rechaza nuevas capturas (`error.api.developer_cuota_capturas`). El límite

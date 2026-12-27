@@ -403,6 +403,9 @@ def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
         mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
         r = post(video_size="65")
         assert r.status_code == 413
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(modo_developer, "MAX_SIDECAR_BYTES", 64)
+        assert post().status_code == 400
 
     # Una captura solo logs omite los campos de video y rechaza un cuerpo de video.
     r = client.post("/api/developer/capturas", data=_sin_video(_payload()))

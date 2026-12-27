@@ -122,7 +122,6 @@
   const DB_LOCAL = "vie_developer_local";
   const ALMACEN_LOCAL = "archivos";
   let carpetaLocal = null;
-  let cargaCarpetaLocal = Promise.resolve();
 
   function abrirDbLocal() {
     return new Promise((resolve, reject) => {
@@ -227,6 +226,7 @@
     }
     try {
       const guardada = await leerAlmacenLocal("carpeta");
+      if (carpetaLocal) return;
       if (guardada && await permisoCarpeta(guardada, false)) {
         carpetaLocal = guardada;
         mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
@@ -268,7 +268,8 @@
 
   async function carpetaListaParaGuardar() {
     if (!soportaCarpetaLocal) return null;
-    await cargaCarpetaLocal;
+    // Sin await previo cuando no hay carpeta en memoria: showDirectoryPicker
+    // necesita la activación transitoria del clic de Guardar.
     if (!carpetaLocal) return elegirCarpetaLocal();
     if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
     carpetaLocal = null;
@@ -338,18 +339,18 @@
     try {
       if (soportaCarpetaLocal) {
         if (conVideo && blobVideo) {
-          await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
           escritoVideo = true;
+          await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
         }
+        escritoJson = true;
         await escribirArchivoLocal(
           carpetaLocal,
           nombreJson,
           new Blob([json], {type: "application/json"})
         );
-        escritoJson = true;
-      } else {
-        if (conVideo && blobVideo) descargarLocal(nombreVideo, blobVideo, blobVideo.type);
-        descargarLocal(nombreJson, json, "application/json");
+      } else if (conVideo && blobVideo) {
+        // El JSON queda disponible en la acción Descargar JSON de la fila.
+        descargarLocal(nombreVideo, blobVideo, blobVideo.type);
       }
     } catch (err) {
       console.error("escribir archivo local:", err);
@@ -540,6 +541,7 @@
       botones.enviar.disabled = ocupado;
       botones.enviar.hidden = !guardada;
     }
+    if (botonElegirCarpeta) botonElegirCarpeta.disabled = ocupado;
     if (botones.soloLogs) {
       botones.soloLogs.hidden = !estado.sinGrabadora || !estado.camara;
       botones.soloLogs.disabled = ocupado || !conEtiqueta || !confirmado || !consentimiento || guardada;
@@ -1144,7 +1146,8 @@
         conVideo
       );
       if (!guardadoLocal) {
-        agregarFilaCaptura(captura);
+        // No se agrega la fila: Guardar sigue habilitado y el blob en memoria
+        // permite reintentar la persistencia local con la misma captura.
         carpetaLocal = null;
         mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
         mostrarError("developer.local_error");
@@ -1205,6 +1208,7 @@
     const fila = document.createElement("tr");
     fila.dataset.captura = captura.uuid;
     fila.dataset.tieneVideo = captura.has_video ? "1" : "0";
+    fila.dataset.emailStatus = captura.email_status || "no_enviado";
     const celdas = [];
     const etiqueta = document.createElement("td");
     etiqueta.textContent = captura.label || "";
@@ -1255,6 +1259,7 @@
 
   function actualizarFilaCaptura(fila, captura) {
     if (!fila || !captura) return;
+    fila.dataset.emailStatus = captura.email_status || "no_enviado";
     const chipEtiqueta = fila.querySelector("[data-estado-etiqueta]");
     if (chipEtiqueta) {
       chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
@@ -1360,6 +1365,7 @@
       }
       if (estado.guardadaUuid === uuid) mostrarAviso("developer.enviado_ok");
       mostrarEstado("developer.estado_enviado");
+      await ofrecerBorrarArchivosLocales(datos.captura || {});
     } catch (err) {
       console.error("enviar captura:", err);
       actualizarEstadoEnvioFila(uuid, "error");
@@ -1372,6 +1378,57 @@
       const boton = fila ? fila.querySelector("[data-enviar-captura]") : null;
       if (boton) boton.disabled = false;
       actualizarBotones();
+    }
+  }
+
+  async function ofrecerBorrarArchivosLocales(captura) {
+    if (!captura || !carpetaLocal || typeof carpetaLocal.removeEntry !== "function") return;
+    const archivos = [captura.video_archivo, captura.json_archivo].filter(Boolean);
+    if (!archivos.length) return;
+    if (!confirm(texto("developer.confirmar_borrar_local"))) return;
+    let borrados = 0;
+    for (const nombre of archivos) {
+      try {
+        await carpetaLocal.removeEntry(nombre);
+        borrados += 1;
+      } catch (err) {
+        console.debug("borrar archivo local:", err);
+      }
+    }
+    if (borrados) mostrarAviso("developer.local_borrado_ok");
+    else mostrarError("developer.borrar_local_error");
+  }
+
+  async function limpiarBlobsEnviados() {
+    if (!cuerpoCapturas) return;
+    for (const fila of Array.from(cuerpoCapturas.rows)) {
+      if (fila.dataset.emailStatus !== "enviado") continue;
+      try {
+        await borrarAlmacenLocal(claveVideoLocal(fila.dataset.captura));
+      } catch (err) {
+        console.debug("limpiar blob enviado:", err);
+      }
+    }
+  }
+
+  async function revisarVideosLocales() {
+    if (!cuerpoCapturas) return;
+    for (const fila of Array.from(cuerpoCapturas.rows)) {
+      if (fila.dataset.tieneVideo !== "1") continue;
+      const boton = fila.querySelector("[data-enviar-captura]");
+      if (!boton || boton.dataset.revisado === "1") continue;
+      boton.dataset.revisado = "1";
+      let blob = null;
+      try {
+        blob = await leerAlmacenLocal(claveVideoLocal(fila.dataset.captura));
+      } catch (err) {
+        console.debug("leer video local:", err);
+      }
+      if (blob instanceof Blob) continue;
+      const aviso = document.createElement("span");
+      aviso.className = "small";
+      aviso.textContent = texto("developer.video_no_disponible");
+      boton.replaceWith(aviso);
     }
   }
 
@@ -1403,13 +1460,11 @@
   if (botonElegirCarpeta) botonElegirCarpeta.addEventListener("click", async () => {
     limpiarAvisos();
     estado.guardando = true;
-    botonElegirCarpeta.disabled = true;
     actualizarBotones();
     try {
       await elegirCarpetaLocal();
     } finally {
       estado.guardando = false;
-      botonElegirCarpeta.disabled = false;
       actualizarBotones();
     }
   });
@@ -1476,8 +1531,8 @@
   });
 
   vaciarTablaSiVacia();
-  cargaCarpetaLocal = cargarCarpetaLocal().catch((err) =>
-    console.debug("cargar carpeta local:", err)
-  );
+  cargarCarpetaLocal().catch((err) => console.debug("cargar carpeta local:", err));
+  limpiarBlobsEnviados().catch((err) => console.debug("limpiar blobs enviados:", err));
+  revisarVideosLocales().catch((err) => console.debug("revisar videos locales:", err));
   actualizarBotones();
 })();

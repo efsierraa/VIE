@@ -551,6 +551,16 @@ def guardar_captura(
         created_at=ahora,
         updated_at=ahora,
     )
+    conjunto = getattr(user, "conjunto", None)
+    try:
+        sidecar_bytes(
+            captura,
+            username=user.username,
+            role=user.role,
+            conjunto_codigo=getattr(conjunto, "code", "") or "",
+        )
+    except CapturaInvalida as exc:
+        raise CapturaInvalida("error.api.developer_logs_invalidos") from exc
     try:
         db.add(captura)
         db.commit()
@@ -664,10 +674,15 @@ def _preparar_adjuntos(
     username: str,
     role: str,
     conjunto_codigo: str,
+    validacion_video: tuple[str, str] | None = None,
 ) -> tuple[list[dict], int]:
     """Arma video + sidecar en memoria; nada se persiste en el servidor."""
     adjuntos: list[dict] = []
-    mime_real, extension = validar_video_para_envio(captura, video_bytes)
+    mime_real, extension = (
+        validacion_video
+        if validacion_video is not None
+        else validar_video_para_envio(captura, video_bytes)
+    )
     if mime_real:
         maintype, _, subtype = mime_real.partition("/")
         adjuntos.append(
@@ -751,7 +766,9 @@ async def enviar_correo_captura(
             "ya_enviado": True,
             "message_id": captura.email_message_id or "",
         }
-    validar_video_para_envio(captura, video_bytes or None)
+    validacion_video = await asyncio.to_thread(
+        validar_video_para_envio, captura, video_bytes or None
+    )
     adaptadores = recordatorios.adaptadores_actuales(db)
     adaptador = adaptadores.get(recordatorios.CANAL_EMAIL)
     if (
@@ -826,6 +843,7 @@ async def enviar_correo_captura(
             username=username,
             role=role,
             conjunto_codigo=conjunto_codigo,
+            validacion_video=validacion_video,
         )
         asunto = f"[VIE Developer] Captura {captura.label} {captura.uuid[:8]}"
         cuerpo = _cuerpo_correo(captura, username, role, conjunto_codigo, logs_count)
@@ -889,20 +907,23 @@ async def enviar_correo_captura(
         raise
 
 
-async def leer_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> bytes:
+async def leer_cuerpo(request, maximo: int | None = None) -> bytes:
     """Lee el cuerpo de la petición por bloques y corta al superar ``maximo``.
 
-    No usa archivos temporales: el video vive en memoria el tiempo del envío y
-    se descarta al responder. Un cuerpo vacío devuelve ``b""``.
+    Sin ``maximo`` aplica el tope del video real; con ``maximo`` (p. ej. el
+    drenaje acotado de un cuerpo inesperado) usa ese tope. No usa archivos
+    temporales: el video vive en memoria el tiempo del envío y se descarta al
+    responder. Un cuerpo vacío devuelve ``b""``.
     """
+    limite = MAX_VIDEO_BYTES if maximo is None else maximo
     bloques = []
     total = 0
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
-        if total > maximo:
-            if maximo >= MAX_VIDEO_BYTES:
+        if total > limite:
+            if maximo is None:
                 raise CapturaInvalida(
                     "error.api.developer_video_grande",
                     estado_http=413,

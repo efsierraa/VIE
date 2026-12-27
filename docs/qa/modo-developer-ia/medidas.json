@@ -20,8 +20,8 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.217",
-      "fin_max": "2.217",
+      "inicio_max": "2.204",
+      "fin_max": "2.204",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
       "scroll_width": 1280,
       "client_width": 1280
@@ -53,12 +53,12 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.webm": {
-          "bytes": 80079,
+        "captura-504ab6c5-d755-45db-bf45-3fda8c992590.webm": {
+          "bytes": 77741,
           "tipo": "video/webm"
         },
-        "captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.json": {
-          "bytes": 4340,
+        "captura-504ab6c5-d755-45db-bf45-3fda8c992590.json": {
+          "bytes": 4589,
           "tipo": "application/json"
         }
       },
@@ -73,18 +73,18 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:08bff6c7-375d-47ae-971c-431a0e39ee5b"
+        "captura:504ab6c5-d755-45db-bf45-3fda8c992590"
       ],
-      "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b"
+      "uuid": "504ab6c5-d755-45db-bf45-3fda8c992590"
     },
     "base_datos": {
-      "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b",
+      "uuid": "504ab6c5-d755-45db-bf45-3fda8c992590",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 80079,
-      "sha256": "bb03fafc8e16dd7855d8255cf734ba6138b14072e4ad3f98722bbc7a583ff258",
+      "video_size": 77741,
+      "sha256": "98663c36f976a1b8b0c44126985a6f9e1366bc38df556b653d67cd4cc2cd3ded",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -96,16 +96,16 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:08bff6c7-375d-47ae-971c-431a0e39ee5b"
+        "captura:504ab6c5-d755-45db-bf45-3fda8c992590"
       ],
       "base_datos": {
-        "uuid": "08bff6c7-375d-47ae-971c-431a0e39ee5b",
+        "uuid": "504ab6c5-d755-45db-bf45-3fda8c992590",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 80079,
-        "sha256": "bb03fafc8e16dd7855d8255cf734ba6138b14072e4ad3f98722bbc7a583ff258",
+        "video_size": 77741,
+        "sha256": "98663c36f976a1b8b0c44126985a6f9e1366bc38df556b653d67cd4cc2cd3ded",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true

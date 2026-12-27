@@ -7463,6 +7463,8 @@ async def enviar_captura_developer(
             )
         except modo_developer.CapturaInvalida as exc:
             raise _captura_http_error(exc, request) from exc
+        # Sin Content-Length (chunked) el largo declarado no distingue cuerpo
+        # vacío de real: manda lo que devolvió el drenaje acotado.
         if cuerpo and not ya_enviado:
             raise HTTPException(
                 400, i18n.tr(request, "error.api.developer_video_no_coincide")

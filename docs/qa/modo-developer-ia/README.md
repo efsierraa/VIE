@@ -41,12 +41,12 @@
 - **Guardado local:** al pulsar `Elegir carpeta local` se pidió la carpeta una vez y
   el estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí;
   el servidor no conserva el video.` Al guardar se escribieron en el manejador local
-  `captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.webm` (80 079 bytes, `video/webm`) y
-  `captura-08bff6c7-375d-47ae-971c-431a0e39ee5b.json` (4 340 bytes,
+  `captura-504ab6c5-d755-45db-bf45-3fda8c992590.webm` (77 741 bytes, `video/webm`) y
+  `captura-504ab6c5-d755-45db-bf45-3fda8c992590.json` (4 589 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:08bff6c7-375d-47ae-971c-431a0e39ee5b`.
+  `captura:504ab6c5-d755-45db-bf45-3fda8c992590`.
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 80079`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 77741`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
   anterior siguen intactos); la captura nueva no dejó ningún archivo en el servidor.
@@ -79,8 +79,13 @@
   recupere tras recargar: el manejador simulado no es clonable por IndexedDB. En
   Chrome real el `FileSystemDirectoryHandle` se guarda y se vuelve a pedir permiso
   dentro del clic de guardado.
-- El modo de respaldo sin File System Access API (descarga a la carpeta de descargas
-  del navegador) no se ejecutó en esta QA.
+- El botón `Reenviar a soporte` de una fila con video se reemplaza por un aviso
+  cuando el blob no está en este navegador; en esta QA el blob sí estaba presente.
+- El modo de respaldo sin File System Access API (descarga del video a la carpeta de
+  descargas del navegador y JSON desde **Descargar JSON**) no se ejecutó en esta QA.
+- La pregunta posterior al envío para borrar el video y el JSON locales no se
+  ejecutó porque esta QA no tiene SMTP; la lógica queda cubierta por revisión y
+  `node --check`.
 - No se probó Safari/iOS ni una cámara física; el flujo no recodifica el video y
   guarda el original con rango, por lo que no depende de `canvas.captureStream`.
 - El envío real por SMTP con adjuntos se cubre con adaptador falso en
