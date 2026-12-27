@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -58,7 +57,7 @@ def _texto_error(exc) -> str:
     try:
         return plantilla.format(**exc.parametros)
     except Exception:
-        return plantilla
+        return f"{plantilla} [{exc.clave}]"
 
 
 def _fecha(valor) -> str:
@@ -138,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
                 modo_developer.verificar_captura_manual(db, captura, payload)
                 if args.registrar:
                     print("La fila ya existe; --registrar no es necesario.")
+                estado_antes = _estado(captura) if not args.aplicar else ""
                 cambio = modo_developer.marcar_ingesta_manual(
                     db,
                     captura,
@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
                         print("[dry-run] Se marcaría la captura como ingerida manualmente.")
                     else:
                         print("[dry-run] Sin cambios: la captura ya está marcada o la versión coincide.")
-                    print(f"Estado actual: {_estado(captura)}")
+                    print(f"Estado actual: {estado_antes}")
                 else:
                     if cambio:
                         print("Captura marcada como ingerida manualmente.")
@@ -175,9 +175,10 @@ def main(argv: list[str] | None = None) -> int:
                 aplicar=args.aplicar,
             )
             if not args.aplicar:
+                estado_simulado = _estado(nueva)
                 db.rollback()
                 print("[dry-run] Se registraría la captura y se marcaría como ingerida manualmente.")
-                print(f"Estado simulado: {_estado(nueva)}")
+                print(f"Estado simulado: {estado_simulado}")
             else:
                 print("Captura registrada y marcada como ingerida manualmente.")
                 print(f"Estado: {_estado(nueva)}")
@@ -192,7 +193,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     except Exception as exc:
-        print(f"No se pudo completar la marca de ingesta: {type(exc).__name__}", file=sys.stderr)
+        print(
+            "La operación no terminó correctamente después de consultar la base; "
+            f"revisa el estado antes de reintentar ({type(exc).__name__}).",
+            file=sys.stderr,
+        )
         return 1
 
 

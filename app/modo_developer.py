@@ -690,8 +690,14 @@ def _leer_fecha_utc(valor, *, obligatoria: bool = False) -> datetime | None:
         return None
     if not isinstance(valor, str):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
+    texto_fecha = valor.strip()
+    if not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})",
+        texto_fecha,
+    ):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
     try:
-        momento = datetime.fromisoformat(valor.strip().replace("Z", "+00:00"))
+        momento = datetime.fromisoformat(texto_fecha.replace("Z", "+00:00"))
     except ValueError as exc:
         raise CapturaInvalida("error.api.developer_archivo_invalido") from exc
     if momento.tzinfo is None:
@@ -787,10 +793,13 @@ def _payload_sidecar(contenido: bytes) -> dict:
         metadata_cruda = {}
     if not isinstance(metadata_cruda, dict):
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
-    metadata = validar_metadata(
-        json.dumps(metadata_cruda, ensure_ascii=False),
-        duracion,
-    )
+    try:
+        metadata_texto = json.dumps(metadata_cruda, ensure_ascii=False)
+        metadata = validar_metadata(metadata_texto, duracion)
+    except CapturaInvalida:
+        raise
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise CapturaInvalida("error.api.developer_metadatos_invalidos") from exc
     backend_crudo = _texto_corto(capture.get("backend"), 40)
     if backend_crudo and metadata.get("backend") and backend_crudo != metadata["backend"]:
         raise CapturaInvalida("error.api.developer_metadatos_invalidos")
@@ -819,7 +828,13 @@ def _payload_sidecar(contenido: bytes) -> dict:
     logs_crudos = datos.get("logs", [])
     if not isinstance(logs_crudos, list):
         raise CapturaInvalida("error.api.developer_logs_invalidos")
-    logs = validar_logs(json.dumps(logs_crudos, ensure_ascii=False))
+    try:
+        logs_texto = json.dumps(logs_crudos, ensure_ascii=False)
+        logs = validar_logs(logs_texto)
+    except CapturaInvalida:
+        raise
+    except (TypeError, ValueError, UnicodeEncodeError) as exc:
+        raise CapturaInvalida("error.api.developer_logs_invalidos") from exc
     video_crudo = capture.get("video")
     video_sha256 = None
     video_mime = None

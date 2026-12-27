@@ -897,3 +897,54 @@ def test_cli_marca_captura_solo_logs(client, entorno, tmp_path, capsys):
         assert fila.ingestado_at is not None
         assert fila.ingested_from == "manual"
         assert fila.sha256 is None and fila.video_size == 0
+
+
+def _sidecar_minimo(**cambios):
+    capture = {
+        "uuid": str(uuid4()),
+        "label": ETIQUETA,
+        "label_status": "pendiente_confirmacion",
+        "label_source": "humano",
+        "label_confidence": 1,
+        "label_notes": None,
+        "label_confirmed_at": "2026-12-27T02:41:46.248995Z",
+        "created_at": "2026-12-27T02:41:46.248995Z",
+        "app_version": "test",
+        "account": {"username": "u", "role": "guarda", "conjunto_code": "test"},
+        "duration_ms": 0,
+        "recorte": None,
+        "backend": "",
+        "metadata": {},
+        "video": None,
+    }
+    capture.update(cambios)
+    return {"schema_version": "1.0", "capture": capture, "logs": []}
+
+
+def test_validar_sidecar_manual_rechaza_fechas_y_surrogados():
+    valido = _sidecar_minimo()
+    payload = modo_developer.validar_sidecar_manual(
+        json.dumps(valido).encode("ascii"),
+    )
+    assert payload["uuid"] == valido["capture"]["uuid"]
+    assert payload["label"] == ETIQUETA
+
+    fecha_invalida = _sidecar_minimo(created_at="1234")
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_sidecar_manual(json.dumps(fecha_invalida).encode("ascii"))
+    assert exc.value.clave == "error.api.developer_archivo_invalido"
+
+    metadatos_surrogate = _sidecar_minimo(metadata={"backend": "\ud800"})
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_sidecar_manual(
+            json.dumps(metadatos_surrogate).encode("ascii")
+        )
+    assert exc.value.clave == "error.api.developer_metadatos_invalidos"
+
+    logs_surrogate = _sidecar_minimo()
+    logs_surrogate["logs"] = [{"texto": "\ud800"}]
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        modo_developer.validar_sidecar_manual(
+            json.dumps(logs_surrogate).encode("ascii")
+        )
+    assert exc.value.clave == "error.api.developer_logs_invalidos"
