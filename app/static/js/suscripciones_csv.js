@@ -59,6 +59,8 @@
       return {ok: false, status: respuesta.status, detail: texto(claveError)};
     }
   }
+  // Contrato: un 401 devuelve {ok:false, status:401, recargando:true} sin detail;
+  // los consumidores salen al ver recargando y /login muestra el aviso del servidor.
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
       // La recarga lleva a /login, donde el servidor muestra el aviso de

@@ -28,7 +28,7 @@
         1280,
         900
       ],
-      "vista": "escritorio_1280x900",
+      "vista": "escritorio_1280",
       "idioma": "es"
     },
     {
@@ -38,7 +38,7 @@
         390,
         844
       ],
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "es"
     },
     {
@@ -48,7 +48,7 @@
         390,
         844
       ],
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "en"
     }
   ],
@@ -60,7 +60,7 @@
   },
   "mediciones_por_vista_e_idioma": [
     {
-      "vista": "escritorio_1280x900",
+      "vista": "escritorio_1280",
       "idioma": "es",
       "url": "/login",
       "viewport": {
@@ -71,7 +71,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
         "rect": {
           "top": 201.56,
           "left": 459.5,
@@ -113,10 +112,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": "escritorio-1280-aviso-sesion-reemplazada.png"
     },
     {
-      "vista": "escritorio_1280x900",
+      "vista": "escritorio_1280",
       "idioma": "en",
       "url": "/login",
       "viewport": {
@@ -127,7 +127,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
         "rect": {
           "top": 201.56,
           "left": 459.5,
@@ -169,10 +168,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": null
     },
     {
-      "vista": "escritorio_1280x900",
+      "vista": "escritorio_1280",
       "idioma": "pt",
       "url": "/login",
       "viewport": {
@@ -183,7 +183,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
         "rect": {
           "top": 201.56,
           "left": 459.5,
@@ -225,10 +224,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": null
     },
     {
-      "vista": "escritorio_1280x900",
+      "vista": "escritorio_1280",
       "idioma": "fr",
       "url": "/login",
       "viewport": {
@@ -239,7 +239,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe.",
         "rect": {
           "top": 201.56,
           "left": 459.5,
@@ -281,10 +280,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": null
     },
     {
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "es",
       "url": "/login",
       "viewport": {
@@ -295,7 +295,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
         "rect": {
           "top": 244.38,
           "left": 33,
@@ -337,10 +336,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": "movil-390-aviso-sesion-reemplazada.png"
     },
     {
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "en",
       "url": "/login",
       "viewport": {
@@ -351,7 +351,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
         "rect": {
           "top": 244.38,
           "left": 33,
@@ -393,10 +392,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": "movil-390-aviso-sesion-reemplazada-en.png"
     },
     {
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "pt",
       "url": "/login",
       "viewport": {
@@ -407,7 +407,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
         "rect": {
           "top": 244.38,
           "left": 33,
@@ -449,10 +448,11 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": null
     },
     {
-      "vista": "movil_390x844",
+      "vista": "movil_390",
       "idioma": "fr",
       "url": "/login",
       "viewport": {
@@ -463,7 +463,6 @@
       "aviso": {
         "role": "alert",
         "class_name": "alert alerta",
-        "texto": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe.",
         "rect": {
           "top": 244.38,
           "left": 33,
@@ -505,7 +504,8 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      }
+      },
+      "captura": null
     }
   ],
   "persistencia_del_aviso": {
@@ -539,12 +539,11 @@
     "sesion_vigente_dispositivo_b_antes": "200 en /api/me/2fa/status",
     "sesion_vigente_dispositivo_b_despues": "200 en /api/me/2fa/status",
     "cerro_la_sesion_vigente": false,
-    "aviso_tras_logout_en_dispositivo_a": null
+    "aviso_tras_logout_en_dispositivo_a": false
   },
   "accesibilidad": {
     "role_alert_en_aviso": true,
     "texto_no_depende_del_color": true,
-    "autofocus_en_campo_conjunto": true,
     "orden_de_foco_observado_con_tab": [
       "conjunto (inicial, autofocus)",
       "username",
@@ -552,14 +551,13 @@
       "Mostrar clave (button con aria-label)",
       "Entrar"
     ],
-    "sin_desborde_horizontal_en_los_cuatro_idiomas": true,
     "contraste_referencia": "Ver aviso.contraste (ratio y contraste_aa derivado) en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225)."
   },
   "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda.",
   "rama_verificada": "efsierraa/issue-407-sesion-unica",
   "regla_autofocus": "foco_inicial.name identifica el único campo con autofocus; no se repite por entrada.",
   "cabecera_por_vista": {
-    "escritorio_1280x900": {
+    "escritorio_1280": {
       "cabecera": {
         "top": 0,
         "bottom": 74.38,
@@ -570,7 +568,7 @@
       },
       "se_solapa_cabecera_aviso": false
     },
-    "movil_390x844": {
+    "movil_390": {
       "cabecera": {
         "top": 0,
         "bottom": 117.19,
@@ -582,5 +580,5 @@
       "se_solapa_cabecera_aviso": false
     }
   },
-  "nota_capturas": "Capturas representativas: español en escritorio y móvil e inglés en móvil. Las 8 combinaciones (4 idiomas x 2 vistas) están medidas en mediciones_por_vista_e_idioma sin captura individual."
+  "nota_capturas": "Cada entrada de mediciones_por_vista_e_idioma enlaza su captura en el campo captura (null si no hay imagen). Las tres capturas son una muestra representativa; las 8 combinaciones (4 idiomas x 2 vistas) están medidas."
 }
