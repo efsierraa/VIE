@@ -28,8 +28,8 @@ desplegada, navegador y fecha.
 En el campo de adjuntos, **Tomar foto** abre la cámara con vista previa en
 escritorio (**Capturar foto** entrega un JPEG del cuadro) o usa la cámara nativa
 en móvil; **Elegir archivo** también está disponible. En escritorio el diálogo pide la
-cámara guardada en **Configuración de cámara** (ese diálogo solo está en `/guarda` y
-`/guarda/paquetes`, pero la preferencia se comparte en este navegador); si no está
+cámara guardada en **Configuración de cámara** (ese diálogo está en `/guarda`,
+`/guarda/paquetes` y `/developer`, pero la preferencia se comparte en este navegador); si no está
 disponible, usa la automática, lo avisa y conserva la preferencia. En móvil el selector
 nativo no admite `deviceId`. La compresión actual no cambia: una imagen de más de 5 MB se
 reduce antes de enviarse.

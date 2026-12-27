@@ -2,7 +2,7 @@
 
 [Español](configuracion-camara.md) | English | [Português](configuracion-camara-pt.md) | [Français](configuracion-camara-fr.md)
 
-The three gate and package viewers, the document camera, and the desktop photo dialog (package, document, and support) use the device camera and share the preference for which camera to use. The camera preference, the burst stabilization preference, and the experimental AI restoration preference are per device and browser, not per account; device names are not sent to the server. Stabilization applies to the scanners and the document camera; restoration applies only to the scanners. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
+The three gate and package viewers, the document camera, and the desktop photo dialog (package, document, and support) use the device camera and share the preference for which camera to use. The camera preference, the burst stabilization preference, and the experimental AI restoration preference are per device and browser, not per account; `vie_camara_id` does not send device names to the server. `/developer` captures separately save the camera reference and specifications in their encrypted metadata (see [modo-developer.md](modo-developer.md)). Stabilization applies to the scanners and the document camera; restoration applies only to the scanners. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
 
 | Screen | Scanner | Use |
 |---|---|---|
@@ -17,7 +17,7 @@ The **document camera** (`identificacion.js`) also uses stabilization: with the 
 
 The **Camera settings** dialog (`#dialogo-config-camara`, in `app/templates/_configuracion_camara.html`) contains:
 
-- **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`. The dialog exists in `/guarda`, `/guarda/paquetes`, and `/developer` (in `/developer` without the experimental restoration checkbox, which the lab forces on); the preference is shared in this browser with the document camera and the package, document, and support photo dialog (`/guarda`, `/guarda/paquetes`, `/soporte`, and `/admin/historial`), and `/developer` also saves the reference and specifications of the camera used in each capture's metadata. On mobile the viewers and the document camera still use `getUserMedia` with this preference; only the mobile photo dialog uses the native camera (`input capture`).
+- **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`. In `/guarda`, `/guarda/paquetes`, and `/developer`, the **Camera settings** action lives in the floating menu (`menu_extra`) and opens the shared dialog; `/developer` hides the experimental restoration checkbox because the lab forces it on. The preference is shared in this browser with the document camera and the package, document, and support photo dialog (`/guarda`, `/guarda/paquetes`, `/soporte`, and `/admin/historial`), and `/developer` also saves the reference and specifications of the camera used in each capture's metadata. On mobile the viewers and the document camera still use `getUserMedia` with this preference; only the mobile photo dialog uses the native camera (`input capture`).
 - **Burst stabilization**: checkbox off by default. It is saved in `localStorage` under key `vie_estabilizacion_imagen` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). With the mode on, each reading attempt in the viewers and the document camera captures 3 frames, estimates the translation between them, builds the aligned fusion, and uses the sharpest frame or the fusion if it is sharper. It works with experimental AI restoration on or off; if restoration is on, it applies to the stabilized frame. Technical details in [escaneo-barras.md](escaneo-barras.md).
 - **Experimental AI restoration**: checkbox off by default. It is saved in `localStorage` under key `vie_restauracion_ia` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). The preference is per device and applies to `/guarda` and `/guarda/paquetes` scanners. While disabled, the reader does not request `modelo_restauracion*.json/.bin`, does not run the neural network, and does not create restoration votes or consensus; the Code128 reader, image passes, and `mejorarCuadroGris` remain available. Enabling it preserves the current restoration, fallback, and temporary consensus path.
 - The **Allow camera** button, visible when the browser does not yet provide device names or identifiers.
@@ -137,16 +137,16 @@ camera preference in
 - The dialog is a native `<dialog>` opened with `showModal()`, with `aria-labelledby`, `aria-describedby`, and focus returned to the hamburger button on close.
 - The hamburger button is a real `<button>` with `aria-expanded` and `aria-controls`; the panel closes when tapping outside or pressing `Escape`.
 - The camera selector has a visible label; states use `role="status"`/`role="alert"` and buttons respect 44 px touch targets.
-- There are no inline scripts or styles: behavior lives in `app/static/js/porteria.js` and `app/static/js/app.js`; styles in `app/static/style.css`.
+- There are no inline scripts or styles: behavior lives in `app/static/js/porteria.js`, `app/static/js/modo_developer.js`, and `app/static/js/app.js`; styles in `app/static/style.css`.
 
 ## Where the code lives
 
 - `app/templates/base.html`: accessible floating menu and `menu_extra` block.
 - `app/templates/_configuracion_camara.html`: shared settings dialog.
-- `app/templates/guarda.html` and `app/templates/guarda_paquetes.html`: menu entry, dialog, camera notice, restoration status, and `escaneo_barras.js` loading.
+- `app/templates/guarda.html`, `app/templates/guarda_paquetes.html`, and `app/templates/developer.html`: menu entry (`menu_extra`), dialog, and script loading; `developer.html` hides restoration and supplies its own help.
 - `app/templates/_vista_camara.html`: shared viewer macro with the indicator and focus help; used by the three viewers.
 - `app/static/js/camara_dispositivo.js`: reading, writing, and restrictions for `vie_camara_id`, and unavailable-camera detection; loaded in `base.html`.
-- `app/static/js/porteria.js`: dialog, enumeration, persistence, shared indicator, and camera startup helpers.
+- `app/static/js/porteria.js`: dialog, enumeration, persistence, shared indicator, and camera startup helpers; `app/static/js/modo_developer.js` implements the same dialog in `/developer` with menu close and visible focus fallback.
 - `app/static/js/guarda_ingresos.js` and `app/static/js/guarda_paquetes.js`: use of the helpers in the three scanners.
 - `app/static/js/escaneo_barras.js`: custom Code128 reader, zoom crop, and free-text validation.
 - `app/static/js/foto_camara.js`: photo dialog with preview on desktop and synchronous

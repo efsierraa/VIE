@@ -288,7 +288,12 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert 'id="developer-local-estado"' in html
     assert 'id="developer-elegir-carpeta"' in html
     assert "/api/developer/capturas/" not in html
-    assert "data-abrir-config-camara" in html
+    assert html.count("data-abrir-config-camara") == 1
+    menu = html.split('id="menu-panel"', 1)[1].split("</nav>", 1)[0]
+    assert 'class="menu-accion" data-abrir-config-camara' in menu
+    assert menu.index("menu-separador") < menu.index("data-abrir-config-camara")
+    lab = html.split('id="lab-ia"', 1)[1].split("</section>", 1)[0]
+    assert "data-abrir-config-camara" not in lab
     assert 'id="dialogo-config-camara"' in html
     assert 'id="config-camara-select"' in html
     assert 'id="config-camara-estabilizacion"' in html

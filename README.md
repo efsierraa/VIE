@@ -214,11 +214,11 @@ acercar el código. El límite de lectura depende de los píxeles que la cámara
 recorte; detalle y bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
-**Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
+**Configuración de cámara**: en `/guarda`, `/guarda/paquetes` y `/developer`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan en este dispositivo los
 tres visores de portería y paquetes, la cámara de documentos y el diálogo de foto de
 escritorio (paquete, documento y soporte), y para activar o desactivar la **estabilización por ráfaga** y la **restauración
-experimental con IA**. El diálogo solo está en `/guarda` y `/guarda/paquetes`; la
+experimental con IA** (en `/developer` la restauración se fuerza activa y no muestra casilla). El diálogo está en `/guarda`, `/guarda/paquetes` y `/developer`; la
 preferencia de cámara se comparte en este navegador con la cámara de documentos y el
 diálogo de foto. Las tres preferencias se guardan en el navegador. La estabilización está
 desactivada por defecto: con ella activa, el lector de cada visor y la cámara de
@@ -387,7 +387,7 @@ en la carpeta local que la persona elige en el navegador (por ejemplo,
 `ignored/test_material` de su copia del repositorio); el servidor no los conserva y solo
 recibe el video al enviarlo por correo. La captura queda pendiente de confirmación y no
 modifica `datasets/escaneo-guias/`. En `/developer` la cámara se elige con
-**Configuración de cámara** (misma preferencia del navegador que `/guarda`), con
+**Configuración de cámara** del menú flotante (misma preferencia del navegador que `/guarda`), con
 respaldo automático si la guardada no está disponible; la restauración experimental
 sigue activa y la referencia y las especificaciones de la cámara grabada se guardan
 en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-developer.md).

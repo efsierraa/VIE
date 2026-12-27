@@ -1845,6 +1845,7 @@
     const dialogo = document.getElementById("dialogo-config-camara");
     if (!dialogo || dialogo.open) return;
     ultimoDisparadorCamara = disparador;
+    if (typeof cerrarMenuFlotante === "function") cerrarMenuFlotante();
     ponerAvisoCamara("");
     sincronizarEstabilizacionDialogo();
     dialogo.showModal();
@@ -1861,6 +1862,7 @@
     const select = document.getElementById("config-camara-select");
     const permitir = document.getElementById("config-camara-permitir");
     const guardar = document.getElementById("config-camara-guardar");
+    const estabilizacion = document.getElementById("config-camara-estabilizacion");
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
     if (select) {
@@ -1961,10 +1963,18 @@
       generacionCamarasDev += 1;
       if (form) form.setAttribute("aria-busy", "false");
       if (permitir) permitir.disabled = false;
-      if (ultimoDisparadorCamara && ultimoDisparadorCamara.isConnected) {
-        ultimoDisparadorCamara.focus();
-      }
+      const disparador = ultimoDisparadorCamara;
       ultimoDisparadorCamara = null;
+      if (
+        disparador &&
+        disparador.isConnected &&
+        disparador.getClientRects().length > 0
+      ) {
+        disparador.focus();
+      } else {
+        const toggle = document.getElementById("menu-toggle");
+        if (toggle) toggle.focus();
+      }
     });
     document.addEventListener("click", (evento) => {
       const boton = evento.target instanceof Element
