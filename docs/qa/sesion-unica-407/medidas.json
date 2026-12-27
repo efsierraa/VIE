@@ -11,9 +11,9 @@
         "pais": "CO"
       },
       "cuenta": {
-        "usuario": "residente_qa",
         "rol": "residente",
-        "estado": "activa"
+        "estado": "activa",
+        "usuario_sintetico": "residente_qa"
       }
     }
   },
@@ -625,7 +625,7 @@
     "contraste_referencia": "Ver aviso.contraste (ratio y contraste_aa derivado) en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225)."
   },
   "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda.",
-  "regla_autofocus": "foco_inicial.name identifica el único campo con autofocus; no se repite por entrada.",
+  "regla_autofocus": "foco_inicial.name indica el campo que recibe el autofocus al cargar /login (mismo valor en todas las entradas).",
   "nota_capturas": "Cada entrada de mediciones_por_vista_e_idioma enlaza su captura en el campo captura (null si no hay imagen). Las tres capturas son una muestra representativa; las 8 combinaciones (4 idiomas x 2 vistas) están medidas.",
   "meta": {
     "issue": 407,
@@ -634,7 +634,8 @@
     "commits": [
       "e1eefa39b288fa7bf752f42691497d57de72be2b",
       "a58cfb95b85f21eb11d078353c923e3909a41abb"
-    ]
+    ],
+    "esquema": "qa-sesion-unica-407-v1"
   },
   "clave_i18n_aviso": "login.sesion_reemplazada"
 }

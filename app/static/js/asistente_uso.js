@@ -1955,24 +1955,20 @@ async function descargarExportacionUso(evento) {
       return;
     }
     if (!respuesta.ok) {
-      let detalle = "";
+      let datos = null;
       const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
       if (tipoError.includes("application/json")) {
         try {
-          const datos = await respuesta.json();
-          if (datos && typeof datos.detail === "string") detalle = datos.detail;
+          datos = await respuesta.json();
         } catch (error) {
-          detalle = "";
+          datos = null;
         }
       }
+      let detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
       if (respuesta.status === 401) {
-        detalle = mensajeSesionReemplazada(
-          respuesta,
-          {detail: detalle},
-          "js.plataforma.sesion_expirada",
-        );
+        detalle = mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada");
       } else if (respuesta.status === 403) {
-        detalle = window.tSeguro("js.plataforma.sin_permisos");
+        detalle = detalle || window.tSeguro("js.plataforma.sin_permisos");
       }
       mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
       return;
