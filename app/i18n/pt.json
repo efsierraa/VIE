@@ -3484,6 +3484,7 @@
   "developer.local_carpeta": "Pasta local: {carpeta}. O vídeo e o JSON são salvos aí; o servidor não guarda o vídeo.",
   "developer.local_carpeta_permiso": "Pasta local: {carpeta}. A permissão de escrita será pedida ao salvar.",
   "developer.elegir_carpeta": "Escolher pasta local",
+  "developer.cambiar_carpeta": "Alterar pasta local",
   "developer.carpeta_requerida": "Escolha uma pasta local para salvar o vídeo e o JSON.",
   "developer.carpeta_permiso": "Sem permissão de escrita na pasta local.",
   "developer.local_error": "Não foi possível salvar a captura na pasta local. Tente novamente.",

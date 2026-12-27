@@ -3484,6 +3484,7 @@
   "developer.local_carpeta": "Local folder: {carpeta}. The video and its JSON are saved there; the server does not keep the video.",
   "developer.local_carpeta_permiso": "Local folder: {carpeta}. Write permission will be requested when you save.",
   "developer.elegir_carpeta": "Choose local folder",
+  "developer.cambiar_carpeta": "Change local folder",
   "developer.carpeta_requerida": "Choose a local folder to save the video and its JSON.",
   "developer.carpeta_permiso": "No write permission for the local folder.",
   "developer.local_error": "The capture could not be saved to the local folder. Try again.",

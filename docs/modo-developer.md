@@ -148,8 +148,13 @@ El navegador conserva el video y el sidecar JSON en el equipo de la persona:
 
 - Con File System Access API, escribe ambos archivos en la carpeta local elegida
   (por ejemplo, `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material` en el
-  checkout local del mantenedor). El manejador de carpeta se guarda en IndexedDB y
-  el permiso de escritura se confirma en el mismo clic de guardado.
+  checkout local del mantenedor). El manejador de carpeta se guarda en IndexedDB y se
+  restaura al recargar aunque el permiso de escritura esté pendiente; el permiso se
+  confirma en el mismo clic de guardado sobre esa carpeta. El botón **Cambiar
+  carpeta local** abre el selector para cambiar de dirección sin perder la carpeta
+  anterior si se cancela. El navegador solo expone el nombre de la carpeta, no su
+  ruta absoluta; la interfaz muestra ese nombre y recuerda el manejador para seguir
+  escribiendo en la misma carpeta entre recargas.
 - Sin esa API, descarga el video a la carpeta de descargas del navegador; el JSON
   queda disponible en la acción **Descargar JSON** de la fila.
 - Mientras la captura no se envía, el video también queda en IndexedDB del navegador

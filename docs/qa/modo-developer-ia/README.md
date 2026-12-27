@@ -10,9 +10,12 @@
 - Variables del servidor: `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_RATE_LIMIT=0`,
   `VIE_DEVELOPER_EMAIL=soporte@vie-app.co` y claves de prueba.
 - Carpeta local: Chrome headless no abre el selector nativo de carpetas, así que
-  la QA sustituyó `window.showDirectoryPicker` por un manejador simulado que
-  registra nombre, tamaño y tipo de cada archivo escrito. El resto del flujo
-  (`IndexedDB`, `Blob`, `crypto.subtle`, `fetch` y la interfaz) es el real.
+  la QA sustituyó `window.showDirectoryPicker` por un manejador real de OPFS
+  (`navigator.storage.getDirectory().getDirectoryHandle("test_material", {create: true})`).
+  El `FileSystemDirectoryHandle` se guarda en IndexedDB, se restaura tras recargar y
+  escribe archivos reales; solo el diálogo del sistema operativo y el permiso nativo
+  no se ejercitan. El resto del flujo (`IndexedDB`, `Blob`, `crypto.subtle`, `fetch` y
+  la interfaz) es el real.
 - Cámara: dispositivo falso de Chrome (`--use-fake-device-for-media-stream`,
   `--use-fake-ui-for-media-stream`), grabación WebM con `MediaRecorder` real de
   2,2 s; no se probó una cámara física ni Safari/iOS en este equipo.
@@ -26,7 +29,7 @@
 | `escritorio-1280-config-camara.png` | `/developer`, 1280×900 | Diálogo compartido de cámara con la cámara falsa elegida, casilla de estabilización por ráfaga y sin la casilla de restauración experimental, que el laboratorio fuerza activa |
 | `escritorio-1280-revision.png` | `/developer`, 1280×900 | Vista previa reproducible, tramo no destructivo con sliders y tiempos, logs plegables, etiqueta y confirmación |
 | `escritorio-1280-etiquetada.png` | `/developer`, 1280×900 | Etiqueta válida, notas, confianza y botones habilitados tras marcar la confirmación |
-| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
+| `escritorio-1280-guardada.png` | `/developer`, 1280×900 | Carpeta local `test_material` elegida y recordada con botón `Cambiar carpeta local`, captura guardada en la lista con estado de etiqueta y envío, y acciones `Descargar JSON` y `Reenviar a soporte` sin enlace de video del servidor |
 | `movil-390-revision.png` | `/developer`, 390×844 | Revisión, tramo, etiqueta, confirmación y tabla sin desborde horizontal |
 | `movil-390-config-camara.png` | `/developer`, 390×844 | Diálogo de configuración de cámara en móvil, a 356 px de ancho útil y sin desborde |
 | `movil-320-revision.png` | `/developer`, 320×720 | Los tres pasos y el tramo a 320 px sin desborde |
@@ -42,27 +45,32 @@
   destructivo). El texto de estado informa «Se conserva el video original completo».
 - **Configuración de cámara:** el botón `Configuración de cámara` abrió
   `#dialogo-config-camara` en `/developer` con la ayuda propia, la cámara falsa
-  (`fake_device_0`, `deviceId 3c7732d5…`) seleccionable, la estabilización por ráfaga y
+  (`fake_device_0`, `deviceId e1cd923a…`) seleccionable, la estabilización por ráfaga y
   sin la casilla `#config-camara-restauracion-ia`. Al guardar quedó en `localStorage`
-  `vie_camara_id = 3c7732d5edb4ae5dc4a11e9109822366137de77b2f696f98912b06ce9aade30f`;
+  `vie_camara_id = e1cd923a3414eaf1da1f61bd0a8bc8a38844758296838ab85dcdb90e73d65b75`;
   la cámara siguiente usó esa preferencia exacta (`deviceId: {exact: …}`). En móvil el
   diálogo quedó abierto a 356 px sin desborde horizontal.
-- **Guardado local:** al pulsar `Elegir carpeta local` se pidió la carpeta una vez y
-  el estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí;
-  el servidor no conserva el video.` Al guardar se escribieron en el manejador local
-  `captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.webm` (77 015 bytes, `video/webm`) y
-  `captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.json` (5 060 bytes,
+- **Carpeta local persistente y modificable:** al pulsar `Elegir carpeta local` el
+  estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí; el
+  servidor no conserva el video.` y el botón pasó a `Cambiar carpeta local`. Al pulsarlo
+  se abrió de nuevo el selector (dos pedidos en total) y se conservó la misma carpeta.
+  Al recargar `/developer`, el manejador se restauró desde IndexedDB (`claves:
+  ["captura:6c832688-…", "carpeta"]`): el estado siguió mostrando la carpeta
+  `test_material` y el botón `Cambiar carpeta local`, sin volver a pedirla.
+- **Guardado local:** al guardar se escribieron en el manejador OPFS
+  `captura-6c832688-0d87-474d-9af5-a814657c9d65.webm` (75 520 bytes, `video/webm`) y
+  `captura-6c832688-0d87-474d-9af5-a814657c9d65.json` (5 060 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:fcfeff9d-43d0-419a-b644-b729a9c6436e`.
+  `captura:6c832688-0d87-474d-9af5-a814657c9d65`.
 - **Cámara guardada con la captura:** el sidecar local incluyó
-  `capture.metadata.camara` con `device_id` `3c7732d5…`, `etiqueta` `"fake_device_0"`,
+  `capture.metadata.camara` con `device_id` `e1cd923a…`, `etiqueta` `"fake_device_0"`,
   `ancho_px` 640, `alto_px` 480, `fps` 20, `relacion_aspecto` 1,33 y
   `capacidades` (`ancho` 1–3840, `alto` 1–2160, `fps` 0–20, `enfoque` y `exposicion`
   `manual`/`continuous`). Es el dispositivo falso de Chrome; en hardware real se
   registran la etiqueta, el `deviceId` del navegador y los rangos que exponga la pista
   (`zoom` y `facing_modes` solo si existen).
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 77015`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 75520`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`; `metadata_json` conserva
   la cámara saneada y se reconstruye en `GET /json` y en el correo. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
@@ -91,11 +99,12 @@
   restaurador y el consenso se cubren con las pruebas automatizadas y la QA del
   lector. La sesión sí ejecuta `EscaneoBarras.crearLector`, carga
   `RestauracionBarras` y emite eventos de modelos/restauración.
-- El selector de carpeta es simulado porque Chrome headless no abre el diálogo
-  nativo. Por eso tampoco se probó que un manejador nativo guardado en IndexedDB se
-  recupere tras recargar: el manejador simulado no es clonable por IndexedDB. En
-  Chrome real el `FileSystemDirectoryHandle` se guarda y se vuelve a pedir permiso
-  dentro del clic de guardado.
+- El selector de carpeta de la QA usa un manejador real de OPFS en lugar del diálogo
+  nativo del sistema operativo, que Chrome headless no abre. La persistencia del
+  manejador en IndexedDB, su restauración tras recargar y la escritura real de ambos
+  archivos sí se ejecutaron; el permiso nativo del sistema operativo y la ruta
+  absoluta visible en disco no se ejercitan porque el navegador no expone esa ruta.
+  No se probó Safari/iOS/Firefox.
 - El botón `Reenviar a soporte` de una fila con video se reemplaza por un aviso
   cuando el blob no está en este navegador; en esta QA el blob sí estaba presente.
 - El modo de respaldo sin File System Access API (descarga del video a la carpeta de

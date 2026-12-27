@@ -3484,6 +3484,7 @@
   "developer.local_carpeta": "Carpeta local: {carpeta}. El video y su JSON se guardan ahí; el servidor no conserva el video.",
   "developer.local_carpeta_permiso": "Carpeta local: {carpeta}. Al guardar se pedirá permiso de escritura.",
   "developer.elegir_carpeta": "Elegir carpeta local",
+  "developer.cambiar_carpeta": "Cambiar carpeta local",
   "developer.carpeta_requerida": "Elige una carpeta local para guardar el video y su JSON.",
   "developer.carpeta_permiso": "Sin permiso de escritura en la carpeta local.",
   "developer.local_error": "No se pudo guardar la captura en la carpeta local. Inténtalo de nuevo.",

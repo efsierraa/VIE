@@ -3484,6 +3484,7 @@
   "developer.local_carpeta": "Dossier local : {carpeta}. La vidéo et son JSON y sont enregistrés ; le serveur ne conserve pas la vidéo.",
   "developer.local_carpeta_permiso": "Dossier local : {carpeta}. L’autorisation d’écriture sera demandée à l’enregistrement.",
   "developer.elegir_carpeta": "Choisir un dossier local",
+  "developer.cambiar_carpeta": "Changer le dossier local",
   "developer.carpeta_requerida": "Choisissez un dossier local pour enregistrer la vidéo et son JSON.",
   "developer.carpeta_permiso": "Aucune autorisation d’écriture pour le dossier local.",
   "developer.local_error": "La capture n’a pas pu être enregistrée dans le dossier local. Réessayez.",

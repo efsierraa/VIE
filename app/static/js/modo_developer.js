@@ -206,6 +206,13 @@
     if (localEstadoEl) localEstadoEl.textContent = texto(clave, datos || {});
   }
 
+  function actualizarBotonCarpeta() {
+    if (!botonElegirCarpeta) return;
+    botonElegirCarpeta.textContent = texto(
+      carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
+    );
+  }
+
   async function permisoCarpeta(handle, interactivo) {
     if (!handle) return false;
     try {
@@ -229,17 +236,29 @@
     }
     try {
       const guardada = await leerAlmacenLocal("carpeta");
-      if (carpetaLocal) return;
-      if (guardada && await permisoCarpeta(guardada, false)) {
-        carpetaLocal = guardada;
-        mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
+      if (carpetaLocal) {
+        actualizarBotonCarpeta();
         return;
       }
-      if (guardada) mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: guardada.name || ""});
-      else mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+      if (!guardada) {
+        mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+        actualizarBotonCarpeta();
+        return;
+      }
+      // Se restaura el manejador guardado en IndexedDB aunque el permiso
+      // esté pendiente: Guardar lo pide sobre la misma carpeta sin abrir el
+      // selector, y el botón permite cambiar de dirección.
+      carpetaLocal = guardada;
+      actualizarBotonCarpeta();
+      if (await permisoCarpeta(guardada, false)) {
+        mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
+      } else {
+        mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: guardada.name || ""});
+      }
     } catch (err) {
       console.debug("cargar carpeta local:", err);
       mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+      actualizarBotonCarpeta();
     }
   }
 
@@ -248,6 +267,7 @@
       mostrarError("developer.local_sin_soporte");
       return null;
     }
+    const teniaCarpeta = Boolean(carpetaLocal);
     try {
       const handle = await window.showDirectoryPicker({id: "vie-developer-capturas", mode: "readwrite"});
       if (!await permisoCarpeta(handle, true)) {
@@ -255,12 +275,17 @@
         return null;
       }
       carpetaLocal = handle;
+      actualizarBotonCarpeta();
       try { await guardarAlmacenLocal("carpeta", handle); } catch (err) { console.debug("guardar carpeta local:", err); }
       mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: handle.name || ""});
       return handle;
     } catch (err) {
       if (err && err.name === "AbortError") {
-        mostrarError("developer.carpeta_requerida");
+        if (teniaCarpeta) {
+          mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: carpetaLocal.name || ""});
+        } else {
+          mostrarError("developer.carpeta_requerida");
+        }
       } else {
         console.error("elegir carpeta local:", err);
         mostrarError("developer.local_error");
@@ -274,12 +299,10 @@
     // Sin await previo cuando no hay carpeta en memoria: showDirectoryPicker
     // necesita la activación transitoria del clic de Guardar.
     if (!carpetaLocal) return elegirCarpetaLocal();
-    if (await permisoCarpeta(carpetaLocal, false)) return carpetaLocal;
-    // No se llama showDirectoryPicker después de este await: se perdería la
-    // activación del clic. Se limpia la carpeta y se pide otro clic.
-    const nombre = carpetaLocal.name || "";
-    carpetaLocal = null;
-    mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: nombre});
+    if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
+    // No se abre el selector después de un await: se conserva la carpeta
+    // guardada para reintentar o cambiarla con el botón dedicado.
+    mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: carpetaLocal.name || ""});
     mostrarError("developer.carpeta_permiso");
     return null;
   }
@@ -1323,8 +1346,6 @@
         conVideo
       );
       if (!guardadoLocal) {
-        carpetaLocal = null;
-        mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
         mostrarError("developer.local_error");
         mostrarEstado("developer.estado_error");
         return;
@@ -1952,6 +1973,7 @@
   if (botones.enviar) botones.enviar.addEventListener("click", () => {
     if (estado.guardadaUuid) enviarCaptura(estado.guardadaUuid);
   });
+  actualizarBotonCarpeta();
   if (botonElegirCarpeta) botonElegirCarpeta.addEventListener("click", async () => {
     limpiarAvisos();
     estado.guardando = true;
