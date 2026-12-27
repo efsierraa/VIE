@@ -1001,6 +1001,7 @@
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
       iniciarLectorEtiqueta();
+      sincronizarLectorEtiqueta();
     };
     registrarManejadorDeveloper("pageshow", manejador);
   }
@@ -1143,9 +1144,11 @@
       capturadorLectorEtiqueta = api.crearCapturador({
         alEscanear: aplicarLecturaLectorEtiqueta,
         alActividad: (info) => {
-          if (info && info.tipo === "overflow") {
-            mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
-          }
+          if (!info || info.tipo !== "overflow") return;
+          const clave = etiquetaInput && etiquetaInput.disabled
+            ? "developer.lector_etiqueta_bloqueada"
+            : "developer.lector_etiqueta_invalida";
+          mostrarEstadoEtiquetaLector(clave);
         },
       });
       sincronizarLectorEtiqueta();
@@ -1159,6 +1162,7 @@
     if (!capturadorLectorEtiqueta) return;
     const bloquear = Boolean(etiquetaInput && etiquetaInput.disabled);
     if (bloquear) {
+      mostrarEstadoEtiquetaLector("");
       if (typeof capturadorLectorEtiqueta.pausar === "function") capturadorLectorEtiqueta.pausar();
     } else if (typeof capturadorLectorEtiqueta.reanudar === "function") {
       capturadorLectorEtiqueta.reanudar();
@@ -2874,6 +2878,9 @@
   if (etiquetaInput) etiquetaInput.addEventListener("input", () => {
     mostrarEstadoEtiquetaLector("");
     actualizarBotones();
+  });
+  if (etiquetaInput) etiquetaInput.addEventListener("blur", () => {
+    mostrarEstadoEtiquetaLector("");
   });
   consentimientoCheck.addEventListener("change", actualizarBotones);
   if (confirmacionCheck) confirmacionCheck.addEventListener("change", actualizarBotones);
