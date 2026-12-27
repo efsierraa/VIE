@@ -366,12 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     except Exception as exc:
-        print(
-            "La curación no terminó correctamente; si alcanzó a escribir el dataset, "
-            "se revirtieron los archivos o se informó el fallo del rollback: "
-            f"{_detalle_error(exc)}",
-            file=sys.stderr,
-        )
+        print(f"La curación no terminó correctamente: {_detalle_error(exc)}", file=sys.stderr)
         return 1
 
 

@@ -196,6 +196,28 @@ def test_pedir_confirmacion_etiqueta_en_terminal():
     assert cli._pedir_etiqueta_al_mantenedor("48921117900", entrada=lambda _: "otra") is False
     assert cli._pedir_etiqueta_al_mantenedor("48921117900", entrada=lambda _: "") is False
 
+    class EntradaFalsa:
+        def isatty(self):
+            return True
+    original = cli.sys.stdin
+    cli.sys.stdin = EntradaFalsa()
+    try:
+        args = Namespace(etiqueta_confirmada=False)
+        mensajes = []
+        assert cli._confirmar_etiqueta(
+            {"label": "48921117900"}, args,
+            entrada=lambda _: "48921117900",
+            salida=mensajes.append,
+        ) is True
+        assert any("pendiente de confirmación" in m for m in mensajes)
+        assert cli._confirmar_etiqueta(
+            {"label": "48921117900"}, args,
+            entrada=lambda _: "otra",
+            salida=mensajes.append,
+        ) is False
+    finally:
+        cli.sys.stdin = original
+
 
 def _preparar_cli_temporal(tmp_path, monkeypatch):
     cli = _modulo("curar_captura_developer_main_test", RAIZ / "scripts" / "curar_captura_developer.py")

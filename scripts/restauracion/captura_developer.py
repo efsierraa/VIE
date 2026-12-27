@@ -27,6 +27,14 @@ from pathlib import Path
 ESPACIO_PERFIL = 640
 ALTO_CUADRO = 480
 FPS_MUESTREO = 10
+# Ventanas de detección de filas calibradas sobre 480 px; se derivan del alto.
+Y_BANDA_INICIO = int(round(ALTO_CUADRO * 70 / 480))
+Y_BANDA_FIN = int(round(ALTO_CUADRO * 420 / 480))
+Y_PICO_INICIO = int(round(ALTO_CUADRO * 75 / 480))
+Y_PICO_FIN = int(round(ALTO_CUADRO * 415 / 480))
+SEPARACION_CANDIDATOS = 25
+ANCHO_SUAVIZADO_YC = 15
+RADIO_ALINEACION = 16
 
 # Mismo patrón alterno 70/15/15 usado por los videos nuevos del dataset.
 PATRON_SPLITS = (
@@ -342,21 +350,22 @@ def extraer_perfiles_de_cuadros(
 
     def candidatos_yc(a):
         p = np.zeros(a.shape[0])
-        for y in range(70, min(420, a.shape[0])):
+        for y in range(Y_BANDA_INICIO, min(Y_BANDA_FIN, a.shape[0])):
             row = a[y]
             su = gaussian_filter1d(row, 1.2)
             base = gaussian_filter1d(row, 20)
             osc = su < base * 0.98
             p[y] = np.sum(osc[1:] != osc[:-1])
-        sm = np.convolve(p, np.ones(15) / 15, "same")
+        suavizado = np.ones(ANCHO_SUAVIZADO_YC) / ANCHO_SUAVIZADO_YC
+        sm = np.convolve(p, suavizado, "same")
         cands = []
-        for y in range(75, min(415, a.shape[0])):
+        for y in range(Y_PICO_INICIO, min(Y_PICO_FIN, a.shape[0])):
             if sm[y] >= sm[y - 1] and sm[y] >= sm[y + 1]:
                 cands.append((sm[y], y))
         cands.sort(reverse=True)
         out = []
         for _, y in cands:
-            if all(abs(y - e) > 25 for e in out):
+            if all(abs(y - e) > SEPARACION_CANDIDATOS for e in out):
                 out.append(y)
             if len(out) >= 4:
                 break
@@ -369,7 +378,7 @@ def extraer_perfiles_de_cuadros(
             return 0.5 * (l - r) / den if abs(den) > 1e-9 else 0.0
         return 0.0
 
-    def perfil_en(a, yc, radio=16):
+    def perfil_en(a, yc, radio=RADIO_ALINEACION):
         ref = 255 - a[yc]
         ref = ref - gaussian_filter1d(ref, 30)
         ref = ref - ref.mean()
@@ -383,7 +392,7 @@ def extraer_perfiles_de_cuadros(
             corr_ = float(c.max() / (np.linalg.norm(hp) * np.linalg.norm(ref) + 1e-9))
             if corr_ > 0.8:
                 filas.append((idx - len(ref) // 2 + delta_c(c, idx), p))
-        if len(filas) < 5:
+        if len(filas) < MIN_FILAS_ALINEADAS:
             return None
         acc = np.zeros(ESPACIO_PERFIL)
         for desplazamiento, p in filas:
@@ -717,8 +726,11 @@ def construir_actualizacion_dataset(
             files[rel] = _sha256_bytes(archivos[rel])
         else:
             ruta = ds / rel
-            if ruta.is_file():
-                files[rel] = _sha256_bytes(ruta.read_bytes())
+            if not ruta.is_file():
+                raise ErrorCuracion(
+                    f"Falta el archivo versionado {rel!r} antes de reconstruir el manifiesto."
+                )
+            files[rel] = _sha256_bytes(ruta.read_bytes())
     for rel in ("real/perfiles.npz", "raw-material.json"):
         if rel in archivos:
             files[rel] = _sha256_bytes(archivos[rel])
@@ -748,7 +760,11 @@ def aplicar_archivos(dataset_dir: str | Path, archivos: dict[str, bytes], *, al_
     ds = Path(dataset_dir)
     respaldos: dict[str, bytes | None] = {}
     try:
-        for rel, datos in archivos.items():
+        # Las sustituciones de archivos existentes van primero y los nuevos al final;
+        # el respaldo de cada archivo se toma antes de intentar escribir.
+        claves = sorted(archivos, key=lambda rel: (not (ds / rel).is_file(), rel))
+        for rel in claves:
+            datos = archivos[rel]
             ruta = ds / rel
             respaldos[rel] = ruta.read_bytes() if ruta.is_file() else None
             ruta.parent.mkdir(parents=True, exist_ok=True)
