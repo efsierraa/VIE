@@ -34,11 +34,11 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.216",
-      "fin_max": "2.216",
+      "inicio_max": "2.214",
+      "fin_max": "2.214",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
-      "scroll_width": 1265,
-      "client_width": 1265
+      "scroll_width": 1280,
+      "client_width": 1280
     },
     "movil_390": {
       "scroll_width": 390,
@@ -67,13 +67,44 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-5fed736d-e809-444d-a90a-de55488c94da.webm": {
-          "bytes": 79565,
+        "captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.webm": {
+          "bytes": 80777,
           "tipo": "video/webm"
         },
-        "captura-5fed736d-e809-444d-a90a-de55488c94da.json": {
-          "bytes": 4340,
+        "captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.json": {
+          "bytes": 5060,
           "tipo": "application/json"
+        }
+      },
+      "camara_sidecar": {
+        "device_id": "b8735c322443fe2d297a160fd3619598cbbe9375db12c71d4c88626c8a1a195d",
+        "etiqueta": "fake_device_0",
+        "facing_mode": "",
+        "ancho_px": 640,
+        "alto_px": 480,
+        "fps": 20,
+        "relacion_aspecto": 1.33,
+        "capacidades": {
+          "ancho": {
+            "min": 1,
+            "max": 3840
+          },
+          "alto": {
+            "min": 1,
+            "max": 2160
+          },
+          "fps": {
+            "min": 0,
+            "max": 20
+          },
+          "enfoque": [
+            "manual",
+            "continuous"
+          ],
+          "exposicion": [
+            "manual",
+            "continuous"
+          ]
         }
       },
       "pedidos_carpeta": 1,
@@ -87,18 +118,18 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:5fed736d-e809-444d-a90a-de55488c94da"
+        "captura:7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
       ],
-      "uuid": "5fed736d-e809-444d-a90a-de55488c94da"
+      "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
     },
     "base_datos": {
-      "uuid": "5fed736d-e809-444d-a90a-de55488c94da",
+      "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 79565,
-      "sha256": "105915208ca320ccd3f6f7333cc111c053aa5bf53d4a15b1b8711e8dc6d1b166",
+      "video_size": 80777,
+      "sha256": "1216ef5de5bddfbc9f119fa052943cf7f8345d589c0f10602dabf21fc736d38a",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -110,16 +141,16 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:5fed736d-e809-444d-a90a-de55488c94da"
+        "captura:7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
       ],
       "base_datos": {
-        "uuid": "5fed736d-e809-444d-a90a-de55488c94da",
+        "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 79565,
-        "sha256": "105915208ca320ccd3f6f7333cc111c053aa5bf53d4a15b1b8711e8dc6d1b166",
+        "video_size": 80777,
+        "sha256": "1216ef5de5bddfbc9f119fa052943cf7f8345d589c0f10602dabf21fc736d38a",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true
@@ -152,6 +183,13 @@
     "plataforma_movil": {
       "scroll_width": 390,
       "client_width": 390
+    },
+    "movil_390_config_camara": {
+      "abierto": true,
+      "scroll_width": 390,
+      "client_width": 390,
+      "dialogo_scroll_width": 356,
+      "dialogo_client_width": 356
     },
     "movil_390_guardada": {
       "scroll_width": 390,
