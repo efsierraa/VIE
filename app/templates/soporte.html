@@ -52,9 +52,9 @@
 
   <button type="submit" id="soporte-enviar">{{ t('soporte.enviar') }}</button>
 </form>
-  {% with mostrar_restauracion_camara = false, mostrar_estabilizacion_camara = false, ayuda_config_camara_clave = 'config_camara.ayuda_solo_camara' %}
-    {% include "_configuracion_camara.html" %}
-  {% endwith %}
+{% with mostrar_restauracion_camara = false, mostrar_estabilizacion_camara = false, ayuda_config_camara_clave = 'config_camara.ayuda_solo_camara' %}
+{% include "_configuracion_camara.html" %}
+{% endwith %}
 {% endblock %}
 
 {% block scripts %}

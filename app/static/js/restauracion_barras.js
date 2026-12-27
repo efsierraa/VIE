@@ -87,6 +87,29 @@
 
   const estadoRestauracion = espacioRestauracion.estado;
 
+  // El espacio compartido en window puede cambiar al reevaluar el módulo o al
+  // reemplazarse el namespace; el estado efectivo se resuelve en cada uso y no
+  // se captura solo en la evaluación que instaló los listeners.
+  function espacioRestauracionVigente() {
+    if (typeof window !== "undefined" && window) {
+      try {
+        const actual = window[ESPACIO_GLOBAL_RESTAURACION];
+        if (actual && typeof actual === "object"
+          && actual.estado && typeof actual.estado === "object") {
+          return actual;
+        }
+      } catch (err) {
+        // Sin acceso al namespace de window se conserva el espacio local.
+      }
+    }
+    return espacioRestauracion;
+  }
+
+  function estadoRestauracionVigente() {
+    const espacio = espacioRestauracionVigente();
+    return espacio && espacio.estado ? espacio.estado : estadoRestauracion;
+  }
+
   function rutaEsDeveloper(ruta) {
     return typeof ruta === "string" && RUTAS_DEVELOPER.includes(ruta);
   }
@@ -103,7 +126,7 @@
   }
 
   function restauracionForzadaActiva() {
-    if (!estadoRestauracion.restauracionForzada) return false;
+    if (!estadoRestauracionVigente().restauracionForzada) return false;
     // Si la ruta cambió por navegación SPA, la bandera residual no debe
     // reactivarse al volver a /developer ni quedar activa fuera de allí.
     if (!rutaActualEsDeveloper()) {
@@ -114,30 +137,41 @@
   }
 
   function limpiarRestauracionForzada() {
-    estadoRestauracion.restauracionForzada = false;
+    estadoRestauracionVigente().restauracionForzada = false;
   }
 
   function forzarRestauracionIa(activa) {
     // Solo se acepta en /developer; en cualquier otra ruta se limpia para que
     // el modo forzado no afecte el comportamiento gobernado por la preferencia.
-    estadoRestauracion.restauracionForzada = Boolean(activa) && rutaActualEsDeveloper();
-    return estadoRestauracion.restauracionForzada;
+    // En VIE no hay navegación SPA: cada ruta es una carga de página completa,
+    // así que la sobrescritura solo se aplica/reaplica en /developer al iniciar,
+    // al abrir la cámara, al completar una carga pendiente y en pageshow
+    // (bfcache); no se instalan hooks de history para rutas inexistentes.
+    const estado = estadoRestauracionVigente();
+    estado.restauracionForzada = Boolean(activa) && rutaActualEsDeveloper();
+    return estado.restauracionForzada;
   }
 
   if (typeof window !== "undefined" && window
     && typeof window.addEventListener === "function") {
-    if (!espacioRestauracion.pagehideInstalado) {
+    const espacioActual = espacioRestauracionVigente();
+    if (!espacioActual.pagehideInstalado) {
       const manejadorPagehide = () => {
-        limpiarRestauracionForzada();
+        // Resuelve el namespace vigente en el evento: si el módulo se reevaluó
+        // o el espacio cambió, limpia el estado activo y no uno huérfano.
+        const vigente = espacioRestauracionVigente();
+        if (vigente && vigente.estado && typeof vigente.estado === "object") {
+          vigente.estado.restauracionForzada = false;
+        }
       };
       try {
         window.addEventListener("pagehide", manejadorPagehide);
-        espacioRestauracion.pagehideInstalado = true;
+        espacioActual.pagehideInstalado = true;
       } catch (err) {
         // Si registrar o marcar falla se reintenta en la próxima evaluación.
       }
     }
-    if (!espacioRestauracion.pageshowInstalado) {
+    if (!espacioActual.pageshowInstalado) {
       const manejadorPageshow = () => {
         // En /developer un pageshow normal no limpia el forzado legítimo; la
         // restauración desde bfcache la vuelve a forzar modo_developer.
@@ -145,7 +179,7 @@
       };
       try {
         window.addEventListener("pageshow", manejadorPageshow);
-        espacioRestauracion.pageshowInstalado = true;
+        espacioActual.pageshowInstalado = true;
       } catch (err) {
         // Si registrar o marcar falla se reintenta en la próxima evaluación.
       }

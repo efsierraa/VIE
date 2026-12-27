@@ -8,19 +8,28 @@
 
   // El laboratorio siempre usa restauración con IA; la sobrescritura vive en
   // memoria (RestauracionBarras.forzarRestauracionIa) y no persiste en el
-  // navegador. Se aplica al iniciar, antes de usar la cámara y al volver desde
-  // bfcache (pagehide limpia la sobrescritura para no filtrarla a otras rutas).
+  // navegador. Solo se aplica cuando la ruta actual es /developer (/developer/
+  // incluida): en VIE la navegación es de página completa, sin router SPA que
+  // cambie de ruta sin recargar, así que se reaplica al iniciar, antes de usar
+  // la cámara, al completar una carga pendiente y al volver desde bfcache
+  // (pagehide limpia la sobrescritura para no filtrarla a otras rutas).
   // Si RestauracionBarras aún no cargó (script diferido) se reintenta en cuanto
   // se asigna window.RestauracionBarras, en load/DOMContentLoaded, en cámara y
   // en pageshow, sin escribir localStorage. El manejador de pageshow se guarda
   // en window y se reemplaza al reevaluar para no duplicar ni perder eventos.
+  // El gancho de propiedad se retira al aplicarse o al cerrar la espera para no
+  // dejar un accesor permanente sobre window.RestauracionBarras.
   const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
+  const LIMITE_ESPERA_API_MS = 10000;
   // Fallback anterior a la carga de RestauracionBarras; debe coincidir con el
   // contrato RUTAS_DEVELOPER del módulo compartido.
   const RUTAS_DEVELOPER_FALLBACK = Object.freeze(["/developer", "/developer/"]);
   let forzadoPendiente = false;
   let esperaCargaInstalada = false;
   let ganchoApiInstalado = false;
+  let descriptorApiRestauracion = null;
+  let valorApiRestauracion;
+  let temporizadorEsperaApi = null;
 
   const $ = (id) => document.getElementById(id);
   const video = $("developer-video");
@@ -53,7 +62,12 @@
   const vacioCapturas = $("developer-capturas-vacio");
   const localEstadoEl = $("developer-local-estado");
   const botonElegirCarpeta = $("developer-elegir-carpeta");
-  if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) return;
+  if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) {
+    // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente.
+    forzadoPendiente = false;
+    retirarGanchoApiRestauracion();
+    return;
+  }
 
   function rutaEsDeveloper() {
     try {
@@ -76,9 +90,59 @@
     }
   }
 
+  function cancelarTemporizadorEsperaApi() {
+    if (temporizadorEsperaApi === null) return;
+    const temporizador = temporizadorEsperaApi;
+    temporizadorEsperaApi = null;
+    try {
+      if (typeof clearTimeout === "function") clearTimeout(temporizador);
+    } catch (err) {
+      // El temporizador ya venció o no es cancelable.
+    }
+  }
+
+  function retirarGanchoApiRestauracion() {
+    cancelarTemporizadorEsperaApi();
+    if (!ganchoApiInstalado) return;
+    ganchoApiInstalado = false;
+    try {
+      if (typeof window === "undefined" || !window) return;
+      const enumerable = !descriptorApiRestauracion
+        || descriptorApiRestauracion.enumerable !== false;
+      Object.defineProperty(window, "RestauracionBarras", {
+        configurable: true,
+        enumerable,
+        writable: true,
+        value: valorApiRestauracion,
+      });
+    } catch (err) {
+      console.debug("retirar gancho RestauracionBarras:", err);
+    }
+  }
+
   function reintentarForzarPendiente() {
     if (!forzadoPendiente) return;
     forzarRestauracionDeveloper();
+  }
+
+  function finalizarEsperaRestauracionBarras() {
+    reintentarForzarPendiente();
+    forzadoPendiente = false;
+    retirarGanchoApiRestauracion();
+  }
+
+  function programarLimiteEsperaApi() {
+    if (temporizadorEsperaApi !== null) return;
+    if (typeof setTimeout !== "function") return;
+    try {
+      temporizadorEsperaApi = setTimeout(finalizarEsperaRestauracionBarras, LIMITE_ESPERA_API_MS);
+      if (temporizadorEsperaApi && typeof temporizadorEsperaApi.unref === "function") {
+        temporizadorEsperaApi.unref();
+      }
+    } catch (err) {
+      temporizadorEsperaApi = null;
+      console.debug("esperar RestauracionBarras:", err);
+    }
   }
 
   function instalarEsperaRestauracionBarras() {
@@ -87,7 +151,7 @@
       esperaCargaInstalada = true;
       try {
         if (typeof window.addEventListener === "function") {
-          window.addEventListener("load", reintentarForzarPendiente);
+          window.addEventListener("load", finalizarEsperaRestauracionBarras);
         }
         if (typeof document !== "undefined" && document
           && typeof document.addEventListener === "function") {
@@ -97,10 +161,11 @@
         console.debug("esperar carga de RestauracionBarras:", err);
       }
     }
+    programarLimiteEsperaApi();
+    if (ganchoApiInstalado
+      || typeof Object.defineProperty !== "function"
+      || typeof Object.getOwnPropertyDescriptor !== "function") return;
     try {
-      if (ganchoApiInstalado
-        || typeof Object.defineProperty !== "function"
-        || typeof Object.getOwnPropertyDescriptor !== "function") return;
       const descriptor = Object.getOwnPropertyDescriptor(window, "RestauracionBarras");
       if (descriptor && !descriptor.configurable) return;
       let valor;
@@ -110,26 +175,16 @@
           try { valor = descriptor.get.call(window); } catch (err) { valor = undefined; }
         }
       }
+      descriptorApiRestauracion = descriptor || null;
+      valorApiRestauracion = valor;
       Object.defineProperty(window, "RestauracionBarras", {
         configurable: true,
         enumerable: true,
-        get() { return valor; },
+        get() { return valorApiRestauracion; },
         set(nuevo) {
-          valor = nuevo;
-          reintentarForzarPendiente();
-          if (!forzadoPendiente) {
-            try {
-              Object.defineProperty(window, "RestauracionBarras", {
-                configurable: true,
-                enumerable: true,
-                writable: true,
-                value: nuevo,
-              });
-              ganchoApiInstalado = false;
-            } catch (err) {
-              // Se conserva el descriptor si no se puede restaurar.
-            }
-          }
+          valorApiRestauracion = nuevo;
+          if (forzadoPendiente) reintentarForzarPendiente();
+          if (!forzadoPendiente) retirarGanchoApiRestauracion();
         },
       });
       ganchoApiInstalado = true;
@@ -141,6 +196,7 @@
   function forzarRestauracionDeveloper() {
     if (!rutaEsDeveloper()) {
       forzadoPendiente = false;
+      retirarGanchoApiRestauracion();
       return false;
     }
     try {
@@ -153,14 +209,17 @@
       if (typeof api.restauracionForzadaActiva === "function"
         && api.restauracionForzadaActiva()) {
         forzadoPendiente = false;
+        retirarGanchoApiRestauracion();
         return true;
       }
       const aplicado = Boolean(api.forzarRestauracionIa(true));
       forzadoPendiente = false;
+      retirarGanchoApiRestauracion();
       return aplicado;
     } catch (err) {
       console.debug("forzar restauración en developer:", err);
       forzadoPendiente = false;
+      retirarGanchoApiRestauracion();
       return false;
     }
   }
