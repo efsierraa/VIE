@@ -1,9 +1,9 @@
 {
   "metadata": {
     "esquema": "camara-compartida-390-v1",
-    "fecha_hora": "2026-12-27T06:18:34Z",
+    "fecha_hora": "2026-12-27T06:41:33Z",
     "rama": "efsierraa/issue-390-camara-compartida",
-    "commit": "be6645e04bb9f8f50703727a331d274517e011bf",
+    "commit": "d057cb4b4ab161383f7640b401ab3bddb6fb1e6b",
     "servidor": "servidor QA local puerto 8798 con SQLite aislada ignored/qa_modo_developer/vie-qa.db y seed qadev",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
