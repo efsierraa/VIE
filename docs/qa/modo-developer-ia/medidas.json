@@ -12,7 +12,8 @@
     },
     "carpeta_elegida": {
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
-      "pedidos": 1
+      "pedidos": 2,
+      "boton_carpeta_texto": "Cambiar carpeta local"
     },
     "config_camara": {
       "abierto": true,
@@ -25,7 +26,7 @@
       "estado": "Se encontró 1 cámara.",
       "guardada": {
         "abierto": false,
-        "camara_guardada": "3c7732d5edb4ae5dc4a11e9109822366137de77b2f696f98912b06ce9aade30f"
+        "camara_guardada": "e1cd923a3414eaf1da1f61bd0a8bc8a38844758296838ab85dcdb90e73d65b75"
       }
     },
     "revision": {
@@ -34,8 +35,8 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.207",
-      "fin_max": "2.207",
+      "inicio_max": "2.206",
+      "fin_max": "2.206",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
       "scroll_width": 1280,
       "client_width": 1280
@@ -67,17 +68,17 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.webm": {
-          "bytes": 77015,
+        "captura-6c832688-0d87-474d-9af5-a814657c9d65.webm": {
+          "bytes": 75520,
           "tipo": "video/webm"
         },
-        "captura-fcfeff9d-43d0-419a-b644-b729a9c6436e.json": {
+        "captura-6c832688-0d87-474d-9af5-a814657c9d65.json": {
           "bytes": 5060,
           "tipo": "application/json"
         }
       },
       "camara_sidecar": {
-        "device_id": "3c7732d5edb4ae5dc4a11e9109822366137de77b2f696f98912b06ce9aade30f",
+        "device_id": "e1cd923a3414eaf1da1f61bd0a8bc8a38844758296838ab85dcdb90e73d65b75",
         "etiqueta": "fake_device_0",
         "facing_mode": "",
         "ancho_px": 640,
@@ -107,7 +108,8 @@
           ]
         }
       },
-      "pedidos_carpeta": 1,
+      "boton_carpeta_texto": "Cambiar carpeta local",
+      "pedidos_carpeta": 2,
       "filas": 1,
       "etiqueta": "JTC000282490061",
       "estado_etiqueta": "Pendiente de confirmación",
@@ -118,18 +120,19 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:fcfeff9d-43d0-419a-b644-b729a9c6436e"
+        "captura:6c832688-0d87-474d-9af5-a814657c9d65",
+        "carpeta"
       ],
-      "uuid": "fcfeff9d-43d0-419a-b644-b729a9c6436e"
+      "uuid": "6c832688-0d87-474d-9af5-a814657c9d65"
     },
     "base_datos": {
-      "uuid": "fcfeff9d-43d0-419a-b644-b729a9c6436e",
+      "uuid": "6c832688-0d87-474d-9af5-a814657c9d65",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 77015,
-      "sha256": "ecd0226ede7ae42f2143a398681684fdb237c13b7191ed88a4daa78f6d3f5e95",
+      "video_size": 75520,
+      "sha256": "73306c965874eb4f902888cd4fae8dfa05997740d2b2d4c760fdb438962b5a4b",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -141,16 +144,17 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:fcfeff9d-43d0-419a-b644-b729a9c6436e"
+        "captura:6c832688-0d87-474d-9af5-a814657c9d65",
+        "carpeta"
       ],
       "base_datos": {
-        "uuid": "fcfeff9d-43d0-419a-b644-b729a9c6436e",
+        "uuid": "6c832688-0d87-474d-9af5-a814657c9d65",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 77015,
-        "sha256": "ecd0226ede7ae42f2143a398681684fdb237c13b7191ed88a4daa78f6d3f5e95",
+        "video_size": 75520,
+        "sha256": "73306c965874eb4f902888cd4fae8dfa05997740d2b2d4c760fdb438962b5a4b",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true
@@ -160,7 +164,8 @@
     "recarga": {
       "filas": 1,
       "tiene_video": "1",
-      "local_estado": "Elige una carpeta local para guardar el video y su JSON.",
+      "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
+      "boton_carpeta_texto": "Cambiar carpeta local",
       "enlaces_video": 0,
       "enlaces_json": 1
     },
