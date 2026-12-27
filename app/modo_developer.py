@@ -244,9 +244,17 @@ def _texto_corto(valor, maximo: int) -> str:
 
 
 def _numero_camara(valor, maximo: float, decimales: int = 2) -> float:
-    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+    if isinstance(valor, bool):
         return 0
-    numero = float(valor)
+    if isinstance(valor, str):
+        try:
+            numero = float(valor.strip())
+        except ValueError:
+            return 0
+    elif isinstance(valor, (int, float)):
+        numero = float(valor)
+    else:
+        return 0
     if not math.isfinite(numero) or numero < 0 or numero > maximo:
         return 0
     return round(numero, decimales)
@@ -712,8 +720,16 @@ def _linea_camara(captura: DeveloperCapture) -> str:
     ancho = camara.get("ancho_px") or 0
     alto = camara.get("alto_px") or 0
     fps = camara.get("fps") or 0
-    facing = camara.get("facing_mode") or "—"
-    return f"{etiqueta} · id {device_id} · {ancho}x{alto} · {fps} fps · facing {facing}"
+    partes = [
+        etiqueta,
+        f"id {device_id}",
+        f"{ancho}x{alto}" if (ancho or alto) else "resolución sin dato",
+        f"{fps:g} fps" if fps else "fps sin dato",
+    ]
+    facing = camara.get("facing_mode")
+    if facing:
+        partes.append(f"facing {facing}")
+    return " · ".join(partes)
 
 
 def _cuerpo_correo(captura: DeveloperCapture, username: str, role: str, conjunto_codigo: str, logs_count: int) -> str:
@@ -755,7 +771,8 @@ def validar_video_para_envio(
         raise CapturaInvalida("error.api.developer_video_requerido")
     mime_real, extension = detectar_mime_video(video_bytes, None)
     if (
-        len(video_bytes) != captura.video_size
+        (captura.video_mime and mime_real != captura.video_mime)
+        or len(video_bytes) != captura.video_size
         or hashlib.sha256(video_bytes).hexdigest() != captura.sha256
     ):
         raise CapturaInvalida("error.api.developer_video_no_coincide")
@@ -995,22 +1012,31 @@ async def enviar_correo_captura(
 async def leer_cuerpo(request) -> bytes:
     """Lee el cuerpo binario del video por bloques; tope ``MAX_VIDEO_BYTES``.
 
-    No usa archivos temporales: el video vive en memoria el tiempo del envío y
-    se descarta al responder. Un cuerpo vacío devuelve ``b""``.
+    Si el cuerpo excede el tope, se sigue drenando sin acumular bloques para no
+    dejar bytes sin leer en la conexión y se responde 413 al terminar. El
+    middleware global de 32 MB corta cuerpos mayores. No usa archivos
+    temporales: el video vive en memoria el tiempo del envío y se descarta al
+    responder. Un cuerpo vacío devuelve ``b""``.
     """
     bloques = []
     total = 0
+    excedido = False
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
         if total > MAX_VIDEO_BYTES:
-            raise CapturaInvalida(
-                "error.api.developer_video_grande",
-                estado_http=413,
-                max=MAX_VIDEO_BYTES // (1024 * 1024),
-            )
-        bloques.append(bloque)
+            excedido = True
+            bloques.clear()
+            continue
+        if not excedido:
+            bloques.append(bloque)
+    if excedido:
+        raise CapturaInvalida(
+            "error.api.developer_video_grande",
+            estado_http=413,
+            max=MAX_VIDEO_BYTES // (1024 * 1024),
+        )
     return b"".join(bloques)
 
 
@@ -1018,17 +1044,18 @@ async def drenar_cuerpo(request, maximo: int = MAX_VIDEO_BYTES) -> int:
     """Descarta el cuerpo por bloques (sin guardarlo) y devuelve sus bytes.
 
     Se usa para drenar cuerpos inesperados o de capturas ya enviadas sin dejar
-    la conexión a medias y sin retener el video en memoria.
+    la conexión a medias y sin retener el video en memoria. El middleware
+    global de 32 MB corta cuerpos mayores antes de que sigan creciendo.
     """
     total = 0
     async for bloque in request.stream():
         if not bloque:
             continue
         total += len(bloque)
-        if total > maximo:
-            raise CapturaInvalida(
-                "error.api.developer_video_grande",
-                estado_http=413,
-                max=MAX_VIDEO_BYTES // (1024 * 1024),
-            )
+    if total > maximo:
+        raise CapturaInvalida(
+            "error.api.developer_video_grande",
+            estado_http=413,
+            max=MAX_VIDEO_BYTES // (1024 * 1024),
+        )
     return total

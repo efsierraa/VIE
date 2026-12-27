@@ -3473,7 +3473,7 @@
   "developer.titulo_pagina": "Mode développeur",
   "developer.titulo": "Mode développeur",
   "developer.ayuda": "Laboratoire pour capturer la vidéo, les journaux et l’étiquette du restaurateur expérimental par IA, les enregistrer sur votre appareil et les envoyer au soutien.",
-  "developer.aviso_privacidad": "La caméra est enregistrée sans audio ni écran. La vidéo et son JSON de journaux et métadonnées sont enregistrés sur votre appareil ; si vous l’autorisez, ils sont envoyés à {email} et le serveur ne les conserve pas. N’incluez pas de données personnelles ni de documents.",
+  "developer.aviso_privacidad": "La caméra est enregistrée sans audio ni écran. La vidéo et son JSON de journaux et métadonnées sont enregistrés sur votre appareil ; la vidéo n’existe que dans ce navigateur et dans le dossier que vous choisissez, et le serveur ne la conserve pas ni ne permet de la télécharger ensuite. Si vous l’autorisez, ils sont envoyés à {email}. N’incluez pas de données personnelles ni de documents.",
   "developer.secciones": "Sections du mode développeur",
   "developer.tab_ia": "IA expérimentale",
   "developer.tab_capturas": "Captures",

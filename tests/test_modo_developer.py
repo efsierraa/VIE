@@ -428,6 +428,7 @@ def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
     assert post(video_mime="image/png").status_code == 400
     assert post(video_size="abc").status_code == 400
     assert post(video_size="0").status_code == 400
+    assert post(video_size="0010").status_code == 400
     assert post(video_sha256="").status_code == 400
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
@@ -451,6 +452,12 @@ def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
     assert _enviar(client, uuid, b"no-es-video").status_code == 400
     assert _enviar(client, uuid, WEBM + b"cambio").status_code == 400
     assert _enviar(client, uuid, b"").status_code == 400
+    r_mp4 = client.post(
+        "/api/developer/capturas",
+        data=_payload(label="JTC000282490062", video_mime="video/mp4"),
+    )
+    assert r_mp4.status_code == 200, r_mp4.text
+    assert _enviar(client, r_mp4.json()["captura"]["uuid"], WEBM).status_code == 400
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(modo_developer, "MAX_VIDEO_BYTES", 64)
         assert _enviar(client, uuid, WEBM).status_code == 413
@@ -622,6 +629,7 @@ def test_validar_metadata_camara_sanea():
                     "etiqueta": "b" * 200,
                     "fps": -1,
                     "ancho_px": 999999,
+                    "alto_px": "480",
                     "capacidades": {
                         "ancho": {"min": -1, "max": 9999999},
                         "facing_modes": ["x" * 50],
@@ -636,6 +644,7 @@ def test_validar_metadata_camara_sanea():
     assert len(camara["etiqueta"]) == 120
     assert camara["fps"] == 0
     assert camara["ancho_px"] == 0
+    assert camara["alto_px"] == 480
     assert camara["capacidades"]["ancho"] == {"min": 0, "max": 0}
     assert camara["capacidades"]["facing_modes"] == ["x" * 24]
     assert modo_developer.validar_metadata("{}", 1000)["camara"] is None

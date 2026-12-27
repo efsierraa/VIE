@@ -3473,7 +3473,7 @@
   "developer.titulo_pagina": "Modo desenvolvedor",
   "developer.titulo": "Modo desenvolvedor",
   "developer.ayuda": "Laboratório para capturar vídeo, logs e etiqueta do restaurador experimental com IA, salvá-los no seu equipamento e enviá-los ao suporte.",
-  "developer.aviso_privacidad": "A câmera é gravada sem áudio nem tela. O vídeo e seu JSON de logs e metadados são salvos no seu equipamento; se você autorizar, são enviados para {email} e o servidor não os mantém. Não inclua dados pessoais nem documentos.",
+  "developer.aviso_privacidad": "A câmera é gravada sem áudio nem tela. O vídeo e seu JSON de logs e metadados são salvos no seu equipamento; o vídeo existe apenas neste navegador e na pasta que você escolher, e o servidor não o guarda nem permite baixá-lo depois. Se você autorizar, são enviados para {email}. Não inclua dados pessoais nem documentos.",
   "developer.secciones": "Seções do modo desenvolvedor",
   "developer.tab_ia": "IA experimental",
   "developer.tab_capturas": "Capturas",

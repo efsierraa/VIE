@@ -696,6 +696,8 @@
   let generacionCamarasDev = 0;
   let ultimoDisparadorCamara = null;
 
+  // Fallbacks mínimos, alineados con camara_dispositivo.js, por si el script
+  // compartido no cargó desde caché de assets (mismo patrón de porteria.js).
   function leerCamaraGuardadaDev() {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.leerCamaraGuardada === "function") {
@@ -1871,8 +1873,10 @@
           } else if (nombre === "NotFoundError") {
             ponerEstadoCamara("js.porteria.ninguna_camara");
             permitir.hidden = true;
+            permitir.disabled = true;
             if (select) select.disabled = true;
             if (guardar) guardar.disabled = !apiEstabilizacionDev();
+            return;
           } else {
             ponerEstadoCamara("js.porteria.no_acceder_camara");
           }

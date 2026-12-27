@@ -144,7 +144,7 @@
           'no_configurado': ('developer.envio_estado_no_configurado', 'SMTP no configurado'),
         } %}
         {% for c in capturas %}
-        <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if c.tiene_video else '0' }}" data-email-status="{{ c.email_status|e }}">
+        <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if c.tiene_video else '0' }}" data-email-status="{{ (c.email_status or 'no_enviado')|e }}">
           <td>{{ c.label }}</td>
           <td>{{ c.created_at|dt }}</td>
           <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>
@@ -152,7 +152,7 @@
           {% set clave_etiqueta = (estados_etiqueta.get(c.label_status) or estados_etiqueta['pendiente_confirmacion'])[0] %}
           {% set clave_envio = (estados_envio.get(c.email_status) or estados_envio['no_enviado'])[0] %}
           <td><span class="chip" data-estado-etiqueta="{{ c.label_status }}">{{ t(clave_etiqueta) }}</span></td>
-          <td><span class="chip" data-estado-envio="{{ c.email_status }}">{{ t(clave_envio) }}</span></td>
+          <td><span class="chip" data-estado-envio="{{ c.email_status or 'no_enviado' }}">{{ t(clave_envio) }}</span></td>
           <td class="developer-acciones">
             <a class="small" href="/api/developer/capturas/{{ c.uuid }}/json">{{ t('developer.descargar_json') }}</a>
             {% if c.email_status != 'enviado' and c.email_status != 'enviando' %}

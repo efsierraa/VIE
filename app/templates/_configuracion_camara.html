@@ -4,7 +4,8 @@
       <h2 id="config-camara-titulo">{{ t('config_camara.titulo') }}</h2>
       <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="{{ t('comun.cerrar') }}">✕</button>
     </div>
-    <p id="config-camara-ayuda" class="hint">{{ t(ayuda_config_camara_clave) if ayuda_config_camara_clave is defined else t('config_camara.ayuda') }}</p>
+    {% set clave_ayuda = ayuda_config_camara_clave if (ayuda_config_camara_clave is defined and ayuda_config_camara_clave is string and ayuda_config_camara_clave) else 'config_camara.ayuda' %}
+    <p id="config-camara-ayuda" class="hint">{{ t(clave_ayuda) }}</p>
     <label for="config-camara-select">{{ t('config_camara.camara') }}</label>
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
       <option value="">{{ t('config_camara.automatica') }}</option>

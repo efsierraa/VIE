@@ -3473,7 +3473,7 @@
   "developer.titulo_pagina": "Developer mode",
   "developer.titulo": "Developer mode",
   "developer.ayuda": "Lab to capture video, logs, and labels from the experimental AI restorer, save them on your device, and send them to support.",
-  "developer.aviso_privacidad": "The camera is recorded without audio or screen. The video and its logs and metadata JSON are saved on your device; if you authorize it, they are sent to {email} and the server does not keep them. Do not include personal data or documents.",
+  "developer.aviso_privacidad": "The camera is recorded without audio or screen. The video and its logs and metadata JSON are saved on your device; the video exists only in this browser and in the folder you choose, and the server neither keeps it nor allows downloading it later. If you authorize it, they are sent to {email}. Do not include personal data or documents.",
   "developer.secciones": "Developer mode sections",
   "developer.tab_ia": "Experimental AI",
   "developer.tab_capturas": "Captures",
