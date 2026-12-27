@@ -35,14 +35,21 @@
   // Conversión de compra (#386): el servidor solo envía estos datos en la
   // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
   // se publica en el dataLayer únicamente con consentimiento aceptado.
-  const valorCompraTexto = String(datos.compraValor || "");
-  const monedaCompra = String(datos.compraMoneda || "");
-  const transaccionCompra = String(datos.compraTransaccion || "");
-
   function leerCompra() {
+    // Valor entero en COP sin separadores; el servidor normaliza la moneda a
+    // mayúsculas y solo emite los atributos en la confirmación pública.
+    const valorCompraTexto = String(datos.compraValor || "");
+    const monedaCompra = String(datos.compraMoneda || "");
+    const transaccionCompra = String(datos.compraTransaccion || "");
     if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
     if (!valorCompraTexto || !monedaCompra || !transaccionCompra) {
-      console.warn("VIE: datos de conversión de compra incompletos; no se publica el evento.");
+      const faltan = [];
+      if (!valorCompraTexto) faltan.push("valor");
+      if (!monedaCompra) faltan.push("moneda");
+      if (!transaccionCompra) faltan.push("transaccion");
+      console.warn("VIE: datos de conversión de compra incompletos; no se publica el evento.", {
+        faltan,
+      });
       return null;
     }
     const valor = Number(valorCompraTexto);
@@ -178,7 +185,10 @@
   }
 
   function cargarContenedor() {
-    if (scriptSolicitado || document.getElementById(ID_SCRIPT_GTM)) return;
+    if (scriptSolicitado || document.getElementById(ID_SCRIPT_GTM)) {
+      publicarCompra();
+      return;
+    }
     scriptSolicitado = true;
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;

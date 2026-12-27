@@ -69,7 +69,7 @@
   {% elif resumen.estado == 'pendiente' %}
   <p class="alert alerta" role="status">{{ t('suscripcion.estado_pagina.pendiente_titulo') }}</p>
   <p>{{ t('suscripcion.estado_pagina.pendiente_texto') }}</p>
-  <p class="hint" data-suscripcion-poll role="status" aria-live="polite">{{ t('suscripcion.estado_pagina.poll_actualizando') }}</p>
+  {% if token %}<p class="hint" data-suscripcion-poll role="status" aria-live="polite">{{ t('suscripcion.estado_pagina.poll_actualizando') }}</p>{% endif %}
   {% elif resumen.estado == 'gracia' %}
   <p class="alert alerta" role="status">{{ t('suscripcion.estado_pagina.gracia_titulo') }}</p>
   <p>{{ t('suscripcion.estado_pagina.gracia_texto') }}</p>
