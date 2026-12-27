@@ -1887,8 +1887,8 @@ def _agregar_columnas_captura_developer() -> None:
     agregar = (
         "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
     )
+    actuales = {c["name"] for c in insp.get_columns("developer_captures")}
     for columna, defecto in (("logs_json", "'[]'"), ("metadata_json", "'{}'")):
-        actuales = {c["name"] for c in inspect(engine).get_columns("developer_captures")}
         if columna in actuales:
             continue
         try:
@@ -1916,6 +1916,8 @@ def _agregar_columnas_captura_developer() -> None:
                 columna,
                 exc,
             )
+        else:
+            actuales.add(columna)
 
 
 def _agregar_columnas_contingencia_paquetes() -> None:

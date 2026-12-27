@@ -7443,7 +7443,15 @@ async def enviar_captura_developer(
             )
     video_bytes = None
     ya_enviado = captura.email_status == "enviado"
-    if captura.sha256 and not ya_enviado:
+    cuerpo_declarado = largo_declarado is None or largo_declarado > 0
+    if ya_enviado:
+        # Ya enviado: drena un cuerpo inesperado para no desincronizar keep-alive.
+        if cuerpo_declarado:
+            try:
+                await modo_developer.leer_cuerpo(request)
+            except modo_developer.CapturaInvalida as exc:
+                raise _captura_http_error(exc, request) from exc
+    elif captura.sha256:
         if largo_declarado == 0:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
         try:
@@ -7452,10 +7460,15 @@ async def enviar_captura_developer(
             raise _captura_http_error(exc, request) from exc
         if not video_bytes:
             raise HTTPException(400, i18n.t("error.api.developer_video_requerido"))
-    elif largo_declarado and not ya_enviado:
-        raise HTTPException(
-            400, i18n.tr(request, "error.api.developer_video_no_coincide")
-        )
+    elif cuerpo_declarado:
+        try:
+            cuerpo = await modo_developer.leer_cuerpo(request)
+        except modo_developer.CapturaInvalida as exc:
+            raise _captura_http_error(exc, request) from exc
+        if cuerpo:
+            raise HTTPException(
+                400, i18n.tr(request, "error.api.developer_video_no_coincide")
+            )
     conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     try:
         resultado = await modo_developer.enviar_correo_captura(

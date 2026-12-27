@@ -143,7 +143,7 @@
           'no_configurado': ('developer.envio_estado_no_configurado', 'SMTP no configurado'),
         } %}
         {% for c in capturas %}
-        <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if (c.sha256 or c.video_size or c.video_key) else '0' }}" data-video-mime="{{ (c.video_mime or '')|e }}">
+        <tr data-captura="{{ c.uuid }}" data-tiene-video="{{ '1' if c.tiene_video else '0' }}" data-video-mime="{{ (c.video_mime or '')|e }}">
           <td>{{ c.label }}</td>
           <td>{{ c.created_at|dt }}</td>
           <td>{{ (c.duration_ms / 1000)|round(1) }} s</td>

@@ -606,7 +606,7 @@ def captura_dict(captura: DeveloperCapture) -> dict:
         "sha256": captura.sha256,
         "backend": captura.backend,
         "app_version": captura.app_version,
-        "has_video": bool(captura.sha256 or captura.video_size or captura.video_key),
+        "has_video": captura.tiene_video,
         "dataset_version": captura.dataset_version,
     }
 

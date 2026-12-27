@@ -309,9 +309,18 @@
     const nombreJson = captura.json_archivo || nombreJsonDe(captura.uuid);
     const nombreVideo = captura.video_archivo || nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
     const json = JSON.stringify(sidecar || {}, null, 2);
-    if (soportaCarpetaLocal) {
-      if (!carpetaLocal) return false;
+    if (soportaCarpetaLocal && !carpetaLocal) return false;
+    // Primero el blob de IndexedDB: si falla la cuota no quedan archivos sueltos.
+    if (conVideo && blobVideo) {
       try {
+        await guardarAlmacenLocal("captura:" + captura.uuid, blobVideo);
+      } catch (err) {
+        console.error("guardar video local:", err);
+        return false;
+      }
+    }
+    try {
+      if (soportaCarpetaLocal) {
         if (conVideo && blobVideo) {
           await escribirArchivoLocal(carpetaLocal, nombreVideo, blobVideo);
         }
@@ -320,21 +329,29 @@
           nombreJson,
           new Blob([json], {type: "application/json"})
         );
-      } catch (err) {
-        console.error("escribir archivo local:", err);
-        return false;
+      } else {
+        if (conVideo && blobVideo) descargarLocal(nombreVideo, blobVideo, blobVideo.type);
+        descargarLocal(nombreJson, json, "application/json");
       }
-    } else {
-      if (conVideo && blobVideo) descargarLocal(nombreVideo, blobVideo, blobVideo.type);
-      descargarLocal(nombreJson, json, "application/json");
-    }
-    if (conVideo && blobVideo) {
-      try {
-        await guardarAlmacenLocal("captura:" + captura.uuid, blobVideo);
-      } catch (err) {
-        console.error("guardar video local:", err);
-        return false;
+    } catch (err) {
+      console.error("escribir archivo local:", err);
+      if (conVideo && blobVideo) {
+        try {
+          await borrarAlmacenLocal("captura:" + captura.uuid);
+        } catch (borradoErr) {
+          console.debug("borrar video local:", borradoErr);
+        }
       }
+      if (soportaCarpetaLocal && typeof carpetaLocal.removeEntry === "function") {
+        for (const nombre of [nombreVideo, nombreJson]) {
+          try {
+            await carpetaLocal.removeEntry(nombre);
+          } catch (borradoErr) {
+            console.debug("limpiar archivo local:", borradoErr);
+          }
+        }
+      }
+      return false;
     }
     return true;
   }
@@ -1269,6 +1286,17 @@
         if (!(blob instanceof Blob)) {
           actualizarEstadoEnvioFila(uuid, "error");
           mostrarError("developer.video_local_faltante");
+          mostrarEstado("developer.estado_error_envio");
+          return;
+        }
+        if (blob.size > MAX_VIDEO_BYTES) {
+          actualizarEstadoEnvioFila(uuid, "error");
+          mostrarError(
+            texto("error.api.developer_video_grande", {
+              max: Math.round(MAX_VIDEO_BYTES / (1024 * 1024)),
+            }),
+            true
+          );
           mostrarEstado("developer.estado_error_envio");
           return;
         }

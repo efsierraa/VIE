@@ -722,6 +722,11 @@ class DeveloperCapture(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
+    @property
+    def tiene_video(self) -> bool:
+        """La captura registra un video, aunque el archivo viva en el equipo local."""
+        return bool(self.sha256 or self.video_size or self.video_key)
+
 
 class DeveloperAccessAudit(Base):
     """Bitácora append-only de quién habilitó o revocó el modo developer.

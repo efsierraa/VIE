@@ -405,11 +405,12 @@ def test_validaciones_de_entrada_y_video_al_enviar(client, entorno):
         r = post(video_size="65")
         assert r.status_code == 413
 
-    # Una captura solo logs omite los campos de video.
+    # Una captura solo logs omite los campos de video y rechaza un cuerpo de video.
     r = client.post("/api/developer/capturas", data=_sin_video(_payload()))
     assert r.status_code == 200, r.text
     assert r.json()["captura"]["has_video"] is False
     assert r.json()["sidecar"]["capture"]["video"] is None
+    assert _enviar(client, r.json()["captura"]["uuid"], WEBM).status_code == 400
 
     # El contenido real se valida al enviar, en memoria y sin escribir archivos.
     r = client.post("/api/developer/capturas", data=_payload())
@@ -488,8 +489,8 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
         assert captura.email_message_id
         assert captura.email_error is None
 
-    # Reintento no reenvía ni necesita volver a subir el video.
-    r2 = client.post(f"/api/developer/capturas/{uuid}/enviar")
+    # Reintento no reenvía; si el cliente manda el video, se drena sin duplicar.
+    r2 = _enviar(client, uuid)
     assert r2.status_code == 200
     assert r2.json()["ya_enviado"] is True
     assert len(correo.envios) == 1
