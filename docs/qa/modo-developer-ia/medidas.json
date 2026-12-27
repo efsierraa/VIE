@@ -25,7 +25,7 @@
       "estado": "Se encontró 1 cámara.",
       "guardada": {
         "abierto": false,
-        "camara_guardada": "b8735c322443fe2d297a160fd3619598cbbe9375db12c71d4c88626c8a1a195d"
+        "camara_guardada": "a151557395a20513bed74d1e37be0835ce19f63dd3d5ff1e3320a30be3851a3a"
       }
     },
     "revision": {
@@ -34,8 +34,8 @@
       "preview_src_blob": true,
       "recorte_visible": true,
       "inicio_min": "0",
-      "inicio_max": "2.214",
-      "fin_max": "2.214",
+      "inicio_max": "2.215",
+      "fin_max": "2.215",
       "recorte_texto": "Tramo sugerido: 0,0 s – 2,2 s de 2,2 s. No se aplica al archivo: se conserva el video original completo.",
       "scroll_width": 1280,
       "client_width": 1280
@@ -67,17 +67,17 @@
       "aviso": "Captura guardada en tu equipo local.",
       "local_estado": "Carpeta local: test_material. El video y su JSON se guardan ahí; el servidor no conserva el video.",
       "archivos_locales": {
-        "captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.webm": {
-          "bytes": 80777,
+        "captura-57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb.webm": {
+          "bytes": 70687,
           "tipo": "video/webm"
         },
-        "captura-7ff986ac-3bf4-44b5-a6a2-c1b086786dc1.json": {
+        "captura-57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb.json": {
           "bytes": 5060,
           "tipo": "application/json"
         }
       },
       "camara_sidecar": {
-        "device_id": "b8735c322443fe2d297a160fd3619598cbbe9375db12c71d4c88626c8a1a195d",
+        "device_id": "a151557395a20513bed74d1e37be0835ce19f63dd3d5ff1e3320a30be3851a3a",
         "etiqueta": "fake_device_0",
         "facing_mode": "",
         "ancho_px": 640,
@@ -118,18 +118,18 @@
       "scroll_width": 1265,
       "client_width": 1265,
       "claves_indexed_db": [
-        "captura:7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
+        "captura:57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb"
       ],
-      "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
+      "uuid": "57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb"
     },
     "base_datos": {
-      "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1",
+      "uuid": "57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb",
       "label": "JTC000282490061",
       "video_key": null,
       "sidecar_key": "",
       "video_mime": "video/webm",
-      "video_size": 80777,
-      "sha256": "1216ef5de5bddfbc9f119fa052943cf7f8345d589c0f10602dabf21fc736d38a",
+      "video_size": 70687,
+      "sha256": "f8b98298281e5ddcb53a3032d1a93ce8781f57077eaf20f0b8512ebff3c5da36",
       "email_status": "no_enviado",
       "logs_json_cifrado": true,
       "metadata_json_cifrado": true
@@ -141,16 +141,16 @@
       "chip_envio": "no_configurado",
       "conserva_boton": true,
       "claves_indexed_db": [
-        "captura:7ff986ac-3bf4-44b5-a6a2-c1b086786dc1"
+        "captura:57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb"
       ],
       "base_datos": {
-        "uuid": "7ff986ac-3bf4-44b5-a6a2-c1b086786dc1",
+        "uuid": "57bbab1f-ef2e-4e68-a762-fe4b7c2cb0cb",
         "label": "JTC000282490061",
         "video_key": null,
         "sidecar_key": "",
         "video_mime": "video/webm",
-        "video_size": 80777,
-        "sha256": "1216ef5de5bddfbc9f119fa052943cf7f8345d589c0f10602dabf21fc736d38a",
+        "video_size": 70687,
+        "sha256": "f8b98298281e5ddcb53a3032d1a93ce8781f57077eaf20f0b8512ebff3c5da36",
         "email_status": "no_configurado",
         "logs_json_cifrado": true,
         "metadata_json_cifrado": true
