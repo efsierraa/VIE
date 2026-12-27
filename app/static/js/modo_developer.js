@@ -1071,8 +1071,17 @@
   // marca la confirmación a mano.
   let capturadorLectorEtiqueta = null;
 
+  function hayDialogoAbiertoEnDocumento() {
+    try {
+      return Boolean(document.querySelector && document.querySelector("dialog[open]"));
+    } catch (err) {
+      return false;
+    }
+  }
+
   function aplicarLecturaLectorEtiqueta(lectura) {
     if (!etiquetaInput) return;
+    if (hayDialogoAbiertoEnDocumento()) return;
     const valor = String(lectura || "").trim();
     if (!valor) {
       mostrarEstadoEtiquetaLector("");

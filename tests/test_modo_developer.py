@@ -419,6 +419,9 @@ function crearEntorno(conLector) {
     },
     createElement() { return crearElemento(); },
     createTextNode(texto) { return { textContent: texto }; },
+    querySelector(selector) {
+      return selector === "dialog[open]" && this.dialogoAbierto ? {} : null;
+    },
     addEventListener(tipo, fn) {
       (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
     },
@@ -478,6 +481,18 @@ const estado = entorno.documento.getElementById("developer-etiqueta-estado");
 const confirmacion = entorno.documento.getElementById("developer-confirmacion");
 etiqueta.disabled = false;
 confirmacion.checked = false;
+estado.hidden = true;
+
+entorno.documento.dialogoAbierto = true;
+entorno.capturador.opciones.alEscanear("ABC12345", {dentroCampo: false, terminal: "Enter"});
+const conDialogo = {
+  valor: etiqueta.value,
+  estado: estado.textContent,
+  estadoOculto: estado.hidden,
+  disabled: etiqueta.disabled,
+  eventos: etiqueta._eventos.slice(),
+};
+entorno.documento.dialogoAbierto = false;
 
 entorno.capturador.opciones.alEscanear(" JTC000282490061 ", {dentroCampo: false, terminal: "Enter"});
 const valida = {
@@ -539,7 +554,7 @@ etiquetaSinLector.value = "MANUAL-456";
 etiquetaSinLector.dispatchEvent(new Event("input", {bubbles: true}));
 
 process.stdout.write(JSON.stringify({
-  valida, invalida, deshabilitada, manual, pagehide, pageshow,
+  conDialogo, valida, invalida, deshabilitada, manual, pagehide, pageshow,
   sinLector: {
     creado: sinLector.capturador.creado,
     valor: etiquetaSinLector.value,
@@ -556,6 +571,13 @@ process.stdout.write(JSON.stringify({
     )
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos["conDialogo"] == {
+        "valor": "",
+        "estado": "",
+        "estadoOculto": True,
+        "disabled": False,
+        "eventos": [],
+    }
     assert datos["valida"] == {
         "creado": 1,
         "valor": "JTC000282490061",
