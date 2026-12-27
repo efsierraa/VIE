@@ -247,13 +247,15 @@
       "client_width": 390
     },
     "historial_movil_camara": {
-      "abierto": true,
-      "scroll_width": 390,
-      "client_width": 390,
-      "dialogo_scroll_width": 356,
-      "dialogo_client_width": 356,
-      "restauracion": false,
-      "estabilizacion": true
+      "estado": {
+        "abierto": true,
+        "scroll_width": 390,
+        "client_width": 390,
+        "dialogo_scroll_width": 356,
+        "dialogo_client_width": 356,
+        "restauracion": false,
+        "estabilizacion": true
+      }
     }
   },
   "errores_consola_esperados": [],

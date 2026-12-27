@@ -325,9 +325,145 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     assert "guardarRestauracionIa" not in codigo
     assert "vie_restauracion_ia" not in codigo
     assert 'addEventListener("pageshow"' in codigo
+    assert codigo.index("if (!video") < codigo.index("forzarRestauracionDeveloper();")
+    assert codigo.index("if (!video") < codigo.index('addEventListener("pageshow"')
     assert "dialogo-config-camara" not in codigo
     assert "config-camara-form" not in codigo
     assert "abrirConfigCamaraDev" not in codigo
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_pageshow_idempotente_y_limitado_a_developer():
+    script = r"""
+const listeners = {};
+const llamadas = [];
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+  };
+}
+
+function crearDocumento(conLab) {
+  const elementos = new Map();
+  return {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!conLab && id === "developer-video") return null;
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+  };
+}
+
+function crearVentana() {
+  return {
+    location: { pathname: "/developer" },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener(tipo, fn) {
+      const lista = listeners[tipo] || [];
+      const indice = lista.indexOf(fn);
+      if (indice >= 0) lista.splice(indice, 1);
+    },
+    RestauracionBarras: {
+      forzarRestauracionIa(activo) {
+        llamadas.push(activo);
+        return true;
+      },
+    },
+  };
+}
+
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+global.document = crearDocumento(false);
+global.window = crearVentana();
+require(ruta);
+const sinLab = {
+  pageshow: (listeners.pageshow || []).length,
+  llamadas: llamadas.length,
+};
+
+delete require.cache[ruta];
+global.document = crearDocumento(true);
+global.window = crearVentana();
+global.window.location.pathname = "/guarda";
+require(ruta);
+const fueraDeveloper = {
+  pageshow: (listeners.pageshow || []).length,
+  llamadas: llamadas.length,
+};
+
+delete require.cache[ruta];
+global.window = crearVentana();
+require(ruta);
+const listenerInicial = (listeners.pageshow || []).length;
+const llamadasIniciales = llamadas.length;
+
+delete require.cache[ruta];
+require(ruta);
+const listenerTrasRecargar = (listeners.pageshow || []).length;
+const llamadasTrasRecargar = llamadas.length;
+
+const manejadores = listeners.pageshow || [];
+for (const fn of manejadores) fn({ persisted: false });
+const llamadasPersistedFalse = llamadas.length;
+for (const fn of manejadores) fn({ persisted: true });
+const llamadasPersistedTrue = llamadas.length;
+global.window.location.pathname = "/guarda";
+for (const fn of manejadores) fn({ persisted: true });
+const llamadasFueraDeveloper = llamadas.length;
+global.window.location.pathname = "/developer";
+for (const fn of manejadores) fn({ persisted: true });
+const llamadasVueltaDeveloper = llamadas.length;
+
+process.stdout.write(JSON.stringify({
+  sinLab, fueraDeveloper,
+  listenerInicial, listenerTrasRecargar,
+  llamadasIniciales, llamadasTrasRecargar,
+  llamadasPersistedFalse, llamadasPersistedTrue,
+  llamadasFueraDeveloper, llamadasVueltaDeveloper,
+}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos == {
+        "sinLab": {"pageshow": 0, "llamadas": 0},
+        "fueraDeveloper": {"pageshow": 0, "llamadas": 0},
+        "listenerInicial": 1,
+        "listenerTrasRecargar": 1,
+        "llamadasIniciales": 1,
+        "llamadasTrasRecargar": 2,
+        "llamadasPersistedFalse": 2,
+        "llamadasPersistedTrue": 3,
+        "llamadasFueraDeveloper": 3,
+        "llamadasVueltaDeveloper": 4,
+    }
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -339,6 +475,11 @@ const listeners = {};
 global.window = {
   location: { pathname: "/developer" },
   addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+  removeEventListener(tipo, fn) {
+    const lista = listeners[tipo] || [];
+    const indice = lista.indexOf(fn);
+    if (indice >= 0) lista.splice(indice, 1);
+  },
 };
 global.document = {};
 global.localStorage = {
@@ -346,10 +487,24 @@ global.localStorage = {
   setItem(clave, valor) { escrituras.push([clave, String(valor)]); store.set(clave, String(valor)); },
   removeItem(clave) { escrituras.push([clave, null]); store.delete(clave); },
 };
-const api = require("./app/static/js/restauracion_barras.js");
+const ruta = require.resolve("./app/static/js/restauracion_barras.js");
+const primeraApi = require(ruta);
+delete require.cache[ruta];
+const api = require(ruta);
+const rutas = {
+  developer: api.rutaEsDeveloper("/developer"),
+  conBarra: api.rutaEsDeveloper("/developer/"),
+  subruta: api.rutaEsDeveloper("/developer/otra"),
+  guarda: api.rutaEsDeveloper("/guarda"),
+  vacia: api.rutaEsDeveloper(""),
+  nula: api.rutaEsDeveloper(null),
+};
+const pagehideListeners = (listeners.pagehide || []).length;
 const antes = api.restauracionIaActiva();
 const forzado = api.forzarRestauracionIa(true);
 const forzada = api.restauracionIaActiva();
+const forzadaPura = api.restauracionForzadaActiva();
+const forzadaPrimeraApi = primeraApi.restauracionIaActiva();
 const trasForzar = store.get("vie_restauracion_ia");
 const guardarForzadoTrue = api.guardarRestauracionIa(true);
 const guardarForzadoFalse = api.guardarRestauracionIa(false);
@@ -362,20 +517,33 @@ const forzadoDeNuevo = api.forzarRestauracionIa(true);
 const activaDeNuevo = api.restauracionIaActiva();
 const liberada = api.forzarRestauracionIa(false);
 const trasLiberarApi = api.restauracionIaActiva();
-api.forzarRestauracionIa(true);
+const forzarParaRuta = api.forzarRestauracionIa(true);
 window.location.pathname = "/guarda";
 const fueraDeDeveloper = api.restauracionIaActiva();
+const forzadaFuera = api.restauracionForzadaActiva();
+window.location.pathname = "/developer";
+const sigueForzadaTrasConsultar = api.restauracionIaActiva();
+window.location.pathname = "/guarda";
 const forzarEnGuarda = api.forzarRestauracionIa(true);
-const sigueFuera = api.restauracionIaActiva();
+window.location.pathname = "/developer";
+const trasVolverDeveloper = api.restauracionIaActiva();
+const guardarDeveloperSinForzar = api.guardarRestauracionIa(true);
+const trasGuardarDeveloperSinForzar = store.get("vie_restauracion_ia");
+const guardarDeveloperSinForzarFalse = api.guardarRestauracionIa(false);
+const trasGuardarDeveloperSinForzarFalse = store.get("vie_restauracion_ia");
 store.set("vie_restauracion_ia", "1");
+window.location.pathname = "/guarda";
 const guardaConPreferencia = api.restauracionIaActiva();
 const guardarEnGuarda = api.guardarRestauracionIa(false);
 const trasGuardarEnGuarda = store.get("vie_restauracion_ia");
 process.stdout.write(JSON.stringify({
-  antes, forzado, forzada, trasForzar,
+  rutas, pagehideListeners,
+  antes, forzado, forzada, forzadaPura, forzadaPrimeraApi, trasForzar,
   guardarForzadoTrue, guardarForzadoFalse, siguenForzada, trasGuardarForzado, escriturasForzado,
-  trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi,
-  fueraDeDeveloper, forzarEnGuarda, sigueFuera,
+  trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi, forzarParaRuta,
+  fueraDeDeveloper, forzadaFuera, sigueForzadaTrasConsultar, forzarEnGuarda,
+  trasVolverDeveloper, guardarDeveloperSinForzar, trasGuardarDeveloperSinForzar,
+  guardarDeveloperSinForzarFalse, trasGuardarDeveloperSinForzarFalse,
   guardaConPreferencia, guardarEnGuarda, trasGuardarEnGuarda,
   escrituras,
 }));
@@ -390,9 +558,20 @@ process.stdout.write(JSON.stringify({
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
+        "rutas": {
+            "developer": True,
+            "conBarra": True,
+            "subruta": False,
+            "guarda": False,
+            "vacia": False,
+            "nula": False,
+        },
+        "pagehideListeners": 1,
         "antes": False,
         "forzado": True,
         "forzada": True,
+        "forzadaPura": True,
+        "forzadaPrimeraApi": True,
         "trasForzar": "0",
         "guardarForzadoTrue": False,
         "guardarForzadoFalse": False,
@@ -404,13 +583,24 @@ process.stdout.write(JSON.stringify({
         "activaDeNuevo": True,
         "liberada": False,
         "trasLiberarApi": False,
+        "forzarParaRuta": True,
         "fueraDeDeveloper": False,
+        "forzadaFuera": False,
+        "sigueForzadaTrasConsultar": True,
         "forzarEnGuarda": False,
-        "sigueFuera": False,
+        "trasVolverDeveloper": False,
+        "guardarDeveloperSinForzar": True,
+        "trasGuardarDeveloperSinForzar": "1",
+        "guardarDeveloperSinForzarFalse": True,
+        "trasGuardarDeveloperSinForzarFalse": "0",
         "guardaConPreferencia": True,
         "guardarEnGuarda": True,
         "trasGuardarEnGuarda": "0",
-        "escrituras": [["vie_restauracion_ia", "0"]],
+        "escrituras": [
+            ["vie_restauracion_ia", "1"],
+            ["vie_restauracion_ia", "0"],
+            ["vie_restauracion_ia", "0"],
+        ],
     }
 
 

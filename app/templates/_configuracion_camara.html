@@ -1,4 +1,4 @@
-{# Contrato del diálogo: mostrar_restauracion_camara y mostrar_estabilizacion_camara (bool, por defecto true) y ayuda_config_camara_clave (clave i18n opcional). #}
+{# Contrato del diálogo: mostrar_restauracion_camara y mostrar_estabilizacion_camara (bool, por defecto true) y ayuda_config_camara_clave (clave i18n opcional). mostrar_estabilizacion_camara controla la presencia de #config-camara-estabilizacion y #config-camara-estabilizacion-sin-modulo; el JS del diálogo tolera que esos controles no existan. #}
 {% set mostrar_restauracion_camara = mostrar_restauracion_camara if mostrar_restauracion_camara is defined else true %}
 {% set mostrar_estabilizacion_camara = mostrar_estabilizacion_camara if mostrar_estabilizacion_camara is defined else true %}
 <dialog id="dialogo-config-camara" class="dialogo-camara" aria-labelledby="config-camara-titulo" aria-describedby="config-camara-ayuda">

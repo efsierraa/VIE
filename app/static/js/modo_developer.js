@@ -10,10 +10,9 @@
   // memoria (RestauracionBarras.forzarRestauracionIa) y no persiste en el
   // navegador. Se aplica al iniciar, antes de usar la cámara y al volver desde
   // bfcache (pagehide limpia la sobrescritura para no filtrarla a otras rutas).
-  forzarRestauracionDeveloper();
-  window.addEventListener("pageshow", () => {
-    forzarRestauracionDeveloper();
-  });
+  // El manejador de pageshow se guarda en window para no duplicarlo si el
+  // script se evalúa de nuevo.
+  const CLAVE_HANDLER_PAGESHOW = "__vieModoDeveloperPageshow";
 
   const $ = (id) => document.getElementById(id);
   const video = $("developer-video");
@@ -48,15 +47,53 @@
   const botonElegirCarpeta = $("developer-elegir-carpeta");
   if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) return;
 
-  function forzarRestauracionDeveloper() {
-    if (!window.RestauracionBarras
-      || typeof window.RestauracionBarras.forzarRestauracionIa !== "function") return;
+  function rutaEsDeveloper() {
     try {
-      window.RestauracionBarras.forzarRestauracionIa(true);
+      const loc = window.location;
+      if (!loc || typeof loc.pathname !== "string") return true;
+      const api = window.RestauracionBarras;
+      if (api && typeof api.rutaEsDeveloper === "function") {
+        return Boolean(api.rutaEsDeveloper(loc.pathname));
+      }
+      return loc.pathname === "/developer" || loc.pathname === "/developer/";
     } catch (err) {
-      console.debug("forzar restauración en developer:", err);
+      return false;
     }
   }
+
+  function forzarRestauracionDeveloper() {
+    if (!rutaEsDeveloper()) return false;
+    try {
+      if (!window.RestauracionBarras
+        || typeof window.RestauracionBarras.forzarRestauracionIa !== "function") return false;
+      return Boolean(window.RestauracionBarras.forzarRestauracionIa(true));
+    } catch (err) {
+      console.debug("forzar restauración en developer:", err);
+      return false;
+    }
+  }
+
+  function registrarPageshowDeveloper() {
+    if (!rutaEsDeveloper()) return;
+    let manejador = window[CLAVE_HANDLER_PAGESHOW];
+    if (typeof manejador === "function") return;
+    manejador = (evento) => {
+      if (!rutaEsDeveloper()) return;
+      if (evento && evento.persisted === false) return;
+      forzarRestauracionDeveloper();
+    };
+    try {
+      window[CLAVE_HANDLER_PAGESHOW] = manejador;
+    } catch (err) {
+      console.debug("registrar pageshow developer:", err);
+    }
+    window.addEventListener("pageshow", manejador);
+  }
+
+  // Solo se fuerza cuando la página del laboratorio está disponible; así un
+  // script cargado en otro contexto no altera RestauracionBarras globalmente.
+  forzarRestauracionDeveloper();
+  registrarPageshowDeveloper();
 
   const botones = {
     iniciar: $("developer-camara-iniciar"),
