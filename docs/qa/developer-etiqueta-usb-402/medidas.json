@@ -12,18 +12,19 @@
     "estado": "Etiqueta llenada con el lector USB; puedes corregirla.",
     "estado_oculto": false,
     "confirmacion_marcada": false,
-    "disabled": false,
-    "readOnly": false,
+    "deshabilitado": false,
+    "solo_lectura": false,
     "editable_tras_retroceso": "JTC000282490069"
   },
   "lectura_invalida": {
-    "lectura": "A".repeat(41),
+    "lectura": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "longitud": 41,
     "valor_conservado": "JTC000282490061",
-    "estado": "La lectura del lector USB no es una etiqueta válida: usa de 6 a 40 letras, números o guiones.",
+    "estado": "La lectura del lector USB no es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la etiqueta anterior.",
     "estado_oculto": false
   },
   "layout": {
-    "escritorio_1280": {"viewport": [1280, 900], "scrollWidth": 1280, "clientWidth": 1280},
-    "movil_390": {"viewport": [390, 844], "scrollWidth": 390, "clientWidth": 390, "inputWidth": 324, "estado_visible": true}
+    "escritorio_1280": {"viewport": [1280, 900], "scroll_width": 1280, "client_width": 1280},
+    "movil_390": {"viewport": [390, 844], "scroll_width": 390, "client_width": 390, "input_width": 324, "estado_visible": true}
   }
 }

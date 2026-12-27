@@ -1047,6 +1047,14 @@
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
   }
 
+  function etiquetaCumplePatron(valor) {
+    // Reinicia lastIndex por si un pattern futuro cambia a flags g/y.
+    PATRON_ETIQUETA.lastIndex = 0;
+    const cumple = PATRON_ETIQUETA.test(valor);
+    PATRON_ETIQUETA.lastIndex = 0;
+    return cumple;
+  }
+
   function mostrarEstadoEtiquetaLector(clave) {
     if (!etiquetaEstadoEl) return;
     etiquetaEstadoEl.textContent = clave ? texto(clave) : "";
@@ -1091,7 +1099,7 @@
       mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
       return;
     }
-    if (!PATRON_ETIQUETA.test(valor)) {
+    if (!etiquetaCumplePatron(valor)) {
       mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
       return;
     }
@@ -1588,7 +1596,7 @@
 
   function etiquetaValida() {
     const valor = String(etiquetaInput.value || "").trim();
-    return PATRON_ETIQUETA.test(valor) ? valor : "";
+    return etiquetaCumplePatron(valor) ? valor : "";
   }
 
   function hayConsentimiento() {
@@ -1952,7 +1960,7 @@
       estado.reader = window.EscaneoBarras.crearLector({
         video,
         detector: estado.detector,
-        validarTexto: (valor) => PATRON_ETIQUETA.test(valor),
+        validarTexto: (valor) => etiquetaCumplePatron(valor),
       });
       estado.camara = true;
       estado.sinGrabadora = !elegirMime();

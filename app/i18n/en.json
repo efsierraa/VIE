@@ -3505,7 +3505,7 @@
   "developer.etiqueta_title": "6 to 40 letters, digits, or hyphens",
   "developer.etiqueta_placeholder": "E.g.: JTC000282490061",
   "developer.lector_etiqueta_llena": "Label filled by the USB reader; you can correct it.",
-  "developer.lector_etiqueta_invalida": "The USB reader output is not a valid label: use 6 to 40 letters, digits, or hyphens.",
+  "developer.lector_etiqueta_invalida": "The USB reader output is not a valid label: use 6 to 40 letters, digits, or hyphens. The previous label is kept.",
   "developer.lector_etiqueta_bloqueada": "Reading not applied: the label field is locked while the capture is saved or sent.",
   "developer.camara_iniciar": "Open camera",
   "developer.camara_detener": "Close camera",

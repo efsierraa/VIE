@@ -28,7 +28,8 @@
   `JTC000282490069` sin deshabilitar el campo y ocultaron el aviso del lector.
 - **Lectura inválida:** con una etiqueta válida ya cargada, una ráfaga de 41 `A`
   se rechazó sin sobrescribir `JTC000282490061` y mostró «La lectura del lector USB no
-  es una etiqueta válida: usa de 6 a 40 letras, números o guiones.».
+  es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la
+  etiqueta anterior.».
 - **Layout:** `scrollWidth == clientWidth` en escritorio (`1280/1280`) y móvil
   (`390/390`); en móvil el campo mide 324 px y el aviso queda visible.
 
