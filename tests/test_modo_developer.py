@@ -862,7 +862,7 @@ def test_cli_registra_fila_ausente_con_sidecar_validado(client, entorno, tmp_pat
     cli = _cli_marcar_ingesta()
 
     assert cli.main(["--json", str(ruta_json), "--aplicar"]) == 2
-    assert "usa --registrar" in capsys.readouterr().err
+    assert "Usa --registrar" in capsys.readouterr().err
     with SessionLocal() as db:
         assert db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).count() == 0
 

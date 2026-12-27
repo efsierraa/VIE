@@ -78,7 +78,7 @@ def _resumen(payload: dict) -> list[str]:
         f"Captura: {payload['uuid']}",
         f"Etiqueta: {payload['label']} ({payload['label_status']})",
         f"Video: {video}",
-        f"Cuenta: {payload['account_username']} ({payload['account_role'] or 'sin rol'}) · conjunto {payload['account_conjunto_code']}",
+        f"Cuenta: rol {payload['account_role'] or 'sin rol'} (usuario y conjunto verificados contra la base)",
     ]
 
 
@@ -160,9 +160,12 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Estado: {_estado(captura)}")
                 return 0
             if not args.registrar:
+                sin_fila = modo_developer.CapturaInvalida(
+                    "error.api.developer_captura_no_encontrada"
+                )
                 print(
-                    "No existe una fila para ese UUID en developer_captures; "
-                    "usa --registrar para importar el sidecar validado.",
+                    f"{_texto_error(sin_fila)} "
+                    "Usa --registrar para importar el sidecar validado.",
                     file=sys.stderr,
                 )
                 return 2
