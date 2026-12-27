@@ -690,7 +690,7 @@ class DeveloperCapture(Base):
     # Columnas heredadas del almacenamiento en disco del servidor; las filas
     # nuevas las dejan vacías porque el video vive en el equipo local.
     video_key = Column(String(200), nullable=True)
-    sidecar_key = Column(String(200), nullable=False, default="", server_default=text("''"))
+    sidecar_key = Column(String(200), nullable=False, default="", server_default="")
     video_mime = Column(String(80), nullable=True)
     video_size = Column(Integer, nullable=False, default=0, server_default="0")
     sha256 = Column(String(64), nullable=True)
@@ -705,8 +705,8 @@ class DeveloperCapture(Base):
     umbrales_json = Column(Text, nullable=False, default="{}", server_default="{}")
     # Sidecar reconstruible: logs acotados y metadatos validados del cliente;
     # se cifran en reposo como el resto de contenido de usuario.
-    logs_json = Column(pii.PiiText, nullable=False, default="[]", server_default="[]")
-    metadata_json = Column(pii.PiiText, nullable=False, default="{}", server_default="{}")
+    logs_json = Column(pii.PiiText, nullable=False, default="[]")
+    metadata_json = Column(pii.PiiText, nullable=False, default="{}")
     consentimiento_at = Column(DateTime, nullable=False)
     email_status = Column(
         String(20), default="no_enviado", server_default="no_enviado", nullable=False
