@@ -562,7 +562,7 @@ def resumen(
 
     No devuelve IP ni datos por debajo de la agregación por hora/país/ciudad.
     `promedio` divide el total entre buckets de la serie, `pico` es el bucket
-    con más páginas vistas, `variacion_porcentaje` compara con el periodo
+    con más visitas de página, `variacion_porcentaje` compara con el periodo
     anterior (None si aquel tenía 0) y `con_ciudad` resume la cobertura de
     ubicación conocida.
     """
