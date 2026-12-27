@@ -105,22 +105,6 @@ function leerCamaraGuardada() {
   }
 }
 
-function guardarCamaraSeleccionada(deviceId) {
-  const valor = deviceId === null || deviceId === undefined ? "" : String(deviceId);
-  const modulo = window.CamaraDispositivo;
-  if (modulo && typeof modulo.guardarCamaraSeleccionada === "function") {
-    return modulo.guardarCamaraSeleccionada(valor);
-  }
-  try {
-    if (valor) localStorage.setItem(CLAVE_CAMARA_PORTERIA, valor);
-    else localStorage.removeItem(CLAVE_CAMARA_PORTERIA);
-    return true;
-  } catch (err) {
-    console.error("guardar preferencia de cámara:", err);
-    return false;
-  }
-}
-
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
@@ -260,24 +244,6 @@ async function cargarRestauracionBarrasSiActiva() {
   }
 }
 
-function estadoRestauracionIa() {
-  const api = apiRestauracionBarras();
-  return { api, activa: preferenciaRestauracionIaActiva() };
-}
-
-function guardarPreferenciaRestauracionIa(activa) {
-  const api = apiRestauracionBarras();
-  if (!api) {
-    console.error("guardar preferencia de restauración: módulo no disponible");
-    return false;
-  }
-  const escrito = api.guardarRestauracionIa(activa);
-  if (!escrito) return false;
-  if (!activa && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
-  actualizarEstadoRestauracion();
-  return true;
-}
-
 function actualizarEstadoRestauracion() {
   const estado = document.getElementById("estado-restauracion");
   if (!estado) return;
@@ -305,21 +271,6 @@ function apiEstabilizacionImagen() {
   const tieneGuardado = typeof api.guardarEstabilizacion === "function";
   const tieneClave = typeof api.CLAVE_ESTABILIZACION === "string";
   return tieneLectura && tieneGuardado && tieneClave ? api : null;
-}
-
-function claveEstabilizacionImagen() {
-  const api = apiEstabilizacionImagen();
-  return api ? api.CLAVE_ESTABILIZACION : "";
-}
-
-function preferenciaEstabilizacionActiva() {
-  const api = apiEstabilizacionImagen();
-  return api ? Boolean(api.estabilizacionActiva()) : false;
-}
-
-function guardarPreferenciaEstabilizacion(activa) {
-  const api = apiEstabilizacionImagen();
-  return api ? Boolean(api.guardarEstabilizacion(activa)) : false;
 }
 
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({

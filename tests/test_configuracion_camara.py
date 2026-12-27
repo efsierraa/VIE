@@ -1,5 +1,6 @@
 """Pruebas de presencia del menú de configuración de cámara en portería."""
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -406,3 +407,464 @@ def test_zoom_compartido_y_camara_de_documentos():
     porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
     assert "function activarZoomCamara" not in porteria
     assert "ocultarZoomCamara(contenedorZoom)" in porteria
+
+FAKE_DOM_JS = r"""
+const config = globalThis.__config || {};
+class FakeElement {
+  constructor(id){
+    this.id = id || '';
+    this.tagName = String(id || 'div').toUpperCase();
+    this.dataset = {}; this.style = {}; this.children = []; this.rows = []; this.options = [];
+    this.value = ''; this.checked = false; this.disabled = false; this.hidden = false;
+    this.textContent = ''; this.listeners = {}; this.attrs = {}; this.isConnected = true;
+    this.open = false; this.focused = false; this.parentNode = null; this.nonce = '';
+    this.classList = {add(){}, remove(){}, toggle(){}, contains(){return false;}};
+  }
+  addEventListener(t, fn){ (this.listeners[t] ||= []).push(fn); }
+  removeEventListener(t, fn){ if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter(f => f !== fn); }
+  setAttribute(k, v){ this.attrs[k] = String(v); if (k === 'nonce') this.nonce = String(v); }
+  getAttribute(k){ return this.attrs[k] ?? null; }
+  removeAttribute(k){ delete this.attrs[k]; }
+  appendChild(c){ this.children.push(c); if (c) c.parentNode = this; if (this.options) this.options.push(c); return c; }
+  append(...nodos){ for (const c of nodos) this.appendChild(c); }
+  replaceChildren(...nodos){ this.children = []; if (this.options) this.options = []; for (const c of nodos) this.appendChild(c); }
+  insertBefore(c){ this.children.push(c); if (this.options) this.options.push(c); return c; }
+  add(c){ if (c) { this.children.push(c); if (this.options) this.options.push(c); } }
+  remove(){
+    this.isConnected = false;
+    if (this.parentNode && this.parentNode.children) {
+      this.parentNode.children = this.parentNode.children.filter(c => c !== this);
+    }
+    if (this.parentNode && this.parentNode.options) {
+      this.parentNode.options = this.parentNode.options.filter(c => c !== this);
+    }
+  }
+  querySelector(){ return null; }
+  querySelectorAll(){ return []; }
+  closest(){ return null; }
+  contains(nodo){ return nodo === this || this.children.includes(nodo); }
+  focus(){ this.focused = true; }
+  showModal(){ this.open = true; }
+  show(){ this.open = true; }
+  close(){ this.open = false; for (const fn of (this.listeners.close || [])) fn({}); }
+  getBoundingClientRect(){ return {left:0,right:100,top:0,bottom:100}; }
+  getClientRects(){ return this.isConnected ? [{}] : []; }
+}
+globalThis.FakeElement = FakeElement;
+function FakeOption(texto, valor){ const opcion = new FakeElement('option'); opcion.textContent = texto || ''; opcion.value = valor || ''; return opcion; }
+globalThis.Option = FakeOption;
+const elementos = new Map();
+function el(id){ if(!elementos.has(id)) elementos.set(id, new FakeElement(id)); return elementos.get(id); }
+['dialogo-config-camara','config-camara-cerrar','config-camara-cancelar','config-camara-form','config-camara-select','config-camara-permitir','config-camara-guardar','config-camara-estabilizacion','config-camara-estabilizacion-sin-modulo','config-camara-restauracion-ia','config-camara-restauracion-ayuda','config-camara-aviso','config-camara-estado','menu-toggle','estado-restauracion'].forEach(el);
+if (config.sinRestauracion) elementos.delete('config-camara-restauracion-ia');
+if (config.sinEstabilizacion) elementos.delete('config-camara-estabilizacion');
+el('config-camara-form').setAttribute('aria-busy','false');
+el('config-camara-guardar').disabled = Boolean(config.guardarInicialDeshabilitado);
+if (config.estadoTextoInicial) el('estado-restauracion').textContent = config.estadoTextoInicial;
+globalThis.__elementos = elementos;
+const document = {
+  getElementById(id){ return elementos.get(id) || null; },
+  querySelector(){ return null; },
+  querySelectorAll(){ return []; },
+  addEventListener(t,fn){ (this.listeners[t] ||= []).push(fn); },
+  listeners: {},
+  createElement(tag){ return new FakeElement(tag); },
+  body: new FakeElement('body'),
+  head: new FakeElement('head'),
+  documentElement: new FakeElement('html'),
+  readyState: 'complete',
+  activeElement: null,
+  currentScript: null,
+};
+if (config.currentScriptNonce) {
+  const propio = new FakeElement('script');
+  if (config.currentScriptNonce.soloAtributo) propio.attrs.nonce = config.currentScriptNonce.valor;
+  else propio.nonce = config.currentScriptNonce.valor;
+  document.currentScript = propio;
+}
+const almacen = new Map(Object.entries(config.localStorage || {}));
+const localStorage = {
+  getItem(k){ return almacen.has(k) ? almacen.get(k) : null; },
+  setItem(k,v){ almacen.set(k,String(v)); },
+  removeItem(k){ almacen.delete(k); },
+};
+globalThis.__almacen = almacen;
+function cerrarMenuFlotante(){ globalThis.menuCerrado = true; }
+const t = (k) => k;
+const tSeguro = (k) => k;
+const window = {
+  addEventListener(t, fn){ (this.listeners[t] ||= []).push(fn); },
+  listeners: {},
+  localStorage, t, tSeguro,
+  location: { origin: 'http://localhost' },
+  matchMedia(){ return {matches:false, addEventListener(){}}; },
+  CamaraDispositivo:{
+    leerCamaraGuardada(){ return almacen.get('vie_camara_id') || ''; },
+    guardarCamaraSeleccionada(v){
+      if (v) almacen.set('vie_camara_id', String(v)); else almacen.delete('vie_camara_id');
+      globalThis.camGuardada = v;
+      return true;
+    },
+    restriccionesVideoCamara(o){ return o; },
+    esErrorCamaraNoDisponible(){ return false; },
+  },
+  cerrarMenuFlotante,
+};
+if (!config.sinEstabilizacionModulo) {
+  window.EstabilizacionImagen = {
+    CLAVE_ESTABILIZACION:'vie_estabilizacion_imagen',
+    estabilizacionActiva(){ return almacen.get('vie_estabilizacion_imagen') === '1'; },
+    guardarEstabilizacion(v){ almacen.set('vie_estabilizacion_imagen', v ? '1' : '0'); globalThis.estGuardada = v; return true; },
+  };
+}
+if (!config.sinRestauracionModulo) {
+  window.RestauracionBarras = {
+    CLAVE_RESTAURACION_IA:'vie_restauracion_ia',
+    restauracionIaActiva(){ return almacen.get('vie_restauracion_ia') === '1'; },
+    guardarRestauracionIa(v){ almacen.set('vie_restauracion_ia', v ? '1' : '0'); globalThis.restGuardada = v; return true; },
+    textoRestauracionDesactivada(){ return 'restauracion'; },
+    liberarModelosCargados(){},
+  };
+}
+const enumerar = config.dispositivos || [{kind:'videoinput', deviceId:'cam-a', label:'Cam A'}];
+const navigator = {
+  mediaDevices:{
+    enumerateDevices: async () => enumerar,
+    getUserMedia: config.getUserMediaPendiente
+      ? () => new Promise((res, rej) => { globalThis.__resolverPermiso = res; globalThis.__rechazarPermiso = rej; })
+      : async () => ({getTracks(){ return [{stop(){}}]; }}),
+    addEventListener(){},
+  }
+};
+globalThis.window = window; globalThis.document = document; globalThis.localStorage = localStorage;
+globalThis.navigator = navigator; globalThis.Element = FakeElement; globalThis.HTMLElement = FakeElement;
+globalThis.cerrarMenuFlotante = cerrarMenuFlotante; globalThis.t = t; globalThis.tSeguro = tSeguro;
+"""
+
+
+def _script_node(cuerpo: str, config: dict | None = None) -> str:
+    config_json = json.dumps(config or {})
+    setup = FAKE_DOM_JS.replace("globalThis.__config || {}", config_json)
+    return (
+        "const fs = require('fs');\n"
+        "const vm = require('vm');\n"
+        "const codigo = fs.readFileSync(process.argv[1], 'utf8');\n"
+        f"const config = {config_json};\n"
+        "const ctx = vm.createContext({console, setTimeout, clearTimeout, setInterval, clearInterval, Blob: class {}, FormData: class {}});\n"
+        "if (config.sinURL) { ctx.URL = undefined; } else { ctx.URL = URL; }\n"
+        f"vm.runInContext({json.dumps(setup)}, ctx);\n"
+        "vm.runInContext(codigo, ctx);\n"
+        + cuerpo
+    )
+
+
+def _ejecutar_node(script: str, *args: str, timeout: int = 30) -> dict:
+    r = subprocess.run(
+        ["node", "-e", script, "app/static/js/configuracion_camara.js", *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_configuracion_camara_sin_var_y_apis_modernos_incompatibles():
+    codigo = Path("app/static/js/configuracion_camara.js").read_text(encoding="utf-8")
+    assert not re.search(r"\bvar\b", codigo)
+    assert not re.search(r"\?\.|\?\?", codigo)
+    base = Path("app/templates/base.html").read_text(encoding="utf-8")
+    linea = next(linea for linea in base.splitlines() if "/static/js/configuracion_camara.js" in linea)
+    assert '{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %}' in linea
+
+
+FALLBACK_URL_SCRIPT = """
+const api = ctx.window.ConfiguracionCamara;
+const estado = ctx.document.getElementById('estado-restauracion');
+estado.dataset.moduloRestauracion = process.argv[2];
+api.abrir();
+const head = ctx.document.head;
+const primero = head.children[0];
+const salida = {scripts: head.children.length, src: primero ? primero.src : null};
+if (primero && typeof primero.onerror === 'function') primero.onerror();
+console.log(JSON.stringify(salida));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.parametrize(
+    ("url", "esperado"),
+    [
+        ("/static/js/restauracion_barras.js?v=123", "/static/js/restauracion_barras.js?v=123"),
+        ("/static/js/restauracion_barras.js?v=123#frag", "/static/js/restauracion_barras.js?v=123"),
+        ("//evil.example/static/js/restauracion_barras.js", None),
+        ("/static/js/restauracion_barras.js.extra", None),
+        ("/static/js/restauracion_barras.js/../otro.js", None),
+        ("/static/js/../static/js/restauracion_barras.js", None),
+        ("/otra/static/js/restauracion_barras.js", None),
+        ("https://evil.example/static/js/restauracion_barras.js", None),
+    ],
+)
+def test_url_modulo_restauracion_fallback_estricta(url, esperado):
+    config = {"sinURL": True, "sinRestauracionModulo": True}
+    datos = _ejecutar_node(_script_node(FALLBACK_URL_SCRIPT, config), url)
+    if esperado is None:
+        assert datos["scripts"] == 0
+    else:
+        assert datos == {"scripts": 1, "src": esperado}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.parametrize("solo_atributo", [False, True])
+def test_configuracion_camara_propaga_nonce_al_script_dinamico(solo_atributo):
+    config = {
+        "sinRestauracionModulo": True,
+        "currentScriptNonce": {"valor": "nonce-prueba", "soloAtributo": solo_atributo},
+    }
+    cuerpo = """
+const api = ctx.window.ConfiguracionCamara;
+const estado = ctx.document.getElementById('estado-restauracion');
+estado.dataset.moduloRestauracion = process.argv[2];
+api.abrir();
+const head = ctx.document.head;
+const script = head.children[0];
+const salida = {
+  scripts: head.children.length,
+  src: script ? script.src : null,
+  nonce: script ? script.nonce : null,
+  attr: script ? script.getAttribute('nonce') : null,
+};
+if (script && typeof script.onerror === 'function') script.onerror();
+console.log(JSON.stringify(salida));
+"""
+    datos = _ejecutar_node(
+        _script_node(cuerpo, config),
+        "/static/js/restauracion_barras.js?v=9",
+    )
+    assert datos == {
+        "scripts": 1,
+        "src": "/static/js/restauracion_barras.js?v=9",
+        "nonce": "nonce-prueba",
+        "attr": "nonce-prueba",
+    }
+
+
+def test_carga_pendiente_de_restauracion_ignorada_tras_cerrar():
+    cuerpo = """
+const api = ctx.window.ConfiguracionCamara;
+const dialogo = ctx.document.getElementById('dialogo-config-camara');
+const estado = ctx.document.getElementById('estado-restauracion');
+estado.textContent = 'inicial';
+estado.hidden = true;
+estado.dataset.moduloRestauracion = '/static/js/restauracion_barras.js?v=1';
+api.abrir();
+const script = ctx.document.head.children[0];
+const antes = {abierto: dialogo.open, script: Boolean(script), texto: estado.textContent, oculto: estado.hidden};
+api.cerrar();
+ctx.window.RestauracionBarras = {
+  CLAVE_RESTAURACION_IA:'vie_restauracion_ia',
+  restauracionIaActiva(){ return true; },
+  guardarRestauracionIa(){ return true; },
+  textoRestauracionDesactivada(){ return 'api'; },
+  liberarModelosCargados(){},
+};
+if (script && typeof script.onload === 'function') script.onload();
+setTimeout(() => {
+  const despues = {cerrado: !dialogo.open, texto: estado.textContent, oculto: estado.hidden};
+  api.abrir();
+  const reabierto = {abierto: dialogo.open, texto: estado.textContent, oculto: estado.hidden};
+  api.cerrar();
+  console.log(JSON.stringify({antes, despues, reabierto}));
+}, 20);
+"""
+    config = {
+        "sinRestauracionModulo": True,
+        "localStorage": {"vie_restauracion_ia": "1"},
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["antes"] == {
+        "abierto": True,
+        "script": True,
+        "texto": "inicial",
+        "oculto": True,
+    }
+    assert datos["despues"] == {"cerrado": True, "texto": "inicial", "oculto": True}
+    assert datos["reabierto"] == {"abierto": True, "texto": "api", "oculto": True}
+
+
+def test_fallo_restauracion_se_resetea_al_cerrar_y_sin_casilla():
+    cuerpo = """
+const api = ctx.window.ConfiguracionCamara;
+const estado = ctx.document.getElementById('estado-restauracion');
+estado.dataset.moduloRestauracion = '/otro/modulo.js';
+api.abrir();
+const fallo = {texto: estado.textContent, oculto: estado.hidden};
+api.cerrar();
+api.inicializar();
+const trasCierre = {texto: estado.textContent, oculto: estado.hidden};
+api.abrir();
+const checkbox = ctx.document.getElementById('config-camara-restauracion-ia');
+ctx.__elementos.delete('config-camara-restauracion-ia');
+api.inicializar();
+ctx.__elementos.set('config-camara-restauracion-ia', checkbox);
+api.inicializar();
+const trasSinCasilla = {texto: estado.textContent, oculto: estado.hidden};
+console.log(JSON.stringify({fallo, trasCierre, trasSinCasilla}));
+"""
+    config = {
+        "sinRestauracionModulo": True,
+        "estadoTextoInicial": "base",
+        "localStorage": {"vie_restauracion_ia": "1"},
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["fallo"] == {"texto": "js.porteria.restauracion_no_disponible", "oculto": False}
+    assert datos["trasCierre"] == {"texto": "base", "oculto": True}
+    assert datos["trasSinCasilla"] == {"texto": "base", "oculto": True}
+
+
+def test_permiso_en_curso_bloquea_guardar_y_restaura_estado():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const select = ctx.document.getElementById('config-camara-select');
+  const guardar = ctx.document.getElementById('config-camara-guardar');
+  const form = ctx.document.getElementById('config-camara-form');
+  const permitir = ctx.document.getElementById('config-camara-permitir');
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const listo = {opciones: select.options.length, guardarDeshabilitado: guardar.disabled};
+  select.value = 'cam-a';
+  for (const fn of permitir.listeners.click || []) fn({});
+  const durante = {guardarDeshabilitado: guardar.disabled, busy: form.getAttribute('aria-busy')};
+  for (const fn of form.listeners.submit || []) fn({preventDefault(){}});
+  const trasSubmit = {abierto: dialogo.open, camara: ctx.camGuardada ?? null};
+  ctx.__resolverPermiso({getTracks(){ return [{stop(){}}]; }});
+  await new Promise(r => setTimeout(r, 20));
+  const trasPermiso = {
+    abierto: dialogo.open,
+    guardarDeshabilitado: guardar.disabled,
+    busy: form.getAttribute('aria-busy'),
+    opciones: select.options.length,
+  };
+  select.value = 'cam-a';
+  for (const fn of form.listeners.submit || []) fn({preventDefault(){}});
+  const trasGuardar = {abierto: dialogo.open, camara: ctx.camGuardada ?? null};
+  console.log(JSON.stringify({listo, durante, trasSubmit, trasPermiso, trasGuardar}));
+})();
+"""
+    config = {"getUserMediaPendiente": True}
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["listo"] == {"opciones": 2, "guardarDeshabilitado": False}
+    assert datos["durante"] == {"guardarDeshabilitado": True, "busy": "true"}
+    assert datos["trasSubmit"] == {"abierto": True, "camara": None}
+    assert datos["trasPermiso"] == {
+        "abierto": True,
+        "guardarDeshabilitado": False,
+        "busy": "false",
+        "opciones": 2,
+    }
+    assert datos["trasGuardar"] == {"abierto": False, "camara": "cam-a"}
+
+
+def test_storage_resincroniza_camara_salvo_seleccion_editada():
+    cuerpo = """
+(async () => {
+  const api = ctx.window.ConfiguracionCamara;
+  const dialogo = ctx.document.getElementById('dialogo-config-camara');
+  const select = ctx.document.getElementById('config-camara-select');
+  const aviso = ctx.document.getElementById('config-camara-aviso');
+  const listeners = ctx.window.listeners.storage || [];
+  const emitir = () => { for (const fn of listeners) fn({key: 'vie_camara_id', storageArea: ctx.window.localStorage}); };
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const inicial = {valor: select.value, opciones: select.options.length};
+  ctx.__almacen.set('vie_camara_id', 'cam-b');
+  emitir();
+  const externo = {valor: select.value, editado: select.dataset.editado || null};
+  select.value = 'cam-a';
+  for (const fn of select.listeners.change || []) fn({});
+  emitir();
+  const editado = {valor: select.value, editado: select.dataset.editado || null};
+  api.cerrar();
+  ctx.__almacen.set('vie_camara_id', 'no-existe');
+  api.abrir();
+  await new Promise(r => setTimeout(r, 20));
+  const faltante = {
+    valor: select.value,
+    faltante: select.dataset.camaraGuardadaFaltante || null,
+    aviso: aviso.hidden ? '' : aviso.textContent,
+  };
+  ctx.__almacen.set('vie_camara_id', 'cam-b');
+  emitir();
+  const recuperado = {
+    valor: select.value,
+    faltante: select.dataset.camaraGuardadaFaltante || null,
+    avisoOculto: aviso.hidden,
+    abierto: dialogo.open,
+  };
+  console.log(JSON.stringify({inicial, externo, editado, faltante, recuperado}));
+})();
+"""
+    config = {
+        "dispositivos": [
+            {"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"},
+            {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
+        ]
+    }
+    datos = _ejecutar_node(_script_node(cuerpo, config))
+    assert datos["inicial"] == {"valor": "", "opciones": 3}
+    assert datos["externo"] == {"valor": "cam-b", "editado": None}
+    assert datos["editado"] == {"valor": "cam-a", "editado": "1"}
+    assert datos["faltante"] == {
+        "valor": "",
+        "faltante": "1",
+        "aviso": "js.porteria.camara_guardada_no_disponible",
+    }
+    assert datos["recuperado"] == {
+        "valor": "cam-b",
+        "faltante": None,
+        "avisoOculto": True,
+        "abierto": True,
+    }
+
+
+def test_dialogo_camara_respeta_banderas_por_pagina(client):
+    login(client, "guarda1")
+    guarda = client.get("/guarda").text
+    assert 'id="dialogo-config-camara"' in guarda
+    assert 'id="config-camara-restauracion-ia"' in guarda
+    assert 'id="config-camara-estabilizacion"' in guarda
+    soporte = client.get("/soporte").text
+    assert 'id="dialogo-config-camara"' in soporte
+    assert 'id="config-camara-restauracion-ia"' not in soporte
+    assert 'id="config-camara-estabilizacion"' not in soporte
+    assert 'id="config-camara-permitir"' in soporte
+    client.get("/logout")
+
+    login(client, "admin1")
+    historial = client.get("/admin/historial").text
+    assert 'id="dialogo-config-camara"' in historial
+    assert 'id="config-camara-restauracion-ia"' not in historial
+    assert 'id="config-camara-estabilizacion"' in historial
+    client.get("/logout")
+
+    from app.database import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        usuario = db.query(User).filter(User.username == "admin1").first()
+        anterior = usuario.developer_mode
+        usuario.developer_mode = True
+        db.commit()
+    try:
+        login(client, "admin1")
+        developer = client.get("/developer").text
+        assert 'id="dialogo-config-camara"' in developer
+        assert 'id="config-camara-restauracion-ia"' not in developer
+        assert 'id="config-camara-estabilizacion"' in developer
+    finally:
+        with SessionLocal() as db:
+            usuario = db.query(User).filter(User.username == "admin1").first()
+            usuario.developer_mode = anterior
+            db.commit()

@@ -47,13 +47,41 @@
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
   // Sobrescritura en memoria para el laboratorio /developer: activa la
-  // restauración sin escribir la preferencia del navegador. Vive solo en este
-  // documento y se descarta al recargar o salir de la página.
+  // restauración sin escribir la preferencia del navegador. Solo vale dentro
+  // de la ruta /developer y se descarta en pagehide para no sobrevivir en
+  // bfcache ni filtrarse a /guarda o /guarda/paquetes.
   let restauracionForzada = false;
 
+  function rutaActualEsDeveloper() {
+    try {
+      const loc = (typeof window !== "undefined" && window.location)
+        || (typeof location !== "undefined" ? location : null);
+      if (!loc) return false;
+      const ruta = loc.pathname;
+      return ruta === "/developer" || ruta === "/developer/";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function restauracionForzadaActiva() {
+    if (!restauracionForzada) return false;
+    if (rutaActualEsDeveloper()) return true;
+    restauracionForzada = false;
+    return false;
+  }
+
   function forzarRestauracionIa(activa) {
-    restauracionForzada = Boolean(activa);
+    // Solo se acepta en /developer; en cualquier otra ruta se limpia para que
+    // el modo forzado no afecte el comportamiento gobernado por la preferencia.
+    restauracionForzada = Boolean(activa) && rutaActualEsDeveloper();
     return restauracionForzada;
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("pagehide", () => {
+      restauracionForzada = false;
+    });
   }
 
   function textoRestauracionDesactivada() {
@@ -68,7 +96,7 @@
   }
 
   function restauracionIaActiva() {
-    if (restauracionForzada) return true;
+    if (restauracionForzadaActiva()) return true;
     try {
       if (typeof localStorage === "undefined") return false;
       return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
@@ -77,10 +105,12 @@
     }
   }
 
+  // Persiste la preferencia compartida del navegador en localStorage.
+  // En /developer la restauración forzada vive solo en memoria: nunca se
+  // escribe localStorage y se devuelve false para que el llamador no asuma
+  // persistencia. El estado efectivo se consulta con restauracionIaActiva().
   function guardarRestauracionIa(activa) {
-    // Con la sobrescritura en memoria activa (/developer) nunca se toca la
-    // preferencia persistida: solo se confirma si coincide con la forzada.
-    if (restauracionForzada) return Boolean(activa);
+    if (restauracionForzadaActiva() || rutaActualEsDeveloper()) return false;
     try {
       // Sin localStorage no hay persistencia entre sesiones; se devuelve false
       // para que el diálogo avise y no cierre como si se hubiera guardado.

@@ -305,6 +305,8 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert 'id="config-camara-estabilizacion-ayuda"' in html
     assert 'id="config-camara-restauracion-ia"' not in html
     assert 'id="config-camara-restauracion-ayuda"' not in html
+    assert 'name="restauracion_ia"' not in html
+    assert "config-camara-restauracion" not in html
 
     client.get("/logout")
     _login_super(client, entorno)
@@ -321,6 +323,8 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     codigo = Path("app/static/js/modo_developer.js").read_text(encoding="utf-8")
     assert "forzarRestauracionIa(true)" in codigo
     assert "guardarRestauracionIa" not in codigo
+    assert "vie_restauracion_ia" not in codigo
+    assert 'addEventListener("pageshow"' in codigo
     assert "dialogo-config-camara" not in codigo
     assert "config-camara-form" not in codigo
     assert "abrirConfigCamaraDev" not in codigo
@@ -331,7 +335,11 @@ def test_forzar_restauracion_ia_no_escribe_localstorage_y_se_aplica():
     script = r"""
 const store = new Map([["vie_restauracion_ia", "0"]]);
 const escrituras = [];
-global.window = {};
+const listeners = {};
+global.window = {
+  location: { pathname: "/developer" },
+  addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+};
 global.document = {};
 global.localStorage = {
   getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
@@ -340,14 +348,36 @@ global.localStorage = {
 };
 const api = require("./app/static/js/restauracion_barras.js");
 const antes = api.restauracionIaActiva();
-api.forzarRestauracionIa(true);
+const forzado = api.forzarRestauracionIa(true);
 const forzada = api.restauracionIaActiva();
 const trasForzar = store.get("vie_restauracion_ia");
-api.forzarRestauracionIa(false);
-const liberada = api.restauracionIaActiva();
-const trasLiberar = store.get("vie_restauracion_ia");
+const guardarForzadoTrue = api.guardarRestauracionIa(true);
+const guardarForzadoFalse = api.guardarRestauracionIa(false);
+const siguenForzada = api.restauracionIaActiva();
+const trasGuardarForzado = store.get("vie_restauracion_ia");
+const escriturasForzado = escrituras.length;
+for (const fn of listeners.pagehide || []) fn();
+const trasPagehide = api.restauracionIaActiva();
+const forzadoDeNuevo = api.forzarRestauracionIa(true);
+const activaDeNuevo = api.restauracionIaActiva();
+const liberada = api.forzarRestauracionIa(false);
+const trasLiberarApi = api.restauracionIaActiva();
+api.forzarRestauracionIa(true);
+window.location.pathname = "/guarda";
+const fueraDeDeveloper = api.restauracionIaActiva();
+const forzarEnGuarda = api.forzarRestauracionIa(true);
+const sigueFuera = api.restauracionIaActiva();
+store.set("vie_restauracion_ia", "1");
+const guardaConPreferencia = api.restauracionIaActiva();
+const guardarEnGuarda = api.guardarRestauracionIa(false);
+const trasGuardarEnGuarda = store.get("vie_restauracion_ia");
 process.stdout.write(JSON.stringify({
-  antes, forzada, trasForzar, liberada, trasLiberar, escrituras,
+  antes, forzado, forzada, trasForzar,
+  guardarForzadoTrue, guardarForzadoFalse, siguenForzada, trasGuardarForzado, escriturasForzado,
+  trasPagehide, forzadoDeNuevo, activaDeNuevo, liberada, trasLiberarApi,
+  fueraDeDeveloper, forzarEnGuarda, sigueFuera,
+  guardaConPreferencia, guardarEnGuarda, trasGuardarEnGuarda,
+  escrituras,
 }));
 """
     r = subprocess.run(
@@ -361,11 +391,26 @@ process.stdout.write(JSON.stringify({
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos == {
         "antes": False,
+        "forzado": True,
         "forzada": True,
         "trasForzar": "0",
+        "guardarForzadoTrue": False,
+        "guardarForzadoFalse": False,
+        "siguenForzada": True,
+        "trasGuardarForzado": "0",
+        "escriturasForzado": 0,
+        "trasPagehide": False,
+        "forzadoDeNuevo": True,
+        "activaDeNuevo": True,
         "liberada": False,
-        "trasLiberar": "0",
-        "escrituras": [],
+        "trasLiberarApi": False,
+        "fueraDeDeveloper": False,
+        "forzarEnGuarda": False,
+        "sigueFuera": False,
+        "guardaConPreferencia": True,
+        "guardarEnGuarda": True,
+        "trasGuardarEnGuarda": "0",
+        "escrituras": [["vie_restauracion_ia", "0"]],
     }
 
 

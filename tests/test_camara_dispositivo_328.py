@@ -311,28 +311,14 @@ function probarPorteria() {
     errorTexto: sinModulo.contexto.esErrorCamaraNoDisponible({ message: "OverconstrainedError: no" }),
     errorPermiso: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError" }),
     errorPermisoMensajeNotFound: sinModulo.contexto.esErrorCamaraNoDisponible({ name: "NotAllowedError", message: "NotFoundError: hidden" }),
-    guardar: sinModulo.contexto.guardarCamaraSeleccionada("cam-x"),
-    trasGuardar: almacenSinModulo.getItem("vie_camara_id"),
-    borrar: sinModulo.contexto.guardarCamaraSeleccionada(""),
-    trasBorrar: almacenSinModulo.getItem("vie_camara_id"),
-    guardarCero: sinModulo.contexto.guardarCamaraSeleccionada(0),
-    trasGuardarCero: almacenSinModulo.getItem("vie_camara_id"),
-    guardarNulo: sinModulo.contexto.guardarCamaraSeleccionada(null),
-    trasGuardarNulo: almacenSinModulo.getItem("vie_camara_id"),
-    guardarIndefinido: sinModulo.contexto.guardarCamaraSeleccionada(undefined),
-    trasGuardarIndefinido: almacenSinModulo.getItem("vie_camara_id"),
   };
-  const llamadas = [];
-  const conStub = crear(false, almacenar({}), {
-    guardarCamaraSeleccionada(deviceId) { llamadas.push(deviceId); return true; },
-  });
-  const normalizado = {
-    numero: conStub.contexto.guardarCamaraSeleccionada(123),
-    cero: conStub.contexto.guardarCamaraSeleccionada(0),
-    nulo: conStub.contexto.guardarCamaraSeleccionada(null),
-    indefinido: conStub.contexto.guardarCamaraSeleccionada(undefined),
-    vacio: conStub.contexto.guardarCamaraSeleccionada(""),
-    argumentos: llamadas,
+  const eliminados = {
+    guardarCamaraSeleccionada: typeof sinModulo.contexto.guardarCamaraSeleccionada,
+    estadoRestauracionIa: typeof sinModulo.contexto.estadoRestauracionIa,
+    guardarPreferenciaRestauracionIa: typeof sinModulo.contexto.guardarPreferenciaRestauracionIa,
+    claveEstabilizacionImagen: typeof sinModulo.contexto.claveEstabilizacionImagen,
+    preferenciaEstabilizacionActiva: typeof sinModulo.contexto.preferenciaEstabilizacionActiva,
+    guardarPreferenciaEstabilizacion: typeof sinModulo.contexto.guardarPreferenciaEstabilizacion,
   };
   const almacenModulo = almacenar({ "vie_camara_id": "cam-p" });
   const conModulo = crear(true, almacenModulo);
@@ -341,7 +327,7 @@ function probarPorteria() {
     restricciones: conModulo.contexto.restriccionesVideoCamara({}, true, "cam-p"),
     error: conModulo.contexto.esErrorCamaraNoDisponible({ name: "NotFoundError" }),
   };
-  return { faltante, normalizado, normal };
+  return { faltante, eliminados, normal };
 }
 
 async function esperarResultadoFoto(document) {
@@ -818,7 +804,7 @@ def test_identificacion_respaldo_js_vm_conserva_preferencia():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
+def test_porteria_guardas_sin_modulo_y_descarta_helpers_muertos():
     porteria = _ejecutar_script()["porteria"]
     assert porteria["faltante"] == {
         "leer": "cam-p",
@@ -833,24 +819,14 @@ def test_porteria_guardas_sin_modulo_y_normaliza_device_id():
         "errorTexto": True,
         "errorPermiso": False,
         "errorPermisoMensajeNotFound": False,
-        "guardar": True,
-        "trasGuardar": "cam-x",
-        "borrar": True,
-        "trasBorrar": None,
-        "guardarCero": True,
-        "trasGuardarCero": "0",
-        "guardarNulo": True,
-        "trasGuardarNulo": None,
-        "guardarIndefinido": True,
-        "trasGuardarIndefinido": None,
     }
-    assert porteria["normalizado"] == {
-        "numero": True,
-        "cero": True,
-        "nulo": True,
-        "indefinido": True,
-        "vacio": True,
-        "argumentos": ["123", "0", "", "", ""],
+    assert porteria["eliminados"] == {
+        "guardarCamaraSeleccionada": "undefined",
+        "estadoRestauracionIa": "undefined",
+        "guardarPreferenciaRestauracionIa": "undefined",
+        "claveEstabilizacionImagen": "undefined",
+        "preferenciaEstabilizacionActiva": "undefined",
+        "guardarPreferenciaEstabilizacion": "undefined",
     }
     assert porteria["normal"] == {
         "leida": "cam-p",
@@ -873,11 +849,26 @@ def test_configuracion_camara_es_duena_del_dialogo_y_porteria_conserva_helpers()
     porteria = PORTERIA.read_text(encoding="utf-8")
     for helper in (
         "function leerCamaraGuardada(",
-        "function guardarCamaraSeleccionada(",
         "function restriccionesVideoCamara(",
         "function esErrorCamaraNoDisponible(",
+        "function apiRestauracionBarras(",
+        "function preferenciaRestauracionIaActiva(",
+        "function cargarRestauracionBarrasSiActiva(",
+        "function actualizarEstadoRestauracion(",
+        "function apiEstabilizacionImagen(",
+        "function mostrarAvisoCamara(",
+        "function ocultarAvisoCamara(",
     ):
         assert helper in porteria
+    for helper in (
+        "function guardarCamaraSeleccionada(",
+        "function estadoRestauracionIa(",
+        "function guardarPreferenciaRestauracionIa(",
+        "function claveEstabilizacionImagen(",
+        "function preferenciaEstabilizacionActiva(",
+        "function guardarPreferenciaEstabilizacion(",
+    ):
+        assert helper not in porteria
     assert "dialogo-config-camara" not in porteria
 
 

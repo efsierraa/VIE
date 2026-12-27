@@ -8,8 +8,12 @@
 
   // El laboratorio siempre usa restauración con IA; la sobrescritura vive en
   // memoria (RestauracionBarras.forzarRestauracionIa) y no persiste en el
-  // navegador. Se aplica al iniciar y de nuevo antes de usar la cámara.
+  // navegador. Se aplica al iniciar, antes de usar la cámara y al volver desde
+  // bfcache (pagehide limpia la sobrescritura para no filtrarla a otras rutas).
   forzarRestauracionDeveloper();
+  window.addEventListener("pageshow", () => {
+    forzarRestauracionDeveloper();
+  });
 
   const $ = (id) => document.getElementById(id);
   const video = $("developer-video");
