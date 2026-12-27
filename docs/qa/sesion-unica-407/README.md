@@ -47,8 +47,9 @@ apartamento 101. No se usó PII real ni se tocó `vie.db`.
    a 1280 × 900 y a 390 × 844 con viewport móvil. En los cuatro casos conserva
    `role="alert"`, está dentro de la tarjeta, aparece antes del formulario y no
    produce desborde horizontal (`scrollWidth == clientWidth`). Los textos
-   completos verificados están en `medidas.json`; captura en español de
-   escritorio y móvil, y captura en inglés en móvil.
+   completos verificados están en los catálogos `app/i18n/*.json` (clave
+   `login.sesion_reemplazada`) y en la sección «Textos verificados por idioma»;
+   captura en español de escritorio y móvil, y captura en inglés en móvil.
 3. **Escritorio y móvil.** Las métricas están en `medidas.json`:
    - Escritorio 1280 × 900: cabecera hasta 74.38 px; tarjeta desde 122.38 px;
      aviso de 201.56 a 306.75 px (346 × 105.19); formulario desde 322.75 px; sin

@@ -1,7 +1,4 @@
 {
-  "issue": 407,
-  "fecha": "2026-12-27",
-  "commit_probado": "e1eefa39b288fa7bf752f42691497d57de72be2b",
   "entorno": {
     "servidor": "uvicorn 127.0.0.1:8797 --no-proxy-headers",
     "base_datos": "SQLite aislada en ignored/qa_sesion_unica_407/vie-qa.db (eliminada al terminar)",
@@ -52,12 +49,6 @@
       "idioma": "en"
     }
   ],
-  "textos_por_idioma": {
-    "es": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
-    "en": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
-    "pt": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
-    "fr": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe."
-  },
   "mediciones_por_vista_e_idioma": [
     {
       "vista": "escritorio_1280",
@@ -113,7 +104,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": "escritorio-1280-aviso-sesion-reemplazada.png"
+      "captura": "escritorio-1280-aviso-sesion-reemplazada.png",
+      "cabecera": {
+        "top": 0,
+        "bottom": 74.38,
+        "left": 0,
+        "right": 1265,
+        "width": 1265,
+        "height": 74.38
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": null
     },
     {
       "vista": "escritorio_1280",
@@ -169,7 +170,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": null
+      "captura": null,
+      "cabecera": {
+        "top": 0,
+        "bottom": 74.38,
+        "left": 0,
+        "right": 1265,
+        "width": 1265,
+        "height": 74.38
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": "muestra_representativa"
     },
     {
       "vista": "escritorio_1280",
@@ -225,7 +236,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": null
+      "captura": null,
+      "cabecera": {
+        "top": 0,
+        "bottom": 74.38,
+        "left": 0,
+        "right": 1265,
+        "width": 1265,
+        "height": 74.38
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": "muestra_representativa"
     },
     {
       "vista": "escritorio_1280",
@@ -281,7 +302,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": null
+      "captura": null,
+      "cabecera": {
+        "top": 0,
+        "bottom": 74.38,
+        "left": 0,
+        "right": 1265,
+        "width": 1265,
+        "height": 74.38
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": "muestra_representativa"
     },
     {
       "vista": "movil_390",
@@ -337,7 +368,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": "movil-390-aviso-sesion-reemplazada.png"
+      "captura": "movil-390-aviso-sesion-reemplazada.png",
+      "cabecera": {
+        "top": 0,
+        "bottom": 117.19,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 117.19
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": null
     },
     {
       "vista": "movil_390",
@@ -393,7 +434,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": "movil-390-aviso-sesion-reemplazada-en.png"
+      "captura": "movil-390-aviso-sesion-reemplazada-en.png",
+      "cabecera": {
+        "top": 0,
+        "bottom": 117.19,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 117.19
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": null
     },
     {
       "vista": "movil_390",
@@ -449,7 +500,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": null
+      "captura": null,
+      "cabecera": {
+        "top": 0,
+        "bottom": 117.19,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 117.19
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": "muestra_representativa"
     },
     {
       "vista": "movil_390",
@@ -505,7 +566,17 @@
         "name": "conjunto",
         "autofocus": true
       },
-      "captura": null
+      "captura": null,
+      "cabecera": {
+        "top": 0,
+        "bottom": 117.19,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 117.19
+      },
+      "aviso_solapado_por_cabecera": false,
+      "motivo_sin_captura": "muestra_representativa"
     }
   ],
   "persistencia_del_aviso": {
@@ -538,8 +609,8 @@
     "accion": "GET /logout (destino del enlace Salir) desde dispositivo A desplazado",
     "sesion_vigente_dispositivo_b_antes": "200 en /api/me/2fa/status",
     "sesion_vigente_dispositivo_b_despues": "200 en /api/me/2fa/status",
-    "cerro_la_sesion_vigente": false,
-    "aviso_tras_logout_en_dispositivo_a": false
+    "aviso_tras_logout_en_dispositivo_a": false,
+    "sesion_vigente_cerrada": false
   },
   "accesibilidad": {
     "role_alert_en_aviso": true,
@@ -554,31 +625,16 @@
     "contraste_referencia": "Ver aviso.contraste (ratio y contraste_aa derivado) en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225)."
   },
   "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda.",
-  "rama_verificada": "efsierraa/issue-407-sesion-unica",
   "regla_autofocus": "foco_inicial.name identifica el único campo con autofocus; no se repite por entrada.",
-  "cabecera_por_vista": {
-    "escritorio_1280": {
-      "cabecera": {
-        "top": 0,
-        "bottom": 74.38,
-        "left": 0,
-        "right": 1265,
-        "width": 1265,
-        "height": 74.38
-      },
-      "se_solapa_cabecera_aviso": false
-    },
-    "movil_390": {
-      "cabecera": {
-        "top": 0,
-        "bottom": 117.19,
-        "left": 0,
-        "right": 390,
-        "width": 390,
-        "height": 117.19
-      },
-      "se_solapa_cabecera_aviso": false
-    }
+  "nota_capturas": "Cada entrada de mediciones_por_vista_e_idioma enlaza su captura en el campo captura (null si no hay imagen). Las tres capturas son una muestra representativa; las 8 combinaciones (4 idiomas x 2 vistas) están medidas.",
+  "meta": {
+    "issue": 407,
+    "fecha_utc": "2026-12-27T18:23:26+00:00",
+    "rama": "efsierraa/issue-407-sesion-unica",
+    "commits": [
+      "e1eefa39b288fa7bf752f42691497d57de72be2b",
+      "a58cfb95b85f21eb11d078353c923e3909a41abb"
+    ]
   },
-  "nota_capturas": "Cada entrada de mediciones_por_vista_e_idioma enlaza su captura en el campo captura (null si no hay imagen). Las tres capturas son una muestra representativa; las 8 combinaciones (4 idiomas x 2 vistas) están medidas."
+  "clave_i18n_aviso": "login.sesion_reemplazada"
 }

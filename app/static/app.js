@@ -46,6 +46,10 @@ async function leerJson(r) {
   }
 }
 
+// Código estable que el backend envía en X-Vie-Error cuando otra sesión
+// reemplazó a la de este navegador.
+window.CODIGO_SESION_REEMPLAZADA = "sesion_reemplazada";
+
 // Mensaje de un 401 de sesión: solo toma el detalle traducido del servidor
 // cuando X-Vie-Error marca la sesión reemplazada; si falta, usa la clave del
 // catálogo. Cualquier otro 401 conserva la clave de respaldo de la pantalla.
@@ -53,7 +57,7 @@ function mensajeSesionReemplazada(respuesta, datos, claveRespaldo) {
   const codigo = respuesta && respuesta.headers
     ? (respuesta.headers.get("X-Vie-Error") || "")
     : "";
-  if (respuesta && respuesta.status === 401 && codigo === "sesion_reemplazada") {
+  if (respuesta && respuesta.status === 401 && codigo === window.CODIGO_SESION_REEMPLAZADA) {
     const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
     return detalle || window.tSeguro("error.api.sesion_reemplazada");
   }
