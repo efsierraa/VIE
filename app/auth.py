@@ -151,8 +151,9 @@ def create_session(response, user: User) -> None:
     """Prepara una sesión nueva y reemplaza el hash anterior de la cuenta (#407).
 
     El `sid` aleatorio viaja firmado en la cookie; en la base solo queda su
-    hash SHA-256. La cookie se fija antes de asignar el hash para que un fallo
-    al emitirla no deje cambios pendientes. No hace commit: el llamador debe
+    hash SHA-256. La cookie se fija antes de asignar el hash: si set_cookie
+    lanza, user.sesion_hash aún no se ha modificado y no queda cambio pendiente.
+    No hace commit: el llamador debe
     confirmar `user.sesion_hash` en la misma transacción que los cambios de
     autenticación ya preparados en `user` (ver `_crear_sesion_o_revertir`).
     Una sola columna por cuenta: cada login escribe su hash completo y la

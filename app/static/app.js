@@ -56,6 +56,10 @@ Object.defineProperty(window, "CODIGO_SESION_REEMPLAZADA", {
   configurable: false,
 });
 
+function detalleServidor(datos) {
+  return datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+}
+
 // Mensaje de un 401 de sesión: solo toma el detalle traducido del servidor
 // cuando X-Vie-Error marca la sesión reemplazada; si falta, usa la clave del
 // catálogo. Cualquier otro 401 conserva la clave de respaldo de la pantalla.
@@ -64,11 +68,12 @@ function mensajeSesionReemplazada(respuesta, datos, claveRespaldo) {
     ? (respuesta.headers.get("X-Vie-Error") || "")
     : "";
   if (respuesta && respuesta.status === 401 && codigo === CODIGO_SESION_REEMPLAZADA) {
-    const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
-    return detalle || window.tSeguro("error.api.sesion_reemplazada");
+    return detalleServidor(datos) || window.tSeguro("error.api.sesion_reemplazada");
   }
   return window.tSeguro(claveRespaldo);
 }
+window.mensajeSesionReemplazada = mensajeSesionReemplazada;
+window.detalleServidor = detalleServidor;
 
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = window.tSeguro("app.sin_conexion");

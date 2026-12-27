@@ -914,7 +914,7 @@ async function guardarPortadaWeb(evento) {
       datos = {};
     }
     if (!respuesta.ok) {
-      const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+      const detalle = detalleServidor(datos);
       if (respuesta.status === 401 || respuesta.status === 403) {
         throw new Error(
           mensajeSesionReemplazada(respuesta, datos, claveErrorHttpWeb(respuesta.status)),

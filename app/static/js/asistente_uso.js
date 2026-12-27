@@ -291,7 +291,8 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
     };
   }
   if (respuesta.status === 403) {
-    const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+    const codigo = respuesta.headers.get("X-Vie-Error") || "";
+    const detalle = codigo ? detalleServidor(datos) : "";
     return {
       ok: false,
       error: detalle || window.tSeguro("js.plataforma.sin_permisos"),
@@ -299,10 +300,9 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
     };
   }
   if (!respuesta.ok) {
-    const detalle = datos && typeof datos.detail === "string" ? datos.detail : "";
     return {
       ok: false,
-      error: detalle || window.tSeguro("js.plataforma.operacion_incompleta"),
+      error: detalleServidor(datos) || window.tSeguro("js.plataforma.operacion_incompleta"),
       status: respuesta.status,
     };
   }
@@ -1969,7 +1969,7 @@ async function descargarExportacionUso(evento) {
           datos = null;
         }
       }
-      const detalle = datos && typeof datos.detail === "string" ? datos.detail.trim() : "";
+      const detalle = detalleServidor(datos);
       if (respuesta.status === 401) {
         mostrarErrorExportarUso(
           mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
@@ -1977,7 +1977,10 @@ async function descargarExportacionUso(evento) {
         return;
       }
       if (respuesta.status === 403) {
-        mostrarErrorExportarUso(detalle || window.tSeguro("js.plataforma.sin_permisos"));
+        const codigo = respuesta.headers.get("X-Vie-Error") || "";
+        mostrarErrorExportarUso(
+          (codigo ? detalle : "") || window.tSeguro("js.plataforma.sin_permisos"),
+        );
         return;
       }
       mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
