@@ -1261,6 +1261,9 @@ class Suscripcion(Base):
     gracia_hasta = Column(DateTime)
     cancelar_al_final = Column(Boolean, default=False, nullable=False)
     cancelada_en = Column(DateTime)
+    # Primera vez que se sirvió la confirmación pública de compra a este
+    # navegador; evita contar dos veces la conversión en Google Ads (#386).
+    conversion_google_en = Column(DateTime)
     ultimo_error = Column(pii.PiiText)
     created_at = Column(DateTime, default=utcnow, server_default=func.now(), nullable=False)
     updated_at = Column(

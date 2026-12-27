@@ -114,10 +114,13 @@ attente de la décision du mainteneur.
 Les pages publiques anonymes `/`, `/suscribirse`, `/acerca` et `/condiciones` chargent
 Google Tag Manager (`GTM-M8SMKDRH`) avec Consent Mode v2 refusé par défaut pour mesurer les
 visites et les campagnes Google Ads ; l’avis au pied de page permet d’accepter ou de
-refuser les cookies de mesure. Aucune donnée sur les résidents, les visiteurs, les comptes,
-les formulaires ou les jetons n’est envoyée, et l’application authentifiée et les pages avec
-jeton ne chargent pas la balise. L’avis se trouve dans `/condiciones#medicion` et le détail
-technique dans [docs/medicion-publica.md](docs/medicion-publica.md).
+refuser les cookies de mesure. La confirmation d’achat `/suscripcion/confirmada`, sans
+jeton ni données de compte, mesure la conversion d’achat avec le montant payé, la devise et
+le numéro interne de l’abonnement seulement si la mesure est acceptée. Aucune donnée sur les
+résidents, les visiteurs, les comptes, les formulaires ou les jetons n’est envoyée, et
+l’application authentifiée et les pages avec jeton ne chargent pas la balise. L’avis se
+trouve dans `/condiciones#medicion` et le détail technique dans
+[docs/medicion-publica.md](docs/medicion-publica.md).
 
 ### Appareils et exigences
 

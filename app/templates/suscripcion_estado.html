@@ -23,10 +23,12 @@
   class="card suscripcion-estado{% if resumen.acceso %} suscripcion-estado-ok{% endif %}"
   data-suscripcion-estado
   data-estado="{{ estado_actual|e }}"
+  {% if token %}
   data-estado-url="/api/suscripcion/estado/{{ token|urlencode|e }}"
   data-estados-terminales="{{ estados_terminales|join(',')|e }}"
   data-poll-ok="{{ t('suscripcion.estado_pagina.poll_actualizando')|e }}"
   data-poll-error="{{ t('suscripcion.estado_pagina.poll_error')|e }}"
+  {% endif %}
   aria-labelledby="estado-suscripcion-titulo"
 >
   <p class="landing-eyebrow">{{ t('suscripcion.estado_pagina.eyebrow_prueba') if (en_prueba or prueba_vencida) else t('suscripcion.estado_pagina.eyebrow') }}</p>
@@ -67,7 +69,7 @@
   {% elif resumen.estado == 'pendiente' %}
   <p class="alert alerta" role="status">{{ t('suscripcion.estado_pagina.pendiente_titulo') }}</p>
   <p>{{ t('suscripcion.estado_pagina.pendiente_texto') }}</p>
-  <p class="hint" data-suscripcion-poll role="status" aria-live="polite">{{ t('suscripcion.estado_pagina.poll_actualizando') }}</p>
+  {% if token %}<p class="hint" data-suscripcion-poll role="status" aria-live="polite">{{ t('suscripcion.estado_pagina.poll_actualizando') }}</p>{% endif %}
   {% elif resumen.estado == 'gracia' %}
   <p class="alert alerta" role="status">{{ t('suscripcion.estado_pagina.gracia_titulo') }}</p>
   <p>{{ t('suscripcion.estado_pagina.gracia_texto') }}</p>
@@ -83,7 +85,7 @@
   {% with compacto=true %}{% include "_aviso_datos.html" %}{% endwith %}
   {% endif %}
 
-  {% if resumen.estado in ('pendiente', 'vencida', 'cancelada') or en_prueba or prueba_vencida %}
+  {% if (resumen.estado in ('pendiente', 'vencida', 'cancelada') or en_prueba or prueba_vencida) and token %}
   {% if pagos_habilitados %}
   <div class="suscripcion-acciones">
     <form method="post" action="/suscribirse/reintentar/{{ token|urlencode|e }}" data-suscripcion-form>

@@ -45,7 +45,9 @@ from app.auth import (
     SESSION_COOKIE,
     LoginRequired,
     PageForbidden,
+    clear_confirmacion_compra,
     clear_pre2fa,
+    create_confirmacion_compra,
     create_pre2fa,
     create_session,
     current_user_or_none,
@@ -55,6 +57,7 @@ from app.auth import (
     hash_password,
     leer_conjunto,
     leer_id_plataforma,
+    read_confirmacion_compra,
     read_pre2fa,
     recordar_conjunto,
     recordar_plataforma,
@@ -922,7 +925,27 @@ def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict
 # --- Sesión ----------------------------------------------------------------
 
 
-RUTAS_MEDICION_PUBLICA = frozenset({"/", "/suscribirse", "/acerca", "/condiciones"})
+RUTAS_MEDICION_PUBLICA = frozenset(
+    {"/", "/suscribirse", "/acerca", "/condiciones", "/suscripcion/confirmada"}
+)
+# La confirmación de compra reporta a Google Ads la primera vez que el
+# navegador del comprador ve el pago aprobado; la ventana acota el alcance a
+# compras recientes y evita convertir suscripciones viejas (#386).
+CONVERSION_COMPRA_VENTANA = timedelta(days=30)
+CONVERSION_VALOR_MAXIMO = 1_000_000_000
+_CLAVES_RESUMEN_PUBLICO = (
+    "estado",
+    "acceso",
+    "periodo_fin",
+    "gracia_hasta",
+    "precio_cop",
+    "email_soporte",
+    "prueba_activa",
+    "prueba_fin",
+    "dias_restantes",
+    "prueba_por_vencer",
+    "prueba_vencida",
+)
 
 
 def _marcar_medicion_publica(request: Request, user: User | None) -> None:
@@ -930,7 +953,9 @@ def _marcar_medicion_publica(request: Request, user: User | None) -> None:
 
     El middleware lee `request.state.medicion` y `request.state.csp_nonce` después
     del handler; así no puede haber cabecera con nonce sin plantilla que lo use ni
-    al revés. Solo aplica a visitantes sin sesión en las cuatro rutas públicas.
+    al revés. Aplica a visitantes sin sesión en las rutas públicas; la confirmación
+    de compra la llama con `None` tras validar su cookie firmada, porque su
+    plantilla nunca muestra datos de cuenta.
     """
     ruta = request.url.path.rstrip("/") or "/"
     if user is None and ruta in RUTAS_MEDICION_PUBLICA:
@@ -1880,6 +1905,50 @@ def _iniciar_pago_suscripcion(
         return RedirectResponse(fallback, status_code=303)
 
 
+def _sincronizar_cobro_pendiente(db: Session, suscripcion: Suscripcion) -> bool:
+    """Devuelve True si no había nada pendiente o la sincronización terminó."""
+    if not (suscripcion.preapproval_id and mercadopago.configurado()):
+        return True
+    if (
+        suscripciones.estado_efectivo(suscripcion)
+        not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
+    ):
+        try:
+            suscripciones.sincronizar_cobros_pendientes(db, suscripcion)
+        except Exception:
+            db.rollback()
+            log.exception("suscripcion_estado_sync_error id=%s", suscripcion.id)
+            return False
+    return True
+
+
+def _resumen_publico(resumen: dict) -> dict:
+    vista = {clave: resumen.get(clave) for clave in _CLAVES_RESUMEN_PUBLICO}
+    vista["solicitud_manual"] = bool(resumen.get("solicitud_manual"))
+    return vista
+
+
+def _compra_reciente(
+    suscripcion: Suscripcion, ahora: datetime | None = None
+) -> bool:
+    inicio = getattr(suscripcion, "periodo_inicio", None)
+    return inicio is not None and inicio >= (ahora or utcnow()) - CONVERSION_COMPRA_VENTANA
+
+
+def _compra_confirmable(
+    suscripcion: Suscripcion, ahora: datetime | None = None
+) -> bool:
+    """La suscripción es de pago vigente, reciente y aún sin conversión."""
+    if suscripcion.conversion_google_en is not None:
+        return False
+    if (
+        suscripciones.estado_efectivo(suscripcion, ahora)
+        not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
+    ):
+        return False
+    return _compra_reciente(suscripcion, ahora)
+
+
 def _render_estado_suscripcion(
     request: Request,
     db: Session,
@@ -1887,19 +1956,10 @@ def _render_estado_suscripcion(
     *,
     status_code: int = 200,
     error: str | None = None,
+    sincronizar: bool = True,
 ):
-    if suscripcion.preapproval_id and mercadopago.configurado():
-        if (
-            suscripciones.estado_efectivo(suscripcion)
-            not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
-        ):
-            try:
-                suscripciones.sincronizar_cobros_pendientes(db, suscripcion)
-            except Exception:
-                db.rollback()
-                log.exception(
-                    "suscripcion_estado_sync_error id=%s", suscripcion.id
-                )
+    if sincronizar:
+        _sincronizar_cobro_pendiente(db, suscripcion)
     resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
     admin = suscripcion.admin
     conjunto = suscripcion.conjunto
@@ -1909,24 +1969,7 @@ def _render_estado_suscripcion(
         and user_actual.role == ROLE_ADMIN
         and getattr(user_actual, "conjunto_id", None) == suscripcion.conjunto_id
     )
-    resumen_vista = resumen if mostrar_detalle else {
-        clave: resumen.get(clave)
-        for clave in (
-            "estado",
-            "acceso",
-            "periodo_fin",
-            "gracia_hasta",
-            "precio_cop",
-            "email_soporte",
-            "prueba_activa",
-            "prueba_fin",
-            "dias_restantes",
-            "prueba_por_vencer",
-            "prueba_vencida",
-        )
-    }
-    if not mostrar_detalle:
-        resumen_vista["solicitud_manual"] = bool(resumen.get("solicitud_manual"))
+    resumen_vista = resumen if mostrar_detalle else _resumen_publico(resumen)
     login_url = "/login"
     return templates.TemplateResponse(
         request,
@@ -1984,12 +2027,50 @@ def _render_estado_no_encontrada(request: Request, db: Session):
     )
 
 
-@router.get("/suscripcion/estado/{token}", response_class=HTMLResponse)
-def suscripcion_estado_page(
+def _render_confirmacion_compra(
     request: Request,
+    db: Session,
+    suscripcion: Suscripcion,
+    medicion_compra: dict | None,
+):
+    """Confirmación pública de compra: sin token ni datos de cuenta (#386)."""
+    resumen = suscripciones.resumen_suscripcion(db, suscripcion.conjunto)
+    resumen_vista = _resumen_publico(resumen)
+    return templates.TemplateResponse(
+        request,
+        "suscripcion_estado.html",
+        {
+            "user": None,
+            "tabs": [],
+            "token": None,
+            "suscripcion": None,
+            "resumen": resumen_vista,
+            "error": None,
+            "conjunto": None,
+            "organizacion": None,
+            "admin": None,
+            "login_url": "/login",
+            "enlace_manual": "",
+            "email_soporte": resumen["email_soporte"],
+            "estados_validos": suscripciones.ESTADOS_VISIBLES,
+            "estados_terminales": sorted(suscripciones.ESTADOS_TERMINALES_SONDEO),
+            "pagos_habilitados": resumen["pagos_habilitados"],
+            "mostrar_manual": False,
+            "mostrar_detalle": False,
+            "medicion_compra": medicion_compra,
+            "idioma": i18n.idioma_contexto(),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _responder_estado_suscripcion(
+    request: Request,
+    db: Session,
     token: str,
+    *,
     error: str = "",
-    db: Session = Depends(get_db),
+    retorno_pago: bool = False,
 ):
     verificar_limite(request, "suscripcion-estado-pagina", 120, 600)
     registrar_intento(request, "suscripcion-estado-pagina")
@@ -1998,7 +2079,131 @@ def suscripcion_estado_page(
     suscripcion = suscripciones.suscripcion_por_token(db, token)
     if suscripcion is None:
         return _render_estado_no_encontrada(request, db)
-    return _render_estado_suscripcion(request, db, suscripcion, error=error)
+    sincronizado = False
+    if retorno_pago:
+        sincronizado = True
+        if _sincronizar_cobro_pendiente(db, suscripcion):
+            db.refresh(suscripcion)
+        if _compra_confirmable(suscripcion):
+            respuesta = RedirectResponse("/suscripcion/confirmada", status_code=303)
+            create_confirmacion_compra(respuesta, suscripcion.id)
+            return respuesta
+    return _render_estado_suscripcion(
+        request, db, suscripcion, error=error, sincronizar=not sincronizado
+    )
+
+
+@router.get("/suscripcion/estado/{token}", response_class=HTMLResponse)
+def suscripcion_estado_page(
+    request: Request,
+    token: str,
+    error: str = "",
+    db: Session = Depends(get_db),
+):
+    return _responder_estado_suscripcion(request, db, token, error=error)
+
+
+@router.get("/suscripcion/estado/{token}/pago", response_class=HTMLResponse)
+def suscripcion_estado_pago_page(
+    request: Request,
+    token: str,
+    error: str = "",
+    db: Session = Depends(get_db),
+):
+    return _responder_estado_suscripcion(
+        request, db, token, error=error, retorno_pago=True
+    )
+
+
+def _redirigir_sin_confirmacion() -> RedirectResponse:
+    respuesta = RedirectResponse("/suscribirse", status_code=303)
+    clear_confirmacion_compra(respuesta)
+    return respuesta
+
+
+@router.get("/suscripcion/confirmada", response_class=HTMLResponse)
+def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db)):
+    verificar_limite(request, "suscripcion-confirmada", 120, 600)
+    registrar_intento(request, "suscripcion-confirmada")
+    suscripcion_id = read_confirmacion_compra(request)
+    if suscripcion_id is None:
+        return _redirigir_sin_confirmacion()
+    suscripcion = db.get(Suscripcion, suscripcion_id)
+    if suscripcion is None:
+        return _redirigir_sin_confirmacion()
+    ahora = utcnow()
+    if (
+        suscripciones.estado_efectivo(suscripcion, ahora)
+        not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
+        or not _compra_reciente(suscripcion, ahora)
+    ):
+        return _redirigir_sin_confirmacion()
+    # Se lee y valida el importe antes de marcar: si falla o no es válido,
+    # `conversion_google_en` sigue NULL y una recarga lo reintenta.
+    valor = 0
+    try:
+        pago = (
+            db.query(PagoSuscripcion)
+            .filter(PagoSuscripcion.suscripcion_id == suscripcion.id)
+            .order_by(PagoSuscripcion.id)
+            .first()
+        )
+        valor = int(
+            (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        log.exception("suscripcion_confirmada_pago_error id=%s", suscripcion.id)
+        valor = 0
+    except (TypeError, ValueError):
+        log.warning("suscripcion_confirmada_pago_invalido id=%s", suscripcion.id)
+        valor = 0
+    moneda = (suscripcion.moneda or "COP").strip().upper()
+    compra_valida = (
+        0 < valor <= CONVERSION_VALOR_MAXIMO
+        and len(moneda) == 3
+        and moneda.isascii()
+        and moneda.isalpha()
+    )
+    if not compra_valida:
+        log.warning("suscripcion_confirmada_importe_invalido id=%s", suscripcion.id)
+    marcada = 0
+    if compra_valida:
+        try:
+            marcada = (
+                db.query(Suscripcion)
+                .filter(
+                    Suscripcion.id == suscripcion.id,
+                    Suscripcion.conversion_google_en.is_(None),
+                    Suscripcion.estado.in_(
+                        (suscripciones.ESTADO_ACTIVA, suscripciones.ESTADO_CANCELADA)
+                    ),
+                    Suscripcion.periodo_fin.isnot(None),
+                    Suscripcion.periodo_fin > ahora,
+                    Suscripcion.periodo_inicio >= ahora - CONVERSION_COMPRA_VENTANA,
+                )
+                .update(
+                    {Suscripcion.conversion_google_en: ahora},
+                    synchronize_session=False,
+                )
+            )
+            db.commit()
+        except SQLAlchemyError:
+            db.rollback()
+            log.exception("suscripcion_confirmada_marca_error id=%s", suscripcion.id)
+            marcada = 0
+    db.refresh(suscripcion)
+    medicion_compra = None
+    if marcada and compra_valida:
+        medicion_compra = {
+            "valor": valor,
+            "moneda": moneda,
+            "transaccion": f"vie-suscripcion-{suscripcion.id}",
+        }
+    # La confirmación no muestra datos de cuenta aunque el navegador tenga
+    # sesión; se mide con la CSP y el aviso de las páginas públicas.
+    _marcar_medicion_publica(request, None)
+    return _render_confirmacion_compra(request, db, suscripcion, medicion_compra)
 
 
 @router.post("/suscribirse/reintentar/{token}")

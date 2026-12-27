@@ -32,6 +32,52 @@
     return;
   }
 
+  // Conversión de compra (#386): el servidor solo envía estos datos en la
+  // confirmación pública `/suscripcion/confirmada`, sin token ni PII. El evento
+  // se publica en el dataLayer únicamente con consentimiento aceptado.
+  function leerCompra() {
+    // Valor entero en COP sin separadores; el servidor normaliza la moneda a
+    // mayúsculas y solo emite los atributos en la confirmación pública.
+    const valorCompraTexto = String(datos.compraValor || "");
+    const monedaCompra = String(datos.compraMoneda || "");
+    const transaccionCompra = String(datos.compraTransaccion || "");
+    if (!valorCompraTexto && !monedaCompra && !transaccionCompra) return null;
+    if (!valorCompraTexto || !monedaCompra || !transaccionCompra) {
+      const faltan = [];
+      if (!valorCompraTexto) faltan.push("valor");
+      if (!monedaCompra) faltan.push("moneda");
+      if (!transaccionCompra) faltan.push("transaccion");
+      console.warn("VIE: datos de conversión de compra incompletos; no se publica el evento.", {
+        faltan,
+      });
+      return null;
+    }
+    const valor = Number(valorCompraTexto);
+    let campoInvalido = "";
+    if (!/^\d+$/.test(valorCompraTexto) || !Number.isFinite(valor) || valor <= 0) {
+      campoInvalido = "valor";
+    } else if (!/^[A-Z]{3}$/.test(monedaCompra)) {
+      campoInvalido = "moneda";
+    } else if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(transaccionCompra)) {
+      campoInvalido = "transaccion";
+    }
+    if (campoInvalido) {
+      console.warn("VIE: datos de conversión de compra inválidos; no se publica el evento.", {
+        campo: campoInvalido,
+      });
+      return null;
+    }
+    return {
+      event: "vie_compra",
+      value: valor,
+      currency: monedaCompra,
+      transaction_id: transaccionCompra,
+    };
+  }
+
+  // Se evalúa una sola vez por carga de página (IIFE sin reinicialización).
+  const compra = leerCompra();
+
   function nombreCookieDecision() {
     // __Host- obliga al navegador a cookies host-only, Path=/ y Secure: una
     // cookie de un dominio padre no puede escribir ni suplantar la decisión.
@@ -139,13 +185,31 @@
   }
 
   function cargarContenedor() {
-    if (document.getElementById(ID_SCRIPT_GTM)) return;
+    if (scriptSolicitado) {
+      publicarCompra();
+      return;
+    }
+    if (document.getElementById(ID_SCRIPT_GTM)) {
+      contenedorListo = true;
+      publicarCompra();
+      return;
+    }
+    scriptSolicitado = true;
     const script = document.createElement("script");
     script.id = ID_SCRIPT_GTM;
     script.async = true;
     if (nonce) script.setAttribute("nonce", nonce);
     script.onerror = () => {
+      scriptSolicitado = false;
+      if (script.parentNode) script.parentNode.removeChild(script);
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
+      if (compra && decisionEnMemoria === "1") {
+        console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
+      }
+    };
+    script.onload = () => {
+      contenedorListo = true;
+      publicarCompra();
     };
     script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(CONTENEDOR);
     document.head.appendChild(script);
@@ -155,6 +219,31 @@
   // contenedor. GTM se carga siempre en modo restringido para que Google Ads
   // verifique la instalación; con el consentimiento denegado no guarda cookies.
   let decisionEnMemoria = leerDecision();
+  let compraPublicada = false;
+  let avisoDataLayerEmitido = false;
+  let contenedorListo = false;
+  let scriptSolicitado = false;
+
+  function publicarCompra() {
+    if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
+    if (!window.dataLayer || typeof window.dataLayer.push !== "function") {
+      if (!avisoDataLayerEmitido) {
+        avisoDataLayerEmitido = true;
+        console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
+      }
+      return;
+    }
+    try {
+      window.dataLayer.push(compra);
+    } catch (error) {
+      console.warn("VIE: no se pudo publicar el evento de compra.", {
+        error: String(error),
+      });
+      return;
+    }
+    compraPublicada = true;
+  }
+
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
@@ -203,6 +292,7 @@
     const concedido = valor === "1";
     window.gtag("consent", "update", consentimiento(concedido));
     if (!concedido) borrarCookiesDeMedicion();
+    publicarCompra();
     ocultarAviso();
     anunciar(texto);
     devolverFoco();

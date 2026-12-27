@@ -13,7 +13,19 @@
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
 {% if medicion %}
-<script src="{{ estatico('/static/js/medicion.js') }}" nonce="{{ csp_nonce|e }}" data-gtm-contenedor="GTM-M8SMKDRH" data-medicion-cookie="vie_medicion" data-medicion-duracion="15552000" data-medicion-anuncio="{{ t('medicion.titulo')|e }}" defer></script>
+<script
+  src="{{ estatico('/static/js/medicion.js') }}"
+  nonce="{{ csp_nonce|e }}"
+  data-gtm-contenedor="GTM-M8SMKDRH"
+  data-medicion-cookie="vie_medicion"
+  data-medicion-duracion="15552000"
+  data-medicion-anuncio="{{ t('medicion.titulo')|e }}"
+  {% if medicion_compra is defined and medicion_compra %}
+  data-compra-valor="{{ medicion_compra.valor|string|e }}"
+  data-compra-moneda="{{ medicion_compra.moneda|e }}"
+  data-compra-transaccion="{{ medicion_compra.transaccion|e }}"
+  {% endif %}
+  defer></script>
 {% endif %}
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}

@@ -103,9 +103,12 @@ automatically; the scope of that exception is still pending the maintainer's dec
 Anonymous public pages `/`, `/suscribirse`, `/acerca`, and `/condiciones` load Google Tag
 Manager (`GTM-M8SMKDRH`) with Consent Mode v2 denied by default to measure visits and
 Google Ads campaigns; the footer notice lets visitors accept or reject measurement cookies.
-No resident, visitor, account, form, or token data is sent, and the authenticated app and
-token pages do not load the tag. The notice is in `/condiciones#medicion` and the technical
-details are in [docs/medicion-publica.md](docs/medicion-publica.md).
+The purchase confirmation `/suscripcion/confirmada`, with no token or account data,
+measures the purchase conversion with the amount paid, the currency, and the internal
+subscription number only if measurement is accepted. No resident, visitor, account, form,
+or token data is sent, and the authenticated app and token pages do not load the tag. The
+notice is in `/condiciones#medicion` and the technical details are in
+[docs/medicion-publica.md](docs/medicion-publica.md).
 
 ### Devices and requirements
 
