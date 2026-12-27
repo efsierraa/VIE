@@ -49,6 +49,7 @@ Chaque code de secours ne sert qu’une fois. La consommation du code et la nouv
 - **Se déconnecter** invalide la session sur le serveur en plus de supprimer le cookie du navigateur. Un cookie copié avant la déconnexion ne fonctionne plus ensuite.
 - Se déconnecter depuis un appareil déplacé ne ferme pas la session active du compte : cela ne nettoie que le cookie local de ce navigateur.
 - La déconnexion conditionnelle n’efface la session que si le cookie correspond à la session active du compte.
+- Le lien **Se déconnecter** utilise `GET /logout`, comme avant. Le cookie `SameSite=Lax` n’est pas envoyé dans les requêtes tierces comme `<img>`, donc un autre site ne peut pas invalider la session côté serveur avec une sous-ressource ; une navigation de premier niveau depuis un autre site peut toutefois mener à `/login` et fermer la session (sans exposer de données), et la personne peut se reconnecter quand elle le souhaite.
 
 ## Appareil perdu ou changement de mot de passe
 

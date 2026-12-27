@@ -1,7 +1,6 @@
 {
   "issue": 407,
   "fecha": "2026-12-27",
-  "rama_base": "efsierraa/issue-407-sesion-unica",
   "commit_probado": "e1eefa39b288fa7bf752f42691497d57de72be2b",
   "entorno": {
     "servidor": "uvicorn 127.0.0.1:8797 --no-proxy-headers",
@@ -28,23 +27,29 @@
       "pixeles": [
         1280,
         900
-      ]
+      ],
+      "vista": "escritorio_1280x900",
+      "idioma": "es"
     },
     {
       "archivo": "movil-390-aviso-sesion-reemplazada.png",
-      "descripcion": "Movil 390x844, es, dispositivo desplazado en /login",
+      "descripcion": "Móvil 390x844, es, dispositivo desplazado en /login",
       "pixeles": [
         390,
         844
-      ]
+      ],
+      "vista": "movil_390x844",
+      "idioma": "es"
     },
     {
       "archivo": "movil-390-aviso-sesion-reemplazada-en.png",
-      "descripcion": "Movil 390x844, en, dispositivo desplazado en /login",
+      "descripcion": "Móvil 390x844, en, dispositivo desplazado en /login",
       "pixeles": [
         390,
         844
-      ]
+      ],
+      "vista": "movil_390x844",
+      "idioma": "en"
     }
   ],
   "textos_por_idioma": {
@@ -108,10 +113,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "escritorio_1280x900",
@@ -167,10 +169,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "escritorio_1280x900",
@@ -226,10 +225,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "escritorio_1280x900",
@@ -285,10 +281,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "movil_390x844",
@@ -344,10 +337,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "movil_390x844",
@@ -403,10 +393,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "movil_390x844",
@@ -462,10 +449,7 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     },
     {
       "vista": "movil_390x844",
@@ -521,104 +505,17 @@
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
-      },
-      "campos_autofocus": [
-        "conjunto"
-      ]
+      }
     }
   ],
-  "posiciones": {
-    "escritorio_1280x900": {
-      "viewport": {
-        "w": 1280,
-        "h": 900
-      },
-      "header": {
-        "top": 0,
-        "bottom": 74.38,
-        "left": 0,
-        "right": 1265,
-        "width": 1265,
-        "height": 74.38
-      },
-      "card": {
-        "top": 122.38,
-        "bottom": 780.83,
-        "left": 442.5,
-        "right": 822.5,
-        "width": 380,
-        "height": 658.45
-      },
-      "aviso": {
-        "top": 201.56,
-        "bottom": 306.75,
-        "left": 459.5,
-        "right": 805.5,
-        "width": 346,
-        "height": 105.19
-      },
-      "form": {
-        "top": 322.75,
-        "bottom": 637.45,
-        "left": 459.5,
-        "right": 805.5,
-        "width": 346,
-        "height": 314.7
-      },
-      "scroll_height": 961,
-      "client_height": 900,
-      "se_solapa_cabecera_aviso": false
-    },
-    "movil_390x844": {
-      "viewport": {
-        "w": 390,
-        "h": 844
-      },
-      "header": {
-        "top": 0,
-        "bottom": 117.19,
-        "left": 0,
-        "right": 390,
-        "width": 390,
-        "height": 117.19
-      },
-      "card": {
-        "top": 165.19,
-        "bottom": 870.67,
-        "left": 16,
-        "right": 374,
-        "width": 358,
-        "height": 705.48
-      },
-      "aviso": {
-        "top": 244.38,
-        "bottom": 370.56,
-        "left": 33,
-        "right": 357,
-        "width": 324,
-        "height": 126.19
-      },
-      "form": {
-        "top": 386.56,
-        "bottom": 727.3,
-        "left": 33,
-        "right": 357,
-        "width": 324,
-        "height": 340.73
-      },
-      "scroll_height": 1068,
-      "client_height": 844,
-      "se_solapa_cabecera_aviso": false
-    }
-  },
   "persistencia_del_aviso": {
     "tras_carga_inicial_del_aviso": true,
     "tras_recargar_login_sin_iniciar_sesion": true,
     "tras_post_fallido_clave_incorrecta": {
       "aviso_presente": true,
       "error_credenciales_visible": "Usuario o clave incorrectos",
-      "usuario_precargado": "residente_qa",
-      "foco": "conjunto"
+      "foco": "conjunto",
+      "usuario_escrito_en_formulario": "residente_qa"
     },
     "tras_login_exitoso": {
       "url_final": "/residente",
@@ -651,10 +548,34 @@
       "Mostrar clave (button con aria-label)",
       "Entrar"
     ],
-    "contraste_texto_sobre_fondo": "4.53:1 (color rgb(141,110,0) sobre rgb(255,248,225)); WCAG AA texto normal 4.5:1, sin margen AAA",
     "sin_desborde_horizontal_en_los_cuatro_idiomas": true,
-    "contraste_ratio": 4.53,
-    "contraste_aa": true
+    "contraste_referencia": "Ver aviso.contraste (ratio y contraste_aa derivado) en cada entrada de mediciones_por_vista_e_idioma; texto rgb(141,110,0) sobre fondo rgb(255,248,225)."
   },
-  "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda."
+  "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda.",
+  "rama_verificada": "efsierraa/issue-407-sesion-unica",
+  "regla_autofocus": "foco_inicial.name identifica el único campo con autofocus; no se repite por entrada.",
+  "cabecera_por_vista": {
+    "escritorio_1280x900": {
+      "cabecera": {
+        "top": 0,
+        "bottom": 74.38,
+        "left": 0,
+        "right": 1265,
+        "width": 1265,
+        "height": 74.38
+      },
+      "se_solapa_cabecera_aviso": false
+    },
+    "movil_390x844": {
+      "cabecera": {
+        "top": 0,
+        "bottom": 117.19,
+        "left": 0,
+        "right": 390,
+        "width": 390,
+        "height": 117.19
+      },
+      "se_solapa_cabecera_aviso": false
+    }
+  }
 }

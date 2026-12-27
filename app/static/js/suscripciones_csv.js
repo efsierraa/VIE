@@ -61,30 +61,15 @@
   }
   async function leerRespuestaSesion(respuesta, claveError) {
     if (respuesta.status === 401) {
-      let datos = null;
-      const codigoSesion = respuesta.headers.get("X-Vie-Error") || "";
-      if (codigoSesion === "sesion_reemplazada") {
-        try {
-          datos = await leerJsonRespuesta(respuesta);
-        } catch (error) {
-          datos = null;
-        }
-      }
+      // La recarga lleva a /login, donde el servidor muestra el aviso de
+      // sesión reemplazada (o el login normal si expiró). Los consumidores
+      // salen al ver `recargando`, así que no se calcula un detail que no se usa.
       try {
         window.location.reload();
       } catch {
         window.location.assign(window.location.href);
       }
-      return {
-        ok: false,
-        status: 401,
-        recargando: true,
-        detail: mensajeSesionReemplazada(
-          respuesta,
-          datos,
-          "plataforma.suscripciones_csv_error_sesion",
-        ),
-      };
+      return {ok: false, status: 401, recargando: true};
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
     const datos = await leerJsonRespuesta(respuesta);

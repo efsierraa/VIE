@@ -1021,7 +1021,10 @@ def _aviso_sesion_reemplazada(request: Request, db: Session) -> bool:
     """Aviso derivado en servidor: solo si la cookie actual fue desplazada.
 
     Se evalúa igual en el GET y en el re-render de un POST fallido; no lee
-    `motivo` ni usuario de la URL y nunca precarga el nombre desde la cookie."""
+    `motivo` ni usuario de la URL y nunca precarga el nombre desde la cookie.
+    Sin cookie de sesión no consulta la base en el camino de login fallido."""
+    if not request.cookies.get(SESSION_COOKIE):
+        return False
     if current_user_or_none(request, db) is not None:
         return False
     return es_sesion_reemplazada(request)

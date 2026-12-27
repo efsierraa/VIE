@@ -49,6 +49,7 @@ Each backup code works once. Consuming the code and creating the new session are
 - **Sign out** invalidates the session on the server in addition to removing the browser cookie. A cookie copied before sign-out no longer works afterward.
 - Signing out from a displaced device does not close the account's active session: it only clears that browser's local cookie.
 - The conditional sign-out only clears the session if the cookie matches the session active on the account.
+- The **Sign out** link uses `GET /logout`, as before. The `SameSite=Lax` cookie is not sent on third-party requests such as `<img>`, so another site cannot invalidate the server session with a subresource; a top-level navigation from another site can still lead to `/login` and close the session (without exposing data), and the person can sign in again whenever they want.
 
 ## Lost device or password change
 

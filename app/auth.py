@@ -274,7 +274,10 @@ def lanzar_401_sesion(request: Request) -> NoReturn:
             detail=i18n.tr(request, "error.api.sesion_reemplazada"),
             headers={"X-Vie-Error": "sesion_reemplazada"},
         )
-    raise HTTPException(status_code=401, detail="No autenticado")
+    raise HTTPException(
+        status_code=401,
+        detail=i18n.tr(request, "error.api.no_autenticado"),
+    )
 
 
 def current_user_or_none(request: Request, db: Session) -> User | None:
