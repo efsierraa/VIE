@@ -1118,8 +1118,12 @@
       }
       const valorAnterior = etiquetaInput.value;
       etiquetaInput.value = valor;
-      if (valorAnterior !== valor && confirmacionCheck) confirmacionCheck.checked = false;
+      if (valorAnterior !== valor && confirmacionCheck) {
+        confirmacionCheck.checked = false;
+        actualizarBotones();
+      }
       etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
+      // El listener de input limpia el estado; se escribe después para conservar el aviso.
       mostrarEstadoEtiquetaLector("developer.lector_etiqueta_llena");
       enfocarEtiquetaAlFinal();
     } catch (err) {
@@ -1165,10 +1169,10 @@
     if (!capturadorLectorEtiqueta) return;
     try {
       capturadorLectorEtiqueta.destruir();
+      capturadorLectorEtiqueta = null;
     } catch (err) {
       console.error("detener lector USB de la etiqueta:", err);
     }
-    capturadorLectorEtiqueta = null;
   }
 
   const labIa = $("lab-ia");
