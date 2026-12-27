@@ -1059,8 +1059,13 @@
     if (!etiquetaEstadoEl) return;
     const mensaje = clave ? texto(clave) : "";
     const visible = Boolean(mensaje) && mensaje !== clave;
-    etiquetaEstadoEl.textContent = visible ? mensaje : "";
-    etiquetaEstadoEl.hidden = !visible;
+    if (!visible) {
+      etiquetaEstadoEl.textContent = "";
+      etiquetaEstadoEl.hidden = true;
+      return;
+    }
+    etiquetaEstadoEl.textContent = mensaje;
+    etiquetaEstadoEl.hidden = false;
   }
 
   function enfocarEtiquetaAlFinal() {
@@ -1081,9 +1086,12 @@
   // marca la confirmación a mano.
   let capturadorLectorEtiqueta = null;
 
-  function hayDialogoAbiertoEnDocumento() {
+  function hayDialogoAbiertoQueBloqueaEtiqueta() {
     try {
-      return Boolean(document.querySelector && document.querySelector("dialog[open]"));
+      const dialogo = document.querySelector && document.querySelector("dialog[open]");
+      if (!dialogo) return false;
+      if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return true;
+      return !etiquetaInput.closest("dialog[open]");
     } catch (err) {
       return false;
     }
@@ -1092,7 +1100,7 @@
   function aplicarLecturaLectorEtiqueta(lectura) {
     try {
       if (!etiquetaInput) return;
-      if (hayDialogoAbiertoEnDocumento()) return;
+      if (hayDialogoAbiertoQueBloqueaEtiqueta()) return;
       const valor = String(lectura || "").trim();
       if (!valor) {
         mostrarEstadoEtiquetaLector("");
@@ -2838,7 +2846,7 @@
   if (recorteFin) recorteFin.addEventListener("input", leerRecorteSliders);
   if (botones.recorteReproducir) botones.recorteReproducir.addEventListener("click", reproducirTramo);
   if (botones.recorteRestablecer) botones.recorteRestablecer.addEventListener("click", restablecerTramo);
-  etiquetaInput.addEventListener("input", () => {
+  if (etiquetaInput) etiquetaInput.addEventListener("input", () => {
     mostrarEstadoEtiquetaLector("");
     actualizarBotones();
   });
