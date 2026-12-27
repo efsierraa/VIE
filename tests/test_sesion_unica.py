@@ -440,6 +440,36 @@ def test_2fa_respaldo_un_solo_uso_y_transaccional(entorno, monkeypatch):
     assert cliente_b.get("/guarda/paquetes").status_code == 200
 
 
+def test_login_sin_commit_no_desplaza_la_sesion_vigente(entorno, monkeypatch):
+    conjunto_id, codigo = entorno.crear_conjunto()
+    usuario, uid = entorno.crear_usuario(conjunto_id=conjunto_id)
+    cliente_a = _cliente()
+    cliente_b = _cliente()
+    _login(cliente_a, usuario, codigo=codigo)
+    hash_a = _sesion_hash(uid)
+    assert hash_a
+
+    original = web_mod.create_session
+    monkeypatch.setattr(
+        web_mod,
+        "create_session",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("fallo simulado")),
+    )
+    try:
+        r_fallo = cliente_b.post(
+            "/login",
+            data={"conjunto": codigo, "username": usuario, "password": CLAVE},
+            follow_redirects=False,
+        )
+    except RuntimeError:
+        r_fallo = None
+    else:
+        assert r_fallo.status_code == 500
+    assert _sesion_hash(uid) == hash_a
+    assert not cliente_b.cookies.get("vie_session")
+    assert cliente_a.get("/api/packages/mine").status_code == 200
+    monkeypatch.setattr(web_mod, "create_session", original)
+
 def test_api_traduce_el_detalle_y_el_aviso_por_idioma(entorno):
     conjunto_id, codigo = entorno.crear_conjunto()
     usuario, _uid = entorno.crear_usuario(conjunto_id=conjunto_id)

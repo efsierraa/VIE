@@ -65,7 +65,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
         "rect": {
           "top": 201.56,
@@ -75,9 +75,9 @@
           "width": 346,
           "height": 105.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -96,19 +96,19 @@
         "width": 380,
         "height": 658.45
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 1265,
-        "docClientWidth": 1265,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 1265,
+        "doc_client_width": 1265,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -123,7 +123,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
         "rect": {
           "top": 201.56,
@@ -133,9 +133,9 @@
           "width": 346,
           "height": 105.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -154,19 +154,19 @@
         "width": 380,
         "height": 658.45
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 1265,
-        "docClientWidth": 1265,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 1265,
+        "doc_client_width": 1265,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -181,7 +181,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
         "rect": {
           "top": 201.56,
@@ -191,9 +191,9 @@
           "width": 346,
           "height": 105.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -212,19 +212,19 @@
         "width": 380,
         "height": 658.45
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 1265,
-        "docClientWidth": 1265,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 1265,
+        "doc_client_width": 1265,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -239,7 +239,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe.",
         "rect": {
           "top": 201.56,
@@ -249,9 +249,9 @@
           "width": 346,
           "height": 126.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -270,19 +270,19 @@
         "width": 380,
         "height": 697.45
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 1265,
-        "docClientWidth": 1265,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 1265,
+        "doc_client_width": 1265,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -297,7 +297,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Si estabas escribiendo algo, esos datos no se guardaron. Si no fuiste tú, cambia tu clave.",
         "rect": {
           "top": 244.38,
@@ -307,9 +307,9 @@
           "width": 324,
           "height": 126.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -328,19 +328,19 @@
         "width": 358,
         "height": 705.48
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 390,
-        "docClientWidth": 390,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 390,
+        "doc_client_width": 390,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -355,7 +355,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Your account signed in on another device, so this session was closed. Anything you were typing was not saved. If it wasn't you, change your password.",
         "rect": {
           "top": 244.38,
@@ -365,9 +365,9 @@
           "width": 324,
           "height": 126.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -386,19 +386,19 @@
         "width": 358,
         "height": 705.48
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 390,
-        "docClientWidth": 390,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 390,
+        "doc_client_width": 390,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -413,7 +413,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Sua conta entrou em outro dispositivo e esta sessão foi encerrada. Se você estava preenchendo algo, esses dados não foram salvos. Se não foi você, altere sua senha.",
         "rect": {
           "top": 244.38,
@@ -423,9 +423,9 @@
           "width": 324,
           "height": 126.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -444,19 +444,19 @@
         "width": 358,
         "height": 705.48
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 390,
-        "docClientWidth": 390,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 390,
+        "doc_client_width": 390,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     },
@@ -471,7 +471,7 @@
       },
       "aviso": {
         "role": "alert",
-        "className": "alert alerta",
+        "class_name": "alert alerta",
         "texto": "Votre compte s'est connecté sur un autre appareil et cette session a été fermée. Ce que vous étiez en train de saisir n'a pas été enregistré. Si ce n'était pas vous, changez votre mot de passe.",
         "rect": {
           "top": 244.38,
@@ -481,9 +481,9 @@
           "width": 324,
           "height": 126.19
         },
-        "fontSize": "16px",
+        "font_size": "16px",
         "color": "rgb(141, 110, 0)",
-        "backgroundColor": "rgb(255, 248, 225)",
+        "background_color": "rgb(255, 248, 225)",
         "contraste": 4.53
       },
       "formulario": {
@@ -502,19 +502,19 @@
         "width": 358,
         "height": 741.48
       },
-      "avisoAntesDelFormulario": true,
-      "avisoDentroDeTarjeta": true,
+      "aviso_antes_del_formulario": true,
+      "aviso_dentro_de_tarjeta": true,
       "desborde": {
-        "docScrollWidth": 390,
-        "docClientWidth": 390,
-        "sinDesbordeHorizontal": true
+        "doc_scroll_width": 390,
+        "doc_client_width": 390,
+        "sin_desborde_horizontal": true
       },
-      "focoInicial": {
+      "foco_inicial": {
         "tag": "INPUT",
         "name": "conjunto",
         "autofocus": true
       },
-      "camposAutofocus": [
+      "campos_autofocus": [
         "conjunto"
       ]
     }
@@ -557,9 +557,9 @@
         "width": 346,
         "height": 314.7
       },
-      "scrollHeight": 961,
-      "clientHeight": 900,
-      "solapaCabeceraAviso": false
+      "scroll_height": 961,
+      "client_height": 900,
+      "solapa_cabecera_aviso": false
     },
     "movil_390x844": {
       "viewport": {
@@ -598,9 +598,9 @@
         "width": 324,
         "height": 340.73
       },
-      "scrollHeight": 1068,
-      "clientHeight": 844,
-      "solapaCabeceraAviso": false
+      "scroll_height": 1068,
+      "client_height": 844,
+      "solapa_cabecera_aviso": false
     }
   },
   "persistencia_del_aviso": {
@@ -619,8 +619,8 @@
   },
   "fetch_401_dispositivo_desplazado": {
     "status": 401,
-    "vieError": "sesion_reemplazada",
-    "contentType": "application/json",
+    "header_x_vie_error": "sesion_reemplazada",
+    "content_type": "application/json",
     "body": {
       "detail": "Tu cuenta inició sesión en otro dispositivo y esta sesión se cerró. Vuelve a iniciar sesión."
     }
@@ -629,7 +629,7 @@
     "accion": "GET /logout (destino del enlace Salir) desde dispositivo A desplazado",
     "sesion_vigente_dispositivo_b_antes": "200 en /api/me/2fa/status",
     "sesion_vigente_dispositivo_b_despues": "200 en /api/me/2fa/status",
-    "cerro_sesion_vigente": false,
+    "cerro_la_sesion_vigente": false,
     "aviso_tras_logout_en_dispositivo_desplazado": null
   },
   "accesibilidad": {
@@ -644,10 +644,7 @@
       "Entrar"
     ],
     "contraste_texto_sobre_fondo": "4.53:1 (color rgb(141,110,0) sobre rgb(255,248,225)); WCAG AA texto normal 4.5:1, sin margen AAA",
-    "solapa_con_cabecera": {
-      "escritorio": false,
-      "movil": false
-    },
     "sin_desborde_horizontal_en_los_cuatro_idiomas": true
-  }
+  },
+  "regla_sin_desborde_horizontal": "sin_desborde_horizontal vale true cuando doc_scroll_width == doc_client_width en la misma entrada de mediciones_por_vista_e_idioma; la comparación numérica de cada entrada manda."
 }

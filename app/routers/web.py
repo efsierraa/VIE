@@ -1144,7 +1144,11 @@ def login(
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
-    create_session(response, user, db)
+    try:
+        create_session(response, user, db)
+    except Exception:
+        db.rollback()
+        raise
     recordar_conjunto(response, _codigo_de(user))
     return response
 
@@ -1196,6 +1200,7 @@ def login_2fa(
         return RedirectResponse("/login", status_code=303)
     ok = False
     consumio_respaldo = False
+    respaldo_restante = None
     if user.totp_secret and _totp.verificar(user.totp_secret, code):
         ok = True
     else:
@@ -1210,7 +1215,7 @@ def login_2fa(
         h = _totp.hash_respaldo(code)
         if h in guardados:
             guardados.remove(h)
-            user.totp_backup_hashes = json.dumps(guardados)
+            respaldo_restante = json.dumps(guardados)
             ok = True
             consumio_respaldo = True
     if not ok:
@@ -1226,6 +1231,8 @@ def login_2fa(
             },
         )
     log.info("login_2fa_ok usuario=%s", user.username)
+    if consumio_respaldo:
+        user.totp_backup_hashes = respaldo_restante
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     try:
         create_session(response, user, db)
@@ -1303,7 +1310,11 @@ def login_2fa_setup(
     response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
-    create_session(response, user, db)
+    try:
+        create_session(response, user, db)
+    except Exception:
+        db.rollback()
+        raise
     clear_pre2fa(response)
     recordar_conjunto(response, _codigo_de(user))
     return response

@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session, joinedload
 
+from app import i18n
 from app.database import get_db
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, Conjunto, Suscripcion, User
 from app.suscripciones import acceso_permitido
@@ -145,6 +146,8 @@ def create_session(response, user: User, db: Session) -> None:
     version = _version_sesion(user)
     username = user.username
     sid = secrets.token_urlsafe(32)
+    # Una sola columna por cuenta: cada login escribe su hash completo y el
+    # último commit gana; nunca coexisten dos hashes válidos.
     user.sesion_hash = _hash_sid(sid)
     db.commit()
     response.set_cookie(
@@ -265,7 +268,7 @@ def lanzar_401_sesion(request: Request) -> None:
     if es_sesion_reemplazada(request):
         raise HTTPException(
             status_code=401,
-            detail="error.api.sesion_reemplazada",
+            detail=i18n.tr(request, "error.api.sesion_reemplazada"),
             headers={"X-Vie-Error": "sesion_reemplazada"},
         )
     raise HTTPException(status_code=401, detail="No autenticado")
