@@ -585,3 +585,15 @@ está en `scripts/curar_captura_developer.py` y
 `scripts/restauracion/captura_developer.py`; la confirmación de etiqueta es
 obligatoria antes de `--aplicar`. No se reentrenó ningún modelo y las métricas de
 v21/v22 siguen siendo las del dataset `.13`.
+
+### Captura developer `bd2c9e06-5225-4ab0-bcb7-488cf7763b81` (dataset `.15`)
+
+El dataset `2026-12-27.15` añade **44 perfiles reales** de la captura de
+`/developer` `captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s,
+640×480, `video/webm`, guía `798861009405001` confirmada por el mantenedor): 46
+candidatos extraídos y 44 curados (38 train / 6 val / 0 test) con el mismo filtro
+`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`,
+`w >= 0.8` y guarda de vecinos. Total: **2 173** perfiles reales en veinte videos
+(`1 699 train / 264 val / 210 test`); tres muestras nuevas quedan en
+`real/muestras/` y el sidecar se cataloga en `raw-material.json`. No se reentrenó
+ningún modelo y las métricas de v21/v22 siguen siendo las del dataset `.13`.

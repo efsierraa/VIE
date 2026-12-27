@@ -44,12 +44,12 @@ con Compuesta 0.7440, mCA 0.7855, Peor corrupción
 0.7998. DSR limpio en el
 subconjunto: 0.521 (FP 0.021; F1 0.676).
 
-> **Datos vigentes:** el dataset `2026-12-27.14` incorpora 57 perfiles reales
-> de una captura de `/developer` (total 2 129 reales; 1 661 train / 258 val /
-> 210 test; E28). La tabla y la gráfica siguen medidas sobre `2026-12-26.13`
+> **Datos vigentes:** el dataset `2026-12-27.15` incorpora 44 perfiles reales
+> de una captura de `/developer` (total 2 173 reales; 1 699 train / 264 val /
+> 210 test; E29). La tabla y la gráfica siguen medidas sobre `2026-12-26.13`
 > (208 test y 251 perfiles nuevos); no se reentrenó ningún modelo en este cambio,
-> así que las métricas de modelos para el split `.14` quedan provisionales hasta
-> el próximo entrenamiento.
+> así que las métricas de modelos para los splits `.14` y `.15` quedan
+> provisionales hasta el próximo entrenamiento.
 
 ![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
 
@@ -127,6 +127,7 @@ flowchart LR
   D11[Dataset .12 · 1821 perfiles · 21-39-53/11/49] --> DATOS
   D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V22
   D13[Dataset .14 · 2129 perfiles · captura developer 48921117900] --> DATOS
+  D14[Dataset .15 · 2173 perfiles · captura developer 798861009405001] --> DATOS
 ```
 
 La ruta rápida de producción usa v22 y candidatos soft de umbral ampliado para el
@@ -781,6 +782,29 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión:** `keep` del dataset `.14` y del flujo de curación con confirmación
   humana obligatoria; las métricas de la tabla principal siguen siendo las de
   `2026-12-26.13` y quedan pendientes de actualizar con un reentrenamiento posterior.
+
+### E29. Dataset `2026-12-27.15`: captura de `/developer` con etiqueta `798861009405001`
+
+- **Commit:** el commit que añade el dataset `.15`, la documentación y la prueba del
+  dataset actualizado.
+- **Datos:** captura local `bd2c9e06-5225-4ab0-bcb7-488cf7763b81`
+  (`captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm`, 16,062 s, 640×480,
+  1 444 801 bytes, SHA-256
+  `f6abcfd02afd07fe846eb98e5047f3c495286cfb97649016e9e6317267cbccbd`), etiqueta
+  `798861009405001` confirmada explícitamente por el mantenedor antes de la
+  curación. La extracción encontró 46 perfiles; con el filtro de calidad y la guarda
+  de vecinos quedaron 44 (38 train / 6 val / 0 test), tres muestras de cámara y el
+  sidecar catalogado en `raw-material.json`. Total: **2 173 perfiles reales** de
+  veinte videos (`1 699 train / 264 val / 210 test`). Criterio de calidad:
+  `width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`.
+- **Métricas:** `datasets/escaneo-guias/validar.py` en verde (2 173 perfiles, 65
+  archivos verificados, muestra sintética reproducible); dry-run previo sin escritura;
+  fila de `developer_captures` actualizada a `label_status = confirmada`,
+  `dataset_version = 2026-12-27.15`; `tests/test_dataset_escaneo.py` actualizado y en
+  verde. No se entrenó ni evaluó ningún modelo.
+- **Decisión:** `keep` del dataset `.15`; las métricas de la tabla principal siguen
+  siendo las de `2026-12-26.13` y quedan pendientes de actualizar con un
+  reentrenamiento posterior.
 
 ## Headline: estabilización de imagen (2026-12-26)
 
