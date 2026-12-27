@@ -297,7 +297,7 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     inicio_input = html.index('id="developer-etiqueta"')
     bloque_input = html[inicio_input:html.index(">", inicio_input)]
     assert "data-lector-usb" in bloque_input
-    assert 'aria-describedby="developer-etiqueta-ayuda"' in bloque_input
+    assert 'aria-describedby="developer-etiqueta-ayuda developer-etiqueta-estado"' in bloque_input
     assert html.index('id="developer-etiqueta"') < html.index('id="developer-etiqueta-estado"')
     assert html.index('id="developer-etiqueta-estado"') < html.index('id="developer-confirmacion"')
     inicio_config = html.index('<script src="/static/js/configuracion_camara.js')
@@ -375,7 +375,11 @@ function crearElemento() {
     _selection: null,
     _eventos: [],
     classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
-    getAttribute() { return ""; },
+    getAttribute(attr) {
+      if (attr === "minlength") return "6";
+      if (attr === "maxlength") return "40";
+      return "";
+    },
     setAttribute() {},
     addEventListener(tipo, fn) {
       (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
@@ -623,8 +627,8 @@ process.stdout.write(JSON.stringify({
     }
     assert datos["sinTraduccion"] == {
         "valor": "VALIDA-456",
-        "estado": "",
-        "estadoOculto": True,
+        "estado": "developer.lector_etiqueta_llena",
+        "estadoOculto": False,
     }
     assert datos["invalida"] == {
         "valor": "JTC000282490061",

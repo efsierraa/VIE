@@ -1055,22 +1055,20 @@
     return cumple;
   }
 
-  function mostrarEstadoEtiquetaLector(clave) {
+  function mostrarEstadoEtiquetaLector(claveI18n) {
     if (!etiquetaEstadoEl) return;
-    const mensaje = clave ? texto(clave) : "";
-    const visible = Boolean(mensaje) && mensaje !== clave;
-    if (!visible) {
-      etiquetaEstadoEl.textContent = "";
-      etiquetaEstadoEl.hidden = true;
-      return;
-    }
+    const mensaje = claveI18n ? texto(claveI18n) : "";
     etiquetaEstadoEl.textContent = mensaje;
-    etiquetaEstadoEl.hidden = false;
+    etiquetaEstadoEl.hidden = !mensaje;
   }
 
   function enfocarEtiquetaAlFinal() {
     if (!etiquetaInput || etiquetaInput.disabled) return;
     try {
+      const activo = document.activeElement;
+      if (activo && activo !== etiquetaInput
+        && typeof activo.matches === "function"
+        && activo.matches("input, textarea, select")) return;
       etiquetaInput.focus();
       const fin = etiquetaInput.value.length;
       if (typeof etiquetaInput.setSelectionRange === "function") {
@@ -1082,8 +1080,8 @@
   }
 
   // El lector USB o Bluetooth en modo teclado llena la etiqueta desde cualquier
-  // foco de la página. El campo sigue editable: la persona corrige el valor y
-  // marca la confirmación a mano.
+  // foco de la página y la deja editable; si la lectura cambia el valor, se
+  // desmarca la confirmación para que la persona vuelva a confirmar la etiqueta.
   let capturadorLectorEtiqueta = null;
 
   function hayDialogoAbiertoQueBloqueaEtiqueta() {
@@ -1110,8 +1108,8 @@
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
         return;
       }
-      const maximo = Number(etiquetaInput.maxLength);
-      const minimo = Number(etiquetaInput.minLength);
+      const maximo = Number(etiquetaInput.getAttribute("maxlength")) || 0;
+      const minimo = Number(etiquetaInput.getAttribute("minlength")) || 0;
       if ((maximo > 0 && valor.length > maximo)
         || (minimo > 0 && valor.length < minimo)
         || !etiquetaCumplePatron(valor)) {
@@ -1133,11 +1131,33 @@
     if (!etiquetaInput || capturadorLectorEtiqueta) return;
     const api = window.LectorUSB;
     if (!api || typeof api.crearCapturador !== "function") return;
+    // En /developer no hay otro capturador; si algún módulo ya instaló uno en
+    // este documento no se duplican listeners globales (mismo criterio que
+    // verificacion_documento.js).
+    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
     try {
-      capturadorLectorEtiqueta = api.crearCapturador({alEscanear: aplicarLecturaLectorEtiqueta});
+      capturadorLectorEtiqueta = api.crearCapturador({
+        alEscanear: aplicarLecturaLectorEtiqueta,
+        alActividad: (info) => {
+          if (info && info.tipo === "overflow") {
+            mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
+          }
+        },
+      });
+      sincronizarLectorEtiqueta();
     } catch (err) {
       capturadorLectorEtiqueta = null;
       console.error("iniciar lector USB de la etiqueta:", err);
+    }
+  }
+
+  function sincronizarLectorEtiqueta() {
+    if (!capturadorLectorEtiqueta) return;
+    const bloquear = Boolean(etiquetaInput && etiquetaInput.disabled);
+    if (bloquear) {
+      if (typeof capturadorLectorEtiqueta.pausar === "function") capturadorLectorEtiqueta.pausar();
+    } else if (typeof capturadorLectorEtiqueta.reanudar === "function") {
+      capturadorLectorEtiqueta.reanudar();
     }
   }
 
@@ -1146,7 +1166,7 @@
     try {
       capturadorLectorEtiqueta.destruir();
     } catch (err) {
-      console.debug("detener lector USB de la etiqueta:", err);
+      console.error("detener lector USB de la etiqueta:", err);
     }
     capturadorLectorEtiqueta = null;
   }
@@ -1707,6 +1727,7 @@
     if (notasInput) notasInput.disabled = guardada || ocupado;
     if (confianzaSelect) confianzaSelect.disabled = guardada || ocupado;
     actualizarControlesRecorte();
+    sincronizarLectorEtiqueta();
   }
 
   function fijarPreview(url, visible = true) {
