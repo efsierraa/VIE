@@ -1323,7 +1323,11 @@ def login_2fa_setup(
 @router.get("/logout")
 def logout(request: Request, db: Session = Depends(get_db)):
     response = RedirectResponse("/login", status_code=303)
-    invalidar_sesion_actual(request, db)
+    try:
+        invalidar_sesion_actual(request, db)
+    except SQLAlchemyError:
+        log.exception("logout_invalidacion_fallo")
+        db.rollback()
     destroy_session(response)
     return response
 

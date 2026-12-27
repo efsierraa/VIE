@@ -470,6 +470,51 @@ def test_login_sin_commit_no_desplaza_la_sesion_vigente(entorno, monkeypatch):
     assert cliente_a.get("/api/packages/mine").status_code == 200
     monkeypatch.setattr(web_mod, "create_session", original)
 
+def test_login_si_falla_emision_de_cookie_no_desplaza(entorno):
+    conjunto_id, codigo = entorno.crear_conjunto()
+    usuario, uid = entorno.crear_usuario(conjunto_id=conjunto_id)
+    cliente = _cliente()
+    _login(cliente, usuario, codigo=codigo)
+    hash_a = _sesion_hash(uid)
+    assert hash_a
+
+    class RespuestaQueFalla:
+        def set_cookie(self, *args, **kwargs):
+            raise RuntimeError("no se pudo emitir la cookie")
+
+    with SessionLocal() as db:
+        cuenta = db.get(User, uid)
+        with pytest.raises(RuntimeError):
+            auth.create_session(RespuestaQueFalla(), cuenta, db)
+        db.rollback()
+
+    # La cookie no se emitió, así que el hash anterior sigue siendo el vigente.
+    assert _sesion_hash(uid) == hash_a
+    assert cliente.get("/api/packages/mine").status_code == 200
+
+
+def test_logout_con_fallo_de_base_limpia_cookie(entorno, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    conjunto_id, codigo = entorno.crear_conjunto()
+    usuario, _uid = entorno.crear_usuario(conjunto_id=conjunto_id)
+    cliente = _cliente()
+    _login(cliente, usuario, codigo=codigo)
+
+    monkeypatch.setattr(
+        web_mod,
+        "invalidar_sesion_actual",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            SQLAlchemyError("fallo simulado")
+        ),
+    )
+    r = cliente.get("/logout", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login"
+    assert cliente.cookies.get("vie_session") in (None, "")
+    assert cliente.get("/api/packages/mine").status_code == 401
+
+
 def test_api_traduce_el_detalle_y_el_aviso_por_idioma(entorno):
     conjunto_id, codigo = entorno.crear_conjunto()
     usuario, _uid = entorno.crear_usuario(conjunto_id=conjunto_id)
