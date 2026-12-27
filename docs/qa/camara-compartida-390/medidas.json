@@ -1,8 +1,9 @@
 {
   "metadata": {
-    "fecha_hora": "2026-12-27T05:36:28Z",
+    "esquema": "camara-compartida-390-v1",
+    "fecha_hora": "2026-12-27T05:50:56Z",
     "rama": "efsierraa/issue-390-camara-compartida",
-    "commit": "b93721bc2101021c4fc5c8345e4e7c6f195df0ef",
+    "commit": "5a5f8bcc22aa5d790009119314cb9d4c4e9c5436",
     "servidor": "servidor QA local puerto 8798 con SQLite aislada ignored/qa_modo_developer/vie-qa.db y seed qadev",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
@@ -29,7 +30,8 @@
       "trigger_menu": true,
       "trigger_inline": true,
       "scroll_width": 1265,
-      "client_width": 1265
+      "client_width": 1265,
+      "overflow": false
     },
     "guarda_camara": {
       "antes": {
@@ -66,7 +68,8 @@
       "trigger_menu": true,
       "trigger_inline": true,
       "scroll_width": 1265,
-      "client_width": 1265
+      "client_width": 1265,
+      "overflow": false
     },
     "guarda_paquetes_camara": {
       "antes": {
@@ -103,7 +106,8 @@
       "trigger_menu": true,
       "trigger_inline": true,
       "scroll_width": 1265,
-      "client_width": 1265
+      "client_width": 1265,
+      "overflow": false
     },
     "developer_camara": {
       "antes": {
@@ -144,7 +148,8 @@
       "trigger_menu": true,
       "trigger_inline": true,
       "scroll_width": 1265,
-      "client_width": 1265
+      "client_width": 1265,
+      "overflow": false
     },
     "historial_camara": {
       "antes": {
@@ -181,7 +186,8 @@
       "trigger_menu": false,
       "trigger_inline": true,
       "scroll_width": 1265,
-      "client_width": 1265
+      "client_width": 1265,
+      "overflow": false
     },
     "soporte_camara": {
       "antes": {
@@ -220,7 +226,8 @@
       "trigger_menu": false,
       "trigger_inline": true,
       "scroll_width": 390,
-      "client_width": 390
+      "client_width": 390,
+      "overflow": false
     },
     "soporte_movil_camara": {
       "antes": {
@@ -259,7 +266,8 @@
       "trigger_menu": true,
       "trigger_inline": true,
       "scroll_width": 390,
-      "client_width": 390
+      "client_width": 390,
+      "overflow": false
     },
     "historial_movil_camara": {
       "antes": {
