@@ -1905,9 +1905,10 @@ def _iniciar_pago_suscripcion(
         return RedirectResponse(fallback, status_code=303)
 
 
-def _sincronizar_cobro_pendiente(db: Session, suscripcion: Suscripcion) -> None:
+def _sincronizar_cobro_pendiente(db: Session, suscripcion: Suscripcion) -> bool:
+    """Devuelve True si no había nada pendiente o la sincronización terminó."""
     if not (suscripcion.preapproval_id and mercadopago.configurado()):
-        return
+        return True
     if (
         suscripciones.estado_efectivo(suscripcion)
         not in suscripciones.ESTADOS_CON_ACCESO_PAGADO
@@ -1917,6 +1918,8 @@ def _sincronizar_cobro_pendiente(db: Session, suscripcion: Suscripcion) -> None:
         except Exception:
             db.rollback()
             log.exception("suscripcion_estado_sync_error id=%s", suscripcion.id)
+            return False
+    return True
 
 
 def _resumen_publico(resumen: dict) -> dict:
@@ -2078,9 +2081,8 @@ def _responder_estado_suscripcion(
         return _render_estado_no_encontrada(request, db)
     sincronizado = False
     if retorno_pago:
-        _sincronizar_cobro_pendiente(db, suscripcion)
+        sincronizado = _sincronizar_cobro_pendiente(db, suscripcion)
         db.refresh(suscripcion)
-        sincronizado = True
         if _compra_confirmable(suscripcion):
             respuesta = RedirectResponse("/suscripcion/confirmada", status_code=303)
             create_confirmacion_compra(respuesta, suscripcion.id)
@@ -2148,9 +2150,12 @@ def suscripcion_confirmada_page(request: Request, db: Session = Depends(get_db))
         valor = int(
             (pago.monto_cop if pago is not None else suscripcion.precio_cop) or 0
         )
-    except (SQLAlchemyError, TypeError, ValueError):
+    except SQLAlchemyError:
         db.rollback()
         log.exception("suscripcion_confirmada_pago_error id=%s", suscripcion.id)
+        valor = 0
+    except (TypeError, ValueError):
+        log.warning("suscripcion_confirmada_pago_invalido id=%s", suscripcion.id)
         valor = 0
     moneda = (suscripcion.moneda or "COP").strip().upper()
     compra_valida = (
