@@ -1000,6 +1000,7 @@
       // pageshow sintético sin persisted se reaplica de forma conservadora.
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
+      actualizarBotones();
       detenerLectorEtiqueta();
       iniciarLectorEtiqueta();
     };
@@ -1038,12 +1039,16 @@
     recorteRestablecer: $("developer-recorte-restablecer"),
   };
 
-  let PATRON_ETIQUETA = /^[A-Za-z0-9-]{6,40}$/;
+  const MIN_ETIQUETA = 6;
+  const MAX_ETIQUETA = 40;
+  let PATRON_ETIQUETA = new RegExp(`^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`);
   try {
-    let fuente = etiquetaInput.getAttribute("pattern") || "^[A-Za-z0-9-]{6,40}$";
+    let fuente = etiquetaInput.getAttribute("pattern")
+      || `^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`;
     if (!fuente.startsWith("^")) fuente = "^" + fuente;
     if (!fuente.endsWith("$")) fuente += "$";
     const patron = new RegExp(fuente);
+    // Sin flags g/y para que test() no dependa de lastIndex al repetirse.
     PATRON_ETIQUETA = new RegExp(patron.source, patron.flags.replace(/[gy]/g, ""));
   } catch (err) {
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
@@ -1089,17 +1094,20 @@
         ? document.querySelectorAll("dialog[open]")
         : [];
       if (!abiertos || !abiertos.length) return false;
-      if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return true;
+      if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return false;
       return !etiquetaInput.closest("dialog[open]");
     } catch (err) {
-      return true;
+      return false;
     }
   }
 
   function aplicarLecturaLectorEtiqueta(lectura) {
     try {
       if (!etiquetaInput) return;
-      if (hayDialogoAbiertoQueBloqueaEtiqueta()) return;
+      if (hayDialogoAbiertoQueBloqueaEtiqueta()) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
+        return;
+      }
       const valor = String(lectura || "").trim();
       if (!valor) {
         mostrarEstadoEtiquetaLector("");
@@ -1111,8 +1119,8 @@
       }
       const maxAttr = Number(etiquetaInput.getAttribute("maxlength"));
       const minAttr = Number(etiquetaInput.getAttribute("minlength"));
-      const maximo = Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : 40;
-      const minimo = Number.isFinite(minAttr) && minAttr > 0 ? minAttr : 6;
+      const maximo = Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : MAX_ETIQUETA;
+      const minimo = Number.isFinite(minAttr) && minAttr > 0 ? minAttr : MIN_ETIQUETA;
       if (valor.length > maximo || valor.length < minimo || !etiquetaCumplePatron(valor)) {
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
         return;
@@ -1120,8 +1128,8 @@
       const valorAnterior = etiquetaInput.value;
       etiquetaInput.value = valor;
       if (typeof etiquetaInput.setCustomValidity === "function") etiquetaInput.setCustomValidity("");
-      if (valorAnterior !== valor && confirmacionCheck) {
-        confirmacionCheck.checked = false;
+      if (valorAnterior !== valor) {
+        if (confirmacionCheck) confirmacionCheck.checked = false;
         actualizarBotones();
       }
       etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));

@@ -608,8 +608,8 @@ process.stdout.write(JSON.stringify({
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     assert datos["conDialogo"] == {
         "valor": "",
-        "estado": "",
-        "estadoOculto": True,
+        "estado": "Campo bloqueado",
+        "estadoOculto": False,
         "disabled": False,
         "eventos": [],
     }
