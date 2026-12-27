@@ -37,9 +37,17 @@ def _assert_medicion(resp):
     assert "data-medicion-preferencias" in html
     nonce = _nonce_csp(resp)
     csp = resp.headers["content-security-policy"]
-    assert "https://www.googletagmanager.com" in csp
+    origenes = {
+        token
+        for directiva in csp.split(";")
+        for token in directiva.split()
+        if token.startswith("https://")
+    }
+    assert "https://www.googletagmanager.com" in origenes
     assert "'unsafe-inline'" not in csp
     assert "'unsafe-eval'" not in csp
+    assert 'data-gtm-contenedor="GTM-M8SMKDRH"' in html
+    assert 'data-medicion-cookie="vie_medicion"' in html
     scripts = _scripts(html)
     assert scripts, "la página no tiene scripts"
     for script in scripts:
@@ -55,6 +63,7 @@ def _assert_sin_medicion(resp, status_code=200):
     csp = resp.headers["content-security-policy"]
     assert "script-src 'self'" in csp
     assert "googletagmanager" not in csp
+    assert 'nonce="' not in resp.text
 
 
 @pytest.mark.parametrize("ruta", ["/", "/suscribirse", "/acerca", "/condiciones"])

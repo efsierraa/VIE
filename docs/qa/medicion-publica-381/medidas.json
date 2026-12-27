@@ -3,6 +3,7 @@
     "landing_sin_decision": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": false,
@@ -53,6 +54,7 @@
     "landing_aceptada": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": true,
@@ -113,6 +115,7 @@
     "landing_preferencias_abiertas": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": false,
@@ -173,6 +176,7 @@
     "landing_rechazada": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": true,
@@ -243,6 +247,7 @@
     "landing_rechazada_recargada": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": true,
@@ -293,6 +298,7 @@
     "condiciones_medicion": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": false,
@@ -343,6 +349,7 @@
     "suscribirse": {
       "innerWidth": 1280,
       "innerHeight": 900,
+      "clientWidth": 1265,
       "scrollWidth": 1265,
       "overflowX": 0,
       "avisoHidden": false,
@@ -722,7 +729,7 @@
   "errores": {
     "landing_sin_decision": [],
     "landing_aceptada": [],
-    "condiciones": [],
+    "condiciones_medicion": [],
     "login": [],
     "token": [
       {
@@ -732,7 +739,7 @@
       }
     ],
     "landing_movil_390": [],
-    "movil_320_fr": []
+    "medida_movil_320_fr": []
   },
   "cookies_iniciales": [],
   "cookies_aceptada": [

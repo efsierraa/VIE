@@ -1,7 +1,7 @@
 {% set marca_vie = marca_actual() %}
 {% set ruta_actual = request.url.path.rstrip('/') if request is defined and request.url else '' %}
-{% set medicion = request is defined and request.state is defined and request.state.medicion|default(false) %}
-{% set csp_nonce = request.state.csp_nonce if request is defined and request.state is defined and request.state.csp_nonce is defined else '' %}
+{% set medicion = medicion|default(false) %}
+{% set csp_nonce = csp_nonce|default('') %}
 <!doctype html>
 <html lang="{{ lang_html|default(idioma)|e }}" dir="ltr">
 <head>
@@ -15,7 +15,7 @@
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
 {% if medicion %}
-<script src="{{ estatico('/static/js/medicion.js') }}" nonce="{{ csp_nonce|e }}" defer></script>
+<script src="{{ estatico('/static/js/medicion.js') }}" nonce="{{ csp_nonce|e }}" data-gtm-contenedor="GTM-M8SMKDRH" data-medicion-cookie="vie_medicion" data-medicion-duracion="15552000" defer></script>
 {% endif %}
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}

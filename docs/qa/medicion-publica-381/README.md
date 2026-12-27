@@ -21,7 +21,10 @@ las cookies y las peticiones observadas por CDP.
   persiste `vie_medicion=0`, el aviso sigue oculto y el `dataLayer` arranca en
   `denied`.
 - **Reabrir preferencias:** el botón del pie vuelve a mostrar el aviso y enfoca
-  «Aceptar medición».
+  «Aceptar medición»; `Escape` cierra el aviso y devuelve el foco al botón del pie.
+- **Cookies de Google:** al rechazar tras aceptar se borran `_gcl_au`, `_ga`, `FPID`,
+  `FPAU` e `IDE` del dominio actual, además de actualizar el consentimiento a
+  `denied`.
 - **Sin medición:** `/login` y `/suscripcion/estado/token-inexistente` no tienen
   `medicion.js`, no muestran aviso y conservan la CSP con `script-src 'self'`.
   El 404 de la página con token inexistente es el esperado.
@@ -32,6 +35,9 @@ las cookies y las peticiones observadas por CDP.
 - **Red:** `gtm.js?id=GTM-M8SMKDRH` termina cargado y la etiqueta `AW-18659109268`
   envía `page_view`; no hay peticiones de Google en `/login` ni en la página con
   token.
+- **Configuración:** el `<script>` de `medicion.js` lleva
+  `data-gtm-contenedor="GTM-M8SMKDRH"`, `data-medicion-cookie="vie_medicion"` y
+  `data-medicion-duracion="15552000"`; el JS no repite esos valores.
 
 ## Medidas
 
@@ -45,9 +51,14 @@ las cookies y las peticiones observadas por CDP.
 | 320×720 | `/` es | 0 | 304×350, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
 | 320×720 | `/` en | 0 | 304×330, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
 | 320×720 | `/` pt | 0 | 304×350, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
-| 320×720 | `/` fr | 0 | 304×350, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
+| 320×720 | `/` fr | 0 | 304×370, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
 
-Las medidas están en `medidas.json` (`medidas.movil_320_*` y `escenarios`).
+Las medidas están en `medidas.json` (`medidas.movil_320_*` y `escenarios`). En
+escritorio `innerWidth` incluye los 15 px del scrollbar vertical (1280) y
+`scrollWidth`/`clientWidth` miden el área de layout (1265); el desborde se calcula
+como `scrollWidth - clientWidth = 0`. `errores.condiciones_medicion` corresponde al
+escenario `condiciones_medicion`, y `errores.medida_movil_320_fr` a la medida del mismo
+nombre.
 
 ## Capturas
 

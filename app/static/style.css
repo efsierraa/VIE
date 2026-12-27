@@ -5400,6 +5400,7 @@ button.link-como-boton {
   border: 0;
 }
 button.link-como-boton:hover { color: inherit; background: none; }
+button.link-como-boton:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 @media (max-width: 639px) {
   .aviso-medicion { right: 0.5rem; bottom: 0.5rem; left: 0.5rem; padding: 0.8rem; }
   .aviso-medicion-acciones { width: 100%; }

@@ -3256,7 +3256,11 @@ async def cabeceras_seguridad(request: Request, call_next):
     """Cabeceras básicas de seguridad en todas las respuestas. Las páginas HTML
     nunca se guardan en caché: un HTML viejo del navegador mostraba conteos y
     botones de un estado pasado (el 'con 2' fantasma tras un exito)."""
-    nonce = token_urlsafe(16)
+    nonce = (
+        token_urlsafe(16)
+        if request.url.path in web.RUTAS_MEDICION_PUBLICA
+        else ""
+    )
     request.state.csp_nonce = nonce
     respuesta = await call_next(request)
     h = respuesta.headers
@@ -3269,7 +3273,7 @@ async def cabeceras_seguridad(request: Request, call_next):
     h.setdefault(
         "Content-Security-Policy",
         _csp_medicion(nonce)
-        if getattr(request.state, "medicion", False)
+        if nonce and getattr(request.state, "medicion", False)
         else _CSP_BASE,
     )
     if os.environ.get("VIE_COOKIE_SECURE") == "1":

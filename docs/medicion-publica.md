@@ -46,8 +46,10 @@ flowchart TD
   `_marcar_medicion_publica` y responde con una CSP que usa
   `script-src 'nonce-<aleatorio>' 'strict-dynamic'`.
 - `medicion.js` se sirve con el nonce en `base.html` y lo copia al `<script>` de
-  `googletagmanager.com`. Las demás respuestas conservan la CSP original
-  (`script-src 'self'`).
+  `googletagmanager.com`. El contenedor, la cookie y la duración viajan como
+  `data-gtm-contenedor`, `data-medicion-cookie` y `data-medicion-duracion` en ese
+  `<script>`, para no duplicar la configuración en el cliente. Las demás respuestas
+  conservan la CSP original (`script-src 'self'`).
 - La CSP de medición permite los dominios de red de Google Ads y Analytics en `img-src`,
   `connect-src` y `frame-src`, y mantiene `frame-ancestors 'none'`, `object-src 'none'`
   y `base-uri 'self'`.

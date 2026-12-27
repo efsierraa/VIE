@@ -4,11 +4,14 @@
 // No lee ni envía campos de formulario, datos de cuentas ni tokens.
 (() => {
   "use strict";
-  const CONTENEDOR = "GTM-M8SMKDRH";
-  const COOKIE = "vie_medicion";
-  const DURACION_SEGUNDOS = 180 * 24 * 60 * 60;
-  const scriptActual = document.currentScript;
-  const nonce = scriptActual && scriptActual.nonce ? scriptActual.nonce : "";
+  const scriptActual = document.currentScript || document.querySelector("script[data-gtm-contenedor]");
+  if (!scriptActual) return;
+  const datos = scriptActual.dataset || {};
+  const CONTENEDOR = datos.gtmContenedor || "";
+  const COOKIE = datos.medicionCookie || "";
+  const DURACION_SEGUNDOS = Number(datos.medicionDuracion);
+  const nonce = scriptActual.nonce || "";
+  if (!CONTENEDOR || !COOKIE || !Number.isFinite(DURACION_SEGUNDOS) || DURACION_SEGUNDOS <= 0) return;
 
   function leerDecision() {
     const prefijo = COOKIE + "=";
@@ -37,16 +40,37 @@
     };
   }
 
-  function borrarCookiesDeMedicion() {
+  const PREFIJOS_COOKIE_GOOGLE = [
+    "_ga", "_gid", "_gat", "_gcl", "_gac", "__gads", "__gpi", "__eoi", "FPID", "FPAU", "_fplc",
+  ];
+  const NOMBRES_COOKIE_GOOGLE = new Set(["IDE", "NID", "AEC", "SOCS", "CONSENT"]);
+
+  function esCookieGoogle(nombre) {
+    return NOMBRES_COOKIE_GOOGLE.has(nombre)
+      || PREFIJOS_COOKIE_GOOGLE.some((prefijo) => nombre.startsWith(prefijo));
+  }
+
+  function dominiosDeBorrado() {
     const host = window.location.hostname;
-    const dominios = ["", "; domain=" + host, "; domain=." + host];
+    if (!host) return [""];
+    const esIp = /^[\d.]+$/.test(host) || host.includes(":");
+    const dominios = [""];
+    if (!esIp) {
+      dominios.push("; domain=." + host);
+      if (host.startsWith("www.")) dominios.push("; domain=." + host.slice(4));
+    }
+    return dominios;
+  }
+
+  function borrarCookiesDeMedicion() {
+    const dominios = dominiosDeBorrado();
+    const seguro = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie.split(";").forEach((fragmento) => {
       const nombre = fragmento.split("=")[0].trim();
-      if (!/^(_ga|_gid|_gat|_gcl|_gac|__gads|__gpi|__eoi|IDE$|NID$)/.test(nombre)) return;
+      if (!esCookieGoogle(nombre)) return;
       dominios.forEach((dominio) => {
         document.cookie =
-          nombre + "=; Max-Age=0; Path=/" + dominio + "; SameSite=Lax" +
-          (window.location.protocol === "https:" ? "; Secure" : "");
+          nombre + "=; Max-Age=0; Path=/" + dominio + "; SameSite=Lax" + seguro;
       });
     });
   }
@@ -61,8 +85,9 @@
     document.head.appendChild(script);
   }
 
-  // GTM se carga siempre en modo restringido para que Google Ads pueda
-  // verificar la instalación; con el consentimiento denegado no guarda cookies.
+  // El orden es deliberado: primero el consentimiento por defecto, después el
+  // contenedor. GTM se carga siempre en modo restringido para que Google Ads
+  // verifique la instalación; con el consentimiento denegado no guarda cookies.
   window.dataLayer = window.dataLayer || [];
   window.gtag = typeof window.gtag === "function"
     ? window.gtag
@@ -76,15 +101,26 @@
   const aceptar = document.querySelector("[data-medicion-aceptar]");
   const rechazar = document.querySelector("[data-medicion-rechazar]");
   const preferencias = document.querySelector("[data-medicion-preferencias]");
+  let disparadorAviso = null;
 
   function mostrarAviso(enfocar) {
     if (!aviso) return;
     aviso.hidden = false;
-    if (enfocar && aceptar) aceptar.focus();
+    if (enfocar) {
+      disparadorAviso = document.activeElement;
+      if (aceptar) aceptar.focus();
+    }
   }
 
   function ocultarAviso() {
     if (aviso) aviso.hidden = true;
+  }
+
+  function devolverFoco() {
+    if (disparadorAviso && typeof disparadorAviso.focus === "function") {
+      disparadorAviso.focus();
+      disparadorAviso = null;
+    }
   }
 
   function anunciar(texto) {
@@ -98,6 +134,7 @@
     if (!concedido) borrarCookiesDeMedicion();
     ocultarAviso();
     anunciar(texto);
+    devolverFoco();
   }
 
   if (leerDecision() === null) mostrarAviso(false);
@@ -116,4 +153,10 @@
   if (preferencias) {
     preferencias.addEventListener("click", () => mostrarAviso(true));
   }
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Escape" || !aviso || aviso.hidden) return;
+    evento.preventDefault();
+    ocultarAviso();
+    devolverFoco();
+  });
 })();
