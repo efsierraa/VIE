@@ -191,6 +191,9 @@
     if (nonce) script.setAttribute("nonce", nonce);
     script.onerror = () => {
       console.warn("VIE: no se pudo cargar el contenedor de medición.");
+      if (compra && decisionEnMemoria === "1") {
+        console.warn("VIE: conversión de compra descartada; el contenedor no cargó.");
+      }
     };
     script.onload = () => {
       contenedorListo = true;
@@ -209,15 +212,15 @@
 
   function publicarCompra() {
     if (!compra || compraPublicada || !contenedorListo || decisionEnMemoria !== "1") return;
-    compraPublicada = true;
     if (
-      Array.isArray(window.dataLayer)
-      && typeof window.dataLayer.push === "function"
+      !Array.isArray(window.dataLayer)
+      || typeof window.dataLayer.push !== "function"
     ) {
-      window.dataLayer.push(compra);
-    } else {
       console.warn("VIE: dataLayer no disponible; no se publica el evento de compra.");
+      return;
     }
+    compraPublicada = true;
+    window.dataLayer.push(compra);
   }
 
   window.dataLayer = window.dataLayer || [];

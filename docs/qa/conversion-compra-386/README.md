@@ -60,8 +60,11 @@ Google, la CSP y los errores de consola.
 
 Las medidas completas están en `medidas.json`: `secreto_en_html` es una lista
 (vacía si no apareció ningún secreto), `token_en_html` y `token_en_url` son
-booleanos y `peticiones_total` cuenta todas las peticiones de red de la página
-(incluidas las de Google listadas en `peticiones_google`).
+booleanos, `aviso_oculto` es booleano o `null` cuando la página no tiene aviso de
+medición, `compra_valor` es el valor del atributo DOM como cadena (el `value` del
+evento en `data_layer` es numérico) y `peticiones_total` cuenta todas las
+peticiones de red de la página (incluidas las de Google listadas en
+`peticiones_google`).
 
 ## Límites
 
