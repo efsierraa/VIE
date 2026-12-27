@@ -41,12 +41,12 @@
 - **Guardado local:** al pulsar `Elegir carpeta local` se pidió la carpeta una vez y
   el estado mostró `Carpeta local: test_material. El video y su JSON se guardan ahí;
   el servidor no conserva el video.` Al guardar se escribieron en el manejador local
-  `captura-504ab6c5-d755-45db-bf45-3fda8c992590.webm` (77 741 bytes, `video/webm`) y
-  `captura-504ab6c5-d755-45db-bf45-3fda8c992590.json` (4 589 bytes,
+  `captura-5fed736d-e809-444d-a90a-de55488c94da.webm` (79 565 bytes, `video/webm`) y
+  `captura-5fed736d-e809-444d-a90a-de55488c94da.json` (4 340 bytes,
   `application/json`), y el `Blob` quedó en IndexedDB con la clave
-  `captura:504ab6c5-d755-45db-bf45-3fda8c992590`.
+  `captura:5fed736d-e809-444d-a90a-de55488c94da`.
 - **Base y servidor:** la fila de `developer_captures` quedó con `video_key = NULL`,
-  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 77741`, `sha256` y
+  `sidecar_key = ''`, `video_mime = video/webm`, `video_size = 79565`, `sha256` y
   `logs_json`/`metadata_json` cifrados con prefijo `enc:v1:`. La carpeta
   `ignored/qa_modo_developer/material` del servidor no cambió (los archivos de la QA
   anterior siguen intactos); la captura nueva no dejó ningún archivo en el servidor.

@@ -3493,6 +3493,7 @@
   "developer.confirmar_borrar_local": "La vidéo et son JSON ont déjà été envoyés au soutien. Les supprimer aussi de votre dossier local ?",
   "developer.local_borrado_ok": "Fichiers locaux supprimés ; la capture est dans le soutien.",
   "developer.borrar_local_error": "Les fichiers locaux n’ont pas pu être supprimés ; ils restent sur votre appareil.",
+  "developer.local_conservado_ok": "Les fichiers locaux restent sur votre appareil ; le courriel est déjà dans le soutien.",
   "developer.estado_inicial": "Ouvrez la caméra pour commencer.",
   "developer.consentimiento": "J’autorise l’enregistrement et, si je l’envoie, l’envoi de cette vidéo, de ses journaux et de son étiquette au soutien.",
   "developer.etiqueta": "Étiquette du colis",

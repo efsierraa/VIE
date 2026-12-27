@@ -3493,6 +3493,7 @@
   "developer.confirmar_borrar_local": "The video and its JSON were already sent to support. Delete them from your local folder too?",
   "developer.local_borrado_ok": "Local files deleted; the capture is in support.",
   "developer.borrar_local_error": "The local files could not be deleted; they remain on your device.",
+  "developer.local_conservado_ok": "The local files remain on your device; the email is already in support.",
   "developer.estado_inicial": "Open the camera to start.",
   "developer.consentimiento": "I authorize saving and, if I send it, sending this video, its logs, and its label to support.",
   "developer.etiqueta": "Package label",

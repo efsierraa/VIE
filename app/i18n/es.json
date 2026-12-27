@@ -3493,6 +3493,7 @@
   "developer.confirmar_borrar_local": "El video y su JSON ya se enviaron a soporte. ¿Borrarlos también de tu carpeta local?",
   "developer.local_borrado_ok": "Archivos locales borrados; la captura quedó en soporte.",
   "developer.borrar_local_error": "No se pudieron borrar los archivos locales; siguen en tu equipo.",
+  "developer.local_conservado_ok": "Los archivos locales se conservan en tu equipo; el correo ya quedó en soporte.",
   "developer.estado_inicial": "Abre la cámara para empezar.",
   "developer.consentimiento": "Autorizo guardar y, si lo envío, mandar este video, sus logs y su etiqueta a soporte.",
   "developer.etiqueta": "Etiqueta de la guía",

@@ -690,7 +690,7 @@ class DeveloperCapture(Base):
     # Columnas heredadas del almacenamiento en disco del servidor; las filas
     # nuevas las dejan vacías porque el video vive en el equipo local.
     video_key = Column(String(200), nullable=True)
-    sidecar_key = Column(String(200), nullable=False, default="", server_default="")
+    sidecar_key = Column(String(200), nullable=False, default="", server_default=text("''"))
     video_mime = Column(String(80), nullable=True)
     video_size = Column(Integer, nullable=False, default=0, server_default="0")
     sha256 = Column(String(64), nullable=True)

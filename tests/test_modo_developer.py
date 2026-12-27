@@ -470,6 +470,8 @@ def test_envio_a_soporte_con_adjuntos_y_reintento_idempotente(client, entorno, c
     assert sidecar_enviado["capture"]["uuid"] == uuid
     assert sidecar_enviado["capture"]["video"]["sha256"] == hashlib.sha256(WEBM).hexdigest()
     assert len(sidecar_enviado["logs"]) == 2
+    assert sidecar_enviado["capture"]["account"]["username"] == username
+    assert sidecar_enviado["capture"]["account"]["role"] == "guarda"
     assert list(Path(entorno["dir"]).iterdir()) == []
 
     with SessionLocal() as db:
@@ -578,6 +580,26 @@ def test_purga_de_conjunto_limpia_capturas_de_la_base(client, entorno):
     # archivos locales del equipo no se alcanzan desde el servidor.
     assert archivos == []
     assert list(Path(entorno["dir"]).iterdir()) == []
+
+
+def test_sidecar_conserva_la_identidad_de_la_captura(client, entorno):
+    username, user_id = entorno["crear_usuario"]("rol")
+    _login_super(client, entorno)
+    _enseñar(client, user_id, True)
+    client.get("/logout")
+    login(client, username)
+    uuid = client.post("/api/developer/capturas", data=_payload()).json()["captura"]["uuid"]
+    with SessionLocal() as db:
+        db.query(User).filter(User.id == user_id).update({"role": "admin"})
+        db.commit()
+    # Cambiar el rol invalida la cookie de sesión; se entra de nuevo con el rol nuevo.
+    client.get("/logout")
+    login(client, username)
+    r = client.get(f"/api/developer/capturas/{uuid}/json")
+    assert r.status_code == 200
+    sidecar = json.loads(r.content)
+    assert sidecar["capture"]["account"]["username"] == username
+    assert sidecar["capture"]["account"]["role"] == "guarda"
 
 
 def test_adaptador_email_adjunta_video_y_json(monkeypatch):

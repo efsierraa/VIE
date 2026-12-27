@@ -68,6 +68,7 @@
   const MAX_DURACION_MS = Number(labIa && labIa.dataset.maxDuracionMs) || 60000;
   const INTERVALO_LECTURA_MS = 150;
   const MAX_LOGS_VISIBLES = 80;
+  const URL_REVOKE_DELAY_MS = 30000;
   const CLAVES_ETIQUETA = Object.freeze({
     pendiente_confirmacion: "developer.etiqueta_estado_pendiente_confirmacion",
     confirmada: "developer.etiqueta_estado_confirmada",
@@ -110,6 +111,7 @@
     bytesGrabados: 0,
     guardando: false,
     grabacionIncompleta: false,
+    capturaPendienteLocal: null,
     anchoPx: 0,
     altoPx: 0,
   };
@@ -299,8 +301,8 @@
     enlace.click();
     enlace.remove();
     setTimeout(() => {
-      try { URL.revokeObjectURL(url); } catch (err) { /* sin URL */ }
-    }, 30000);
+      try { URL.revokeObjectURL(url); } catch { /* sin URL */ }
+    }, URL_REVOKE_DELAY_MS);
   }
 
   async function sha256Hex(blob) {
@@ -323,7 +325,9 @@
     const nombreJson = captura.json_archivo || nombreJsonDe(captura.uuid);
     const nombreVideo = captura.video_archivo || nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
     const json = JSON.stringify(sidecar || {}, null, 2);
-    if (soportaCarpetaLocal && !carpetaLocal) return false;
+    if (soportaCarpetaLocal) {
+      if (!carpetaLocal || !(await permisoCarpeta(carpetaLocal, false))) return false;
+    }
     const clave = claveVideoLocal(captura.uuid);
     // Primero el blob de IndexedDB: si falla la cuota no quedan archivos sueltos.
     if (conVideo && blobVideo) {
@@ -598,6 +602,7 @@
     estado.trimEndMs = 0;
     estado.logsSnapshot = null;
     estado.guardadaUuid = null;
+    estado.capturaPendienteLocal = null;
     estado.bytesGrabados = 0;
     estado.sobreLimite = false;
     estado.grabacionIncompleta = false;
@@ -1100,60 +1105,78 @@
         mostrarEstado(estado.blob ? "developer.estado_revision" : "developer.estado_detenida");
         return;
       }
-      let videoSha = "";
-      if (conVideo) {
-        try {
-          videoSha = await sha256Hex(estado.blob);
-        } catch (err) {
-          console.error("hash local del video:", err);
-          videoSha = "";
+      const pendiente = estado.capturaPendienteLocal;
+      const reutilizarPendiente = Boolean(
+        pendiente &&
+        pendiente.captura &&
+        pendiente.captura.label === etiqueta &&
+        Boolean(pendiente.conVideo) === conVideo
+      );
+      let captura;
+      let sidecar = null;
+      if (reutilizarPendiente) {
+        captura = pendiente.captura;
+        sidecar = pendiente.sidecar || null;
+      } else {
+        estado.capturaPendienteLocal = null;
+        let videoSha = "";
+        if (conVideo) {
+          try {
+            videoSha = await sha256Hex(estado.blob);
+          } catch (err) {
+            console.error("hash local del video:", err);
+            videoSha = "";
+          }
+          if (!videoSha) {
+            mostrarError("developer.hash_error");
+            mostrarEstado("developer.estado_error");
+            return;
+          }
         }
-        if (!videoSha) {
-          mostrarError("developer.hash_error");
+        const form = new FormData();
+        form.append("label", etiqueta);
+        form.append("consentimiento", "1");
+        form.append("confirmacion_etiqueta", "1");
+        form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
+        form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
+        form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
+        form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
+        form.append("logs", JSON.stringify(snapshot.eventos || []));
+        form.append("video_sha256", videoSha);
+        form.append("video_mime", conVideo ? String(estado.mime || "video/webm").split(";")[0].trim() : "");
+        form.append("video_size", conVideo ? String(estado.blob.size) : "");
+        const respuesta = await fetch("/api/developer/capturas", {method: "POST", body: form});
+        const datos = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) {
+          mostrarError(detalleError(datos), true);
           mostrarEstado("developer.estado_error");
           return;
         }
-      }
-      const form = new FormData();
-      form.append("label", etiqueta);
-      form.append("consentimiento", "1");
-      form.append("confirmacion_etiqueta", "1");
-      form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
-      form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
-      form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
-      form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
-      form.append("logs", JSON.stringify(snapshot.eventos || []));
-      form.append("video_sha256", videoSha);
-      form.append("video_mime", conVideo ? String(estado.mime || "video/webm").split(";")[0].trim() : "");
-      form.append("video_size", conVideo ? String(estado.blob.size) : "");
-      const respuesta = await fetch("/api/developer/capturas", {method: "POST", body: form});
-      const datos = await respuesta.json().catch(() => ({}));
-      if (!respuesta.ok) {
-        mostrarError(detalleError(datos), true);
-        mostrarEstado("developer.estado_error");
-        return;
-      }
-      const captura = datos.captura || {};
-      if (!captura.uuid) {
-        mostrarError("developer.error_generico");
-        mostrarEstado("developer.estado_error");
-        return;
+        captura = datos.captura || {};
+        if (!captura.uuid) {
+          mostrarError("developer.error_generico");
+          mostrarEstado("developer.estado_error");
+          return;
+        }
+        sidecar = datos.sidecar || null;
+        // Si falla la persistencia local, el siguiente Guardar reintenta solo
+        // esta parte con el mismo UUID y sin volver a crear la captura.
+        estado.capturaPendienteLocal = {captura, sidecar, conVideo};
       }
       const guardadoLocal = await persistirCapturaLocal(
         captura,
         conVideo ? estado.blob : null,
-        datos.sidecar || null,
+        sidecar,
         conVideo
       );
       if (!guardadoLocal) {
-        // No se agrega la fila: Guardar sigue habilitado y el blob en memoria
-        // permite reintentar la persistencia local con la misma captura.
         carpetaLocal = null;
         mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
         mostrarError("developer.local_error");
         mostrarEstado("developer.estado_error");
         return;
       }
+      estado.capturaPendienteLocal = null;
       estado.guardadaUuid = captura.uuid;
       agregarFilaCaptura(captura);
       mostrarAviso("developer.guardado_ok");
@@ -1328,7 +1351,9 @@
           return;
         }
         cuerpo = blob;
-        cabeceras["Content-Type"] = blob.type || "video/webm";
+        cabeceras["Content-Type"] = (
+          String(blob.type || "video/webm").split(";")[0].trim().toLowerCase() || "video/webm"
+        );
       }
       const respuesta = await fetch("/api/developer/capturas/" + encodeURIComponent(uuid) + "/enviar", {
         method: "POST",
@@ -1340,6 +1365,12 @@
         const estadoEnvio = respuesta.status === 503 ? "no_configurado" : (respuesta.status === 409 ? "enviando" : "error");
         actualizarEstadoEnvioFila(uuid, estadoEnvio);
         mostrarError(detalleError(datos), true);
+        mostrarEstado("developer.estado_error_envio");
+        return;
+      }
+      if (datos.email_status !== "enviado") {
+        actualizarEstadoEnvioFila(uuid, "error");
+        mostrarError("developer.error_red");
         mostrarEstado("developer.estado_error_envio");
         return;
       }
@@ -1385,7 +1416,10 @@
     if (!captura || !carpetaLocal || typeof carpetaLocal.removeEntry !== "function") return;
     const archivos = [captura.video_archivo, captura.json_archivo].filter(Boolean);
     if (!archivos.length) return;
-    if (!confirm(texto("developer.confirmar_borrar_local"))) return;
+    if (!confirm(texto("developer.confirmar_borrar_local"))) {
+      mostrarAviso("developer.local_conservado_ok");
+      return;
+    }
     let borrados = 0;
     for (const nombre of archivos) {
       try {
@@ -1401,35 +1435,37 @@
 
   async function limpiarBlobsEnviados() {
     if (!cuerpoCapturas) return;
-    for (const fila of Array.from(cuerpoCapturas.rows)) {
-      if (fila.dataset.emailStatus !== "enviado") continue;
-      try {
-        await borrarAlmacenLocal(claveVideoLocal(fila.dataset.captura));
-      } catch (err) {
-        console.debug("limpiar blob enviado:", err);
-      }
-    }
+    const tareas = Array.from(cuerpoCapturas.rows)
+      .filter((fila) => fila.dataset.emailStatus === "enviado")
+      .map((fila) =>
+        borrarAlmacenLocal(claveVideoLocal(fila.dataset.captura)).catch((err) =>
+          console.debug("limpiar blob enviado:", err)
+        )
+      );
+    await Promise.all(tareas);
   }
 
   async function revisarVideosLocales() {
     if (!cuerpoCapturas) return;
-    for (const fila of Array.from(cuerpoCapturas.rows)) {
-      if (fila.dataset.tieneVideo !== "1") continue;
-      const boton = fila.querySelector("[data-enviar-captura]");
-      if (!boton || boton.dataset.revisado === "1") continue;
-      boton.dataset.revisado = "1";
-      let blob = null;
-      try {
-        blob = await leerAlmacenLocal(claveVideoLocal(fila.dataset.captura));
-      } catch (err) {
-        console.debug("leer video local:", err);
-      }
-      if (blob instanceof Blob) continue;
-      const aviso = document.createElement("span");
-      aviso.className = "small";
-      aviso.textContent = texto("developer.video_no_disponible");
-      boton.replaceWith(aviso);
-    }
+    const tareas = Array.from(cuerpoCapturas.rows)
+      .filter((fila) => fila.dataset.tieneVideo === "1")
+      .map(async (fila) => {
+        const boton = fila.querySelector("[data-enviar-captura]");
+        if (!boton || boton.dataset.revisado === "1") return;
+        boton.dataset.revisado = "1";
+        let blob = null;
+        try {
+          blob = await leerAlmacenLocal(claveVideoLocal(fila.dataset.captura));
+        } catch (err) {
+          console.debug("leer video local:", err);
+        }
+        if (blob instanceof Blob) return;
+        const aviso = document.createElement("span");
+        aviso.className = "small";
+        aviso.textContent = texto("developer.video_no_disponible");
+        boton.replaceWith(aviso);
+      });
+    await Promise.all(tareas);
   }
 
   function descartarCaptura() {
@@ -1441,6 +1477,7 @@
       : "developer.confirmar_descartar";
     if (!confirm(texto(claveConfirmacion))) return;
     if (soloLimpiarGuardada) estado.guardadaUuid = null;
+    estado.capturaPendienteLocal = null;
     if (confirmacionCheck) confirmacionCheck.checked = false;
     reiniciarRevision();
     mostrarEstado(estado.camara ? (estado.sinGrabadora ? "developer.estado_sin_grabadora" : "developer.estado_camara_lista") : "developer.estado_detenida");

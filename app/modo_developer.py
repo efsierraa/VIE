@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from app import recordatorios
 from app.contactos import ContactoInvalido, normalizar_email
-from app.models import DeveloperCapture, User
+from app.models import Conjunto, DeveloperCapture, User
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
@@ -392,12 +392,18 @@ def _fecha_iso(valor) -> str:
     return momento.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def conjunto_codigo_captura(db: Session, captura: DeveloperCapture) -> str:
+    """Código del conjunto original de la captura, no el del usuario actual."""
+    if not captura.conjunto_id:
+        return ""
+    conjunto = db.get(Conjunto, captura.conjunto_id)
+    return getattr(conjunto, "code", "") or ""
+
+
 def construir_sidecar(
     captura: DeveloperCapture,
     *,
-    username: str,
-    role: str,
-    conjunto_codigo: str,
+    conjunto_codigo: str = "",
 ) -> dict:
     archivo_video = nombre_archivo_video(captura)
     return {
@@ -414,8 +420,8 @@ def construir_sidecar(
             "app_version": captura.app_version,
             "account": {
                 "id": captura.user_id,
-                "username": username,
-                "role": role,
+                "username": captura.username,
+                "role": captura.role,
                 "conjunto_code": conjunto_codigo,
             },
             "duration_ms": captura.duration_ms,
@@ -448,15 +454,10 @@ def construir_sidecar(
     }
 
 
-def sidecar_bytes(captura: DeveloperCapture, *, username: str, role: str, conjunto_codigo: str) -> bytes:
+def sidecar_bytes(captura: DeveloperCapture, *, conjunto_codigo: str = "") -> bytes:
     """Serializa el sidecar y respeta el mismo tope que tenía el archivo."""
     datos = json.dumps(
-        construir_sidecar(
-            captura,
-            username=username,
-            role=role,
-            conjunto_codigo=conjunto_codigo,
-        ),
+        construir_sidecar(captura, conjunto_codigo=conjunto_codigo),
         ensure_ascii=False,
         indent=2,
     ).encode("utf-8")
@@ -555,8 +556,6 @@ def guardar_captura(
     try:
         sidecar_bytes(
             captura,
-            username=user.username,
-            role=user.role,
             conjunto_codigo=getattr(conjunto, "code", "") or "",
         )
     except CapturaInvalida as exc:
@@ -671,8 +670,6 @@ def _preparar_adjuntos(
     captura: DeveloperCapture,
     video_bytes: bytes | None,
     *,
-    username: str,
-    role: str,
     conjunto_codigo: str,
     validacion_video: tuple[str, str] | None = None,
 ) -> tuple[list[dict], int]:
@@ -693,12 +690,7 @@ def _preparar_adjuntos(
                 "subtype": subtype or "webm",
             }
         )
-    datos_sidecar = sidecar_bytes(
-        captura,
-        username=username,
-        role=role,
-        conjunto_codigo=conjunto_codigo,
-    )
+    datos_sidecar = sidecar_bytes(captura, conjunto_codigo=conjunto_codigo)
     adjuntos.append(
         {
             "bytes": datos_sidecar,
@@ -754,10 +746,6 @@ async def enviar_correo_captura(
     db: Session,
     captura: DeveloperCapture,
     video_bytes: bytes | None = None,
-    *,
-    username: str,
-    role: str,
-    conjunto_codigo: str,
 ) -> dict:
     if captura.email_status == "enviado":
         return {
@@ -769,6 +757,9 @@ async def enviar_correo_captura(
     validacion_video = await asyncio.to_thread(
         validar_video_para_envio, captura, video_bytes or None
     )
+    username = captura.username
+    role = captura.role
+    conjunto_codigo = conjunto_codigo_captura(db, captura)
     adaptadores = recordatorios.adaptadores_actuales(db)
     adaptador = adaptadores.get(recordatorios.CANAL_EMAIL)
     if (
@@ -840,8 +831,6 @@ async def enviar_correo_captura(
             _preparar_adjuntos,
             captura,
             video_bytes or None,
-            username=username,
-            role=role,
             conjunto_codigo=conjunto_codigo,
             validacion_video=validacion_video,
         )

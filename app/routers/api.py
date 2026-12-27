@@ -7396,16 +7396,13 @@ async def crear_captura_developer(
         user.username,
         creada,
     )
-    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     return {
         "ok": True,
         "creada": creada,
         "captura": modo_developer.captura_dict(captura),
         "sidecar": modo_developer.construir_sidecar(
             captura,
-            username=user.username,
-            role=user.role,
-            conjunto_codigo=conjunto_codigo,
+            conjunto_codigo=modo_developer.conjunto_codigo_captura(db, captura),
         ),
     }
 
@@ -7469,15 +7466,17 @@ async def enviar_captura_developer(
             raise HTTPException(
                 400, i18n.tr(request, "error.api.developer_video_no_coincide")
             )
-    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
+        if cuerpo and ya_enviado:
+            log.info(
+                "developer_envio_ignorado_ya_enviado uuid=%s bytes=%s",
+                uuid,
+                len(cuerpo),
+            )
     try:
         resultado = await modo_developer.enviar_correo_captura(
             db,
             captura,
             video_bytes,
-            username=user.username,
-            role=user.role,
-            conjunto_codigo=conjunto_codigo,
         )
     except modo_developer.SMTPNoDisponible as exc:
         raise HTTPException(503, i18n.tr(request, exc.clave)) from exc
@@ -7503,13 +7502,10 @@ def descargar_json_developer(
     captura = modo_developer.captura_de_usuario(db, uuid, user)
     if captura is None:
         raise HTTPException(404, i18n.t("error.api.developer_captura_no_encontrada"))
-    conjunto_codigo = getattr(getattr(user, "conjunto", None), "code", "") or ""
     try:
         datos = modo_developer.sidecar_bytes(
             captura,
-            username=user.username,
-            role=user.role,
-            conjunto_codigo=conjunto_codigo,
+            conjunto_codigo=modo_developer.conjunto_codigo_captura(db, captura),
         )
     except modo_developer.CapturaInvalida as exc:
         raise _captura_http_error(exc, request) from exc
