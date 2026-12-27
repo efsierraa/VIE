@@ -464,6 +464,7 @@
   const logsVacio = $("developer-logs-vacio");
   const logsContador = $("developer-logs-contador");
   const etiquetaInput = $("developer-etiqueta");
+  const etiquetaEstadoEl = $("developer-etiqueta-estado");
   const consentimientoCheck = $("developer-consentimiento");
   const confirmacionCheck = $("developer-confirmacion");
   const notasInput = $("developer-notas");
@@ -999,6 +1000,9 @@
       // pageshow sintético sin persisted se reaplica de forma conservadora.
       if (evento && evento.persisted === false) return;
       forzarRestauracionDeveloper();
+      actualizarBotones();
+      detenerLectorEtiqueta();
+      iniciarLectorEtiqueta();
     };
     registrarManejadorDeveloper("pageshow", manejador);
   }
@@ -1035,15 +1039,143 @@
     recorteRestablecer: $("developer-recorte-restablecer"),
   };
 
-  let PATRON_ETIQUETA = /^[A-Za-z0-9-]{6,40}$/;
+  const MIN_ETIQUETA = 6;
+  const MAX_ETIQUETA = 40;
+  let PATRON_ETIQUETA = new RegExp(`^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`);
   try {
-    let fuente = etiquetaInput.getAttribute("pattern") || "^[A-Za-z0-9-]{6,40}$";
+    let fuente = etiquetaInput.getAttribute("pattern")
+      || `^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`;
     if (!fuente.startsWith("^")) fuente = "^" + fuente;
     if (!fuente.endsWith("$")) fuente += "$";
-    PATRON_ETIQUETA = new RegExp(fuente);
+    const patron = new RegExp(fuente);
+    // Sin flags g/y para que test() no dependa de lastIndex al repetirse.
+    PATRON_ETIQUETA = new RegExp(patron.source, patron.flags.replace(/[gy]/g, ""));
   } catch (err) {
     console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
   }
+
+  function etiquetaCumplePatron(valor) {
+    return PATRON_ETIQUETA.test(valor);
+  }
+
+  function mostrarEstadoEtiquetaLector(claveI18n) {
+    if (!etiquetaEstadoEl) return;
+    const mensaje = claveI18n ? texto(claveI18n) : "";
+    etiquetaEstadoEl.textContent = mensaje;
+    etiquetaEstadoEl.hidden = !mensaje;
+  }
+
+  function enfocarEtiquetaAlFinal() {
+    if (!etiquetaInput || etiquetaInput.disabled) return;
+    if (hayDialogoAbiertoQueBloqueaEtiqueta()) return;
+    try {
+      const activo = document.activeElement;
+      if (activo && activo !== etiquetaInput
+        && typeof activo.matches === "function"
+        && activo.matches("input, textarea, select")) return;
+      etiquetaInput.focus();
+      const fin = etiquetaInput.value.length;
+      if (typeof etiquetaInput.setSelectionRange === "function") {
+        etiquetaInput.setSelectionRange(fin, fin);
+      }
+    } catch (err) {
+      console.debug("enfocar etiqueta del lector USB:", err);
+    }
+  }
+
+  // El lector USB o Bluetooth en modo teclado llena la etiqueta desde cualquier
+  // foco de la página y la deja editable; si la lectura cambia el valor, se
+  // desmarca la confirmación para que la persona vuelva a confirmar la etiqueta.
+  let capturadorLectorEtiqueta = null;
+
+  function hayDialogoAbiertoQueBloqueaEtiqueta() {
+    try {
+      const abiertos = document.querySelectorAll
+        ? document.querySelectorAll("dialog[open]")
+        : [];
+      if (!abiertos || !abiertos.length) return false;
+      if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return false;
+      return !etiquetaInput.closest("dialog[open]");
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function aplicarLecturaLectorEtiqueta(lectura) {
+    try {
+      if (!etiquetaInput) return;
+      if (hayDialogoAbiertoQueBloqueaEtiqueta()) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
+        return;
+      }
+      const valor = String(lectura || "").trim();
+      if (!valor) {
+        mostrarEstadoEtiquetaLector("");
+        return;
+      }
+      if (etiquetaInput.disabled) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_bloqueada");
+        return;
+      }
+      const maxAttr = Number(etiquetaInput.getAttribute("maxlength"));
+      const minAttr = Number(etiquetaInput.getAttribute("minlength"));
+      const maximo = Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : MAX_ETIQUETA;
+      const minimo = Number.isFinite(minAttr) && minAttr > 0 ? minAttr : MIN_ETIQUETA;
+      if (valor.length > maximo || valor.length < minimo || !etiquetaCumplePatron(valor)) {
+        mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
+        return;
+      }
+      const valorAnterior = etiquetaInput.value;
+      etiquetaInput.value = valor;
+      if (typeof etiquetaInput.setCustomValidity === "function") etiquetaInput.setCustomValidity("");
+      if (valorAnterior !== valor) {
+        if (confirmacionCheck) confirmacionCheck.checked = false;
+        actualizarBotones();
+      }
+      etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
+      // El listener de input limpia el aviso del lector; se escribe después para conservarlo.
+      mostrarEstadoEtiquetaLector("developer.lector_etiqueta_aplicada");
+      enfocarEtiquetaAlFinal();
+    } catch (err) {
+      console.debug("aplicar lectura USB a la etiqueta:", err);
+    }
+  }
+
+  function iniciarLectorEtiqueta() {
+    if (!etiquetaInput || capturadorLectorEtiqueta) return;
+    const api = window.LectorUSB;
+    if (!api || typeof api.crearCapturador !== "function") return;
+    // En /developer no hay otro capturador; si algún módulo ya instaló uno en
+    // este documento no se duplican listeners globales (mismo criterio que
+    // verificacion_documento.js).
+    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
+    try {
+      capturadorLectorEtiqueta = api.crearCapturador({
+        alEscanear: aplicarLecturaLectorEtiqueta,
+        alActividad: (info) => {
+          if (!info || info.tipo !== "overflow") return;
+          const clave = etiquetaInput && etiquetaInput.disabled
+            ? "developer.lector_etiqueta_bloqueada"
+            : "developer.lector_etiqueta_larga";
+          mostrarEstadoEtiquetaLector(clave);
+        },
+      });
+    } catch (err) {
+      capturadorLectorEtiqueta = null;
+      console.error("iniciar lector USB de la etiqueta:", err);
+    }
+  }
+
+  function detenerLectorEtiqueta() {
+    if (!capturadorLectorEtiqueta) return;
+    try {
+      capturadorLectorEtiqueta.destruir();
+      capturadorLectorEtiqueta = null;
+    } catch (err) {
+      console.error("detener lector USB de la etiqueta:", err);
+    }
+  }
+
   const labIa = $("lab-ia");
   const MAX_VIDEO_BYTES = Number(labIa && labIa.dataset.maxVideoBytes) || 15 * 1024 * 1024;
   const MAX_DURACION_MS = Number(labIa && labIa.dataset.maxDuracionMs) || 60000;
@@ -1508,7 +1640,7 @@
 
   function etiquetaValida() {
     const valor = String(etiquetaInput.value || "").trim();
-    return PATRON_ETIQUETA.test(valor) ? valor : "";
+    return etiquetaCumplePatron(valor) ? valor : "";
   }
 
   function hayConsentimiento() {
@@ -1872,7 +2004,7 @@
       estado.reader = window.EscaneoBarras.crearLector({
         video,
         detector: estado.detector,
-        validarTexto: (valor) => PATRON_ETIQUETA.test(valor),
+        validarTexto: (valor) => etiquetaCumplePatron(valor),
       });
       estado.camara = true;
       estado.sinGrabadora = !elegirMime();
@@ -2739,7 +2871,17 @@
   if (recorteFin) recorteFin.addEventListener("input", leerRecorteSliders);
   if (botones.recorteReproducir) botones.recorteReproducir.addEventListener("click", reproducirTramo);
   if (botones.recorteRestablecer) botones.recorteRestablecer.addEventListener("click", restablecerTramo);
-  etiquetaInput.addEventListener("input", actualizarBotones);
+  if (etiquetaInput && etiquetaInput.dataset.lectorEtiqueta !== "1") {
+    etiquetaInput.dataset.lectorEtiqueta = "1";
+    etiquetaInput.addEventListener("input", () => {
+      mostrarEstadoEtiquetaLector("");
+      actualizarBotones();
+    });
+    etiquetaInput.addEventListener("blur", () => {
+      if (etiquetaInput.disabled) return;
+      mostrarEstadoEtiquetaLector("");
+    });
+  }
   consentimientoCheck.addEventListener("change", actualizarBotones);
   if (confirmacionCheck) confirmacionCheck.addEventListener("change", actualizarBotones);
   if (notasInput) notasInput.addEventListener("input", actualizarBotones);
@@ -2780,6 +2922,7 @@
     estado.grabando = false;
     estado.camara = false;
     estado.reader = null;
+    detenerLectorEtiqueta();
     estado.chunks = [];
     liberarPreview();
     detenerStream();
@@ -2795,4 +2938,5 @@
   limpiarBlobsEnviados().catch((err) => console.debug("limpiar blobs enviados:", err));
   revisarVideosLocales().catch((err) => console.debug("revisar videos locales:", err));
   actualizarBotones();
+  iniciarLectorEtiqueta();
 })();

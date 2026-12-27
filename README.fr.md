@@ -337,7 +337,9 @@ comptes précis depuis `/plataforma → Mode développeur`. Le compte activé vo
 le restaurateur expérimentaux, enregistre la caméra sans audio avec `MediaRecorder`,
 permet de lire et d’inspecter la vidéo, de la découper, de corriger l’étiquette du colis
 et d’enregistrer ou d’envoyer la capture à `soporte@vie-app.co` (vidéo + JSON avec
-journaux et métadonnées). La vidéo et son JSON sont enregistrés dans le dossier local que
+journaux et métadonnées). L’étiquette du colis peut être remplie avec le lecteur USB ou
+Bluetooth de codes-barres en mode clavier et corrigée avant de confirmer ; le champ reste
+éditable et la confirmation n’est pas cochée automatiquement. La vidéo et son JSON sont enregistrés dans le dossier local que
 la personne choisit dans le navigateur (p. ex. `ignored/test_material` de sa copie du
 dépôt) ; le serveur ne les conserve pas et ne reçoit la vidéo qu’au moment de l’envoi par
 courriel. La capture reste en attente de confirmation et ne modifie pas

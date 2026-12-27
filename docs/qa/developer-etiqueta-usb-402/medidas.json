@@ -1,0 +1,36 @@
+{
+  "fecha": "2026-12-27",
+  "rama": "efsierraa/developer-etiqueta-lector-usb-402",
+  "entorno": "Chromium headless sobre SQLite aislado, http://127.0.0.1:8799",
+  "cuenta": "guarda_qa (developer_mode=true)",
+  "escaneo": {
+    "foco_inicial": "BODY",
+    "lectura": "JTC000282490061",
+    "valor": "JTC000282490061",
+    "enfocado": true,
+    "rango_seleccion": [15, 15],
+    "estado": "Etiqueta llenada con el lector USB o Bluetooth; puedes corregirla.",
+    "estado_oculto": false,
+    "confirmacion_marcada": false,
+    "deshabilitado": false,
+    "solo_lectura": false,
+    "editable_tras_retroceso": "JTC000282490069",
+    "confirmacion_limpiada_tras_nueva_lectura": {
+      "lectura": "ABC12345",
+      "valor": "ABC12345",
+      "confirmacion_marcada": false,
+      "guardar_deshabilitado": true
+    }
+  },
+  "lectura_invalida": {
+    "lectura": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "longitud": 41,
+    "valor_conservado": "JTC000282490061",
+    "estado": "La lectura del lector USB o Bluetooth no es una etiqueta válida: usa de 6 a 40 letras, números o guiones. Se conserva la etiqueta anterior.",
+    "estado_oculto": false
+  },
+  "layout": {
+    "escritorio_1280": {"viewport": [1280, 900], "scroll_width": 1280, "client_width": 1280},
+    "movil_390": {"viewport": [390, 844], "scroll_width": 390, "client_width": 390, "input_width": 324, "estado_visible": true}
+  }
+}
