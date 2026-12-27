@@ -1,9 +1,9 @@
 {
   "metadata": {
     "esquema": "camara-compartida-390-v1",
-    "fecha_hora": "2026-12-27T07:55:02Z",
+    "fecha_hora": "2026-12-27T08:11:35Z",
     "rama": "efsierraa/issue-390-camara-compartida",
-    "commit": "fd4e45416451fa016cc513c6f9a8a6cdb667f652",
+    "commit": "f94cea9d03a21a4b0a32f321126af6031ea7a88f",
     "servidor": "servidor local de QA con base SQLite aislada",
     "navegador": "Chrome/159.0.8154.113",
     "protocolo": "Chrome DevTools Protocol (headless)",
