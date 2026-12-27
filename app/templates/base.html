@@ -1,7 +1,5 @@
 {% set marca_vie = marca_actual() %}
 {% set ruta_actual = request.url.path.rstrip('/') if request is defined and request.url else '' %}
-{% set medicion = medicion|default(false) %}
-{% set csp_nonce = csp_nonce|default('') %}
 <!doctype html>
 <html lang="{{ lang_html|default(idioma)|e }}" dir="ltr">
 <head>

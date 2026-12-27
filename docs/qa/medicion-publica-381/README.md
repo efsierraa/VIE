@@ -55,9 +55,9 @@ las cookies y las peticiones observadas por CDP.
 | 320×720 | `/` fr | 0 | 304×370, `left=8`, `bottom=712` | 276×44, 276×44 | 0 |
 
 Las medidas están en `medidas.json` (`medidas.movil_320_*` y `escenarios`). En
-escritorio `innerWidth` incluye los 15 px del scrollbar vertical (1280) y
-`scrollWidth`/`clientWidth` miden el área de layout (1265); el desborde se calcula
-como `scrollWidth - clientWidth = 0` en todos los escenarios. `errores.condiciones_medicion`
+escritorio `inner_width` incluye los 15 px del scrollbar vertical (1280) y
+`scroll_width`/`client_width` miden el área de layout (1265); el desborde se calcula
+como `scroll_width - client_width = 0` en todos los escenarios. `errores.condiciones_medicion`
 corresponde al escenario `condiciones_medicion`, y `errores.movil_320_fr` a la medida del
 mismo nombre.
 

@@ -3237,6 +3237,8 @@ _ORIGENES_PUBLICIDAD = (
 
 
 def _csp_medicion(nonce: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):
+        return _CSP_BASE
     return (
         "default-src 'self'; "
         "img-src 'self' data: blob: " + _ORIGENES_PUBLICIDAD + "; "
