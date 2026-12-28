@@ -213,8 +213,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function leerPesos(meta, buffer) {
-    if (!meta || !Array.isArray(meta.layers)) {
+    if (!meta || meta.arch !== "LectorCTC1D") {
+      throw new Error("Arquitectura CTC desconocida: " + (meta && meta.arch));
+    }
+    if (!Array.isArray(meta.layers)) {
       throw new Error("Modelo CTC inválido: falta meta.layers");
+    }
+    const c = Number(meta.c);
+    if (!Number.isInteger(c) || c <= 0) {
+      throw new Error("Modelo CTC sin canales válidos: meta.c=" + meta.c);
     }
     for (const capa of meta.layers) {
       if (!capa || typeof capa.name !== "string" || !Array.isArray(capa.shape)
@@ -230,13 +237,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     if (buffer.byteLength !== esperados * 4) {
       throw new Error("Tamaño de pesos CTC no coincide con el modelo");
-    }
-    if (meta.arch !== "LectorCTC1D") {
-      throw new Error("Arquitectura CTC desconocida: " + meta.arch);
-    }
-    const c = Number(meta.c);
-    if (!Number.isInteger(c) || c <= 0) {
-      throw new Error("Modelo CTC sin canales válidos: meta.c=" + meta.c);
     }
     if (meta.classes !== CLASES || meta.T !== PASOS_CTC || meta.blank !== BLANK) {
       throw new Error("Metadatos CTC incoherentes con la implementación");
@@ -588,8 +588,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     // determinista, igual que en la calibración de E32; en GPU/CPU los puntajes
     // pueden diferir por redondeo, pero solo elige entre dos lecturas que ya
     // superan el umbral.
-    if (rb >= u && rb >= rd) return { texto: pb, puntaje: rb, acuerdo: false };
-    if (rd >= u && rd > rb) return { texto: pd, puntaje: rd, acuerdo: false };
+    if (pb !== null && rb >= u && rb >= rd) return { texto: pb, puntaje: rb, acuerdo: false };
+    if (pd !== null && rd >= u && rd > rb) return { texto: pd, puntaje: rd, acuerdo: false };
     return null;
   }
 
@@ -799,8 +799,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (outInfo.len !== PASOS_CTC) {
       throw new Error("El grafo CTC debe producir T=" + PASOS_CTC + "; produjo " + outInfo.len);
     }
-    const staging = nuevoBuffer(outInfo.ch * outInfo.len,
-      GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
     return {
       ops,
       buffers: propios,
@@ -808,7 +806,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       outBuf: outInfo.buf,
       outSize: outInfo.ch * outInfo.len,
       T: outInfo.len,
-      staging,
     };
   }
 
@@ -843,26 +840,30 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (grafo.T !== PASOS_CTC) {
       throw new Error("Longitud T inesperada en el grafo CTC: " + grafo.T);
     }
-    device.queue.writeBuffer(grafo.inBuf, 0, perfil);
-    const encoder = device.createCommandEncoder({ label: "lector-ctc" });
-    for (const op of grafo.ops) {
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, op.bindGroup);
-      pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
-      pass.end();
-    }
-    encoder.copyBufferToBuffer(grafo.outBuf, 0, grafo.staging, 0, grafo.outSize * 4);
-    device.queue.submit([encoder.finish()]);
+    const staging = registrarBufferGpu(device.createBuffer({
+      size: Math.max(16, grafo.outSize * 4),
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    }));
     let mapeado = false;
     let copia = null;
     let errorMapa = null;
     try {
-      const promesaMapa = grafo.staging.mapAsync(GPUMapMode.READ);
+      device.queue.writeBuffer(grafo.inBuf, 0, perfil);
+      const encoder = device.createCommandEncoder({ label: "lector-ctc" });
+      for (const op of grafo.ops) {
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, op.bindGroup);
+        pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
+        pass.end();
+      }
+      encoder.copyBufferToBuffer(grafo.outBuf, 0, staging, 0, grafo.outSize * 4);
+      device.queue.submit([encoder.finish()]);
+      const promesaMapa = staging.mapAsync(GPUMapMode.READ);
       const mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
       if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
       mapeado = true;
-      const lectura = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
+      const lectura = staging.getMappedRange(0, grafo.outSize * 4).slice(0);
       if (!lectura || lectura.byteLength !== grafo.outSize * 4) {
         throw new Error("Lectura WebGPU CTC incompleta");
       }
@@ -878,11 +879,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     } finally {
       if (mapeado) {
         try {
-          grafo.staging.unmap();
+          staging.unmap();
         } catch (err) {
           // Ya desmapeado o dispositivo perdido.
         }
       }
+      destruirBufferGpu(staging);
     }
     if (errorMapa) {
       estadoGpu.grafos.delete(modelo);
@@ -925,6 +927,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           + rm.status + "/" + rb.status + "): " + u.meta);
       }
       const meta = await rm.json();
+      if (!meta || meta.arch !== "LectorCTC1D") {
+        throw new Error("Arquitectura CTC desconocida: " + (meta && meta.arch));
+      }
       const buffer = await rb.arrayBuffer();
       if (!meta.sha256) {
         throw new Error("Modelo CTC sin sha256 en metadatos: " + u.meta);
