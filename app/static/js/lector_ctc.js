@@ -594,12 +594,23 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return Promise.race([segura, limite]).finally(() => clearTimeout(temporizador));
   }
 
+  let promesaPrepararGpu = null;
+
   async function prepararGpu() {
     if (estadoGpu.disponible) return true;
     if (estadoGpu.sinSoporte) return false;
-    if (estadoGpu.probado) {
-      if (estadoGpu.roto && Date.now() < estadoGpu.bloqueadoHasta) return false;
-    }
+    if (estadoGpu.probado && estadoGpu.roto
+      && Date.now() < estadoGpu.bloqueadoHasta) return false;
+    if (promesaPrepararGpu) return promesaPrepararGpu;
+    const promesa = prepararGpuInterno().finally(() => {
+      if (promesaPrepararGpu === promesa) promesaPrepararGpu = null;
+    });
+    promesaPrepararGpu = promesa;
+    return promesa;
+  }
+
+  async function prepararGpuInterno() {
+    const epochPrep = estadoGpu.epoch;
     estadoGpu.probado = true;
     try {
       if (typeof navigator === "undefined" || !navigator.gpu
@@ -627,6 +638,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         marcarFalloGpu();
         return false;
       }
+      if (estadoGpu.epoch !== epochPrep) return false;
       if (device.lost && typeof device.lost.then === "function") {
         device.lost.then(() => {
           if (estadoGpu.device !== device) return;
@@ -651,7 +663,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       estadoGpu.disponible = true;
       return true;
     } catch (err) {
-      marcarFalloGpu();
+      if (estadoGpu.epoch === epochPrep) marcarFalloGpu();
       return false;
     }
   }
@@ -918,6 +930,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.fallos = 0;
     estadoGpu.bloqueadoHasta = 0;
     estadoGpu.sinSoporte = false;
+    promesaPrepararGpu = null;
     estadoGpu.device = null;
     estadoGpu.pipeline = null;
     estadoGpu.layout = null;
@@ -996,10 +1009,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // `cargar()` resuelve `{ b, d }` con `{ meta, capas, c }` por modelo (o lanza
   // error con `cancelada=true` si cambió la generación). `leerPerfil()` y
-  // `leerPerfilAsync()` resuelven `null` o `{ texto, puntaje, acuerdo }` y
-  // lanzan Error si el perfil incumple el contrato de 640 muestras numéricas;
-  // `escaneo_barras.js` captura esa excepción por banda. Ese es el contrato
-  // entre módulos.
+  // `leerPerfilAsync()` resuelven `null` o `{ texto, puntaje, acuerdo }`;
+  // lanzan Error si el perfil no tiene 640 muestras o contiene valores no
+  // numéricos, y neutralizan NaN/infinito a 0 antes de calcular percentiles
+  // (documentado en `normalizar`). `escaneo_barras.js` captura la excepción por
+  // banda. Ese es el contrato entre módulos.
   const api = {
     UMBRAL_CONFIANZA,
     cargar,

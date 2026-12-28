@@ -880,7 +880,10 @@
   }
 
   function resumirErrorLog(err) {
-    const texto = err && err.message ? err.message : String(err || "");
+    const texto = (err && err.message ? err.message : String(err || ""))
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     return texto.length > 120 ? texto.slice(0, 120) + "…" : texto;
   }
 
@@ -1031,6 +1034,7 @@
       modeloPrincipal: null,
       ctcCargando: null,
       ctcListo: false,
+      ctcReservado: false,
       ctcFallos: 0,
       ctcFallidoHasta: 0,
       cuentas: new Map(),
@@ -1093,6 +1097,7 @@
       }
       restauracion.ctcCargando = null;
       restauracion.ctcListo = false;
+      restauracion.ctcReservado = false;
       if (liberarModelo) {
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
@@ -1287,24 +1292,52 @@
     // restauración experimental lee el perfil crudo con el par B+D y la
     // política de acuerdo/umbral calibrada en validación. La cadena anterior
     // queda como código histórico para el flag de reversión.
-    function registrarFalloCTC() {
+    function limpiarCargaCTC(promesa) {
+      if (!promesa || restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
+    }
+
+    function registrarFalloCTC(promesa) {
       restauracion.ctcFallos += 1;
       restauracion.ctcFallidoHasta = Date.now()
         + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcFallos - 1));
-      restauracion.ctcCargando = null;
+      limpiarCargaCTC(promesa);
+    }
+
+    function normalizarPatronRestauracion(api) {
+      const base = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
+      let candidato = base;
+      if (typeof api.normalizarPatron === "function") {
+        try {
+          candidato = api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA) || base;
+        } catch (err) {
+          candidato = base;
+        }
+      }
+      if (!(candidato instanceof RegExp)) candidato = base;
+      return new RegExp(candidato.source, candidato.flags.replace(/[gy]/g, ""));
     }
 
     async function intentarRestauracionCTC(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       const lector = typeof window !== "undefined" ? window.LectorCTC : null;
       if (!api || !lector || typeof lector.leerPerfilAsync !== "function") return null;
-      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
+      if (restauracion.enCurso || restauracion.ctcReservado
+        || !estado.cuadro || !estado.ancho || !estado.alto) {
         return resultadoRestauracionVacio();
       }
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) {
         return resultadoRestauracionVacio();
       }
+      restauracion.ctcReservado = true;
+      try {
+        return await intentarRestauracionCTCCuerpo(generacion, api, lector);
+      } finally {
+        restauracion.ctcReservado = false;
+      }
+    }
+
+    async function intentarRestauracionCTCCuerpo(generacion, api, lector) {
       const ahoraPurga = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {
         if (ahoraPurga - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
@@ -1331,32 +1364,32 @@
           modelos = true;
         }
       } catch (err) {
-        restauracion.ctcCargando = null;
+        limpiarCargaCTC(promesaUsada);
         if (estado.generacion !== generacion || (err && err.cancelada)) {
           return resultadoRestauracionVacio();
         }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-        registrarFalloCTC();
+        registrarFalloCTC(promesaUsada);
         console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
         return null;
       }
       if (!modelos) {
-        restauracion.ctcCargando = null;
+        limpiarCargaCTC(promesaUsada);
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-        registrarFalloCTC();
+        registrarFalloCTC(promesaUsada);
         return null;
       }
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
         return resultadoRestauracionVacio();
       }
       if (!restauracion.ctcListo) {
-        restauracion.ctcCargando = null;
+        limpiarCargaCTC(promesaUsada);
         restauracion.ctcListo = true;
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
-        if (cargaNueva && modelos && modelos.b) {
-          const lista = [modelos.b, modelos.d].filter(Boolean);
+        const lista = cargaNueva && modelos ? [modelos.b, modelos.d].filter(Boolean) : [];
+        if (lista.length) {
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
             modelos: lista.map((m) => ({
@@ -1413,15 +1446,7 @@
           lote.push(bandas[(inicioBanda + k) % bandas.length]);
         }
         restauracion.indiceBanda = (restauracion.indiceBanda + maxLote) % bandas.length;
-        const basePatron = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
-        const candidatoPatron = typeof api.normalizarPatron === "function"
-          ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
-          : basePatron;
-        const elegidoPatron = candidatoPatron instanceof RegExp ? candidatoPatron : basePatron;
-        const patronGuia = new RegExp(
-          elegidoPatron.source,
-          elegidoPatron.flags.replace(/[gy]/g, ""),
-        );
+        const patronGuia = normalizarPatronRestauracion(api);
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
         let bandasFallidas = 0;
@@ -1501,13 +1526,21 @@
               calidad: c.ultimaCalidad,
             }));
         }
+        // Las bandas se leen en serie porque `LectorCTC` serializa las
+        // lecturas sobre sus buffers compartidos; paralelizarlas no reduce la
+        // latencia y complica el manejo por banda.
         // No se usa consensoCaracteres: la política calibrada (acuerdo o
         // umbral) ya descarta lecturas aproximadas y ese consenso ampliaría
         // los FP fuera de la calibración de validación.
+        const ahoraFinal = Date.now();
+        for (const [texto, cuenta] of restauracion.cuentas) {
+          if (ahoraFinal - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
+            restauracion.cuentas.delete(texto);
+          }
+        }
         const orden = Array.from(restauracion.cuentas.values())
           .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
-        const ahoraFinal = Date.now();
         if (mejor && mejor.frames >= FRAMES_CONSENSO_RESTAURACION
           && ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS) {
           resumenTexto = mejor.texto;
