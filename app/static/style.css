@@ -38,6 +38,8 @@
   --marco-guia-x: 6%;
   /* Separación entre el borde del marco de guía y el indicador anclado. */
   --marco-guia-hueco: 6px;
+  /* Transiciones a tamaños intrínsecos (auto) habilitadas por Modern Web Guidance. */
+  interpolate-size: allow-keywords;
 }
 
 /* Temas curados de marca. El tema afecta tokens de marca; los semánticos
@@ -1101,6 +1103,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   display: block;
   max-height: calc(92vh - 5rem);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .visor-foto-imagen {
   display: block;
@@ -3253,12 +3256,7 @@ dialog.dialogo-entrega button:focus-visible {
 .disputas-rango { margin: 0 0 0.6rem; }
 
 /* Lista de casos */
-.disputas-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  interpolate-size: allow-keywords;
-}
+.disputas-lista { display: flex; flex-direction: column; gap: 0.75rem; }
 .disputa-caso {
   position: relative;
   block-size: auto;
@@ -3476,6 +3474,12 @@ dialog.dialogo-entrega button:focus-visible {
   overflow: hidden;
   transition: opacity 0.18s ease, block-size 0.18s ease, padding 0.18s ease;
 }
+@supports not (interpolate-size: allow-keywords) {
+  .disputa-caso-saliendo {
+    max-height: 0;
+    transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
+  }
+}
 
 /* Estados vacíos, error y esqueleto */
 .disputas-vacio {
@@ -3627,6 +3631,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
 .drawer-disputa-cuerpo {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.9rem 1rem 1rem;
   -webkit-overflow-scrolling: touch;
 }
@@ -5290,6 +5295,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   padding-left: 1.2rem;
   max-height: 40vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

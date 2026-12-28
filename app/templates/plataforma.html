@@ -291,7 +291,7 @@
   {% endif %}
   <form class="form" data-accion="asistente">
     <label class="switch" for="asistente-habilitado">
-      <input type="checkbox" id="asistente-habilitado" name="habilitado" role="switch" switch {% if asistente.habilitado %} checked{% endif %}{% if asistente.habilitado is none %} disabled{% endif %}>
+      <input type="checkbox" id="asistente-habilitado" name="habilitado" switch role="switch"{% if asistente.habilitado %} checked{% endif %}{% if asistente.habilitado is none %} disabled{% endif %}>
       <span class="switch-pista" aria-hidden="true"></span>
       <span>{{ t('plataforma.asistente_activo_label') }}</span>
     </label>
@@ -702,7 +702,7 @@
     <h3 id="estadisticas-web-portada-titulo">{{ t('plataforma.web_portada_titulo') }}</h3>
     <form id="estadisticas-web-portada-form" class="form" novalidate>
       <label class="switch" for="estadisticas-web-portada">
-        <input type="checkbox" id="estadisticas-web-portada" name="mostrar_en_landing" role="switch" switch {% if estadisticas_web_landing %} checked{% endif %}>
+        <input type="checkbox" id="estadisticas-web-portada" name="mostrar_en_landing" switch role="switch"{% if estadisticas_web_landing %} checked{% endif %}>
         <span class="switch-pista" aria-hidden="true"></span>
         <span>{{ t('plataforma.web_portada_label') }}</span>
       </label>

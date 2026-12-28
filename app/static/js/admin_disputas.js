@@ -954,6 +954,14 @@
       quitar();
       return;
     }
+    const admiteTamanoIntrinseco =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("interpolate-size", "allow-keywords");
+    if (!admiteTamanoIntrinseco && typeof tarjeta.getBoundingClientRect === "function") {
+      tarjeta.style.maxHeight = `${tarjeta.getBoundingClientRect().height}px`;
+      void tarjeta.offsetHeight;
+    }
     tarjeta.classList.add("disputa-caso-saliendo");
     let hecho = false;
     let temporizador = null;
