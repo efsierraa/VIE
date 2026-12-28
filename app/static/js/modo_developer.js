@@ -1327,7 +1327,11 @@
   }
 
   function actualizarBotonCarpeta() {
-    const ayudaVisible = soportaCarpetaLocal && Boolean(localAyudaEl && localAyudaEl.id);
+    if (localAyudaEl) {
+      localAyudaEl.hidden = !soportaCarpetaLocal;
+    }
+    const ayudaVisible = soportaCarpetaLocal
+      && Boolean(localAyudaEl && localAyudaEl.id && !localAyudaEl.hidden);
     if (botonElegirCarpeta) {
       botonElegirCarpeta.textContent = texto(
         carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
@@ -1338,9 +1342,6 @@
       } else {
         botonElegirCarpeta.removeAttribute("aria-describedby");
       }
-    }
-    if (localAyudaEl) {
-      localAyudaEl.hidden = !soportaCarpetaLocal;
     }
   }
 
@@ -1360,27 +1361,21 @@
   }
 
   async function cargarCarpetaLocal() {
-    actualizarBotonCarpeta();
-    if (!soportaCarpetaLocal) {
-      mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
-      return;
-    }
     try {
-      const guardada = await leerAlmacenLocal("carpeta");
-      if (carpetaLocal) {
-        actualizarBotonCarpeta();
+      if (!soportaCarpetaLocal) {
+        mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
         return;
       }
+      const guardada = await leerAlmacenLocal("carpeta");
+      if (carpetaLocal) return;
       if (!guardada) {
         mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
-        actualizarBotonCarpeta();
         return;
       }
       // Se restaura el manejador guardado en IndexedDB aunque el permiso
       // esté pendiente: Guardar lo pide sobre la misma carpeta sin abrir el
       // selector, y el botón permite cambiar de dirección.
       carpetaLocal = guardada;
-      actualizarBotonCarpeta();
       if (await permisoCarpeta(guardada, false)) {
         mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
       } else {
@@ -1389,6 +1384,7 @@
     } catch (err) {
       console.debug("cargar carpeta local:", err);
       mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+    } finally {
       actualizarBotonCarpeta();
     }
   }
