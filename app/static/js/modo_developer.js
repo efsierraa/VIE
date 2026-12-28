@@ -1334,7 +1334,11 @@
       );
       botonElegirCarpeta.hidden = !soportaCarpetaLocal;
       const descripcion = soportaCarpetaLocal && localAyudaEl ? localAyudaEl.id : "";
-      botonElegirCarpeta.setAttribute("aria-describedby", descripcion || "");
+      if (descripcion) {
+        botonElegirCarpeta.setAttribute("aria-describedby", descripcion);
+      } else if (typeof botonElegirCarpeta.removeAttribute === "function") {
+        botonElegirCarpeta.removeAttribute("aria-describedby");
+      }
     }
     if (localAyudaEl) {
       localAyudaEl.hidden = !(soportaCarpetaLocal && hayBoton);
