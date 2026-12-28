@@ -2,6 +2,8 @@
 
 # Residente
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 La cuenta de residente entra por `/login` con el código del conjunto y su usuario. En `/residente` están la **Mi residencia**, **Nueva visita**, **Mis visitas**, **Mis paquetes** y los paquetes en portería.
 
 ## Visitas
@@ -19,6 +21,18 @@ El correo del visitante se guarda cifrado como PII junto con su hash. Solo tú l
 
 En la nueva visita el número de documento es opcional y, si lo escribes, queda como referencia manual: el residente no suele tener el documento físico del visitante. Si tienes cámara, también puedes escanear el código del documento. Ver [Documentos de identidad](documentos-de-identidad).
 
+![Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.](residente-es.webp)
+
+*Ejemplo de la app: Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.*
+
+![Pase de visita listo con código QR o de barras, código corto, vigencia y acciones para compartir o reenviar.](residente-pase-es.webp)
+
+*Ejemplo de la app: Pase de visita listo con código QR o de barras, código corto, vigencia y acciones para compartir o reenviar.*
+
+![Lista Mis visitas con estado, vigencia y acciones para ver el código o cancelar una visita pendiente.](residente-visitas-es.webp)
+
+*Ejemplo de la app: Lista Mis visitas con estado, vigencia y acciones para ver el código o cancelar una visita pendiente.*
+
 ## Paquetes
 
 - Cuando llega un paquete con tu cuenta, la app te avisa y lo muestra en **Paquetes en portería** con foto, descripción, código corto y el QR o código de barras para reclamarlo.
@@ -32,16 +46,36 @@ En la nueva visita el número de documento es opcional y, si lo escribes, queda 
 
 En **Mis paquetes** ves los estados del paquete y confirmas o disputas la entrega. El alta y los avisos de paquetes siguen usando los canales activos de tu cuenta; el reenvío manual del pase de un paquete por correo se hace al contacto guardado, nunca a una dirección libre. El proceso completo está en [Paquetes](paquetes).
 
+![Lista Mis paquetes con estados, método de entrega y botones para confirmar la recepción o marcar No lo recibí.](residente-paquetes-es.webp)
+
+*Ejemplo de la app: Lista Mis paquetes con estados, método de entrega y botones para confirmar la recepción o marcar No lo recibí.*
+
+![Página pública de reclamo con el código del paquete y las instrucciones para retirarlo sin iniciar sesión.](reclamo-paquete-es.webp)
+
+*Ejemplo de la app: Página pública de reclamo con el código del paquete y las instrucciones para retirarlo sin iniciar sesión.*
+
 ## Perfil y códigos
 
 En **Mi perfil** (`/cuenta`) actualizas tus datos, celular y correo, cambias tu clave y activas la verificación en dos pasos (opcional para residente). El celular (móvil con WhatsApp) y el correo son opcionales; si los registras, recibes los avisos de paquetes en los canales activos de tu cuenta. El correo de tu cuenta no se usa como correo del visitante: el del visitante se indica en cada visita y vive en la visita.
 
 El formato de los códigos del conjunto lo decide administración: aplica a todos los pases de visita y reclamos de paquete del conjunto, incluidos los que generas, compartes o descargas, y es el mismo para residentes, guardas y administración. En `/cuenta` ves el formato actual sin control para cambiarlo. Los visores de portería aceptan tanto código de barras como QR.
 
+![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
+
+*Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*
+
 ## Soporte
 
 Cualquier cuenta autenticada puede abrir `/soporte` y enviar un reporte con capturas o un video corto. Ver [Soporte](soporte).
 
+![Formulario /soporte para enviar un error, sugerencia u otro reporte con adjuntos y consentimiento.](soporte-es.webp)
+
+*Ejemplo de la app: Formulario /soporte para enviar un error, sugerencia u otro reporte con adjuntos y consentimiento.*
+
 ## Torre y etiquetas configurables
 
 Las etiquetas de tu residencia, pases y destinos las define administración en `/admin`. Si el conjunto no usa torre, tu residencia solo requiere apartamento y los formularios ocultan la torre; si tu cuenta conserva una torre histórica, las vistas y pases la siguen mostrando. El formato de destino en los pases usa las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
+
+*Ejemplo de la app: Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.*

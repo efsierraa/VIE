@@ -134,7 +134,8 @@ La guía de uso y operación para guarda, administración, residente y empresa d
 está en la [wiki de VIE](https://github.com/efsierraa/VIE/wiki). Sus páginas fuente viven
 en [`docs/wiki/`](docs/wiki/) y se publican al integrar cambios en `main`; cada página de
 usuario tiene sus versiones en inglés (`*-en.md`), portugués (`*-pt.md`) y francés (`*-fr.md`)
-con enlaces de idioma en la parte superior.
+con enlaces de idioma en la parte superior y capturas reales de la app como ejemplo de cada
+funcionalidad en los cuatro idiomas.
 La regla de qué se publica en la wiki y cómo se actualiza está en
 [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Las versiones de este README están en
 [README.en.md](README.en.md), [README.pt.md](README.pt.md) y [README.fr.md](README.fr.md).

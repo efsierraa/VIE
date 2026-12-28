@@ -2,6 +2,8 @@
 
 # Guarda
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas principales: `/guarda` para visitas y `/guarda/paquetes` para paquetes. La cuenta del rol `piscina` usa `/piscina` (ver [Piscina](piscina)).
 
 ## Portería: visitas
@@ -17,6 +19,30 @@ La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas 
 
 Los detalles del pase, los estados y los roles del visitante están en [Visitas](visitas). Los límites de los reenvíos por correo y el alcance de los canales están en [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
 
+![Pantalla /guarda para escanear pases de visita con lector USB o cámara, elegir Entrada o Salida y ver visitas activas.](guarda-visitas-es.webp)
+
+*Ejemplo de la app: Pantalla /guarda para escanear pases de visita con lector USB o cámara, elegir Entrada o Salida y ver visitas activas.*
+
+![Resultado de escanear un pase: la app confirma la entrada registrada del visitante y su destino.](guarda-visita-resultado-es.webp)
+
+*Ejemplo de la app: Resultado de escanear un pase: la app confirma la entrada registrada del visitante y su destino.*
+
+![Tarjeta del pase de visita en portería con código, estado del correo y acciones para compartir, reenviar o descargar.](guarda-pase-es.webp)
+
+*Ejemplo de la app: Tarjeta del pase de visita en portería con código, estado del correo y acciones para compartir, reenviar o descargar.*
+
+![Formulario de ingreso manual en portería con datos del visitante, contacto, rol, destino e identificación.](guarda-ingreso-manual-es.webp)
+
+*Ejemplo de la app: Formulario de ingreso manual en portería con datos del visitante, contacto, rol, destino e identificación.*
+
+![Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.](documento-campo-es.webp)
+
+*Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
+
+![Diálogo Configuración de cámara para elegir cámara, estabilización por ráfaga y restauración con IA.](configuracion-camara-es.webp)
+
+*Ejemplo de la app: Diálogo Configuración de cámara para elegir cámara, estabilización por ráfaga y restauración con IA.*
+
 ## Portería: paquetes
 
 - **Escanear código:** la tarjeta inicial tiene el selector **Guía del paquete** o **Código de entrega**. En **Guía del paquete**, la lectura deja visibles **Registrar paquete** y **Entregar paquete**; el botón **Continuar** solo aparece cuando hay que avanzar. Una guía de más de 40 caracteres se rechaza.
@@ -31,12 +57,44 @@ Los detalles del pase, los estados y los roles del visitante están en [Visitas]
 
 El flujo completo, los estados y los métodos de entrega están en [Paquetes](paquetes). La captura de documentos está en [Documentos de identidad](documentos-de-identidad).
 
+![Pantalla /guarda/paquetes con la tarjeta Escanear código y la lista de paquetes pendientes en portería.](guarda-paquetes-es.webp)
+
+*Ejemplo de la app: Pantalla /guarda/paquetes con la tarjeta Escanear código y la lista de paquetes pendientes en portería.*
+
+![Formulario Registrar paquete con búsqueda del residente, foto, descripción y guía.](guarda-paquetes-registrar-es.webp)
+
+*Ejemplo de la app: Formulario Registrar paquete con búsqueda del residente, foto, descripción y guía.*
+
+![Registro de paquete con «El destinatario NO está registrado»: nombres, celular, correo opcional, torre, apartamento y foto.](guarda-paquetes-tercero-es.webp)
+
+*Ejemplo de la app: Registro de paquete con «El destinatario NO está registrado»: nombres, celular, correo opcional, torre, apartamento y foto.*
+
+![Resultado de buscar un paquete para entregar: foto, destinatario, destino y botón Marcar entregado.](guarda-paquetes-entrega-es.webp)
+
+*Ejemplo de la app: Resultado de buscar un paquete para entregar: foto, destinatario, destino y botón Marcar entregado.*
+
+![Diálogo Entrega sin QR que pide confirmación explícita cuando la entrega no usa el QR firmado del residente.](guarda-entrega-dialogo-es.webp)
+
+*Ejemplo de la app: Diálogo Entrega sin QR que pide confirmación explícita cuando la entrega no usa el QR firmado del residente.*
+
+![Lista de disputas abiertas en portería con la evidencia del paquete y la acción para resolver.](guarda-disputas-es.webp)
+
+*Ejemplo de la app: Lista de disputas abiertas en portería con la evidencia del paquete y la acción para resolver.*
+
 ## Perfil y apoyo
 
 - En **Mi perfil** (`/cuenta`) están tus datos, contactos, cambio de clave y verificación en dos pasos (opcional para guarda).
 - El formato de los códigos del conjunto lo elige solo administración y aplica a todos los roles; el guarda ve siempre el formato efectivo y puede escanear cualquiera de los dos.
 - Para reportar un error de la app usa [Soporte](soporte). Si la app falla, registra cada paquete recibido en la plantilla CSV de contingencia y entrégala a administración al volver el servicio. La plantilla y las instrucciones están en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md) y el resumen del flujo en [Paquetes](paquetes#recepción-durante-una-caída-csv). No marques paquetes como entregados o devueltos en el CSV: anota la recepción y completa la entrega o cancelación en portería cuando vuelva la app.
 
+![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
+
+*Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*
+
 ## Configuración de torre y etiquetas
 
 Los formularios y tablas de portería usan las etiquetas configuradas por administración para torre y apartamento. Si el conjunto no usa torre, el campo de torre no aparece en los formularios ni en los filtros; los registros históricos que conservan torre la siguen mostrando en tablas, pases y resultados. Al escribir un destino o buscar un residente, usa la etiqueta configurada. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
+
+*Ejemplo de la app: Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.*

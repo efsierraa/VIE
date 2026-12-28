@@ -2,6 +2,8 @@
 
 # Résident
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Le compte résident se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. `/residente` contient **Ma résidence**, **Nouvelle visite**, **Mes visites**, **Mes colis** et les colis à la guérite.
 
 ## Visites
@@ -19,6 +21,18 @@ Le courriel du visiteur est enregistré chiffré comme PII avec son hachage. Vou
 
 Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, s’il est saisi, est enregistré comme référence manuelle : les résidents n’ont normalement pas la pièce physique du visiteur. Si vous avez une caméra, vous pouvez aussi scanner le code de la pièce. Voir [Pièces d’identité](documentos-de-identidad-fr).
 
+![Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.](residente-fr.webp)
+
+*Exemple de l’application : Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.*
+
+![Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.](residente-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.*
+
+![Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.](residente-visitas-fr.webp)
+
+*Exemple de l’application : Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.*
+
 ## Colis
 
 - Quand un colis arrive pour votre compte, l’application vous avise et l’affiche dans **Colis à la guérite** avec une photo, une description, le code court et le code QR ou le code à barres pour le réclamer.
@@ -32,16 +46,36 @@ Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, 
 
 Dans **Mes colis** vous voyez les états du colis et confirmez ou contestez la livraison. L’enregistrement et les avis de colis continuent d’utiliser les canaux actifs de votre compte ; le renvoi manuel du laissez-passer d’un colis par courriel va au contact enregistré, jamais à une adresse libre. Le processus complet est dans [Colis](paquetes-fr).
 
+![Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.](residente-paquetes-fr.webp)
+
+*Exemple de l’application : Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.*
+
+![Page publique de retrait avec le code du colis et les instructions pour le récupérer sans se connecter.](reclamo-paquete-fr.webp)
+
+*Exemple de l’application : Page publique de retrait avec le code du colis et les instructions pour le récupérer sans se connecter.*
+
 ## Profil et codes
 
 Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents). Le cellulaire (mobile compatible WhatsApp) et le courriel sont facultatifs ; si vous les enregistrez, vous recevez les avis de colis sur les canaux actifs de votre compte. Le courriel de votre compte n’est pas utilisé comme courriel du visiteur : celui du visiteur est saisi sur chaque visite et vit dans la visite.
 
 L’administration décide du format des codes dans l’immeuble : il s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, y compris ceux que vous créez, partagez ou téléchargez, et il est le même pour les résidents, les gardes et l’administration. Dans `/cuenta` vous voyez le format actuel sans contrôle pour le changer. Les scanners de la guérite acceptent à la fois le code à barres et le QR.
 
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
+
 ## Assistance
 
 Tout compte authentifié peut ouvrir `/soporte` et envoyer un signalement avec des captures d’écran ou une courte vidéo. Voir [Assistance](soporte-fr).
 
+![Formulaire /soporte pour envoyer une erreur, une suggestion ou un autre signalement avec pièces jointes et consentement.](soporte-fr.webp)
+
+*Exemple de l’application : Formulaire /soporte pour envoyer une erreur, une suggestion ou un autre signalement avec pièces jointes et consentement.*
+
 ## Tour et étiquettes configurables
 
 L’administration définit les étiquettes de votre résidence, de vos laissez-passer et de vos destinations dans `/admin`. Si l’immeuble n’utilise pas de tours, votre résidence exige seulement l’appartement et les formulaires cachent la tour; si votre compte conserve une tour historique, les vues et laissez-passer continuent de l’afficher. Le format de destination des laissez-passer utilise les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+
+![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
+
+*Exemple de l’application : Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.*

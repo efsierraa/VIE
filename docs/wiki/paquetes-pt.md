@@ -2,7 +2,13 @@
 
 # Encomendas
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 Módulo de recebimento, aviso, entrega e confirmação de encomendas. O guarda registra a encomenda com foto, o morador recebe um código de reclamação e confirma a entrega, e a administração supervisiona o histórico e as disputas.
+
+![Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
+
+*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.*
 
 ## Fluxo
 
@@ -22,6 +28,10 @@ flowchart TD
   K -->|Resolvida pela portaria e administração| J
 ```
 
+![Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
+
+*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.*
+
 ## Estados
 
 | Estado | Significado | Regras |
@@ -32,6 +42,10 @@ flowchart TD
 | `confirmado` | O morador confirmou o recebimento ou o aplicativo confirmou automaticamente. | Estado final; é purgado aos 12 meses. |
 | `cancelado` | Registro errado cancelado na portaria. | É purgado aos 12 meses. |
 
+![Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.](residente-paquetes-pt.webp)
+
+*Exemplo do app: Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.*
+
 ## Recebimento na portaria
 
 Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da encomenda** com o leitor USB ou a câmera, ou digitar o número da guia. A guia é opcional; se o código ultrapassar 40 caracteres, o cartão avisa e não grava a guia truncada. Com a **Estabilização por rajada** ativa em **Configuração de câmera**, cada tentativa da câmera usa uma rajada curta de quadros alinhados para ler códigos e QR. Depois de ler a guia aparecem **Registrar encomenda** e **Entregar encomenda**; **Continuar** fica oculto enquanto essas ações estão visíveis.
@@ -39,6 +53,22 @@ Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da en
 1. **Registrar encomenda:** adiciona a foto (no desktop, **Tirar foto** abre a câmera em um diálogo com pré-visualização; no celular usa a câmera nativa; também é possível escolher um arquivo; é comprimida no navegador). No desktop o diálogo pede a câmera escolhida em **Configuração de câmera** e, se não estiver disponível, usa a automática, avisa e conserva a preferência; no celular o seletor nativo não aceita `deviceId`. Atribui ao morador e envia o formulário. A busca de morador é por nome ou por **torre e apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sozinha ou apartamento sozinho não retornam resultados. Sem guia você também pode registrar a encomenda.
 2. **Destinatário não cadastrado:** marque «O destinatário NÃO está cadastrado» e complete nomes e sobrenomes, celular obrigatório (móvel com WhatsApp), e-mail opcional (guardado cifrado e pode ser corrigido durante a hora de edição), torre e apartamento obrigatórios, e foto. Não se pede documento no registro porque quem traz a encomenda é a transportadora. Se você informar o e-mail, o destinatário recebe por SMTP o aviso com o QR assinado e, se o condomínio usa `barras`, também o Code128 do código curto, junto com seus dados e as instruções; o QR de um não cadastrado continua sendo uma alternativa e a entrega exige documento. A encomenda nasce com QR de retirada, Code128 quando o condomínio usa `barras`, e código curto. Na ficha do passe da encomenda, o vigilante vê o estado do e-mail e pode reenviar o aviso somente ao e-mail guardado enquanto a encomenda continuar `en_porteria`; o vigilante vê o endereço só enquanto a encomenda é editável na sua hora de graça.
 3. **Celular:** é obrigatório para registrar e editar uma encomenda enquanto ela ficar na portaria; deve ser um móvel com WhatsApp. As encomendas históricas sem celular continuam reclamáveis e podem ser completadas ao editá-las.
+
+![Formulário Registrar encomenda com busca do morador, foto, descrição e guia.](guarda-paquetes-registrar-pt.webp)
+
+*Exemplo do app: Formulário Registrar encomenda com busca do morador, foto, descrição e guia.*
+
+![Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.](guarda-paquetes-tercero-pt.webp)
+
+*Exemplo do app: Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.*
+
+![Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
+
+*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.*
+
+![Passe de retirada de encomenda reemitido do histórico com código, compartilhar e baixar.](admin-pase-paquete-pt.webp)
+
+*Exemplo do app: Passe de retirada de encomenda reemitido do histórico com código, compartilhar e baixar.*
 
 ## Recebimento durante uma queda (CSV)
 
@@ -60,6 +90,14 @@ Regras da importação:
 
 Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
 
+![Tela de importação de encomendas recebidas durante uma queda com download da planilha e envio do CSV.](admin-paquetes-csv-pt.webp)
+
+*Exemplo do app: Tela de importação de encomendas recebidas durante uma queda com download da planilha e envio do CSV.*
+
+![Prévia do CSV de encomendas com linhas para criar, duplicadas e rejeitadas antes de confirmar.](admin-paquetes-csv-vista-pt.webp)
+
+*Exemplo do app: Prévia do CSV de encomendas com linhas para criar, duplicadas e rejeitadas antes de confirmar.*
+
 ## Avisos e lembretes
 
 - O texto do aviso, o HTML, as instruções e o resumo de WhatsApp são redigidos no idioma salvo na conta do morador; se a conta não tiver preferência, usam o idioma ativo da requisição e, em varreduras sem navegador ou para terceiros sem conta, o espanhol.
@@ -74,6 +112,10 @@ Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efs
 - As tentativas automáticas ficam em `notification_logs` com estado `enviado`, `error` ou `seco` e uma chave única por encomenda, canal e data local do condomínio (seu fuso horário efetivo) para evitar avisos repetidos no mesmo dia.
 - **Reenviar por e-mail:** a ficha do passe da encomenda (portaria para não cadastrados, administração no histórico) mostra o estado do e-mail e permite reenviá-lo enquanto a encomenda estiver `en_porteria` e o estado for `programado`. O servidor envia somente ao contato guardado — o e-mail do destinatário não cadastrado ou o e-mail da conta do morador — e não aceita um endereço livre na solicitação. O morador dono também pode reenviar para seu e-mail de conta; o vigilante não gera nem reenvia o QR de uma encomenda de morador e só pode reenviar por e-mail uma encomenda de não cadastrado durante sua hora de edição. O reenvio manual não cria um `notification_logs` novo e não tem nova tentativa automática. **Compartilhar por WhatsApp** na ficha abre o menu do sistema; não é um envio do servidor.
 - Os reenvios compartilham limites em memória do processo: 10 envios a cada 10 minutos por rota e IP, 20 a cada 10 minutos por conta, 120 a cada 10 minutos por condomínio, no máximo 3 reenvios por hora por encomenda e espera de 60 segundos entre reenvios da mesma encomenda. Se um limite é excedido, responde `429` com `Retry-After`. Os cupos não são compartilhados entre instâncias e reiniciam ao reiniciar o processo; escalar para várias instâncias exige um armazenamento compartilhado.
+
+![Página pública de retirada com o código da encomenda e as instruções para buscar sem entrar.](reclamo-paquete-pt.webp)
+
+*Exemplo do app: Página pública de retirada com o código da encomenda e as instruções para buscar sem entrar.*
 
 ## Entrega
 
@@ -99,6 +141,18 @@ Na portaria o morador mostra seu QR ou código de barras, ou o guarda busca a en
 - O QR de um não cadastrado é aceito, mas a entrega fica como `busqueda` e exige documento.
 - O código de barras de reclamação é uma alternativa válida, mas não leva a assinatura do morador e não exonera o vigilante.
 
+![Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.](guarda-entrega-dialogo-pt.webp)
+
+*Exemplo do app: Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.*
+
+![Resultado da busca de uma encomenda para entrega: foto, destinatário, destino e botão Marcar entregue.](guarda-paquetes-entrega-pt.webp)
+
+*Exemplo do app: Resultado da busca de uma encomenda para entrega: foto, destinatário, destino e botão Marcar entregue.*
+
+![Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.](guarda-entrega-dialogo-pt.webp)
+
+*Exemplo do app: Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.*
+
 ## Destinatário não cadastrado e disputas
 
 Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu documento de identidade. O guarda confere o nome com o documento, recebe-a por seu código se o tipo tiver leitor (PDF417 da cédula colombiana ou QR da cédula digital ou de estrangeiro como assinatura) ou digita o número como alternativa; sem código legível a foto de suporte é obrigatória. A entrega é registrada como `busqueda` e não exonera.
@@ -106,6 +160,22 @@ Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu do
 - **Atribuição:** a administração recebe o alerta de encomendas sem morador no dashboard, registra o morador em **Nova conta** e toca em **Atribuir a morador**. A encomenda ganha dono e o morador a vê em seu aplicativo. Também se pode atribuir uma encomenda depois de entregue.
 - **Disputas abertas:** as de qualquer data aparecem em **Disputas abertas** de `/guarda/paquetes` e na central **Disputas** da administração (`/admin/disputas`), com o painel resumo em `/admin`. A resolução é em duas partes: portaria (vigilante ou administração) e morador confirmam separadamente e só se fecha quando ambos aceitam; cada confirmação fica no controle de edições. Vigilante e administração podem **conferir de novo** o documento com a evidência guardada; cada tentativa fica em `package_document_checks` com quem, quando, formato e se coincidiu. Guia em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md).
 - A foto de suporte do documento não tem conferência automática por código: ela é revisada por uma pessoa de guarda ou administração. O morador vê o resultado da disputa sem número nem assinatura do documento.
+
+![Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.](guarda-paquetes-tercero-pt.webp)
+
+*Exemplo do app: Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.*
+
+![Lista de disputas abertas na portaria com a evidência da encomenda e a ação para resolver.](guarda-disputas-pt.webp)
+
+*Exemplo do app: Lista de disputas abertas na portaria com a evidência da encomenda e a ação para resolver.*
+
+![Central de disputas /admin/disputas com filtros e cartões de casos abertos e resolvidos.](admin-disputas-pt.webp)
+
+*Exemplo do app: Central de disputas /admin/disputas com filtros e cartões de casos abertos e resolvidos.*
+
+![Detalhe de uma disputa com dados da entrega, evidência do documento, foto, histórico e confirmação da portaria.](admin-disputa-caso-pt.webp)
+
+*Exemplo do app: Detalhe de uma disputa com dados da entrega, evidência do documento, foto, histórico e confirmação da portaria.*
 
 ## Confirmação e retenção
 
@@ -116,3 +186,7 @@ Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu do
 Os formulários, buscas, passes e exportação usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários de encomendas ocultam o campo de torre e o destino é capturado apenas com apartamento; as encomendas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 Detalhes técnicos: [`docs/paquetes-confirmacion-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-pt.md), [`docs/entrega-qr-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-pt.md), [`docs/documentos-identidad-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-pt.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.](residente-paquetes-pt.webp)
+
+*Exemplo do app: Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.*

@@ -2,6 +2,8 @@
 
 # Garde
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Le compte de garde travaille à la guérite d’un immeuble. Il a deux écrans principaux : `/guarda` pour les visites et `/guarda/paquetes` pour les colis. Le compte du rôle `piscina` utilise `/piscina` (voir [Piscine](piscina-fr)).
 
 ## Guérite : visites
@@ -17,6 +19,30 @@ Le compte de garde travaille à la guérite d’un immeuble. Il a deux écrans p
 
 Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans [Visites](visitas-fr). Les limites de renvoi par courriel et la portée des canaux sont dans [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
 
+![Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.](guarda-visitas-fr.webp)
+
+*Exemple de l’application : Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.*
+
+![Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.](guarda-visita-resultado-fr.webp)
+
+*Exemple de l’application : Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.*
+
+![Carte du laissez-passer de visite à la guérite avec code, état du courriel et actions pour partager, renvoyer ou télécharger.](guarda-pase-fr.webp)
+
+*Exemple de l’application : Carte du laissez-passer de visite à la guérite avec code, état du courriel et actions pour partager, renvoyer ou télécharger.*
+
+![Formulaire d’entrée manuelle à la guérite avec coordonnées du visiteur, contact, rôle, destination et pièce d’identité.](guarda-ingreso-manual-fr.webp)
+
+*Exemple de l’application : Formulaire d’entrée manuelle à la guérite avec coordonnées du visiteur, contact, rôle, destination et pièce d’identité.*
+
+![Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.](documento-campo-fr.webp)
+
+*Exemple de l’application : Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.*
+
+![Boîte de dialogue Configuration de la caméra pour choisir la caméra, la stabilisation par rafale et la restauration IA.](configuracion-camara-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue Configuration de la caméra pour choisir la caméra, la stabilisation par rafale et la restauration IA.*
+
 ## Guérite : colis
 
 - **Scanner un code :** la carte initiale a le sélecteur **Numéro de suivi du colis** ou **Code de livraison**. Dans **Numéro de suivi du colis**, la lecture laisse visibles **Enregistrer le colis** et **Livrer le colis**; le bouton **Continuer** n’apparaît que lorsqu’il faut avancer. Un numéro de suivi de plus de 40 caractères est rejeté.
@@ -31,12 +57,44 @@ Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans 
 
 Le flux complet, les statuts et les méthodes de livraison sont dans [Colis](paquetes-fr). La capture des pièces d’identité est dans [Pièces d’identité](documentos-de-identidad-fr).
 
+![Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
+
+*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.*
+
+![Formulaire Enregistrer un colis avec recherche du résident, photo, description et numéro de suivi.](guarda-paquetes-registrar-fr.webp)
+
+*Exemple de l’application : Formulaire Enregistrer un colis avec recherche du résident, photo, description et numéro de suivi.*
+
+![Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.](guarda-paquetes-tercero-fr.webp)
+
+*Exemple de l’application : Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.*
+
+![Résultat de la recherche d’un colis à remettre : photo, destinataire, destination et bouton Marquer remis.](guarda-paquetes-entrega-fr.webp)
+
+*Exemple de l’application : Résultat de la recherche d’un colis à remettre : photo, destinataire, destination et bouton Marquer remis.*
+
+![Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.](guarda-entrega-dialogo-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.*
+
+![Liste des litiges ouverts à la guérite avec la preuve du colis et l’action pour les résoudre.](guarda-disputas-fr.webp)
+
+*Exemple de l’application : Liste des litiges ouverts à la guérite avec la preuve du colis et l’action pour les résoudre.*
+
 ## Profil et appui
 
 - Dans **Mon profil** (`/cuenta`) se trouvent vos données, contacts, changement de mot de passe et vérification en deux étapes (facultative pour le garde).
 - Le format des codes de l’immeuble est choisi seulement par l’administration et s’applique à tous les rôles; le garde voit toujours le format effectif et peut scanner l’un ou l’autre.
 - Pour signaler une erreur de l’application, utilisez [Assistance](soporte-fr). Si l’application échoue, enregistrez chaque colis reçu sur le modèle CSV de contingence et remettez-le à l’administration au retour du service. Le modèle et les instructions sont dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md) et le résumé du flux dans [Colis](paquetes-fr#réception-pendant-une-panne-csv). Ne marquez pas de colis comme livrés ou retournés dans le CSV : notez la réception et complétez la livraison ou l’annulation à la guérite quand l’application revient.
 
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
+
 ## Configuration de tour et d’étiquettes
 
 Les formulaires et tableaux de la guérite utilisent les étiquettes configurées par l’administration pour la tour et l’appartement. Si l’immeuble n’utilise pas de tour, le champ tour n’apparaît pas dans les formulaires ni dans les filtres; les registres historiques qui conservent une tour la montrent encore dans les tableaux, laissez-passer et résultats. En écrivant une destination ou en cherchant un résident, utilisez l’étiquette configurée. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+
+![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
+
+*Exemple de l’application : Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.*

@@ -2,6 +2,8 @@
 
 # Contas e convites
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 As contas pertencem a um condomínio e têm um destes papéis: `admin` (administração), `guarda`, `residente` ou `piscina`. A superadministração da plataforma usa um código de acesso à parte (`plataforma`) e não é uma conta de condomínio. Ver [Empresa de segurança e plataforma](empresa-de-seguridad-pt).
 
 | Papel | Onde trabalha | Torre/apto |
@@ -12,6 +14,10 @@ As contas pertencem a um condomínio e têm um destes papéis: `admin` (administ
 | `piscina` | `/piscina`. | Não exigidos. |
 
 A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+![Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.](login-pt.webp)
+
+*Exemplo do app: Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.*
 
 ## Cadastro de uma conta
 
@@ -32,6 +38,18 @@ stateDiagram-v2
   inactiva --> activa: Ativar
 ```
 
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*
+
+![Lista de contas do condomínio com papel, status, convite e ações de administração.](admin-cuentas-lista-pt.webp)
+
+*Exemplo do app: Lista de contas do condomínio com papel, status, convite e ações de administração.*
+
+![Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.](invitacion-pt.webp)
+
+*Exemplo do app: Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.*
+
 ## Convites
 
 - O convite dura **72 horas**, serve uma única vez e é regenerado a partir da mesma conta.
@@ -42,12 +60,36 @@ stateDiagram-v2
 - O convite só é enviado se houver uma URL pública HTTPS válida; se não houver, fica o link manual (em HTTP local usa a origem do navegador).
 - O convite é redigido no idioma salvo na conta convidada; se ela não tiver preferência, usa o idioma ativo da requisição de quem o envia e, por padrão, o espanhol. O seletor do cabeçalho atualiza a preferência da conta com sessão iniciada.
 
+![Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.](invitacion-pt.webp)
+
+*Exemplo do app: Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.*
+
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*
+
 ## Senha e 2FA
 
 - A senha deve ter entre 8 e 72 caracteres; acentos e emojis contam como vários. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
 - Quando a conta já está ativa, a administração pode atribuir uma senha em **Contas**.
 - **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
 - Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
+
+![Segundo fator: o app pede o código de 6 dígitos do app TOTP.](login-2fa-pt.webp)
+
+*Exemplo do app: Segundo fator: o app pede o código de 6 dígitos do app TOTP.*
+
+![Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.](login-2fa-setup-pt.webp)
+
+*Exemplo do app: Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.*
+
+![Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.](login-2fa-respaldo-pt.webp)
+
+*Exemplo do app: Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.*
+
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
 
 ## Sessão única
 
@@ -57,6 +99,10 @@ stateDiagram-v2
 - Sair encerra a sessão no servidor. Se o dispositivo for perdido, entrar por outro o invalida; se suspeitar que alguém conhece sua senha, altere-a em **Meu perfil** para encerrar todos os cookies da conta.
 - A administração também encerra a sessão de uma conta ao atribuir uma senha, ao reiniciar seu 2FA, ao desativá-la ou, na plataforma, ao regenerar o convite de um administrador ativo.
 - Detalhe técnico e operacional: [`docs/sesion-unica-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-pt.md).
+
+![Aviso na entrada quando a conta entrou em outro dispositivo e esta sessão foi encerrada.](sesion-reemplazada-pt.webp)
+
+*Exemplo do app: Aviso na entrada quando a conta entrou em outro dispositivo e esta sessão foi encerrada.*
 
 ## Importar usuários por CSV
 
@@ -71,6 +117,10 @@ Administração → **Importar usuários a partir de CSV** cria contas **ativas*
 - Se uma linha falhar, o restante é importado igualmente e ao final os erros são listados com seu número de linha.
 - Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md#importar-usuários-por-csv).
 
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*
+
 ## Contatos e perfil
 
 A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
@@ -82,3 +132,7 @@ Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
 - **Verificação em duas etapas** e **Alterar minha senha**. Os botões de ação de cada seção, como **Reconfigurar segundo fator** e **Regenerar códigos de backup**, ficam separados entre si e quebram linha sem se tocarem no celular e no desktop.
 
 Detalhe técnico de mensagens e convites: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*

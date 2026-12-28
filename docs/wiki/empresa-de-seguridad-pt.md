@@ -2,6 +2,8 @@
 
 # Empresa de segurança e plataforma
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 Uma instalação do VIE pode atender a várias organizações. A **organização** é quem opera o aplicativo: uma empresa de segurança, uma imobiliária ou a administração de um condomínio. Cada organização tem um ou vários **condomínios**, e cada condomínio é a fronteira de dados.
 
 ```mermaid
@@ -17,11 +19,23 @@ flowchart TD
 
 «Empresa de segurança» não é um papel do aplicativo nem uma entidade no modelo: é um tipo de organização. As contas de guarda pertencem ao condomínio, não à empresa.
 
+![Painel /plataforma do superadministrador com organizações, condomínios e busca.](plataforma-pt.webp)
+
+*Exemplo do app: Painel /plataforma do superadministrador com organizações, condomínios e busca.*
+
 ## O que a empresa de segurança faz
 
 - Opera a portaria dos condomínios que tem sob sua responsabilidade e cria suas organizações e condomínios pela plataforma.
 - Cria o primeiro administrador de cada condomínio por convite e decide a configuração de mensagens da plataforma.
 - A administração e o conselho de cada condomínio supervisionam seus próprios dados; a empresa não vê nem modifica dados operacionais pela plataforma.
+
+![Painel /plataforma do superadministrador com organizações, condomínios e busca.](plataforma-pt.webp)
+
+*Exemplo do app: Painel /plataforma do superadministrador com organizações, condomínios e busca.*
+
+![Organização em /plataforma com marca, condomínios, administradores e convites.](plataforma-organizacion-pt.webp)
+
+*Exemplo do app: Organização em /plataforma com marca, condomínios, administradores e convites.*
 
 ## Plataforma
 
@@ -38,9 +52,45 @@ A **superadministração da plataforma** entra por `/login` com o código reserv
 
 O primeiro superadministrador é criado por console com `seed_platform.py`. Se perder o telefone e os códigos de backup, a recuperação também é por console (`seed_platform.py --reset-2fa`). Os passos de implantação estão no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md).
 
+![Organização em /plataforma com marca, condomínios, administradores e convites.](plataforma-organizacion-pt.webp)
+
+*Exemplo do app: Organização em /plataforma com marca, condomínios, administradores e convites.*
+
+![Configuração das integrações da plataforma: URL pública, e-mail SMTP e WhatsApp/Twilio.](plataforma-integraciones-pt.webp)
+
+*Exemplo do app: Configuração das integrações da plataforma: URL pública, e-mail SMTP e WhatsApp/Twilio.*
+
+![Configuração global do assistente: ativo, chave API criptografada e limite diário.](plataforma-asistente-config-pt.webp)
+
+*Exemplo do app: Configuração global do assistente: ativo, chave API criptografada e limite diário.*
+
+![Uso e custos globais do assistente com gasto, restante, projeção, série e orçamento.](plataforma-asistente-uso-pt.webp)
+
+*Exemplo do app: Uso e custos globais do assistente com gasto, restante, projeção, série e orçamento.*
+
+![Estatísticas web e de usuários em /plataforma com estado atual e janela de medição.](plataforma-estadisticas-pt.webp)
+
+*Exemplo do app: Estatísticas web e de usuários em /plataforma com estado atual e janela de medição.*
+
+![Tráfego web do período com visitas de página, cidades de origem e gráfico de evolução.](plataforma-trafico-pt.webp)
+
+*Exemplo do app: Tráfego web do período com visitas de página, cidades de origem e gráfico de evolução.*
+
+![Modo developer em /plataforma para habilitar contas e revisar quem tem a permissão.](plataforma-developer-pt.webp)
+
+*Exemplo do app: Modo developer em /plataforma para habilitar contas e revisar quem tem a permissão.*
+
+![Tela /developer com captura de câmera, leitura da etiqueta, vídeo e envio da captura ao suporte.](developer-pt.webp)
+
+*Exemplo do app: Tela /developer com captura de câmera, leitura da etiqueta, vídeo e envio da captura ao suporte.*
+
 ## Marca da organização
 
 Em `/plataforma`, cada organização tem um cartão **Marca da organização** onde a superadministração define seu tema de cor e logo base, com **Pré-visualização** antes de salvar. Essa marca se aplica a todos os condomínios da organização — passados, presentes e futuros — enquanto o condomínio não tiver personalização própria; o `admin` do condomínio só edita o override do seu condomínio em `/admin` e pode voltar a herdar. As mudanças da organização ficam em uma auditoria própria e as do condomínio no controle de edições. O logo é validado e convertido para PNG no servidor; são aceitos PNG, JPG ou WebP estáticos de até 2 MB e 4 MP (máximo 512 px e 256 KB de saída), sem SVG, HTML nem animações. `/login` continua com a marca VIE; `/reclamo/<token>` usa a marca do condomínio.
+
+![Organização em /plataforma com marca, condomínios, administradores e convites.](plataforma-organizacion-pt.webp)
+
+*Exemplo do app: Organização em /plataforma com marca, condomínios, administradores e convites.*
 
 ## Isolamento e login
 
@@ -48,6 +98,22 @@ Em `/plataforma`, cada organização tem um cartão **Marca da organização** o
 - **Isolamento:** visitas, encomendas, piscina, contas e histórico são filtrados por condomínio. Um usuário de outro condomínio recebe 404 ou 400, nunca dados alheios.
 - **Condomínio inativo:** bloqueia o login e as sessões abertas de seus usuários; os dados ficam intactos.
 - **Dados herdados:** ao iniciar, são migrados para «Organização principal / Condomínio principal» com código `principal`. Os códigos de condomínio são únicos sem distinção de maiúsculas.
+
+![Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.](login-pt.webp)
+
+*Exemplo do app: Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.*
+
+![Segundo fator: o app pede o código de 6 dígitos do app TOTP.](login-2fa-pt.webp)
+
+*Exemplo do app: Segundo fator: o app pede o código de 6 dígitos do app TOTP.*
+
+![Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.](login-2fa-setup-pt.webp)
+
+*Exemplo do app: Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.*
+
+![Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.](login-2fa-respaldo-pt.webp)
+
+*Exemplo do app: Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.*
 
 ## Mensagens e convites
 
@@ -60,6 +126,14 @@ Cada administrador de condomínio decide em `/admin` se seu condomínio usa e-ma
 - Os interruptores por condomínio nascem assim: e-mail ligado (se houver SMTP e mestre) e WhatsApp desligado.
 
 O guia operacional de URL pública, SMTP, Twilio, modelos, custos e diagnóstico está apenas no repositório: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) e [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+![Configuração das integrações da plataforma: URL pública, e-mail SMTP e WhatsApp/Twilio.](plataforma-integraciones-pt.webp)
+
+*Exemplo do app: Configuração das integrações da plataforma: URL pública, e-mail SMTP e WhatsApp/Twilio.*
+
+![Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.](invitacion-pt.webp)
+
+*Exemplo do app: Página do convite onde a pessoa convidada define a senha antes do primeiro acesso.*
 
 ## Assinaturas e landing
 
@@ -111,6 +185,10 @@ A superadministração entra em `/login` com o código `plataforma` e 2FA. O cam
 **Referência duplicada e erros frequentes.** Uma referência é usada uma vez por pagamento dentro da mesma assinatura. Se já existir, a API não estende outro mês, devolve erro e deixa a solicitação pendente; não diga à pessoa que o pagamento foi aplicado. Outras respostas frequentes: sessão expirada (entre novamente), sem permissão (a conta não é de superadministração), solicitação já atendida ou inexistente (recarregue o painel), valor inválido (deve ser inteiro positivo em COP), referência com mais de 500 caracteres e valor diferente (é aceito e fica registrado). Um condomínio desativado pela plataforma não é reativado por pagamento manual. Uma solicitação pendente não impede a limpeza de um teste gratuito vencido.
 
 Detalhes técnicos e contrato da API em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+![Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.](plataforma-pagos-manuales-pt.webp)
+
+*Exemplo do app: Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.*
 
 ### Assinatura por CSV da plataforma
 
@@ -166,6 +244,26 @@ Cada condomínio importado recebe um link público `/suscripcion/estado/<checkou
 
 A operação é auditada em `EditLog` e está disponível apenas para a superadministração. Remover o cartão ou os endpoints não afeta as assinaturas já criadas; limpar um lote importado é uma operação manual e destrutiva que exige aprovação prévia. O detalhe técnico está em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Assinatura por CSV em /plataforma: organização, arquivo, prévia e links de cobrança.](plataforma-suscripciones-csv-pt.webp)
+
+*Exemplo do app: Assinatura por CSV em /plataforma: organização, arquivo, prévia e links de cobrança.*
+
+![Página pública de vendas com planos, teste grátis de 30 dias e aviso de dados pessoais.](suscribirse-pt.webp)
+
+*Exemplo do app: Página pública de vendas com planos, teste grátis de 30 dias e aviso de dados pessoais.*
+
+![Gestão da assinatura do condomínio: status, vigência, pagamentos e plano Organização.](suscripcion-pt.webp)
+
+*Exemplo do app: Gestão da assinatura do condomínio: status, vigência, pagamentos e plano Organização.*
+
+![Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.](plataforma-pagos-manuales-pt.webp)
+
+*Exemplo do app: Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.*
+
 ## Contas da equipe
 
 A empresa e a administração do condomínio criam contas de `guarda`, `piscina` e `admin` por convite ou CSV. Ver [Contas](cuentas-pt). Para a configuração de 2FA e recuperação, ver [Administração](administracion-pt).
+
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*

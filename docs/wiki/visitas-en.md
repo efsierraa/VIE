@@ -2,6 +2,8 @@
 
 # QR visits
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 Visitor control module: the resident generates a single-use pass, the gate validates it, and administration supervises the history. The visitor role only classifies the visit; it grants no permissions and does not change the pass flow.
 
 ## Flow
@@ -20,6 +22,10 @@ sequenceDiagram
   A->>A: Supervises and filters in /admin/historial
 ```
 
+![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
+
+*App example: Visit pass ready with QR or barcode, short code, validity and actions to share or resend.*
+
 ## States
 
 | State | Meaning | How it is reached | What can be done |
@@ -30,6 +36,14 @@ sequenceDiagram
 | `cancelada` | The visit was not used. | Cancelling a `pendiente` visit. | View only; frozen. |
 
 A visit that is `dentro` when its pass expires becomes `finalizada` automatically, with exit time equal to expiry and the note "salida automática". Terminal states (`finalizada` and `cancelada`) are purged after 12 months; `pendiente` and `dentro` are not purged.
+
+![My visits list with status, validity and actions to view the code or cancel a pending visit.](residente-visitas-en.webp)
+
+*App example: My visits list with status, validity and actions to view the code or cancel a pending visit.*
+
+![Result after scanning a pass: the app confirms the visitor's entry and destination.](guarda-visita-resultado-en.webp)
+
+*App example: Result after scanning a pass: the app confirms the visitor's entry and destination.*
 
 ## Creating and sharing the pass
 
@@ -57,6 +71,10 @@ The pass email carries plain text and HTML with the inline PNG image of the QR c
 | `sin_contacto` | The visit has no saved email. |
 | `limitado` | The send limit was reached when creating the visit; the email was not queued. |
 
+![Visit pass card at the gate with the code, email status and actions to share, resend or download.](guarda-pase-en.webp)
+
+*App example: Visit pass card at the gate with the code, email status and actions to share, resend or download.*
+
 ### Resend by email and limits
 
 - The owning resident, the guard, and building administration can resend the pass for a `pendiente` (valid) or `dentro` visit from the pass card. The server sends **only to the saved email**; it does not accept another address in the request.
@@ -65,11 +83,31 @@ The pass email carries plain text and HTML with the inline PNG image of the QR c
 - Limits live in process memory: 10 sends every 10 minutes per route and IP, 20 every 10 minutes per account, 120 every 10 minutes per building, at most 3 sends per hour per visit counting the automatic one, and a 60-second wait between sends for the same visit. If the quota is full on creation, the visit is saved and the notice becomes `limitado`; an explicit resend returns `429` with `Retry-After`.
 - There is no automatic retry if the process restarts, and quotas reset with it; manual resend remains available. Quotas are not shared across instances: scaling to multiple instances requires a shared store.
 
+![Pass reissued from admin history with code, WhatsApp link, download and email resend.](admin-pase-en.webp)
+
+*App example: Pass reissued from admin history with code, WhatsApp link, download and email resend.*
+
 ### Code format
 
 - **Code128 barcode** is the default. It carries `CODIGO-TIMESTAMP` and is a valid alternative for typing or scanning.
 - Only **building administration** can choose between **barcode** and **QR** in **My profile** (`/cuenta`). The QR carries an HMAC-signed token. The format is stored on the building and applies to every pass created, reissued, shared, or downloaded, regardless of role.
 - Gate scanners always accept both formats regardless of the current configuration: QR with the camera and barcode with the USB reader or camera.
+
+![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
+
+*App example: Visit pass ready with QR or barcode, short code, validity and actions to share or resend.*
+
+![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
+
+*App example: My profile screen with personal data, contacts, community code format, 2FA and password change.*
+
+![Resident screen /residente with packages at the gate, the New visit form and My visits.](residente-en.webp)
+
+*App example: Resident screen /residente with packages at the gate, the New visit form and My visits.*
+
+![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
+
+*App example: Visit pass ready with QR or barcode, short code, validity and actions to share or resend.*
 
 ## Recording entry and exit
 
@@ -83,6 +121,14 @@ In `/guarda`, the guard chooses **Entry** or **Exit** and uses the USB reader (d
 
 Active visits (`pendiente` and `dentro`) are listed in `/guarda` with search and pagination.
 
+![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
+
+*App example: Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.*
+
+![Result after scanning a pass: the app confirms the visitor's entry and destination.](guarda-visita-resultado-en.webp)
+
+*App example: Result after scanning a pass: the app confirms the visitor's entry and destination.*
+
 ## Manual entry at the gate
 
 The guard records manual entries from `/guarda`:
@@ -92,6 +138,14 @@ The guard records manual entries from `/guarda`:
 - If there is an email and the channel is active, registering the entry queues the pass email in the background; the guard sees the notice status.
 - The guard can edit their own manual entries while they are `pendiente` or `dentro` and within the first hour, including the visitor email; they see the address on that editable card. A manual visit with an exit recorded or cancelled is frozen and cannot be edited.
 - In historical visits without a mobile phone, the number can still be looked up and the previous contact is preserved; when editing an active visit, a legacy phone that does not change is kept and the contact can be completed.
+
+![Manual entry form at the gate with visitor details, contact, role, destination and identity document.](guarda-ingreso-manual-en.webp)
+
+*App example: Manual entry form at the gate with visitor details, contact, role, destination and identity document.*
+
+![Identity document field with document type, number and options to receive it by code, photo or manually typed number.](documento-campo-en.webp)
+
+*App example: Identity document field with document type, number and options to receive it by code, photo or manually typed number.*
 
 ## Administration and history
 
@@ -105,3 +159,11 @@ In `/admin/historial` → **Entries**, administration filters by date, status, t
 Visit forms, passes, filters, and exports use the configured tower and apartment labels. If the building does not use towers, forms hide the tower field and new visits are recorded with apartment only; historical visits keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-en.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md), and [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.](admin-historial-en.webp)
+
+*App example: Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.*
+
+![Pass reissued from admin history with code, WhatsApp link, download and email resend.](admin-pase-en.webp)
+
+*App example: Pass reissued from admin history with code, WhatsApp link, download and email resend.*

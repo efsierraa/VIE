@@ -2,6 +2,8 @@
 
 # Entreprise de sécurité et plateforme
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Une installation de VIE peut servir plusieurs organisations. L’**organisation** exploite l’application : une entreprise de sécurité, une société immobilière ou une administration d’immeuble. Chaque organisation a un ou plusieurs **immeubles**, et chaque immeuble est une frontière de données.
 
 ```mermaid
@@ -17,11 +19,23 @@ flowchart TD
 
 « Entreprise de sécurité » n’est pas un rôle ni une entité de l’application : c’est un type d’organisation. Les comptes de garde appartiennent à l’immeuble, pas à l’entreprise.
 
+![Panneau /plataforma du superadministrateur avec organisations, copropriétés et recherche.](plataforma-fr.webp)
+
+*Exemple de l’application : Panneau /plataforma du superadministrateur avec organisations, copropriétés et recherche.*
+
 ## Ce que fait l’entreprise de sécurité
 
 - Exploite la guérite des immeubles qu’elle gère et crée ses organisations et ses immeubles depuis la plateforme.
 - Crée le premier administrateur de chaque immeuble par invitation et décide de la configuration des messages de la plateforme.
 - L’administration et le conseil de chaque immeuble supervisent leurs propres données; l’entreprise ne voit ni ne modifie les données opérationnelles depuis la plateforme.
+
+![Panneau /plataforma du superadministrateur avec organisations, copropriétés et recherche.](plataforma-fr.webp)
+
+*Exemple de l’application : Panneau /plataforma du superadministrateur avec organisations, copropriétés et recherche.*
+
+![Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.](plataforma-organizacion-fr.webp)
+
+*Exemple de l’application : Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.*
 
 ## Plateforme
 
@@ -38,9 +52,45 @@ La **superadministration de la plateforme** se connecte par `/login` avec le cod
 
 Le premier superadministrateur se crée depuis la console avec `seed_platform.py`. Si le téléphone et les codes de secours sont perdus, la récupération se fait aussi depuis la console (`seed_platform.py --reset-2fa`). Les étapes de déploiement sont dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md).
 
+![Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.](plataforma-organizacion-fr.webp)
+
+*Exemple de l’application : Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.*
+
+![Configuration des intégrations de la plateforme : URL publique, courriel SMTP et WhatsApp/Twilio.](plataforma-integraciones-fr.webp)
+
+*Exemple de l’application : Configuration des intégrations de la plateforme : URL publique, courriel SMTP et WhatsApp/Twilio.*
+
+![Configuration globale de l’assistant : actif, clé API chiffrée et limite journalière.](plataforma-asistente-config-fr.webp)
+
+*Exemple de l’application : Configuration globale de l’assistant : actif, clé API chiffrée et limite journalière.*
+
+![Utilisation et coûts globaux de l’assistant avec dépense, restant, projection, série et budget.](plataforma-asistente-uso-fr.webp)
+
+*Exemple de l’application : Utilisation et coûts globaux de l’assistant avec dépense, restant, projection, série et budget.*
+
+![Statistiques web et utilisateurs dans /plataforma avec état actuel et fenêtre de mesure.](plataforma-estadisticas-fr.webp)
+
+*Exemple de l’application : Statistiques web et utilisateurs dans /plataforma avec état actuel et fenêtre de mesure.*
+
+![Trafic web de la période avec pages vues, villes d’origine et graphique d’évolution.](plataforma-trafico-fr.webp)
+
+*Exemple de l’application : Trafic web de la période avec pages vues, villes d’origine et graphique d’évolution.*
+
+![Mode developer dans /plataforma pour activer des comptes et voir qui détient la permission.](plataforma-developer-fr.webp)
+
+*Exemple de l’application : Mode developer dans /plataforma pour activer des comptes et voir qui détient la permission.*
+
+![Écran /developer avec capture caméra, lecture de l’étiquette, vidéo et envoi de la capture au support.](developer-fr.webp)
+
+*Exemple de l’application : Écran /developer avec capture caméra, lecture de l’étiquette, vidéo et envoi de la capture au support.*
+
 ## Marque de l’organisation
 
 Dans `/plataforma`, chaque organisation dispose d’une carte **Marque de l’organisation** où la superadministration de la plateforme définit son thème de couleur et son logo de base, avec un **Aperçu** avant l’enregistrement. Cette marque s’applique à tous les immeubles de l’organisation — passés, présents et futurs — tant que l’immeuble n’a pas sa propre personnalisation; l’`admin` de l’immeuble ne modifie que la surcharge de son immeuble dans `/admin` et peut revenir à l’héritage. Les changements de l’organisation sont conservés dans son propre journal d’audit et ceux de l’immeuble dans le journal des modifications. Le logo est validé et converti en PNG par le serveur; les fichiers PNG, JPG ou WebP statiques jusqu’à 2 Mo et 4 MP sont acceptés (au plus 512 px et 256 Ko en sortie), sans SVG, HTML ni animations. `/login` conserve la marque VIE; `/reclamo/<token>` utilise la marque de l’immeuble.
+
+![Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.](plataforma-organizacion-fr.webp)
+
+*Exemple de l’application : Organisation dans /plataforma avec marque, copropriétés, administrateurs et invitations.*
 
 ## Isolation et connexion
 
@@ -48,6 +98,22 @@ Dans `/plataforma`, chaque organisation dispose d’une carte **Marque de l’or
 - **Isolation :** les visites, colis, piscine, comptes et l’historique sont filtrés par immeuble. Un utilisateur d’un autre immeuble reçoit 404 ou 400, jamais les données d’autrui.
 - **Immeuble inactif :** bloque la connexion et les sessions ouvertes de ses utilisateurs; les données restent intactes.
 - **Données héritées :** au démarrage, les données héritées sont migrées vers « Organisation principale / Immeuble principal » avec le code `principal`. Les codes d’immeuble sont uniques sans tenir compte de la casse.
+
+![Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.](login-fr.webp)
+
+*Exemple de l’application : Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.*
+
+![Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.](login-2fa-fr.webp)
+
+*Exemple de l’application : Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.*
+
+![Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.](login-2fa-setup-fr.webp)
+
+*Exemple de l’application : Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.*
+
+![Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.](login-2fa-respaldo-fr.webp)
+
+*Exemple de l’application : Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.*
 
 ## Messages et invitations
 
@@ -60,6 +126,14 @@ L’administrateur de chaque immeuble décide dans `/admin` si son immeuble util
 - Les interrupteurs de l’immeuble commencent ainsi : courriel actif (si SMTP et l’interrupteur maître sont disponibles) et WhatsApp inactif.
 
 Le guide d’exploitation de l’URL publique, SMTP, Twilio, modèles, coûts et diagnostics vit seulement dans le dépôt : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) et [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+![Configuration des intégrations de la plateforme : URL publique, courriel SMTP et WhatsApp/Twilio.](plataforma-integraciones-fr.webp)
+
+*Exemple de l’application : Configuration des intégrations de la plateforme : URL publique, courriel SMTP et WhatsApp/Twilio.*
+
+![Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.](invitacion-fr.webp)
+
+*Exemple de l’application : Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.*
 
 ## Abonnements et page d’accueil
 
@@ -111,6 +185,10 @@ La superadministration se connecte à `/login` avec le code `plataforma` et la 2
 **Référence en double et erreurs fréquentes.** Une référence s’utilise une fois par paiement dans le même abonnement. Si elle existe déjà, l’API n’ajoute aucun mois, renvoie une erreur et laisse la demande en attente ; ne dites pas à la personne que le paiement a été appliqué. Autres réponses fréquentes : session expirée (reconnectez-vous), sans permission (le compte n’est pas de superadministration), demande déjà traitée ou inexistante (rechargez le panneau), montant invalide (doit être un entier positif en COP), référence de plus de 500 caractères et montant différent (accepté et enregistré). Un immeuble désactivé par la plateforme n’est pas réactivé par un paiement manuel. Une demande en attente n’empêche pas la purge d’un essai gratuit expiré.
 
 Le détail technique et le contrat de l’API sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+![Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.](plataforma-pagos-manuales-fr.webp)
+
+*Exemple de l’application : Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.*
 
 ### Abonnement par CSV depuis la plateforme
 
@@ -166,6 +244,26 @@ Chaque immeuble importé reçoit son propre lien public `/suscripcion/estado/<ch
 
 L’opération est auditée dans `EditLog` et réservée à la superadministration. Retirer la carte ou les points de terminaison n’affecte pas les abonnements déjà créés ; nettoyer un lot importé est une opération manuelle et destructive qui exige l’approbation préalable. Le détail technique est dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Abonnement par CSV depuis /plataforma : organisation, fichier, aperçu et liens de paiement.](plataforma-suscripciones-csv-fr.webp)
+
+*Exemple de l’application : Abonnement par CSV depuis /plataforma : organisation, fichier, aperçu et liens de paiement.*
+
+![Page publique de vente avec les forfaits, l’essai gratuit de 30 jours et l’avis sur les données personnelles.](suscribirse-fr.webp)
+
+*Exemple de l’application : Page publique de vente avec les forfaits, l’essai gratuit de 30 jours et l’avis sur les données personnelles.*
+
+![Gestion de l’abonnement de la copropriété : état, échéance, paiements et forfait Organisation.](suscripcion-fr.webp)
+
+*Exemple de l’application : Gestion de l’abonnement de la copropriété : état, échéance, paiements et forfait Organisation.*
+
+![Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.](plataforma-pagos-manuales-fr.webp)
+
+*Exemple de l’application : Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.*
+
 ## Comptes du personnel
 
 L’entreprise et l’administration de l’immeuble créent les comptes `guarda`, `piscina` et `admin` par invitation ou CSV. Voir [Comptes](cuentas-fr). Pour la configuration et la récupération de la 2FA, voir [Administration](administracion-fr).
+
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*

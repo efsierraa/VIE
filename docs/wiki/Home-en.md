@@ -2,9 +2,15 @@
 
 # VIE — user documentation
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 VIE is an app for residential community gates: visits with QR passes, packages with photos and claims, pool access, accounts, and support. This wiki explains how to use and operate the app, organized by role and by module.
 
 To install, develop, deploy, back up, or audit security, see the [repository README](https://github.com/efsierraa/VIE/blob/main/README.en.md) and the [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs) folder. The boundary between this wiki and technical documentation is described in [what is published here](#what-is-published-here).
+
+![Floating app menu with the role sections, Support assistant and About.](home-menu-en.webp)
+
+*App example: Floating app menu with the role sections, Support assistant and About.*
 
 ## By role
 
@@ -14,6 +20,22 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | **Administration and board** | Manages accounts, supervises history, controls edits, reissues passes, and handles support. | [Administration](administracion-en) |
 | **Resident** | Creates visit passes, shares the code with the visitor, and confirms or disputes packages. | [Resident](residente-en) |
 | **Security company and platform** | Operates multiple communities: organizations, communities, accounts, and messaging settings. | [Security company](empresa-de-seguridad-en) |
+
+![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
+
+*App example: Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.*
+
+![Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.](admin-inicio-en.webp)
+
+*App example: Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.*
+
+![Resident screen /residente with packages at the gate, the New visit form and My visits.](residente-en.webp)
+
+*App example: Resident screen /residente with packages at the gate, the New visit form and My visits.*
+
+![Superadmin /plataforma panel with organizations, communities and search.](plataforma-en.webp)
+
+*App example: Superadmin /plataforma panel with organizations, communities and search.*
 
 ## By module
 
@@ -27,6 +49,38 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |
 | **Support assistant** | Usage questions answered only from the wiki, with voice, optional photos, references, a daily limit, a provider key configurable from the platform panel, and a Support draft. | [Support assistant](asistente-de-soporte-en) |
 | **Identity documents** | Types by country: Colombia by code or photo; Mexico, the United States, Canada, and Brazil with a manual number and supporting photo (including `PID` in Canada). | [Identity documents](documentos-de-identidad-en) |
+
+![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
+
+*App example: Visit pass ready with QR or barcode, short code, validity and actions to share or resend.*
+
+![Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.](guarda-paquetes-en.webp)
+
+*App example: Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.*
+
+![Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.](piscina-ahora-en.webp)
+
+*App example: Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.*
+
+![Accounts screen /admin/cuentas with new account form and CSV user import.](admin-cuentas-en.webp)
+
+*App example: Accounts screen /admin/cuentas with new account form and CSV user import.*
+
+![Public sales page with plans, the 30-day free trial and the personal data notice.](suscribirse-en.webp)
+
+*App example: Public sales page with plans, the 30-day free trial and the personal data notice.*
+
+![Support form /soporte to send an error, suggestion or other report with attachments and consent.](soporte-en.webp)
+
+*App example: Support form /soporte to send an error, suggestion or other report with attachments and consent.*
+
+![Support assistant dialog with an answer, wiki references and an example app image.](asistente-dialogo-en.webp)
+
+*App example: Support assistant dialog with an answer, wiki references and an example app image.*
+
+![Identity document field with document type, number and options to receive it by code, photo or manually typed number.](documento-campo-en.webp)
+
+*App example: Identity document field with document type, number and options to receive it by code, photo or manually typed number.*
 
 ## Usage limits and common messages
 
@@ -42,9 +96,17 @@ VIE runs in the browser, with no app to install for residents or visitors.
 - **Best performance at the gate:** 1080p webcam and USB or Bluetooth barcode reader in keyboard mode (it sends the code as a keyboard and ends with Enter or Tab). The camera reads QR codes and barcodes; the short code can be typed as a fallback.
 - A reader that only uses USB-COM/serial or HID POS cannot be read: it needs keyboard mode or the camera.
 
+![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
+
+*App example: Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.*
+
 ## Interface language
 
 The header includes a selector with flags (a hybrid flag of Colombia and Mexico for Spanish, United States for English, Brazil for Portuguese, and Canada for French) and the **ES**, **EN**, **PT**, and **FR** codes. The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year and, when signed in, also on the account for package notices and invitations; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.
+
+![Sign-in with the community code, username, password and the language selector in the header.](login-en.webp)
+
+*App example: Sign-in with the community code, username, password and the language selector in the header.*
 
 ## What is published here
 

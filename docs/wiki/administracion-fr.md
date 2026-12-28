@@ -2,7 +2,13 @@
 
 # Administration
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Le compte d’administration appartient à un immeuble et se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. L’authentification à deux facteurs TOTP est obligatoire : sans code à 6 chiffres, impossible d’entrer dans `/admin`.
+
+![Tableau de bord /admin avec litiges ouverts, indicateurs du jour, accès à l’assistant et carte des colis par CSV.](admin-inicio-fr.webp)
+
+*Exemple de l’application : Tableau de bord /admin avec litiges ouverts, indicateurs du jour, accès à l’assistant et carte des colis par CSV.*
 
 ## Premier accès et 2FA
 
@@ -12,6 +18,22 @@ Le compte d’administration appartient à un immeuble et se connecte par `/logi
 4. Enregistrez les 8 codes de secours; ils ne sont affichés qu’une seule fois et chacun ne fonctionne qu’une fois.
 
 Pour l’usage quotidien, saisissez le code courant (ou un code de secours). Il y a 5 tentatives toutes les 5 minutes; à la sixième, l’application répond `429`. L’administration et la plateforme ne peuvent pas désactiver la 2FA; les gardes et les résidents l’utilisent à leur choix. Le guide complet et la récupération sont dans [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
+
+![Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.](login-fr.webp)
+
+*Exemple de l’application : Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.*
+
+![Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.](login-2fa-fr.webp)
+
+*Exemple de l’application : Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.*
+
+![Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.](login-2fa-setup-fr.webp)
+
+*Exemple de l’application : Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.*
+
+![Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.](login-2fa-respaldo-fr.webp)
+
+*Exemple de l’application : Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.*
 
 ## Accueil
 
@@ -23,17 +45,29 @@ Pour l’usage quotidien, saisissez le code courant (ou un code de secours). Il 
 
 Les interrupteurs sont désactivés si la configuration manque ou si l’interrupteur maître global de la plateforme est éteint. Chaque changement est consigné dans le journal des modifications.
 
+![Tableau de bord /admin avec litiges ouverts, indicateurs du jour, accès à l’assistant et carte des colis par CSV.](admin-inicio-fr.webp)
+
+*Exemple de l’application : Tableau de bord /admin avec litiges ouverts, indicateurs du jour, accès à l’assistant et carte des colis par CSV.*
+
 ## Configuration de tour et d’étiquettes
 
 Dans `/admin` → **Configuration de l’immeuble**, l’administration décide si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement (par exemple **Bloc** et **Département**; jusqu’à 40 caractères, lettres et espaces seulement). Le changement s’applique aux formulaires, tableaux, filtres, laissez-passer, alertes, messages et exportations, et est consigné dans le journal des modifications. Il ne modifie pas les valeurs enregistrées dans les registres historiques. Les champs « Étiquette pour tour » et « Étiquette pour appartement » s’empilent à pleine largeur sur mobile (jusqu’à 560 px) et partagent deux colonnes alignées à partir de 561 px, avec des contrôles de 44 px jusqu’à 700 px et un focus visible.
 
 Si l’immeuble n’utilise pas de tours, le champ disparaît des formulaires, filtres et validations; un résident est enregistré avec l’appartement seulement. Les registres existants conservent leur tour et les vues continuent de l’afficher lorsqu’elle est présente. L’importation CSV conserve les colonnes `torre` et `apartamento` : avec les tours désactivées, `torre` doit exister mais peut être vide. Le guide complet est dans [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
+![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
+
+*Exemple de l’application : Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.*
+
 ## Marque visuelle de l’immeuble
 
 Dans `/admin` → **Marque de l’immeuble**, l’administration personnalise le thème de couleur et le logo de son immeuble. La carte affiche un **Aperçu** de l’en-tête avec le thème et le logo choisis avant l’enregistrement; le fichier est validé dans le navigateur puis de nouveau par le serveur. Les fichiers PNG, JPG ou WebP statiques jusqu’à 2 Mo et 4 MP sont acceptés; l’application les convertit en PNG de 512 px maximum par côté et 256 Ko, supprime les métadonnées et refuse SVG, HTML et animations.
 
 Les thèmes disponibles sont des préréglages sélectionnés (Vert VIE, Bleu corporatif, Bleu pétrole et Bordeaux) et respectent la CSP sans styles en ligne. Si l’immeuble ne définit ni thème ni logo, il hérite de la marque de base de son organisation; en retirant le logo ou en choisissant l’option d’héritage, il revient à cette base. Un `admin` ne peut modifier que la marque de son propre immeuble; `guarda`, `residente` et `piscina` n’y ont pas accès, et la superadministration de la plateforme modifie la base de l’Organisation depuis `/plataforma`. Chaque changement est consigné dans le journal des modifications de l’immeuble. Le logo est servi versionné avec `nosniff`; `/reclamo/<token>` applique la marque de l’immeuble résolu par le jeton. `/login`, le manifest et les icônes PWA conservent la marque VIE.
+
+![Image de marque de la copropriété avec thème de couleur, logo, aperçu et option d’hériter de la marque de l’organisation.](admin-marca-fr.webp)
+
+*Exemple de l’application : Image de marque de la copropriété avec thème de couleur, logo, aperçu et option d’hériter de la marque de l’organisation.*
 
 ## Zone horaire de l’immeuble
 
@@ -42,6 +76,10 @@ Dans `/admin` → **Configuration de l’immeuble**, l’administration de l’i
 La zone effective sert aux dates et heures affichées, à « aujourd’hui » sur les écrans, aux limites de jour dans l’historique et les métriques, aux exportations, aux rappels de colis et à la validation, à l’aperçu et au formatage des dates du CSV de contingence. Les horodatages enregistrés restent en UTC : changer la zone ne modifie pas les instants existants, les expirations, les codes QR ni les jetons. La limite journalière de l’assistant de soutien (#212) reste globale en UTC et ne se réinitialise pas selon la zone horaire de l’immeuble.
 
 Le changement est enregistré avec le même bouton **Enregistrer la configuration** et consigné dans le journal des modifications. Seul le rôle `admin` de l’immeuble peut le modifier; la superadministration de la plateforme, les gardes, les résidents et le personnel de piscine ne le peuvent pas. Une zone hors du catalogue du pays est rejetée avec `400`. Détails techniques, catalogue et migration dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+
+![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
+
+*Exemple de l’application : Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.*
 
 ## Comptes
 
@@ -56,6 +94,14 @@ Dans `/admin/cuentas` vous créez et gérez les comptes de votre immeuble : `adm
 
 Détails dans [Comptes](cuentas-fr).
 
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*
+
+![Liste des comptes de la copropriété avec rôle, état, invitation et actions d’administration.](admin-cuentas-lista-fr.webp)
+
+*Exemple de l’application : Liste des comptes de la copropriété avec rôle, état, invitation et actions d’administration.*
+
 ## Colis reçus pendant une panne (CSV)
 
 Si l’application a été indisponible, la guérite enregistre les colis sur un modèle CSV et l’administration les importe au retour du service :
@@ -66,6 +112,14 @@ Si l’application a été indisponible, la guérite enregistre les colis sur un
 4. L’importation est consignée dans le **Journal des modifications** avec votre utilisateur, la date, les compteurs créés/doublons/rejetés, et le nom et le hachage du fichier; le contenu des lignes n’est pas conservé.
 
 Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le même fichier de nouveau ne duplique pas les colis (marque unique, hachage de ligne ou numéro de suivi d’un colis encore à la guérite; un numéro de suivi d’un colis livré ou historique peut être réutilisé). Les lignes avec statut `entregado`, `devuelto` ou `cancelado` sont rejetées : la livraison ou l’annulation se termine à la guérite par le flux normal. Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
+
+![Écran d’importation des colis reçus pendant une panne avec téléchargement du modèle et envoi du CSV.](admin-paquetes-csv-fr.webp)
+
+*Exemple de l’application : Écran d’importation des colis reçus pendant une panne avec téléchargement du modèle et envoi du CSV.*
+
+![Aperçu du CSV des colis avec lignes à créer, doublons et rejets avant confirmation.](admin-paquetes-csv-vista-fr.webp)
+
+*Exemple de l’application : Aperçu du CSV des colis avec lignes à créer, doublons et rejets avant confirmation.*
 
 ## Historique et supervision
 
@@ -82,6 +136,22 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis](paquetes-fr) et [Piscine](piscina-fr).
 
+![Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
+
+*Exemple de l’application : Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.*
+
+![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.*
+
+![Laissez-passer de retrait d’un colis réémis depuis l’historique avec code, partage et téléchargement.](admin-pase-paquete-fr.webp)
+
+*Exemple de l’application : Laissez-passer de retrait d’un colis réémis depuis l’historique avec code, partage et téléchargement.*
+
+![Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
+
+*Exemple de l’application : Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
+
 ## Centre des litiges
 
 Le panneau **Litiges ouverts** de `/admin` montre le total des litiges ouverts, combien attendent la guérite et combien attendent le résident, les trois cas les plus anciens et l’accès à `/admin/disputas`. Sans litige ouvert, il montre l’état positif avec un lien vers les litiges résolus récemment. Le menu flottant inclut **Litiges** avec un compteur accessible tant qu’il y a des cas ouverts.
@@ -89,6 +159,14 @@ Le panneau **Litiges ouverts** de `/admin` montre le total des litiges ouverts, 
 Dans `/admin/disputas`, l’administration de l’immeuble filtre par statut (ouverts, guérite en attente, en attente du résident et résolus sur 7, 30 ou 90 jours), texte (référence, destinataire, résident, numéro de suivi ou description), tour, appartement, date de livraison et tri. Chaque carte montre la référence, la destination, le destinataire, le statut des deux parties, l’ancienneté depuis la livraison (libellée **Livré…**), la méthode de livraison avec son effet de dégagement et la preuve disponible. **Ouvrir le cas** montre le détail avec les données de livraison, la pièce du réclamant et sa vérification, la miniature de la photo du colis (agrandissable dans la visionneuse et remplacée par l’état vide ou supprimé si la photo échoue), l’historique des modifications et l’action **Confirmer le côté guérite**.
 
 Le litige reste à deux parties : l’administration ne confirme que le côté guérite et le résident confirme depuis son application ; une fois la guérite confirmée, aucun bouton ne permet de résoudre à la place du résident. Chaque confirmation est consignée dans le contrôle des modifications. Seul le rôle `admin` de l’immeuble entre, et les cas d’un autre immeuble répondent `404`. Guide complet dans [`docs/centro-disputas-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-fr.md) et captures dans [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), et pour la miniature de la photo dans [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+![Centre des litiges /admin/disputas avec filtres et cartes de cas ouverts et résolus.](admin-disputas-fr.webp)
+
+*Exemple de l’application : Centre des litiges /admin/disputas avec filtres et cartes de cas ouverts et résolus.*
+
+![Détail d’un litige avec données de remise, preuve du document, photo, historique et confirmation de la guérite.](admin-disputa-caso-fr.webp)
+
+*Exemple de l’application : Détail d’un litige avec données de remise, preuve du document, photo, historique et confirmation de la guérite.*
 
 ## Abonnement au service hébergé
 
@@ -110,8 +188,40 @@ L’administration de l’immeuble ouvre **`/suscripcion`** depuis le menu ou le
 
 Si Mercado Pago est indisponible ou échoue, le courriel d’assistance (`soporte@vie-app.co` par défaut) est affiché et un paiement manuel peut être demandé. La superadministration active ou prolonge le forfait depuis `/plataforma`, active ou désactive l’essai et ajuste sa durée, son quota et ses jours d’avis, et peut désactiver les paiements en ligne dans `/plataforma → Suscripciones` ; le paiement manuel reste disponible. La page publique de suivi sans session affiche seulement l’état, la validité et la référence manuelle ; l’organisation, l’immeuble, le compte et le prix apparaissent après connexion en tant qu’administration. Le détail technique, les variables et le test avec tunnel sont dans [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Gestion de l’abonnement de la copropriété : état, échéance, paiements et forfait Organisation.](suscripcion-fr.webp)
+
+*Exemple de l’application : Gestion de l’abonnement de la copropriété : état, échéance, paiements et forfait Organisation.*
+
+![Page publique de vente avec les forfaits, l’essai gratuit de 30 jours et l’avis sur les données personnelles.](suscribirse-fr.webp)
+
+*Exemple de l’application : Page publique de vente avec les forfaits, l’essai gratuit de 30 jours et l’avis sur les données personnelles.*
+
+![Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.](plataforma-pagos-manuales-fr.webp)
+
+*Exemple de l’application : Paiements manuels dans /plataforma avec demandes en attente, activation d’un mois et historique.*
+
+![Abonnement par CSV depuis /plataforma : organisation, fichier, aperçu et liens de paiement.](plataforma-suscripciones-csv-fr.webp)
+
+*Exemple de l’application : Abonnement par CSV depuis /plataforma : organisation, fichier, aperçu et liens de paiement.*
+
 ## Assistance et profil
 
 - Dans `/admin/soporte` vous voyez les signalements de votre immeuble et pouvez réessayer ceux qui sont restés `pendiente` ou `error`.
 - Le bouton flottant inclut **Assistant de soutien**, qui répond aux questions d’utilisation à partir de la wiki de VIE et renvoie vers `/soporte` lorsque la question n’est pas couverte. La clé du fournisseur se configure dans `/plataforma` ou, pour votre copropriété, dans `/admin/asistente`; elle est conservée chiffrée et n’est jamais affichée. Voir [Assistant de soutien](asistente-de-soporte-fr).
 - Dans `/cuenta` (**Mon profil**) vous mettez à jour vos données et contacts, changez votre mot de passe, gérez votre 2FA et, comme administration seulement, choisissez le format des codes générés dans l’immeuble : **code à barres** (défaut) ou **QR**. Le choix est enregistré sur l’immeuble et s’applique à tous les laissez-passer de visite et réclamations de l’immeuble, y compris ceux créés, réémis, partagés ou téléchargés par les résidents, les gardes et l’administration; les autres rôles voient le format actuel sans contrôle. Voir [Visites](visitas-fr) et [Colis](paquetes-fr).
+
+![Écran /admin/soporte avec les signalements de la copropriété et l’action pour réessayer de les publier.](admin-soporte-fr.webp)
+
+*Exemple de l’application : Écran /admin/soporte avec les signalements de la copropriété et l’action pour réessayer de les publier.*
+
+![Panneau Utilisation et coûts de l’assistant de la copropriété avec résumé, série quotidienne, utilisateurs et clé propre.](admin-asistente-fr.webp)
+
+*Exemple de l’application : Panneau Utilisation et coûts de l’assistant de la copropriété avec résumé, série quotidienne, utilisateurs et clé propre.*
+
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
+
+![Boîte de dialogue Assistant de soutien avec réponse, références de la wiki et une image d’exemple de l’application.](asistente-dialogo-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue Assistant de soutien avec réponse, références de la wiki et une image d’exemple de l’application.*

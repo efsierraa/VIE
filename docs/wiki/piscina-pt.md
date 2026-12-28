@@ -2,6 +2,8 @@
 
 # Piscina
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 A conta com papel `piscina` (ou a administração) registra quem está dentro da área da piscina. A regra central: **um adulto morador entra sozinho; as crianças nunca entram nem saem sozinhas**, sempre vinculadas ao seu acompanhante.
 
 **Piscina não usa passe de visita nem avisos por canal:** não gera passes, não pede e-mail ou celular ao visitante e não envia notificações por e-mail nem por WhatsApp. Os registros são consultados na tela e no histórico da administração, sem ficha de passe nem estado de aviso.
@@ -21,6 +23,10 @@ flowchart TD
   G --> H[Saída: confirmar o grupo completo, adulto ou convidado com suas crianças]
 ```
 
+![Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.](piscina-registrar-pt.webp)
+
+*Exemplo do app: Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.*
+
 ## Regras de entrada
 
 - **Adulto morador:** apenas um morador ativo com torre e apartamento. É registrado como entrada de adulto.
@@ -29,6 +35,10 @@ flowchart TD
 - **Uma entrada por pessoa:** não se registra quem já está dentro: mesmo adulto, mesma criança com seu acompanhante ou mesmo convidado com seu nome completo.
 - **Nomes e sobrenomes obrigatórios** para adulto, convidado e crianças, com comprimento máximo.
 - **Destino:** guarda-se uma foto de torre e apartamento ao entrar; se o morador mudar de unidade, os registros antigos não são alterados.
+
+![Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.](piscina-registrar-pt.webp)
+
+*Exemplo do app: Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.*
 
 ## Saída
 
@@ -40,6 +50,14 @@ flowchart TD
 - Uma criança aberta sem acompanhante aberto aparece em seu próprio cartão de aviso («Sem acompanhante aberto: não pode sair por conta própria. Avise a administração.») e não tem botão de saída.
 - A saída de um grupo é serializada: se duas requisições tentam fechá-lo ao mesmo tempo, só uma o fecha e a outra recebe **404** («Registro no encontrado o ya fuera de la piscina») sem alterar a hora nem o guarda.
 - Uma entrada de crianças simultânea à saída do mesmo morador é serializada com ela: ou as crianças entram antes e saem com o grupo, ou a saída termina primeiro e a entrada registra uma linha nova para o adulto. Nenhuma criança fica aberta vinculada a uma linha já fechada.
+
+![Tela /piscina com os grupos atualmente na piscina, busca e o botão Sair com suas crianças.](piscina-ahora-pt.webp)
+
+*Exemplo do app: Tela /piscina com os grupos atualmente na piscina, busca e o botão Sair com suas crianças.*
+
+![Diálogo de confirmação de saída da piscina que lista o adulto ou convidado e suas crianças.](piscina-salida-dialogo-pt.webp)
+
+*Exemplo do app: Diálogo de confirmação de saída da piscina que lista o adulto ou convidado e suas crianças.*
 
 ## Tela do papel
 
@@ -54,6 +72,14 @@ A busca de **Na piscina agora** trabalha por grupo: se qualquer integrante corre
 - **Destino exato:** torre e apartamento juntos (`T4 1005`, `4-1005`, `T4.1005`, ou a etiqueta configurada). Torre sozinha ou apartamento sem torre não busca; números soltos também não. Se o condomínio não usa torre, busca por apartamento (`101`, `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança, do convidado ou do padrinho.
 - A paginação conserva o texto buscado.
+
+![Tela /piscina com os grupos atualmente na piscina, busca e o botão Sair com suas crianças.](piscina-ahora-pt.webp)
+
+*Exemplo do app: Tela /piscina com os grupos atualmente na piscina, busca e o botão Sair com suas crianças.*
+
+![Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.](piscina-registrar-pt.webp)
+
+*Exemplo do app: Cartão Registrar entrada da piscina com morador selecionado e opções Entra só, Com crianças ou Convidado.*
 
 ## Supervisão da administração
 
@@ -70,12 +96,24 @@ Em **Admin → Histórico → Piscina** a administração vê todas as linhas co
 
 A exportação para Excel adiciona uma planilha **Piscina** com as mesmas colunas e «Registrou» (quem registrou a entrada). O dashboard da administração mostra o contador de pessoas atualmente na piscina.
 
+![Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.](admin-historial-piscina-pt.webp)
+
+*Exemplo do app: Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.*
+
 ## Conta do papel
 
 O papel `piscina` é criado em **Administração → Contas** ou por CSV. Não habita uma unidade, então é criado **sem torre nem apartamento**; apenas os moradores exigem esses campos. Se administrativamente também atende a portaria, sua conta de guarda é um papel à parte. Ver [Contas](cuentas-pt).
+
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*
 
 ## Torre e rótulos configuráveis
 
 A administração decide em `/admin` se o condomínio usa torre e como se chamam os campos. Com a torre ativa, um morador exige torre e apartamento e a busca de destino os combina (`T4 1005`, `4-1005`, `T4.1005` ou o rótulo configurado). Com a torre desativada, o morador exige apenas apartamento, o buscador aceita apartamento (`101`, `101-A`) ou nome, e o campo de torre desaparece de formulários e filtros. Os destinos históricos conservam sua torre e são mostrados com os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 Detalhe técnico: [`docs/piscina-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-pt.md).
+
+![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
+
+*Exemplo do app: Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.*
