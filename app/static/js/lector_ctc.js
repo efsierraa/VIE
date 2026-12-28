@@ -902,11 +902,25 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       const [rm, rb] = await Promise.all([
         fetchConTiempo(u.meta, 15000), fetchConTiempo(u.bin, 15000),
       ]);
-      if (!rm.ok || !rb.ok) throw new Error("No se pudo cargar el modelo CTC: " + u.meta);
+      if (!rm.ok || !rb.ok) {
+        const fallida = !rm.ok ? rm : rb;
+        try {
+          if (fallida && fallida.body && typeof fallida.body.cancel === "function") {
+            fallida.body.cancel().catch(() => {});
+          }
+        } catch (err) {
+          // El cuerpo ya se consumió o no se puede cancelar.
+        }
+        throw new Error("No se pudo cargar el modelo CTC (HTTP "
+          + rm.status + "/" + rb.status + "): " + u.meta);
+      }
       const meta = await rm.json();
       const buffer = await rb.arrayBuffer();
-      if (meta.sha256 && typeof crypto !== "undefined" && crypto.subtle
-        && typeof crypto.subtle.digest === "function") {
+      if (meta.sha256) {
+        if (typeof crypto === "undefined" || !crypto.subtle
+          || typeof crypto.subtle.digest !== "function") {
+          throw new Error("No se puede verificar la integridad del modelo CTC: crypto.subtle no disponible");
+        }
         const digerido = await crypto.subtle.digest("SHA-256", buffer);
         const hex = Array.from(new Uint8Array(digerido))
           .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -934,6 +948,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function liberar() {
+    if (!modelosCargados && !promesaCarga && !estadoGpu.device
+      && estadoGpu.buffers.size === 0 && !estadoGpu.probado) {
+      return;
+    }
     generacion += 1;
     modelosCargados = null;
     promesaCarga = null;

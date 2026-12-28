@@ -1388,11 +1388,7 @@
         if (!restauracion.ctcListo) {
           if (!restauracion.ctcCargando) {
             cargaNueva = true;
-            const promesa = lector.cargar().catch((err) => {
-              if (restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
-              throw err;
-            });
-            restauracion.ctcCargando = promesa;
+            restauracion.ctcCargando = lector.cargar();
           }
           promesaUsada = restauracion.ctcCargando;
           modelos = await promesaUsada;
@@ -1533,10 +1529,7 @@
             cuenta.frames += 1;
             cuenta.veces += c.veces;
             if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
-            cuenta.ultimaCalidad = Math.max(
-              Number.isFinite(cuenta.ultimaCalidad) ? cuenta.ultimaCalidad : 0,
-              c.calidad,
-            );
+            cuenta.ultimaCalidad = c.calidad;
             restauracion.cuentas.set(c.texto, cuenta);
           }
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
@@ -1574,7 +1567,7 @@
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = devolverFallback ? 0 : Date.now();
-        if (estado.generacion === generacion && !omitirEvento && !devolverFallback) {
+        if (estado.generacion === generacion && !omitirEvento) {
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
@@ -1624,11 +1617,7 @@
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       }
       const ahora = Date.now();
-      for (const [texto, cuenta] of restauracion.cuentas) {
-        if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
-          restauracion.cuentas.delete(texto);
-        }
-      }
+      purgarCuentasRestauracion(ahora);
       restauracion.enCurso = true;
       const inicioIntento = Date.now();
       let perfilesResumen = 0;
@@ -1840,15 +1829,7 @@
           cuenta.ultimaCalidad = c.calidad;
           restauracion.cuentas.set(c.texto, cuenta);
         }
-        const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
-        if (excedente > 0) {
-          const viejas = Array.from(restauracion.cuentas.values())
-            .filter((cuenta) => !candidatos.has(cuenta.texto))
-            .sort((a, b) => a.ultimo - b.ultimo);
-          for (let i = 0; i < excedente && i < viejas.length; i += 1) {
-            restauracion.cuentas.delete(viejas[i].texto);
-          }
-        }
+        podarCuentasRestauracion(candidatos);
         for (const s of sueltos) {
           restauracion.observaciones.push({ tiempo: ahora, candidatos: [s] });
         }
@@ -1856,7 +1837,7 @@
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
         }
         while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
-        const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
+        const orden = ordenarCuentasRestauracion();
         const mejor = orden[0];
         const ahoraFinal = Date.now();
         if (
