@@ -1173,7 +1173,7 @@ def test_panel_pagos_manuales_muestra_pendientes_historial_y_precio_por_fila(cli
         assert "nota descartada" in bloque
         assert "Atendida" in bloque
         assert "Descartada" in bloque
-        assert 'aria-modal="true"' in bloque
+        assert 'aria-modal="true"' not in bloque
         assert 'aria-labelledby="dialogo-activar-pago-manual-titulo"' in bloque
         assert 'aria-labelledby="dialogo-descartar-solicitud-titulo"' in bloque
         assert 'role="alert"' in bloque

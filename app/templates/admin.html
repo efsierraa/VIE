@@ -129,7 +129,7 @@
   <p class="hint">{{ t('admin.config_intro', torre=torre_lower, apartamento=apartamento_lower) }}</p>
   <form id="configuracion-form" class="form">
     <label class="switch" for="usa-torre-toggle">
-      <input type="checkbox" id="usa-torre-toggle" role="switch" aria-describedby="usa-torre-ayuda"{% if cfg.usa_torre %} checked{% endif %}>
+      <input type="checkbox" id="usa-torre-toggle" role="switch" switch aria-describedby="usa-torre-ayuda"{% if cfg.usa_torre %} checked{% endif %}>
       <span class="switch-pista" aria-hidden="true"></span>
       <span>{{ t('admin.config_usa_torre', torre=torre_lower) }}</span>
     </label>
@@ -178,12 +178,12 @@
 <section class="card">
   <h2>{{ t('admin.recordatorios_titulo') }}</h2>
   <label class="switch" for="whatsapp-toggle">
-    <input type="checkbox" id="whatsapp-toggle" role="switch" aria-describedby="ayuda-canales"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado or not whatsapp_maestro_habilitado %} disabled{% endif %}>
+    <input type="checkbox" id="whatsapp-toggle" role="switch" switch aria-describedby="ayuda-canales"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado or not whatsapp_maestro_habilitado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
     <span>{{ t('admin.whatsapp_switch') }}</span>
   </label>
   <label class="switch" for="email-toggle">
-    <input type="checkbox" id="email-toggle" role="switch" aria-describedby="ayuda-canales"{% if email_habilitado %} checked{% endif %}{% if not email_configurado or not email_maestro_habilitado %} disabled{% endif %}>
+    <input type="checkbox" id="email-toggle" role="switch" switch aria-describedby="ayuda-canales"{% if email_habilitado %} checked{% endif %}{% if not email_configurado or not email_maestro_habilitado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
     <span>{{ t('admin.email_switch') }}</span>
   </label>

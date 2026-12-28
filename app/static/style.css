@@ -85,6 +85,13 @@
 
 * { box-sizing: border-box; }
 
+/* Los diálogos modales no encadenan el desplazamiento con la página. */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -1094,6 +1101,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   display: block;
   max-height: calc(92vh - 5rem);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .visor-foto-imagen {
   display: block;
@@ -3249,6 +3257,9 @@ dialog.dialogo-entrega button:focus-visible {
 .disputas-lista { display: flex; flex-direction: column; gap: 0.75rem; }
 .disputa-caso {
   position: relative;
+  /* Opt-in acotado para la transición de block-size en la salida de la tarjeta. */
+  block-size: auto;
+  interpolate-size: allow-keywords;
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
@@ -3455,13 +3466,21 @@ dialog.dialogo-entrega button:focus-visible {
 .disputa-caso-pie-acciones .button { min-height: 44px; }
 .disputa-caso-saliendo {
   opacity: 0;
-  max-height: 0;
+  block-size: 0px;
   margin: 0;
   padding-top: 0;
   padding-bottom: 0;
   border-width: 0;
   overflow: hidden;
-  transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
+  transition: opacity 0.18s ease, block-size 0.18s ease, padding 0.18s ease;
+}
+@supports not (interpolate-size: allow-keywords) {
+  /* Sin interpolate-size se anima max-height y se reemplaza la lista completa de transición. */
+  .disputa-caso-saliendo {
+    block-size: auto;
+    max-height: 0;
+    transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
+  }
 }
 
 /* Estados vacíos, error y esqueleto */
@@ -3614,6 +3633,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
 .drawer-disputa-cuerpo {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.9rem 1rem 1rem;
   -webkit-overflow-scrolling: touch;
 }
@@ -5277,6 +5297,7 @@ button.foto-paquete-ampliar:hover { background: none; }
   padding-left: 1.2rem;
   max-height: 40vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

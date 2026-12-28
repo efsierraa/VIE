@@ -936,6 +936,7 @@
     if (indice >= 0) siguiente = botones[indice + 1] || botones[indice - 1] || null;
     if (siguiente && tarjeta.contains(siguiente)) siguiente = null;
     const quitar = () => {
+      tarjeta.style.maxHeight = "";
       tarjeta.remove();
       actualizarTotal(-1);
       mostrarVacioSiHaceFalta();
@@ -954,7 +955,29 @@
       quitar();
       return;
     }
+    // Debe coincidir con @supports not (interpolate-size: allow-keywords) en style.css.
+    const admiteTamanoIntrinseco =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("interpolate-size", "allow-keywords");
+    const usarMaxHeight = !admiteTamanoIntrinseco && typeof tarjeta.getBoundingClientRect === "function";
+    if (usarMaxHeight) {
+      const altura = typeof tarjeta.offsetHeight === "number" && tarjeta.offsetHeight > 0
+        ? tarjeta.offsetHeight
+        : Math.ceil(tarjeta.getBoundingClientRect().height);
+      tarjeta.style.maxHeight = `${altura}px`;
+      void tarjeta.offsetHeight;
+    }
+    if (enfocar && document.activeElement && tarjeta.contains(document.activeElement)) {
+      if (siguiente && siguiente.isConnected) siguiente.focus({preventScroll: true});
+      else enfocarTituloPagina();
+    }
+    tarjeta.inert = true;
     tarjeta.classList.add("disputa-caso-saliendo");
+    if (usarMaxHeight) {
+      void tarjeta.offsetHeight;
+      tarjeta.style.maxHeight = "0px";
+    }
     let hecho = false;
     let temporizador = null;
     const terminar = () => {

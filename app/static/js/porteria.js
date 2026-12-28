@@ -474,9 +474,11 @@ async function crearDetectorCodigo(formatos) {
 }
 
 function errorLectorBarras(mensaje, causa) {
-  const err = new Error(mensaje);
+  const err = new Error(mensaje, causa !== undefined ? { cause: causa } : undefined);
   err.name = "LectorBarrasError";
-  if (causa !== undefined) err.cause = causa;
+  if (causa !== undefined && !("cause" in err)) {
+    Object.defineProperty(err, "cause", { value: causa, writable: true, configurable: true });
+  }
   return err;
 }
 

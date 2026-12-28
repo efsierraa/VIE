@@ -346,7 +346,7 @@
         </div>
         <p class="hint">{{ t('admin.asistente.presupuesto_ayuda') }}</p>
         <label class="switch" for="config-presupuesto-duro">
-          <input type="checkbox" id="config-presupuesto-duro" name="presupuesto_duro" role="switch"{% if presupuesto.presupuesto_duro %} checked{% endif %}>
+          <input type="checkbox" id="config-presupuesto-duro" name="presupuesto_duro" switch role="switch"{% if presupuesto.presupuesto_duro %} checked{% endif %}>
           <span class="switch-pista" aria-hidden="true"></span>
           <span>{{ t('admin.asistente.presupuesto_duro') }}</span>
         </label>
@@ -356,7 +356,7 @@
       <fieldset class="config-grupo">
         <legend>{{ t('admin.asistente.grupo_limites') }}</legend>
         <label class="switch" for="config-allowance-dinamica">
-          <input type="checkbox" id="config-allowance-dinamica" name="allowance_dinamica" role="switch"{% if presupuesto.allowance_dinamica %} checked{% endif %}>
+          <input type="checkbox" id="config-allowance-dinamica" name="allowance_dinamica" switch role="switch"{% if presupuesto.allowance_dinamica %} checked{% endif %}>
           <span class="switch-pista" aria-hidden="true"></span>
           <span>{{ t('admin.asistente.allowance_dinamica') }}</span>
         </label>
@@ -474,19 +474,6 @@
     {% endif %}
   </section>
 
-  <dialog id="dialogo-eliminar-clave" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-eliminar-clave-titulo">
-    <div class="dialogo-uso-cabecera">
-      <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>
-      <button type="button" class="cerrar-tarjeta" data-cerrar-eliminar-clave aria-label="{{ t('comun.cerrar') }}">✕</button>
-    </div>
-    <p>{{ t('admin.asistente.eliminar_texto', conjunto=nombre_conjunto) }}</p>
-    <p id="eliminar-clave-error" class="alert error" role="alert" hidden></p>
-    <div class="row">
-      <button type="button" class="button secundario" id="dialogo-eliminar-clave-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
-      <button type="button" class="button peligro" id="btn-confirmar-eliminar-clave">{{ t('admin.asistente.eliminar_confirmar') }}</button>
-    </div>
-  </dialog>
-
   {% elif es_ilegible %}
   <section class="card clave-card" id="clave-api" aria-labelledby="clave-api-titulo">
     <div class="card-head">
@@ -507,18 +494,6 @@
     </form>
     <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
   </section>
-  <dialog id="dialogo-eliminar-clave" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-eliminar-clave-titulo">
-    <div class="dialogo-uso-cabecera">
-      <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>
-      <button type="button" class="cerrar-tarjeta" data-cerrar-eliminar-clave aria-label="{{ t('comun.cerrar') }}">✕</button>
-    </div>
-    <p>{{ t('admin.asistente.eliminar_texto', conjunto=nombre_conjunto) }}</p>
-    <p id="eliminar-clave-error" class="alert error" role="alert" hidden></p>
-    <div class="row">
-      <button type="button" class="button secundario" id="dialogo-eliminar-clave-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
-      <button type="button" class="button peligro" id="btn-confirmar-eliminar-clave">{{ t('admin.asistente.eliminar_confirmar') }}</button>
-    </div>
-  </dialog>
 
   {% else %}
   <section class="card onboarding" id="asistente-onboarding" aria-labelledby="onboarding-titulo">
@@ -539,6 +514,20 @@
     </form>
     <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
   </section>
+  {% endif %}
+  {% if es_propia or es_ilegible %}
+  <dialog id="dialogo-eliminar-clave" class="dialogo-uso" closedby="closerequest" aria-labelledby="dialogo-eliminar-clave-titulo">
+    <div class="dialogo-uso-cabecera">
+      <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>
+      <button type="button" class="cerrar-tarjeta" data-cerrar-eliminar-clave aria-label="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <p>{{ t('admin.asistente.eliminar_texto', conjunto=nombre_conjunto) }}</p>
+    <p id="eliminar-clave-error" class="alert error" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="button secundario" id="dialogo-eliminar-clave-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
+      <button type="button" class="button peligro" id="btn-confirmar-eliminar-clave">{{ t('admin.asistente.eliminar_confirmar') }}</button>
+    </div>
+  </dialog>
   {% endif %}
   {% endif %}
 </div>

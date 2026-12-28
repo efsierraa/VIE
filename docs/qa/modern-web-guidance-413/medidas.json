@@ -1,0 +1,30 @@
+{
+  "plataforma": {
+    "interruptores": 5,
+    "con_interruptor_nativo": 5,
+    "con_rol_switch": true,
+    "dialogos_nativos": 6,
+    "con_aria_modal": 0,
+    "diferencia_ancho_scroll": -15
+  },
+  "plataforma_movil": {
+    "diferencia_ancho_scroll": 0,
+    "interruptores": 5
+  },
+  "cuenta": {
+    "diferencia_ancho_scroll": -15,
+    "campos": {
+      "actual": "current-password",
+      "nueva": "new-password",
+      "repetir": "new-password"
+    }
+  },
+  "visor_nativo": {
+    "clic_dentro_mantiene_abierto": true,
+    "clic_fondo_cierra": true
+  },
+  "visor_fallback": {
+    "propiedad_closedBy_existe": false,
+    "clic_fondo_cierra": true
+  }
+}

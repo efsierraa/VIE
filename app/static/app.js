@@ -1003,8 +1003,33 @@ if (visorImagen && visorImagenImg) {
     visorImagen.close();
     alert(traducirAviso("app.imagen_no_carga"));
   });
-  // El fondo del diálogo cierra; el marco y la foto no.
-  visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
+  // `closedby="any"` cierra al pulsar fuera; el fallback cubre navegadores sin la propiedad.
+  if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
+    const fueraDelVisor = (evento) => {
+      if (evento.clientX === 0 && evento.clientY === 0) return false;
+      const rect = (marcoVisorImagen || visorImagen).getBoundingClientRect();
+      return evento.clientX < rect.left || evento.clientX > rect.right
+        || evento.clientY < rect.top || evento.clientY > rect.bottom;
+    };
+    let punteroFuera = null;
+    visorImagen.addEventListener("pointerdown", (evento) => {
+      punteroFuera = fueraDelVisor(evento) ? evento.pointerId : null;
+    });
+    visorImagen.addEventListener("pointercancel", () => {
+      punteroFuera = null;
+    });
+    visorImagen.addEventListener("pointerup", (evento) => {
+      if (punteroFuera === null || evento.pointerId !== punteroFuera) return;
+      punteroFuera = null;
+      if (!fueraDelVisor(evento)) return;
+      if (visorImagen.open) visorImagen.close();
+    });
+    // Un clic sintético o de teclado (detail 0) no pasa por pointerdown/pointerup.
+    visorImagen.addEventListener("click", (evento) => {
+      if (evento.detail !== 0 || evento.target !== visorImagen) return;
+      if (visorImagen.open) visorImagen.close();
+    });
+  }
   visorImagen.addEventListener("close", () => {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";

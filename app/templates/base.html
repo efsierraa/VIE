@@ -103,7 +103,7 @@
     <a href="/acerca">{{ t('base.acerca_de') }}</a>
   </nav>
 </div>
-<dialog id="dialogo-asistente" class="dialogo-asistente" aria-labelledby="asistente-titulo" aria-describedby="asistente-ayuda">
+<dialog id="dialogo-asistente" class="dialogo-asistente" closedby="closerequest" aria-labelledby="asistente-titulo" aria-describedby="asistente-ayuda">
   <div class="dialogo-asistente-cabecera">
     <h2 id="asistente-titulo">{{ t('asistente.titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="asistente-cerrar-x" aria-label="{{ t('comun.cerrar') }}">✕</button>
@@ -153,7 +153,7 @@
 <script src="{{ estatico('/static/js/asistente_markdown.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 <script src="{{ estatico('/static/js/asistente.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}
-<dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
+<dialog id="visor-imagen" class="visor-foto" closedby="any" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
     <div class="visor-foto-controles">
       <button type="button" class="visor-foto-zoom" id="visor-imagen-zoom" aria-pressed="false" aria-label="{{ t('base.ampliar_imagen') }}" title="{{ t('base.ampliar_imagen') }}" hidden>＋</button>
