@@ -183,7 +183,7 @@ def test_escaneo_usa_lector_ctc_solo_con_la_casilla_activa():
     activo = _correr_integracion(True)
     assert activo["llamadas"]["cargar"] == 1
     assert activo["llamadas"]["leer"] >= 1
-    assert activo["llamadas"]["liberar"] == 0
+    assert activo["llamadas"]["liberar"] == 1
     assert activo["out"][0]["valor"] is None
     assert any(paso["valor"] == "JTC000282490061" and paso["motivo"] == "lectura"
                for paso in activo["out"])

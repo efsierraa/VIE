@@ -5,6 +5,8 @@
 (function () {
   "use strict";
 
+  // Contrato de los modelos exportados y de la calibración de E32. Un cambio
+  // de modelo o de umbral exige reevaluar en `val` y actualizar estos valores.
   const CLASES = 108;
   const BLANK = 107;
   const INICIO_B = 104;
@@ -169,6 +171,40 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (buffer.byteLength !== esperados * 4) {
       throw new Error("Tamaño de pesos CTC no coincide con el modelo");
     }
+    if (meta.arch !== "LectorCTC1D") {
+      throw new Error("Arquitectura CTC desconocida: " + meta.arch);
+    }
+    const c = Number(meta.c);
+    if (!Number.isInteger(c) || c <= 0) {
+      throw new Error("Modelo CTC sin canales válidos: meta.c=" + meta.c);
+    }
+    if (meta.classes !== CLASES || meta.T !== PASOS_CTC || meta.blank !== BLANK) {
+      throw new Error("Metadatos CTC incoherentes con la implementación");
+    }
+    const formasEsperadas = {
+      "stem.0": [[c, 1, 7], [c]],
+      "stem.2": [[c, c, 5], [c]],
+      down: [[2 * c, c, 3], [2 * c]],
+      head: [[CLASES, 2 * c, 1], [CLASES]],
+    };
+    for (let i = 0; i < 4; i += 1) {
+      formasEsperadas[`bloques.${i}.conv1`] = [[c, c, 5], [c]];
+      formasEsperadas[`bloques.${i}.conv2`] = [[c, c, 3], [c]];
+      formasEsperadas[`bloques2.${i}.conv1`] = [[2 * c, 2 * c, 5], [2 * c]];
+      formasEsperadas[`bloques2.${i}.conv2`] = [[2 * c, 2 * c, 3], [2 * c]];
+    }
+    for (const capa of meta.layers) {
+      const m = /\.(weight|bias)$/.exec(capa.name);
+      if (!m) throw new Error("Capa desconocida en el modelo CTC: " + capa.name);
+      const nombre = capa.name.slice(0, -m[0].length);
+      const esperada = formasEsperadas[nombre];
+      if (!esperada) continue; // capas auxiliares opcionales (aux_head.*)
+      const forma = m[1] === "weight" ? esperada[0] : esperada[1];
+      if (capa.shape.length !== forma.length
+        || capa.shape.some((v, k) => v !== forma[k])) {
+        throw new Error(`Forma inesperada en ${capa.name}: ${capa.shape.join("x")}`);
+      }
+    }
     const flotantes = new Float32Array(buffer);
     const capas = {};
     let pos = 0;
@@ -177,7 +213,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       const datos = flotantes.slice(pos, pos + total);
       pos += total;
       const m = /\.(weight|bias)$/.exec(capa.name);
-      if (!m) throw new Error("Capa desconocida en el modelo CTC: " + capa.name);
       const nombre = capa.name.slice(0, -m[0].length);
       if (!capas[nombre]) capas[nombre] = {};
       if (m[1] === "weight") capas[nombre].w = datos;
@@ -193,7 +228,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         throw new Error("Modelo CTC incompleto: falta " + nombre);
       }
     }
-    return { meta, capas, c: meta.c || 48 };
+    return { meta, capas, c };
   }
 
   function conv1d(entrada, inC, lenIn, capa, dil, pad, stride, activarGelu) {
@@ -487,7 +522,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     estadoGpu.probado = true;
     try {
-      if (typeof navigator === "undefined" || !navigator.gpu) {
+      if (typeof navigator === "undefined" || !navigator.gpu
+        || typeof GPUBufferUsage === "undefined" || typeof GPUMapMode === "undefined") {
         estadoGpu.fallos = 3;
         estadoGpu.roto = true;
         return false;
@@ -680,7 +716,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let copia = null;
     let errorMapa = null;
     try {
-      await grafo.staging.mapAsync(GPUMapMode.READ);
+      const mapeadoOk = await conTiempo(
+        grafo.staging.mapAsync(GPUMapMode.READ).then(() => true),
+        5000,
+        false,
+      );
+      if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
       mapeado = true;
       copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
     } catch (err) {
@@ -727,7 +768,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       const buffer = await rb.arrayBuffer();
       return [u.clave, leerPesos(meta, buffer)];
     })).then((pares) => {
-      if (gen !== generacion) return null;
+      if (gen !== generacion) {
+        const cancelada = new Error("Carga CTC cancelada por cambio de generación");
+        cancelada.cancelada = true;
+        throw cancelada;
+      }
       const salida = {};
       for (const [clave, modelo] of pares) salida[clave] = modelo;
       modelosCargados = salida;
@@ -745,9 +790,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     modelosCargados = null;
     promesaCarga = null;
     limpiarGpu();
+    estadoGpu.probado = false;
+    estadoGpu.disponible = false;
     estadoGpu.roto = false;
+    estadoGpu.fallos = 0;
     estadoGpu.bloqueadoHasta = 0;
-    if (estadoGpu.device) estadoGpu.disponible = true;
+    estadoGpu.device = null;
+    estadoGpu.pipeline = null;
+    estadoGpu.layout = null;
+    estadoGpu.modulo = null;
   }
 
   function leerPerfil(perfil, opciones) {

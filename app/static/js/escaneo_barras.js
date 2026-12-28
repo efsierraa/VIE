@@ -1092,7 +1092,7 @@
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
       }
-      if (liberarModelo && typeof window !== "undefined" && window.LectorCTC
+      if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
         window.LectorCTC.liberar();
       }
@@ -1308,8 +1308,10 @@
       }
       const inicioIntento = Date.now();
       let modelos = null;
+      let cargaNueva = false;
       try {
         if (!restauracion.ctcCargando) {
+          cargaNueva = true;
           const promesa = lector.cargar().catch((err) => {
             if (restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
             throw err;
@@ -1318,7 +1320,9 @@
         }
         modelos = await restauracion.ctcCargando;
       } catch (err) {
-        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (estado.generacion !== generacion || (err && err.cancelada)) {
+          return resultadoRestauracionVacio();
+        }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC();
         console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
@@ -1329,6 +1333,20 @@
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC();
         return null;
+      }
+      if (cargaNueva) {
+        const lista = [modelos.b, modelos.d].filter(Boolean);
+        emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
+          modelos: lista.map((m) => ({
+            arch: (m && m.meta && m.meta.arch) || "LectorCTC1D",
+            c: (m && m.meta && m.meta.c) || 48,
+            total: (m && m.meta && m.meta.total) || 0,
+          })),
+          backend: "ctc",
+          gpu: false,
+          workers: 0,
+          umbrales: {},
+        });
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
@@ -1366,6 +1384,7 @@
         );
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
+        let bandasFallidas = 0;
         for (const yc of lote) {
           const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, {
             detX0: 0,
@@ -1377,6 +1396,8 @@
             lectura = await lector.leerPerfilAsync(perfil, { validador });
           } catch (err) {
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+            bandasFallidas += 1;
             console.warn("Lectura CTC de una banda falló:", resumirErrorLog(err));
             continue;
           }
@@ -1389,6 +1410,10 @@
           previo.costo = Math.min(previo.costo, -lectura.puntaje);
           previo.calidad = Math.max(previo.calidad, calidad);
           candidatos.set(lectura.texto, previo);
+        }
+        if (perfilesResumen > 0 && bandasFallidas === perfilesResumen) {
+          registrarFalloCTC();
+          return resultadoRestauracionVacio();
         }
         if (candidatos.size) {
           for (const c of candidatos.values()) {
