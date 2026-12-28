@@ -1137,11 +1137,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // `cargar()` resuelve `{ b, d }` con `{ meta, capas, c }` por modelo (o lanza
   // error con `cancelada=true` si cambió la generación). `leerPerfil()` y
-  // `leerPerfilAsync()` resuelven `null` o `{ texto, puntaje, acuerdo }`;
-  // lanzan Error si el perfil no tiene 640 muestras o contiene valores no
-  // numéricos, y neutralizan NaN/infinito a 0 antes de calcular percentiles
-  // (documentado en `normalizar`). `escaneo_barras.js` captura la excepción por
-  // banda. Ese es el contrato entre módulos.
+  // `leerPerfilAsync()` resuelven `null` o `{ texto, puntaje, acuerdo }`; si
+  // hay modelos cargados, lanzan Error cuando el perfil no tiene 640 muestras,
+  // contiene valores no numéricos o es una señal plana (con `abstencion=true`
+  // en este último caso), y neutralizan NaN/infinito a 0 antes de calcular
+  // percentiles (documentado en `normalizar`). Sin modelos devuelven null.
+  // `escaneo_barras.js` captura la excepción por banda. Ese es el contrato.
   const api = {
     UMBRAL_CONFIANZA,
     cargar,

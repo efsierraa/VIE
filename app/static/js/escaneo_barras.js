@@ -1365,6 +1365,8 @@
         try {
           candidato = api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA) || base;
         } catch (err) {
+          console.warn("normalizarPatron de restauración falló; se usa el patrón base:",
+            sanearError(err));
           candidato = base;
         }
       }
@@ -1410,7 +1412,8 @@
           }
           promesaUsada = restauracion.ctcCargando;
           let temporizador = null;
-          modelos = await Promise.race([
+          promesaUsada.catch(() => {});
+        modelos = await Promise.race([
             promesaUsada,
             new Promise((_, rechazar) => {
               temporizador = setTimeout(() => {
