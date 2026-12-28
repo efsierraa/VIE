@@ -16,6 +16,9 @@
   const UMBRAL_CONFIANZA = -0.316;
   const BEAM = 24;
   const TOP_K = 12;
+  // Cotas de decodificación: las etiquetas del dataset miden <= 15 símbolos y
+  // el sintético <= 21; 24 datos cubre ambos con margen. PATRON_TEXTO admite
+  // hasta 40 caracteres, pero el beam CTC no explora longitudes mayores.
   const MAX_LARGO = 24;
   const DILATACIONES = [1, 2, 4, 8];
   const N_BLOQUES = DILATACIONES.length;
