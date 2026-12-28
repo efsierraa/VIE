@@ -1006,21 +1006,26 @@ if (visorImagen && visorImagenImg) {
   // `closedby="any"` cierra al pulsar fuera; el fallback cubre navegadores sin la propiedad.
   if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
     const fueraDelVisor = (evento) => {
-      const rect = visorImagen.getBoundingClientRect();
+      const rect = (marcoVisorImagen || visorImagen).getBoundingClientRect();
       return evento.clientX < rect.left || evento.clientX > rect.right
         || evento.clientY < rect.top || evento.clientY > rect.bottom;
     };
-    visorImagen.addEventListener("click", (evento) => {
-      if (evento.target === visorImagen && fueraDelVisor(evento)) visorImagen.close();
-    });
-    let pulsadoFuera = false;
+    let punteroFuera = null;
     visorImagen.addEventListener("pointerdown", (evento) => {
-      pulsadoFuera = fueraDelVisor(evento);
+      punteroFuera = fueraDelVisor(evento) ? evento.pointerId : null;
+    });
+    visorImagen.addEventListener("pointercancel", () => {
+      punteroFuera = null;
     });
     visorImagen.addEventListener("pointerup", (evento) => {
-      if (!pulsadoFuera || !fueraDelVisor(evento)) return;
-      pulsadoFuera = false;
-      visorImagen.close();
+      if (punteroFuera === null || evento.pointerId !== punteroFuera) return;
+      punteroFuera = null;
+      if (visorImagen.open && fueraDelVisor(evento)) visorImagen.close();
+    });
+    // Un clic sintético o de teclado (detail 0) no pasa por pointerdown/pointerup.
+    visorImagen.addEventListener("click", (evento) => {
+      if (evento.detail !== 0 || evento.target !== visorImagen) return;
+      if (visorImagen.open && fueraDelVisor(evento)) visorImagen.close();
     });
   }
   visorImagen.addEventListener("close", () => {

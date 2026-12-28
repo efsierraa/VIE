@@ -936,6 +936,7 @@
     if (indice >= 0) siguiente = botones[indice + 1] || botones[indice - 1] || null;
     if (siguiente && tarjeta.contains(siguiente)) siguiente = null;
     const quitar = () => {
+      tarjeta.style.maxHeight = "";
       tarjeta.remove();
       actualizarTotal(-1);
       mostrarVacioSiHaceFalta();

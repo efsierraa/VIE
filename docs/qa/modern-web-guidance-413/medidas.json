@@ -5,14 +5,14 @@
     "con_rol_switch": true,
     "dialogos_nativos": 6,
     "con_aria_modal": 0,
-    "desborde_horizontal": -15
+    "diferencia_ancho_scroll": -15
   },
   "plataforma_movil": {
-    "desborde_horizontal": 0,
+    "diferencia_ancho_scroll": 0,
     "interruptores": 5
   },
   "cuenta": {
-    "desborde_horizontal": -15,
+    "diferencia_ancho_scroll": -15,
     "campos": {
       "actual": "current-password",
       "nueva": "new-password",
@@ -24,7 +24,7 @@
     "clic_fondo_cierra": true
   },
   "visor_fallback": {
-    "propiedad_closedBy_presente": false,
+    "propiedad_closedBy_existe": false,
     "clic_fondo_cierra": true
   }
 }

@@ -3259,7 +3259,6 @@ dialog.dialogo-entrega button:focus-visible {
 .disputas-lista { display: flex; flex-direction: column; gap: 0.75rem; }
 .disputa-caso {
   position: relative;
-  block-size: auto;
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
