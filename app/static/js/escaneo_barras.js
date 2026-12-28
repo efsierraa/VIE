@@ -854,6 +854,9 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  const FACTOR_RECORTE_RESTAURACION = 0.78;
+  const CALIDAD_CTC_ACUERDO = 0.9;
+  const CALIDAD_CTC_UMBRAL = 0.78;
   // Peso de voto de un candidato blando en el consenso por texto: equivale a
   // 20 lecturas duras, igual que antes de extraer la constante.
   const VOTOS_RESTAURACION_BLANDA = 20;
@@ -1349,15 +1352,16 @@
         restauracion.ctcFallidoHasta = 0;
         if (cargaNueva && modelos && modelos.b) {
           const lista = [modelos.b, modelos.d].filter(Boolean);
+          const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
             modelos: lista.map((m) => ({
               arch: (m && m.meta && m.meta.arch) || "LectorCTC1D",
               c: (m && m.meta && m.meta.c) || 48,
               total: (m && m.meta && m.meta.total) || 0,
             })),
-            backend: "ctc",
-            gpu: false,
-            workers: 0,
+            backend: info.backend || "js",
+            gpu: Boolean(info.gpu),
+            workers: info.workers || 0,
             umbrales: {},
           });
         }
@@ -1372,7 +1376,10 @@
       const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
       const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
       const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
-      if (!bandas.length) return resultadoRestauracionVacio();
+      if (!bandas.length) {
+        restauracion.ultimoIntento = Date.now();
+        return resultadoRestauracionVacio();
+      }
       restauracion.enCurso = true;
       let perfilesResumen = 0;
       let candidatosResumen = [];
@@ -1402,7 +1409,7 @@
         for (const yc of lote) {
           const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, {
             detX0: 0,
-            detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)),
+            detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)),
           });
           perfilesResumen += 1;
           let lectura = null;
@@ -1417,7 +1424,7 @@
           }
           if (estado.generacion !== generacion) return resultadoRestauracionVacio();
           if (!lectura || typeof lectura.texto !== "string" || !validador(lectura.texto)) continue;
-          const calidad = lectura.acuerdo ? 0.9 : 0.78;
+          const calidad = lectura.acuerdo ? CALIDAD_CTC_ACUERDO : CALIDAD_CTC_UMBRAL;
           const previo = candidatos.get(lectura.texto)
             || { texto: lectura.texto, veces: 0, costo: Infinity, calidad: 0 };
           const costo = Number.isFinite(lectura.puntaje) ? -lectura.puntaje : Infinity;
@@ -1428,7 +1435,7 @@
         }
         if (perfilesResumen > 0 && bandasFallidas === perfilesResumen) {
           registrarFalloCTC();
-          return resultadoRestauracionVacio();
+          return null;
         }
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
@@ -1451,19 +1458,14 @@
           while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
           const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
           if (excedente > 0) {
-            const viejas = Array.from(restauracion.cuentas.values())
-              .filter((cuenta) => !candidatos.has(cuenta.texto))
-              .sort((a, b) => a.ultimo - b.ultimo);
-            for (let i = 0; i < excedente && i < viejas.length; i += 1) {
-              restauracion.cuentas.delete(viejas[i].texto);
-            }
-          }
-          const sobrante = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
-          if (sobrante > 0) {
-            const todas = Array.from(restauracion.cuentas.values())
-              .sort((a, b) => a.ultimo - b.ultimo || a.frames - b.frames);
-            for (let i = 0; i < sobrante && i < todas.length; i += 1) {
-              restauracion.cuentas.delete(todas[i].texto);
+            const ordenPoda = Array.from(restauracion.cuentas.values())
+              .sort((a, b) => {
+                const aActual = candidatos.has(a.texto) ? 1 : 0;
+                const bActual = candidatos.has(b.texto) ? 1 : 0;
+                return aActual - bActual || a.ultimo - b.ultimo || a.frames - b.frames;
+              });
+            for (let i = 0; i < excedente && i < ordenPoda.length; i += 1) {
+              restauracion.cuentas.delete(ordenPoda[i].texto);
             }
           }
           candidatosResumen = Array.from(restauracion.cuentas.values())
@@ -1497,6 +1499,7 @@
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
         if (estado.generacion === generacion) {
+          const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
             ms: Date.now() - inicioIntento,
@@ -1506,7 +1509,7 @@
             texto: resumirTextoLog(resumenTexto),
             calidad: resumenCalidad,
             error: errorIntento,
-            backend: "ctc",
+            backend: info.backend || "js",
           });
         }
       }
@@ -1615,7 +1618,7 @@
           restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
           const inicioPerfiles = perfiles.length;
           for (const yc of lote) {
-            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
+            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)) });
             perfiles.push({ yc, perfil });
           }
           const modeloPrincipal = restauracion.modeloPrincipal

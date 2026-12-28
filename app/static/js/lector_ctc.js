@@ -176,10 +176,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return [interp(0.02), interp(0.98)];
   }
 
+  // Mismo preprocesado que `captura_developer.py` (percentiles 2/98 y recorte
+  // a [0, 1.3]) y que el `normalizar` de la cadena U-Net.
   function normalizar(perfil) {
     if (!perfil || typeof perfil.length !== "number"
       || perfil.length !== LARGO_PERFIL) {
-      throw new Error("Perfil CTC inválido: se esperaban " + LARGO_PERFIL + " muestras");
+      const recibidas = perfil && typeof perfil.length === "number"
+        ? perfil.length : "desconocidas";
+      throw new Error("Perfil CTC inválido: se esperaban " + LARGO_PERFIL
+        + " muestras, recibidas " + recibidas);
     }
     const validos = new Float32Array(LARGO_PERFIL);
     for (let i = 0; i < LARGO_PERFIL; i += 1) {
@@ -187,6 +192,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (typeof v !== "number") {
         throw new Error("Perfil CTC inválido: muestra no numérica en " + i);
       }
+      // NaN/infinito se neutraliza a 0 para no propagar NaN a percentiles,
+      // logits y buffers WebGPU.
       validos[i] = Number.isFinite(v) ? v : 0;
     }
     const [lo, hi] = percentiles(validos);
@@ -201,6 +208,13 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   function leerPesos(meta, buffer) {
     if (!meta || !Array.isArray(meta.layers)) {
       throw new Error("Modelo CTC inválido: falta meta.layers");
+    }
+    for (const capa of meta.layers) {
+      if (!capa || typeof capa.name !== "string" || !Array.isArray(capa.shape)
+        || !capa.shape.length
+        || capa.shape.some((v) => !Number.isInteger(v) || v <= 0)) {
+        throw new Error("Modelo CTC inválido: capa con nombre o shape inválidos");
+      }
     }
     const esperados = meta.layers.reduce(
       (s, l) => s + l.shape.reduce((a, b) => a * b, 1), 0);
@@ -235,6 +249,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       const m = /\.(weight|bias)$/.exec(capa.name);
       if (!m) throw new Error("Capa desconocida en el modelo CTC: " + capa.name);
       const nombre = capa.name.slice(0, -m[0].length);
+      if (nombre.startsWith("aux_head.") && !meta.aux) {
+        throw new Error("Modelo CTC sin aux declarado con capa auxiliar: " + capa.name);
+      }
       const esperada = formasEsperadas[nombre];
       if (!esperada) throw new Error("Capa inesperada en el modelo CTC: " + capa.name);
       const forma = m[1] === "weight" ? esperada[0] : esperada[1];
@@ -417,15 +434,33 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     for (let t = 0; t < T; t += 1) {
       const base = t * CLASES;
-      // top-k globales de la fila (incluye blank como en el original)
-      const fila = new Array(CLASES);
-      for (let c = 0; c < CLASES; c += 1) fila[c] = [c, logp[base + c]];
-      fila.sort((a, b) => b[1] - a[1]);
-      const tokens = [];
-      for (let i = 0; i < Math.min(topK, fila.length); i += 1) {
-        const c = fila[i][0];
-        if (c !== BLANK) tokens.push(c);
+      // top-k globales de la fila (incluye blank como en el original): se
+      // mantiene una lista parcial de tamano topK ordenada de menor a mayor.
+      const top = [];
+      for (let c = 0; c < CLASES; c += 1) {
+        const v = logp[base + c];
+        if (top.length < topK) {
+          let j = top.length;
+          top.push([c, v]);
+          while (j > 0 && top[j - 1][1] > top[j][1]) {
+            const tmp = top[j - 1];
+            top[j - 1] = top[j];
+            top[j] = tmp;
+            j -= 1;
+          }
+        } else if (v > top[0][1]) {
+          top[0] = [c, v];
+          let j = 0;
+          while (j + 1 < top.length && top[j][1] > top[j + 1][1]) {
+            const tmp = top[j];
+            top[j] = top[j + 1];
+            top[j + 1] = tmp;
+            j += 1;
+          }
+        }
       }
+      const tokens = [];
+      for (const [c] of top) if (c !== BLANK) tokens.push(c);
       const nuevo = new Map();
       const blankLp = logp[base + BLANK];
       for (const [clave, estado] of beams) {
@@ -547,7 +582,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const limite = new Promise((resolver) => {
       temporizador = setTimeout(() => resolver(respaldo), ms);
     });
-    return Promise.race([promesa, limite]).finally(() => clearTimeout(temporizador));
+    const segura = Promise.resolve(promesa);
+    segura.catch(() => {});
+    return Promise.race([segura, limite]).finally(() => clearTimeout(temporizador));
   }
 
   async function prepararGpu() {
@@ -613,11 +650,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function bufferGpu(device, flotantes, uso) {
-    // El tamaño se redondea a múltiplo de 4 bytes (un f32); los bindings
-    // storage no necesitan alineación extra en este uso.
-    const bytes = Math.ceil((flotantes * 4) / 4) * 4;
+    // `flotantes * 4` ya es múltiplo de 4 bytes; el mínimo de 16 evita
+    // buffers de tamaño cero.
     return registrarBufferGpu(device.createBuffer({
-      size: Math.max(16, bytes),
+      size: Math.max(16, flotantes * 4),
       usage: uso,
     }));
   }
@@ -683,6 +719,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!buffers.has(salida)) addBuf(salida, outC, outLen);
       const outInfo = buffers.get(salida);
       const uni = nuevoBuffer(12, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+      // Los tres ultimos u32 (r0..r2) reservan el struct a 48 bytes
+      // (alineacion de 16 bytes de los uniformes WebGPU).
       const valores = new Uint32Array(12);
       valores.set([inInfo.ch, outC, outLen, inInfo.len, k, dil, pad, modo, stride, 0, 0, 0]);
       device.queue.writeBuffer(uni, 0, valores);
@@ -748,7 +786,14 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (!(await prepararGpu())) throw new Error("WebGPU no disponible");
     const device = estadoGpu.device;
     if (!estadoGpu.grafos.has(modelo)) {
-      estadoGpu.grafos.set(modelo, construirGrafoGpu(device, modelo));
+      let construido = null;
+      try {
+        construido = construirGrafoGpu(device, modelo);
+      } catch (err) {
+        limpiarGpu();
+        throw err;
+      }
+      estadoGpu.grafos.set(modelo, construido);
     }
     const grafo = estadoGpu.grafos.get(modelo);
     if (grafo.T !== PASOS_CTC) {
@@ -768,13 +813,22 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mapeado = false;
     let copia = null;
     let errorMapa = null;
+    let expirado = false;
     try {
-      const mapeadoOk = await conTiempo(
-        grafo.staging.mapAsync(GPUMapMode.READ).then(() => true),
-        5000,
-        false,
-      );
-      if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
+      const promesaMapa = grafo.staging.mapAsync(GPUMapMode.READ);
+      promesaMapa.then(() => {
+        if (!expirado) return;
+        try {
+          if (grafo.staging.mapState === "mapped") grafo.staging.unmap();
+        } catch (err) {
+          // El staging ya fue destruido tras el timeout.
+        }
+      }).catch(() => {});
+      const mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
+      if (!mapeadoOk) {
+        expirado = true;
+        throw new Error("Tiempo agotado al leer el resultado WebGPU");
+      }
       mapeado = true;
       copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
     } catch (err) {
@@ -914,9 +968,22 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return politica(lecturaB, lecturaD, op.umbral);
   }
 
+  function informacion() {
+    return {
+      backend: estadoGpu.disponible ? "webgpu" : "js",
+      gpu: estadoGpu.disponible,
+      workers: 0,
+    };
+  }
+
+  // `cargar()` resuelve `{ b, d }` con `{ meta, capas, c }` por modelo (o `null`
+  // si cambió la generación); `leerPerfilAsync()` resuelve `null` o
+  // `{ texto, puntaje, acuerdo }`. Ese es el contrato que consume
+  // `escaneo_barras.js`.
   const api = {
     UMBRAL_CONFIANZA,
     cargar,
+    informacion,
     liberar,
     leerPerfil,
     leerPerfilAsync,
