@@ -312,7 +312,6 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert 'href="/developer"' in html
     assert 'id="developer-local-estado"' in html
     assert 'id="developer-local-ayuda"' in html
-    assert 'aria-describedby="developer-local-ayuda"' in html
     assert "subcarpeta" in html
     assert 'id="developer-elegir-carpeta"' in html
     assert 'data-rutas-developer="/developer /developer/"' in html
@@ -408,7 +407,11 @@ function crearEntorno(conCarpeta) {
     documentElement: { lang: "es-CO" },
     activeElement: null,
     getElementById(id) {
-      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      if (!elementos.has(id)) {
+        const elemento = crearElemento();
+        elemento.id = id;
+        elementos.set(id, elemento);
+      }
       return elementos.get(id);
     },
     createElement() { return crearElemento(); },

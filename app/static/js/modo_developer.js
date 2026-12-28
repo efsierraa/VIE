@@ -1327,18 +1327,17 @@
   }
 
   function actualizarBotonCarpeta() {
-    if (!botonElegirCarpeta) return;
-    botonElegirCarpeta.textContent = texto(
-      carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
-    );
-    botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+    const hayBoton = Boolean(botonElegirCarpeta);
+    if (botonElegirCarpeta) {
+      botonElegirCarpeta.textContent = texto(
+        carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
+      );
+      botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+      const descripcion = soportaCarpetaLocal && localAyudaEl ? localAyudaEl.id : "";
+      botonElegirCarpeta.setAttribute("aria-describedby", descripcion || "");
+    }
     if (localAyudaEl) {
-      localAyudaEl.hidden = !soportaCarpetaLocal;
-      if (soportaCarpetaLocal) {
-        botonElegirCarpeta.setAttribute("aria-describedby", "developer-local-ayuda");
-      } else {
-        botonElegirCarpeta.removeAttribute("aria-describedby");
-      }
+      localAyudaEl.hidden = !(soportaCarpetaLocal && hayBoton);
     }
   }
 
