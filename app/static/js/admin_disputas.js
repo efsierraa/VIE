@@ -955,6 +955,7 @@
       quitar();
       return;
     }
+    // Debe coincidir con @supports not (interpolate-size: allow-keywords) en style.css.
     const admiteTamanoIntrinseco =
       typeof CSS !== "undefined" &&
       typeof CSS.supports === "function" &&
@@ -963,9 +964,13 @@
     if (usarMaxHeight) {
       const altura = typeof tarjeta.offsetHeight === "number" && tarjeta.offsetHeight > 0
         ? tarjeta.offsetHeight
-        : tarjeta.getBoundingClientRect().height;
+        : Math.ceil(tarjeta.getBoundingClientRect().height);
       tarjeta.style.maxHeight = `${altura}px`;
       void tarjeta.offsetHeight;
+    }
+    if (enfocar && document.activeElement && tarjeta.contains(document.activeElement)) {
+      if (siguiente && siguiente.isConnected) siguiente.focus({preventScroll: true});
+      else enfocarTituloPagina();
     }
     tarjeta.inert = true;
     tarjeta.classList.add("disputa-caso-saliendo");

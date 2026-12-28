@@ -515,7 +515,7 @@
     <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
   </section>
   {% endif %}
-  {% if es_ilegible or (es_propia and resumen) %}
+  {% if es_propia or es_ilegible %}
   <dialog id="dialogo-eliminar-clave" class="dialogo-uso" closedby="closerequest" aria-labelledby="dialogo-eliminar-clave-titulo">
     <div class="dialogo-uso-cabecera">
       <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>

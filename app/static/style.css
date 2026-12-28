@@ -3258,6 +3258,7 @@ dialog.dialogo-entrega button:focus-visible {
 .disputa-caso {
   position: relative;
   /* Opt-in acotado para la transición de block-size en la salida de la tarjeta. */
+  block-size: auto;
   interpolate-size: allow-keywords;
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
