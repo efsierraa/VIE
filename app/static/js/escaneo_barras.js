@@ -882,11 +882,15 @@
     return "len:" + texto.length;
   }
 
-  function resumirErrorLog(err) {
-    const texto = (err && err.message ? err.message : String(err || ""))
+  function sanearError(err) {
+    return (err && err.message ? err.message : String(err || ""))
       .replace(/[\u0000-\u001f\u007f]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function resumirErrorLog(err) {
+    const texto = sanearError(err);
     return texto.length > 120 ? texto.slice(0, 120) + "…" : texto;
   }
 
@@ -1103,12 +1107,10 @@
       restauracion.ctcCargando = null;
       restauracion.ctcListo = false;
       restauracion.ctcReservado = false;
-      if (liberarModelo) {
-        restauracion.ctcFallos = 0;
-        restauracion.ctcFallidoHasta = 0;
-        restauracion.ctcInferenciaFallos = 0;
-        restauracion.ctcInferenciaFallidoHasta = 0;
-      }
+      restauracion.ctcFallos = 0;
+      restauracion.ctcFallidoHasta = 0;
+      restauracion.ctcInferenciaFallos = 0;
+      restauracion.ctcInferenciaFallidoHasta = 0;
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
         window.LectorCTC.liberar();
@@ -1387,12 +1389,10 @@
       purgarCuentasRestauracion(ahoraPurga);
       const inicioIntento = Date.now();
       let modelos = null;
-      let cargaNueva = false;
       let promesaUsada = null;
       try {
         if (!restauracion.ctcListo) {
           if (!restauracion.ctcCargando) {
-            cargaNueva = true;
             restauracion.ctcCargando = lector.cargar();
           }
           promesaUsada = restauracion.ctcCargando;
@@ -1407,7 +1407,7 @@
         }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
-        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
+        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", sanearError(err));
         return null;
       }
       if (!modelos) {
@@ -1428,7 +1428,9 @@
         restauracion.ctcListo = true;
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
-        const lista = cargaNueva && modelos ? [modelos.b, modelos.d].filter(Boolean) : [];
+        const lista = modelos && modelos.b !== undefined
+          ? [modelos.b, modelos.d].filter(Boolean)
+          : [];
         if (lista.length) {
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
@@ -1460,7 +1462,7 @@
         }
         bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
       } catch (err) {
-        console.error("lector CTC: no se pudo preparar el cuadro:", resumirErrorLog(err));
+        console.error("lector CTC: no se pudo preparar el cuadro:", sanearError(err));
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
@@ -1504,7 +1506,7 @@
               return descartarEstadoRestauracion(true);
             }
             bandasFallidas += 1;
-            console.warn("Lectura CTC de una banda falló:", resumirErrorLog(err));
+            console.warn("Lectura CTC de una banda falló:", sanearError(err));
             continue;
           }
           if (estado.generacion !== generacion) return resultadoRestauracionVacio();
@@ -1569,8 +1571,8 @@
         }
         return resultadoRestauracionVacio();
       } catch (err) {
-        errorIntento = resumirErrorLog(err);
-        console.error("lector CTC de códigos:", errorIntento);
+          errorIntento = resumirErrorLog(err);
+        console.error("lector CTC de códigos:", sanearError(err));
         return resultadoRestauracionVacio();
       } finally {
         limpiarCargaCTC(promesaUsada);
