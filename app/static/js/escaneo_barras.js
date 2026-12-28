@@ -1049,6 +1049,7 @@
       ctcFallidoHasta: 0,
       ctcInferenciaFallos: 0,
       ctcInferenciaFallidoHasta: 0,
+      ctcInferenciaParciales: 0,
       cuentas: new Map(),
       observaciones: [],
     };
@@ -1114,6 +1115,7 @@
       restauracion.ctcFallidoHasta = 0;
       restauracion.ctcInferenciaFallos = 0;
       restauracion.ctcInferenciaFallidoHasta = 0;
+      restauracion.ctcInferenciaParciales = 0;
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
         window.LectorCTC.liberar();
@@ -1422,7 +1424,6 @@
       }
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
         limpiarCargaCTC(promesaUsada);
-        return resultadoRestauracionVacio();
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
@@ -1526,12 +1527,20 @@
         if (lote.length > 0 && bandasFallidas === lote.length) {
           devolverFallback = true;
           errorIntento = "fallo total de bandas CTC";
+          restauracion.ctcInferenciaParciales = 0;
           registrarFalloCTC("inferencia");
           return null;
         }
         if (bandasFallidas === 0) {
           restauracion.ctcInferenciaFallos = 0;
           restauracion.ctcInferenciaFallidoHasta = 0;
+          restauracion.ctcInferenciaParciales = 0;
+        } else {
+          restauracion.ctcInferenciaParciales += 1;
+          if (restauracion.ctcInferenciaParciales >= 3) {
+            restauracion.ctcInferenciaParciales = 0;
+            registrarFalloCTC("inferencia");
+          }
         }
         if (candidatos.size) {
           for (const c of candidatos.values()) {
@@ -1574,8 +1583,8 @@
         }
         return resultadoRestauracionVacio();
       } catch (err) {
-          errorIntento = resumirErrorLog(err);
-          console.error("lector CTC de códigos:", sanearError(err));
+        errorIntento = resumirErrorLog(err);
+        console.error("lector CTC de códigos:", sanearError(err));
         return resultadoRestauracionVacio();
       } finally {
         limpiarCargaCTC(promesaUsada);

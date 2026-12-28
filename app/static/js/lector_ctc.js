@@ -17,8 +17,8 @@
   const BEAM = 24;
   const TOP_K = 12;
   // Cotas de decodificación: las etiquetas del dataset miden <= 15 símbolos y
-  // el sintético <= 21; 24 datos cubre ambos con margen. PATRON_TEXTO admite
-  // hasta 40 caracteres, pero el beam CTC no explora longitudes mayores.
+  // el sintético <= 21; 24 datos (y PATRON_TEXTO de 6 a 24 caracteres) cubren
+  // ambos con margen; el beam CTC no explora longitudes mayores.
   const MAX_LARGO = 24;
   const DILATACIONES = [1, 2, 4, 8];
   const N_BLOQUES = DILATACIONES.length;
@@ -451,8 +451,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     for (let t = 0; t < T; t += 1) {
       const base = t * CLASES;
-      // top-k globales de la fila (incluye blank como en el original): se
-      // mantiene una lista parcial de tamano topK ordenada de menor a mayor.
+      // top-k globales de la fila, como en el evaluador Python (incluye blank
+      // en la selección y luego se excluye de `tokens`): lista parcial de
+      // tamano topK ordenada de menor a mayor.
       const top = [];
       for (let c = 0; c < CLASES; c += 1) {
         const v = logp[base + c];
@@ -668,15 +669,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (device.lost && typeof device.lost.then === "function") {
         device.lost.then(() => {
           if (estadoGpu.device !== device) return;
-          limpiarGpu();
-          estadoGpu.disponible = false;
-          estadoGpu.probado = false;
-          estadoGpu.roto = false;
-          estadoGpu.bloqueadoHasta = 0;
-          estadoGpu.device = null;
-          estadoGpu.pipeline = null;
-          estadoGpu.layout = null;
-              }).catch(() => {});
+          marcarFalloGpu();
+          estadoGpu.probado = true;
+        }).catch(() => {});
       }
       estadoGpu.device = device;
       estadoGpu.pipeline = pipeline;
@@ -863,6 +858,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mapeado = false;
     let copia = null;
     let errorMapa = null;
+    let promesaMapa = null;
+    let mapeadoOk = null;
     try {
       device.queue.writeBuffer(grafo.inBuf, 0, perfil);
       const encoder = device.createCommandEncoder({ label: "lector-ctc" });
@@ -875,8 +872,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       encoder.copyBufferToBuffer(grafo.outBuf, 0, staging, 0, grafo.outSize * 4);
       device.queue.submit([encoder.finish()]);
-      const promesaMapa = staging.mapAsync(GPUMapMode.READ);
-      const mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
+      promesaMapa = staging.mapAsync(GPUMapMode.READ);
+      mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
       if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
       mapeado = true;
       const lectura = staging.getMappedRange(0, grafo.outSize * 4).slice(0);
@@ -899,8 +896,16 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         } catch (err) {
           // Ya desmapeado o dispositivo perdido.
         }
+        destruirBufferGpu(staging);
+      } else if (promesaMapa && mapeadoOk === false) {
+        promesaMapa.then(() => {
+          try { staging.unmap(); } catch (err) { /* ya destruido */ }
+        }, () => {}).then(() => destruirBufferGpu(staging),
+          () => destruirBufferGpu(staging));
+      } else {
+        if (promesaMapa) promesaMapa.catch(() => {});
+        destruirBufferGpu(staging);
       }
-      destruirBufferGpu(staging);
     }
     if (errorMapa) {
       estadoGpu.grafos.delete(modelo);
