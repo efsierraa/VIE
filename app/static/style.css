@@ -3475,7 +3475,6 @@ dialog.dialogo-entrega button:focus-visible {
 }
 @supports not (interpolate-size: allow-keywords) {
   .disputa-caso-saliendo {
-    block-size: 0px;
     max-height: 0;
     transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
   }
