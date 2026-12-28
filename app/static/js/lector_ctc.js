@@ -112,7 +112,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     probado: false, disponible: false, roto: false, fallos: 0,
     bloqueadoHasta: 0, sinSoporte: false, device: null, pipeline: null,
     layout: null, modulo: null, grafos: new WeakMap(), pesos: new WeakMap(),
-    buffers: new Set(), cola: Promise.resolve(),
+    buffers: new Set(), cola: Promise.resolve(), epoch: 0,
   };
 
   function marcarFalloGpu() {
@@ -783,7 +783,13 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   async function inferirGpu(modelo, perfil) {
+    const epoch = estadoGpu.epoch;
     if (!(await prepararGpu())) throw new Error("WebGPU no disponible");
+    if (epoch !== estadoGpu.epoch) {
+      const cancelada = new Error("Inferencia CTC cancelada por liberación");
+      cancelada.cancelada = true;
+      throw cancelada;
+    }
     const device = estadoGpu.device;
     if (!estadoGpu.grafos.has(modelo)) {
       let construido = null;
@@ -894,6 +900,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   function liberar() {
     generacion += 1;
+    estadoGpu.epoch += 1;
+    estadoGpu.cola = Promise.resolve();
     modelosCargados = null;
     promesaCarga = null;
     limpiarGpu();
@@ -909,18 +917,21 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.modulo = null;
   }
 
-  function leerPerfil(perfil, opciones) {
-    if (!modelosCargados) return null;
-    const op = opciones || {};
-    const normalizado = normalizar(perfil);
-    const lecturaB = candidatoDeModelo(modelosCargados.b, normalizado, op);
-    const lecturaD = candidatoDeModelo(modelosCargados.d, normalizado, op);
+  function leerEnCpu(modelos, normalizado, op) {
+    const lecturaB = candidatoDeModelo(modelos.b, normalizado, op);
+    const lecturaD = candidatoDeModelo(modelos.d, normalizado, op);
     return politica(lecturaB, lecturaD, op.umbral);
   }
 
-  // Serializa las lecturas: el staging y los buffers del grafo GPU, y el
-  // beam en CPU, se comparten por modelo; sin esta cola dos llamadas
-  // concurrentes podrían mezclar inferencias.
+  // Lanza Error si `perfil` no tiene 640 muestras o contiene valores no
+  // numéricos; `escaneo_barras.js` captura la excepción por banda.
+  function leerPerfil(perfil, opciones) {
+    if (!modelosCargados) return null;
+    return leerEnCpu(modelosCargados, normalizar(perfil), opciones || {});
+  }
+
+  // Serializa todas las lecturas (GPU y CPU) para no solapar inferencias;
+  // `estadoGpu.cola` sigue protegiendo llamadas directas a `inferirGpu`.
   let colaLector = Promise.resolve();
   function enColaLector(tarea) {
     const promesa = colaLector.then(tarea, tarea);
@@ -963,9 +974,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
     }
     if (gen !== generacion) return null;
-    const lecturaB = candidatoDeModelo(modelos.b, normalizado, op);
-    const lecturaD = candidatoDeModelo(modelos.d, normalizado, op);
-    return politica(lecturaB, lecturaD, op.umbral);
+    return leerEnCpu(modelos, normalizado, op);
   }
 
   function informacion() {
@@ -976,10 +985,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     };
   }
 
-  // `cargar()` resuelve `{ b, d }` con `{ meta, capas, c }` por modelo (o `null`
-  // si cambió la generación); `leerPerfilAsync()` resuelve `null` o
-  // `{ texto, puntaje, acuerdo }`. Ese es el contrato que consume
-  // `escaneo_barras.js`.
+  // `cargar()` resuelve `{ b, d }` con `{ meta, capas, c }` por modelo (o lanza
+  // error con `cancelada=true` si cambió la generación). `leerPerfil()` y
+  // `leerPerfilAsync()` resuelven `null` o `{ texto, puntaje, acuerdo }` y
+  // lanzan Error si el perfil incumple el contrato de 640 muestras numéricas;
+  // `escaneo_barras.js` captura esa excepción por banda. Ese es el contrato
+  // entre módulos.
   const api = {
     UMBRAL_CONFIANZA,
     cargar,
