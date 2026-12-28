@@ -490,7 +490,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           acumular(nuevo, seq, fase, baseLp + blankLp, undefined);
         }
         const ultimo = seq.length ? seq.charCodeAt(seq.length - 1) : -1;
-        const acc = seq.length ? checksumDeSeq(seq) : 0;
+        const acc = fase !== 2 && seq.length ? checksumDeSeq(seq) : 0;
         for (let ti = 0; ti < tokens.length; ti += 1) {
           const c = tokens[ti];
           const lp = logp[base + c];
@@ -756,8 +756,12 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!capa || !capa.w || !capa.b) throw new Error("Falta capa CTC: " + capaNombre);
       const inInfo = buffers.get(entrada);
       const outC = capa.b.length;
-      if (capa.w.length !== outC * inInfo.ch * k) {
+      if (outC <= 0 || k <= 0 || capa.w.length % (outC * k) !== 0) {
         throw new Error("Forma de pesos CTC no concuerda con el grafo: " + capaNombre);
+      }
+      const inCPeso = capa.w.length / (outC * k);
+      if (inCPeso !== inInfo.ch) {
+        throw new Error("Canales de entrada CTC no concuerdan con el grafo: " + capaNombre);
       }
       const outLen = Math.floor(
         (inInfo.len + 2 * pad - dil * (k - 1) - 1) / stride) + 1;
@@ -789,7 +793,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     };
     let h = addConv("in", "stem0", "stem.0", 7, 1, 3, 1, 1, null);
     h = addConv("stem0", "stem2", "stem.2", 5, 1, 2, 1, 1, null);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       const dil = DILATACIONES[i];
       const a = "b" + i + "a";
       const b = "b" + i + "b";
@@ -798,7 +802,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       h = addConv(a, b, `bloques.${i}.conv2`, 3, 1, 1, 1, 3, previo);
     }
     h = addConv(h, "down", "down", 3, 1, 1, 2, 0, null);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       const dil = DILATACIONES[i];
       const a = "c" + i + "a";
       const b = "c" + i + "b";
@@ -1040,7 +1044,13 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function leerPerfilInternoAsync(perfil, opciones) {
     const gen = generacion;
-    if (!modelosCargados) await cargar();
+    if (!modelosCargados) {
+      try {
+        await cargar();
+      } catch (err) {
+        return null;
+      }
+    }
     if (gen !== generacion || !modelosCargados) return null;
     const modelos = modelosCargados;
     const op = opciones || {};

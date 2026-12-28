@@ -856,6 +856,9 @@
   const FRAMES_CONSENSO_RESTAURACION = 2;
   // Recorte horizontal del perfil en la extracción por banda: 0-78 % (E32).
   const FACTOR_RECORTE_RESTAURACION = 0.78;
+  const ANCHO_REDUCCION_RESTAURACION = 640;
+  const MAX_BANDAS_CTC = 2;
+  const MAX_OBSERVACIONES_RESTAURACION = 160;
   // Calidad de presentación/orden de los candidatos de la política CTC de E32:
   // acuerdo de ambos modelos o lectura individual sobre el umbral calibrado.
   const CALIDAD_CTC_ACUERDO = 0.9;
@@ -1428,7 +1431,7 @@
         restauracion.ctcListo = true;
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
-        const lista = modelos && modelos.b !== undefined
+        const lista = modelos && typeof modelos === "object"
           ? [modelos.b, modelos.d].filter(Boolean)
           : [];
         if (lista.length) {
@@ -1455,7 +1458,7 @@
       let bandas = null;
       try {
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
-        reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
+        reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, ANCHO_REDUCCION_RESTAURACION);
         if (!reducido || !reducido.datos) {
           restauracion.ultimoIntento = Date.now();
           return resultadoRestauracionVacio();
@@ -1479,7 +1482,7 @@
       let devolverFallback = false;
       let omitirEvento = false;
       try {
-        const maxLote = Math.min(bandas.length, 2);
+        const maxLote = Math.min(bandas.length, MAX_BANDAS_CTC);
         const inicioBanda = restauracion.indiceBanda % bandas.length;
         const lote = [];
         for (let k = 0; k < maxLote; k += 1) {
@@ -1543,7 +1546,7 @@
             restauracion.cuentas.set(c.texto, cuenta);
           }
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
-          while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
+          while (restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION) restauracion.observaciones.shift();
           podarCuentasRestauracion(candidatos);
           candidatosResumen = ordenarCuentasRestauracion()
             .slice(0, 3)
@@ -1572,7 +1575,7 @@
         return resultadoRestauracionVacio();
       } catch (err) {
           errorIntento = resumirErrorLog(err);
-        console.error("lector CTC de códigos:", sanearError(err));
+          console.error("lector CTC de códigos:", sanearError(err));
         return resultadoRestauracionVacio();
       } finally {
         limpiarCargaCTC(promesaUsada);
@@ -1600,6 +1603,10 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
+      if (restauracion.enCurso || restauracion.ctcReservado
+        || !estado.cuadro || !estado.ancho || !estado.alto) {
+        return resultadoRestauracionVacio();
+      }
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       const ahora = Date.now();
       const ctcDisponible = typeof window !== "undefined" && window.LectorCTC
@@ -1652,7 +1659,7 @@
           }
         }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
-        const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
+        const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, ANCHO_REDUCCION_RESTAURACION);
         const candidatos = new Map();
         const sueltos = [];
         const perfiles = [];
@@ -1846,7 +1853,7 @@
         if (candidatos.size) {
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
         }
-        while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
+        while (restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION) restauracion.observaciones.shift();
         const orden = ordenarCuentasRestauracion();
         const mejor = orden[0];
         const ahoraFinal = Date.now();
