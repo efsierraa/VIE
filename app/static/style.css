@@ -3468,7 +3468,7 @@ dialog.dialogo-entrega button:focus-visible {
 .disputa-caso-pie-acciones .button { min-height: 44px; }
 .disputa-caso-saliendo {
   opacity: 0;
-  block-size: 0;
+  block-size: 0px;
   margin: 0;
   padding-top: 0;
   padding-bottom: 0;

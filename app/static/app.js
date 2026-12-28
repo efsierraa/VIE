@@ -1005,15 +1005,15 @@ if (visorImagen && visorImagenImg) {
   });
   // `closedby="any"` cierra al pulsar fuera; el fallback cubre navegadores sin la propiedad.
   if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
-    visorImagen.addEventListener("click", (evento) => {
-      if (evento.target === visorImagen) visorImagen.close();
-    });
-    let pulsadoFuera = false;
     const fueraDelVisor = (evento) => {
       const rect = visorImagen.getBoundingClientRect();
       return evento.clientX < rect.left || evento.clientX > rect.right
         || evento.clientY < rect.top || evento.clientY > rect.bottom;
     };
+    visorImagen.addEventListener("click", (evento) => {
+      if (evento.target === visorImagen && fueraDelVisor(evento)) visorImagen.close();
+    });
+    let pulsadoFuera = false;
     visorImagen.addEventListener("pointerdown", (evento) => {
       pulsadoFuera = fueraDelVisor(evento);
     });
