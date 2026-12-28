@@ -24,7 +24,7 @@
     "clicFondoCierra": true
   },
   "visor_fallback": {
-    "closedByPresente": false,
+    "closedByPropiedadPresente": false,
     "clicFondoCierra": true
   }
 }
