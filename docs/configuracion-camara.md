@@ -62,10 +62,12 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
   `localStorage` con la clave `vie_restauracion_ia` (`"1"` activada, `"0"`
   desactivada; si la clave no existe, está desactivada). La preferencia es del dispositivo
   y se aplica a los visores de `/guarda` y `/guarda/paquetes`. Mientras está desactivada,
-  el lector no solicita `modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no
-  crea votos ni consenso de restauración; el lector Code128, las pasadas de imagen y
-  `mejorarCuadroGris` siguen disponibles. Al activarla se conserva la ruta actual de
-  restauración, respaldo y consenso temporal.
+  el lector no solicita `modelo_lector_ctc_b*.json/.bin` ni `modelo_lector_ctc_d*.json/.bin`,
+  no ejecuta la red neuronal y no crea votos ni consenso de lectura; el lector Code128,
+  las pasadas de imagen y `mejorarCuadroGris` siguen disponibles. Al activarla se carga
+  la rama directa CTC 1D (redes B y D con acuerdo y umbral calibrado en validación) y
+  se conserva el consenso temporal; la cadena U-Net anterior queda solo para la bandera
+  de reversión de una release.
 - El botón **Permitir cámara**, visible cuando el navegador todavía no entrega nombres o
   identificadores de dispositivos.
 - Los botones **Cancelar** y **Guardar**.
@@ -182,7 +184,11 @@ El módulo `restauracion_barras.js` tampoco se descarga al entrar a `/guarda` o
 `#estado-restauracion`; `configuracion_camara.js` lo carga al abrir **Configuración de
 cámara** y `porteria.js` al iniciar una cámara con la preferencia activa. Sin el módulo, `escaneo_barras.js` sigue
 leyendo Code128 con el procesamiento de imagen normal. El texto inicial de
-`#estado-restauracion` se renderiza en la plantilla para que se vea sin esperar a JavaScript.
+`#estado-restauracion` se renderiza en la plantilla para que se vea sin esperar a JavaScript. El módulo
+`lector_ctc.js` sí viaja con las plantillas de portería (con `estatico()` después de
+`escaneo_barras.js`) porque implementa la rama directa CTC; sus pesos
+`modelo_lector_ctc_b*.json/.bin` y `modelo_lector_ctc_d*.json/.bin` solo se solicitan al
+activar `vie_restauracion_ia`.
 
 Si la cámara guardada falla al iniciar con `OverconstrainedError` o `NotFoundError`, el
 visor reintenta una vez con la cámara automática (`facingMode: {ideal: "environment"}`), muestra el

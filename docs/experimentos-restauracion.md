@@ -6,7 +6,50 @@ métricas salieron y por qué se conservó o descartó un cambio. También regis
 fracasos: un experimento descartado es información útil y no se borra.
 
 <!-- HEADLINE-COMPARATIVA-INICIO -->
-## Headline: comparativa de modelos (2026-12-26)
+## Headline: comparativa del lector (2026-12-27)
+
+La comparativa vigente usa el dataset `2026-12-27.15` (2 173 perfiles reales de 20
+videos; 1 699 train / 264 val / 210 test; E29) y compara la cadena anterior con la
+rama directa CTC 1D. **L0 app** es la U-Net 32 con receta v22 reentrenada sobre `.15`
+(E30) y evaluada con el lector completo de la app (candidatos duros y blandos), que
+lee 102/264 en val, 64/210 en test y 11/65 en los nuevos held-out. **B** y **D** son
+redes CTC 1D sobre el perfil crudo de 640 muestras (E31); **B2** y **D2** continúan
+otras 12 épocas hasta 24. **Acuerdo B2+D2** aplica la política de E32: acepta si los
+dos beam devuelven el mismo texto o si el mejor puntaje normalizado supera `-0,316`,
+umbral fijado en `val` para una tasa de FP no mayor que la de L0 (5/264). **Nuevos
+held-out** son los 65 perfiles de validación/test de los cinco videos posteriores a
+`.12` (tres del 2026-12-26 y las dos capturas de `/developer`). **Macro video** es la
+media de lectura exacta por video. **FP** es una lectura Code128 válida por checksum
+pero con texto incorrecto.
+
+| Modelo | Params | MB | Val 264: exactos / FP | Test 210: exactos / FP | Nuevos held-out 65: exactos / FP | Macro video test / held-out |
+|---|---:|---:|---:|---:|---:|---:|
+| **L0 app (U-Net 32 + decodificador app)** | 918 465 | 3,67 | 102 (38,6 %) / 5 | 64 (30,5 %) / 8 | 11 (16,9 %) / 2 | 0,369 / 0,110 |
+| B beam | 406 140 | 1,62 | 152 (57,6 %) / 30 | 102 (48,6 %) / 21 | 27 (41,5 %) / 7 | 0,446 / 0,419 |
+| D beam | 409 693 | 1,64 | 164 (62,1 %) / 29 | 106 (50,5 %) / 30 | 30 (46,2 %) / 12 | 0,464 / 0,430 |
+| B2 beam | 406 140 | 1,62 | 171 (64,8 %) / 21 | 106 (50,5 %) / 23 | 35 (53,8 %) / 6 | 0,462 / 0,508 |
+| D2 beam | 409 693 | 1,64 | 170 (64,4 %) / 22 | 120 (57,1 %) / 22 | 38 (58,5 %) / 3 | 0,539 / 0,509 |
+| **Acuerdo B2+D2 (umbral -0,316)** | 815 833 | 3,26 | **179 (67,8 %) / 5** | **117 (55,7 %) / 9** | **38 (58,5 %) / 1** | **0,507 / 0,532** |
+
+**Modelo vigente: acuerdo B2+D2** (dos modelos CTC 1D de 406 140 y 409 693
+parámetros; 3,26 MB frente a 3,67 MB de L0 y a la cadena anterior). Sobre
+val+test+held-out (539 perfiles) lee 334 exactos (62,0 %) frente a 177 (32,8 %) de
+L0; los FP totales empatan 15/539 (2,78 %) con L0 app (val 5 vs 5, test 9 vs 8,
+held-out 1 vs 2). Bajo el umbral calibrado solo en validación, el conjunto gana y la
+diferencia de test es de un perfil. La corrida JS pura desde `x_raw` (E32) mueve test
+a 119/210 con FP 10 y deja val y held-out iguales; el total de FP queda 16/539 frente
+a 15/539 de L0.
+
+Límites: `07-28-18` sigue con lectura baja (1/5 en held-out) y el logro es sobre el
+perfil crudo; las capturas `3ffbdc91` (2/9) y `07-28-49` (8/20) aún quedan detrás de
+`07-29-19` (21/25) y `bd2c9e06` (6/6). **C3** (clasificador 107 símbolos) no se
+implementó porque B/D funcionan; **C4** (Transformer) queda diferido; el oráculo de
+geometría (E30) descartó la rama A/C2.
+
+![Comparativa del lector directo CTC 1D frente a L0](evidencia/lector-ctc-comparativa-2026-12-27.png)
+
+<details>
+<summary>Comparativa histórica de restauración U-Net (E21–E24, dataset 2026-12-26.13)</summary>
 
 La tabla y la gráfica comparan los modelos y variantes evaluados con el mismo
 protocolo de robustez y generalización (detalle en E20–E22). **Bits limpio** es la
@@ -73,6 +116,7 @@ los videos nuevos; la precisión de bits global (~0,88) incluye el fondo y no eq
 a lectura exacta. El siguiente paso es burst 1D o un decodificador guiado por
 plantilla/geometría.
 
+</details>
 <!-- HEADLINE-COMPARATIVA-FIN -->
 
 ## Regla de mantenimiento
@@ -805,6 +849,83 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión:** `keep` del dataset `.15`; las métricas de la tabla principal siguen
   siendo las de `2026-12-26.13` y quedan pendientes de actualizar con un
   reentrenamiento posterior.
+
+### E30. Dataset `2026-12-27.15`: L0 (v22) reentrenada, oráculo de geometría y diagnóstico
+
+- **Commit:** este commit; scripts y artefactos locales en
+  `ignored/inferencia-directa/` (no versionado).
+- **Datos:** `2026-12-27.15` (2 173 reales; 1 699 train / 264 val / 210 test) con
+  `bench_data_v16.npz` (48 000 sintéticos + 24 copias de los 1 699 train; 352
+  perfiles de los cinco videos nuevos, 65 de ellos held-out).
+- **L0:** U-Net 32 con receta v22 (base v21, 12 000 sintéticos de baja resolución,
+  24 copias extra de los 287 perfiles nuevos de train, 8 épocas, lr 2e-4, seed
+  20261230) entrenada con Python 3.15.3 + torch 2.14.0+cu130. Métricas en test 210:
+  bits 0,8349, mCA 0,7853, peor corrupción 0,6996, peor video 0,7655, bits nuevos
+  0,8878. Lectura exacta con el lector completo de la app: val 102/264 (FP 5), test
+  64/210 (FP 8), nuevos held-out 11/65 (FP 2), nuevos 352 66/352 (FP 6).
+- **Oráculo de geometría (Q17):** con `x0`, `w` verdaderos y plantillas Code128
+  exactas sobre el perfil restaurado por L0: test 51/210 (FP 148, 11 sin lectura
+  por borde) frente a 56/210 con geometría estimada; held-out 8/65 frente a 10/65.
+  Sobre el perfil crudo: 0/210. El perfil limpio `y` lee 199/199 factibles (100 %)
+  con 0 FP. **Decisión:** el cuello no es solo la geometría del decodificador;
+  A/C2 (decoder-only) queda descartada y se pasa a B/D.
+- **Decisión:** `keep` de L0 como línea base y `descartado` de A/C2 por el oráculo.
+
+### E31. CTC 1D sobre el perfil crudo: B, D y continuación (B2, D2)
+
+- **Commit:** este commit; brief en
+  `outputs/deep-research-inferencia-directa-2026-12-27.md`.
+- **Modelos:** `LectorCTC1D`, CNN 1D con tallo (k 7 y k 5, 48 canales), 4 bloques
+  residuales dilatados a 640, convolución stride 2 a 320, 4 bloques residuales a
+  320 y cabeza lineal a 108 clases (107 símbolos Code128 + blank). B no tiene cabeza
+  auxiliar (406 140 parámetros); D añade una cabeza de perfil de módulo (409 693).
+- **Datos:** 52 000 sintéticos etiquetados (24 000 base `w` 1,15–3,0, 24 000
+  subpíxel `w` 0,7–1,6, 4 000 con etiquetas ASCII imprimible aleatorias) + 40 776
+  copias aumentadas de los 1 699 perfiles reales de train = 94 475 entradas.
+  Validación: 264 reales + 3 000 sintéticos; nunca val/test en train.
+- **Entrenamiento:** 12 épocas, AdamW lr 1e-3 coseno, lote 128, CTC con blank 107;
+  en D se suma 0,5 × (BCE + 0,3 L1) de la cabeza auxiliar. B2/D2 continúan desde
+  B/D con lr 4e-4 otras 12 épocas (24 en total). Lectura exacta greedy en val:
+  B 0,367 → B2 0,455; D 0,356 → D2 0,405.
+- **Decodificación:** beam CTC con gramática Code128B (inicio 104, datos 0–102,
+  checksum módulo 103, parada 106), ancho 24, top-12 por paso. Resultados beam
+  (exactos / FP en val 264, test 210, held-out 65): B 152/30, 102/21, 27/7; D
+  164/29, 106/30, 30/12; B2 171/21, 106/23, 35/6; D2 170/22, 120/22, 38/3.
+  Nuevos 352: B 245/352, D 257/352. Sin umbral, el beam sube la lectura pero
+  también los FP.
+- **Decisión:** `keep` de B2 y D2 como modelos de la rama directa; **C3** no se
+  implementa (B/D ya aprenden), **C4** (Transformer) queda diferido y **C5** como
+  control histórico.
+
+### E32. Política de acuerdo, calibración en val, controles y lector JS
+
+- **Commit:** este commit (`app/static/js/lector_ctc.js`,
+  `modelo_lector_ctc_{b,d}.{json,bin}`, integración en `escaneo_barras.js`).
+- **Calibración:** el puntaje del beam es el log de la ruta ganadora dividido por
+  la longitud del texto. Se fija el umbral en `val` maximizando exactos con FP
+  ≤ 5/264 (FP de L0 app en val): `-0,316`. Política: aceptar si B2 y D2 coinciden,
+  o si el mejor puntaje supera el umbral (desempate por mayor puntaje). Resultado:
+  val 179/264 (FP 5), test 117/210 (FP 9), held-out 38/65 (FP 1); acuerdo puro:
+  val 154/0, test 96/1, held-out 31/0.
+- **Controles (Q18):** etiquetas aleatorias con alfabeto de la app
+  `[A-Za-z0-9-]{6,18}` en 600 sintéticos: B2 16 exactos/60 FP, D2 16/83, acuerdo
+  12/0 FP (límite: generalización débil a cadenas arbitrarias, FP anulados por el
+  acuerdo). Entradas vacías/sin código (600): B2 34 FP, D2 87 FP, acuerdo 1 FP
+  (0,17 %). Permutación de etiquetas: B2/D2 coinciden con el azar (21,0 esperado
+  vs 20,7 medio permutado en test), sin fuga de etiqueta. Ablación sin verificar
+  checksum en test: B2 73 exactos/137 FP frente a 106/23; D2 84/126 frente a
+  120/22; el checksum reduce FP ~6–15×.
+- **Implementación:** `lector_ctc.js` replica inferencia y beam en JS puro
+  (CPU) y en WebGPU con shader `WGSL_CTC` que admite stride; `leerPerfilAsync`
+  usa WebGPU si existe y cae a CPU si falla. La corrida JS pura desde `x_raw` con la
+  normalización del módulo (Node, 106,9 s/264 perfiles en CPU) da val 179/264 con FP 5
+  (idéntico a Python), test 119/210 con FP 10 (Python sobre `x_norm`: 117/210, FP 9;
+  la diferencia es de redondeo de normalización en dos perfiles de frontera) y
+  held-out 38/65 con FP 1 (idéntico). La rama vive tras la casilla «Restauración
+  experimental con IA» (`vie_restauracion_ia`) y la cadena anterior queda para la
+  bandera de reversión de una release. Exportación: 1,62 MB + 1,64 MB.
+- **Decisión:** `keep` de la política acuerdo+umbral y de la rama CTC como lector
+  experimental primario.
 
 ## Headline: estabilización de imagen (2026-12-26)
 
