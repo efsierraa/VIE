@@ -26,9 +26,9 @@ restauración. Esta pasada verifica inferencia, política de acuerdo y latencia.
 | WebGPU | 3 perfiles completos (2 modelos + beam + política) | 164,2 ms (54,7 ms/perfil) |
 | WebGPU vs CPU JS | diferencia máxima de log-probabilidad | 6,1e-5 |
 | WebGPU | lecturas de los 3 perfiles (`perfiles_principal.f32`) | 3/3 exactas |
-| JS puro (Node) | val 264 (2 modelos + beam + política) | 108,9 s (≈ 413 ms/perfil); 179 exactos, 5 FP |
-| JS puro (Node) | test 210 | 85,5 s; 117 exactos, 9 FP |
-| JS puro (Node) | nuevos held-out 65 | 27,4 s; 38 exactos, 1 FP |
+| JS puro (Node) | val 264 (2 modelos + beam + política; desde x_raw) | 106,9 s (≈ 405 ms/perfil); 179 exactos, 5 FP |
+| JS puro (Node) | test 210 (desde x_raw) | 88,1 s; 119 exactos, 10 FP (Python sobre x_norm: 117/9) |
+| JS puro (Node) | nuevos held-out 65 | 27,2 s; 38 exactos, 1 FP |
 
 El JSON de la corrida WebGPU está en `resultados-webgpu.json`; la salida de la corrida
 JS pura está en `ignored/inferencia-directa/eval_js_salida.json` (no versionada).

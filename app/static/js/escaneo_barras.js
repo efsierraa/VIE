@@ -1386,6 +1386,7 @@
       let resumenTexto = null;
       let resumenCalidad = 0;
       let errorIntento = null;
+      let devolverFallback = false;
       try {
         const maxLote = Math.min(bandas.length, 2);
         const inicioBanda = restauracion.indiceBanda % bandas.length;
@@ -1434,6 +1435,8 @@
           candidatos.set(lectura.texto, previo);
         }
         if (perfilesResumen > 0 && bandasFallidas === perfilesResumen) {
+          devolverFallback = true;
+          errorIntento = "fallo total de bandas CTC";
           registrarFalloCTC();
           return null;
         }
@@ -1497,7 +1500,7 @@
         return resultadoRestauracionVacio();
       } finally {
         restauracion.enCurso = false;
-        restauracion.ultimoIntento = Date.now();
+        restauracion.ultimoIntento = devolverFallback ? 0 : Date.now();
         if (estado.generacion === generacion) {
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {

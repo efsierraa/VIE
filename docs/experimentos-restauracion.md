@@ -36,7 +36,9 @@ parámetros; 3,26 MB frente a 3,67 MB de L0 y a la cadena anterior). Sobre
 val+test+held-out (539 perfiles) lee 334 exactos (62,0 %) frente a 177 (32,8 %) de
 L0; los FP totales empatan 15/539 (2,78 %) con L0 app (val 5 vs 5, test 9 vs 8,
 held-out 1 vs 2). Bajo el umbral calibrado solo en validación, el conjunto gana y la
-diferencia de test es de un perfil.
+diferencia de test es de un perfil. La corrida JS pura desde `x_raw` (E32) mueve test
+a 119/210 con FP 10 y deja val y held-out iguales; el total de FP queda 16/539 frente
+a 15/539 de L0.
 
 Límites: `07-28-18` sigue con lectura baja (1/5 en held-out) y el logro es sobre el
 perfil crudo; las capturas `3ffbdc91` (2/9) y `07-28-49` (8/20) aún quedan detrás de
@@ -915,11 +917,13 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   120/22; el checksum reduce FP ~6–15×.
 - **Implementación:** `lector_ctc.js` replica inferencia y beam en JS puro
   (CPU) y en WebGPU con shader `WGSL_CTC` que admite stride; `leerPerfilAsync`
-  usa WebGPU si existe y cae a CPU si falla. Verificado contra Python en val:
-  mismos 179/264 con FP 5 en 108,9 s/264 perfiles en CPU Node (≈ 180 ms por modelo
-  y perfil; el beam 24 ms). La rama vive tras la casilla «Restauración experimental
-  con IA» (`vie_restauracion_ia`) y la cadena anterior queda para la bandera de
-  reversión de una release. Exportación: 1,62 MB + 1,64 MB.
+  usa WebGPU si existe y cae a CPU si falla. La corrida JS pura desde `x_raw` con la
+  normalización del módulo (Node, 106,9 s/264 perfiles en CPU) da val 179/264 con FP 5
+  (idéntico a Python), test 119/210 con FP 10 (Python sobre `x_norm`: 117/210, FP 9;
+  la diferencia es de redondeo de normalización en dos perfiles de frontera) y
+  held-out 38/65 con FP 1 (idéntico). La rama vive tras la casilla «Restauración
+  experimental con IA» (`vie_restauracion_ia`) y la cadena anterior queda para la
+  bandera de reversión de una release. Exportación: 1,62 MB + 1,64 MB.
 - **Decisión:** `keep` de la política acuerdo+umbral y de la rama CTC como lector
   experimental primario.
 

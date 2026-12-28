@@ -28,11 +28,16 @@ def test_activos_del_lector_ctc_presentes():
 
 
 def test_plantillas_cargan_el_lector_ctc_junto_al_lector():
+    parcial = (RAIZ / "app" / "templates" / "_lector_ctc_script.html").read_text(encoding="utf-8")
+    assert "estatico('/static/js/lector_ctc.js')" in parcial
+    for nombre in ("b", "d"):
+        assert f"estatico('/static/modelo_lector_ctc_{nombre}.json')" in parcial
+        assert f"estatico('/static/modelo_lector_ctc_{nombre}.bin')" in parcial
     for nombre in ("guarda.html", "guarda_paquetes.html", "developer.html"):
         html = (RAIZ / "app" / "templates" / nombre).read_text(encoding="utf-8")
-        assert "estatico('/static/js/lector_ctc.js')" in html
+        assert '{% include "_lector_ctc_script.html" %}' in html
         assert html.find("estatico('/static/js/escaneo_barras.js')") < \
-            html.find("estatico('/static/js/lector_ctc.js')")
+            html.find('{% include "_lector_ctc_script.html" %}')
 
 
 NODE_SCRIPT = r"""

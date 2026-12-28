@@ -192,11 +192,7 @@
 <script src="{{ estatico('/static/js/registro_ia.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <!-- lector_ctc.js es autocontenido; escaneo_barras.js consume window.LectorCTC en tiempo de ejecución -->
-<script src="{{ estatico('/static/js/lector_ctc.js') }}" defer
-  data-modelo-b-meta="{{ estatico('/static/modelo_lector_ctc_b.json') }}"
-  data-modelo-b-bin="{{ estatico('/static/modelo_lector_ctc_b.bin') }}"
-  data-modelo-d-meta="{{ estatico('/static/modelo_lector_ctc_d.json') }}"
-  data-modelo-d-bin="{{ estatico('/static/modelo_lector_ctc_d.bin') }}"></script>
+{% include "_lector_ctc_script.html" %}
 <script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/modo_developer.js') }}" defer></script>

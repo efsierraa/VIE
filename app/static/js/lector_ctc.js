@@ -115,7 +115,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     buffers: new Set(), cola: Promise.resolve(), epoch: 0,
   };
 
-  function marcarFalloGpu() {
+  function marcarFalloGpu(epochEsperado, deviceEsperado) {
+    if (epochEsperado !== undefined && epochEsperado !== estadoGpu.epoch) return;
+    if (deviceEsperado && estadoGpu.device && deviceEsperado !== estadoGpu.device) return;
     estadoGpu.roto = true;
     estadoGpu.disponible = false;
     estadoGpu.fallos += 1;
@@ -570,8 +572,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const rd = lecturaD ? lecturaD.puntaje : -Infinity;
     const u = Number.isFinite(umbral) ? umbral : UMBRAL_CONFIANZA;
     if (pb !== null && pb === pd) return { texto: pb, puntaje: Math.max(rb, rd), acuerdo: true };
-    // En empate de puntaje con textos distintos se elige B de forma
-    // determinista, igual que en la calibración de E32.
+    // En empate exacto de puntaje con textos distintos se elige B de forma
+    // determinista, igual que en la calibración de E32; en GPU/CPU los puntajes
+    // pueden diferir por redondeo, pero solo elige entre dos lecturas que ya
+    // superan el umbral.
     if (rb >= u && rb >= rd) return { texto: pb, puntaje: rb, acuerdo: false };
     if (rd >= u && rd > rb) return { texto: pd, puntaje: rd, acuerdo: false };
     return null;
@@ -952,6 +956,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const normalizado = normalizar(perfil);
     if (await prepararGpu()) {
       if (gen !== generacion || !modelosCargados) return null;
+      const epochGpu = estadoGpu.epoch;
+      const deviceGpu = estadoGpu.device;
       try {
         const lecturas = await enColaGpu(async () => {
           const rl = async (clave) => {
@@ -970,7 +976,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (gen !== generacion || !modelosCargados) return null;
         console.warn("Inferencia WebGPU del lector CTC falló; se usa CPU:",
           err && err.message ? err.message : String(err));
-        marcarFalloGpu();
+        marcarFalloGpu(epochGpu, deviceGpu);
       }
     }
     if (gen !== generacion) return null;
