@@ -76,7 +76,7 @@ su rúbrica `keepWhen`/`dropWhen` antes de editar.
 
 | Guía | Hallazgo | Decisión |
 |---|---|---|
-| `animate-to-intrinsic-sizes` | Transición de `max-height` en `.disputa-caso-saliendo` (`app/static/style.css:3456`). | Corregido: `:root` activa `interpolate-size: allow-keywords` y la salida anima `block-size` hasta `0px`; en navegadores sin soporte, `@supports not (interpolate-size: allow-keywords)` usa `max-height` con la altura medida por `admin_disputas.js`, y el temporizador de 220 ms sigue retirando la tarjeta. |
+| `animate-to-intrinsic-sizes` | Transición de `max-height` en `.disputa-caso-saliendo` (`app/static/style.css:3456`). | Corregido: `.disputa-caso` activa `interpolate-size: allow-keywords` y la salida anima `block-size` hasta `0px`; en navegadores sin soporte, `@supports not (interpolate-size: allow-keywords)` usa `block-size: auto` y `max-height` con la altura medida por `admin_disputas.js`, y el temporizador de 220 ms sigue retirando la tarjeta. |
 | `autofill-sign-in-form` | Tres campos de contraseña en `app/templates/cuenta.html:70-72` sin `autocomplete`. | Corregido: `actual` usa `current-password`; `nueva` y `repetir` usan `new-password`. |
 | `autofill-sign-in-form` | `conjunto_codigo` en `app/templates/plataforma.html:83` sin `current-password`. | Falso positivo: es un código de conjunto que un superadministrador escribe para habilitar una cuenta developer, no una contraseña de inicio de sesión. Se conserva `autocomplete="off"`. |
 | `dialog` | Listener manual de clic en el fondo de `#visor-imagen` (`app/static/app.js:1007`). | Corregido: el diálogo usa `closedby="any"` y un fallback con `click` sobre el diálogo y `pointerdown`/`pointerup` fuera del rectángulo solo cuando `closedBy` no existe. |

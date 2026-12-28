@@ -960,7 +960,10 @@
       typeof CSS.supports === "function" &&
       CSS.supports("interpolate-size", "allow-keywords");
     if (!admiteTamanoIntrinseco && typeof tarjeta.getBoundingClientRect === "function") {
-      tarjeta.style.maxHeight = `${tarjeta.getBoundingClientRect().height}px`;
+      const altura = typeof tarjeta.offsetHeight === "number" && tarjeta.offsetHeight > 0
+        ? tarjeta.offsetHeight
+        : tarjeta.getBoundingClientRect().height;
+      tarjeta.style.maxHeight = `${altura}px`;
       void tarjeta.offsetHeight;
     }
     tarjeta.classList.add("disputa-caso-saliendo");

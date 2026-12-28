@@ -38,8 +38,6 @@
   --marco-guia-x: 6%;
   /* Separación entre el borde del marco de guía y el indicador anclado. */
   --marco-guia-hueco: 6px;
-  /* Transiciones a tamaños intrínsecos (auto) habilitadas por Modern Web Guidance. */
-  interpolate-size: allow-keywords;
 }
 
 /* Temas curados de marca. El tema afecta tokens de marca; los semánticos
@@ -3259,6 +3257,8 @@ dialog.dialogo-entrega button:focus-visible {
 .disputas-lista { display: flex; flex-direction: column; gap: 0.75rem; }
 .disputa-caso {
   position: relative;
+  /* Opt-in acotado para la transición de block-size en la salida de la tarjeta. */
+  interpolate-size: allow-keywords;
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
@@ -3475,6 +3475,7 @@ dialog.dialogo-entrega button:focus-visible {
 }
 @supports not (interpolate-size: allow-keywords) {
   .disputa-caso-saliendo {
+    block-size: auto;
     max-height: 0;
     transition: opacity 0.18s ease, max-height 0.18s ease, padding 0.18s ease;
   }

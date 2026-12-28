@@ -1020,7 +1020,9 @@ if (visorImagen && visorImagenImg) {
     visorImagen.addEventListener("pointerup", (evento) => {
       if (punteroFuera === null || evento.pointerId !== punteroFuera) return;
       punteroFuera = null;
-      if (visorImagen.open && fueraDelVisor(evento)) visorImagen.close();
+      const sinCoordenadas = evento.pointerType === "touch" && evento.clientX === 0 && evento.clientY === 0;
+      if (sinCoordenadas || !fueraDelVisor(evento)) return;
+      if (visorImagen.open) visorImagen.close();
     });
     // Un clic sintético o de teclado (detail 0) no pasa por pointerdown/pointerup.
     visorImagen.addEventListener("click", (evento) => {
