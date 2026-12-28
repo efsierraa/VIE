@@ -1,5 +1,5 @@
-{# lector_ctc.js es autocontenido; escaneo_barras.js consume window.LectorCTC en tiempo de ejecución #}
-<script src="{{ estatico('/static/js/lector_ctc.js') }}" defer
+{# lector_ctc.js es autocontenido; escaneo_barras.js consume window.LectorCTC en tiempo de ejecución, así que el script se incluye a continuación para estar disponible antes de iniciar la cámara #}
+<script src="{{ estatico('/static/js/lector_ctc.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer
   data-modelo-b-meta="{{ estatico('/static/modelo_lector_ctc_b.json') }}"
   data-modelo-b-bin="{{ estatico('/static/modelo_lector_ctc_b.bin') }}"
   data-modelo-d-meta="{{ estatico('/static/modelo_lector_ctc_d.json') }}"

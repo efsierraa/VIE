@@ -863,6 +863,7 @@
   const CTC_BACKOFF_MAX_MS = 60000;
   const CTC_PARCIALES_PARA_BACKOFF = 3;
   const RESUMIR_ERROR_LOG_MAX = 120;
+  const CTC_CARGA_TIMEOUT_MS = 20000;
   // Calidad de presentación/orden de los candidatos de la política CTC de E32:
   // acuerdo de ambos modelos o lectura individual sobre el umbral calibrado.
   const CALIDAD_CTC_ACUERDO = 0.9;
@@ -1094,6 +1095,7 @@
         || restauracion.indiceLegacy !== 0
         || restauracion.indiceBanda !== 0
         || habiaRestaurador;
+      restauracion.enCurso = false;
       if (habiaEstado) {
         restauracion.cuentas.clear();
         restauracion.observaciones = [];
@@ -1407,7 +1409,17 @@
             restauracion.ctcCargando = lector.cargar();
           }
           promesaUsada = restauracion.ctcCargando;
-          modelos = await promesaUsada;
+          let temporizador = null;
+          modelos = await Promise.race([
+            promesaUsada,
+            new Promise((_, rechazar) => {
+              temporizador = setTimeout(() => {
+                const err = new Error("Tiempo agotado al cargar el lector CTC");
+                err.timeoutCarga = true;
+                rechazar(err);
+              }, CTC_CARGA_TIMEOUT_MS);
+            }),
+          ]).finally(() => clearTimeout(temporizador));
         } else {
           modelos = { cargado: true };
         }
@@ -1462,7 +1474,6 @@
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
-      const ahora = Date.now();
       let reducido = null;
       let bandas = null;
       try {
@@ -1553,6 +1564,7 @@
             registrarFalloCTC("inferencia");
           }
         }
+        const ahora = Date.now();
         if (candidatos.size) {
           for (const c of candidatos.values()) {
             const cuenta = restauracion.cuentas.get(c.texto)
@@ -1592,6 +1604,7 @@
         return resultadoRestauracionVacio();
       } catch (err) {
         errorIntento = resumirErrorLog(err);
+        registrarFalloCTC("inferencia");
         console.error("lector CTC de códigos:", sanearError(err));
         return resultadoRestauracionVacio();
       } finally {
@@ -1634,8 +1647,8 @@
         && ahora >= restauracion.ctcFallidoHasta
         && ahora >= restauracion.ctcInferenciaFallidoHasta;
       let silenciarEventoLegacy = false;
+      restauracion.ctcEventoEmitido = false;
       if (ctcDisponible) {
-        restauracion.ctcEventoEmitido = false;
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
         silenciarEventoLegacy = restauracion.ctcEventoEmitido;
