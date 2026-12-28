@@ -1,6 +1,7 @@
 import type { E2EConfig } from 'e2e';
 import { web } from '@e2e-dev/web';
 
+// Credencial sintética solo para el fixture aislado; nunca es un secreto real.
 const e2ePassword = process.env.VIE_E2E_ADMIN_PASSWORD ?? 'clave-e2e-123';
 
 export default {

@@ -158,6 +158,18 @@ def test_texto_con_prefijo_literal_se_cifra_y_se_recupera(monkeypatch):
     assert pii.descifrar_texto(guardado_no_ascii) == no_ascii
 
 
+def test_token_de_clave_retirada_no_se_recifra(monkeypatch):
+    monkeypatch.setenv("VIE_PII_KEY", "clave-vieja")
+    monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
+    token = pii.cifrar_texto("dato sensible")
+    monkeypatch.setenv("VIE_PII_KEY", "clave-nueva")
+    with pytest.raises(pii.PiiDescifradoError):
+        pii.cifrar_texto(token)
+    monkeypatch.setenv("VIE_PII_KEY_PREVIA", "clave-vieja")
+    assert pii.descifrar_texto(token) == "dato sensible"
+    assert pii.cifrar_texto(token) == token
+
+
 def test_clave_ausente_deriva_y_clave_incorrecta_falla(monkeypatch):
     monkeypatch.delenv("VIE_PII_KEY", raising=False)
     monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)

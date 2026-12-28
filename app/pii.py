@@ -30,6 +30,7 @@ los campos con columna hash se traducen automáticamente al índice ciego.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import logging
@@ -143,11 +144,29 @@ def cifrar_texto(valor: str | None) -> str | None:
             _descifrar_token(texto)
             return texto
         except PiiDescifradoError:
+            if _parece_token_fernet(texto):
+                # Un token con formato válido que la clave actual no abre
+                # puede ser un dato cifrado con una clave retirada: no se
+                # re-cifra como texto literal porque se perdería.
+                log.warning("pii_token_no_descifrable_no_se_recifra")
+                raise
             # Un texto del usuario que imita el prefijo no es un token válido:
             # se cifra como dato normal para que no rompa la lectura ni la
             # migración al arrancar.
-            pass
     return PREFIJO_CIFRADO + _fernet_actual().encrypt(texto.encode("utf-8")).decode("ascii")
+
+
+def _parece_token_fernet(texto: str) -> bool:
+    sufijo = texto[len(PREFIJO_CIFRADO):]
+    if not sufijo:
+        return False
+    try:
+        crudo = base64.b64decode(
+            sufijo.encode("ascii"), altchars=b"-_", validate=True
+        )
+    except (UnicodeEncodeError, binascii.Error, ValueError):
+        return False
+    return len(crudo) >= 73 and crudo[0] == 0x80 and (len(crudo) - 57) % 16 == 0
 
 
 def _descifrar_token(texto: str) -> str:

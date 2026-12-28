@@ -5,20 +5,25 @@ administrador de prueba. No lee `.env` ni usa la base de producción.
 """
 
 import argparse
+import atexit
 import os
 import sys
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
-DB_FILE = Path("ignored/e2e-vie.db")
-DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-if DB_FILE.exists():
-    DB_FILE.unlink()
+DB_DIR = Path("ignored")
+DB_DIR.mkdir(parents=True, exist_ok=True)
+fd, db_path = tempfile.mkstemp(prefix="e2e-vie-", suffix=".db", dir=DB_DIR)
+os.close(fd)
+DB_FILE = Path(db_path)
+DB_FILE.unlink(missing_ok=True)
+atexit.register(lambda: DB_FILE.unlink(missing_ok=True))
 
-os.environ["VIE_DATABASE_URL"] = "sqlite:///./ignored/e2e-vie.db"
+os.environ["VIE_DATABASE_URL"] = f"sqlite:///{DB_FILE.as_posix()}"
 os.environ["VIE_SECRET"] = "e2e-secret-vie"
 os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"
 os.environ["VIE_RATE_LIMIT"] = "0"

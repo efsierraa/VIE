@@ -1081,16 +1081,13 @@ def _codigo_de(user: User) -> str:
     return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
 
 
-_HASH_FICTICIO_LOGIN: str | None = None
+_HASH_FICTICIO_LOGIN = hash_password("vie-login-sin-usuario")
 
 
 def _verificar_password_login(user: User | None, password: str) -> bool:
     """Ejecuta bcrypt también cuando el usuario no existe para no filtrar por tiempo."""
-    global _HASH_FICTICIO_LOGIN
     if user is not None:
         return verify_password(password, user.password_hash)
-    if _HASH_FICTICIO_LOGIN is None:
-        _HASH_FICTICIO_LOGIN = hash_password("vie-login-sin-usuario")
     verify_password(password, _HASH_FICTICIO_LOGIN)
     return False
 

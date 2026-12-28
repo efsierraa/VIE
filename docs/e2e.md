@@ -10,7 +10,7 @@ carga con `skill://e2e`. La documentación completa de la versión instalada est
 | Ruta | Contenido |
 |---|---|
 | `e2e.config.ts` | Target web Chromium, servidor local aislado y credenciales de prueba. |
-| `tests/e2e/fixture_server.py` | Prepara SQLite en `ignored/e2e-vie.db`, crea un administrador de prueba y levanta uvicorn. |
+| `tests/e2e/fixture_server.py` | Prepara un SQLite temporal `ignored/e2e-vie-*.db` por ejecución, crea un administrador de prueba y levanta uvicorn. |
 | `tests/e2e/vie.e2e.ts` | Flujo de inicio de sesión de administración con localizadores y aserciones. |
 | `package.json` y `package-lock.json` | Dependencias `e2e`, `@e2e-dev/web` y `@e2e-dev/core`, y script `test:e2e`. |
 
@@ -27,9 +27,11 @@ E2E_TELEMETRY_DISABLED=1 npm run test:e2e
 
 `e2e.config.ts` arranca el servidor en un puerto libre con
 `python tests/e2e/fixture_server.py --port {port}` y espera a que responda. El fixture
-fuerza `VIE_DATABASE_URL=sqlite:///./ignored/e2e-vie.db`, vacía las variables de correo,
-WhatsApp y asistente, y usa `VIE_SECRET`, `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_COOKIE_SECURE=0`
-y `VIE_RATE_LIMIT=0` solo para la prueba. No lee `.env` ni toca `vie.db` o producción.
+crea un SQLite temporal `ignored/e2e-vie-*.db` por ejecución, registra su borrado al
+terminar y lo deja bajo `ignored/` (ignorado por Git) si el proceso se corta antes,
+vacía las variables de correo, WhatsApp y asistente, y usa `VIE_SECRET`,
+`VIE_ENFORCE_ADMIN_2FA=0`, `VIE_COOKIE_SECURE=0` y `VIE_RATE_LIMIT=0` solo para la prueba.
+No lee `.env` ni toca `vie.db` o producción.
 
 La credencial de prueba se declara en `credentials.admin` de `e2e.config.ts` y se pasa al
 fixture por `VIE_E2E_ADMIN_PASSWORD`; el valor por defecto es de prueba y no es un secreto
