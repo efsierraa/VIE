@@ -854,6 +854,9 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  // Valores de E32 (docs/experimentos-restauracion.md y docs/qa/lector-ctc-409):
+  // recorte horizontal 0-78 % del perfil y calidad de presentación/orden para
+  // los candidatos de la política CTC de acuerdo (-0,316) o umbral.
   const FACTOR_RECORTE_RESTAURACION = 0.78;
   const CALIDAD_CTC_ACUERDO = 0.9;
   const CALIDAD_CTC_UMBRAL = 0.78;
@@ -1037,6 +1040,8 @@
       ctcReservado: false,
       ctcFallos: 0,
       ctcFallidoHasta: 0,
+      ctcInferenciaFallos: 0,
+      ctcInferenciaFallidoHasta: 0,
       cuentas: new Map(),
       observaciones: [],
     };
@@ -1101,6 +1106,8 @@
       if (liberarModelo) {
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
+        restauracion.ctcInferenciaFallos = 0;
+        restauracion.ctcInferenciaFallidoHasta = 0;
       }
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.liberar === "function") {
@@ -1296,11 +1303,44 @@
       if (!promesa || restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
     }
 
-    function registrarFalloCTC(promesa) {
-      restauracion.ctcFallos += 1;
-      restauracion.ctcFallidoHasta = Date.now()
-        + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcFallos - 1));
-      limpiarCargaCTC(promesa);
+    function registrarFalloCTC(tipo, promesa) {
+      if (tipo === "carga") {
+        restauracion.ctcFallos += 1;
+        restauracion.ctcFallidoHasta = Date.now()
+          + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcFallos - 1));
+        limpiarCargaCTC(promesa);
+      } else {
+        restauracion.ctcInferenciaFallos += 1;
+        restauracion.ctcInferenciaFallidoHasta = Date.now()
+          + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcInferenciaFallos - 1));
+      }
+    }
+
+    function purgarCuentasRestauracion(ahora) {
+      for (const [texto, cuenta] of restauracion.cuentas) {
+        if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
+          restauracion.cuentas.delete(texto);
+        }
+      }
+    }
+
+    function ordenarCuentasRestauracion() {
+      return Array.from(restauracion.cuentas.values())
+        .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
+    }
+
+    function podarCuentasRestauracion(candidatos) {
+      const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
+      if (excedente <= 0) return;
+      const ordenPoda = Array.from(restauracion.cuentas.values())
+        .sort((a, b) => {
+          const aActual = candidatos.has(a.texto) ? 1 : 0;
+          const bActual = candidatos.has(b.texto) ? 1 : 0;
+          return aActual - bActual || a.ultimo - b.ultimo || a.frames - b.frames;
+        });
+      for (let i = 0; i < excedente && i < ordenPoda.length; i += 1) {
+        restauracion.cuentas.delete(ordenPoda[i].texto);
+      }
     }
 
     function normalizarPatronRestauracion(api) {
@@ -1339,11 +1379,7 @@
 
     async function intentarRestauracionCTCCuerpo(generacion, api, lector) {
       const ahoraPurga = Date.now();
-      for (const [texto, cuenta] of restauracion.cuentas) {
-        if (ahoraPurga - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
-          restauracion.cuentas.delete(texto);
-        }
-      }
+      purgarCuentasRestauracion(ahoraPurga);
       const inicioIntento = Date.now();
       let modelos = null;
       let cargaNueva = false;
@@ -1369,7 +1405,7 @@
           return resultadoRestauracionVacio();
         }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-        registrarFalloCTC(promesaUsada);
+        registrarFalloCTC("carga", promesaUsada);
         console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", resumirErrorLog(err));
         return null;
       }
@@ -1377,7 +1413,7 @@
         limpiarCargaCTC(promesaUsada);
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-        registrarFalloCTC(promesaUsada);
+        registrarFalloCTC("carga", promesaUsada);
         return null;
       }
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
@@ -1483,11 +1519,11 @@
         if (perfilesResumen > 0 && bandasFallidas === perfilesResumen) {
           devolverFallback = true;
           errorIntento = "fallo total de bandas CTC";
-          registrarFalloCTC();
+          registrarFalloCTC("inferencia");
           return null;
         }
-        restauracion.ctcFallos = 0;
-        restauracion.ctcFallidoHasta = 0;
+        restauracion.ctcInferenciaFallos = 0;
+        restauracion.ctcInferenciaFallidoHasta = 0;
         if (candidatos.size) {
           for (const c of candidatos.values()) {
             const cuenta = restauracion.cuentas.get(c.texto)
@@ -1505,20 +1541,8 @@
           }
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
           while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
-          const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
-          if (excedente > 0) {
-            const ordenPoda = Array.from(restauracion.cuentas.values())
-              .sort((a, b) => {
-                const aActual = candidatos.has(a.texto) ? 1 : 0;
-                const bActual = candidatos.has(b.texto) ? 1 : 0;
-                return aActual - bActual || a.ultimo - b.ultimo || a.frames - b.frames;
-              });
-            for (let i = 0; i < excedente && i < ordenPoda.length; i += 1) {
-              restauracion.cuentas.delete(ordenPoda[i].texto);
-            }
-          }
-          candidatosResumen = Array.from(restauracion.cuentas.values())
-            .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo)
+          podarCuentasRestauracion(candidatos);
+          candidatosResumen = ordenarCuentasRestauracion()
             .slice(0, 3)
             .map((c) => ({
               texto: resumirTextoLog(c.texto),
@@ -1533,13 +1557,8 @@
         // umbral) ya descarta lecturas aproximadas y ese consenso ampliaría
         // los FP fuera de la calibración de validación.
         const ahoraFinal = Date.now();
-        for (const [texto, cuenta] of restauracion.cuentas) {
-          if (ahoraFinal - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
-            restauracion.cuentas.delete(texto);
-          }
-        }
-        const orden = Array.from(restauracion.cuentas.values())
-          .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
+        purgarCuentasRestauracion(ahoraFinal);
+        const orden = ordenarCuentasRestauracion();
         const mejor = orden[0];
         if (mejor && mejor.frames >= FRAMES_CONSENSO_RESTAURACION
           && ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS) {
@@ -1578,7 +1597,8 @@
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.leerPerfilAsync === "function"
-        && Date.now() >= restauracion.ctcFallidoHasta) {
+        && Date.now() >= restauracion.ctcFallidoHasta
+        && Date.now() >= restauracion.ctcInferenciaFallidoHasta) {
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
       }
@@ -1588,7 +1608,8 @@
     async function intentarRestauracionLegacy(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
+      if (restauracion.enCurso || restauracion.ctcReservado
+        || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {

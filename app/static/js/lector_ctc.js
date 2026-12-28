@@ -50,7 +50,7 @@
     ];
     return urlsResueltas;
   }
-  const PATRON_TEXTO = /^[A-Za-z0-9-]{6,40}$/;
+  const PATRON_TEXTO = /^[A-Za-z0-9-]{6,24}$/;
   const WGSL_CTC = `
 struct Parametros {
   in_c: u32,
@@ -223,6 +223,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const esperados = meta.layers.reduce(
       (s, l) => s + l.shape.reduce((a, b) => a * b, 1), 0);
+    if (meta.total !== undefined && meta.total !== esperados) {
+      throw new Error("Modelo CTC: total de capas no coincide con las shapes");
+    }
     if (buffer.byteLength !== esperados * 4) {
       throw new Error("Tamaño de pesos CTC no coincide con el modelo");
     }
@@ -277,6 +280,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!capas[nombre]) capas[nombre] = {};
       if (m[1] === "weight") capas[nombre].w = datos;
       else capas[nombre].b = datos;
+    }
+    if (pos !== esperados) {
+      throw new Error("Modelo CTC: pesos leídos no coinciden con el tamaño esperado");
     }
     const requeridas = ["head", "down", "stem.0", "stem.2"];
     for (let i = 0; i < N_BLOQUES; i += 1) {
@@ -420,6 +426,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const checksumDeSeq = (seq) => {
       let valor = accPorSeq.get(seq);
       if (valor === undefined) {
+        if (accPorSeq.size > 4096) accPorSeq.clear();
         valor = checksum(seq);
         accPorSeq.set(seq, valor);
       }
@@ -627,7 +634,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       const device = await conTiempo(adapter.requestDevice(), 3000, null);
       if (!device) {
-        marcarFalloGpu();
+        marcarFalloGpu(epochPrep);
         return false;
       }
       const modulo = device.createShaderModule({ code: WGSL_CTC, label: "lector-ctc" });
@@ -635,7 +642,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         layout: "auto", compute: { module: modulo, entryPoint: "conv" },
       }), 5000, null);
       if (!pipeline) {
-        marcarFalloGpu();
+        marcarFalloGpu(epochPrep);
         return false;
       }
       if (estadoGpu.epoch !== epochPrep) return false;
@@ -898,6 +905,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!rm.ok || !rb.ok) throw new Error("No se pudo cargar el modelo CTC: " + u.meta);
       const meta = await rm.json();
       const buffer = await rb.arrayBuffer();
+      if (meta.sha256 && typeof crypto !== "undefined" && crypto.subtle
+        && typeof crypto.subtle.digest === "function") {
+        const digerido = await crypto.subtle.digest("SHA-256", buffer);
+        const hex = Array.from(new Uint8Array(digerido))
+          .map((b) => b.toString(16).padStart(2, "0")).join("");
+        if (hex !== String(meta.sha256).toLowerCase()) {
+          throw new Error("Hash del modelo CTC no coincide: " + u.meta);
+        }
+      }
       return [u.clave, leerPesos(meta, buffer)];
     })).then((pares) => {
       if (gen !== generacion) {
@@ -919,11 +935,25 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   function liberar() {
     generacion += 1;
-    estadoGpu.epoch += 1;
-    estadoGpu.cola = Promise.resolve();
     modelosCargados = null;
     promesaCarga = null;
-    limpiarGpu();
+    const buffersViejos = Array.from(estadoGpu.buffers);
+    estadoGpu.buffers.clear();
+    estadoGpu.grafos = new WeakMap();
+    estadoGpu.pesos = new WeakMap();
+    estadoGpu.epoch += 1;
+    const colaVieja = estadoGpu.cola;
+    estadoGpu.cola = Promise.resolve();
+    const destruir = () => {
+      for (const buffer of buffersViejos) {
+        try {
+          if (buffer && typeof buffer.destroy === "function") buffer.destroy();
+        } catch (err) {
+          // El buffer ya puede estar destruido o el dispositivo perdido.
+        }
+      }
+    };
+    Promise.resolve(colaVieja).then(destruir, destruir);
     estadoGpu.probado = false;
     estadoGpu.disponible = false;
     estadoGpu.roto = false;
@@ -979,10 +1009,16 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           const rl = async (clave) => {
             if (gen !== generacion) return null;
             const inf = await inferirGpu(modelos[clave], normalizado);
-            const res = decodificarBeam(inf.logp, inf.T, op);
-            if (!res) return null;
-            if (typeof op.validador === "function" && !op.validador(res.texto)) return null;
-            return res;
+            try {
+              const res = decodificarBeam(inf.logp, inf.T, op);
+              if (!res) return null;
+              if (typeof op.validador === "function" && !op.validador(res.texto)) return null;
+              return res;
+            } catch (err) {
+              console.warn("Decodificación/validación CTC falló:",
+                err && err.message ? err.message : String(err));
+              return null;
+            }
           };
           return { b: await rl("b"), d: await rl("d") };
         });

@@ -191,7 +191,6 @@
 {% block scripts %}
 <script src="{{ estatico('/static/js/registro_ia.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
-<!-- lector_ctc.js es autocontenido; escaneo_barras.js consume window.LectorCTC en tiempo de ejecución -->
 {% include "_lector_ctc_script.html" %}
 <script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
