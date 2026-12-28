@@ -2,6 +2,8 @@
 
 # Comptes et invitations
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Les comptes appartiennent à un immeuble et ont l’un de ces rôles : `admin` (administration), `guarda`, `residente` ou `piscina`. La superadministration de la plateforme utilise un code d’accès distinct (`plataforma`) et n’est pas un compte d’immeuble. Voir [Entreprise de sécurité et plateforme](empresa-de-seguridad-fr).
 
 | Rôle | Où il travaille | Tour/appt |
@@ -12,6 +14,10 @@ Les comptes appartiennent à un immeuble et ont l’un de ces rôles : `admin` (
 | `piscina` | `/piscina`. | Non requis. |
 
 L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+
+![Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.](login-fr.webp)
+
+*Exemple de l’application : Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.*
 
 ## Création d’un compte
 
@@ -32,6 +38,18 @@ stateDiagram-v2
   inactiva --> activa: Activer
 ```
 
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*
+
+![Liste des comptes de la copropriété avec rôle, état, invitation et actions d’administration.](admin-cuentas-lista-fr.webp)
+
+*Exemple de l’application : Liste des comptes de la copropriété avec rôle, état, invitation et actions d’administration.*
+
+![Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.](invitacion-fr.webp)
+
+*Exemple de l’application : Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.*
+
 ## Invitations
 
 - Une invitation dure **72 heures**, ne fonctionne qu’une seule fois et se régénère depuis le même compte.
@@ -42,12 +60,36 @@ stateDiagram-v2
 - L’invitation n’est envoyée que s’il existe une URL publique HTTPS valide; sinon le lien manuel reste disponible (en HTTP local, il utilise l’origine du navigateur).
 - L’invitation est rédigée dans la langue enregistrée sur le compte invité; si celui-ci n’a pas de préférence, elle utilise la langue active de la requête de la personne qui l’envoie et, par défaut, l’espagnol. Le sélecteur de l’en-tête met à jour la préférence du compte lorsque la session est ouverte.
 
+![Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.](invitacion-fr.webp)
+
+*Exemple de l’application : Page d’invitation où la personne invitée définit son mot de passe avant sa première connexion.*
+
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*
+
 ## Mot de passe et 2FA
 
 - Le mot de passe doit contenir entre 8 et 72 caractères ; les accents et les emojis comptent pour plusieurs. Il se change dans **Mon profil** (`/cuenta` → **Changer mon mot de passe**).
 - Une fois le compte actif, l’administration peut attribuer un mot de passe depuis **Comptes**.
 - **2FA TOTP obligatoire** pour l’administration et la plateforme : sans code à 6 chiffres, impossible d’entrer dans `/admin` ou `/plataforma`. Les gardes et les résidents peuvent l’activer ou le sauter.
 - Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
+
+![Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.](login-2fa-fr.webp)
+
+*Exemple de l’application : Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.*
+
+![Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.](login-2fa-setup-fr.webp)
+
+*Exemple de l’application : Première connexion de l’administration : QR code et secret pour activer le second facteur dans une application TOTP.*
+
+![Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.](login-2fa-respaldo-fr.webp)
+
+*Exemple de l’application : Codes de secours à usage unique affichés une seule fois à l’activation du second facteur.*
+
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
 
 ## Session unique
 
@@ -57,6 +99,10 @@ stateDiagram-v2
 - Se déconnecter invalide la session sur le serveur. En cas de perte de l’appareil, se connecter depuis un autre l’invalide ; si vous soupçonnez que quelqu’un connaît votre mot de passe, changez-le depuis **Mon profil** pour fermer tous les cookies du compte.
 - L’administration ferme aussi la session d’un compte lors de l’attribution d’un mot de passe, de la réinitialisation de sa 2FA, de sa désactivation ou, sur la plateforme, de la régénération de l’invitation d’un administrateur actif.
 - Détails techniques et opérationnels : [`docs/sesion-unica-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-fr.md).
+
+![Avis à la connexion lorsque le compte s’est connecté sur un autre appareil et que cette session a été fermée.](sesion-reemplazada-fr.webp)
+
+*Exemple de l’application : Avis à la connexion lorsque le compte s’est connecté sur un autre appareil et que cette session a été fermée.*
 
 ## Importer des utilisateurs depuis un CSV
 
@@ -71,6 +117,10 @@ Administration → **Importer des utilisateurs depuis un CSV** crée des comptes
 - Si une ligne échoue, les autres sont importées quand même et les erreurs sont listées à la fin avec leur numéro de ligne.
 - Fichier UTF-8 (ou CSV Windows classique); l’importateur attend des virgules. Un exemple se trouve dans `/static/ejemplo_usuarios.csv` et le format complet dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
 
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*
+
 ## Contacts et profil
 
 L’administration de l’immeuble voit le pays en lecture seule dans `/admin/cuentas`, et chaque personne le voit dans **Mon profil** (`/cuenta`) lorsque son compte a un immeuble. Seule la superadministration change le pays depuis `/plataforma`. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
@@ -82,3 +132,7 @@ Chaque personne met à jour ses données dans **Mon profil** (`/cuenta`) :
 - **Vérification en deux étapes** et **Changer mon mot de passe**. Les boutons d’action de chaque section, comme **Reconfigurer le deuxième facteur** et **Régénérer les codes de secours**, sont séparés et s’enroulent sans se toucher sur mobile et ordinateur.
 
 Détails techniques de messagerie et d’invitations : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*

@@ -2,7 +2,13 @@
 
 # Colis
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Module de réception, avis, livraison et confirmation des colis. Le garde enregistre le colis avec une photo, le résident reçoit un code de réclamation et confirme la livraison, et l’administration supervise l’historique et les litiges.
+
+![Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
+
+*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.*
 
 ## Flux
 
@@ -22,6 +28,10 @@ flowchart TD
   K -->|Résolu par la guérite et l’administration| J
 ```
 
+![Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
+
+*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.*
+
 ## Statuts
 
 | Statut | Signification | Règles |
@@ -32,6 +42,10 @@ flowchart TD
 | `confirmado` | Le résident a confirmé la réception ou l’application a confirmé automatiquement. | Statut final; purgé après 12 mois. |
 | `cancelado` | Enregistrement erroné annulé à la guérite. | Purgé après 12 mois. |
 
+![Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.](residente-paquetes-fr.webp)
+
+*Exemple de l’application : Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.*
+
 ## Réception à la guérite
 
 Dans `/guarda/paquetes`, la carte **Scanner un code** permet de lire le **Numéro de suivi du colis** avec le lecteur USB ou la caméra, ou de saisir le numéro de suivi. Le numéro de suivi est facultatif; si le code dépasse 40 caractères, la carte avertit et n’enregistre pas de numéro tronqué. Avec la **Stabilisation par rafale** activée dans **Paramètres de la caméra**, chaque tentative de la caméra utilise une rafale courte d’images alignées pour lire les codes et les QR. Après la lecture du numéro de suivi, **Enregistrer le colis** et **Livrer le colis** apparaissent; **Continuer** est masqué tant que ces actions sont visibles.
@@ -39,6 +53,22 @@ Dans `/guarda/paquetes`, la carte **Scanner un code** permet de lire le **Numér
 1. **Enregistrer le colis :** ajoutez la photo (sur bureau, **Prendre une photo** ouvre la caméra dans un dialogue avec aperçu; sur mobile, elle utilise la caméra native; vous pouvez aussi choisir un fichier; elle est compressée dans le navigateur). Sur bureau, le dialogue demande la caméra choisie dans **Paramètres de la caméra** et, si elle n’est pas disponible, utilise la caméra automatique, l’avertit et conserve la préférence; sur mobile, le sélecteur natif n’accepte pas `deviceId`. Assignez le résident et soumettez le formulaire. La recherche de résident se fait par nom ou par **tour et appartement ensemble** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); la tour seule ou l’appartement seul ne retourne aucun résultat. Vous pouvez aussi enregistrer le colis sans numéro de suivi.
 2. **Destinataire non enregistré :** cochez « Le destinataire n’est PAS enregistré » et complétez prénoms et nom de famille, cellulaire obligatoire (compatible WhatsApp), courriel facultatif (conservé chiffré et modifiable pendant l’heure de modification), tour et appartement obligatoires, et photo. Aucune pièce d’identité n’est demandée à l’enregistrement, car le livreur apporte le colis. Si vous saisissez le courriel, le destinataire reçoit par SMTP l’avis avec le QR signé et, si l’immeuble utilise `barras`, aussi le Code128 du code court, avec ses données et les instructions ; le QR d’un non-enregistré reste une solution de rechange et la livraison exige une pièce d’identité. Le colis est créé avec un QR de réclamation, le Code128 quand l’immeuble utilise `barras`, et un code court. Sur la carte du laissez-passer du colis, le garde voit l’état du courriel et peut renvoyer l’avis uniquement au courriel enregistré tant que le colis reste `en_porteria` ; le garde voit l’adresse seulement tant que le colis est modifiable pendant son heure de grâce.
 3. **Cellulaire :** obligatoire pour enregistrer et modifier un colis tant qu’il reste à la guérite; il doit être un cellulaire compatible WhatsApp. Les colis historiques sans numéro de cellulaire restent réclamables et peuvent être complétés lors de la modification.
+
+![Formulaire Enregistrer un colis avec recherche du résident, photo, description et numéro de suivi.](guarda-paquetes-registrar-fr.webp)
+
+*Exemple de l’application : Formulaire Enregistrer un colis avec recherche du résident, photo, description et numéro de suivi.*
+
+![Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.](guarda-paquetes-tercero-fr.webp)
+
+*Exemple de l’application : Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.*
+
+![Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.](guarda-paquetes-fr.webp)
+
+*Exemple de l’application : Écran /guarda/paquetes avec la carte Scanner un code et la liste des colis en attente à la guérite.*
+
+![Laissez-passer de retrait d’un colis réémis depuis l’historique avec code, partage et téléchargement.](admin-pase-paquete-fr.webp)
+
+*Exemple de l’application : Laissez-passer de retrait d’un colis réémis depuis l’historique avec code, partage et téléchargement.*
 
 ## Réception pendant une panne (CSV)
 
@@ -60,6 +90,14 @@ Règles d’importation :
 
 Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
 
+![Écran d’importation des colis reçus pendant une panne avec téléchargement du modèle et envoi du CSV.](admin-paquetes-csv-fr.webp)
+
+*Exemple de l’application : Écran d’importation des colis reçus pendant une panne avec téléchargement du modèle et envoi du CSV.*
+
+![Aperçu du CSV des colis avec lignes à créer, doublons et rejets avant confirmation.](admin-paquetes-csv-vista-fr.webp)
+
+*Exemple de l’application : Aperçu du CSV des colis avec lignes à créer, doublons et rejets avant confirmation.*
+
 ## Avis et rappels
 
 - Le texte de l’avis, le HTML, les instructions et le résumé WhatsApp sont rédigés dans la langue enregistrée sur le compte du résident; si le compte n’a pas de préférence, ils utilisent la langue active de la requête et, dans les balayages sans navigateur ou pour les tiers sans compte, l’espagnol.
@@ -74,6 +112,10 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 - Les tentatives automatiques sont consignées dans `notification_logs` avec statut `enviado`, `error` ou `seco` et une clé unique par colis, canal et date locale de l’immeuble (sa zone horaire effective) pour éviter des avis répétés le même jour.
 - **Renvoyer par courriel :** la carte du laissez-passer du colis (guérite pour les non-enregistrés, administration dans l’historique) montre l’état du courriel et permet de le renvoyer tant que le colis est `en_porteria` et que l’état est `programado`. Le serveur envoie uniquement au contact enregistré — le courriel du destinataire non enregistré ou celui du compte du résident — et n’accepte pas une adresse libre dans la requête. Le résident propriétaire peut aussi renvoyer à son courriel de compte ; le garde ne génère ni ne renvoie le QR d’un colis de résident et ne peut renvoyer par courriel un colis de non-enregistré que pendant son heure de modification. Le renvoi manuel ne crée pas de nouvelle ligne `notification_logs` et n’a pas de nouvelle tentative automatique. **Partager par WhatsApp** sur la carte ouvre la feuille du système ; ce n’est pas un envoi du serveur.
 - Les renvois partagent des limites en mémoire du processus : 10 envois toutes les 10 minutes par route et IP, 20 toutes les 10 minutes par compte, 120 toutes les 10 minutes par immeuble, au plus 3 renvois par heure par colis, et une attente de 60 secondes entre les renvois du même colis. Si une limite est dépassée, il répond `429` avec `Retry-After`. Les quotas ne sont pas partagés entre instances et se réinitialisent au redémarrage du processus ; passer à plusieurs instances exige un stockage partagé.
+
+![Page publique de retrait avec le code du colis et les instructions pour le récupérer sans se connecter.](reclamo-paquete-fr.webp)
+
+*Exemple de l’application : Page publique de retrait avec le code du colis et les instructions pour le récupérer sans se connecter.*
 
 ## Livraison
 
@@ -99,6 +141,18 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 - Le QR d’un destinataire non enregistré est accepté, mais la livraison est enregistrée comme `busqueda` et exige une pièce d’identité.
 - Le code à barres de réclamation est une solution de rechange valable, mais il ne porte pas la signature du résident et ne dégage pas le garde.
 
+![Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.](guarda-entrega-dialogo-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.*
+
+![Résultat de la recherche d’un colis à remettre : photo, destinataire, destination et bouton Marquer remis.](guarda-paquetes-entrega-fr.webp)
+
+*Exemple de l’application : Résultat de la recherche d’un colis à remettre : photo, destinataire, destination et bouton Marquer remis.*
+
+![Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.](guarda-entrega-dialogo-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue Remise sans QR qui demande une confirmation explicite lorsque la remise n’utilise pas le QR signé du résident.*
+
 ## Destinataire non enregistré et litiges
 
 À la réclamation d’un colis de non-enregistré, la personne présente son QR et sa pièce d’identité. Le garde vérifie le nom par rapport à la pièce, reçoit le colis par code si le type possède un lecteur (PDF417 de la carte d’identité colombienne ou QR de la carte numérique ou d’étranger comme signature), ou saisit le numéro comme solution de rechange; sans code lisible, la photo justificative est obligatoire. La livraison est enregistrée comme `busqueda` et ne dégage pas.
@@ -106,6 +160,22 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 - **Assignation :** l’administration reçoit l’alerte des colis sans résident sur le tableau de bord, enregistre le résident dans **Nouveau compte** et appuie sur **Assigner à un résident**. Le colis obtient un propriétaire et le résident le voit dans son application. Un colis peut aussi être assigné après la livraison.
 - **Litiges ouverts :** les litiges de n’importe quelle date apparaissent dans **Litiges ouverts** de `/guarda/paquetes` et dans le centre **Litiges** de l’administration (`/admin/disputas`), avec le panneau résumé sur `/admin`. La résolution est à deux parties : la guérite (garde ou administration) et le résident confirment séparément et le litige ne se ferme que lorsque les deux acceptent; chaque confirmation est consignée dans le contrôle des modifications. Le garde et l’administration peuvent **vérifier de nouveau** la pièce par rapport à la preuve enregistrée; chaque tentative est consignée dans `package_document_checks` avec qui, quand, le format et si elle correspondait. Guide dans [`docs/centro-disputas-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-fr.md).
 - La photo justificative de la pièce n’a pas de vérification automatique de code : un garde ou une personne de l’administration l’examine. Le résident voit l’issue du litige sans le numéro de pièce ni la signature.
+
+![Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.](guarda-paquetes-tercero-fr.webp)
+
+*Exemple de l’application : Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.*
+
+![Liste des litiges ouverts à la guérite avec la preuve du colis et l’action pour les résoudre.](guarda-disputas-fr.webp)
+
+*Exemple de l’application : Liste des litiges ouverts à la guérite avec la preuve du colis et l’action pour les résoudre.*
+
+![Centre des litiges /admin/disputas avec filtres et cartes de cas ouverts et résolus.](admin-disputas-fr.webp)
+
+*Exemple de l’application : Centre des litiges /admin/disputas avec filtres et cartes de cas ouverts et résolus.*
+
+![Détail d’un litige avec données de remise, preuve du document, photo, historique et confirmation de la guérite.](admin-disputa-caso-fr.webp)
+
+*Exemple de l’application : Détail d’un litige avec données de remise, preuve du document, photo, historique et confirmation de la guérite.*
 
 ## Confirmation et conservation
 
@@ -116,3 +186,7 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 Les formulaires, recherches, laissez-passer et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires de colis cachent le champ tour et la destination est capturée avec l’appartement seulement; les colis historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 Détails techniques : [`docs/paquetes-confirmacion-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-fr.md), [`docs/entrega-qr-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-fr.md), [`docs/documentos-identidad-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-fr.md) et [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.](residente-paquetes-fr.webp)
+
+*Exemple de l’application : Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.*

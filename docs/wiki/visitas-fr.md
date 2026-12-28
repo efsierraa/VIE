@@ -2,6 +2,8 @@
 
 # Visites QR
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Module de contrôle des visiteurs : le résident génère un laissez-passer à usage unique, la guérite le valide et l’administration supervise l’historique. Le rôle du visiteur ne fait que classer la visite; il n’accorde aucune permission et ne change pas le flux du laissez-passer.
 
 ## Flux
@@ -20,6 +22,10 @@ sequenceDiagram
   A->>A: Supervise et filtre dans /admin/historial
 ```
 
+![Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.](residente-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.*
+
 ## Statuts
 
 | Statut | Signification | Comment il est atteint | Ce qui peut être fait |
@@ -30,6 +36,14 @@ sequenceDiagram
 | `cancelada` | La visite n’a pas été utilisée. | Annulation d’une visite `pendiente`. | Consultation seulement; figée. |
 
 Une visite qui est `dentro` quand son laissez-passer expire passe automatiquement à `finalizada`, avec heure de sortie égale à l’expiration et la note « sortie automatique ». Les statuts terminaux (`finalizada` et `cancelada`) sont purgés après 12 mois; `pendiente` et `dentro` ne sont pas purgés.
+
+![Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.](residente-visitas-fr.webp)
+
+*Exemple de l’application : Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.*
+
+![Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.](guarda-visita-resultado-fr.webp)
+
+*Exemple de l’application : Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.*
 
 ## Création et partage du laissez-passer
 
@@ -57,6 +71,10 @@ Le courriel du laissez-passer porte du texte brut et du HTML avec l’image PNG 
 | `sin_contacto` | La visite n’a pas de courriel enregistré. |
 | `limitado` | La limite d’envoi a été atteinte à la création de la visite ; le courriel n’a pas été mis en file. |
 
+![Carte du laissez-passer de visite à la guérite avec code, état du courriel et actions pour partager, renvoyer ou télécharger.](guarda-pase-fr.webp)
+
+*Exemple de l’application : Carte du laissez-passer de visite à la guérite avec code, état du courriel et actions pour partager, renvoyer ou télécharger.*
+
 ### Renvoi par courriel et limites
 
 - Le résident propriétaire, le garde et l’administration de l’immeuble peuvent renvoyer le laissez-passer d’une visite `pendiente` (valide) ou `dentro` depuis la carte du laissez-passer. Le serveur envoie **uniquement au courriel enregistré** ; il n’accepte pas une autre adresse dans la requête.
@@ -65,11 +83,31 @@ Le courriel du laissez-passer porte du texte brut et du HTML avec l’image PNG 
 - Les limites vivent dans la mémoire du processus : 10 envois toutes les 10 minutes par route et IP, 20 toutes les 10 minutes par compte, 120 toutes les 10 minutes par immeuble, au plus 3 envois par heure par visite en comptant l’automatique et une attente de 60 secondes entre les envois de la même visite. Si le quota est atteint à la création, la visite est enregistrée et l’avis devient `limitado` ; un renvoi explicite répond `429` avec `Retry-After`.
 - Il n’y a pas de nouvelle tentative automatique si le processus redémarre, et les quotas se réinitialisent avec lui ; le renvoi manuel reste disponible. Les quotas ne sont pas partagés entre instances : passer à plusieurs instances exige un stockage partagé.
 
+![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.*
+
 ### Format des codes
 
 - Le **code à barres Code128** est le format par défaut. Il porte `CODIGO-TIMESTAMP` et est une solution de rechange valable pour la saisie ou le scan.
 - Seule **l’administration de l’immeuble** peut choisir entre **code à barres** et **QR** dans **Mon profil** (`/cuenta`). Le QR porte un jeton signé par HMAC. Le format est enregistré sur l’immeuble et s’applique à chaque laissez-passer créé, réémis, partagé ou téléchargé, quel que soit le rôle.
 - Les scanners de la guérite acceptent toujours les deux formats indépendamment de la configuration actuelle : le QR avec la caméra et le code à barres avec le lecteur USB ou la caméra.
+
+![Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.](residente-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.*
+
+![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
+
+*Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
+
+![Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.](residente-fr.webp)
+
+*Exemple de l’application : Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.*
+
+![Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.](residente-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.*
 
 ## Enregistrement de l’entrée et de la sortie
 
@@ -83,6 +121,14 @@ Dans `/guarda`, le garde choisit **Entrée** ou **Sortie** et utilise le lecteur
 
 Les visites actives (`pendiente` et `dentro`) sont listées dans `/guarda` avec recherche et pagination.
 
+![Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.](guarda-visitas-fr.webp)
+
+*Exemple de l’application : Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.*
+
+![Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.](guarda-visita-resultado-fr.webp)
+
+*Exemple de l’application : Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.*
+
 ## Entrée manuelle à la guérite
 
 Le garde enregistre les entrées manuelles depuis `/guarda` :
@@ -92,6 +138,14 @@ Le garde enregistre les entrées manuelles depuis `/guarda` :
 - S’il y a un courriel et que le canal est actif, l’envoi du laissez-passer par courriel est mis en file en arrière-plan à l’enregistrement de l’entrée ; le garde voit l’état de l’avis.
 - Le garde peut modifier ses propres entrées manuelles tant qu’elles sont `pendiente` ou `dentro` et pendant la première heure, y compris le courriel du visiteur ; il voit l’adresse sur cette carte modifiable. Une visite manuelle avec une sortie enregistrée ou annulée est figée et ne peut pas être modifiée.
 - Dans les visites historiques sans cellulaire, le numéro peut encore être recherché et le contact précédent est conservé ; lors de la modification d’une visite active, un cellulaire hérité qui ne change pas est maintenu et le contact peut être complété.
+
+![Formulaire d’entrée manuelle à la guérite avec coordonnées du visiteur, contact, rôle, destination et pièce d’identité.](guarda-ingreso-manual-fr.webp)
+
+*Exemple de l’application : Formulaire d’entrée manuelle à la guérite avec coordonnées du visiteur, contact, rôle, destination et pièce d’identité.*
+
+![Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.](documento-campo-fr.webp)
+
+*Exemple de l’application : Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.*
 
 ## Administration et historique
 
@@ -105,3 +159,11 @@ Dans `/admin/historial` → **Entrées**, l’administration filtre par date, st
 Les formulaires de visite, laissez-passer, filtres et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires cachent le champ tour et les nouvelles visites sont enregistrées avec l’appartement seulement; les visites historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 Détails techniques pour le développement : [`docs/roles-visitante-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-fr.md), [`docs/codigos-generados-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-fr.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) et [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.](admin-historial-fr.webp)
+
+*Exemple de l’application : Historique d’administration avec onglets Entrées, Colis et Piscine, filtres et export Excel.*
+
+![Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.](admin-pase-fr.webp)
+
+*Exemple de l’application : Laissez-passer réémis depuis l’historique d’administration avec code, lien WhatsApp, téléchargement et renvoi par courriel.*

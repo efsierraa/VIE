@@ -133,7 +133,7 @@ O guia de uso e operação para vigilante, administração, morador e empresa de
 está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki/Home-pt). Suas páginas-fonte ficam
 em [`docs/wiki/`](docs/wiki/) e são publicadas ao integrar mudanças em `main`; cada página
 de usuário tem suas versões em inglês (`*-en.md`), português (`*-pt.md`) e francês (`*-fr.md`)
-com links de idioma no topo.
+com links de idioma no topo e capturas reais do app como exemplo de cada funcionalidade nos quatro idiomas.
 A regra de o que é publicado na wiki e como é atualizado está em
 [docs/wiki-publicacion.md](docs/wiki-publicacion.md). As versões deste README estão em
 [README.en.md](README.en.md), [README.pt.md](README.pt.md) e [README.fr.md](README.fr.md).

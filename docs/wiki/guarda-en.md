@@ -2,6 +2,8 @@
 
 # Guard
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 The guard account works at a community gate. It has two main screens: `/guarda` for visits and `/guarda/paquetes` for packages. The `piscina` role account uses `/piscina` (see [Pool](piscina-en)).
 
 ## Gate: visits
@@ -17,6 +19,30 @@ The guard account works at a community gate. It has two main screens: `/guarda` 
 
 Pass details, states, and visitor roles are in [Visits](visitas-en). Email resend limits and channel scope are in [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
 
+![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
+
+*App example: Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.*
+
+![Result after scanning a pass: the app confirms the visitor's entry and destination.](guarda-visita-resultado-en.webp)
+
+*App example: Result after scanning a pass: the app confirms the visitor's entry and destination.*
+
+![Visit pass card at the gate with the code, email status and actions to share, resend or download.](guarda-pase-en.webp)
+
+*App example: Visit pass card at the gate with the code, email status and actions to share, resend or download.*
+
+![Manual entry form at the gate with visitor details, contact, role, destination and identity document.](guarda-ingreso-manual-en.webp)
+
+*App example: Manual entry form at the gate with visitor details, contact, role, destination and identity document.*
+
+![Identity document field with document type, number and options to receive it by code, photo or manually typed number.](documento-campo-en.webp)
+
+*App example: Identity document field with document type, number and options to receive it by code, photo or manually typed number.*
+
+![Camera settings dialog to choose the camera, burst stabilization and AI restoration.](configuracion-camara-en.webp)
+
+*App example: Camera settings dialog to choose the camera, burst stabilization and AI restoration.*
+
 ## Gate: packages
 
 - **Scan code:** the initial card has the **Package tracking number** or **Delivery code** selector. In **Package tracking number**, reading shows **Register package** and **Deliver package**; the **Continue** button only appears when you need to continue. A tracking number longer than 40 characters is rejected.
@@ -31,12 +57,44 @@ Pass details, states, and visitor roles are in [Visits](visitas-en). Email resen
 
 The full flow, states, and delivery methods are in [Packages](paquetes-en). Document capture is in [Identity documents](documentos-de-identidad-en).
 
+![Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.](guarda-paquetes-en.webp)
+
+*App example: Gate packages screen /guarda/paquetes with the Scan code card and the pending packages list.*
+
+![Register package form with resident search, photo, description and tracking number.](guarda-paquetes-registrar-en.webp)
+
+*App example: Register package form with resident search, photo, description and tracking number.*
+
+![Package registration with “The recipient is NOT registered”: names, mobile, optional email, tower, apartment and photo.](guarda-paquetes-tercero-en.webp)
+
+*App example: Package registration with “The recipient is NOT registered”: names, mobile, optional email, tower, apartment and photo.*
+
+![Result of looking up a package for delivery: photo, recipient, destination and Mark delivered button.](guarda-paquetes-entrega-en.webp)
+
+*App example: Result of looking up a package for delivery: photo, recipient, destination and Mark delivered button.*
+
+![“Delivery without QR” dialog that asks for explicit confirmation when the delivery does not use the resident's signed QR.](guarda-entrega-dialogo-en.webp)
+
+*App example: “Delivery without QR” dialog that asks for explicit confirmation when the delivery does not use the resident's signed QR.*
+
+![Open disputes list at the gate with the package evidence and the action to resolve.](guarda-disputas-en.webp)
+
+*App example: Open disputes list at the gate with the package evidence and the action to resolve.*
+
 ## Profile and support
 
 - **My profile** (`/cuenta`) contains your details, contacts, password change, and two-step verification (optional for guards).
 - Only administration chooses the building's code format and it applies to every role; the guard always sees the effective format and can scan either one.
 - To report an app error, use [Support](soporte-en). If the app fails, record each received package on the contingency CSV template and hand it to administration when the service returns. The template and instructions are in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md) and the flow summary in [Packages](paquetes-en#reception-during-an-outage-csv). Do not mark packages as delivered or returned in the CSV: record the reception and complete delivery or cancellation at the gate when the app returns.
 
+![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
+
+*App example: My profile screen with personal data, contacts, community code format, 2FA and password change.*
+
 ## Tower and label configuration
 
 Gate forms and tables use the tower and apartment labels configured by administration. If the building does not use towers, the tower field does not appear in forms or filters; historical records that keep a tower still show it in tables, passes, and results. When typing a destination or searching for a resident, use the configured label. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
+
+*App example: Community settings in /admin: tower use, tower and apartment labels, time zone and channels.*

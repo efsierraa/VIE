@@ -2,6 +2,8 @@
 
 # Pool
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 The account with the `piscina` role (or administration) records who is inside the pool area. The central rule: **an adult resident enters alone; children never enter or leave alone**, always linked to their companion.
 
 **Pool does not use visit passes or channel notices:** it generates no passes, asks the visitor for no email or phone, and sends no email or WhatsApp notifications. Records are viewed on the screen and in administration history, with no pass card or notice status.
@@ -21,6 +23,10 @@ flowchart TD
   G --> H[Exit: confirm the whole group, adult or guest with their children]
 ```
 
+![Pool Register entry card with selected resident and options Enter alone, With children or Guest.](piscina-registrar-en.webp)
+
+*App example: Pool Register entry card with selected resident and options Enter alone, With children or Guest.*
+
 ## Entry rules
 
 - **Adult resident:** only an active resident with tower and apartment. Recorded as an adult entry.
@@ -29,6 +35,10 @@ flowchart TD
 - **One entry per person:** someone already inside cannot enter again: the same adult, the same child with their companion, or the same guest with their full name.
 - **First and last names required** for adults, guests, and children, with a maximum length.
 - **Destination:** a snapshot of tower and apartment is stored on entry; if the resident changes unit, old records are not changed.
+
+![Pool Register entry card with selected resident and options Enter alone, With children or Guest.](piscina-registrar-en.webp)
+
+*App example: Pool Register entry card with selected resident and options Enter alone, With children or Guest.*
 
 ## Exit
 
@@ -40,6 +50,14 @@ flowchart TD
 - An open child with no open companion appears in their own warning card ("No open companion: cannot leave alone. Ask administration.") and has no exit button.
 - Group exit is serialized: if two requests try to close the same group at the same time, only one closes it and the other receives **404** ("Registro no encontrado o ya fuera de la piscina") without changing the time or the guard.
 - A children entry concurrent with the exit of the same resident is serialized with the exit: either the children enter first and leave with the group, or the exit finishes first and the entry records a new row for the adult. No child is left open linked to a closed row.
+
+![Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.](piscina-ahora-en.webp)
+
+*App example: Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.*
+
+![Pool exit confirmation dialog listing the adult or guest and their children.](piscina-salida-dialogo-en.webp)
+
+*App example: Pool exit confirmation dialog listing the adult or guest and their children.*
 
 ## Role screen
 
@@ -54,6 +72,14 @@ The **At the pool now** search works by group: if any member matches, the comple
 - **Exact destination:** tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`, or the configured label). A tower alone or an apartment without its tower does not search; standalone digits do not either. If the building does not use towers, search by apartment (`101`, `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's, or sponsor's name.
 - Pagination keeps the search text.
+
+![Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.](piscina-ahora-en.webp)
+
+*App example: Pool screen /piscina with the groups currently in the pool, search and the Exit button with their children.*
+
+![Pool Register entry card with selected resident and options Enter alone, With children or Guest.](piscina-registrar-en.webp)
+
+*App example: Pool Register entry card with selected resident and options Enter alone, With children or Guest.*
 
 ## Administration supervision
 
@@ -70,12 +96,24 @@ In **Admin → History → Pool**, administration sees all rows with date, text,
 
 Export to Excel adds a **Piscina** sheet with the same columns and "Registró" (who recorded the entry). The administration dashboard shows the counter of people currently at the pool.
 
+![Pool tab of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
+
+*App example: Pool tab of the history with person, type, link, destination, entry, exit and duration.*
+
 ## Role account
 
 The `piscina` role is created from **Administration → Accounts** or by CSV. It does not live in a unit, so it is created **without tower or apartment**; only residents require those fields. If the person also covers the gate, their guard account is a separate role. See [Accounts](cuentas-en).
+
+![Accounts screen /admin/cuentas with new account form and CSV user import.](admin-cuentas-en.webp)
+
+*App example: Accounts screen /admin/cuentas with new account form and CSV user import.*
 
 ## Configurable tower and labels
 
 Administration decides in `/admin` whether the building uses towers and what the fields are called. With towers enabled, a resident requires tower and apartment and destination search combines them (`T4 1005`, `4-1005`, `T4.1005`, or the configured label). With towers disabled, a resident requires apartment only, search accepts apartment (`101`, `101-A`) or name, and the tower field disappears from forms and filters. Historical destinations keep their tower and show it with the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 Technical detail: [`docs/piscina-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-en.md).
+
+![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
+
+*App example: Community settings in /admin: tower use, tower and apartment labels, time zone and channels.*

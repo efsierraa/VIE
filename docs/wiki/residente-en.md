@@ -2,6 +2,8 @@
 
 # Resident
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 The resident account signs in through `/login` with the community code and its username. `/residente` contains **My residence**, **New visit**, **My visits**, **My packages**, and packages at the gate.
 
 ## Visits
@@ -19,6 +21,18 @@ The visitor email is stored encrypted as PII with its hash. Only you see and cor
 
 In a new visit, the document number is optional and, if typed, is stored as a manual reference: residents usually do not have the visitor's physical document. If you have a camera, you can also scan the document code. See [Identity documents](documentos-de-identidad-en).
 
+![Resident screen /residente with packages at the gate, the New visit form and My visits.](residente-en.webp)
+
+*App example: Resident screen /residente with packages at the gate, the New visit form and My visits.*
+
+![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
+
+*App example: Visit pass ready with QR or barcode, short code, validity and actions to share or resend.*
+
+![My visits list with status, validity and actions to view the code or cancel a pending visit.](residente-visitas-en.webp)
+
+*App example: My visits list with status, validity and actions to view the code or cancel a pending visit.*
+
 ## Packages
 
 - When a package arrives for your account, the app notifies you and shows it in **Packages at the gate** with a photo, description, short code, and the QR code or barcode to claim it.
@@ -32,16 +46,36 @@ In a new visit, the document number is optional and, if typed, is stored as a ma
 
 In **My packages** you see package statuses and confirm or dispute delivery. Package registration and notices still use your account's active channels; manual resending of a package pass by email goes to the saved contact, never to a free address. The full process is in [Packages](paquetes-en).
 
+![My packages list with statuses, delivery method and buttons to confirm receipt or mark Not received.](residente-paquetes-en.webp)
+
+*App example: My packages list with statuses, delivery method and buttons to confirm receipt or mark Not received.*
+
+![Public claim page with the package code and pickup instructions without signing in.](reclamo-paquete-en.webp)
+
+*App example: Public claim page with the package code and pickup instructions without signing in.*
+
 ## Profile and codes
 
 In **My profile** (`/cuenta`) you update your details, mobile phone, and email, change your password, and enable two-step verification (optional for residents). The mobile phone (WhatsApp-enabled) and email are optional; if you register them, you receive package notices on your account's active channels. Your account email is not used as the visitor email: the visitor email is entered on each visit and lives on the visit.
 
 Administration decides the format of codes in the building: it applies to every visit pass and package claim in the building, including those you create, share, or download, and is the same for residents, guards, and administration. In `/cuenta` you see the current format without a control to change it. Gate scanners accept both barcode and QR.
 
+![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
+
+*App example: My profile screen with personal data, contacts, community code format, 2FA and password change.*
+
 ## Support
 
 Any authenticated account can open `/soporte` and send a report with screenshots or a short video. See [Support](soporte-en).
 
+![Support form /soporte to send an error, suggestion or other report with attachments and consent.](soporte-en.webp)
+
+*App example: Support form /soporte to send an error, suggestion or other report with attachments and consent.*
+
 ## Configurable tower and labels
 
 Administration defines the labels for your residence, passes, and destinations in `/admin`. If the building does not use towers, your residence requires apartment only and forms hide the tower; if your account keeps a historical tower, views and passes keep showing it. The destination format in passes uses the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
+
+*App example: Community settings in /admin: tower use, tower and apartment labels, time zone and channels.*

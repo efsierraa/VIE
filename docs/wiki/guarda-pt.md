@@ -2,6 +2,8 @@
 
 # Guarda
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 A conta de guarda trabalha na portaria de um condomínio. Tem duas telas principais: `/guarda` para visitas e `/guarda/paquetes` para encomendas. A conta do papel `piscina` usa `/piscina` (ver [Piscina](piscina-pt)).
 
 ## Portaria: visitas
@@ -16,6 +18,30 @@ A conta de guarda trabalha na portaria de um condomínio. Tem duas telas princip
 - **Fechamento automático:** se ninguém marcar a saída, a visita `dentro` passa para `finalizada` quando o passe vence e fica com a observação «salida automática».
 
 Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](visitas-pt).
+
+![Tela /guarda para ler passes de visita com leitor USB ou câmera, escolher Entrada ou Saída e ver visitas ativas.](guarda-visitas-pt.webp)
+
+*Exemplo do app: Tela /guarda para ler passes de visita com leitor USB ou câmera, escolher Entrada ou Saída e ver visitas ativas.*
+
+![Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.](guarda-visita-resultado-pt.webp)
+
+*Exemplo do app: Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.*
+
+![Cartão do passe de visita na portaria com código, status do e-mail e ações para compartilhar, reenviar ou baixar.](guarda-pase-pt.webp)
+
+*Exemplo do app: Cartão do passe de visita na portaria com código, status do e-mail e ações para compartilhar, reenviar ou baixar.*
+
+![Formulário de entrada manual na portaria com dados do visitante, contato, papel, destino e documento.](guarda-ingreso-manual-pt.webp)
+
+*Exemplo do app: Formulário de entrada manual na portaria com dados do visitante, contato, papel, destino e documento.*
+
+![Campo de identificação com tipo de documento, número e opções de receber por código, foto ou número manual.](documento-campo-pt.webp)
+
+*Exemplo do app: Campo de identificação com tipo de documento, número e opções de receber por código, foto ou número manual.*
+
+![Diálogo de Configuração da câmera para escolher câmera, estabilização por rajada e restauração com IA.](configuracion-camara-pt.webp)
+
+*Exemplo do app: Diálogo de Configuração da câmera para escolher câmera, estabilização por rajada e restauração com IA.*
 
 ## Portaria: encomendas
 
@@ -33,12 +59,44 @@ Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](v
 
 O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paquetes-pt). A captura de documentos está em [Documentos de identidade](documentos-de-identidad-pt).
 
+![Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.](guarda-paquetes-pt.webp)
+
+*Exemplo do app: Tela /guarda/paquetes com o cartão Ler código e a lista de encomendas pendentes na portaria.*
+
+![Formulário Registrar encomenda com busca do morador, foto, descrição e guia.](guarda-paquetes-registrar-pt.webp)
+
+*Exemplo do app: Formulário Registrar encomenda com busca do morador, foto, descrição e guia.*
+
+![Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.](guarda-paquetes-tercero-pt.webp)
+
+*Exemplo do app: Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.*
+
+![Resultado da busca de uma encomenda para entrega: foto, destinatário, destino e botão Marcar entregue.](guarda-paquetes-entrega-pt.webp)
+
+*Exemplo do app: Resultado da busca de uma encomenda para entrega: foto, destinatário, destino e botão Marcar entregue.*
+
+![Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.](guarda-entrega-dialogo-pt.webp)
+
+*Exemplo do app: Diálogo Entrega sem QR que pede confirmação explícita quando a entrega não usa o QR assinado do morador.*
+
+![Lista de disputas abertas na portaria com a evidência da encomenda e a ação para resolver.](guarda-disputas-pt.webp)
+
+*Exemplo do app: Lista de disputas abertas na portaria com a evidência da encomenda e a ação para resolver.*
+
 ## Perfil e apoio
 
 - Em **Meu perfil** (`/cuenta`) estão seus dados, contatos, alteração de senha e verificação em duas etapas (opcional para guarda).
 - O formato dos códigos do condomínio é escolhido apenas pela administração e se aplica a todos os papéis; o guarda vê sempre o formato efetivo e pode escanear qualquer um dos dois.
 - Para relatar um erro do aplicativo, use [Suporte](soporte-pt). Se o aplicativo falhar, registre cada encomenda recebida no modelo CSV de contingência e entregue-o à administração quando o serviço voltar. O modelo e as instruções estão em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md) e o resumo do fluxo em [Encomendas](paquetes-pt#recebimento-durante-uma-queda-csv). Não marque encomendas como entregues ou devolvidas no CSV: anote o recebimento e complete a entrega ou o cancelamento na portaria quando o aplicativo voltar.
 
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
+
 ## Configuração de torre e rótulos
 
 Os formulários e tabelas da portaria usam os rótulos configurados pela administração para torre e apartamento. Se o condomínio não usa torre, o campo de torre não aparece nos formulários nem nos filtros; os registros históricos que conservam torre continuam mostrando-a em tabelas, passes e resultados. Ao digitar um destino ou buscar um morador, use o rótulo configurado. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+
+![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
+
+*Exemplo do app: Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.*

@@ -2,6 +2,8 @@
 
 # Documentos de identidad
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. La lista inicial habilita Colombia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) y Brasil (`BR`).
 
 | Tipo | Código | Número | Cómo se recibe |
@@ -47,6 +49,10 @@ Los formatos provinciales varían; en Canadá no se recogen el número de seguro
 
 Si no se envía tipo, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en México, `DL` en Estados Unidos, `DL` en Canadá, `CPF` en Brasil); los registros históricos conservan su tipo y etiqueta. El país decide qué tipos se ofrecen para registros nuevos, las reglas de celular y WhatsApp, la zona horaria y los textos; los registros ya guardados conservan su tipo y su etiqueta aunque el país cambie. En México, Estados Unidos, Canadá y Brasil los tipos actuales son manuales con foto de soporte: la interfaz no muestra escaneo para ellos. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
+![Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.](documento-campo-es.webp)
+
+*Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
+
 ## Flujo de recepción
 
 ```mermaid
@@ -66,6 +72,18 @@ flowchart TD
   I --> J
 ```
 
+![Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.](documento-campo-es.webp)
+
+*Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
+
+![Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.](documento-pasaporte-es.webp)
+
+*Ejemplo de la app: Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.*
+
+![Diálogo Configuración de cámara para elegir cámara, estabilización por ráfaga y restauración con IA.](configuracion-camara-es.webp)
+
+*Ejemplo de la app: Diálogo Configuración de cámara para elegir cámara, estabilización por ráfaga y restauración con IA.*
+
 ## Qué hace VIE con cada tipo de código
 
 - **PDF417 de la cédula amarilla:** la cámara o un lector 2D extrae número, nombres, apellidos y fecha de nacimiento. Si los campos de nombres están vacíos, los completa; si ya tienen nombres, los coteja y muestra «coinciden» o «NO coinciden». La lectura de un PDF417 real por cámara está pendiente de validar con documentos físicos. La **Estabilización por ráfaga** de **Configuración de cámara** también se aplica a esta cámara antes de leer PDF417, QR y códigos de barras.
@@ -73,17 +91,41 @@ flowchart TD
 - **MRZ:** cuando llega como texto, VIE valida los dígitos de control y extrae número y nombres; la interfaz no hace OCR de la MRZ.
 - **Pasaporte:** el chip NFC (ICAO 9303) no se puede leer desde un navegador web; por eso se digita el número y se toma una foto de la página de datos.
 
+![Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.](documento-campo-es.webp)
+
+*Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
+
+![Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.](documento-pasaporte-es.webp)
+
+*Ejemplo de la app: Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.*
+
 ## Foto de soporte
 
 - Se elige con la cámara del escritorio en un diálogo con vista previa (`Capturar foto` entrega un JPEG del cuadro), con la cámara nativa del teléfono en móvil (`capture="environment"`) o con un archivo JPEG, PNG o WebP. En escritorio el diálogo pide la cámara elegida en **Configuración de cámara** (el diálogo está en `/guarda`, `/guarda/paquetes`, `/admin/historial` por el menú flotante y `/developer`; en `/soporte` es un botón en línea junto a los controles de foto, y esta pantalla no tiene menú flotante ni asistente; `/admin/soporte` no tiene configuración de cámara; la preferencia se comparte en este navegador) y, si no está disponible, usa la automática con aviso y conserva la preferencia; en móvil el selector nativo no admite `deviceId`. Se comprime en el navegador y el servidor la valida con Pillow, la re-codifica a JPEG y elimina EXIF/GPS.
 - Es **obligatoria** cuando el documento no tiene código legible; es opcional cuando ya se escaneó un PDF417, QR o MRZ.
 - Se guarda cifrada en la tabla aparte `document_evidence_photos` durante 12 meses y la ven solo guarda y administración; el residente no la ve.
 
+![Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.](documento-pasaporte-es.webp)
+
+*Ejemplo de la app: Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.*
+
+![Formulario de ingreso manual en portería con datos del visitante, contacto, rol, destino e identificación.](guarda-ingreso-manual-es.webp)
+
+*Ejemplo de la app: Formulario de ingreso manual en portería con datos del visitante, contacto, rol, destino e identificación.*
+
 ## Cuándo el número digitado no basta
 
 - En la **portería** (ingreso manual) y en el **reclamo de paquete de no registrado**, el número digitado a mano no es evidencia suficiente: se exige un código legible o la foto de soporte. “Recibir con código” es la opción recomendada y predeterminada.
 - En la **nueva visita del residente**, el número es opcional y se guarda como referencia manual (`id_metodo=manual`) sin pedir código ni foto, porque el residente normalmente no tiene el documento físico del visitante.
 - Un documento digitado a mano no tiene firma y no se puede cotejar.
+
+![Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.](documento-campo-es.webp)
+
+*Ejemplo de la app: Campo de identificación con tipo de documento, número y opciones para recibir el documento por código, foto o número manual.*
+
+![Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.](documento-pasaporte-es.webp)
+
+*Ejemplo de la app: Campo de identificación con Pasaporte seleccionado: pide número manual y foto de la página de datos.*
 
 ## Cotejo posterior y disputas
 
@@ -96,3 +138,11 @@ En una disputa, portería o administración pueden **cotejar de nuevo** el docum
 - El cotejo no valida la identidad ni consulta a la Registraduría o Migración Colombia; solo compara la evidencia con la guardada.
 
 Detalle técnico: [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).
+
+![Lista de disputas abiertas en portería con la evidencia del paquete y la acción para resolver.](guarda-disputas-es.webp)
+
+*Ejemplo de la app: Lista de disputas abiertas en portería con la evidencia del paquete y la acción para resolver.*
+
+![Detalle de una disputa con datos de entrega, evidencia del documento, foto, historial y confirmación de portería.](admin-disputa-caso-es.webp)
+
+*Ejemplo de la app: Detalle de una disputa con datos de entrega, evidencia del documento, foto, historial y confirmación de portería.*

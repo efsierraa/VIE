@@ -139,7 +139,7 @@ Le guide d’utilisation et d’exploitation pour les gardes, l’administration
 et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/efsierraa/VIE/wiki/Home-fr).
 Ses pages sources vivent dans [`docs/wiki/`](docs/wiki/) et sont publiées à l’intégration
 des changements dans `main`; chaque page utilisateur a ses versions en anglais (`*-en.md`),
-portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut. La règle de
+portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut et de vraies captures de l’application illustrant chaque fonctionnalité dans les quatre langues. La règle de
 ce qui est publié dans la wiki et de sa mise à jour est dans
 [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Les versions de ce README sont
 [README.md](README.md), [README.en.md](README.en.md) et [README.pt.md](README.pt.md). Le développement, le déploiement, les sauvegardes, la sécurité et les journaux techniques

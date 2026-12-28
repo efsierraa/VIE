@@ -2,6 +2,8 @@
 
 # Cuentas e invitaciones
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (administración), `guarda`, `residente` o `piscina`. La superadministración de plataforma usa un código de acceso aparte (`plataforma`) y no es una cuenta de conjunto. Ver [Empresa de seguridad y plataforma](empresa-de-seguridad).
 
 | Rol | Dónde trabaja | Torre/apto |
@@ -12,6 +14,10 @@ Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (admin
 | `piscina` | `/piscina`. | No requeridos. |
 
 La administración decide en `/admin` → **Configuración del conjunto** si el conjunto usa torre y cómo se llaman los campos de torre y apartamento. Las etiquetas cambian formularios, tablas, filtros, pases, mensajes y exportación sin reescribir datos históricos. Si la torre está desactivada, el campo desaparece de altas y edición, los residentes se guardan solo con apartamento y las cuentas históricas conservan su torre visible. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+![Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.](login-es.webp)
+
+*Ejemplo de la app: Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.*
 
 ## Alta de una cuenta
 
@@ -32,6 +38,18 @@ stateDiagram-v2
   inactiva --> activa: Activar
 ```
 
+![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.*
+
+![Lista de cuentas del conjunto con rol, estado, invitación y acciones de administración.](admin-cuentas-lista-es.webp)
+
+*Ejemplo de la app: Lista de cuentas del conjunto con rol, estado, invitación y acciones de administración.*
+
+![Página de invitación donde la persona invitada define su clave antes de su primer ingreso.](invitacion-es.webp)
+
+*Ejemplo de la app: Página de invitación donde la persona invitada define su clave antes de su primer ingreso.*
+
 ## Invitaciones
 
 - La invitación dura **72 horas**, sirve una sola vez y se regenera desde la misma cuenta.
@@ -42,12 +60,36 @@ stateDiagram-v2
 - La invitación se envía solo si hay una URL pública HTTPS válida; si no, queda el enlace manual (en HTTP local usa el origen del navegador).
 - La invitación se redacta en el idioma guardado en la cuenta invitada; si no tiene preferencia, usa el idioma activo de la petición de quien la envía y, por defecto, español. El selector de la cabecera actualiza la preferencia de la cuenta con sesión iniciada.
 
+![Página de invitación donde la persona invitada define su clave antes de su primer ingreso.](invitacion-es.webp)
+
+*Ejemplo de la app: Página de invitación donde la persona invitada define su clave antes de su primer ingreso.*
+
+![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.*
+
 ## Contraseña y 2FA
 
 - La clave debe tener entre 8 y 72 caracteres; los acentos y emojis cuentan como varios. Se cambia en **Mi perfil** (`/cuenta` → **Cambiar mi clave**).
 - Cuando la cuenta ya está activa, administración puede asignar una clave desde **Cuentas**.
 - **2FA TOTP obligatorio** para administración y plataforma: sin código de 6 dígitos no se entra a `/admin` ni a `/plataforma`. Guarda y residente pueden activarlo u omitirlo.
 - Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+![Segundo factor: la app pide el código de 6 dígitos de la app TOTP.](login-2fa-es.webp)
+
+*Ejemplo de la app: Segundo factor: la app pide el código de 6 dígitos de la app TOTP.*
+
+![Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.](login-2fa-setup-es.webp)
+
+*Ejemplo de la app: Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.*
+
+![Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.](login-2fa-respaldo-es.webp)
+
+*Ejemplo de la app: Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.*
+
+![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
+
+*Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*
 
 ## Sesión única
 
@@ -57,6 +99,10 @@ stateDiagram-v2
 - Cerrar sesión invalida la sesión en el servidor. Si se pierde el dispositivo, entrar desde otro lo invalida; si sospechas que alguien conoce tu clave, cámbiala desde **Mi perfil** para cerrar todas las cookies de la cuenta.
 - Administración también cierra la sesión de una cuenta al asignarle una clave, al reiniciar su 2FA, al desactivarla o, en plataforma, al regenerar la invitación de un administrador activo.
 - Detalle técnico y operativo: [`docs/sesion-unica.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica.md).
+
+![Aviso en el inicio de sesión cuando la cuenta inició sesión en otro dispositivo y esta sesión se cerró.](sesion-reemplazada-es.webp)
+
+*Ejemplo de la app: Aviso en el inicio de sesión cuando la cuenta inició sesión en otro dispositivo y esta sesión se cerró.*
 
 ## Importar usuarios por CSV
 
@@ -71,6 +117,10 @@ Administración → **Importar usuarios desde CSV** crea cuentas **activas** con
 - Si una fila falla, el resto se importa igual y al final se listan los errores con su número de línea.
 - Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 
+![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.*
+
 ## Contactos y perfil
 
 La administración del conjunto ve el país en modo lectura en `/admin/cuentas`, y cada persona lo ve en **Mi perfil** (`/cuenta`) cuando su cuenta tiene conjunto. Solo la superadministración cambia el país desde `/plataforma`. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
@@ -82,3 +132,7 @@ Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 - **Verificación en dos pasos** y **Cambiar mi clave**. Los botones de acción de cada sección, como **Reconfigurar segundo factor** y **Regenerar códigos de respaldo**, quedan separados entre sí y envuelven sin tocarse en móvil y escritorio.
 
 Detalle técnico de mensajería e invitaciones: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
+
+*Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*

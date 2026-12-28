@@ -2,6 +2,8 @@
 
 # Empresa de seguridad y plataforma
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 Una instalación de VIE puede servir a varias organizaciones. La **organización** es quien opera la app: una empresa de seguridad, una inmobiliaria o la administración de un conjunto. Cada organización tiene uno o varios **conjuntos**, y cada conjunto es la frontera de datos.
 
 ```mermaid
@@ -17,11 +19,23 @@ flowchart TD
 
 «Empresa de seguridad» no es un rol de la app ni una entidad en el modelo: es un tipo de organización. Las cuentas de guarda pertenecen al conjunto, no a la empresa.
 
+![Panel /plataforma del superadministrador con organizaciones, conjuntos y buscador.](plataforma-es.webp)
+
+*Ejemplo de la app: Panel /plataforma del superadministrador con organizaciones, conjuntos y buscador.*
+
 ## Qué hace la empresa de seguridad
 
 - Opera la portería de los conjuntos que tiene a cargo y crea sus organizaciones y conjuntos desde la plataforma.
 - Crea el primer administrador de cada conjunto por invitación y decide la configuración de mensajes de la plataforma.
 - La administración y el consejo de cada conjunto supervisan sus propios datos; la empresa no ve ni modifica datos operativos desde la plataforma.
+
+![Panel /plataforma del superadministrador con organizaciones, conjuntos y buscador.](plataforma-es.webp)
+
+*Ejemplo de la app: Panel /plataforma del superadministrador con organizaciones, conjuntos y buscador.*
+
+![Organización en /plataforma con marca, conjuntos, administradores e invitaciones.](plataforma-organizacion-es.webp)
+
+*Ejemplo de la app: Organización en /plataforma con marca, conjuntos, administradores e invitaciones.*
 
 ## Plataforma
 
@@ -38,9 +52,45 @@ La **superadministración de plataforma** entra por `/login` con el código rese
 
 El primer superadministrador se crea por consola con `seed_platform.py`. Si pierde el teléfono y los códigos de respaldo, la recuperación también es por consola (`seed_platform.py --reset-2fa`). Los pasos de despliegue están en el [README](https://github.com/efsierraa/VIE#readme).
 
+![Organización en /plataforma con marca, conjuntos, administradores e invitaciones.](plataforma-organizacion-es.webp)
+
+*Ejemplo de la app: Organización en /plataforma con marca, conjuntos, administradores e invitaciones.*
+
+![Configuración de integraciones de plataforma: URL pública, correo SMTP y WhatsApp/Twilio.](plataforma-integraciones-es.webp)
+
+*Ejemplo de la app: Configuración de integraciones de plataforma: URL pública, correo SMTP y WhatsApp/Twilio.*
+
+![Configuración global del asistente: activo, clave API cifrada y límite diario.](plataforma-asistente-config-es.webp)
+
+*Ejemplo de la app: Configuración global del asistente: activo, clave API cifrada y límite diario.*
+
+![Uso y costos globales del asistente con gasto, restante, proyección, serie y presupuesto.](plataforma-asistente-uso-es.webp)
+
+*Ejemplo de la app: Uso y costos globales del asistente con gasto, restante, proyección, serie y presupuesto.*
+
+![Estadísticas web y de usuarios en /plataforma con estado actual y ventana de medición.](plataforma-estadisticas-es.webp)
+
+*Ejemplo de la app: Estadísticas web y de usuarios en /plataforma con estado actual y ventana de medición.*
+
+![Tráfico web por periodo con visitas de página, ciudades de origen y gráfica de evolución.](plataforma-trafico-es.webp)
+
+*Ejemplo de la app: Tráfico web por periodo con visitas de página, ciudades de origen y gráfica de evolución.*
+
+![Modo developer en /plataforma para habilitar cuentas y revisar quién tiene el permiso.](plataforma-developer-es.webp)
+
+*Ejemplo de la app: Modo developer en /plataforma para habilitar cuentas y revisar quién tiene el permiso.*
+
+![Pantalla /developer con captura de cámara, etiqueta de la guía, video y envío de la captura a soporte.](developer-es.webp)
+
+*Ejemplo de la app: Pantalla /developer con captura de cámara, etiqueta de la guía, video y envío de la captura a soporte.*
+
 ## Marca de la organización
 
 En `/plataforma`, cada organización tiene una tarjeta **Marca de la organización** donde la superadministración define su tema de color y logo base, con **Vista previa** antes de guardar. Esa marca aplica a todos los Conjuntos de la Organización —pasados, presentes y futuros— mientras el Conjunto no tenga personalización propia; el `admin` del Conjunto solo edita el override de su Conjunto en `/admin` y puede volver a heredar. Los cambios de Organización quedan en una auditoría propia y los del Conjunto en el control de ediciones. El logo se valida y convierte a PNG en el servidor; se aceptan PNG, JPG o WebP estáticos de hasta 2 MB y 4 MP (máximo 512 px y 256 KB de salida), sin SVG, HTML ni animaciones. `/login` sigue con la marca VIE; `/reclamo/<token>` usa la marca del Conjunto.
+
+![Organización en /plataforma con marca, conjuntos, administradores e invitaciones.](plataforma-organizacion-es.webp)
+
+*Ejemplo de la app: Organización en /plataforma con marca, conjuntos, administradores e invitaciones.*
 
 ## Aislamiento y login
 
@@ -48,6 +98,22 @@ En `/plataforma`, cada organización tiene una tarjeta **Marca de la organizaci�
 - **Aislamiento:** visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un usuario de otro conjunto recibe 404 o 400, nunca datos ajenos.
 - **Conjunto inactivo:** bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
 - **Datos heredados:** al arrancar se migran a «Organización principal / Conjunto principal» con código `principal`. Los códigos de conjunto son únicos sin distinguir mayúsculas.
+
+![Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.](login-es.webp)
+
+*Ejemplo de la app: Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.*
+
+![Segundo factor: la app pide el código de 6 dígitos de la app TOTP.](login-2fa-es.webp)
+
+*Ejemplo de la app: Segundo factor: la app pide el código de 6 dígitos de la app TOTP.*
+
+![Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.](login-2fa-setup-es.webp)
+
+*Ejemplo de la app: Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.*
+
+![Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.](login-2fa-respaldo-es.webp)
+
+*Ejemplo de la app: Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.*
 
 ## Mensajes e invitaciones
 
@@ -60,6 +126,14 @@ Cada administrador de conjunto decide en `/admin` si su conjunto usa correo y Wh
 - Los interruptores por conjunto nacen así: correo encendido (si hay SMTP y maestro) y WhatsApp apagado.
 
 La guía operativa de URL pública, SMTP, Twilio, plantillas, costos y diagnóstico está solo en el repositorio: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) y [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+![Configuración de integraciones de plataforma: URL pública, correo SMTP y WhatsApp/Twilio.](plataforma-integraciones-es.webp)
+
+*Ejemplo de la app: Configuración de integraciones de plataforma: URL pública, correo SMTP y WhatsApp/Twilio.*
+
+![Página de invitación donde la persona invitada define su clave antes de su primer ingreso.](invitacion-es.webp)
+
+*Ejemplo de la app: Página de invitación donde la persona invitada define su clave antes de su primer ingreso.*
 
 ## Suscripciones y landing
 
@@ -111,6 +185,10 @@ La persona de superadministración entra por `/login` con el código `plataforma
 **Referencia duplicada y errores frecuentes.** Una referencia se usa una vez por pago dentro de la misma suscripción. Si ya existe, la API no extiende otro mes, devuelve un error y deja la solicitud pendiente; no le digas a la persona que el pago quedó aplicado. Otras respuestas frecuentes: sesión vencida (vuelve a entrar), sin permisos (la cuenta no es de superadministración), solicitud ya atendida o inexistente (recarga el panel), monto inválido (debe ser entero positivo en COP), referencia mayor a 500 caracteres y monto distinto (se acepta y queda anotado). Un conjunto desactivado por la plataforma no se reactiva con un pago manual. Una solicitud pendiente no frena la purga de una prueba gratuita vencida.
 
 El detalle técnico y el contrato de la API están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+![Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.](plataforma-pagos-manuales-es.webp)
+
+*Ejemplo de la app: Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.*
 
 ### Suscripción por CSV desde plataforma
 
@@ -166,6 +244,26 @@ Cada Conjunto importado recibe un enlace público `/suscripcion/estado/<checkout
 
 La operación queda auditada en `EditLog` y solo está disponible para superadministración. Quitar la tarjeta o los endpoints no afecta las suscripciones ya creadas; limpiar un lote importado es una operación manual y destructiva que requiere aprobación previa. El detalle técnico está en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Suscripción por CSV desde /plataforma: organización, archivo, vista previa y enlaces de cobro.](plataforma-suscripciones-csv-es.webp)
+
+*Ejemplo de la app: Suscripción por CSV desde /plataforma: organización, archivo, vista previa y enlaces de cobro.*
+
+![Página pública de venta con planes, prueba gratuita de 30 días y aviso de datos personales.](suscribirse-es.webp)
+
+*Ejemplo de la app: Página pública de venta con planes, prueba gratuita de 30 días y aviso de datos personales.*
+
+![Gestión de la suscripción del conjunto: estado, vigencia, pagos y plan Organización.](suscripcion-es.webp)
+
+*Ejemplo de la app: Gestión de la suscripción del conjunto: estado, vigencia, pagos y plan Organización.*
+
+![Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.](plataforma-pagos-manuales-es.webp)
+
+*Ejemplo de la app: Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.*
+
 ## Cuentas del personal
 
 La empresa y la administración del conjunto crean cuentas de `guarda`, `piscina` y `admin` por invitación o CSV. Ver [Cuentas](cuentas). Para la configuración de 2FA y recuperación, ver [Administración](administracion).
+
+![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.*

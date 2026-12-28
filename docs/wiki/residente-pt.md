@@ -2,6 +2,8 @@
 
 # Morador
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 A conta de morador entra por `/login` com o código do condomínio e seu usuário. Em `/residente` estão **Minha residência**, **Nova visita**, **Minhas visitas**, **Minhas encomendas** e as encomendas na portaria.
 
 ## Visitas
@@ -19,6 +21,18 @@ O e-mail do visitante é guardado cifrado como PII junto com seu hash. Só você
 
 Na nova visita o número do documento é opcional e, se você o escrever, fica como referência manual: o morador normalmente não tem o documento físico do visitante. Se você tiver câmera, também pode escanear o código do documento. Ver [Documentos de identidade](documentos-de-identidad-pt).
 
+![Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.](residente-pt.webp)
+
+*Exemplo do app: Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.*
+
+![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
+
+*Exemplo do app: Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.*
+
+![Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.](residente-visitas-pt.webp)
+
+*Exemplo do app: Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.*
+
 ## Encomendas
 
 - Quando chega uma encomenda com sua conta, o aplicativo avisa você e a mostra em **Encomendas na portaria** com foto, descrição, código curto e o QR ou código de barras para reclamá-la.
@@ -32,16 +46,36 @@ Na nova visita o número do documento é opcional e, se você o escrever, fica c
 
 Em **Minhas encomendas** você vê os estados da encomenda e confirma ou disputa a entrega. O registro e os avisos de encomendas continuam usando os canais ativos de sua conta; o reenvio manual do passe de uma encomenda por e-mail vai ao contato guardado, nunca a um endereço livre. O processo completo está em [Encomendas](paquetes-pt).
 
+![Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.](residente-paquetes-pt.webp)
+
+*Exemplo do app: Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.*
+
+![Página pública de retirada com o código da encomenda e as instruções para buscar sem entrar.](reclamo-paquete-pt.webp)
+
+*Exemplo do app: Página pública de retirada com o código da encomenda e as instruções para buscar sem entrar.*
+
 ## Perfil e códigos
 
 Em **Meu perfil** (`/cuenta`) você atualiza seus dados, celular e e-mail, altera sua senha e ativa a verificação em duas etapas (opcional para morador). O celular (móvel com WhatsApp) e o e-mail são opcionais; se você os registrar, recebe os avisos de encomendas nos canais ativos de sua conta. O e-mail da sua conta não é usado como e-mail do visitante: o do visitante é indicado em cada visita e fica na visita.
 
 O formato dos códigos do condomínio é decidido pela administração: aplica-se a todos os passes de visita e reclamações de encomenda do condomínio, incluindo os que você gera, compartilha ou baixa, e é o mesmo para moradores, guardas e administração. Em `/cuenta` você vê o formato atual sem controle para alterá-lo. Os visores da portaria aceitam tanto código de barras quanto QR.
 
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
+
 ## Suporte
 
 Qualquer conta autenticada pode abrir `/soporte` e enviar um relato com capturas ou um vídeo curto. Ver [Suporte](soporte-pt).
 
+![Formulário /soporte para enviar erro, sugestão ou outro relato com anexos e consentimento.](soporte-pt.webp)
+
+*Exemplo do app: Formulário /soporte para enviar erro, sugestão ou outro relato com anexos e consentimento.*
+
 ## Torre e rótulos configuráveis
 
 Os rótulos da sua residência, passes e destinos são definidos pela administração em `/admin`. Se o condomínio não usa torre, sua residência exige apenas apartamento e os formulários ocultam a torre; se sua conta conserva uma torre histórica, as telas e passes continuam mostrando-a. O formato do destino nos passes usa os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+
+![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
+
+*Exemplo do app: Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.*

@@ -2,6 +2,8 @@
 
 # Visitas QR
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 Módulo de controle de visitantes: o morador gera um passe de uso único, a portaria o valida e a administração supervisiona o histórico. O papel do visitante só classifica a visita; não concede permissões nem muda o fluxo do passe.
 
 ## Fluxo
@@ -20,6 +22,10 @@ sequenceDiagram
   A->>A: Supervisiona e filtra em /admin/historial
 ```
 
+![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
+
+*Exemplo do app: Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.*
+
 ## Estados
 
 | Estado | Significado | Como chega | O que se pode fazer |
@@ -30,6 +36,14 @@ sequenceDiagram
 | `cancelada` | A visita não foi usada. | Cancelamento de uma visita `pendiente`. | Apenas consultar; fica congelada. |
 
 Uma visita `dentro` cujo passe vence passa para `finalizada` automaticamente, com hora de saída igual à expiração e a observação «salida automática». Os estados terminais (`finalizada` e `cancelada`) são purgados aos 12 meses; `pendiente` e `dentro` não são purgados.
+
+![Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.](residente-visitas-pt.webp)
+
+*Exemplo do app: Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.*
+
+![Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.](guarda-visita-resultado-pt.webp)
+
+*Exemplo do app: Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.*
 
 ## Criar e compartilhar o passe
 
@@ -57,6 +71,10 @@ O e-mail do passe leva texto simples e HTML com a imagem PNG inline do QR ou có
 | `sin_contacto` | A visita não tem e-mail guardado. |
 | `limitado` | Ao criar a visita foi atingido o limite de envios; o e-mail não foi enfileirado. |
 
+![Cartão do passe de visita na portaria com código, status do e-mail e ações para compartilhar, reenviar ou baixar.](guarda-pase-pt.webp)
+
+*Exemplo do app: Cartão do passe de visita na portaria com código, status do e-mail e ações para compartilhar, reenviar ou baixar.*
+
 ### Reenvio por e-mail e limites
 
 - O morador dono, o vigilante e a administração do condomínio podem reenviar o passe de uma visita `pendiente` (vigente) ou `dentro` pela ficha do passe. O servidor envia **somente ao e-mail guardado**; não aceita outro endereço na solicitação.
@@ -65,11 +83,31 @@ O e-mail do passe leva texto simples e HTML com a imagem PNG inline do QR ou có
 - Os limites vivem na memória do processo: 10 envios a cada 10 minutos por rota e IP, 20 a cada 10 minutos por conta, 120 a cada 10 minutos por condomínio, no máximo 3 envios por hora por visita contando o automático e espera de 60 segundos entre envios da mesma visita. Se o cupo encher ao criar, a visita é guardada e o aviso fica `limitado`; num reenvio explícito responde `429` com `Retry-After`.
 - Não há nova tentativa automática se o processo reiniciar, e os cupos reiniciam com ele; o reenvio manual continua disponível. Os cupos não são compartilhados entre instâncias: escalar para várias instâncias exige um armazenamento compartilhado.
 
+![Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.](admin-pase-pt.webp)
+
+*Exemplo do app: Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.*
+
 ### Formato do código
 
 - O **código de barras** Code128 é o padrão. Leva `CODIGO-TIMESTAMP` e é uma alternativa válida para digitar ou escanear.
 - Apenas a **administração do condomínio** pode escolher entre **código de barras** e **QR** em **Meu perfil** (`/cuenta`). O QR leva um token assinado com HMAC. O formato é guardado no condomínio e se aplica a todos os passes que são criados, reemitidos, compartilhados ou baixados, independentemente do papel.
 - Os visores da portaria aceitam sempre os dois formatos, independentemente da configuração atual: QR com a câmera e código de barras com leitor USB ou câmera.
+
+![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
+
+*Exemplo do app: Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.*
+
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
+
+![Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.](residente-pt.webp)
+
+*Exemplo do app: Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.*
+
+![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
+
+*Exemplo do app: Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.*
 
 ## Registrar entrada e saída
 
@@ -83,6 +121,14 @@ Em `/guarda` o guarda escolhe o modo **Entrada** ou **Saída** e usa o leitor US
 
 As visitas ativas (`pendiente` e `dentro`) são consultadas em `/guarda` com busca e paginação.
 
+![Tela /guarda para ler passes de visita com leitor USB ou câmera, escolher Entrada ou Saída e ver visitas ativas.](guarda-visitas-pt.webp)
+
+*Exemplo do app: Tela /guarda para ler passes de visita com leitor USB ou câmera, escolher Entrada ou Saída e ver visitas ativas.*
+
+![Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.](guarda-visita-resultado-pt.webp)
+
+*Exemplo do app: Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.*
+
 ## Entrada manual na portaria
 
 O guarda registra entradas manuais em `/guarda`:
@@ -92,6 +138,14 @@ O guarda registra entradas manuais em `/guarda`:
 - Se houver e-mail e o canal estiver ativo, ao registrar a entrada o envio do passe por e-mail é enfileirado em segundo plano; o vigilante vê o estado do aviso.
 - O vigilante pode editar suas próprias entradas manuais enquanto estiverem `pendiente` ou `dentro` e dentro da primeira hora, incluindo o e-mail do visitante; vê o endereço nessa ficha editável. Uma visita manual com saída registrada ou cancelada fica congelada e não pode ser editada.
 - Em visitas históricas sem celular, o número continua consultável e o contato anterior é preservado; ao editar uma visita ativa, mantém-se um celular legado que não mude e o contato pode ser completado.
+
+![Formulário de entrada manual na portaria com dados do visitante, contato, papel, destino e documento.](guarda-ingreso-manual-pt.webp)
+
+*Exemplo do app: Formulário de entrada manual na portaria com dados do visitante, contato, papel, destino e documento.*
+
+![Campo de identificação com tipo de documento, número e opções de receber por código, foto ou número manual.](documento-campo-pt.webp)
+
+*Exemplo do app: Campo de identificação com tipo de documento, número e opções de receber por código, foto ou número manual.*
 
 ## Administração e histórico
 
@@ -105,3 +159,11 @@ Em `/admin/historial` → **Entradas**, a administração filtra por data, estad
 Os formulários, passes, filtros e exportação de visitas usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários ocultam o campo de torre e as visitas novas são registradas apenas com apartamento; as visitas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 Detalhes técnicos para desenvolvimento: [`docs/roles-visitante-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-pt.md), [`docs/codigos-generados-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-pt.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+
+![Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.](admin-historial-pt.webp)
+
+*Exemplo do app: Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.*
+
+![Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.](admin-pase-pt.webp)
+
+*Exemplo do app: Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.*

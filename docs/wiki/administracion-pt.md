@@ -2,7 +2,13 @@
 
 # Administração
 
+**Exemplos do app:** cada funcionalidade descrita inclui capturas reais do app neste idioma; o assistente de suporte pode devolvê-las em suas respostas.
+
 A conta de administração pertence a um condomínio e entra por `/login` com o código do condomínio e seu usuário. O segundo fator TOTP é obrigatório: sem o código de 6 dígitos não se entra em `/admin`.
+
+![Painel /admin com disputas abertas, métricas do dia, acesso ao assistente e cartão de encomendas por CSV.](admin-inicio-pt.webp)
+
+*Exemplo do app: Painel /admin com disputas abertas, métricas do dia, acesso ao assistente e cartão de encomendas por CSV.*
 
 ## Primeiro acesso e 2FA
 
@@ -12,6 +18,22 @@ A conta de administração pertence a um condomínio e entra por `/login` com o 
 4. Guarde os 8 códigos de backup; eles são mostrados uma única vez e cada um serve uma única vez.
 
 No uso diário você digita o código atual (ou um backup). São 5 tentativas a cada 5 minutos; na sexta o aplicativo responde `429`. Administração e plataforma não podem desativar o 2FA; guarda e morador o usam de forma opcional. O guia completo e a recuperação estão em [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
+
+![Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.](login-pt.webp)
+
+*Exemplo do app: Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.*
+
+![Segundo fator: o app pede o código de 6 dígitos do app TOTP.](login-2fa-pt.webp)
+
+*Exemplo do app: Segundo fator: o app pede o código de 6 dígitos do app TOTP.*
+
+![Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.](login-2fa-setup-pt.webp)
+
+*Exemplo do app: Primeiro acesso da administração: QR e segredo para ativar o segundo fator em um app TOTP.*
+
+![Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.](login-2fa-respaldo-pt.webp)
+
+*Exemplo do app: Códigos de reserva de uso único exibidos uma única vez ao ativar o segundo fator.*
 
 ## Início
 
@@ -23,17 +45,29 @@ No uso diário você digita o código atual (ou um backup). São 5 tentativas a 
 
 Os interruptores ficam desabilitados se faltar a configuração ou o mestre global da plataforma estiver desligado. Cada mudança fica no controle de edições.
 
+![Painel /admin com disputas abertas, métricas do dia, acesso ao assistente e cartão de encomendas por CSV.](admin-inicio-pt.webp)
+
+*Exemplo do app: Painel /admin com disputas abertas, métricas do dia, acesso ao assistente e cartão de encomendas por CSV.*
+
 ## Configuração de torre e rótulos
 
 Em `/admin` → **Configuração do condomínio** a administração decide se o condomínio usa torre e como se chamam os campos de torre e apartamento (por exemplo **Bloco** e **Departamento**; máximo de 40 caracteres, apenas letras e espaços). A mudança se aplica a formulários, tabelas, filtros, passes, alertas, mensagens e exportação, e fica no controle de edições. Não muda os valores guardados de registros históricos. Os campos «Rótulo para torre» e «Rótulo para apartamento» ficam empilhados em largura total no celular (até 560 px) e compartilham duas colunas alinhadas a partir de 561 px, com controles de 44 px até 700 px e foco visível.
 
 Se o condomínio não usa torre, o campo desaparece de formulários, filtros e validações; um morador é guardado apenas com apartamento. Os registros existentes conservam sua torre e as telas continuam mostrando-a quando existe. A importação CSV mantém as colunas `torre` e `apartamento`: com a torre desativada, `torre` deve existir mas pode ir vazia. O guia completo está em [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md) e sua versão em inglês em [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
+![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
+
+*Exemplo do app: Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.*
+
 ## Marca visual do condomínio
 
 Em `/admin` → **Marca do condomínio**, a administração personaliza o tema de cor e o logo do condomínio. O cartão mostra uma **Pré-visualização** do cabeçalho com o tema e o logo escolhidos antes de salvar; o arquivo é validado no navegador e novamente no servidor. São aceitos PNG, JPG ou WebP estáticos de até 2 MB e 4 MP; o aplicativo os converte para PNG de no máximo 512 px por lado e 256 KB, remove metadados e recusa SVG, HTML e animações.
 
 Os temas disponíveis são predefinições curadas (Verde VIE, Azul corporativo, Petróleo e Vinho) e respeitam a CSP sem estilos inline. Se o condomínio não definir tema nem logo, herda a marca base da organização; ao remover o logo ou escolher a opção de herdar, volta à base. Um `admin` só pode alterar a marca do próprio condomínio; `guarda`, `residente` e `piscina` não têm acesso, e a superadministração edita a base da Organização em `/plataforma`. Cada mudança fica no controle de edições do condomínio. O logo é servido versionado e com `nosniff`; `/reclamo/<token>` aplica a marca do condomínio resolvido pelo token. `/login`, o manifest e os ícones PWA mantêm a marca VIE.
+
+![Marca do condomínio com tema de cor, logo, prévia e opção de herdar a marca da organização.](admin-marca-pt.webp)
+
+*Exemplo do app: Marca do condomínio com tema de cor, logo, prévia e opção de herdar a marca da organização.*
 
 ## Fuso horário do condomínio
 
@@ -42,6 +76,10 @@ Em `/admin` → **Configuração do condomínio**, a administração do condomí
 O fuso efetivo é usado nas datas e horas mostradas, no «hoje» das telas, nos limites de dia do histórico e das métricas, nas exportações, nos lembretes de encomendas e na validação, vista prévia e formato de datas do CSV de contingência. As marcas salvas continuam em UTC: mudar o fuso não altera os instantes existentes nem vencimentos, códigos QR ou tokens. O limite diário do assistente de suporte (#212) continua global em UTC e não é reiniciado pelo fuso do condomínio.
 
 A mudança é salva com o mesmo botão **Salvar configuração** e fica no controle de edições. Apenas o papel `admin` do condomínio pode alterá-la; a superadministração, os porteiros, os moradores e a piscina não. Um fuso fora do catálogo do país é recusado com `400`. Detalhes técnicos, catálogo e migração em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
+
+![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
+
+*Exemplo do app: Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.*
 
 ## Contas
 
@@ -56,6 +94,14 @@ Em `/admin/cuentas` você cria e administra as contas do seu condomínio: `admin
 
 Detalhes em [Contas](cuentas-pt).
 
+![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
+
+*Exemplo do app: Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.*
+
+![Lista de contas do condomínio com papel, status, convite e ações de administração.](admin-cuentas-lista-pt.webp)
+
+*Exemplo do app: Lista de contas do condomínio com papel, status, convite e ações de administração.*
+
 ## Encomendas recebidas durante uma queda (CSV)
 
 Se o aplicativo não estava disponível, a portaria registra as encomendas em um modelo CSV e a administração as importa quando o serviço voltar:
@@ -66,6 +112,14 @@ Se o aplicativo não estava disponível, a portaria registra as encomendas em um
 4. A importação fica no **Controle de edições** com seu usuário, a data, as contagens de criadas, duplicadas e rejeitadas, e o nome e hash do arquivo; não guarda o conteúdo das linhas.
 
 Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo arquivo não duplica encomendas (marca única, hash de linha ou guia de uma encomenda que continua na portaria; uma guia de uma encomenda entregue ou histórica pode ser reutilizada). As linhas com estado `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal. Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
+
+![Tela de importação de encomendas recebidas durante uma queda com download da planilha e envio do CSV.](admin-paquetes-csv-pt.webp)
+
+*Exemplo do app: Tela de importação de encomendas recebidas durante uma queda com download da planilha e envio do CSV.*
+
+![Prévia do CSV de encomendas com linhas para criar, duplicadas e rejeitadas antes de confirmar.](admin-paquetes-csv-vista-pt.webp)
+
+*Exemplo do app: Prévia do CSV de encomendas com linhas para criar, duplicadas e rejeitadas antes de confirmar.*
 
 ## Histórico e supervisão
 
@@ -83,6 +137,22 @@ Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo
 
 Os estados e regras de cada módulo estão em [Visitas](visitas-pt), [Encomendas](paquetes-pt) e [Piscina](piscina-pt).
 
+![Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.](admin-historial-pt.webp)
+
+*Exemplo do app: Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.*
+
+![Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.](admin-pase-pt.webp)
+
+*Exemplo do app: Passe reemitido do histórico de administração com código, link de WhatsApp, download e reenvio por e-mail.*
+
+![Passe de retirada de encomenda reemitido do histórico com código, compartilhar e baixar.](admin-pase-paquete-pt.webp)
+
+*Exemplo do app: Passe de retirada de encomenda reemitido do histórico com código, compartilhar e baixar.*
+
+![Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.](admin-historial-piscina-pt.webp)
+
+*Exemplo do app: Aba Piscina do histórico com pessoa, tipo, vínculo, destino, entrada, saída e duração.*
+
 ## Central de disputas
 
 O painel **Disputas abertas** de `/admin` mostra o total de disputas abertas, quantas aguardam a portaria e quantas aguardam o morador, os três casos mais antigos e o acesso a `/admin/disputas`. Quando não há disputas abertas mostra o estado positivo com um link às resolvidas recentes. O menu flutuante inclui **Disputas** com um contador acessível enquanto houver casos abertos.
@@ -90,6 +160,14 @@ O painel **Disputas abertas** de `/admin` mostra o total de disputas abertas, qu
 Em `/admin/disputas` a administração do condomínio filtra por estado (abertas, portaria pendente, aguardando morador e resolvidas de 7, 30 ou 90 dias), texto (referência, destinatário, morador, guia ou descrição), torre, apartamento, data de entrega e ordem. Cada cartão mostra a referência, o destino, o destinatário, o estado das duas partes, a antiguidade desde a entrega (rotulada **Entregue…**), o método de entrega com a isenção e a evidência disponível. **Abrir caso** mostra o detalhe com os dados da entrega, o documento de quem reclamou e sua conferência, a miniatura da foto do pacote (ampliável no visualizador e substituída pelo estado vazio ou apagado se a foto falhar), o histórico de alterações e a ação **Confirmar lado portaria**.
 
 A disputa continua em duas partes: a administração só confirma o lado da portaria e o morador confirma pelo app; se a portaria já confirmou não há botão para resolver pelo morador. Cada confirmação fica no controle de edições. Só entra o papel `admin` do condomínio e casos de outro condomínio respondem `404`. Guia completo em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md) e capturas em [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), e da miniatura da foto em [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+![Central de disputas /admin/disputas com filtros e cartões de casos abertos e resolvidos.](admin-disputas-pt.webp)
+
+*Exemplo do app: Central de disputas /admin/disputas com filtros e cartões de casos abertos e resolvidos.*
+
+![Detalhe de uma disputa com dados da entrega, evidência do documento, foto, histórico e confirmação da portaria.](admin-disputa-caso-pt.webp)
+
+*Exemplo do app: Detalhe de uma disputa com dados da entrega, evidência do documento, foto, histórico e confirmação da portaria.*
 
 ## Assinatura do serviço hospedado
 
@@ -111,8 +189,40 @@ Estados visíveis: **pagamento pendente** (a conta ainda não é ativada), **em 
 
 Se o Mercado Pago não estiver disponível ou falhar, o e-mail de suporte (`soporte@vie-app.co` por padrão) é mostrado e o pagamento manual pode ser solicitado. A superadministração ativa ou estende o plano em `/plataforma`, ativa ou desativa o teste e ajusta sua duração, cupo e dias de aviso, e pode desativar os pagamentos online em `/plataforma → Suscripciones`; o pagamento manual continua disponível. A página pública de acompanhamento sem sessão mostra apenas o estado, a vigência e a referência manual; organização, condomínio, conta e preço aparecem ao entrar como administração. O detalhe técnico, as variáveis e o teste com túnel estão em [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Gestão da assinatura do condomínio: status, vigência, pagamentos e plano Organização.](suscripcion-pt.webp)
+
+*Exemplo do app: Gestão da assinatura do condomínio: status, vigência, pagamentos e plano Organização.*
+
+![Página pública de vendas com planos, teste grátis de 30 dias e aviso de dados pessoais.](suscribirse-pt.webp)
+
+*Exemplo do app: Página pública de vendas com planos, teste grátis de 30 dias e aviso de dados pessoais.*
+
+![Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.](plataforma-pagos-manuales-pt.webp)
+
+*Exemplo do app: Pagamentos manuais em /plataforma com solicitações pendentes, ativação de um mês e histórico.*
+
+![Assinatura por CSV em /plataforma: organização, arquivo, prévia e links de cobrança.](plataforma-suscripciones-csv-pt.webp)
+
+*Exemplo do app: Assinatura por CSV em /plataforma: organização, arquivo, prévia e links de cobrança.*
+
 ## Suporte e perfil
 
 - Em `/admin/soporte` você vê os relatos do condomínio e pode tentar de novo os que ficaram `pendiente` ou `error`.
 - O botão flutuante inclui **Assistente de suporte**, que responde dúvidas de uso com a wiki do VIE e leva a `/soporte` quando não cobre a pergunta. A chave do provedor é configurada em `/plataforma` ou, para o seu conjunto, em `/admin/asistente`; fica salva cifrada e nunca é mostrada. Ver [Assistente de suporte](asistente-de-soporte-pt).
 - Em `/cuenta` (**Meu perfil**) você atualiza seus dados e contatos, altera sua senha, gerencia seu 2FA e, apenas como administração, escolhe o formato dos códigos gerados do condomínio: **código de barras** (padrão) ou **QR**. A escolha fica salva no condomínio e afeta todos os passes e reclamações do condomínio, incluindo os que moradores, guardas e administração criam, reemitem, compartilham ou baixam; os demais papéis veem o formato atual sem controle. Ver [Visitas](visitas-pt) e [Encomendas](paquetes-pt).
+
+![Tela /admin/soporte com os relatos do condomínio e a ação para tentar publicá-los novamente.](admin-soporte-pt.webp)
+
+*Exemplo do app: Tela /admin/soporte com os relatos do condomínio e a ação para tentar publicá-los novamente.*
+
+![Painel Uso e custos do assistente do condomínio com resumo, série diária, usuários e chave própria.](admin-asistente-pt.webp)
+
+*Exemplo do app: Painel Uso e custos do assistente do condomínio com resumo, série diária, usuários e chave própria.*
+
+![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
+
+*Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
+
+![Diálogo Assistente de suporte com resposta, referências da wiki e uma imagem de exemplo do app.](asistente-dialogo-pt.webp)
+
+*Exemplo do app: Diálogo Assistente de suporte com resposta, referências da wiki e uma imagem de exemplo do app.*

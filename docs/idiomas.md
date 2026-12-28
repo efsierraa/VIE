@@ -185,6 +185,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | README del proyecto | `README.md` | `README.en.md` | `README.pt.md` | `README.fr.md` |
 | Portada de la wiki | `docs/wiki/Home.md` | `docs/wiki/Home-en.md` | `docs/wiki/Home-pt.md` | `docs/wiki/Home-fr.md` |
 | Páginas de la wiki por rol y módulo | `docs/wiki/<pagina>.md` | `docs/wiki/<pagina>-en.md` | `docs/wiki/<pagina>-pt.md` | `docs/wiki/<pagina>-fr.md` |
+| Capturas de ejemplo de la wiki | `docs/wiki/<captura>-es.webp` | `docs/wiki/<captura>-en.webp` | `docs/wiki/<captura>-pt.webp` | `docs/wiki/<captura>-fr.webp` |
 | 2FA de administración y plataforma | `docs/2fa-admin.md` | `docs/2fa-admin-en.md` | `docs/2fa-admin-pt.md` | `docs/2fa-admin-fr.md` |
 | Sesión única por cuenta | `docs/sesion-unica.md` | `docs/sesion-unica-en.md` | `docs/sesion-unica-pt.md` | `docs/sesion-unica-fr.md` |
 | Confirmación de paquetes | `docs/paquetes-confirmacion.md` | `docs/paquetes-confirmacion-en.md` | `docs/paquetes-confirmacion-pt.md` | `docs/paquetes-confirmacion-fr.md` |

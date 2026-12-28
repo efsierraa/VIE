@@ -2,7 +2,13 @@
 
 # Administración
 
+**Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
+
 La cuenta de administración pertenece a un conjunto y entra por `/login` con el código del conjunto y su usuario. El segundo factor TOTP es obligatorio: sin código de 6 dígitos no se entra a `/admin`.
+
+![Panel /admin con disputas abiertas, métricas del día, acceso al asistente y tarjeta de paquetes por CSV.](admin-inicio-es.webp)
+
+*Ejemplo de la app: Panel /admin con disputas abiertas, métricas del día, acceso al asistente y tarjeta de paquetes por CSV.*
 
 ## Primer acceso y 2FA
 
@@ -12,6 +18,22 @@ La cuenta de administración pertenece a un conjunto y entra por `/login` con el
 4. Guarda los 8 códigos de respaldo; se muestran una sola vez y cada uno sirve una sola vez.
 
 En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 5 minutos; al sexto la app responde `429`. Administración y plataforma no pueden desactivar el 2FA; guarda y residente sí lo usan de forma opcional. La guía completa y la recuperación están en [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+![Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.](login-es.webp)
+
+*Ejemplo de la app: Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.*
+
+![Segundo factor: la app pide el código de 6 dígitos de la app TOTP.](login-2fa-es.webp)
+
+*Ejemplo de la app: Segundo factor: la app pide el código de 6 dígitos de la app TOTP.*
+
+![Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.](login-2fa-setup-es.webp)
+
+*Ejemplo de la app: Primer acceso de administración: QR y secreto para activar el segundo factor en una app TOTP.*
+
+![Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.](login-2fa-respaldo-es.webp)
+
+*Ejemplo de la app: Códigos de respaldo de un solo uso que se muestran una sola vez al activar el segundo factor.*
 
 ## Inicio
 
@@ -23,17 +45,29 @@ En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 
 
 Los interruptores se deshabilitan si falta la configuración o el maestro global de la plataforma está apagado. Cada cambio queda en el control de ediciones.
 
+![Panel /admin con disputas abiertas, métricas del día, acceso al asistente y tarjeta de paquetes por CSV.](admin-inicio-es.webp)
+
+*Ejemplo de la app: Panel /admin con disputas abiertas, métricas del día, acceso al asistente y tarjeta de paquetes por CSV.*
+
 ## Configuración de torre y etiquetas
 
 En `/admin` → **Configuración del conjunto** la administración decide si el conjunto usa torre y cómo se llaman los campos de torre y apartamento (por ejemplo **Bloque** y **Departamento**; máximo 40 caracteres, solo letras y espacios). El cambio se aplica a formularios, tablas, filtros, pases, alertas, mensajes y exportación, y queda en el control de ediciones. No cambia los valores guardados de registros históricos. Los campos «Etiqueta para torre» y «Etiqueta para apartamento» se apilan a ancho completo en móvil (hasta 560 px) y comparten dos columnas alineadas desde 561 px, con controles de 44 px hasta 700 px y foco visible.
 
 Si el conjunto no usa torre, el campo desaparece de formularios, filtros y validaciones; un residente se guarda solo con apartamento. Los registros existentes conservan su torre y las vistas la siguen mostrando cuando existe. La importación CSV mantiene las columnas `torre` y `apartamento`: con torre desactivada, `torre` debe existir pero puede ir vacía. La guía completa está en [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés en [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
+![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
+
+*Ejemplo de la app: Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.*
+
 ## Marca visual del conjunto
 
 En `/admin` → **Marca del conjunto** la administración personaliza el tema de color y el logo de su conjunto. La tarjeta muestra una **Vista previa** de la cabecera con el tema y el logo elegidos antes de guardar; el archivo se valida en el navegador y otra vez en el servidor. Se aceptan PNG, JPG o WebP estáticos de hasta 2 MB y 4 MP; la app los convierte a PNG de máximo 512 px por lado y 256 KB, elimina metadatos y rechaza SVG, HTML y animaciones.
 
 Los temas disponibles son presets curados (Verde VIE, Azul corporativo, Petróleo y Granate) y respetan la CSP sin estilos inline. Si el conjunto no fija tema o logo, hereda la marca base de su organización; al quitar el logo o elegir la opción de heredar vuelve a esa base. Un `admin` solo puede cambiar la marca de su propio conjunto; `guarda`, `residente` y `piscina` no tienen acceso, y la superadministración edita la base de la Organización desde `/plataforma`. Cada cambio queda en el control de ediciones del conjunto. El logo se sirve versionado y con `nosniff`; `/reclamo/<token>` aplica la marca del conjunto resuelto por el token. `/login`, el manifest y los iconos PWA conservan la marca VIE.
+
+![Marca del conjunto con tema de color, logo, vista previa y opción de heredar la marca de la organización.](admin-marca-es.webp)
+
+*Ejemplo de la app: Marca del conjunto con tema de color, logo, vista previa y opción de heredar la marca de la organización.*
 
 ## Zona horaria del conjunto
 
@@ -42,6 +76,10 @@ En `/admin` → **Configuración del conjunto**, la administración del conjunto
 La zona efectiva se usa en las fechas y horas mostradas, el «hoy» de las pantallas, los límites de día del historial y las métricas, las exportaciones, los recordatorios de paquetes y la validación, vista previa y formato de fechas del CSV de contingencia. Las marcas guardadas siguen en UTC: cambiar la zona no modifica los instantes existentes ni los vencimientos, códigos QR o tokens. El límite diario del asistente de soporte (#212) sigue siendo global en UTC y no se reinicia por la zona del conjunto.
 
 El cambio se guarda con el mismo botón **Guardar configuración** y queda en el control de ediciones. Solo el rol `admin` del conjunto puede cambiarlo; la superadministración, guardas, residentes y piscina no. Una zona fuera del catálogo del país se rechaza con `400`. Detalle técnico, catálogo y migración en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+
+![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
+
+*Ejemplo de la app: Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.*
 
 ## Cuentas
 
@@ -56,6 +94,14 @@ En `/admin/cuentas` creas y administras las cuentas de tu conjunto: `admin`, `gu
 
 Detalle en [Cuentas](cuentas).
 
+![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.*
+
+![Lista de cuentas del conjunto con rol, estado, invitación y acciones de administración.](admin-cuentas-lista-es.webp)
+
+*Ejemplo de la app: Lista de cuentas del conjunto con rol, estado, invitación y acciones de administración.*
+
 ## Paquetes recibidos durante una caída (CSV)
 
 Si la app no estaba disponible, la portería registra los paquetes en una plantilla CSV y administración los importa al volver el servicio:
@@ -66,6 +112,14 @@ Si la app no estaba disponible, la portería registra los paquetes en una planti
 4. La importación queda en el **Control de ediciones** con tu usuario, la fecha, los conteos de creadas, duplicadas y rechazadas, y el nombre y hash del archivo; no guarda el contenido de las filas.
 
 Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo archivo no duplica paquetes (marca única, hash de fila o guía de un paquete que sigue en portería; una guía de un paquete entregado o histórico puede reutilizarse). Las filas con estado `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal. Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+
+![Pantalla de importación de paquetes recibidos durante una caída con descarga de plantilla y carga de CSV.](admin-paquetes-csv-es.webp)
+
+*Ejemplo de la app: Pantalla de importación de paquetes recibidos durante una caída con descarga de plantilla y carga de CSV.*
+
+![Vista previa del CSV de paquetes con filas por crear, duplicadas y rechazadas antes de confirmar.](admin-paquetes-csv-vista-es.webp)
+
+*Ejemplo de la app: Vista previa del CSV de paquetes con filas por crear, duplicadas y rechazadas antes de confirmar.*
 
 ## Historial y supervisión
 
@@ -83,6 +137,22 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](paquetes) y [Piscina](piscina).
 
+![Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
+
+*Ejemplo de la app: Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.*
+
+![Pase reemitido desde el historial de administración con código, enlace de WhatsApp, descarga y reenvío por correo.](admin-pase-es.webp)
+
+*Ejemplo de la app: Pase reemitido desde el historial de administración con código, enlace de WhatsApp, descarga y reenvío por correo.*
+
+![Pase de reclamo de un paquete reemitido desde el historial con código, compartir y descargar.](admin-pase-paquete-es.webp)
+
+*Ejemplo de la app: Pase de reclamo de un paquete reemitido desde el historial con código, compartir y descargar.*
+
+![Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.](admin-historial-piscina-es.webp)
+
+*Ejemplo de la app: Pestaña Piscina del historial con persona, tipo, vínculo, destino, entrada, salida y duración.*
+
 ## Centro de disputas
 
 El panel **Disputas abiertas** de `/admin` muestra el total de disputas abiertas, cuántas esperan portería y cuántas esperan al residente, los tres casos más antiguos y el acceso a `/admin/disputas`. Cuando no hay disputas abiertas muestra el estado positivo con un enlace a las resueltas recientes. El menú flotante incluye **Disputas** con un contador accesible mientras haya casos abiertos.
@@ -90,6 +160,14 @@ El panel **Disputas abiertas** de `/admin` muestra el total de disputas abiertas
 En `/admin/disputas` la administración del conjunto filtra por estado (abiertas, portería pendiente, esperando residente y resueltas de 7, 30 o 90 días), texto (referencia, destinatario, residente, guía o descripción), torre, apartamento, fecha de entrega y orden. Cada tarjeta muestra la referencia, el destino, el destinatario, el estado de las dos partes, la antigüedad desde la entrega (rotulada **Entregado hace…**), el método de entrega con su exoneración y la evidencia disponible. **Abrir caso** muestra el detalle con los datos de la entrega, el documento de quien reclamó y su cotejo, la miniatura de la foto del paquete (ampliable en el visor y sustituida por el estado vacío o de borrada si la foto falla), el historial de cambios y la acción **Confirmar lado portería**.
 
 La disputa sigue siendo de dos partes: la administración solo confirma el lado de portería y el residente confirma desde su app; si ya confirmó portería no hay botón para resolver por el residente. Cada confirmación queda en el control de ediciones. Solo entra el rol `admin` del conjunto y los casos de otro conjunto responden `404`. Guía completa en [`docs/centro-disputas-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin.md) y capturas en [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), y de la miniatura de la foto en [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+![Centro de disputas /admin/disputas con filtros y tarjetas de casos abiertos y resueltos.](admin-disputas-es.webp)
+
+*Ejemplo de la app: Centro de disputas /admin/disputas con filtros y tarjetas de casos abiertos y resueltos.*
+
+![Detalle de una disputa con datos de entrega, evidencia del documento, foto, historial y confirmación de portería.](admin-disputa-caso-es.webp)
+
+*Ejemplo de la app: Detalle de una disputa con datos de entrega, evidencia del documento, foto, historial y confirmación de portería.*
 
 ## Suscripciones del servicio alojado
 
@@ -111,8 +189,40 @@ Estados visibles: **pendiente de pago** (la cuenta aún no se activa), **en prue
 
 Si Mercado Pago no está disponible o falla, se muestra el correo de soporte (`soporte@vie-app.co` por defecto) y se puede solicitar pago manual. Superadministración activa o extiende el plan desde `/plataforma`, activa o desactiva la prueba y ajusta su duración, cupo y días de aviso, y puede deshabilitar los pagos en línea en `/plataforma → Suscripciones`; el pago manual sigue disponible. La página pública de seguimiento sin sesión muestra solo el estado, la vigencia y la referencia manual; organización, conjunto, cuenta y precio se ven al entrar como administración. El detalle técnico, las variables y la prueba con túnel están en [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Gestión de la suscripción del conjunto: estado, vigencia, pagos y plan Organización.](suscripcion-es.webp)
+
+*Ejemplo de la app: Gestión de la suscripción del conjunto: estado, vigencia, pagos y plan Organización.*
+
+![Página pública de venta con planes, prueba gratuita de 30 días y aviso de datos personales.](suscribirse-es.webp)
+
+*Ejemplo de la app: Página pública de venta con planes, prueba gratuita de 30 días y aviso de datos personales.*
+
+![Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.](plataforma-pagos-manuales-es.webp)
+
+*Ejemplo de la app: Pagos manuales en /plataforma con solicitudes pendientes, activación de un mes e historial.*
+
+![Suscripción por CSV desde /plataforma: organización, archivo, vista previa y enlaces de cobro.](plataforma-suscripciones-csv-es.webp)
+
+*Ejemplo de la app: Suscripción por CSV desde /plataforma: organización, archivo, vista previa y enlaces de cobro.*
+
 ## Soporte y perfil
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.
 - El botón flotante incluye **Asistente de soporte**, que responde dudas de uso con la wiki de VIE y enlaza a `/soporte` cuando no cubre la pregunta. La clave del proveedor se configura desde `/plataforma` o, para tu conjunto, desde `/admin/asistente`; se guarda cifrada y nunca se muestra. Ver [Asistente de soporte](asistente-de-soporte).
 - En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados del conjunto: **código de barras** (predeterminado) o **QR**. La elección se guarda en el conjunto y afecta todos los pases y reclamos del conjunto, incluidos los que crean, reemiten, comparten o descargan residentes, guardas y administración; el resto de los roles ve el formato actual sin control. Ver [Visitas](visitas) y [Paquetes](paquetes).
+
+![Pantalla /admin/soporte con los reportes del conjunto y la acción para reintentar publicarlos.](admin-soporte-es.webp)
+
+*Ejemplo de la app: Pantalla /admin/soporte con los reportes del conjunto y la acción para reintentar publicarlos.*
+
+![Panel Uso y costos del asistente del conjunto con resumen, serie diaria, usuarios y clave propia.](admin-asistente-es.webp)
+
+*Ejemplo de la app: Panel Uso y costos del asistente del conjunto con resumen, serie diaria, usuarios y clave propia.*
+
+![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
+
+*Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*
+
+![Diálogo Asistente de soporte con respuesta, referencias a la wiki y una imagen de ejemplo de la app.](asistente-dialogo-es.webp)
+
+*Ejemplo de la app: Diálogo Asistente de soporte con respuesta, referencias a la wiki y una imagen de ejemplo de la app.*

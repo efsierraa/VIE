@@ -416,6 +416,39 @@ def test_imagen_wiki_endpoint_protegido(client):
     ).status_code == 401
 
 
+def test_imagenes_localizadas_de_la_wiki_llegan_al_asistente(client):
+    paginas = {p.slug: p for p in _paginas_docs_wiki()}
+    assert any(
+        img.archivo == "guarda-visitas-es.webp" and "guarda" in img.alt.lower()
+        for img in paginas["guarda"].imagenes
+    )
+    assert any(
+        img.archivo == "guarda-visitas-en.webp"
+        for img in paginas["guarda-en"].imagenes
+    )
+    valida = asistente.validar_respuesta_modelo(
+        {
+            "texto": "En portería se escanea el pase de visita.",
+            "slugs": ["guarda"],
+            "imagenes": [
+                {"archivo": "guarda-visitas-es.webp"},
+                {"archivo": "guarda-visitas-en.webp"},
+            ],
+        },
+        paginas,
+    )
+    assert valida["sin_cobertura"] is False
+    assert [img["archivo"] for img in valida["imagenes"]] == ["guarda-visitas-es.webp"]
+    assert valida["imagenes"][0]["url"] == "/api/asistente/imagen/guarda-visitas-es.webp"
+    datos, mime = asistente.leer_imagen_wiki("guarda-visitas-es.webp")
+    assert mime == "image/webp"
+    assert datos[:4] == b"RIFF" and datos[8:12] == b"WEBP"
+    login(client, "guarda1")
+    r = client.get("/api/asistente/imagen/guarda-visitas-es.webp")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/webp")
+
+
 def test_validar_respuesta_modelo_rechaza_url_externa():
     paginas = {p.slug: p for p in _paginas_docs_wiki()}
     with pytest.raises(asistente.ModeloError):

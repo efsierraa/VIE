@@ -2,6 +2,8 @@
 
 # Security company and platform
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 A VIE installation can serve several organizations. The **organization** operates the app: a security company, a real estate company, or a community administration. Each organization has one or more **communities**, and each community is a data boundary.
 
 ```mermaid
@@ -17,11 +19,23 @@ flowchart TD
 
 "Security company" is not an app role or an entity in the model: it is a type of organization. Guard accounts belong to the community, not to the company.
 
+![Superadmin /plataforma panel with organizations, communities and search.](plataforma-en.webp)
+
+*App example: Superadmin /plataforma panel with organizations, communities and search.*
+
 ## What the security company does
 
 - Operates the gate for the communities it manages and creates its organizations and communities from the platform.
 - Creates the first administrator of each community by invitation and decides the platform's messaging settings.
 - Each community's administration and board supervise their own data; the company does not see or change operational data from the platform.
+
+![Superadmin /plataforma panel with organizations, communities and search.](plataforma-en.webp)
+
+*App example: Superadmin /plataforma panel with organizations, communities and search.*
+
+![Organization in /plataforma with brand, communities, administrators and invitations.](plataforma-organizacion-en.webp)
+
+*App example: Organization in /plataforma with brand, communities, administrators and invitations.*
 
 ## Platform
 
@@ -38,9 +52,45 @@ flowchart TD
 
 The first superadministrator is created from the console with `seed_platform.py`. If the phone and backup codes are lost, recovery is also done from the console (`seed_platform.py --reset-2fa`). Deployment steps are in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md).
 
+![Organization in /plataforma with brand, communities, administrators and invitations.](plataforma-organizacion-en.webp)
+
+*App example: Organization in /plataforma with brand, communities, administrators and invitations.*
+
+![Platform integration settings: public URL, SMTP email and WhatsApp/Twilio.](plataforma-integraciones-en.webp)
+
+*App example: Platform integration settings: public URL, SMTP email and WhatsApp/Twilio.*
+
+![Global assistant settings: active switch, encrypted API key and daily limit.](plataforma-asistente-config-en.webp)
+
+*App example: Global assistant settings: active switch, encrypted API key and daily limit.*
+
+![Global assistant usage and costs with spend, remaining, projection, series and budget.](plataforma-asistente-uso-en.webp)
+
+*App example: Global assistant usage and costs with spend, remaining, projection, series and budget.*
+
+![Web and user statistics in /plataforma with current status and measurement window.](plataforma-estadisticas-en.webp)
+
+*App example: Web and user statistics in /plataforma with current status and measurement window.*
+
+![Web traffic for the period with page views, origin cities and evolution chart.](plataforma-trafico-en.webp)
+
+*App example: Web traffic for the period with page views, origin cities and evolution chart.*
+
+![Developer mode in /plataforma to enable accounts and review who holds the permission.](plataforma-developer-en.webp)
+
+*App example: Developer mode in /plataforma to enable accounts and review who holds the permission.*
+
+![Developer screen with camera capture, label reading, video and sending the capture to support.](developer-en.webp)
+
+*App example: Developer screen with camera capture, label reading, video and sending the capture to support.*
+
 ## Organization brand
 
 In `/plataforma`, each organization has an **Organization brand** card where platform superadministration sets its base color theme and logo, with a **Preview** before saving. That brand applies to every building in the organization — past, present, and future — unless the building has its own customization; the building's `admin` only edits that building's override in `/admin` and can inherit again. Organization changes are kept in their own audit log and building changes in the edit log. The logo is validated and converted to PNG on the server; static PNG, JPG, or WebP files up to 2 MB and 4 MP are accepted (at most 512 px and 256 KB of output), without SVG, HTML, or animations. `/login` keeps the VIE brand; `/reclamo/<token>` uses the building's brand.
+
+![Organization in /plataforma with brand, communities, administrators and invitations.](plataforma-organizacion-en.webp)
+
+*App example: Organization in /plataforma with brand, communities, administrators and invitations.*
 
 ## Isolation and login
 
@@ -48,6 +98,22 @@ In `/plataforma`, each organization has an **Organization brand** card where pla
 - **Isolation:** visits, packages, pool, accounts, and history are filtered by community. A user from another community receives 404 or 400, never someone else's data.
 - **Inactive community:** blocks login and open sessions for its users; data remains intact.
 - **Legacy data:** on startup, legacy data is migrated to "Main organization / Main community" with code `principal`. Community codes are unique regardless of case.
+
+![Sign-in with the community code, username, password and the language selector in the header.](login-en.webp)
+
+*App example: Sign-in with the community code, username, password and the language selector in the header.*
+
+![Second factor: the app asks for the 6-digit code from your TOTP app.](login-2fa-en.webp)
+
+*App example: Second factor: the app asks for the 6-digit code from your TOTP app.*
+
+![First administration sign-in: QR code and secret to enable the second factor in a TOTP app.](login-2fa-setup-en.webp)
+
+*App example: First administration sign-in: QR code and secret to enable the second factor in a TOTP app.*
+
+![Single-use backup codes shown only once when the second factor is enabled.](login-2fa-respaldo-en.webp)
+
+*App example: Single-use backup codes shown only once when the second factor is enabled.*
 
 ## Messages and invitations
 
@@ -60,6 +126,14 @@ Each community administrator decides in `/admin` whether their community uses em
 - Community switches start as follows: email on (if SMTP and the master switch are available) and WhatsApp off.
 
 The operating guide for public URL, SMTP, Twilio, templates, costs, and diagnostics lives only in the repository: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) and [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+![Platform integration settings: public URL, SMTP email and WhatsApp/Twilio.](plataforma-integraciones-en.webp)
+
+*App example: Platform integration settings: public URL, SMTP email and WhatsApp/Twilio.*
+
+![Invitation page where the invited person sets a password before signing in for the first time.](invitacion-en.webp)
+
+*App example: Invitation page where the invited person sets a password before signing in for the first time.*
 
 ## Subscriptions and landing page
 
@@ -111,6 +185,10 @@ Superadministration signs in at `/login` with code `plataforma` and 2FA. The pat
 **Duplicate reference and common errors.** A reference is used once per payment within the same subscription. If it already exists, the API adds no extra month, returns an error, and leaves the request pending; do not tell the user the payment was applied. Other frequent responses: expired session (sign in again), no permission (the account is not superadministration), request already handled or nonexistent (reload the panel), invalid amount (must be a positive whole amount in COP), reference longer than 500 characters, and different amount (accepted and recorded). A community deactivated by the platform is not reactivated by a manual payment. A pending request does not stop the purge of an expired free trial.
 
 Technical detail and the API contract are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
+
+![Manual payments in /plataforma with pending requests, activating a month and history.](plataforma-pagos-manuales-en.webp)
+
+*App example: Manual payments in /plataforma with pending requests, activating a month and history.*
 
 ### CSV subscriptions from the platform
 
@@ -166,6 +244,26 @@ Each imported community gets its own public link `/suscripcion/estado/<checkout_
 
 The operation is audited in `EditLog` and available only to superadministration. Removing the card or endpoints does not affect subscriptions already created; cleaning an imported batch is a manual, destructive operation that requires prior approval. Technical detail is in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![CSV subscriptions from /plataforma: organization, file, preview and payment links.](plataforma-suscripciones-csv-en.webp)
+
+*App example: CSV subscriptions from /plataforma: organization, file, preview and payment links.*
+
+![Public sales page with plans, the 30-day free trial and the personal data notice.](suscribirse-en.webp)
+
+*App example: Public sales page with plans, the 30-day free trial and the personal data notice.*
+
+![Community subscription management: status, term, payments and the Organization plan.](suscripcion-en.webp)
+
+*App example: Community subscription management: status, term, payments and the Organization plan.*
+
+![Manual payments in /plataforma with pending requests, activating a month and history.](plataforma-pagos-manuales-en.webp)
+
+*App example: Manual payments in /plataforma with pending requests, activating a month and history.*
+
 ## Staff accounts
 
 The company and community administration create `guarda`, `piscina`, and `admin` accounts by invitation or CSV. See [Accounts](cuentas-en). For 2FA setup and recovery, see [Administration](administracion-en).
+
+![Accounts screen /admin/cuentas with new account form and CSV user import.](admin-cuentas-en.webp)
+
+*App example: Accounts screen /admin/cuentas with new account form and CSV user import.*

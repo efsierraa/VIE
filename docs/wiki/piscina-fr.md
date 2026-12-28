@@ -2,6 +2,8 @@
 
 # Piscine
 
+**Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
+
 Le compte avec le rôle `piscina` (ou l’administration) enregistre qui se trouve dans l’aire de la piscine. La règle centrale : **un adulte résident entre seul; les enfants n’entrent ni ne sortent jamais seuls**, toujours liés à leur accompagnateur.
 
 **La piscine n’utilise ni laissez-passer de visite ni avis par canal :** elle ne génère aucun laissez-passer, ne demande ni courriel ni cellulaire au visiteur et n’envoie aucune notification par courriel ou WhatsApp. Les registres se consultent à l’écran et dans l’historique de l’administration, sans carte de laissez-passer ni état d’avis.
@@ -21,6 +23,10 @@ flowchart TD
   G --> H[Sortie : confirmer le groupe complet, adulte ou invité avec ses enfants]
 ```
 
+![Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.](piscina-registrar-fr.webp)
+
+*Exemple de l’application : Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.*
+
 ## Règles d’entrée
 
 - **Adulte résident :** seulement un résident actif avec tour et appartement. Il est enregistré comme entrée adulte.
@@ -29,6 +35,10 @@ flowchart TD
 - **Une entrée par personne :** on ne fait pas entrer quelqu’un déjà à l’intérieur : même adulte, même enfant avec son accompagnateur ou même invité avec son nom complet.
 - **Prénoms et nom de famille obligatoires** pour l’adulte, l’invité et les enfants, avec une longueur maximale.
 - **Destination :** une photo de la tour et de l’appartement est conservée à l’entrée; si le résident change d’unité, les anciens registres ne sont pas modifiés.
+
+![Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.](piscina-registrar-fr.webp)
+
+*Exemple de l’application : Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.*
 
 ## Sortie
 
@@ -40,6 +50,14 @@ flowchart TD
 - Un enfant ouvert sans accompagnateur ouvert apparaît dans sa propre carte d’avis (« Aucun accompagnateur ouvert : cette personne ne peut pas sortir seule. Prévenez l’administration. ») et n’a pas de bouton de sortie.
 - La sortie d’un groupe est sérialisée : si deux requêtes tentent de le fermer en même temps, une seule le ferme et l’autre reçoit **404** (« Registro no encontrado o ya fuera de la piscina ») sans modifier l’heure ni le garde.
 - Une entrée d’enfants simultanée à la sortie du même résident est sérialisée avec elle : soit les enfants entrent avant et sortent avec le groupe, soit la sortie se termine d’abord et l’entrée enregistre une nouvelle ligne pour l’adulte. Aucun enfant ne reste ouvert lié à une ligne déjà fermée.
+
+![Écran /piscina avec les groupes actuellement à la piscine, la recherche et le bouton Sortir avec ses enfants.](piscina-ahora-fr.webp)
+
+*Exemple de l’application : Écran /piscina avec les groupes actuellement à la piscine, la recherche et le bouton Sortir avec ses enfants.*
+
+![Boîte de dialogue de confirmation de sortie de la piscine listant l’adulte ou l’invité et ses enfants.](piscina-salida-dialogo-fr.webp)
+
+*Exemple de l’application : Boîte de dialogue de confirmation de sortie de la piscine listant l’adulte ou l’invité et ses enfants.*
 
 ## Écran du rôle
 
@@ -54,6 +72,14 @@ La recherche de **À la piscine maintenant** travaille par groupe : si un membre
 - **Destination exacte :** tour et appartement ensemble (`T4 1005`, `4-1005`, `T4.1005`, ou l’étiquette configurée). La tour seule ou un appartement sans tour ne recherchent pas; les nombres isolés non plus. Si l’immeuble n’utilise pas de tours, on recherche par appartement (`101`, `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident, de l’enfant, de l’invité ou de l’hôte.
 - La pagination conserve le texte recherché.
+
+![Écran /piscina avec les groupes actuellement à la piscine, la recherche et le bouton Sortir avec ses enfants.](piscina-ahora-fr.webp)
+
+*Exemple de l’application : Écran /piscina avec les groupes actuellement à la piscine, la recherche et le bouton Sortir avec ses enfants.*
+
+![Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.](piscina-registrar-fr.webp)
+
+*Exemple de l’application : Carte Enregistrer une entrée à la piscine avec résident sélectionné et options Entre seul, Avec enfants ou Invité.*
 
 ## Supervision de l’administration
 
@@ -70,12 +96,24 @@ Dans **Admin → Historique → Piscine**, l’administration voit toutes les li
 
 L’exportation vers Excel ajoute une feuille **Piscine** avec les mêmes colonnes et « Enregistré par » (qui a enregistré l’entrée). Le tableau de bord de l’administration montre le compteur de personnes actuellement à la piscine.
 
+![Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.](admin-historial-piscina-fr.webp)
+
+*Exemple de l’application : Onglet Piscine de l’historique avec personne, type, lien, destination, entrée, sortie et durée.*
+
 ## Compte du rôle
 
 Le rôle `piscina` se crée depuis **Administration → Comptes** ou par CSV. Il n’habite pas une unité, donc il se crée **sans tour ni appartement**; seuls les résidents exigent ces champs. S’il fait aussi la guérite sur le plan administratif, son compte de garde est un rôle distinct. Voir [Comptes](cuentas-fr).
+
+![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
+
+*Exemple de l’application : Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.*
 
 ## Tour et étiquettes configurables
 
 L’administration décide dans `/admin` si l’immeuble utilise une tour et comment s’appellent les champs. Avec la tour active, un résident exige une tour et un appartement et la recherche de destination les combine (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette configurée). Avec la tour désactivée, le résident exige seulement un appartement, la recherche accepte l’appartement (`101`, `101-A`) ou le nom, et le champ tour disparaît des formulaires et filtres. Les destinations historiques conservent leur tour et s’affichent avec les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 Détail technique : [`docs/piscina-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-fr.md).
+
+![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
+
+*Exemple de l’application : Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.*

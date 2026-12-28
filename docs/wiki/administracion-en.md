@@ -2,7 +2,13 @@
 
 # Administration
 
+**App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
+
 The administration account belongs to one community and signs in through `/login` with the community code and its username. TOTP two-factor authentication is mandatory: without a 6-digit code, you cannot enter `/admin`.
+
+![Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.](admin-inicio-en.webp)
+
+*App example: Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.*
 
 ## First access and 2FA
 
@@ -12,6 +18,22 @@ The administration account belongs to one community and signs in through `/login
 4. Save the 8 backup codes; they are shown only once and each one works only once.
 
 For daily use, enter the current code (or a backup code). There are 5 attempts every 5 minutes; on the sixth, the app responds `429`. Administration and platform cannot disable 2FA; guards and residents use it optionally. The full guide and recovery are in [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).
+
+![Sign-in with the community code, username, password and the language selector in the header.](login-en.webp)
+
+*App example: Sign-in with the community code, username, password and the language selector in the header.*
+
+![Second factor: the app asks for the 6-digit code from your TOTP app.](login-2fa-en.webp)
+
+*App example: Second factor: the app asks for the 6-digit code from your TOTP app.*
+
+![First administration sign-in: QR code and secret to enable the second factor in a TOTP app.](login-2fa-setup-en.webp)
+
+*App example: First administration sign-in: QR code and secret to enable the second factor in a TOTP app.*
+
+![Single-use backup codes shown only once when the second factor is enabled.](login-2fa-respaldo-en.webp)
+
+*App example: Single-use backup codes shown only once when the second factor is enabled.*
 
 ## Home
 
@@ -23,17 +45,29 @@ For daily use, enter the current code (or a backup code). There are 5 attempts e
 
 The switches are disabled if configuration is missing or the platform global master switch is off. Every change is recorded in the edit log.
 
+![Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.](admin-inicio-en.webp)
+
+*App example: Admin /admin dashboard with open disputes, daily metrics, assistant access and outage CSV packages card.*
+
 ## Tower and label configuration
 
 In `/admin` → **Building configuration**, administration decides whether the building uses towers and what the tower and apartment fields are called (for example **Block** and **Department**; up to 40 characters, letters and spaces only). The change applies to forms, tables, filters, passes, alerts, messages, and exports, and is recorded in the edit log. It does not change stored values in historical records. The «Label for tower» and «Label for apartment» fields stack at full width on mobile (up to 560 px) and share two aligned columns from 561 px, with 44 px controls up to 700 px and visible focus.
 
 If the building does not use towers, the field disappears from forms, filters, and validations; a resident is saved with apartment only. Existing records keep their tower and views keep showing it when present. CSV import keeps the `torre` and `apartamento` columns: with towers disabled, `torre` must exist but may be empty. The full guide is in [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md)).
 
+![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
+
+*App example: Community settings in /admin: tower use, tower and apartment labels, time zone and channels.*
+
 ## Building visual brand
 
 In `/admin` → **Building brand**, building administration customizes the building's color theme and logo. The card shows a **Preview** of the header with the selected theme and logo before saving; the file is validated in the browser and again on the server. Static PNG, JPG, or WebP files up to 2 MB and 4 MP are accepted; the app converts them to PNG at up to 512 px per side and 256 KB, removes metadata, and rejects SVG, HTML, and animations.
 
 Available themes are curated presets (VIE Green, Corporate blue, Teal, and Burgundy) and respect the CSP without inline styles. If the building sets no theme or logo, it inherits its organization's base brand; clearing the logo or choosing the inherit option returns to that base. An `admin` can only change their own building's brand; `guarda`, `residente`, and `piscina` have no access, and platform superadministration edits the Organization base from `/plataforma`. Every change is recorded in the building's edit log. The logo is served versioned with `nosniff`; `/reclamo/<token>` applies the brand of the building resolved by the token. `/login`, the manifest, and PWA icons keep the VIE brand.
+
+![Community brand with color theme, logo, preview and option to inherit the organization brand.](admin-marca-en.webp)
+
+*App example: Community brand with color theme, logo, preview and option to inherit the organization brand.*
 
 ## Building time zone
 
@@ -42,6 +76,10 @@ In `/admin` → **Building configuration**, building administration chooses the 
 The effective zone is used for displayed dates and times, “today” on screens, day boundaries in history and metrics, exports, package reminders, and validation, preview, and date formatting in the contingency CSV. Stored timestamps remain in UTC: changing the zone does not modify existing instants, expirations, QR codes, or tokens. The support assistant's daily limit (#212) remains global in UTC and does not reset per building time zone.
 
 The change is saved with the same **Save configuration** button and is recorded in the edit log. Only the building `admin` role can change it; platform superadministration, guards, residents, and pool staff cannot. A zone outside the country catalog is rejected with `400`. Technical details, catalog, and migration are in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
+
+![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
+
+*App example: Community settings in /admin: tower use, tower and apartment labels, time zone and channels.*
 
 ## Accounts
 
@@ -56,6 +94,14 @@ In `/admin/cuentas` you create and manage your community's accounts: `admin`, `g
 
 Details in [Accounts](cuentas-en).
 
+![Accounts screen /admin/cuentas with new account form and CSV user import.](admin-cuentas-en.webp)
+
+*App example: Accounts screen /admin/cuentas with new account form and CSV user import.*
+
+![Community account list with role, status, invitation and administration actions.](admin-cuentas-lista-en.webp)
+
+*App example: Community account list with role, status, invitation and administration actions.*
+
 ## Packages received during an outage (CSV)
 
 If the app was unavailable, the gate records packages on a CSV template and administration imports them when the service returns:
@@ -66,6 +112,14 @@ If the app was unavailable, the gate records packages on a CSV template and admi
 4. The import is recorded in the **Edit log** with your user, date, created/duplicate/rejected counts, and the file name and hash; it does not store row content.
 
 Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again does not duplicate packages (unique mark, row hash, or a tracking number of a package still at the gate; a tracking number from a delivered or historical package may be reused). Rows with `entregado`, `devuelto`, or `cancelado` status are rejected: delivery or cancellation is completed at the gate through the normal flow. Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
+
+![Outage package import screen with template download and CSV upload.](admin-paquetes-csv-en.webp)
+
+*App example: Outage package import screen with template download and CSV upload.*
+
+![CSV preview with rows to create, duplicates and rejected rows before confirming.](admin-paquetes-csv-vista-en.webp)
+
+*App example: CSV preview with rows to create, duplicates and rejected rows before confirming.*
 
 ## History and supervision
 
@@ -83,6 +137,22 @@ Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again do
 
 States and rules for each module are in [Visits](visitas-en), [Packages](paquetes-en), and [Pool](piscina-en).
 
+![Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.](admin-historial-en.webp)
+
+*App example: Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.*
+
+![Pass reissued from admin history with code, WhatsApp link, download and email resend.](admin-pase-en.webp)
+
+*App example: Pass reissued from admin history with code, WhatsApp link, download and email resend.*
+
+![Package claim pass reissued from history with code, share and download.](admin-pase-paquete-en.webp)
+
+*App example: Package claim pass reissued from history with code, share and download.*
+
+![Pool tab of the history with person, type, link, destination, entry, exit and duration.](admin-historial-piscina-en.webp)
+
+*App example: Pool tab of the history with person, type, link, destination, entry, exit and duration.*
+
 ## Dispute center
 
 The **Open disputes** panel on `/admin` shows the total open disputes, how many await the gate and how many await the resident, the three oldest cases, and the entry to `/admin/disputas`. When there are no open disputes it shows the positive state with a link to recently resolved disputes. The floating menu includes **Disputes** with an accessible counter while open cases exist.
@@ -90,6 +160,14 @@ The **Open disputes** panel on `/admin` shows the total open disputes, how many 
 On `/admin/disputas`, building administration filters by status (open, gate pending, waiting on resident, and resolved within 7, 30, or 90 days), text (reference, recipient, resident, tracking number, or description), tower, apartment, delivery date, and sort order. Each card shows the reference, destination, recipient, both parties' status, age since delivery (labeled **Delivered…**), delivery method with whether it clears the guard, and available evidence. **Open case** shows the detail with delivery data, the claimant's document and its check, the package photo thumbnail (expandable in the viewer and replaced by the empty or deleted state if the photo fails), change history, and the **Confirm gate side** action.
 
 The dispute remains two-party: administration only confirms the gate side and the resident confirms from their app; once the gate confirmed there is no button to resolve on the resident's behalf. Every confirmation is recorded in edit control. Only the building's `admin` role enters, and cases from another building respond `404`. Full guide in [`docs/centro-disputas-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-en.md) and captures in [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md), and for the photo thumbnail in [`docs/qa/disputas-preview-287/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-preview-287/README.md).
+
+![Dispute center /admin/disputas with filters and open and resolved case cards.](admin-disputas-en.webp)
+
+*App example: Dispute center /admin/disputas with filters and open and resolved case cards.*
+
+![Dispute case detail with delivery data, document evidence, photo, history and gate confirmation.](admin-disputa-caso-en.webp)
+
+*App example: Dispute case detail with delivery data, document evidence, photo, history and gate confirmation.*
 
 ## Hosted service subscription
 
@@ -111,8 +189,40 @@ Visible states: **payment pending** (the account is not active yet), **free tria
 
 If Mercado Pago is unavailable or fails, the support email (`soporte@vie-app.co` by default) is shown and manual payment can be requested. Superadministration activates or extends the plan from `/plataforma`, enables or disables the trial and adjusts its length, quota, and warning days, and can disable online payments in `/plataforma → Suscripciones`; manual payment remains available. The public tracking page without a session shows only the status, validity, and manual reference; organization, community, account, and price are shown after signing in as administration. Technical details, variables, and the tunnel test are in [`docs/suscripciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/suscripciones.md).
 
+![Community subscription management: status, term, payments and the Organization plan.](suscripcion-en.webp)
+
+*App example: Community subscription management: status, term, payments and the Organization plan.*
+
+![Public sales page with plans, the 30-day free trial and the personal data notice.](suscribirse-en.webp)
+
+*App example: Public sales page with plans, the 30-day free trial and the personal data notice.*
+
+![Manual payments in /plataforma with pending requests, activating a month and history.](plataforma-pagos-manuales-en.webp)
+
+*App example: Manual payments in /plataforma with pending requests, activating a month and history.*
+
+![CSV subscriptions from /plataforma: organization, file, preview and payment links.](plataforma-suscripciones-csv-en.webp)
+
+*App example: CSV subscriptions from /plataforma: organization, file, preview and payment links.*
+
 ## Support and profile
 
 - In `/admin/soporte` you see your community's reports and can retry those left `pendiente` or `error`.
 - The floating button includes **Support assistant**, which answers usage questions from the VIE wiki and points to `/soporte` when the question is not covered. The provider key is configured from `/plataforma` or, for your building, from `/admin/asistente`; it is stored encrypted and never shown. See [Support assistant](asistente-de-soporte-en).
 - In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of codes generated in the building: **barcode** (default) or **QR**. The choice is stored on the building and applies to all visit passes and claims in the building, including those created, reissued, shared, or downloaded by residents, guards, and administration; other roles see the current format without a control. See [Visits](visitas-en) and [Packages](paquetes-en).
+
+![Screen /admin/soporte with the community reports and the action to retry publishing them.](admin-soporte-en.webp)
+
+*App example: Screen /admin/soporte with the community reports and the action to retry publishing them.*
+
+![Community support assistant usage and cost panel with summary, daily series, users and own key.](admin-asistente-en.webp)
+
+*App example: Community support assistant usage and cost panel with summary, daily series, users and own key.*
+
+![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
+
+*App example: My profile screen with personal data, contacts, community code format, 2FA and password change.*
+
+![Support assistant dialog with an answer, wiki references and an example app image.](asistente-dialogo-en.webp)
+
+*App example: Support assistant dialog with an answer, wiki references and an example app image.*

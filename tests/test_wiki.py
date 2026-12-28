@@ -11,6 +11,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WIKI_DIR = ROOT / "docs" / "wiki"
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+IMAGE_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:png|jpe?g|webp)$", re.IGNORECASE)
+MAX_BYTES_IMAGEN_WIKI = 4 * 1024 * 1024
+IDIOMAS_WIKI = {"": "es", "-en": "en", "-pt": "pt", "-fr": "fr"}
 
 REQUIRED_PAGES = {
     "Home.md",
@@ -170,6 +174,59 @@ def test_guias_mencionan_canada_y_pid_en_los_cuatro_idiomas():
             encoding="utf-8"
         )
         assert "CA" in texto and "PID" in texto, f"documentos-de-identidad{sufijo}.md"
+
+
+def _imagenes(page: Path) -> list[tuple[str, str]]:
+    return IMAGE_RE.findall(page.read_text(encoding="utf-8"))
+
+
+def test_paginas_de_la_wiki_incluyen_capturas_de_ejemplo_en_su_idioma():
+    errores = []
+    for nombre in sorted(PAGINAS_USUARIO):
+        for sufijo, idioma in IDIOMAS_WIKI.items():
+            page = WIKI_DIR / f"{nombre}{sufijo}.md"
+            imagenes = _imagenes(page)
+            if not imagenes:
+                errores.append(f"{page.name} no tiene capturas de ejemplo")
+                continue
+            if not any(f"-{idioma}." in destino for _, destino in imagenes):
+                errores.append(f"{page.name} no referencia capturas en {idioma}")
+            for alt, destino in imagenes:
+                if not alt.strip():
+                    errores.append(f"{page.name} tiene una imagen sin texto alternativo: {destino}")
+                if not IMAGE_FILE_RE.fullmatch(destino):
+                    errores.append(f"{page.name} referencia un archivo con nombre no válido: {destino}")
+                    continue
+                if not (WIKI_DIR / destino).is_file():
+                    errores.append(f"{page.name} referencia una imagen inexistente: {destino}")
+                    continue
+                sufijo_imagen = re.search(r"-(es|en|pt|fr)\.(?:png|jpe?g|webp)$", destino, re.IGNORECASE)
+                if sufijo_imagen and sufijo_imagen.group(1).lower() != idioma:
+                    errores.append(f"{page.name} usa una captura de otro idioma: {destino}")
+    assert not errores, "Capturas de ejemplo incorrectas: " + "; ".join(errores)
+
+
+def test_capturas_localizadas_existen_y_cumplen_limites_del_asistente():
+    errores = []
+    for sufijo, idioma in IDIOMAS_WIKI.items():
+        referenciadas = set()
+        for nombre in sorted(PAGINAS_USUARIO):
+            for _, destino in _imagenes(WIKI_DIR / f"{nombre}{sufijo}.md"):
+                referenciadas.add(destino)
+        archivos = {p.name for p in WIKI_DIR.glob(f"*-{idioma}.webp")}
+        sin_referencia = archivos - referenciadas
+        if sin_referencia:
+            errores.append(f"capturas {idioma} sin uso en la wiki: {sorted(sin_referencia)[:5]}")
+        for nombre in sorted(archivos):
+            if not IMAGE_FILE_RE.fullmatch(nombre):
+                errores.append(f"nombre de captura no válido: {nombre}")
+                continue
+            datos = (WIKI_DIR / nombre).read_bytes()
+            if not datos or len(datos) > MAX_BYTES_IMAGEN_WIKI:
+                errores.append(f"tamaño de captura fuera de límite: {nombre}")
+            if not (datos[:4] == b"RIFF" and datos[8:12] == b"WEBP"):
+                errores.append(f"la captura no es WebP: {nombre}")
+    assert not errores, "Capturas de la wiki incorrectas: " + "; ".join(errores)
 
 
 def test_enlaces_internos_de_la_wiki_resuelven():
