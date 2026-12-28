@@ -276,12 +276,18 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const flotantes = new Float32Array(buffer);
     const capas = {};
+    const vistas = new Set();
     let pos = 0;
     for (const capa of meta.layers) {
       const total = capa.shape.reduce((a, b) => a * b, 1);
       const datos = flotantes.slice(pos, pos + total);
       pos += total;
       const { base: nombre, tipo } = partirNombreCapa(capa.name);
+      const clave = nombre + "." + tipo;
+      if (vistas.has(clave)) {
+        throw new Error("Capa duplicada en el modelo CTC: " + capa.name);
+      }
+      vistas.add(clave);
       if (!capas[nombre]) capas[nombre] = {};
       if (tipo === "weight") capas[nombre].w = datos;
       else capas[nombre].b = datos;
@@ -1118,6 +1124,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     leerPerfil,
     leerPerfilAsync,
     prepararGpu,
+    // API interna para pruebas y utilidades del propio paquete; no es un
+    // contrato estable para consumidores externos.
     _privado: {
       leerPesos, normalizar, inferir, inferirGpu, decodificarBeam, politica,
       candidatoDeModelo, textoDeSeq, logSoftmaxDesdeLogits,

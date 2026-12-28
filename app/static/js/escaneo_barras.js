@@ -1050,6 +1050,7 @@
       ctcInferenciaFallos: 0,
       ctcInferenciaFallidoHasta: 0,
       ctcInferenciaParciales: 0,
+      ctcEventoEmitido: false,
       cuentas: new Map(),
       observaciones: [],
     };
@@ -1588,11 +1589,14 @@
         return resultadoRestauracionVacio();
       } finally {
         limpiarCargaCTC(promesaUsada);
-        restauracion.enCurso = false;
-        restauracion.ultimoIntento = devolverFallback
-          ? Date.now() - INTERVALO_RESTAURACION_MS - 1
-          : Date.now();
+        if (estado.generacion === generacion) {
+          restauracion.enCurso = false;
+          restauracion.ultimoIntento = devolverFallback
+            ? Date.now() - INTERVALO_RESTAURACION_MS - 1
+            : Date.now();
+        }
         if (estado.generacion === generacion && !omitirEvento) {
+          restauracion.ctcEventoEmitido = true;
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
@@ -1622,14 +1626,20 @@
         && typeof window.LectorCTC.leerPerfilAsync === "function"
         && ahora >= restauracion.ctcFallidoHasta
         && ahora >= restauracion.ctcInferenciaFallidoHasta;
+      let silenciarEventoLegacy = false;
       if (ctcDisponible) {
+        restauracion.ctcEventoEmitido = false;
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
+        silenciarEventoLegacy = restauracion.ctcEventoEmitido;
+        restauracion.ctcEventoEmitido = false;
       }
-      return intentarRestauracionLegacy(generacion);
+      return intentarRestauracionLegacy(generacion, {
+        silenciarEvento: silenciarEventoLegacy,
+      });
     }
 
-    async function intentarRestauracionLegacy(generacion) {
+    async function intentarRestauracionLegacy(generacion, opciones = {}) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (restauracion.enCurso || restauracion.ctcReservado
@@ -1898,7 +1908,7 @@
           console.debug("resumen restauracion IA:", err);
         }
         const abortado = estado.generacion !== generacion;
-        if (!abortado) {
+        if (!abortado && !opciones.silenciarEvento) {
           const info = infoAceleracionSeguro(api);
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
