@@ -481,6 +481,7 @@
   const cuerpoCapturas = $("developer-capturas-cuerpo");
   const vacioCapturas = $("developer-capturas-vacio");
   const localEstadoEl = $("developer-local-estado");
+  const localAyudaEl = $("developer-local-ayuda");
   const botonElegirCarpeta = $("developer-elegir-carpeta");
   if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) {
     // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente:
@@ -1326,10 +1327,22 @@
   }
 
   function actualizarBotonCarpeta() {
-    if (!botonElegirCarpeta) return;
-    botonElegirCarpeta.textContent = texto(
-      carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
-    );
+    if (localAyudaEl) {
+      localAyudaEl.hidden = !soportaCarpetaLocal;
+    }
+    const ayudaVisible = soportaCarpetaLocal
+      && Boolean(localAyudaEl && localAyudaEl.id && !localAyudaEl.hidden);
+    if (botonElegirCarpeta) {
+      botonElegirCarpeta.textContent = texto(
+        carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
+      );
+      botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+      if (ayudaVisible) {
+        botonElegirCarpeta.setAttribute("aria-describedby", localAyudaEl.id);
+      } else {
+        botonElegirCarpeta.removeAttribute("aria-describedby");
+      }
+    }
   }
 
   async function permisoCarpeta(handle, interactivo) {
@@ -1348,27 +1361,21 @@
   }
 
   async function cargarCarpetaLocal() {
-    if (botonElegirCarpeta) botonElegirCarpeta.hidden = !soportaCarpetaLocal;
-    if (!soportaCarpetaLocal) {
-      mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
-      return;
-    }
     try {
-      const guardada = await leerAlmacenLocal("carpeta");
-      if (carpetaLocal) {
-        actualizarBotonCarpeta();
+      if (!soportaCarpetaLocal) {
+        mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
         return;
       }
+      const guardada = await leerAlmacenLocal("carpeta");
+      if (carpetaLocal) return;
       if (!guardada) {
         mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
-        actualizarBotonCarpeta();
         return;
       }
       // Se restaura el manejador guardado en IndexedDB aunque el permiso
       // esté pendiente: Guardar lo pide sobre la misma carpeta sin abrir el
       // selector, y el botón permite cambiar de dirección.
       carpetaLocal = guardada;
-      actualizarBotonCarpeta();
       if (await permisoCarpeta(guardada, false)) {
         mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
       } else {
@@ -1377,6 +1384,7 @@
     } catch (err) {
       console.debug("cargar carpeta local:", err);
       mostrarEstadoCarpetaLocal("developer.local_estado_inicial");
+    } finally {
       actualizarBotonCarpeta();
     }
   }

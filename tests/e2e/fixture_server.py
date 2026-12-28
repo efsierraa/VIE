@@ -79,6 +79,7 @@ def preparar_datos() -> None:
             role="admin",
             conjunto_id=conjunto.id,
             active=True,
+            developer_mode=True,
         )
         db.add(admin)
         db.flush()
