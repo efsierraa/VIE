@@ -1420,6 +1420,8 @@
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
         return resultadoRestauracionVacio();
       }
+      if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (!restauracion.ctcListo) {
         limpiarCargaCTC(promesaUsada);
         restauracion.ctcListo = true;
@@ -1441,8 +1443,6 @@
           });
         }
       }
-      if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
@@ -1589,7 +1589,7 @@
             sueltos: 0,
             texto: resumirTextoLog(resumenTexto),
             calidad: resumenCalidad,
-            error: errorIntento,
+            error: errorIntento ? resumirTextoLog(errorIntento) : null,
             backend: info.backend || "js",
           });
         }
@@ -1600,10 +1600,12 @@
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-      if (typeof window !== "undefined" && window.LectorCTC
+      const ahora = Date.now();
+      const ctcDisponible = typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.leerPerfilAsync === "function"
-        && Date.now() >= restauracion.ctcFallidoHasta
-        && Date.now() >= restauracion.ctcInferenciaFallidoHasta) {
+        && ahora >= restauracion.ctcFallidoHasta
+        && ahora >= restauracion.ctcInferenciaFallidoHasta;
+      if (ctcDisponible) {
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
       }

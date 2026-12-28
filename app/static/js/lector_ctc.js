@@ -114,7 +114,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   const estadoGpu = {
     probado: false, disponible: false, roto: false, fallos: 0,
     bloqueadoHasta: 0, sinSoporte: false, device: null, pipeline: null,
-    layout: null, modulo: null, grafos: new WeakMap(), pesos: new WeakMap(),
+    layout: null, grafos: new WeakMap(), pesos: new WeakMap(),
     buffers: new Set(), cola: Promise.resolve(), epoch: 0,
   };
 
@@ -130,7 +130,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.device = null;
     estadoGpu.pipeline = null;
     estadoGpu.layout = null;
-    estadoGpu.modulo = null;
   }
 
   function registrarBufferGpu(buffer) {
@@ -664,11 +663,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           estadoGpu.device = null;
           estadoGpu.pipeline = null;
           estadoGpu.layout = null;
-          estadoGpu.modulo = null;
-        }).catch(() => {});
+              }).catch(() => {});
       }
       estadoGpu.device = device;
-      estadoGpu.modulo = modulo;
       estadoGpu.pipeline = pipeline;
       estadoGpu.layout = pipeline.getBindGroupLayout(0);
       estadoGpu.fallos = 0;
@@ -810,7 +807,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function enColaGpu(tarea) {
-    const promesa = estadoGpu.cola.then(tarea, tarea);
+    const promesa = estadoGpu.cola.catch(() => undefined).then(tarea);
     estadoGpu.cola = promesa.then(() => undefined, () => undefined);
     return promesa;
   }
@@ -977,7 +974,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.device = null;
     estadoGpu.pipeline = null;
     estadoGpu.layout = null;
-    estadoGpu.modulo = null;
   }
 
   function leerEnCpu(modelos, normalizado, op) {
@@ -997,7 +993,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   // `estadoGpu.cola` sigue protegiendo llamadas directas a `inferirGpu`.
   let colaLector = Promise.resolve();
   function enColaLector(tarea) {
-    const promesa = colaLector.then(tarea, tarea);
+    const promesa = colaLector.catch(() => undefined).then(tarea);
     colaLector = promesa.then(() => undefined, () => undefined);
     return promesa;
   }
