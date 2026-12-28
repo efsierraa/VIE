@@ -135,6 +135,41 @@ def test_cifrado_hmac_ida_vuelta_y_formato(monkeypatch):
     assert "usuario=ana" not in redactado
 
 
+def test_texto_con_prefijo_literal_se_cifra_y_se_recupera(monkeypatch):
+    from app.pii import PiiText
+
+    monkeypatch.setenv("VIE_PII_KEY", "clave-pii-prueba")
+    monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
+    literal = "enc:v1:no-es-un-token"
+    guardado = pii.cifrar_texto(literal)
+    assert guardado != literal
+    assert guardado.startswith("enc:v1:")
+    assert pii.descifrar_texto(guardado) == literal
+    assert pii.cifrar_texto(guardado) == guardado
+
+    en_columna = PiiText().process_bind_param(literal, None)
+    assert en_columna != literal
+    assert pii.descifrar_texto(en_columna) == literal
+
+    no_ascii = "enc:v1:ñandú"
+    with pytest.raises(pii.PiiDescifradoError):
+        pii.descifrar_texto(no_ascii)
+    guardado_no_ascii = pii.cifrar_texto(no_ascii)
+    assert pii.descifrar_texto(guardado_no_ascii) == no_ascii
+
+
+def test_token_de_clave_retirada_no_se_recifra(monkeypatch):
+    monkeypatch.setenv("VIE_PII_KEY", "clave-vieja")
+    monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
+    token = pii.cifrar_texto("dato sensible")
+    monkeypatch.setenv("VIE_PII_KEY", "clave-nueva")
+    with pytest.raises(pii.PiiDescifradoError):
+        pii.cifrar_texto(token)
+    monkeypatch.setenv("VIE_PII_KEY_PREVIA", "clave-vieja")
+    assert pii.descifrar_texto(token) == "dato sensible"
+    assert pii.cifrar_texto(token) == token
+
+
 def test_clave_ausente_deriva_y_clave_incorrecta_falla(monkeypatch):
     monkeypatch.delenv("VIE_PII_KEY", raising=False)
     monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
@@ -704,6 +739,7 @@ def test_logs_redactan_pii(client):
         client.post(
             "/login",
             data={"conjunto": "test", "username": username, "password": "mala-clave"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         login(client, f"{PREFIJO}pisc")

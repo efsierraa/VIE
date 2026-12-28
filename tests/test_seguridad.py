@@ -28,17 +28,18 @@ def test_cabeceras_de_seguridad(client):
 def test_limitador_frena_login_fuerza_bruta(client, monkeypatch):
     monkeypatch.setattr(limitador, "HABILITADO", True)
     limitador._intentos.clear()
+    origen = {"Origin": "http://testserver"}
     try:
         # 10 fallos permitidos: devuelven la página de login con el error
         for _ in range(10):
-            r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"})
+            r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"}, headers=origen)
             assert r.status_code == 200
         # el intento 11 recibe 429
-        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"})
+        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"}, headers=origen)
         assert r.status_code == 429
 
         # con la clave correcta TAMBIÉN se frena: no hay forma de distinguir
-        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"})
+        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"}, headers=origen)
         assert r.status_code == 429
     finally:
         limitador.HABILITADO = False
@@ -46,6 +47,41 @@ def test_limitador_frena_login_fuerza_bruta(client, monkeypatch):
 
     # limitador desactivado de nuevo: el login vuelve a funcionar
     login(client, "admin1")
+
+
+def test_login_rechaza_origen_cruzado_sin_crear_sesion(client):
+    datos = {"conjunto": "test", "username": "admin1", "password": "clave123"}
+    r = client.post(
+        "/login",
+        data=datos,
+        headers={"Origin": "https://evil.example"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    assert "vie_session" not in r.headers.get("set-cookie", "")
+    assert "vie_pre2fa" not in r.headers.get("set-cookie", "")
+
+    r2 = client.post("/login", data=datos, follow_redirects=False)
+    assert r2.status_code == 403
+    assert "vie_session" not in r2.headers.get("set-cookie", "")
+
+
+def test_2fa_gestion_frena_intentos_de_clave(client, monkeypatch):
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    limitador._intentos.clear()
+    try:
+        login(client, "residente1")
+        for _ in range(10):
+            r = client.post("/api/me/2fa/setup/start", json={"actual": "incorrecta"})
+            assert r.status_code == 400
+        r = client.post("/api/me/2fa/setup/start", json={"actual": "incorrecta"})
+        assert r.status_code == 429
+        # El contador es compartido por las rutas de gestión 2FA.
+        r = client.post("/api/me/2fa/backup/regenerar", json={"actual": "clave123"})
+        assert r.status_code == 429
+    finally:
+        limitador.HABILITADO = False
+        limitador._intentos.clear()
 
 
 def test_foto_reencodada_y_sin_exif(client):

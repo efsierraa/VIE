@@ -511,6 +511,44 @@ El lockfile, `.agents/skills/modern-web-guidance/` y `.mwgrc` se versionan en la
 El enlace local `.claude/skills/modern-web-guidance` que crea el instalador no se versiona;
 se ignora en `.gitignore`.
 
+## Pruebas E2E
+
+La skill `e2e` (`e2e-inc/e2e`, Apache-2.0) está versionada en `.agents/skills/e2e/` y
+fijada en `skills-lock.json`. La guía operativa y el ejemplo de VIE están en
+[`docs/e2e.md`](docs/e2e.md).
+
+Antes de crear, migrar o depurar una prueba end-to-end, el agente carga `skill://e2e` y
+lee la documentación versionada en `node_modules/e2e/docs/` para la versión instalada.
+Las pruebas viven en `tests/e2e/*.e2e.ts` y se ejecutan con `npm run test:e2e` (o
+`npx e2e run`). Las pruebas de CI no usan pasos de agente ni modelos: solo localizadores y
+aserciones deterministas; la telemetría se desactiva con `E2E_TELEMETRY_DISABLED=1`.
+
+La configuración `e2e.config.ts` levanta `tests/e2e/fixture_server.py` con SQLite aislada
+en `ignored/`, un administrador de prueba y las variables de notificaciones vacías. No se
+apunta a `vie.db`, a `.env`, a producción ni a cuentas reales. Todo cambio de flujo de
+interfaz agrega o actualiza su prueba E2E y registra el resultado en la PR; si el entorno
+no permite ejecutarla, la PR lo indica con el motivo.
+
+## Revisión de seguridad
+
+La skill `security-audit` (`cloudflare/security-audit-skill`, MIT) está versionada en
+`.agents/skills/security-audit/` y fijada en `skills-lock.json`. La guía operativa y el
+resultado de la ejecución inicial están en [`docs/security-audit.md`](docs/security-audit.md).
+
+La skill se carga con `skill://security-audit` para preguntas de seguridad, revisiones
+enfocadas, revisión de diff, modelos de amenaza y auditorías. Por defecto es modo guía:
+no inicia una auditoría completa ni crea archivos de auditoría sin pedido explícito. Para
+una auditoría completa se ejecuta primero `advise.cjs --repo .`, se acota el alcance si
+hace falta y se registran los pasos, el presupuesto y los hallazgos.
+
+Toda PR que toque autenticación, sesiones, permisos, PII, pagos, webhooks, CSP, subidas
+de archivos o dependencias incluye una revisión con `security-audit` en modo diff review
+(o justifica por qué no aplica). La revisión es de solo lectura: no lee `.env` ni
+secretos, no usa producción ni endpoints vivos y no ejecuta código del objetivo fuera de
+un sandbox con red bloqueada. Los hallazgos confirmados se corrigen en la PR o se
+justifican con evidencia; los informes y baselines quedan fuera del repositorio, en
+`ignored/` o en un directorio privado.
+
 ## Retención automática de suscripciones vencidas
 
 Cuando una suscripción de Conjunto queda vencida o cancelada y han pasado 6 meses

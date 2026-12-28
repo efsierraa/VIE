@@ -161,6 +161,7 @@ def login(client: TestClient, username: str, password: str = "clave123", conjunt
     r = client.post(
         "/login",
         data={"conjunto": conjunto, "username": username, "password": password},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
     assert r.status_code == 303, f"login de {username} en el conjunto '{conjunto}' falló con {r.status_code}"

@@ -137,6 +137,7 @@ def test_mismo_usuario_en_dos_conjuntos(esc):
     r = client_mal.post(
         "/login",
         data={"conjunto": esc["b_code"], "username": esc["admin_user"], "password": "claveA123"},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
     assert r.status_code == 200
@@ -146,6 +147,7 @@ def test_mismo_usuario_en_dos_conjuntos(esc):
     r = client_mal.post(
         "/login",
         data={"conjunto": "noexiste" + esc["a_code"], "username": esc["admin_user"], "password": "claveA123"},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
     assert r.status_code == 200
@@ -366,6 +368,7 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
         r = anticipado.post(
             "/login",
             data={"conjunto": f"inv{sufijo}", "username": f"nuevoadmin{sufijo}", "password": "cualquiera"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 200
@@ -468,6 +471,7 @@ def test_conjunto_inactivo_bloquea_sesion_y_login():
         r = nuevo.post(
             "/login",
             data={"conjunto": codigo, "username": f"admininac{sufijo}", "password": "clave123"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 200
@@ -478,6 +482,7 @@ def test_conjunto_inactivo_bloquea_sesion_y_login():
         r = nuevo.post(
             "/login",
             data={"conjunto": codigo, "username": f"admininac{sufijo}", "password": "clave123"},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 303

@@ -2661,13 +2661,16 @@ def estado_2fa(
 
 @router.post("/me/2fa/setup/start")
 def iniciar_setup_2fa(
+    request: Request,
     data: TwoFADisable,
     user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app import totp as _totp
 
+    verificar_limite(request, "2fa-me", 10, 600)
     if not verify_password(data.actual, user.password_hash):
+        registrar_intento(request, "2fa-me")
         raise HTTPException(400, "La clave actual es incorrecta")
     if user.totp_enabled and user.totp_secret:
         raise HTTPException(400, "El segundo factor ya está activo")
@@ -2681,6 +2684,7 @@ def iniciar_setup_2fa(
 
 @router.post("/me/2fa/setup/verify")
 def confirmar_setup_2fa(
+    request: Request,
     data: TwoFAVerify,
     user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
@@ -2689,7 +2693,9 @@ def confirmar_setup_2fa(
 
     from app import totp as _totp
 
+    verificar_limite(request, "2fa-me", 10, 600)
     if not user.totp_secret or not _totp.verificar(user.totp_secret, data.code):
+        registrar_intento(request, "2fa-me")
         log.warning("setup_2fa_fallido usuario=%s", user.username)
         raise HTTPException(400, "Código incorrecto")
     user.totp_enabled = True
@@ -2702,15 +2708,18 @@ def confirmar_setup_2fa(
 
 @router.post("/me/2fa/disable")
 def desactivar_2fa(
+    request: Request,
     data: TwoFADisable,
     user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
 ):
     from app.auth import enforce_admin_2fa
 
+    verificar_limite(request, "2fa-me", 10, 600)
     if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
         raise HTTPException(400, "Administración y plataforma exigen segundo factor: no se puede desactivar")
     if not verify_password(data.actual, user.password_hash):
+        registrar_intento(request, "2fa-me")
         raise HTTPException(400, "La clave actual es incorrecta")
     user.totp_enabled = False
     user.totp_secret = None
@@ -2722,6 +2731,7 @@ def desactivar_2fa(
 
 @router.post("/me/2fa/backup/regenerar")
 def regenerar_respaldo(
+    request: Request,
     data: TwoFADisable,
     user: User = Depends(require_api(permitir_vencida=True)),
     db: Session = Depends(get_db),
@@ -2730,7 +2740,9 @@ def regenerar_respaldo(
 
     from app import totp as _totp
 
+    verificar_limite(request, "2fa-me", 10, 600)
     if not verify_password(data.actual, user.password_hash):
+        registrar_intento(request, "2fa-me")
         raise HTTPException(400, "La clave actual es incorrecta")
     if not (user.totp_enabled and user.totp_secret):
         raise HTTPException(400, "Activa primero el segundo factor")
