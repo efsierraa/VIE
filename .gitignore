@@ -9,4 +9,4 @@ venv/
 secrets.txt
 ignored/*
 # Enlace local que crea modern-web-guidance; la skill versionada vive en .agents/skills/
-.claude/
+.claude/skills/modern-web-guidance

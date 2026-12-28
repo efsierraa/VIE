@@ -18,7 +18,7 @@ Internacional (CC-BY 4.0).
 | `.agents/skills/modern-web-guidance/` | Skill, guías y referencias versionadas para los agentes que leen `.agents/skills/`. |
 | `skills-lock.json` | Origen, commit, ruta y hash de la skill instalada. `skillPath` es la ruta dentro del repositorio fuente (`skills/modern-web-guidance/SKILL.md`); la copia local instalada vive en `.agents/skills/modern-web-guidance/`. |
 | `.mwgrc` | Configuración del proyecto; desactiva la telemetría del CLI. |
-| `.gitignore` | Ignora `.claude/`, el enlace local con ruta absoluta que crea el instalador. |
+| `.gitignore` | Ignora `.claude/skills/modern-web-guidance`, el enlace local con ruta absoluta que crea el instalador. |
 
 La regla operativa vive en `AGENTS.md`. La skill se carga en OpenCode, Pi y OMP desde
 `.agents/skills/modern-web-guidance/SKILL.md` mediante `skill://modern-web-guidance`.
