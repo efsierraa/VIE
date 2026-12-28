@@ -1354,7 +1354,12 @@
         }
       }
       if (!(candidato instanceof RegExp)) candidato = base;
-      return new RegExp(candidato.source, candidato.flags.replace(/[gy]/g, ""));
+      try {
+        return new RegExp(candidato.source, candidato.flags.replace(/[gy]/g, ""));
+      } catch (err) {
+        return new RegExp(PATRON_TEXTO_GUIA.source,
+          PATRON_TEXTO_GUIA.flags.replace(/[gy]/g, ""));
+      }
     }
 
     async function intentarRestauracionCTC(generacion) {
@@ -1483,15 +1488,16 @@
         const candidatos = new Map();
         let bandasFallidas = 0;
         for (const yc of lote) {
-          const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, {
-            detX0: 0,
-            detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)),
-          });
-          perfilesResumen += 1;
           let lectura = null;
           try {
+            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, {
+              detX0: 0,
+              detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)),
+            });
+            perfilesResumen += 1;
             lectura = await lector.leerPerfilAsync(perfil, { validador });
           } catch (err) {
+            if (perfilesResumen === 0) perfilesResumen += 1;
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             if (!restauracionExperimentalActiva()) {
               omitirEvento = true;
@@ -1518,8 +1524,12 @@
           registrarFalloCTC("inferencia");
           return null;
         }
-        restauracion.ctcInferenciaFallos = 0;
-        restauracion.ctcInferenciaFallidoHasta = 0;
+        if (bandasFallidas > 0) {
+          registrarFalloCTC("inferencia");
+        } else {
+          restauracion.ctcInferenciaFallos = 0;
+          restauracion.ctcInferenciaFallidoHasta = 0;
+        }
         if (candidatos.size) {
           for (const c of candidatos.values()) {
             const cuenta = restauracion.cuentas.get(c.texto)
@@ -1566,7 +1576,9 @@
         return resultadoRestauracionVacio();
       } finally {
         restauracion.enCurso = false;
-        restauracion.ultimoIntento = devolverFallback ? 0 : Date.now();
+        restauracion.ultimoIntento = devolverFallback
+          ? Date.now() - INTERVALO_RESTAURACION_MS - 1
+          : Date.now();
         if (estado.generacion === generacion && !omitirEvento) {
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {

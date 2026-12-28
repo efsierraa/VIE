@@ -645,7 +645,14 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         marcarFalloGpu(epochPrep);
         return false;
       }
-      if (estadoGpu.epoch !== epochPrep) return false;
+      if (estadoGpu.epoch !== epochPrep) {
+        try {
+          if (typeof device.destroy === "function") device.destroy();
+        } catch (err) {
+          // Dispositivo ya perdido.
+        }
+        return false;
+      }
       if (device.lost && typeof device.lost.then === "function") {
         device.lost.then(() => {
           if (estadoGpu.device !== device) return;
@@ -845,22 +852,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let mapeado = false;
     let copia = null;
     let errorMapa = null;
-    let expirado = false;
     try {
       const promesaMapa = grafo.staging.mapAsync(GPUMapMode.READ);
-      promesaMapa.then(() => {
-        if (!expirado) return;
-        try {
-          if (grafo.staging.mapState === "mapped") grafo.staging.unmap();
-        } catch (err) {
-          // El staging ya fue destruido tras el timeout.
-        }
-      }).catch(() => {});
       const mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
-      if (!mapeadoOk) {
-        expirado = true;
-        throw new Error("Tiempo agotado al leer el resultado WebGPU");
-      }
+      if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
       mapeado = true;
       copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
     } catch (err) {
