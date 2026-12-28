@@ -374,9 +374,10 @@ function crearElemento() {
     value: "",
     textContent: "",
     _listeners: {},
+    _attrs: {},
     classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
-    getAttribute() { return ""; },
-    setAttribute() {},
+    getAttribute(nombre) { return this._attrs[nombre] || ""; },
+    setAttribute(nombre, valor) { this._attrs[nombre] = String(valor); },
     addEventListener(tipo, fn) {
       (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
     },
@@ -395,7 +396,7 @@ function crearElemento() {
     play() { return Promise.resolve(); },
     pause() {},
     load() {},
-    removeAttribute() {},
+    removeAttribute(nombre) { delete this._attrs[nombre]; },
   };
 }
 
@@ -453,7 +454,11 @@ function crearEntorno(conCarpeta) {
   const boton = conApi.documento.getElementById("developer-elegir-carpeta");
   const ayuda = conApi.documento.getElementById("developer-local-ayuda");
   const error = conApi.documento.getElementById("developer-error");
-  const inicial = { botonOculto: boton.hidden, ayudaOculta: ayuda.hidden };
+  const inicial = {
+    botonOculto: boton.hidden,
+    ayudaOculta: ayuda.hidden,
+    descripcion: boton.getAttribute("aria-describedby"),
+  };
   await boton._listeners.click[0]();
   const bloqueada = {
     ayudaOculta: ayuda.hidden,
@@ -469,6 +474,7 @@ function crearEntorno(conCarpeta) {
     sinApi: {
       botonOculto: sinApi.documento.getElementById("developer-elegir-carpeta").hidden,
       ayudaOculta: sinApi.documento.getElementById("developer-local-ayuda").hidden,
+      descripcion: sinApi.documento.getElementById("developer-elegir-carpeta").getAttribute("aria-describedby"),
       estado: sinApi.documento.getElementById("developer-local-estado").textContent,
     },
   }));
@@ -483,7 +489,11 @@ function crearEntorno(conCarpeta) {
     )
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout.strip().splitlines()[-1])
-    assert datos["inicial"] == {"botonOculto": False, "ayudaOculta": False}
+    assert datos["inicial"] == {
+        "botonOculto": False,
+        "ayudaOculta": False,
+        "descripcion": "developer-local-ayuda",
+    }
     assert datos["bloqueada"] == {
         "ayudaOculta": False,
         "errorOculto": False,
@@ -492,6 +502,7 @@ function crearEntorno(conCarpeta) {
     assert datos["sinApi"] == {
         "botonOculto": True,
         "ayudaOculta": True,
+        "descripcion": "",
         "estado": "developer.local_sin_soporte",
     }
 

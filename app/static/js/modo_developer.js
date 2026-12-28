@@ -1331,6 +1331,15 @@
     botonElegirCarpeta.textContent = texto(
       carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
     );
+    botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+    if (localAyudaEl) {
+      localAyudaEl.hidden = !soportaCarpetaLocal;
+      if (soportaCarpetaLocal) {
+        botonElegirCarpeta.setAttribute("aria-describedby", "developer-local-ayuda");
+      } else {
+        botonElegirCarpeta.removeAttribute("aria-describedby");
+      }
+    }
   }
 
   async function permisoCarpeta(handle, interactivo) {
@@ -1349,8 +1358,7 @@
   }
 
   async function cargarCarpetaLocal() {
-    if (botonElegirCarpeta) botonElegirCarpeta.hidden = !soportaCarpetaLocal;
-    if (localAyudaEl) localAyudaEl.hidden = !soportaCarpetaLocal;
+    actualizarBotonCarpeta();
     if (!soportaCarpetaLocal) {
       mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
       return;
