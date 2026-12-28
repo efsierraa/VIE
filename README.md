@@ -393,7 +393,9 @@ llenar con el lector USB o Bluetooth de códigos de barras en modo teclado y cor
 de confirmar; el campo sigue editable y la confirmación no se marca sola. El video y su JSON se guardan
 en la carpeta local que la persona elige en el navegador (por ejemplo,
 `ignored/test_material` de su copia del repositorio); el servidor no los conserva y solo
-recibe el video al enviarlo por correo. La captura queda pendiente de confirmación y no
+recibe el video al enviarlo por correo. En Chrome y Edge no se pueden elegir directamente
+Descargas, Documentos o Escritorio completos: la interfaz pide crear y elegir una
+subcarpeta como Descargas/VIE. La captura queda pendiente de confirmación y no
 modifica `datasets/escaneo-guias/`. En `/developer` la cámara se elige con
 **Configuración de cámara** del menú flotante (misma preferencia del navegador que `/guarda`), con
 respaldo automático si la guardada no está disponible; la restauración experimental

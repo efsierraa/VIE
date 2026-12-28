@@ -10,8 +10,9 @@ carga con `skill://e2e`. La documentación completa de la versión instalada est
 | Ruta | Contenido |
 |---|---|
 | `e2e.config.ts` | Target web Chromium, servidor local aislado y credenciales de prueba. |
-| `tests/e2e/fixture_server.py` | Prepara un SQLite temporal `ignored/e2e-vie-*.db` por ejecución, crea un administrador de prueba y levanta uvicorn. |
+| `tests/e2e/fixture_server.py` | Prepara un SQLite temporal `ignored/e2e-vie-*.db` por ejecución, crea un administrador de prueba con modo developer y levanta uvicorn. |
 | `tests/e2e/vie.e2e.ts` | Flujo de inicio de sesión de administración con localizadores y aserciones. |
+| `tests/e2e/developer.e2e.ts` | Ayuda de carpeta local en `/developer` y error tras un `showDirectoryPicker` rechazado con `AbortError`. |
 | `package.json` y `package-lock.json` | Dependencias `e2e`, `@e2e-dev/web` y `@e2e-dev/core`, y script `test:e2e`. |
 
 `node_modules/` y `.e2e/` están ignorados. Las pruebas no usan pasos de agente ni
@@ -36,7 +37,9 @@ No lee `.env` ni toca `vie.db` o producción.
 La credencial de prueba se declara en `credentials.admin` de `e2e.config.ts` y se pasa al
 fixture por `VIE_E2E_ADMIN_PASSWORD`; el valor por defecto es de prueba y no es un secreto
 real. Para cambiar la contraseña en una ejecución local se define
-`VIE_E2E_ADMIN_PASSWORD`.
+`VIE_E2E_ADMIN_PASSWORD`. La cuenta de prueba tiene `developer_mode=True` para cubrir
+`/developer`; el test de esa pantalla sustituye `showDirectoryPicker` por una promesa
+rechazada con `AbortError` y no abre el diálogo nativo del sistema operativo.
 
 En la primera ejecución, `e2e` descarga Chrome Headless Shell en la caché local del
 usuario. La guía de `e2e` recomienda WSL en Windows; la prueba también se ejecutó en este

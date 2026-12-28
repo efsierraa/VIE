@@ -1,0 +1,22 @@
+{
+  "movil_inicial": {
+    "ancho": 390,
+    "scrollWidth": 390,
+    "ayudaVisible": true,
+    "ayuda": "Chrome y Edge no permiten elegir directamente Descargas, Documentos o Escritorio completos: crea una subcarpeta como Descargas/VIE y elige esa subcarpeta.",
+    "botonVisible": true,
+    "descripcionBoton": "developer-local-ayuda"
+  },
+  "movil_bloqueada": {
+    "ancho": 390,
+    "scrollWidth": 390,
+    "errorVisible": true,
+    "error": "Elige una carpeta local para guardar el video y su JSON. Si el navegador la bloquea, crea una subcarpeta dentro de Descargas, Documentos o Escritorio y elige esa subcarpeta."
+  },
+  "escritorio": {
+    "ancho": 1280,
+    "scrollWidth": 1280,
+    "ayudaVisible": true
+  },
+  "error_escritorio": "Elige una carpeta local para guardar el video y su JSON. Si el navegador la bloquea, crea una subcarpeta dentro de Descargas, Documentos o Escritorio y elige esa subcarpeta."
+}

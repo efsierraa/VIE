@@ -342,7 +342,9 @@ Bluetooth de codes-barres en mode clavier et corrigée avant de confirmer ; le c
 éditable et la confirmation n’est pas cochée automatiquement. La vidéo et son JSON sont enregistrés dans le dossier local que
 la personne choisit dans le navigateur (p. ex. `ignored/test_material` de sa copie du
 dépôt) ; le serveur ne les conserve pas et ne reçoit la vidéo qu’au moment de l’envoi par
-courriel. La capture reste en attente de confirmation et ne modifie pas
+courriel. Dans Chrome et Edge, il n’est pas possible de choisir directement les dossiers
+Téléchargements, Documents ou Bureau entiers : l’interface demande de créer et de choisir
+un sous-dossier comme Téléchargements/VIE. La capture reste en attente de confirmation et ne modifie pas
 `datasets/escaneo-guias/`. Dans `/developer`, la caméra se choisit dans **Paramètres de la caméra** du menu flottant (même préférence du navigateur que `/guarda`), avec repli automatique si celle enregistrée n’est pas disponible ; la restauration expérimentale reste active, isolée en mémoire et sans modifier la préférence partagée de `/guarda`, et la référence et les spécifications de la caméra enregistrée sont conservées dans les métadonnées de la capture. Détails dans [docs/modo-developer.md](docs/modo-developer.md).
 
 1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de

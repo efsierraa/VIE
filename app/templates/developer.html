@@ -17,8 +17,9 @@
   <h2 id="developer-lab-titulo">{{ t('developer.lab_titulo') }}</h2>
   <p class="hint">{{ t('developer.lab_ayuda', max_mb=max_video_mb, max_s=max_duracion_s)|html_catalogo }}</p>
   <p id="developer-local-estado" class="hint" role="status" aria-live="polite">{{ t('developer.local_estado_inicial') }}</p>
+  <p id="developer-local-ayuda" class="hint" hidden>{{ t('developer.local_ayuda') }}</p>
   <div class="row">
-    <button type="button" id="developer-elegir-carpeta" class="small secundario" hidden>{{ t('developer.elegir_carpeta') }}</button>
+    <button type="button" id="developer-elegir-carpeta" class="small secundario" aria-describedby="developer-local-ayuda" hidden>{{ t('developer.elegir_carpeta') }}</button>
   </div>
   <p id="developer-estado" class="alert alerta" role="status" aria-live="polite">{{ t('developer.estado_inicial') }}</p>
 

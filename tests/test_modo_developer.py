@@ -311,6 +311,9 @@ def test_superadmin_activa_y_revoca_por_credenciales(client, entorno):
     assert "media-src 'self' blob:" in pagina.headers["content-security-policy"]
     assert 'href="/developer"' in html
     assert 'id="developer-local-estado"' in html
+    assert 'id="developer-local-ayuda"' in html
+    assert 'aria-describedby="developer-local-ayuda"' in html
+    assert "subcarpeta" in html
     assert 'id="developer-elegir-carpeta"' in html
     assert 'data-rutas-developer="/developer /developer/"' in html
     assert "/api/developer/capturas/" not in html
@@ -353,6 +356,144 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     assert "dialogo-config-camara" not in codigo
     assert "config-camara-form" not in codigo
     assert "abrirConfigCamaraDev" not in codigo
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_modo_developer_ayuda_carpeta_solo_con_api_y_error_de_bloqueo():
+    script = r"""
+const ruta = require.resolve("./app/static/js/modo_developer.js");
+
+function crearElemento() {
+  return {
+    dataset: {},
+    children: [],
+    rows: [],
+    checked: false,
+    hidden: false,
+    disabled: false,
+    value: "",
+    textContent: "",
+    _listeners: {},
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    getAttribute() { return ""; },
+    setAttribute() {},
+    addEventListener(tipo, fn) {
+      (this._listeners[tipo] = this._listeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    appendChild() {},
+    insertBefore() {},
+    remove() {},
+    replaceWith() {},
+    contains() { return false; },
+    focus() {},
+    setSelectionRange() {},
+    replaceChildren() {},
+    play() { return Promise.resolve(); },
+    pause() {},
+    load() {},
+    removeAttribute() {},
+  };
+}
+
+function crearEntorno(conCarpeta) {
+  const listeners = {};
+  const documentListeners = {};
+  const elementos = new Map();
+  const documento = {
+    documentElement: { lang: "es-CO" },
+    activeElement: null,
+    getElementById(id) {
+      if (!elementos.has(id)) elementos.set(id, crearElemento());
+      return elementos.get(id);
+    },
+    createElement() { return crearElemento(); },
+    createTextNode(texto) { return { textContent: texto }; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    addEventListener(tipo, fn) {
+      (documentListeners[tipo] = documentListeners[tipo] || []).push(fn);
+    },
+    removeEventListener() {},
+  };
+  const ventana = {
+    location: { pathname: "/developer" },
+    t(clave) { return clave; },
+    addEventListener(tipo, fn) { (listeners[tipo] = listeners[tipo] || []).push(fn); },
+    removeEventListener() {},
+    RestauracionBarras: {
+      RUTAS_DEVELOPER: Object.freeze(["/developer", "/developer/"]),
+      rutaEsDeveloper(ruta) { return this.RUTAS_DEVELOPER.includes(ruta); },
+      forzarRestauracionIa() { return true; },
+    },
+  };
+  if (conCarpeta) {
+    ventana.showDirectoryPicker = () => Promise.reject(
+      Object.assign(new Error("The user aborted a request."), { name: "AbortError" })
+    );
+  }
+  global.document = documento;
+  global.window = ventana;
+  global.localStorage = {
+    getItem() { return null; },
+    setItem() {},
+    removeItem() {},
+  };
+  delete require.cache[ruta];
+  require(ruta);
+  return { documento, ventana, listeners };
+}
+
+(async () => {
+  const conApi = crearEntorno(true);
+  await new Promise((resolver) => setTimeout(resolver, 0));
+  const boton = conApi.documento.getElementById("developer-elegir-carpeta");
+  const ayuda = conApi.documento.getElementById("developer-local-ayuda");
+  const error = conApi.documento.getElementById("developer-error");
+  const inicial = { botonOculto: boton.hidden, ayudaOculta: ayuda.hidden };
+  await boton._listeners.click[0]();
+  const bloqueada = {
+    ayudaOculta: ayuda.hidden,
+    errorOculto: error.hidden,
+    error: error.textContent,
+  };
+
+  const sinApi = crearEntorno(false);
+  await new Promise((resolver) => setTimeout(resolver, 0));
+  process.stdout.write(JSON.stringify({
+    inicial,
+    bloqueada,
+    sinApi: {
+      botonOculto: sinApi.documento.getElementById("developer-elegir-carpeta").hidden,
+      ayudaOculta: sinApi.documento.getElementById("developer-local-ayuda").hidden,
+      estado: sinApi.documento.getElementById("developer-local-estado").textContent,
+    },
+  }));
+})();
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout.strip().splitlines()[-1])
+    assert datos["inicial"] == {"botonOculto": False, "ayudaOculta": False}
+    assert datos["bloqueada"] == {
+        "ayudaOculta": False,
+        "errorOculto": False,
+        "error": "developer.carpeta_requerida",
+    }
+    assert datos["sinApi"] == {
+        "botonOculto": True,
+        "ayudaOculta": True,
+        "estado": "developer.local_sin_soporte",
+    }
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

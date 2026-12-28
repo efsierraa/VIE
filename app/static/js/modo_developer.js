@@ -481,6 +481,7 @@
   const cuerpoCapturas = $("developer-capturas-cuerpo");
   const vacioCapturas = $("developer-capturas-vacio");
   const localEstadoEl = $("developer-local-estado");
+  const localAyudaEl = $("developer-local-ayuda");
   const botonElegirCarpeta = $("developer-elegir-carpeta");
   if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) {
     // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente:
@@ -1349,6 +1350,7 @@
 
   async function cargarCarpetaLocal() {
     if (botonElegirCarpeta) botonElegirCarpeta.hidden = !soportaCarpetaLocal;
+    if (localAyudaEl) localAyudaEl.hidden = !soportaCarpetaLocal;
     if (!soportaCarpetaLocal) {
       mostrarEstadoCarpetaLocal("developer.local_sin_soporte");
       return;

@@ -141,6 +141,13 @@ del navegador y la cabecera de la tarjeta muestra su nombre. Si el navegador no 
 soporta, avisa que el video y el JSON se descargarán a la carpeta de descargas del
 equipo.
 
+Chrome y Edge no permiten seleccionar directamente las carpetas conocidas
+Descargas, Documentos o Escritorio completas: muestran un aviso de que contienen
+archivos del sistema (`AbortError`). La interfaz muestra la ayuda
+`developer.local_ayuda` junto al botón y el error `developer.carpeta_requerida`
+indica que hay que crear y elegir una subcarpeta (por ejemplo, `Descargas/VIE`); si
+ya había una carpeta guardada, se conserva al cancelar o al recibir el bloqueo.
+
 El panel de logs, plegable y con contador, muestra hasta 80 eventos recientes del
 restaurador (`modelos_cargados`, `modelo_error`, `restauracion`, `lectura`) y el
 registro en memoria conserva hasta 2 000 eventos. Cada evento lleva solo tiempo
@@ -168,7 +175,8 @@ El navegador conserva el video y el sidecar JSON en el equipo de la persona:
 
 - Con File System Access API, escribe ambos archivos en la carpeta local elegida
   (por ejemplo, `C:\Users\efsie\orca\VIE-efsierraa\ignored\test_material` en el
-  checkout local del mantenedor). El manejador de carpeta se guarda en IndexedDB y se
+  checkout local del mantenedor). En macOS, Chrome y Edge bloquean `Downloads`,
+  `Documents` y `Desktop` completas; hay que elegir una subcarpeta. El manejador de carpeta se guarda en IndexedDB y se
   restaura al recargar aunque el permiso de escritura esté pendiente; el permiso se
   confirma en el mismo clic de guardado sobre esa carpeta. El botón **Cambiar
   carpeta local** abre el selector para cambiar de dirección sin perder la carpeta

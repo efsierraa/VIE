@@ -179,7 +179,9 @@ JSON with logs and metadata). The package label can be filled with the USB or Bl
 barcode reader in keyboard mode and corrected before confirming; the field stays editable
 and confirmation is not checked automatically. The video and its JSON are saved in the local folder the
 person chooses in the browser (for example, `ignored/test_material` in their checkout);
-the server does not keep them and only receives the video when it is sent by email. The
+the server does not keep them and only receives the video when it is sent by email. In
+Chrome and Edge, you cannot choose the full Downloads, Documents, or Desktop folders
+directly: the interface asks you to create and choose a subfolder such as Downloads/VIE. The
 capture remains pending confirmation and does not modify `datasets/escaneo-guias/`.
 In `/developer`, the camera is chosen from **Camera settings** in the floating menu (same browser
 preference as `/guarda`), falling back to automatic if the saved one is unavailable;
