@@ -1,15 +1,15 @@
 {
   "plataforma": {
-    "switches": 5,
-    "conSwitch": 5,
+    "interruptores": 5,
+    "conInterruptorNativo": 5,
     "roles": true,
-    "dialogs": 6,
+    "dialogos": 6,
     "conAriaModal": 0,
     "overflow": -15
   },
   "plataforma_movil": {
     "overflow": 0,
-    "switches": 5
+    "interruptores": 5
   },
   "cuenta": {
     "overflow": -15,
@@ -24,7 +24,7 @@
     "clicFondoCierra": true
   },
   "visor_fallback": {
-    "closedByPropiedadPresente": false,
+    "propiedadClosedByPresente": false,
     "clicFondoCierra": true
   }
 }
