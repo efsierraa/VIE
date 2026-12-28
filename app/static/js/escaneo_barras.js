@@ -854,10 +854,10 @@
   const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
-  // Valores de E32 (docs/experimentos-restauracion.md y docs/qa/lector-ctc-409):
-  // recorte horizontal 0-78 % del perfil y calidad de presentación/orden para
-  // los candidatos de la política CTC de acuerdo (-0,316) o umbral.
+  // Recorte horizontal del perfil en la extracción por banda: 0-78 % (E32).
   const FACTOR_RECORTE_RESTAURACION = 0.78;
+  // Calidad de presentación/orden de los candidatos de la política CTC de E32:
+  // acuerdo de ambos modelos o lectura individual sobre el umbral calibrado.
   const CALIDAD_CTC_ACUERDO = 0.9;
   const CALIDAD_CTC_UMBRAL = 0.78;
   // Peso de voto de un candidato blando en el consenso por texto: equivale a
@@ -1418,6 +1418,7 @@
         return null;
       }
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
+        limpiarCargaCTC(promesaUsada);
         return resultadoRestauracionVacio();
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
@@ -1497,7 +1498,6 @@
             perfilesResumen += 1;
             lectura = await lector.leerPerfilAsync(perfil, { validador });
           } catch (err) {
-            if (perfilesResumen === 0) perfilesResumen += 1;
             if (estado.generacion !== generacion) return resultadoRestauracionVacio();
             if (!restauracionExperimentalActiva()) {
               omitirEvento = true;
@@ -1518,15 +1518,13 @@
           previo.calidad = Math.max(previo.calidad, calidad);
           candidatos.set(lectura.texto, previo);
         }
-        if (perfilesResumen > 0 && bandasFallidas === perfilesResumen) {
+        if (lote.length > 0 && bandasFallidas === lote.length) {
           devolverFallback = true;
           errorIntento = "fallo total de bandas CTC";
           registrarFalloCTC("inferencia");
           return null;
         }
-        if (bandasFallidas > 0) {
-          registrarFalloCTC("inferencia");
-        } else {
+        if (bandasFallidas === 0) {
           restauracion.ctcInferenciaFallos = 0;
           restauracion.ctcInferenciaFallidoHasta = 0;
         }
@@ -1575,6 +1573,7 @@
         console.error("lector CTC de códigos:", errorIntento);
         return resultadoRestauracionVacio();
       } finally {
+        limpiarCargaCTC(promesaUsada);
         restauracion.enCurso = false;
         restauracion.ultimoIntento = devolverFallback
           ? Date.now() - INTERVALO_RESTAURACION_MS - 1
@@ -1677,12 +1676,7 @@
           sueltosResumen = sueltos.length;
         };
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
-        const patronGuia = typeof api.normalizarPatron === "function"
-          ? api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA)
-          : new RegExp(
-            (api.patronGuia instanceof RegExp ? api.patronGuia.source : PATRON_TEXTO_GUIA.source),
-            (api.patronGuia instanceof RegExp ? api.patronGuia.flags : PATRON_TEXTO_GUIA.flags).replace(/[gy]/g, ""),
-          );
+        const patronGuia = normalizarPatronRestauracion(api);
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];

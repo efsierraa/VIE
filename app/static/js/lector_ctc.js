@@ -201,7 +201,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       validos[i] = Number.isFinite(v) ? v : 0;
     }
     const [lo, hi] = percentiles(validos);
-    const rango = hi - lo + 1e-6;
+    if (!(hi - lo > 1e-6)) {
+      throw new Error("Perfil CTC inválido: señal plana sin contraste");
+    }
+    const rango = hi - lo;
     const out = new Float32Array(LARGO_PERFIL);
     for (let i = 0; i < LARGO_PERFIL; i += 1) {
       out[i] = Math.max(0, Math.min(1.3, (validos[i] - lo) / rango));
@@ -546,7 +549,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (nDatos >= 1 && c <= 102 && c === acc) {
       acumular(nuevo, seq + CHR(c), 1, undefined, prob);
     }
-    if (nDatos < maxLargo && c >= 0 && c <= 94) {
+    if (nDatos < maxLargo && c <= 94) {
       acumular(nuevo, seq + CHR(c), 0, undefined, prob);
     }
   }
@@ -674,7 +677,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       estadoGpu.disponible = true;
       return true;
     } catch (err) {
-      if (estadoGpu.epoch === epochPrep) marcarFalloGpu();
+      if (estadoGpu.epoch === epochPrep) marcarFalloGpu(epochPrep);
       return false;
     }
   }
@@ -746,6 +749,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       const outLen = Math.floor(
         (inInfo.len + 2 * pad - dil * (k - 1) - 1) / stride) + 1;
+      if (!(outLen > 0) || !(outC > 0)) {
+        throw new Error("Geometría CTC inválida en " + capaNombre);
+      }
       if (!buffers.has(salida)) addBuf(salida, outC, outLen);
       const outInfo = buffers.get(salida);
       const uni = nuevoBuffer(12, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
@@ -821,6 +827,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       throw cancelada;
     }
     const device = estadoGpu.device;
+    const pipeline = estadoGpu.pipeline;
+    if (!device || !pipeline) throw new Error("WebGPU no disponible");
     if (!estadoGpu.grafos.has(modelo)) {
       let construido = null;
       try {
@@ -839,7 +847,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const encoder = device.createCommandEncoder({ label: "lector-ctc" });
     for (const op of grafo.ops) {
       const pass = encoder.beginComputePass();
-      pass.setPipeline(estadoGpu.pipeline);
+      pass.setPipeline(pipeline);
       pass.setBindGroup(0, op.bindGroup);
       pass.dispatchWorkgroups(Math.ceil(op.len / 64), op.out_c, 1);
       pass.end();
@@ -854,7 +862,17 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       const mapeadoOk = await conTiempo(promesaMapa.then(() => true), 5000, false);
       if (!mapeadoOk) throw new Error("Tiempo agotado al leer el resultado WebGPU");
       mapeado = true;
-      copia = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
+      const lectura = grafo.staging.getMappedRange(0, grafo.outSize * 4).slice(0);
+      if (!lectura || lectura.byteLength !== grafo.outSize * 4) {
+        throw new Error("Lectura WebGPU CTC incompleta");
+      }
+      const vista = new Float32Array(lectura);
+      for (let i = 0; i < vista.length; i += 1) {
+        if (!Number.isFinite(vista[i])) {
+          throw new Error("Logits WebGPU CTC no finitos");
+        }
+      }
+      copia = lectura;
     } catch (err) {
       errorMapa = err;
     } finally {
@@ -908,17 +926,18 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       }
       const meta = await rm.json();
       const buffer = await rb.arrayBuffer();
-      if (meta.sha256) {
-        if (typeof crypto === "undefined" || !crypto.subtle
-          || typeof crypto.subtle.digest !== "function") {
-          throw new Error("No se puede verificar la integridad del modelo CTC: crypto.subtle no disponible");
-        }
-        const digerido = await crypto.subtle.digest("SHA-256", buffer);
-        const hex = Array.from(new Uint8Array(digerido))
-          .map((b) => b.toString(16).padStart(2, "0")).join("");
-        if (hex !== String(meta.sha256).toLowerCase()) {
-          throw new Error("Hash del modelo CTC no coincide: " + u.meta);
-        }
+      if (!meta.sha256) {
+        throw new Error("Modelo CTC sin sha256 en metadatos: " + u.meta);
+      }
+      if (typeof crypto === "undefined" || !crypto.subtle
+        || typeof crypto.subtle.digest !== "function") {
+        throw new Error("No se puede verificar la integridad del modelo CTC: crypto.subtle no disponible");
+      }
+      const digerido = await crypto.subtle.digest("SHA-256", buffer);
+      const hex = Array.from(new Uint8Array(digerido))
+        .map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== String(meta.sha256).toLowerCase()) {
+        throw new Error("Hash del modelo CTC no coincide: " + u.meta);
       }
       return [u.clave, leerPesos(meta, buffer)];
     })).then((pares) => {
@@ -1034,7 +1053,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (gen !== generacion) return null;
         return politica(lecturas.b, lecturas.d, op.umbral);
       } catch (err) {
-        if (gen !== generacion || !modelosCargados) return null;
+        if (gen !== generacion || !modelosCargados || (err && err.cancelada)) return null;
         console.warn("Inferencia WebGPU del lector CTC falló; se usa CPU:",
           err && err.message ? err.message : String(err));
         marcarFalloGpu(epochGpu, deviceGpu);
