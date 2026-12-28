@@ -18,10 +18,35 @@
   const TOP_K = 12;
   const MAX_LARGO = 24;
   const DILATACIONES = [1, 2, 4, 8];
-  const URLS = [
-    { clave: "b", meta: "/static/modelo_lector_ctc_b.json", bin: "/static/modelo_lector_ctc_b.bin" },
-    { clave: "d", meta: "/static/modelo_lector_ctc_d.json", bin: "/static/modelo_lector_ctc_d.bin" },
-  ];
+  const N_BLOQUES = DILATACIONES.length;
+  const CHR = String.fromCharCode;
+  const SCRIPT_ACTUAL = (typeof document !== "undefined" && document.currentScript)
+    ? document.currentScript : null;
+  let urlsResueltas = null;
+  function obtenerUrls() {
+    if (urlsResueltas) return urlsResueltas;
+    const ds = SCRIPT_ACTUAL && SCRIPT_ACTUAL.dataset ? SCRIPT_ACTUAL.dataset : null;
+    if (ds && ds.modeloBMeta && ds.modeloBBin && ds.modeloDMeta && ds.modeloDBin) {
+      urlsResueltas = [
+        { clave: "b", meta: ds.modeloBMeta, bin: ds.modeloBBin },
+        { clave: "d", meta: ds.modeloDMeta, bin: ds.modeloDBin },
+      ];
+      return urlsResueltas;
+    }
+    let base = "/static/";
+    if (SCRIPT_ACTUAL && SCRIPT_ACTUAL.src) {
+      try {
+        base = new URL(".", SCRIPT_ACTUAL.src).pathname;
+      } catch (err) {
+        base = "/static/";
+      }
+    }
+    urlsResueltas = [
+      { clave: "b", meta: base + "modelo_lector_ctc_b.json", bin: base + "modelo_lector_ctc_b.bin" },
+      { clave: "d", meta: base + "modelo_lector_ctc_d.json", bin: base + "modelo_lector_ctc_d.bin" },
+    ];
+    return urlsResueltas;
+  }
   const PATRON_TEXTO = /^[A-Za-z0-9-]{6,40}$/;
   const WGSL_CTC = `
 struct Parametros {
@@ -85,8 +110,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   let generacion = 0;
   const estadoGpu = {
     probado: false, disponible: false, roto: false, fallos: 0,
-    bloqueadoHasta: 0, device: null, pipeline: null, layout: null,
-    modulo: null, grafos: new WeakMap(), pesos: new WeakMap(),
+    bloqueadoHasta: 0, sinSoporte: false, device: null, pipeline: null,
+    layout: null, modulo: null, grafos: new WeakMap(), pesos: new WeakMap(),
     buffers: new Set(), cola: Promise.resolve(),
   };
 
@@ -96,6 +121,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.fallos += 1;
     estadoGpu.bloqueadoHasta = Date.now()
       + Math.min(60000, 3000 * Math.pow(2, estadoGpu.fallos - 1));
+    limpiarGpu();
+    estadoGpu.device = null;
+    estadoGpu.pipeline = null;
+    estadoGpu.layout = null;
+    estadoGpu.modulo = null;
   }
 
   function registrarBufferGpu(buffer) {
@@ -120,6 +150,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.pesos = new WeakMap();
   }
 
+  // Mismos coeficientes que `erfAprox` del shader WGSL_CTC: mantener ambos sincronizados.
   function erfAprox(x) {
     const signo = x >= 0 ? 1 : -1;
     const ax = Math.abs(x);
@@ -146,18 +177,23 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function normalizar(perfil) {
-    const n = perfil ? Math.min(perfil.length, LARGO_PERFIL) : 0;
-    if (!n) return new Float32Array(LARGO_PERFIL);
-    const validos = new Float32Array(n);
-    for (let i = 0; i < n; i += 1) {
+    if (!perfil || typeof perfil.length !== "number"
+      || perfil.length !== LARGO_PERFIL) {
+      throw new Error("Perfil CTC inválido: se esperaban " + LARGO_PERFIL + " muestras");
+    }
+    const validos = new Float32Array(LARGO_PERFIL);
+    for (let i = 0; i < LARGO_PERFIL; i += 1) {
       const v = perfil[i];
+      if (typeof v !== "number") {
+        throw new Error("Perfil CTC inválido: muestra no numérica en " + i);
+      }
       validos[i] = Number.isFinite(v) ? v : 0;
     }
     const [lo, hi] = percentiles(validos);
     const rango = hi - lo + 1e-6;
     const out = new Float32Array(LARGO_PERFIL);
     for (let i = 0; i < LARGO_PERFIL; i += 1) {
-      out[i] = i < n ? Math.max(0, Math.min(1.3, (validos[i] - lo) / rango)) : 0;
+      out[i] = Math.max(0, Math.min(1.3, (validos[i] - lo) / rango));
     }
     return out;
   }
@@ -187,18 +223,20 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       down: [[2 * c, c, 3], [2 * c]],
       head: [[CLASES, 2 * c, 1], [CLASES]],
     };
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       formasEsperadas[`bloques.${i}.conv1`] = [[c, c, 5], [c]];
       formasEsperadas[`bloques.${i}.conv2`] = [[c, c, 3], [c]];
       formasEsperadas[`bloques2.${i}.conv1`] = [[2 * c, 2 * c, 5], [2 * c]];
       formasEsperadas[`bloques2.${i}.conv2`] = [[2 * c, 2 * c, 3], [2 * c]];
     }
+    formasEsperadas["aux_head.0"] = [[c >> 1, c, 3], [c >> 1]];
+    formasEsperadas["aux_head.2"] = [[1, c >> 1, 3], [1]];
     for (const capa of meta.layers) {
       const m = /\.(weight|bias)$/.exec(capa.name);
       if (!m) throw new Error("Capa desconocida en el modelo CTC: " + capa.name);
       const nombre = capa.name.slice(0, -m[0].length);
       const esperada = formasEsperadas[nombre];
-      if (!esperada) continue; // capas auxiliares opcionales (aux_head.*)
+      if (!esperada) throw new Error("Capa inesperada en el modelo CTC: " + capa.name);
       const forma = m[1] === "weight" ? esperada[0] : esperada[1];
       if (capa.shape.length !== forma.length
         || capa.shape.some((v, k) => v !== forma[k])) {
@@ -219,10 +257,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       else capas[nombre].b = datos;
     }
     const requeridas = ["head", "down", "stem.0", "stem.2"];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       requeridas.push(`bloques.${i}.conv1`, `bloques.${i}.conv2`,
         `bloques2.${i}.conv1`, `bloques2.${i}.conv2`);
     }
+    if (meta.aux) requeridas.push("aux_head.0", "aux_head.2");
     for (const nombre of requeridas) {
       if (!capas[nombre] || !capas[nombre].w || !capas[nombre].b) {
         throw new Error("Modelo CTC incompleto: falta " + nombre);
@@ -284,7 +323,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let h = conv1d(perfil, 1, LARGO_PERFIL, capas["stem.0"], 1, 3, 1, true);
     h = conv1d(h.datos, c, LARGO_PERFIL, capas["stem.2"], 1, 2, 1, true);
     let actual = h.datos;
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       const dil = DILATACIONES[i];
       const residuo = actual;
       const a = conv1d(residuo, c, LARGO_PERFIL, capas[`bloques.${i}.conv1`],
@@ -296,7 +335,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let d = conv1d(actual, c, LARGO_PERFIL, capas.down, 1, 1, 2, false);
     actual = d.datos;
     const c2 = d.canales;
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < N_BLOQUES; i += 1) {
       const dil = DILATACIONES[i];
       const residuo = actual;
       const a = conv1d(residuo, c2, PASOS_CTC, capas[`bloques2.${i}.conv1`],
@@ -348,10 +387,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   function decodificarBeam(logp, T, opciones) {
     opciones = opciones || {};
-    const beam = opciones.beam || BEAM;
-    const topK = opciones.topK || TOP_K;
-    const maxLargo = opciones.maxLargo || MAX_LARGO;
-    const chr = String.fromCharCode;
+    const beam = opciones.beam ?? BEAM;
+    const topK = opciones.topK ?? TOP_K;
+    const maxLargo = opciones.maxLargo ?? MAX_LARGO;
+    const chr = CHR;
     // beams: Map clave (fase + seq) -> [pb, pnb]
     let beams = new Map();
     beams.set("0", [0, -Infinity]);
@@ -379,19 +418,14 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (let t = 0; t < T; t += 1) {
       const base = t * CLASES;
       // top-k globales de la fila (incluye blank como en el original)
-      const top = [];
-      for (let c = 0; c < CLASES; c += 1) {
-        const v = logp[base + c];
-        if (top.length < topK) {
-          top.push([c, v]);
-          top.sort((a, b) => b[1] - a[1]);
-        } else if (v > top[top.length - 1][1]) {
-          top[top.length - 1] = [c, v];
-          top.sort((a, b) => b[1] - a[1]);
-        }
-      }
+      const fila = new Array(CLASES);
+      for (let c = 0; c < CLASES; c += 1) fila[c] = [c, logp[base + c]];
+      fila.sort((a, b) => b[1] - a[1]);
       const tokens = [];
-      for (const [c] of top) if (c !== BLANK) tokens.push(c);
+      for (let i = 0; i < Math.min(topK, fila.length); i += 1) {
+        const c = fila[i][0];
+        if (c !== BLANK) tokens.push(c);
+      }
       const nuevo = new Map();
       const blankLp = logp[base + BLANK];
       for (const [clave, estado] of beams) {
@@ -420,13 +454,13 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
             if (pb > -Infinity) {
               extensiones(nuevo, seq, fase, acc, c, maxLargo, pb + lp,
-                acumular, chr);
+                acumular);
             }
             continue;
           }
           if (baseLp > -Infinity) {
             extensiones(nuevo, seq, fase, acc, c, maxLargo, baseLp + lp,
-              acumular, chr);
+              acumular);
           }
         }
       }
@@ -453,21 +487,21 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return mejor;
   }
 
-  function extensiones(nuevo, seq, fase, acc, c, maxLargo, prob, acumular, chr) {
+  function extensiones(nuevo, seq, fase, acc, c, maxLargo, prob, acumular) {
     if (!seq.length) {
-      if (c === INICIO_B) acumular(nuevo, chr(c), 0, undefined, prob);
+      if (c === INICIO_B) acumular(nuevo, CHR(c), 0, undefined, prob);
       return;
     }
     const nDatos = seq.length - 1;
     if (fase === 1) {
-      if (c === PARADA) acumular(nuevo, seq + chr(c), 2, undefined, prob);
+      if (c === PARADA) acumular(nuevo, seq + CHR(c), 2, undefined, prob);
       return;
     }
     if (nDatos >= 1 && c <= 102 && c === acc) {
-      acumular(nuevo, seq + chr(c), 1, undefined, prob);
+      acumular(nuevo, seq + CHR(c), 1, undefined, prob);
     }
-    if (nDatos < maxLargo && c >= 0 && c <= 102) {
-      acumular(nuevo, seq + chr(c), 0, undefined, prob);
+    if (nDatos < maxLargo && c >= 0 && c <= 94) {
+      acumular(nuevo, seq + CHR(c), 0, undefined, prob);
     }
   }
 
@@ -478,7 +512,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     let texto = "";
     for (let i = 1; i < seq.length - 2; i += 1) {
       const v = seq.charCodeAt(i);
-      if (v > 102) return null;
+      if (v > 94) return null;
       texto += String.fromCharCode(v + 32);
     }
     if (!PATRON_TEXTO.test(texto)) return null;
@@ -501,6 +535,8 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const rd = lecturaD ? lecturaD.puntaje : -Infinity;
     const u = Number.isFinite(umbral) ? umbral : UMBRAL_CONFIANZA;
     if (pb !== null && pb === pd) return { texto: pb, puntaje: Math.max(rb, rd), acuerdo: true };
+    // En empate de puntaje con textos distintos se elige B de forma
+    // determinista, igual que en la calibración de E32.
     if (rb >= u && rb >= rd) return { texto: pb, puntaje: rb, acuerdo: false };
     if (rd >= u && rd > rb) return { texto: pd, puntaje: rd, acuerdo: false };
     return null;
@@ -516,21 +552,21 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   async function prepararGpu() {
     if (estadoGpu.disponible) return true;
+    if (estadoGpu.sinSoporte) return false;
     if (estadoGpu.probado) {
-      if (estadoGpu.fallos >= 3) return false;
-      if (Date.now() < estadoGpu.bloqueadoHasta) return false;
+      if (estadoGpu.roto && Date.now() < estadoGpu.bloqueadoHasta) return false;
     }
     estadoGpu.probado = true;
     try {
       if (typeof navigator === "undefined" || !navigator.gpu
         || typeof GPUBufferUsage === "undefined" || typeof GPUMapMode === "undefined") {
-        estadoGpu.fallos = 3;
+        estadoGpu.sinSoporte = true;
         estadoGpu.roto = true;
         return false;
       }
       const adapter = await conTiempo(navigator.gpu.requestAdapter(), 3000, null);
       if (!adapter) {
-        estadoGpu.fallos = 3;
+        estadoGpu.sinSoporte = true;
         estadoGpu.roto = true;
         return false;
       }
@@ -546,6 +582,20 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (!pipeline) {
         marcarFalloGpu();
         return false;
+      }
+      if (device.lost && typeof device.lost.then === "function") {
+        device.lost.then(() => {
+          if (estadoGpu.device !== device) return;
+          limpiarGpu();
+          estadoGpu.disponible = false;
+          estadoGpu.probado = false;
+          estadoGpu.roto = false;
+          estadoGpu.bloqueadoHasta = 0;
+          estadoGpu.device = null;
+          estadoGpu.pipeline = null;
+          estadoGpu.layout = null;
+          estadoGpu.modulo = null;
+        }).catch(() => {});
       }
       estadoGpu.device = device;
       estadoGpu.modulo = modulo;
@@ -563,8 +613,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function bufferGpu(device, flotantes, uso) {
+    // El tamaño se redondea a múltiplo de 4 bytes (un f32); los bindings
+    // storage no necesitan alineación extra en este uso.
+    const bytes = Math.ceil((flotantes * 4) / 4) * 4;
     return registrarBufferGpu(device.createBuffer({
-      size: Math.max(16, flotantes * 4),
+      size: Math.max(16, bytes),
       usage: uso,
     }));
   }
@@ -745,11 +798,11 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   async function fetchConTiempo(url, ms) {
-    if (typeof AbortController !== "function") return fetch(url);
+    if (typeof AbortController !== "function") return fetch(url, { cache: "no-store" });
     const control = new AbortController();
     const temporizador = setTimeout(() => control.abort(), ms);
     try {
-      return await fetch(url, { signal: control.signal });
+      return await fetch(url, { signal: control.signal, cache: "no-store" });
     } finally {
       clearTimeout(temporizador);
     }
@@ -759,7 +812,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (modelosCargados) return modelosCargados;
     if (promesaCarga) return promesaCarga;
     const gen = generacion;
-    const promesa = Promise.all(URLS.map(async (u) => {
+    const promesa = Promise.all(obtenerUrls().map(async (u) => {
       const [rm, rb] = await Promise.all([
         fetchConTiempo(u.meta, 15000), fetchConTiempo(u.bin, 15000),
       ]);
@@ -795,6 +848,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     estadoGpu.roto = false;
     estadoGpu.fallos = 0;
     estadoGpu.bloqueadoHasta = 0;
+    estadoGpu.sinSoporte = false;
     estadoGpu.device = null;
     estadoGpu.pipeline = null;
     estadoGpu.layout = null;
@@ -810,7 +864,21 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     return politica(lecturaB, lecturaD, op.umbral);
   }
 
+  // Serializa las lecturas: el staging y los buffers del grafo GPU, y el
+  // beam en CPU, se comparten por modelo; sin esta cola dos llamadas
+  // concurrentes podrían mezclar inferencias.
+  let colaLector = Promise.resolve();
+  function enColaLector(tarea) {
+    const promesa = colaLector.then(tarea, tarea);
+    colaLector = promesa.then(() => undefined, () => undefined);
+    return promesa;
+  }
+
   async function leerPerfilAsync(perfil, opciones) {
+    return enColaLector(() => leerPerfilInternoAsync(perfil, opciones));
+  }
+
+  async function leerPerfilInternoAsync(perfil, opciones) {
     const gen = generacion;
     if (!modelosCargados) await cargar();
     if (gen !== generacion || !modelosCargados) return null;
@@ -837,7 +905,6 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (gen !== generacion || !modelosCargados) return null;
         console.warn("Inferencia WebGPU del lector CTC falló; se usa CPU:",
           err && err.message ? err.message : String(err));
-        limpiarGpu();
         marcarFalloGpu();
       }
     }

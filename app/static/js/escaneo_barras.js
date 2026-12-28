@@ -878,7 +878,7 @@
 
   function resumirErrorLog(err) {
     const texto = err && err.message ? err.message : String(err || "");
-    return texto.slice(0, 120);
+    return texto.length > 120 ? texto.slice(0, 120) + "…" : texto;
   }
 
   const TIPOS_EVENTO_IA = Object.freeze({
@@ -1027,6 +1027,7 @@
       indiceLegacy: 0,
       modeloPrincipal: null,
       ctcCargando: null,
+      ctcListo: false,
       ctcFallos: 0,
       ctcFallidoHasta: 0,
       cuentas: new Map(),
@@ -1088,6 +1089,7 @@
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
       restauracion.ctcCargando = null;
+      restauracion.ctcListo = false;
       if (liberarModelo) {
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
@@ -1310,16 +1312,21 @@
       let modelos = null;
       let cargaNueva = false;
       try {
-        if (!restauracion.ctcCargando) {
-          cargaNueva = true;
-          const promesa = lector.cargar().catch((err) => {
-            if (restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
-            throw err;
-          });
-          restauracion.ctcCargando = promesa;
+        if (!restauracion.ctcListo) {
+          if (!restauracion.ctcCargando) {
+            cargaNueva = true;
+            const promesa = lector.cargar().catch((err) => {
+              if (restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
+              throw err;
+            });
+            restauracion.ctcCargando = promesa;
+          }
+          modelos = await restauracion.ctcCargando;
+        } else {
+          modelos = true;
         }
-        modelos = await restauracion.ctcCargando;
       } catch (err) {
+        restauracion.ctcCargando = null;
         if (estado.generacion !== generacion || (err && err.cancelada)) {
           return resultadoRestauracionVacio();
         }
@@ -1329,24 +1336,31 @@
         return null;
       }
       if (!modelos) {
+        restauracion.ctcCargando = null;
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC();
         return null;
       }
-      if (cargaNueva) {
-        const lista = [modelos.b, modelos.d].filter(Boolean);
-        emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
-          modelos: lista.map((m) => ({
-            arch: (m && m.meta && m.meta.arch) || "LectorCTC1D",
-            c: (m && m.meta && m.meta.c) || 48,
-            total: (m && m.meta && m.meta.total) || 0,
-          })),
-          backend: "ctc",
-          gpu: false,
-          workers: 0,
-          umbrales: {},
-        });
+      if (!restauracion.ctcListo) {
+        restauracion.ctcCargando = null;
+        restauracion.ctcListo = true;
+        restauracion.ctcFallos = 0;
+        restauracion.ctcFallidoHasta = 0;
+        if (cargaNueva && modelos && modelos.b) {
+          const lista = [modelos.b, modelos.d].filter(Boolean);
+          emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
+            modelos: lista.map((m) => ({
+              arch: (m && m.meta && m.meta.arch) || "LectorCTC1D",
+              c: (m && m.meta && m.meta.c) || 48,
+              total: (m && m.meta && m.meta.total) || 0,
+            })),
+            backend: "ctc",
+            gpu: false,
+            workers: 0,
+            umbrales: {},
+          });
+        }
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
       if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
@@ -1354,6 +1368,11 @@
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
+      const ahora = Date.now();
+      const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
+      const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
+      const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
+      if (!bandas.length) return resultadoRestauracionVacio();
       restauracion.enCurso = true;
       let perfilesResumen = 0;
       let candidatosResumen = [];
@@ -1361,11 +1380,6 @@
       let resumenCalidad = 0;
       let errorIntento = null;
       try {
-        const ahora = Date.now();
-        const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
-        const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
-        const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
-        if (!bandas.length) return resultadoRestauracionVacio();
         const maxLote = Math.min(bandas.length, 2);
         const inicioBanda = restauracion.indiceBanda % bandas.length;
         const lote = [];
@@ -1406,8 +1420,9 @@
           const calidad = lectura.acuerdo ? 0.9 : 0.78;
           const previo = candidatos.get(lectura.texto)
             || { texto: lectura.texto, veces: 0, costo: Infinity, calidad: 0 };
+          const costo = Number.isFinite(lectura.puntaje) ? -lectura.puntaje : Infinity;
           previo.veces += VOTOS_RESTAURACION_BLANDA;
-          previo.costo = Math.min(previo.costo, -lectura.puntaje);
+          previo.costo = Math.min(previo.costo, costo);
           previo.calidad = Math.max(previo.calidad, calidad);
           candidatos.set(lectura.texto, previo);
         }
@@ -1415,6 +1430,8 @@
           registrarFalloCTC();
           return resultadoRestauracionVacio();
         }
+        restauracion.ctcFallos = 0;
+        restauracion.ctcFallidoHasta = 0;
         if (candidatos.size) {
           for (const c of candidatos.values()) {
             const cuenta = restauracion.cuentas.get(c.texto)
@@ -1439,6 +1456,14 @@
               .sort((a, b) => a.ultimo - b.ultimo);
             for (let i = 0; i < excedente && i < viejas.length; i += 1) {
               restauracion.cuentas.delete(viejas[i].texto);
+            }
+          }
+          const sobrante = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
+          if (sobrante > 0) {
+            const todas = Array.from(restauracion.cuentas.values())
+              .sort((a, b) => a.ultimo - b.ultimo || a.frames - b.frames);
+            for (let i = 0; i < sobrante && i < todas.length; i += 1) {
+              restauracion.cuentas.delete(todas[i].texto);
             }
           }
           candidatosResumen = Array.from(restauracion.cuentas.values())
@@ -1490,9 +1515,9 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (typeof window !== "undefined" && window.LectorCTC
         && typeof window.LectorCTC.leerPerfilAsync === "function"
-        && restauracion.ctcFallos < 3
         && Date.now() >= restauracion.ctcFallidoHasta) {
         const lectura = await intentarRestauracionCTC(generacion);
         if (lectura !== null) return lectura;
