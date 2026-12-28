@@ -502,6 +502,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
             "/login",
             data=datos,
             headers={
+                "Origin": "http://testserver",
                 "CF-Connecting-IP": "198.51.100.7",
                 "X-Forwarded-For": f"192.0.2.{indice + 1}",
             },
@@ -511,6 +512,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
         "/login",
         data=datos,
         headers={
+            "Origin": "http://testserver",
             "CF-Connecting-IP": "198.51.100.7",
             "X-Forwarded-For": "192.0.2.200",
         },
@@ -521,7 +523,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
     otra_ip = cliente.post(
         "/login",
         data=datos,
-        headers={"CF-Connecting-IP": "203.0.113.8"},
+        headers={"Origin": "http://testserver", "CF-Connecting-IP": "203.0.113.8"},
     )
     assert otra_ip.status_code == 200
 
@@ -771,6 +773,7 @@ def test_413_en_la_app_por_tamano_de_solicitud(client, monkeypatch):
     normal = client.post(
         "/login",
         data={"conjunto": "test", "username": "admin1", "password": "incorrecta"},
+        headers={"Origin": "http://testserver"},
     )
     assert normal.status_code == 200
 

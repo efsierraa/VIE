@@ -1,0 +1,29 @@
+import type { E2EConfig } from 'e2e';
+import { web } from '@e2e-dev/web';
+
+const e2ePassword = process.env.VIE_E2E_ADMIN_PASSWORD ?? 'clave-e2e-123';
+
+export default {
+  projectId: 'vie',
+  targets: [{
+    name: 'web',
+    engine: web({ browser: 'chromium' }),
+    app: {
+      url: 'http://127.0.0.1:0',
+      command: {
+        executable: process.env.PYTHON ?? 'python',
+        args: ['tests/e2e/fixture_server.py', '--port', '{port}'],
+        env: { VIE_E2E_ADMIN_PASSWORD: e2ePassword },
+        startupTimeout: 30_000,
+        log: '.e2e/logs/app.log',
+      },
+    },
+  }],
+  credentials: {
+    admin: {
+      username: 'e2e_admin',
+      password: e2ePassword,
+    },
+  },
+  workers: 1,
+} satisfies E2EConfig;

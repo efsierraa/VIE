@@ -1,0 +1,108 @@
+"""Servidor local aislado para las pruebas E2E de VIE.
+
+Fuerza SQLite bajo `ignored/`, vacía las variables de notificaciones y crea un
+administrador de prueba. No lee `.env` ni usa la base de producción.
+"""
+
+import argparse
+import os
+import sys
+from datetime import timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+os.chdir(ROOT)
+sys.path.insert(0, str(ROOT))
+DB_FILE = Path("ignored/e2e-vie.db")
+DB_FILE.parent.mkdir(parents=True, exist_ok=True)
+if DB_FILE.exists():
+    DB_FILE.unlink()
+
+os.environ["VIE_DATABASE_URL"] = "sqlite:///./ignored/e2e-vie.db"
+os.environ["VIE_SECRET"] = "e2e-secret-vie"
+os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"
+os.environ["VIE_RATE_LIMIT"] = "0"
+os.environ["VIE_COOKIE_SECURE"] = "0"
+for variable in (
+    "VIE_SMTP_HOST",
+    "VIE_SMTP_PORT",
+    "VIE_SMTP_USER",
+    "VIE_SMTP_PASSWORD",
+    "VIE_SMTP_FROM",
+    "VIE_WHATSAPP_SID",
+    "VIE_WHATSAPP_TOKEN",
+    "VIE_WHATSAPP_FROM",
+    "VIE_CREDENTIALS_KEY",
+    "VIE_AGENTE_API_KEY",
+    "VIE_WIKI_DIR",
+    "VIE_WIKI_REMOTE",
+    "VIE_WIKI_TOKEN",
+):
+    os.environ[variable] = ""
+
+import uvicorn
+
+from app.auth import hash_password
+from app.database import Base, SessionLocal, engine
+from app.main import app
+from app.models import Conjunto, Organization, Suscripcion, User
+from app.utils import utcnow
+
+PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
+
+
+def preparar_datos() -> None:
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        org = Organization(name="Organización E2E")
+        db.add(org)
+        db.flush()
+        conjunto = Conjunto(
+            organization_id=org.id,
+            name="Conjunto E2E",
+            code="e2e",
+            pais="CO",
+            active=True,
+        )
+        db.add(conjunto)
+        db.flush()
+        admin = User(
+            username="e2e_admin",
+            password_hash=hash_password(PASSWORD),
+            nombres="Admin",
+            apellidos="E2E",
+            role="admin",
+            conjunto_id=conjunto.id,
+            active=True,
+        )
+        db.add(admin)
+        db.flush()
+        ahora = utcnow()
+        db.add(
+            Suscripcion(
+                conjunto_id=conjunto.id,
+                admin_id=admin.id,
+                estado="activa",
+                proveedor="mercadopago",
+                precio_cop=50000,
+                moneda="COP",
+                preapproval_id="pre-e2e",
+                payer_email="e2e@example.test",
+                checkout_token="e2e",
+                periodo_inicio=ahora - timedelta(days=1),
+                periodo_fin=ahora + timedelta(days=30),
+            )
+        )
+        db.commit()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, required=True)
+    args = parser.parse_args()
+    preparar_datos()
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

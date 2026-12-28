@@ -236,7 +236,8 @@ excepciones bilingües indicadas. Son documentos de trabajo técnico, no guías 
 - `docs/modo-developer.md` (guía técnica interna del modo developer de captura IA; la
   sección de plataforma de la wiki y los README sí se traducen en los cuatro idiomas);
 - `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`, `docs/respaldos-evidencia.md`,
-  `docs/modern-web-guidance.md`, `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
+  `docs/modern-web-guidance.md`, `docs/e2e.md`, `docs/security-audit.md`, `docs/soc2/`,
+  `docs/qa/` y `docs/evidencia/`.
 
 Si alguno de esos documentos pasa a ser guía de usuario o cambia el alcance de soporte, se
 agrega a la tabla anterior con sus versiones `-en.md`, `-pt.md` y `-fr.md` y sus enlaces de

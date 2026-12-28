@@ -1081,6 +1081,20 @@ def _codigo_de(user: User) -> str:
     return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
 
 
+_HASH_FICTICIO_LOGIN: str | None = None
+
+
+def _verificar_password_login(user: User | None, password: str) -> bool:
+    """Ejecuta bcrypt también cuando el usuario no existe para no filtrar por tiempo."""
+    global _HASH_FICTICIO_LOGIN
+    if user is not None:
+        return verify_password(password, user.password_hash)
+    if _HASH_FICTICIO_LOGIN is None:
+        _HASH_FICTICIO_LOGIN = hash_password("vie-login-sin-usuario")
+    verify_password(password, _HASH_FICTICIO_LOGIN)
+    return False
+
+
 def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
     """Usuario que corresponde al código y nombre tecleados, o None.
 
@@ -1119,10 +1133,11 @@ def login(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    exigir_origen(request, db, requerido=True)
     verificar_limite(request, "login", 10, 600)
     codigo = normalizar_codigo(conjunto)
     user = _usuario_de_login(db, codigo, username)
-    if user is None or not verify_password(password, user.password_hash):
+    if not _verificar_password_login(user, password):
         registrar_intento(request, "login")
         conjunto_actual = (
             conjunto_por_codigo(db, codigo) if CODIGO_RE.fullmatch(codigo) else None
@@ -1221,6 +1236,7 @@ def login_2fa(
 ):
     from app import totp as _totp
 
+    exigir_origen(request, db, requerido=True)
     verificar_limite(request, "login-2fa", 5, 300)
     user = _pre2fa_user(request, db)
     if user is None:
@@ -1309,6 +1325,7 @@ def login_2fa_setup(
 
     from app import totp as _totp
 
+    exigir_origen(request, db, requerido=True)
     verificar_limite(request, "login-2fa", 5, 300)
     user = _pre2fa_user(request, db)
     if user is None:

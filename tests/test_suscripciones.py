@@ -255,6 +255,7 @@ def test_compra_manual_activa_cuenta_y_permite_entrar(client):
                 "username": datos["username"],
                 "password": datos["password"],
             },
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
         assert r.status_code == 200

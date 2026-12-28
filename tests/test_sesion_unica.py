@@ -166,6 +166,7 @@ def _login(cliente: TestClient, usuario: str, *, codigo: str, password: str = CL
     return cliente.post(
         "/login",
         data={"conjunto": codigo, "username": usuario, "password": password},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
 
@@ -183,6 +184,7 @@ def _respaldos_guardados(user_id: int) -> list[str]:
 def _pedir_codigo_2fa(cliente: TestClient, secreto: str, *, codigo: str | None = None):
     return cliente.post(
         "/login/2fa",
+        headers={"Origin": "http://testserver"},
         data={"code": codigo if codigo is not None else _codigo_actual(secreto)},
         follow_redirects=False,
     )
@@ -266,6 +268,7 @@ def test_aviso_persiste_en_recarga_y_post_fallido_y_desaparece_al_entrar(entorno
     r_fallido = cliente_a.post(
         "/login",
         data={"conjunto": codigo, "username": usuario, "password": "incorrecta"},
+        headers={"Origin": "http://testserver"},
         follow_redirects=False,
     )
     assert r_fallido.status_code == 200
@@ -413,7 +416,7 @@ def test_2fa_respaldo_un_solo_uso_y_transaccional(entorno, monkeypatch):
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("fallo simulado")),
     )
     try:
-        r_fallo = cliente_b.post("/login/2fa", data={"code": respaldos[0]})
+        r_fallo = cliente_b.post("/login/2fa", data={"code": respaldos[0]}, headers={"Origin": "http://testserver"})
     except RuntimeError:
         r_fallo = None
     else:
@@ -424,7 +427,7 @@ def test_2fa_respaldo_un_solo_uso_y_transaccional(entorno, monkeypatch):
 
     # Reintento con el mismo respaldo: entra una sola vez y desplaza a A.
     monkeypatch.setattr(web_mod, "create_session", original)
-    r_ok = cliente_b.post("/login/2fa", data={"code": respaldos[0]}, follow_redirects=False)
+    r_ok = cliente_b.post("/login/2fa", data={"code": respaldos[0]}, headers={"Origin": "http://testserver"}, follow_redirects=False)
     assert r_ok.status_code == 303 and r_ok.headers["location"] == "/guarda/paquetes"
     assert len(_respaldos_guardados(uid)) == 1
     assert _sesion_hash(uid) != hash_a
@@ -434,7 +437,7 @@ def test_2fa_respaldo_un_solo_uso_y_transaccional(entorno, monkeypatch):
     # El mismo código ya no sirve en otro intento.
     cliente_c = _cliente()
     assert _login(cliente_c, usuario, codigo=codigo).headers["location"] == "/login/2fa"
-    r_reuso = cliente_c.post("/login/2fa", data={"code": respaldos[0]})
+    r_reuso = cliente_c.post("/login/2fa", data={"code": respaldos[0]}, headers={"Origin": "http://testserver"})
     assert r_reuso.status_code == 200
     assert "incorrecto" in r_reuso.text.lower()
     assert cliente_b.get("/guarda/paquetes").status_code == 200
@@ -459,6 +462,7 @@ def test_login_sin_commit_no_desplaza_la_sesion_vigente(entorno, monkeypatch):
         r_fallo = cliente_b.post(
             "/login",
             data={"conjunto": codigo, "username": usuario, "password": CLAVE},
+            headers={"Origin": "http://testserver"},
             follow_redirects=False,
         )
     except RuntimeError:
@@ -538,6 +542,7 @@ def test_login_con_fallo_de_commit_no_emite_cookie_ni_desplaza(entorno, monkeypa
             r_fallo = cliente_b.post(
                 "/login",
                 data={"conjunto": codigo, "username": usuario, "password": CLAVE},
+                headers={"Origin": "http://testserver"},
                 follow_redirects=False,
             )
         except Exception:

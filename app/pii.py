@@ -139,12 +139,24 @@ def cifrar_texto(valor: str | None) -> str | None:
     if texto == "":
         return ""
     if texto.startswith(PREFIJO_CIFRADO):
-        return texto
+        try:
+            _descifrar_token(texto)
+            return texto
+        except PiiDescifradoError:
+            # Un texto del usuario que imita el prefijo no es un token válido:
+            # se cifra como dato normal para que no rompa la lectura ni la
+            # migración al arrancar.
+            pass
     return PREFIJO_CIFRADO + _fernet_actual().encrypt(texto.encode("utf-8")).decode("ascii")
 
 
 def _descifrar_token(texto: str) -> str:
-    token = texto[len(PREFIJO_CIFRADO):].encode("ascii")
+    try:
+        token = texto[len(PREFIJO_CIFRADO):].encode("ascii")
+    except UnicodeEncodeError as error:
+        raise PiiDescifradoError(
+            "No se pudo descifrar el valor PII con la clave configurada"
+        ) from error
     for llave in _fernets():
         try:
             return llave.decrypt(token).decode("utf-8")
@@ -418,10 +430,6 @@ class PiiText(TypeDecorator):
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        if value is None:
-            return None
-        if isinstance(value, str) and value.startswith(PREFIJO_CIFRADO):
-            return value
         return cifrar_texto(value)
 
     def process_result_value(self, value, dialect):
