@@ -202,7 +202,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     const [lo, hi] = percentiles(validos);
     if (!(hi - lo > 1e-6)) {
-      throw new Error("Perfil CTC inválido: señal plana sin contraste");
+      const plana = new Error("Perfil CTC inválido: señal plana sin contraste");
+      plana.abstencion = true;
+      throw plana;
     }
     const rango = hi - lo;
     const out = new Float32Array(LARGO_PERFIL);
@@ -259,11 +261,13 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       formasEsperadas[`bloques2.${i}.conv1`] = [[2 * c, 2 * c, 5], [2 * c]];
       formasEsperadas[`bloques2.${i}.conv2`] = [[2 * c, 2 * c, 3], [2 * c]];
     }
-    if (meta.aux && c % 2 !== 0) {
-      throw new Error("Modelo CTC con aux requiere canales pares: c=" + c);
+    if (meta.aux) {
+      if (c % 2 !== 0) {
+        throw new Error("Modelo CTC con aux requiere canales pares: c=" + c);
+      }
+      formasEsperadas["aux_head.0"] = [[c >> 1, c, 3], [c >> 1]];
+      formasEsperadas["aux_head.2"] = [[1, c >> 1, 3], [1]];
     }
-    formasEsperadas["aux_head.0"] = [[c >> 1, c, 3], [c >> 1]];
-    formasEsperadas["aux_head.2"] = [[1, c >> 1, 3], [1]];
     for (const capa of meta.layers) {
       const { base: nombre, tipo } = partirNombreCapa(capa.name);
       if (nombre.startsWith("aux_head.") && !meta.aux) {
@@ -916,10 +920,17 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         destruirBufferGpu(staging);
       } else if (promesaMapa && mapeadoOk === false) {
+        estadoGpu.buffers.delete(staging);
+        const destruir = () => {
+          try {
+            if (typeof staging.destroy === "function") staging.destroy();
+          } catch (err) {
+            // El dispositivo ya puede estar perdido.
+          }
+        };
         promesaMapa.then(() => {
-          try { staging.unmap(); } catch (err) { /* ya destruido */ }
-        }, () => {}).then(() => destruirBufferGpu(staging),
-          () => destruirBufferGpu(staging));
+          try { staging.unmap(); } catch (err) { /* ya desmapeado */ }
+        }, () => {}).then(destruir, destruir);
       } else {
         if (promesaMapa) promesaMapa.catch(() => {});
         destruirBufferGpu(staging);

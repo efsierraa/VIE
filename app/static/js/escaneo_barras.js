@@ -1424,14 +1424,16 @@
           modelos = { cargado: true };
         }
       } catch (err) {
-        limpiarCargaCTC(promesaUsada);
         if (estado.generacion !== generacion || (err && err.cancelada)) {
+          limpiarCargaCTC(promesaUsada);
           return resultadoRestauracionVacio();
         }
+        limpiarCargaCTC(promesaUsada);
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
         restauracion.ultimoIntento = Date.now() - INTERVALO_RESTAURACION_MS - 1;
-        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", sanearError(err));
+        const motivo = err && err.timeoutCarga ? "tiempo agotado" : sanearError(err);
+        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", motivo);
         return null;
       }
       if (!modelos) {
@@ -1459,9 +1461,9 @@
           const info = typeof lector.informacion === "function" ? lector.informacion() : {};
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
             modelos: lista.map((m) => ({
-              arch: (m && m.meta && m.meta.arch) || "LectorCTC1D",
-              c: (m && m.meta && m.meta.c) || 48,
-              total: (m && m.meta && m.meta.total) || 0,
+              arch: m.meta.arch,
+              c: m.meta.c,
+              total: m.meta.total,
             })),
             backend: info.backend || "js",
             gpu: Boolean(info.gpu),
@@ -1531,6 +1533,7 @@
               omitirEvento = true;
               return descartarEstadoRestauracion(true);
             }
+            if (err && err.abstencion) continue;
             bandasFallidas += 1;
             console.warn("Lectura CTC de una banda falló:", sanearError(err));
             continue;
