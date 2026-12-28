@@ -859,6 +859,10 @@
   const ANCHO_REDUCCION_RESTAURACION = 640;
   const MAX_BANDAS_CTC = 2;
   const MAX_OBSERVACIONES_RESTAURACION = 160;
+  const CTC_BACKOFF_BASE_MS = 5000;
+  const CTC_BACKOFF_MAX_MS = 60000;
+  const CTC_PARCIALES_PARA_BACKOFF = 3;
+  const RESUMIR_ERROR_LOG_MAX = 120;
   // Calidad de presentación/orden de los candidatos de la política CTC de E32:
   // acuerdo de ambos modelos o lectura individual sobre el umbral calibrado.
   const CALIDAD_CTC_ACUERDO = 0.9;
@@ -894,7 +898,8 @@
 
   function resumirErrorLog(err) {
     const texto = sanearError(err);
-    return texto.length > 120 ? texto.slice(0, 120) + "…" : texto;
+    return texto.length > RESUMIR_ERROR_LOG_MAX
+      ? texto.slice(0, RESUMIR_ERROR_LOG_MAX) + "…" : texto;
   }
 
   const TIPOS_EVENTO_IA = Object.freeze({
@@ -1315,12 +1320,12 @@
       if (tipo === "carga") {
         restauracion.ctcFallos += 1;
         restauracion.ctcFallidoHasta = Date.now()
-          + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcFallos - 1));
+          + Math.min(CTC_BACKOFF_MAX_MS, CTC_BACKOFF_BASE_MS * Math.pow(2, restauracion.ctcFallos - 1));
         limpiarCargaCTC(promesa);
       } else {
         restauracion.ctcInferenciaFallos += 1;
         restauracion.ctcInferenciaFallidoHasta = Date.now()
-          + Math.min(60000, 5000 * Math.pow(2, restauracion.ctcInferenciaFallos - 1));
+          + Math.min(CTC_BACKOFF_MAX_MS, CTC_BACKOFF_BASE_MS * Math.pow(2, restauracion.ctcInferenciaFallos - 1));
       }
     }
 
@@ -1404,7 +1409,7 @@
           promesaUsada = restauracion.ctcCargando;
           modelos = await promesaUsada;
         } else {
-          modelos = true;
+          modelos = { cargado: true };
         }
       } catch (err) {
         limpiarCargaCTC(promesaUsada);
@@ -1413,6 +1418,7 @@
         }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
+        restauracion.ultimoIntento = Date.now() - INTERVALO_RESTAURACION_MS - 1;
         console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", sanearError(err));
         return null;
       }
@@ -1421,6 +1427,7 @@
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
+        restauracion.ultimoIntento = Date.now() - INTERVALO_RESTAURACION_MS - 1;
         return null;
       }
       if (promesaUsada && restauracion.ctcCargando !== promesaUsada) {
@@ -1495,6 +1502,9 @@
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
         let bandasFallidas = 0;
+        // Las bandas se leen en serie porque `LectorCTC` serializa las
+        // lecturas sobre sus buffers compartidos; paralelizarlas no reduce la
+        // latencia y complica el manejo por banda.
         for (const yc of lote) {
           let lectura = null;
           try {
@@ -1538,7 +1548,7 @@
           restauracion.ctcInferenciaParciales = 0;
         } else {
           restauracion.ctcInferenciaParciales += 1;
-          if (restauracion.ctcInferenciaParciales >= 3) {
+          if (restauracion.ctcInferenciaParciales >= CTC_PARCIALES_PARA_BACKOFF) {
             restauracion.ctcInferenciaParciales = 0;
             registrarFalloCTC("inferencia");
           }
@@ -1566,9 +1576,6 @@
               calidad: c.ultimaCalidad,
             }));
         }
-        // Las bandas se leen en serie porque `LectorCTC` serializa las
-        // lecturas sobre sus buffers compartidos; paralelizarlas no reduce la
-        // latencia y complica el manejo por banda.
         // No se usa consensoCaracteres: la política calibrada (acuerdo o
         // umbral) ya descarta lecturas aproximadas y ese consenso ampliaría
         // los FP fuera de la calibración de validación.
@@ -1634,9 +1641,14 @@
         silenciarEventoLegacy = restauracion.ctcEventoEmitido;
         restauracion.ctcEventoEmitido = false;
       }
-      return intentarRestauracionLegacy(generacion, {
+      const ultimoAntes = restauracion.ultimoIntento;
+      const resultado = await intentarRestauracionLegacy(generacion, {
         silenciarEvento: silenciarEventoLegacy,
       });
+      if (restauracion.ultimoIntento === ultimoAntes) {
+        restauracion.ultimoIntento = Date.now();
+      }
+      return resultado;
     }
 
     async function intentarRestauracionLegacy(generacion, opciones = {}) {

@@ -259,6 +259,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       formasEsperadas[`bloques2.${i}.conv1`] = [[2 * c, 2 * c, 5], [2 * c]];
       formasEsperadas[`bloques2.${i}.conv2`] = [[2 * c, 2 * c, 3], [2 * c]];
     }
+    if (meta.aux && c % 2 !== 0) {
+      throw new Error("Modelo CTC con aux requiere canales pares: c=" + c);
+    }
     formasEsperadas["aux_head.0"] = [[c >> 1, c, 3], [c >> 1]];
     formasEsperadas["aux_head.2"] = [[1, c >> 1, 3], [1]];
     for (const capa of meta.layers) {
@@ -645,22 +648,31 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
         estadoGpu.roto = true;
         return false;
       }
-      const device = await conTiempo(adapter.requestDevice(), 3000, null);
-      if (estadoGpu.epoch !== epochPrep) {
-        if (device && typeof device.destroy === "function") {
-          try { device.destroy(); } catch (err) { /* ya perdido */ }
-        }
-        return false;
-      }
+      const promesaDevice = adapter.requestDevice();
+      const device = await conTiempo(promesaDevice, 3000, null);
       if (!device) {
+        promesaDevice.then((tardio) => {
+          try {
+            if (tardio && typeof tardio.destroy === "function") tardio.destroy();
+          } catch (err) {
+            // Dispositivo tardío ya no se usa.
+          }
+        }).catch(() => {});
         marcarFalloGpu(epochPrep);
         return false;
       }
+      if (estadoGpu.epoch !== epochPrep) {
+        try { if (typeof device.destroy === "function") device.destroy(); } catch (err) { /* ya perdido */ }
+        return false;
+      }
       const modulo = device.createShaderModule({ code: WGSL_CTC, label: "lector-ctc" });
-      const pipeline = await conTiempo(device.createComputePipelineAsync({
+      const promesaPipeline = device.createComputePipelineAsync({
         layout: "auto", compute: { module: modulo, entryPoint: "conv" },
-      }), 5000, null);
+      });
+      const pipeline = await conTiempo(promesaPipeline, 5000, null);
       if (!pipeline) {
+        promesaPipeline.catch(() => {});
+        try { if (typeof device.destroy === "function") device.destroy(); } catch (err) { /* ya perdido */ }
         marcarFalloGpu(epochPrep);
         return false;
       }
@@ -675,7 +687,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (device.lost && typeof device.lost.then === "function") {
         device.lost.then(() => {
           if (estadoGpu.device !== device) return;
-          marcarFalloGpu();
+          marcarFalloGpu(epochPrep, device);
           estadoGpu.probado = true;
         }).catch(() => {});
       }
@@ -1070,8 +1082,9 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       if (gen !== generacion || !modelosCargados) return null;
       const epochGpu = estadoGpu.epoch;
       const deviceGpu = estadoGpu.device;
+      let lecturasGpu = null;
       try {
-        const lecturas = await enColaGpu(async () => {
+        lecturasGpu = await enColaGpu(async () => {
           const rl = async (clave) => {
             if (gen !== generacion) return null;
             const inf = await inferirGpu(modelos[clave], normalizado);
@@ -1088,13 +1101,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
           };
           return { b: await rl("b"), d: await rl("d") };
         });
-        if (gen !== generacion) return null;
-        return politica(lecturas.b, lecturas.d, op.umbral);
       } catch (err) {
         if (gen !== generacion || !modelosCargados || (err && err.cancelada)) return null;
         console.warn("Inferencia WebGPU del lector CTC falló; se usa CPU:",
           err && err.message ? err.message : String(err));
         marcarFalloGpu(epochGpu, deviceGpu);
+      }
+      if (lecturasGpu) {
+        if (gen !== generacion) return null;
+        return politica(lecturasGpu.b, lecturasGpu.d, op.umbral);
       }
     }
     if (gen !== generacion) return null;
