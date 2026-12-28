@@ -566,7 +566,7 @@
   </details>
 </details>
 
-<dialog id="asistente-uso-limites-dialogo" class="dialogo-uso" aria-labelledby="asistente-uso-limites-titulo">
+<dialog id="asistente-uso-limites-dialogo" class="dialogo-uso" closedby="closerequest" aria-labelledby="asistente-uso-limites-titulo">
   <div class="dialogo-uso-cabecera">
     <h2 id="asistente-uso-limites-titulo">{{ t('plataforma.uso_dialogo_titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="asistente-uso-limites-cerrar-x" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -871,7 +871,7 @@
     {% endif %}
   </details>
 
-  <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual|default(500) }}" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
+  <dialog id="dialogo-activar-pago-manual" class="dialogo-uso" data-max-referencia="{{ max_referencia_manual|default(500) }}" closedby="closerequest" aria-labelledby="dialogo-activar-pago-manual-titulo" aria-describedby="dialogo-activar-pago-manual-resumen">
     <div class="dialogo-uso-cabecera">
       <h2 id="dialogo-activar-pago-manual-titulo">{{ t('plataforma.pagos_manuales_activar_titulo') }}</h2>
       <button type="button" class="cerrar-tarjeta" id="dialogo-activar-pago-manual-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -897,7 +897,7 @@
     </form>
   </dialog>
 
-  <dialog id="dialogo-descartar-solicitud" class="dialogo-uso" aria-labelledby="dialogo-descartar-solicitud-titulo" aria-describedby="dialogo-descartar-solicitud-contexto dialogo-descartar-solicitud-consecuencia">
+  <dialog id="dialogo-descartar-solicitud" class="dialogo-uso" closedby="closerequest" aria-labelledby="dialogo-descartar-solicitud-titulo" aria-describedby="dialogo-descartar-solicitud-contexto dialogo-descartar-solicitud-consecuencia">
     <div class="dialogo-uso-cabecera">
       <h2 id="dialogo-descartar-solicitud-titulo">{{ t('plataforma.pagos_manuales_descartar_titulo') }}</h2>
       <button type="button" class="cerrar-tarjeta" id="dialogo-descartar-solicitud-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>
@@ -992,7 +992,7 @@
   {% endif %}
 </section>
 
-<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso dialogo-ancho" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
+<dialog id="dialogo-enlaces-organizacion" class="dialogo-uso dialogo-ancho" closedby="closerequest" aria-labelledby="dialogo-enlaces-organizacion-titulo" aria-describedby="dialogo-enlaces-organizacion-resumen">
   <div class="dialogo-uso-cabecera">
     <h2 id="dialogo-enlaces-organizacion-titulo">{{ t('plataforma.suscripciones_csv_enlaces_titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="dialogo-enlaces-organizacion-cerrar" aria-label="{{ t('comun.cerrar') }}" title="{{ t('comun.cerrar') }}">✕</button>

@@ -88,7 +88,8 @@ su rúbrica `keepWhen`/`dropWhen` antes de editar.
 Además de los hallazgos del escáner, la guía de `dialog` indicó dos correcciones directas:
 
 - Se retiró `aria-modal="true"` de los `<dialog>` nativos: el modal nativo ya expone esa
-  semántica.
+  semántica. Los diálogos modales que no usan light dismiss declaran
+  `closedby="closerequest"` para documentar que solo se cierran con Esc o con sus acciones.
 - Se agregaron `dialog:modal { overscroll-behavior: contain; }` y
   `dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }` para evitar que
   el desplazamiento del diálogo se encadene con la página de fondo.

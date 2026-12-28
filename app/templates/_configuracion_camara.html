@@ -1,7 +1,7 @@
 {# Contrato: mostrar_restauracion_camara, mostrar_estabilizacion_camara (bool, true) y ayuda_config_camara_clave (clave i18n opcional). #}
 {% set mostrar_restauracion_camara = mostrar_restauracion_camara if mostrar_restauracion_camara is defined else true %}
 {% set mostrar_estabilizacion_camara = mostrar_estabilizacion_camara if mostrar_estabilizacion_camara is defined else true %}
-<dialog id="dialogo-config-camara" class="dialogo-camara" aria-labelledby="config-camara-titulo" aria-describedby="config-camara-ayuda">
+<dialog id="dialogo-config-camara" class="dialogo-camara" closedby="closerequest" aria-labelledby="config-camara-titulo" aria-describedby="config-camara-ayuda">
   <form id="config-camara-form" class="form" aria-busy="false">
     <div class="dialogo-camara-cabecera">
       <h2 id="config-camara-titulo">{{ t('config_camara.titulo') }}</h2>

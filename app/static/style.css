@@ -3474,6 +3474,7 @@ dialog.dialogo-entrega button:focus-visible {
   transition: opacity 0.18s ease, block-size 0.18s ease, padding 0.18s ease;
 }
 @supports not (interpolate-size: allow-keywords) {
+  /* Sin interpolate-size se anima max-height y se reemplaza la lista completa de transición. */
   .disputa-caso-saliendo {
     block-size: auto;
     max-height: 0;

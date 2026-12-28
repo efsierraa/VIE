@@ -959,7 +959,8 @@
       typeof CSS !== "undefined" &&
       typeof CSS.supports === "function" &&
       CSS.supports("interpolate-size", "allow-keywords");
-    if (!admiteTamanoIntrinseco && typeof tarjeta.getBoundingClientRect === "function") {
+    const usarMaxHeight = !admiteTamanoIntrinseco && typeof tarjeta.getBoundingClientRect === "function";
+    if (usarMaxHeight) {
       const altura = typeof tarjeta.offsetHeight === "number" && tarjeta.offsetHeight > 0
         ? tarjeta.offsetHeight
         : tarjeta.getBoundingClientRect().height;
@@ -968,6 +969,10 @@
     }
     tarjeta.inert = true;
     tarjeta.classList.add("disputa-caso-saliendo");
+    if (usarMaxHeight) {
+      void tarjeta.offsetHeight;
+      tarjeta.style.maxHeight = "0px";
+    }
     let hecho = false;
     let temporizador = null;
     const terminar = () => {
