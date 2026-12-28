@@ -469,6 +469,48 @@ autoalojan en `app/static/js/vendor/` y se cargan desde el mismo origen
 licencia están en ese directorio.
 
 
+## Modern Web Guidance
+
+El frontend usa la skill **Modern Web Guidance** de Google Chrome
+(`GoogleChrome/modern-web-guidance`), versionada en `.agents/skills/modern-web-guidance/`
+y fijada en `skills-lock.json`. La guía operativa y el resultado de la auditoría están en
+[`docs/modern-web-guidance.md`](docs/modern-web-guidance.md). La telemetría del CLI está
+desactivada en `.mwgrc` y en cada invocación con `--telemetry=false`.
+
+Antes de crear o modificar HTML, CSS o JavaScript del navegador, el agente carga
+`skill://modern-web-guidance` y consulta el CLI con `search` y `retrieve` para el patrón
+concreto. No escribe una solución ad hoc ni añade una dependencia sin revisar primero la
+guía aplicable. La skill no aplica a backend, infraestructura, scripts de CI ni pruebas.
+
+```txt
+npx -y modern-web-guidance@latest search "<patrón>"
+npx -y modern-web-guidance@latest retrieve "<id>"
+```
+
+Política de compatibilidad del navegador:
+
+- **Baseline Widely available**: se usa sin fallback.
+- **Baseline Newly available**: se adopta solo con detección de soporte y una degradación
+  ligera, sin polyfills pesados ni dependencias externas nuevas.
+- **Origin Trial o features volátiles**: no se habilitan sin un issue que justifique el
+  uso y aprobación explícita del mantenedor. `.mwgrc` no activa `allowOriginTrials` ni
+  `allowVolatileFeatures`.
+
+`legacy-scan` se usa para auditorías abiertas del frontend, no para cambios puntuales.
+Cada hallazgo se contrasta con su rúbrica `keepWhen`/`dropWhen`; se corrigen los
+verdaderos positivos y se documentan los falsos positivos, el código vendorizado y los
+fallbacks deliberados. No se edita código seguro ni se fuerza un resultado vacío.
+
+Para actualizar la skill:
+
+```txt
+npx -y modern-web-guidance@latest update --telemetry=false
+```
+
+El lockfile, `.agents/skills/modern-web-guidance/` y `.mwgrc` se versionan en la misma PR.
+El enlace local `.claude/skills/modern-web-guidance` que crea el instalador no se versiona;
+se ignora en `.gitignore`.
+
 ## Retención automática de suscripciones vencidas
 
 Cuando una suscripción de Conjunto queda vencida o cancelada y han pasado 6 meses

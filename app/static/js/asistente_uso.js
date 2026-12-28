@@ -143,7 +143,7 @@ function textoSolicitudesUso(cantidad) {
 }
 
 function limpiarHijosUso(nodo) {
-  while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
+  nodo.replaceChildren();
 }
 
 function crearSvgUso(etiqueta, atributos) {

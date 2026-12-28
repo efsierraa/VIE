@@ -1003,8 +1003,23 @@ if (visorImagen && visorImagenImg) {
     visorImagen.close();
     alert(traducirAviso("app.imagen_no_carga"));
   });
-  // El fondo del diálogo cierra; el marco y la foto no.
-  visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
+  // `closedby="any"` cierra al pulsar fuera; el fallback cubre navegadores sin la propiedad.
+  if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
+    let pulsadoFuera = false;
+    const fueraDelVisor = (evento) => {
+      const rect = visorImagen.getBoundingClientRect();
+      return evento.clientX < rect.left || evento.clientX > rect.right
+        || evento.clientY < rect.top || evento.clientY > rect.bottom;
+    };
+    visorImagen.addEventListener("pointerdown", (evento) => {
+      pulsadoFuera = fueraDelVisor(evento);
+    });
+    visorImagen.addEventListener("pointerup", (evento) => {
+      if (!pulsadoFuera || !fueraDelVisor(evento)) return;
+      pulsadoFuera = false;
+      visorImagen.close();
+    });
+  }
   visorImagen.addEventListener("close", () => {
     visorImagenImg.removeAttribute("src");
     visorImagenImg.alt = "";

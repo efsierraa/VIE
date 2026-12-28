@@ -75,7 +75,7 @@ def test_tarjeta_uso_en_plataforma_plegada_y_ordenada(cliente_superadmin):
     assert " open" not in etiqueta
 
     assert 'id="asistente-uso-limites-dialogo"' in panel
-    assert 'aria-modal="true"' in panel
+    assert 'aria-modal="true"' not in panel
     assert 'aria-labelledby="asistente-uso-limites-titulo"' in panel
     assert 'id="asistente-uso-actualizado"' not in panel
     assert '<progress' in panel
@@ -253,7 +253,7 @@ def test_panel_pagos_manuales_accesible_y_sin_prompt_ni_confirm(cliente_superadm
     assert 'aria-labelledby="pagos-manuales-titulo"' in panel
     assert 'id="dialogo-activar-pago-manual"' in panel
     assert 'id="dialogo-descartar-solicitud"' in panel
-    assert panel.count('aria-modal="true"') >= 2
+    assert panel.count('aria-modal="true"') == 0
     assert 'aria-describedby="dialogo-activar-pago-manual-resumen"' in panel
     assert 'role="alert"' in panel
     assert 'role="status"' in panel

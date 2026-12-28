@@ -153,7 +153,7 @@
 <script src="{{ estatico('/static/js/asistente_markdown.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 <script src="{{ estatico('/static/js/asistente.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 {% endif %}
-<dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
+<dialog id="visor-imagen" class="visor-foto" closedby="any" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
     <div class="visor-foto-controles">
       <button type="button" class="visor-foto-zoom" id="visor-imagen-zoom" aria-pressed="false" aria-label="{{ t('base.ampliar_imagen') }}" title="{{ t('base.ampliar_imagen') }}" hidden>＋</button>

@@ -438,7 +438,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   const box = document.getElementById("pkg-entrega");
   if (box) {
     if (window.Identificacion) Identificacion.destruir(box);
-    box.innerHTML = "";  // el resultado anterior era de otra guía
+    box.replaceChildren();  // el resultado anterior era de otra guía
   }
   escanerAcciones.classList.remove("hidden");
   if (escanerGuiaTexto) escanerGuiaTexto.textContent = guia;
@@ -589,7 +589,7 @@ pkgInput.addEventListener("input", () => {
     debounceId = setTimeout(async () => {
       if (turno !== turnoBusquedaResidentes) return;
       const q = pkgInput.value.trim();
-      if (q.length < 2) { pkgResultados.innerHTML = ""; return; }
+      if (q.length < 2) { pkgResultados.replaceChildren(); return; }
       let r;
       let j;
       try {
@@ -626,7 +626,7 @@ pkgResultados.addEventListener("click", e => {
   clearTimeout(debounceId);
   pkgResidentId.value = btn.dataset.id;
   pkgInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
-  pkgResultados.innerHTML = "";
+  pkgResultados.replaceChildren();
   const datoEmail = btn.dataset.tieneEmail;
   actualizarCorreoResidente(datoEmail === "1" ? true : datoEmail === "0" ? false : null);
 });
@@ -849,7 +849,7 @@ async function irAEntregar() {
     if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
     limpiarMensajeEscaner();  // el aviso anterior solo se retira cuando la respuesta es la vigente
     if (window.Identificacion) Identificacion.destruir(box);
-    box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
+    box.replaceChildren();  // recién cuando la respuesta es la vigente se toca la caja compartida
     if (consulta.estado === "ok") {
       // La guía no trae el token del reclamo firmado; el paquete de tercero se
       // muestra sin ese sello y la entrega se confirma con cédula.

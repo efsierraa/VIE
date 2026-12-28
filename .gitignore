@@ -8,3 +8,5 @@ venv/
 .DS_Store
 secrets.txt
 ignored/*
+# Enlace local que crea modern-web-guidance; la skill versionada vive en .agents/skills/
+.claude/

@@ -1,0 +1,30 @@
+{
+  "plataforma": {
+    "switches": 5,
+    "conSwitch": 5,
+    "roles": true,
+    "dialogs": 6,
+    "conAriaModal": 0,
+    "overflow": -15
+  },
+  "plataforma_movil": {
+    "overflow": 0,
+    "switches": 5
+  },
+  "cuenta": {
+    "overflow": -15,
+    "campos": {
+      "actual": "current-password",
+      "nueva": "new-password",
+      "repetir": "new-password"
+    }
+  },
+  "visor_nativo": {
+    "clicDentroMantieneAbierto": true,
+    "clicFondoCierra": true
+  },
+  "visor_fallback": {
+    "closedByPresente": false,
+    "clicFondoCierra": true
+  }
+}

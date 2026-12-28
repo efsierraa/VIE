@@ -67,9 +67,9 @@
   </div>
   <h2>{{ t('cuenta.cambiar_clave') }}</h2>
   <form id="pw-form" class="form">
-    <label>{{ t('cuenta.clave_actual') }} <input type="password" name="actual" required></label>
-    <label>{{ t('cuenta.nueva_clave') }} <input type="password" name="nueva" required minlength="8"></label>
-    <label>{{ t('cuenta.repetir_nueva') }} <input type="password" name="repetir" required minlength="8"></label>
+    <label>{{ t('cuenta.clave_actual') }} <input type="password" name="actual" required autocomplete="current-password"></label>
+    <label>{{ t('cuenta.nueva_clave') }} <input type="password" name="nueva" required minlength="8" autocomplete="new-password"></label>
+    <label>{{ t('cuenta.repetir_nueva') }} <input type="password" name="repetir" required minlength="8" autocomplete="new-password"></label>
     <button type="submit">{{ t('cuenta.guardar_clave') }}</button>
   </form>
   <p id="pw-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
