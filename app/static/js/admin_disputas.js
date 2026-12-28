@@ -966,6 +966,7 @@
       tarjeta.style.maxHeight = `${altura}px`;
       void tarjeta.offsetHeight;
     }
+    tarjeta.inert = true;
     tarjeta.classList.add("disputa-caso-saliendo");
     let hecho = false;
     let temporizador = null;
