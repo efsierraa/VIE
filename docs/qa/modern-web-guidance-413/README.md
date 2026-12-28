@@ -22,7 +22,8 @@ Mediciones registradas en `medidas.json`:
 - `#visor-imagen` tiene `closedby="any"`. Un clic dentro de la foto mantiene el diálogo
   abierto; un clic en el fondo lo cierra tanto con la propiedad nativa `closedBy` como en
   el fallback donde se eliminó `HTMLDialogElement.prototype.closedBy` antes de cargar la
-  página.
+  página. En el fallback, un clic sintético sobre el propio diálogo también lo cierra,
+  como hacía el listener anterior.
 
 La sustitución de la animación de salida de disputas (`max-height` por `block-size` con
 `interpolate-size: allow-keywords`) no se grabó en video: no había una disputa abierta en la

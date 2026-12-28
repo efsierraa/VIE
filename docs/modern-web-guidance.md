@@ -6,7 +6,7 @@ guías de accesibilidad, formularios, diálogos, CSS, rendimiento, seguridad y p
 el CLI incluye `legacy-scan` para auditar patrones legados en el código.
 
 El repositorio de origen es
-[`GoogleChrome/modern-web-guidance`](https://github.com/googlechrome/modern-web-guidance).
+[`GoogleChrome/modern-web-guidance`](https://github.com/GoogleChrome/modern-web-guidance).
 El software del proyecto se distribuye bajo Apache License 2.0 y las guías de
 `skills/modern-web-guidance/guides/` bajo Creative Commons Attribution 4.0
 Internacional (CC-BY 4.0).
@@ -79,11 +79,11 @@ su rúbrica `keepWhen`/`dropWhen` antes de editar.
 | `animate-to-intrinsic-sizes` | Transición de `max-height` en `.disputa-caso-saliendo` (`app/static/style.css:3456`). | Corregido: `.disputas-lista` activa `interpolate-size: allow-keywords` y la salida anima `block-size` hasta `0`; donde no hay soporte, la tarjeta se colapsa al instante y el temporizador de 220 ms sigue retirándola. |
 | `autofill-sign-in-form` | Tres campos de contraseña en `app/templates/cuenta.html:70-72` sin `autocomplete`. | Corregido: `actual` usa `current-password`; `nueva` y `repetir` usan `new-password`. |
 | `autofill-sign-in-form` | `conjunto_codigo` en `app/templates/plataforma.html:83` sin `current-password`. | Falso positivo: es un código de conjunto que un superadministrador escribe para habilitar una cuenta developer, no una contraseña de inicio de sesión. Se conserva `autocomplete="off"`. |
-| `dialog` | Listener manual de clic en el fondo de `#visor-imagen` (`app/static/app.js:1007`). | Corregido: el diálogo usa `closedby="any"` y un fallback de `pointerdown`/`pointerup` solo cuando `closedBy` no existe. |
+| `dialog` | Listener manual de clic en el fondo de `#visor-imagen` (`app/static/app.js:1007`). | Corregido: el diálogo usa `closedby="any"` y un fallback con `click` sobre el diálogo y `pointerdown`/`pointerup` fuera del rectángulo solo cuando `closedBy` no existe. |
 | `js` / `error-cause` | `errorLectorBarras` asignaba `.cause` después de crear el error (`app/static/js/porteria.js:477`). | Corregido: usa `new Error(mensaje, { cause })` cuando hay causa. |
 | `js` / `replace-children` | `limpiarHijosUso` quitaba hijos uno por uno (`app/static/js/asistente_uso.js:146`). | Corregido: usa `replaceChildren()`. |
 | `js` / `replace-children-innerhtml` | Cuatro asignaciones `innerHTML = ""` en `app/static/js/guarda_paquetes.js` (líneas 441, 592, 629 y 852). | Corregido: las cuatro usan `replaceChildren()`, sin invocar el parser HTML. |
-| `switch` | Diez `input[type="checkbox"][role="switch"]` sin el atributo nativo `switch` en `admin.html`, `admin_asistente.html` y `plataforma.html`. | Corregido: se agrega `switch` y se conserva `role="switch"` con el CSS propio como fallback. No se agrega un polyfill externo porque el componente ya funciona en todos los navegadores soportados. |
+| `switch` | Diez `input[type="checkbox"][role="switch"]` sin el atributo nativo `switch` en `admin.html`, `admin_asistente.html` y `plataforma.html`. | Corregido: se agrega `switch` como enhancement progresivo y se conserva `role="switch"` con el CSS propio como fallback. Safari 17.4+ reconoce el atributo; Chrome, Edge y Firefox lo ignoran y mantienen la semántica de `role`. El input está oculto y el riel se pinta con `.switch-pista`, así que no hay un control nativo visible ni un área de clic duplicada. No se carga `input-switch-polyfill` porque no hay bundler y el componente ya cumple en todos los navegadores soportados. |
 
 Además de los hallazgos del escáner, la guía de `dialog` indicó dos correcciones directas:
 
