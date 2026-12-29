@@ -1,6 +1,7 @@
 # Versiones de herramientas del proyecto.
 # Uso: `mise install` (o `mise use`) deja disponibles Python y Node.
-# Python se lee de `.python-version`; Node se fija aquí.
+# Python se lee de `.python-version`; Node se fija aquí en 22.22.3, un valor
+# concreto dentro del rango de `engines.node` en package.json (^22.22.3 || >=24.8).
 # Alternativa equivalente: pyenv + nvm leyendo `.python-version` y package.json.
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
