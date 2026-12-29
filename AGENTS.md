@@ -562,13 +562,31 @@ comportamiento de producto aprobado: la aprobación previa por operación de la 
 operaciones destructivas aplica a las acciones que un agente o worker lanza manualmente,
 no a este barrido programado.
 
-## Capturas del modo developer e ingesta manual
+## Capturas del modo developer e ingesta desde carpeta o correo
 
 Las capturas de `/developer` se guardan en la carpeta local elegida como
 `captura-<uuid>.webm|mp4` y `captura-<uuid>.json`. `developer_captures` conserva
 metadatos, logs y estados, no los bytes del video. La etiqueta de guía es
 `capture.label` del sidecar; `capture.metadata.camara.etiqueta` es el nombre de la
 cámara y no sirve como etiqueta.
+
+Para ingerir capturas desde una carpeta local o desde el correo de capturas sin
+descargar adjuntos a mano, un agente usa la skill
+`.agents/skills/ingesta-capturas-developer/SKILL.md` y el comando:
+
+```txt
+python scripts/ingerir_capturas_developer.py --fuente carpeta --carpeta <ruta> [--registrar] [--aplicar]
+python scripts/ingerir_capturas_developer.py --fuente correo [--limite 20] [--registrar] [--aplicar]
+```
+
+Por defecto es dry-run. La fuente `correo` lee por IMAP las carpetas configuradas con
+`VIE_CORREO_IMAP_*` o las credenciales SMTP guardadas de la app, valida remitente
+permitido, `X-Vie-Capture-UUID`, `Message-ID`, asunto y adjuntos, y con `--aplicar`
+guarda una copia inmutable en `ignored/ingesta-correo/<uuid>/<hash-message-id>/` y
+marca la fila igual que `scripts/marcar_captura_developer.py`. Es idempotente por UUID,
+`Message-ID` y hashes; no guarda el video en la base, no confirma etiquetas y no cura
+el dataset. La validación de correo, el staging y la automatización se detallan en
+`docs/modo-developer.md`.
 
 Para marcar manualmente que una captura se subió a la base de datos, un agente usa:
 
@@ -603,10 +621,11 @@ python scripts/marcar_captura_developer.py --json <ruta>/captura-<uuid>.json [--
    el cambio de dataset y su bitácora/headline siguen en PR con sus pruebas.
 5. La base configurada por `VIE_DATABASE_URL` (en producción, PostgreSQL en
    `RAILWAY_DATABASE_PUBLIC_URL`) se usa solo con instrucción explícita del mantenedor
-   para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env`, no se
-   imprimen la URL ni secretos ni PII de logs/metadatos, y las pruebas usan SQLite
-   aislado. `--dataset-version` solo se pasa cuando la captura realmente entró al
-   dataset curado; el marcado manual no sustituye la confirmación ni la curación.
+   para esa tarea concreta. No se lee `.env` ni `ignored/secrets.env` ni se imprimen la
+   URL, secretos o PII de logs/metadatos; las pruebas usan SQLite aislado y las
+   variables de credenciales se configuran en el proceso. `--dataset-version` solo se
+   pasa cuando la captura realmente entró al dataset curado; el marcado manual o por
+   correo no sustituye la confirmación ni la curación.
 
 ## Bitácora de experimentos
 

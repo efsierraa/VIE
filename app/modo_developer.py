@@ -6,8 +6,9 @@ el navegador lo conserva en el equipo local de la persona, junto con el
 sidecar JSON, y lo sube únicamente al enviarlo por correo a soporte. La base
 conserva la trazabilidad liviana (metadatos, logs acotados, hashes y estados).
 Este módulo no modifica el dataset curado de ``datasets/escaneo-guias/``: las
-capturas quedan pendientes de curaduría y de la confirmación agéntica que se
-definirá en el TBD de ingesta de correos.
+capturas quedan pendientes de curaduría y de la confirmación del mantenedor.
+La ingesta desde carpeta local o desde el correo vive en
+``scripts/ingerir_capturas_developer.py``.
 """
 
 from __future__ import annotations
@@ -1041,6 +1042,9 @@ def registrar_captura_manual(
     *,
     dataset_version: str | None = None,
     aplicar: bool = True,
+    email_status: str = "no_enviado",
+    email_message_id: str | None = None,
+    email_enviado_at: datetime | None = None,
 ) -> DeveloperCapture:
     """Crea la fila validada; con ``aplicar=False`` devuelve una instancia temporal no persistida."""
     version = validar_version_ingesta(dataset_version)
@@ -1064,6 +1068,8 @@ def registrar_captura_manual(
     )
     if total_usuario >= MAX_CAPTURAS_POR_USUARIO:
         raise CapturaInvalida("error.api.developer_cuota_capturas")
+    if email_status not in ("no_enviado", "enviado"):
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
     ahora = utcnow()
     recorte = payload["recorte"]
     captura = DeveloperCapture(
@@ -1094,7 +1100,9 @@ def registrar_captura_manual(
         logs_json=json.dumps(payload["logs"], ensure_ascii=False),
         metadata_json=json.dumps(payload["metadata"], ensure_ascii=False),
         consentimiento_at=payload["created_at"] or ahora,
-        email_status="no_enviado",
+        email_status=email_status,
+        email_enviado_at=email_enviado_at,
+        email_message_id=email_message_id,
         ingested_from="manual",
         ingestado_at=ahora,
         dataset_version=version,

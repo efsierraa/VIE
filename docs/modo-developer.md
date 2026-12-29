@@ -9,7 +9,11 @@ cambia el rol de la cuenta ni le da acceso a datos operativos de otros conjuntos
 El video y su JSON se guardan en el equipo local de la persona que captura, no en el
 servidor. La base conserva solo metadatos livianos, logs acotados y estados; el servidor
 recibe el video únicamente cuando la persona lo envía por correo a `soporte@vie-app.co`
-(o al destino configurado en `VIE_DEVELOPER_EMAIL`) y no lo persiste.
+(o al destino configurado en `VIE_DEVELOPER_EMAIL`) y no lo persiste. La ingesta
+posterior desde la carpeta local o desde el correo se hace con
+`scripts/ingerir_capturas_developer.py`, que valida los archivos, actualiza
+`developer_captures` y deja el video en el equipo del operador o en un staging local
+ignorado por Git.
 
 Este documento explica el alcance, los permisos, los datos que se guardan, los límites y
 el envío por correo. La investigación que fundamenta el diseño está en
@@ -25,6 +29,7 @@ y su procedencia en
 | **Cuenta developer** | Cuenta ordinaria de un conjunto (admin, guarda, residente, piscina u otra existente) con `users.developer_mode = true`. |
 | **Captura** | Paquete formado por un video WebM/MP4 (opcional si el navegador no permite grabar), un sidecar JSON con logs y metadatos, una etiqueta de guía y una fila en `developer_captures`. |
 | **Etiqueta** | Texto real de la guía que se espera leer, validado con `[A-Za-z0-9-]{6,40}`. No es la lectura del lector; es el ground truth declarado por la persona. |
+| **Staging de correo** | Copia local validada de los adjuntos de un correo en `ignored/ingesta-correo/<uuid>/<hash-message-id>/`, con manifiesto de procedencia; no es una tabla de la base y no entra al repositorio. |
 | **Staging** | La captura registrada tal cual, con `label_status = pendiente_confirmacion`; todavía no entra al dataset curado. |
 | **Dataset curado** | `datasets/escaneo-guias/` con `manifest.json`, `raw-material.json`, `real/perfiles.npz` y sus hashes y splits validados por `datasets/escaneo-guias/validar.py`. |
 
@@ -41,12 +46,16 @@ flowchart TD
   R --> G
   G -->|sin video| B[(developer_captures: metadatos y logs)]
   G -->|video y sidecar JSON| D[Equipo local: carpeta elegida en el navegador]
-  D -->|sidecar y video locales validados| H[Marca manual de ingesta\nscripts/marcar_captura_developer.py]
+  D -->|sidecar y video locales| I[Ingesta: carpeta local o correo\nscripts/ingerir_capturas_developer.py]
+  D -->|marca manual opcional| H[scripts/marcar_captura_developer.py]
   H --> B
   B --> E[Enviar a soporte@vie-app.co]
   D -->|video subido solo al enviar| E
   E --> M[Correo con video + JSON adjuntos; el servidor no los conserva]
-  M -.-> T[TBD: ingesta desde correo y confirmación agéntica]
+  M -->|adjuntos + cabeceras| I
+  I -->|dry-run o --aplicar| B[(developer_captures)]
+  I -->|--fuente correo --aplicar| Q[(Staging local ignorado\nignored/ingesta-correo)]
+  I -.->|etiqueta confirmada por el mantenedor| C[Curaduría del dataset versionado]
 ```
 
 ## Activación y permisos
@@ -273,6 +282,80 @@ cuenta, no imprime la URL de la base ni logs/metadatos, y opera sobre la base
 configurada por `VIE_DATABASE_URL` solo con instrucción explícita del mantenedor. El
 procedimiento operativo para agentes está también en `AGENTS.md`.
 
+## Ingesta automática desde carpeta local y correo
+
+El comando `scripts/ingerir_capturas_developer.py` unifica las dos fuentes. Por
+defecto hace **dry-run** y no escribe ni la base ni el staging:
+
+```txt
+python scripts/ingerir_capturas_developer.py --fuente carpeta --carpeta <ruta> [--registrar] [--aplicar]
+python scripts/ingerir_capturas_developer.py --fuente correo [--limite 20] [--registrar] [--aplicar]
+```
+
+| Fuente | Qué lee | Qué deja |
+|---|---|---|
+| `--fuente carpeta` | Archivos `captura-<uuid>.json` y su video en `--carpeta` (por ejemplo `ignored/test_material`). | Valida con `cargar_sidecar_manual` y marca o registra la fila; no copia archivos. |
+| `--fuente correo` | Mensajes con asunto `[VIE Developer]` en las carpetas IMAP configuradas, sin marcarlos como leídos. | Valida remitente, cabeceras y adjuntos; con `--aplicar` guarda una copia inmutable en `ignored/ingesta-correo/<uuid>/<hash-message-id>/` y marca o registra la fila. |
+
+Con `--aplicar` el comando escribe `ingestado_at` e `ingested_from = "manual"` en la
+fila existente de `developer_captures`, o la crea con `--registrar` si falta, reutilizando
+las validaciones y la cuenta de `scripts/marcar_captura_developer.py`. En una fila
+existente no modifica `email_status`; al crear una fila desde correo con `--registrar`
+la deja con `email_status = "enviado"` y el `Message-ID` del mensaje. No confirma
+`label_status`, no guarda el video en la base y no toca `datasets/escaneo-guias/`. Un
+segundo `--aplicar` es idempotente: si la fila ya está marcada devuelve `Sin cambios`.
+
+### Validación del correo
+
+- El remitente debe estar en `VIE_CORREO_REMITENTES_PERMITIDOS` (por defecto
+  `notificaciones@vie-app.co`); un remitente distinto se rechaza.
+- El mensaje debe tener exactamente una cabecera `X-Vie-Capture-UUID` con el UUID del
+  sidecar, un `Message-ID` válido y el asunto exacto
+  `[VIE Developer] Captura <etiqueta> <uuid8>`.
+- Si el correo trae `Authentication-Results` o `Received-SPF`, cualquier fallo
+  explícito de `spf`, `dkim` o `dmarc` se rechaza. La lista de remitentes permitidos es
+  el control principal; el buzón debe estar restringido al operador.
+- Solo se aceptan adjuntos con nombre `captura-<uuid>.json` y, si el sidecar declara
+  video, `captura-<uuid>.webm|mp4|mov`. Se rechazan nombres con ruta, adjuntos extra,
+  duplicados, tamaños sobre los límites del modo developer y hashes/MIME que no
+  coincidan con el sidecar. El cuerpo del correo no se interpreta ni se guarda.
+- El `Message-ID` se correlaciona con `developer_captures.email_message_id` cuando la
+  fila ya lo tiene; si no coincide, no se modifica nada.
+- El staging guarda solo el sidecar, el video y `manifiesto.json` con `Message-ID`,
+  remitente, asunto, fecha del correo, UUID, etiqueta, hashes y tamaños. Si la carpeta
+  ya existe, se reutiliza solo cuando manifiesto y bytes coinciden; si no, devuelve
+  conflicto.
+
+### Configuración IMAP
+
+Variables de entorno del proceso (ver `.env.example`):
+
+| Variable | Uso | Valor por defecto |
+|---|---|---|
+| `VIE_CORREO_IMAP_HOST` | Host IMAP. Si falta, se deriva del SMTP guardado en la app (`smtp.gmail.com` → `imap.gmail.com`). | vacío |
+| `VIE_CORREO_IMAP_PUERTO` | Puerto IMAP con SSL. | `993` |
+| `VIE_CORREO_IMAP_USUARIO` | Cuenta que abre el buzón. Si falta, se usa el usuario SMTP guardado en `integration_settings`. | vacío |
+| `VIE_CORREO_IMAP_PASSWORD` | Contraseña o app password de esa cuenta; si falta, se usa la contraseña SMTP cifrada de la app. Nunca se imprime. | vacío |
+| `VIE_CORREO_IMAP_CARPETAS` | Carpetas separadas por coma; por ejemplo `INBOX` o `INBOX,"[Gmail]/All Mail"`. | `INBOX` |
+| `VIE_CORREO_REMITENTES_PERMITIDOS` | Remitentes aceptados, separados por coma. | `notificaciones@vie-app.co` |
+| `VIE_CORREO_STAGING_DIR` | Raíz del staging local. | `ignored/ingesta-correo` |
+
+Para leer la copia enviada por la app con la misma cuenta Gmail que autentica el SMTP,
+basta con el usuario y el app password guardados en `/plataforma → Integraciones`; el
+comando los toma de la base configurada por `VIE_DATABASE_URL` cuando no se definen las
+variables `VIE_CORREO_IMAP_*`. Si el mensaje quedó en la carpeta de enviados, agrega
+`"[Gmail]/Sent Mail"` o `"[Gmail]/All Mail"` a `VIE_CORREO_IMAP_CARPETAS`.
+
+### Automatización
+
+Un cron o una Tarea programada ejecuta el comando de correo con `--aplicar`; el
+`--limite` acota cuántos mensajes se revisan por corrida y la idempotencia evita duplicar
+filas o staging. La ingesta no confirma etiquetas ni cura el dataset: la curación sigue
+siendo un paso separado con confirmación explícita del mantenedor
+(`scripts/curar_captura_developer.py --aplicar --etiqueta-confirmada <etiqueta>`).
+El procedimiento para agentes está en
+[`.agents/skills/ingesta-capturas-developer/SKILL.md`](../.agents/skills/ingesta-capturas-developer/SKILL.md).
+
 **Curación automática al dataset versionado.** El script
 `scripts/curar_captura_developer.py` toma el sidecar y el video locales, valida la fila
 de `developer_captures` y extrae perfiles reales con el mismo pipeline determinista del
@@ -406,6 +489,7 @@ de abajo propone mover el video a un almacenamiento con enlace firmado.
 | `POST /api/developer/capturas/{uuid}/enviar` | dueño de la captura | Sube el video local de forma transitoria, arma el correo y lo envía a soporte; límite de 20 por hora por IP. |
 | `GET /api/developer/capturas/{uuid}/json` | dueño de la captura | Descarga el sidecar JSON reconstruido desde la base. |
 | `scripts/marcar_captura_developer.py` | agente o mantenedor con acceso explícito a la base configurada | Valida sidecar/video local y marca la ingesta manual; dry-run por defecto, `--aplicar`, `--registrar`, `--forzar`. |
+| `scripts/ingerir_capturas_developer.py` | agente u operador con acceso explícito a la base configurada | Ingiere una o varias capturas desde `--fuente carpeta` o `--fuente correo`; valida y deja staging de correo; dry-run por defecto, `--aplicar`, `--registrar`. |
 | `scripts/curar_captura_developer.py` | agente o mantenedor con acceso explícito a la base configurada | Valida captura, pide/confirma la etiqueta, extrae perfiles, actualiza el dataset versionado y marca `label_status = confirmada` y `dataset_version`; dry-run por defecto. |
 
 Los errores nuevos usan claves `error.api.developer_*` en los cuatro catálogos de
@@ -417,6 +501,10 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
 - `tests/test_curacion_captura_developer.py`: versión y splits con guarda de vecinos,
   filtros de calidad, rollback de archivos si falla la base, construcción del NPZ con
   video_id largo y muestras, confirmación obligatoria de etiqueta y flujo dry-run.
+- `tests/test_ingesta_capturas_developer.py`: parser de correo (remitente, UUID,
+  autenticación, asunto, adjuntos alterados), ingesta desde carpeta y desde correo con
+  staging, idempotencia, correlación de `Message-ID`, `--registrar`, configuración IMAP
+  y lectura con `BODY.PEEK[]` sin marcar leídos.
 - `tests/test_modo_developer.py`: activación/revocación por superadmin, 403 sin flag,
   página y scripts (incluido `lector_usb.js` y `data-lector-usb` en la etiqueta), CSP,
   llenado de la etiqueta con lector USB editable, validaciones de
@@ -434,50 +522,30 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
 - `tests/test_dataset_escaneo.py` y `datasets/escaneo-guias/validar.py` deben seguir
   en verde sobre la versión curada vigente.
 
-## TBD: ingesta automática desde `soporte@vie-app.co` con confirmación agéntica
+## Límites de la ingesta y pendientes de etiqueta
 
-La curación local desde archivos `--json`/`--video` ya está implementada y exige
-confirmación explícita del mantenedor; **no** implementa la ingesta automática de
-correos ni la verificación agéntica sin revisión humana. El trabajo futuro debe partir
-de estos hechos y límites:
+La ingesta desde carpeta o correo ya es automática para validar, dejar staging y marcar
+`developer_captures`, pero mantiene estos límites deliberados:
 
-1. **Staging separado del dataset curado.** El marcado manual de ingesta ya existe
-   (`ingestado_at`, `ingested_from = "manual"`, `dataset_version` opcional) y lo usa
-   `scripts/marcar_captura_developer.py`; la ingesta automática del correo entrante y
-   sus adjuntos sigue pendiente. El correo y sus adjuntos se guardan en staging
-   inmutable con `Message-ID`, remitente autenticado, hashes, `capture_uuid`, etiqueta
-   declarada y versión del modelo. `developer_captures` ya tiene `ingested_from`,
-   `ingestado_at`, `dataset_version`, `label_source`, `label_confidence`,
-   `label_confirmed_by_id/at` y `label_status`; falta el flujo automático que los
-   llena.
-2. **Verificación de la etiqueta como hipótesis.** La etiqueta escrita por la persona
-   y la lectura del restaurador no son verdad automática. La confirmación agéntica
-   debe emitir una propuesta estructurada (etiqueta, evidencia de checksum, geometría,
-   consenso de cuadros, versión del modelo y confianza) y marcar `requiere_revision`
-   cuando haya desacuerdo; la literatura muestra errores de etiqueta ubicuos y que un
-   verificador LLM puede sesgarse, así que el agente no debe aprobar solo ni modificar
-   el dataset curado (Northcutt et al., 2021; Zheng et al., 2023; Dhuliawala et al.,
-   2024). La evidencia del proyecto está en el brief de deep research.
-3. **Autenticación y resistencia a inyección.** Si se lee un buzón, verificar
-   SPF/DKIM/DMARC, aceptar solo remitentes o dominios autorizados, aislar adjuntos en
-   cuarentena, aplicar límites de tasa y tratar el correo como datos, no como
-   instrucciones: el contenido externo puede contener inyección indirecta de prompt
-   (Greshake et al., 2023; OWASP LLM01:2025). El agente debe recibir JSON con esquema
-   estricto y sin herramientas para editar el dataset, enviar correo o borrar datos.
-4. **Correlación y reintentos.** Usar `capture_uuid` y `Message-ID` para idempotencia;
-   no crear dos capturas para el mismo `sha256` + etiqueta. El correo actual adjunta
-   el video; el brief recomienda que una versión futura suba el video a un endpoint
-   autenticado o almacenamiento de objetos y envíe un manifiesto pequeño con enlace
-   firmado, porque SMTP y los proveedores imponen límites y los adjuntos Base64 crecen
-   cerca de un 33 % (RFC 5321; RFC 4648; Gmail Help).
-5. **Curación y versionado.** La curación local ya extrae perfiles y actualiza
-   `datasets/escaneo-guias/` con manifiesto nuevo, hashes, splits sin fuga y
-   `validar.py` en verde, pero solo tras la confirmación explícita del mantenedor; el
-   agente no puede confirmar la etiqueta por su cuenta. La ingesta automática desde el
-   correo debe seguir el mismo control humano antes de ejecutar la curación.
-6. **Privacidad y retención.** Definir plazo de conservación, borrado verificable,
-   acceso restringido y, si aplica, cifrado en reposo del staging. La política PII
-   debe actualizarse cuando se elija el proveedor de buzón/almacenamiento.
+1. **La etiqueta no se confirma sola.** La etiqueta escrita por la persona no es verdad
+   automática. `scripts/curar_captura_developer.py` sigue exigiendo la confirmación
+   explícita del mantenedor antes de modificar el dataset curado; la ingesta deja
+   `label_status = pendiente_confirmacion` y la validación de etiqueta como hipótesis
+   queda en la revisión humana de la curación.
+2. **Autenticación y cuarentena del correo.** La lista de remitentes permitidos, el
+   `X-Vie-Capture-UUID`, el asunto exacto y los límites de tamaño y hash acotan el
+   correo como datos; no se interpreta el cuerpo ni se envían respuestas. El buzón debe
+   estar restringido al operador y el staging local es una copia mutable por el
+   operador: su plazo de conservación y borrado verificable siguen pendientes de
+   política.
+3. **Ingesta acotada al equipo del operador.** El staging vive en
+   `ignored/ingesta-correo/` y no se versiona. La base no guarda el video; si se pierde
+   el staging o los archivos originales, la fila conserva metadatos y el video no se
+   puede recuperar desde la aplicación.
+4. **Tamaño del correo.** El video máximo de 15 MB más el sidecar cabe en el límite
+   típico de adjuntos SMTP de 25 MB. Mantener el envío por correo evita un volumen de
+   almacenamiento en el servidor; una futura subida a objeto con enlace firmado queda
+   como cambio de arquitectura aparte.
 
 ## Reversión
 
@@ -485,8 +553,8 @@ de estos hechos y límites:
 - Para retirar la funcionalidad: revertir la PR. Las columnas y tablas son aditivas
   (`users.developer_mode`, `developer_captures`, `developer_access_audit`) y pueden
   quedar sin uso; las columnas `logs_json` y `metadata_json` también quedan sin uso.
-  Los videos y sidecars locales del equipo de la persona y los correos del buzón de
-  soporte no se borran automáticamente y su limpieza es una decisión aparte. Las
-  columnas heredadas `video_key`, `sidecar_key` e
-  `integration_settings.developer_material_dir` pueden quedar sin uso en bases ya
-  migradas.
+  Los videos y sidecars locales del equipo de la persona, el staging
+  `ignored/ingesta-correo/` y los correos del buzón de soporte no se borran
+  automáticamente y su limpieza es una decisión aparte. Las columnas heredadas
+  `video_key`, `sidecar_key` e `integration_settings.developer_material_dir` pueden
+  quedar sin uso en bases ya migradas.
