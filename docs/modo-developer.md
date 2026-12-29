@@ -300,10 +300,13 @@ python scripts/ingerir_capturas_developer.py --fuente correo [--limite 20] [--re
 Con `--aplicar` el comando escribe `ingestado_at` e `ingested_from = "manual"` en la
 fila existente de `developer_captures`, o la crea con `--registrar` si falta, reutilizando
 las validaciones y la cuenta de `scripts/marcar_captura_developer.py`. En una fila
-existente no modifica `email_status`; al crear una fila desde correo con `--registrar`
-la deja con `email_status = "enviado"` y el `Message-ID` del mensaje. No confirma
-`label_status`, no guarda el video en la base y no toca `datasets/escaneo-guias/`. Un
-segundo `--aplicar` es idempotente: si la fila ya está marcada devuelve `Sin cambios`.
+existente no modifica `email_status`, salvo que la fuente sea `correo` y la fila no
+tenga `email_message_id`: entonces completa `email_status = "enviado"`,
+`email_message_id` y `email_enviado_at` si el `Message-ID` del mensaje no contradice la
+fila. Al crear una fila desde correo con `--registrar` la deja con esos mismos campos.
+No confirma `label_status`, no guarda el video en la base y no toca
+`datasets/escaneo-guias/`. Un segundo `--aplicar` es idempotente: si la fila ya está
+marcada devuelve `Sin cambios`.
 
 ### Validación del correo
 
@@ -333,7 +336,8 @@ segundo `--aplicar` es idempotente: si la fila ya está marcada devuelve `Sin ca
   remitente, asunto, fecha del correo, UUID, etiqueta, hashes, tamaños, versión de la
   app, backend y resultado de autenticación. Si la carpeta ya existe, se reutiliza solo
   cuando manifiesto y bytes coinciden; si no, devuelve conflicto. El tamaño acumulado
-  se limita con `VIE_CORREO_STAGING_MAX_BYTES`.
+  se limita con `VIE_CORREO_STAGING_MAX_BYTES`. El dry-run valida el mismo conflicto y
+  cupo de staging que `--aplicar`, sin escribir archivos.
 
 ### Configuración IMAP
 
@@ -365,7 +369,10 @@ filas o staging. La ingesta no confirma etiquetas ni cura el dataset: la curaci�
 siendo un paso separado con confirmación explícita del mantenedor
 (`scripts/curar_captura_developer.py --aplicar --etiqueta-confirmada <etiqueta>`).
 El procedimiento para agentes está en
-[`.agents/skills/ingesta-capturas-developer/SKILL.md`](../.agents/skills/ingesta-capturas-developer/SKILL.md).
+[`.agents/skills/ingesta-capturas-developer/SKILL.md`](../.agents/skills/ingesta-capturas-developer/SKILL.md):
+la skill exige presentar el resumen del dry-run y pedir aprobación explícita del
+mantenedor antes de ejecutar `--aplicar` en `developer_captures`, además de la
+confirmación de etiqueta para la curación del dataset.
 
 **Curación automática al dataset versionado.** El script
 `scripts/curar_captura_developer.py` toma el sidecar y el video locales, valida la fila

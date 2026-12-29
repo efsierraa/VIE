@@ -585,6 +585,8 @@ permitido, `X-Vie-Capture-UUID`, `Message-ID`, asunto y adjuntos, y con `--aplic
 guarda una copia inmutable en `ignored/ingesta-correo/<uuid>/<hash-message-id>/` y
 marca la fila igual que `scripts/marcar_captura_developer.py`. Es idempotente por UUID,
 `Message-ID` y hashes; no guarda el video en la base, no confirma etiquetas y no cura
+el dataset. La skill pide al mantenedor aprobación explícita con el resumen del dry-run
+antes de ejecutar `--aplicar` en la base y otra confirmación de etiqueta antes de curar
 el dataset. La validación de correo, el staging y la automatización se detallan en
 `docs/modo-developer.md`.
 

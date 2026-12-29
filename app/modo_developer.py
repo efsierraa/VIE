@@ -1070,6 +1070,11 @@ def registrar_captura_manual(
         raise CapturaInvalida("error.api.developer_cuota_capturas")
     if email_status not in ("no_enviado", "enviado"):
         raise CapturaInvalida("error.api.developer_archivo_invalido")
+    if email_status == "enviado":
+        if email_enviado_at is None or not (email_message_id or "").strip():
+            raise CapturaInvalida("error.api.developer_archivo_invalido")
+    elif email_message_id or email_enviado_at is not None:
+        raise CapturaInvalida("error.api.developer_archivo_invalido")
     ahora = utcnow()
     recorte = payload["recorte"]
     captura = DeveloperCapture(

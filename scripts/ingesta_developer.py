@@ -154,7 +154,10 @@ def _resultado_autenticacion(
     if buzon_usuario and propio and propio == _normalizar_email(buzon_usuario):
         return "buzon_propio"
     auth_confiable = ""
-    servidor = (authserv_id or "").strip().lower().split()[0] if authserv_id else ""
+    servidor = ""
+    if authserv_id:
+        partes = authserv_id.strip().lower().split()
+        servidor = partes[0] if partes else ""
     if servidor:
         for cabecera in cabeceras:
             identificador = cabecera.split(";", 1)[0].strip().lower()
@@ -165,7 +168,10 @@ def _resultado_autenticacion(
         raise CorreoInvalido("autenticacion_no_verificada")
     dominio = remitente.rsplit("@", 1)[-1]
     dominio_re = re.escape(dominio)
-    if re.search(r"\bdmarc=pass\b", auth_confiable):
+    alineacion = rf"header\.(?:from|d|i)=@?(?:[^;\s()]*\.)?{dominio_re}(?![a-z0-9.-])"
+    if re.search(r"\bdmarc=pass\b", auth_confiable) and re.search(
+        alineacion, auth_confiable
+    ):
         return "dmarc_pass"
     if re.search(r"\bdkim=pass\b", auth_confiable) and re.search(
         rf"header\.[di]=@?(?:[^;\s()]*\.)?{dominio_re}(?![a-z0-9.-])", auth_confiable
@@ -379,6 +385,22 @@ def guardar_en_staging(
     Devuelve ``(carpeta, ya_existia)``. Si la carpeta existe, exige que el
     manifiesto y los bytes coincidan; nunca sobrescribe un staging previo.
     """
+    carpeta, ya_existia = validar_staging(
+        staging_raiz, correo, max_bytes=max_bytes
+    )
+    if ya_existia:
+        return carpeta, True
+    _escribir_staging(correo, carpeta)
+    return carpeta, False
+
+
+def validar_staging(
+    staging_raiz: Path,
+    correo: dict,
+    *,
+    max_bytes: int | None = None,
+) -> tuple[Path, bool]:
+    """Valida el staging sin escribir: existencia idéntica o cupo disponible."""
     carpeta = staging_dir(staging_raiz, correo["uuid"], correo["message_id"])
     manifiesto = _manifiesto_correo(correo)
     if carpeta.exists():
@@ -396,7 +418,6 @@ def guardar_en_staging(
             if not ruta.is_file() or ruta.read_bytes() != datos:
                 raise CorreoInvalido("staging_conflicto")
         return carpeta, True
-
     limite = STAGING_MAX_BYTES_DEFECTO if max_bytes is None else max_bytes
     nuevos_bytes = (
         len(correo["sidecar_bytes"])
@@ -405,6 +426,11 @@ def guardar_en_staging(
     )
     if _tamano_staging(Path(staging_raiz)) + nuevos_bytes > limite:
         raise CorreoInvalido("staging_cuota")
+    return carpeta, False
+
+
+def _escribir_staging(correo: dict, carpeta: Path) -> None:
+    manifiesto = _manifiesto_correo(correo)
     padre = carpeta.parent
     padre.mkdir(parents=True, exist_ok=True)
     temporal = padre / f".{carpeta.name}.tmp-{os.getpid()}"
@@ -431,7 +457,6 @@ def guardar_en_staging(
         except OSError:
             pass
         raise
-    return carpeta, False
 
 
 def descartar_staging(carpeta: Path, nombres: list[str]) -> None:
@@ -592,10 +617,14 @@ def leer_correos_imap(config: dict, *, limite: int = 20) -> list[dict]:
                 continue
             if typ != "OK":
                 continue
+            # El asunto lleva espacio y corchetes; la cadena IMAP va entre comillas.
             typ, datos = cliente.uid("SEARCH", None, "SUBJECT", '"[VIE Developer]"')
             if typ != "OK":
                 continue
-            uids = (datos[0] if datos else b"").split()
+            uids = sorted(
+                (datos[0] if datos else b"").split(),
+                key=lambda valor: int(valor),
+            )
             if not uids:
                 continue
             for uid in reversed(uids[-restante:]):

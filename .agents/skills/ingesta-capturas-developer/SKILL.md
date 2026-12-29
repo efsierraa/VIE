@@ -36,9 +36,19 @@ Reglas y configuración completas: [`docs/modo-developer.md`](../../../docs/modo
    fila, confirmaste que se puede usar `--registrar` para crearla con la cuenta del
    sidecar.
 
-3. **Aplicar la ingesta.** Ejecuta el mismo comando con `--aplicar` y agrega `--registrar`
+3. **Pedir aprobación antes de escribir.** Presenta al mantenedor el resumen del dry-run
+   (UUID, etiqueta, origen, SHA-256 del video y si se usará `--registrar`) y pide
+   aprobación explícita para ejecutar `--aplicar` en `developer_captures`. Espera la
+   respuesta; no escribas la base por iniciativa propia. La aprobación cubre solo esa
+   captura y esa corrida; si cambia la captura o el destino, vuelve a pedirla.
+
+   Criterio de completitud: el mantenedor aprobó explícitamente el resumen o pidió
+   detenerse.
+
+4. **Aplicar la ingesta.** Ejecuta el mismo comando con `--aplicar` y agrega `--registrar`
    solo si la fila no existe en `developer_captures`. La marca deja `ingestado_at`,
-   `ingested_from = "manual"`, conserva `email_status` y `label_status`, y en correo
+   `ingested_from = "manual"`, conserva `email_status` y `label_status` (completa la
+   correlación de correo si faltaba en una fila originada por carpeta), y en correo
    reutiliza el staging si ya existe con los mismos bytes.
 
    ```txt
@@ -51,9 +61,9 @@ Reglas y configuración completas: [`docs/modo-developer.md`](../../../docs/modo
    ingerida.`; en correo imprime la carpeta de staging `(guardado)` o `(reutilizado)`.
    El staging queda en `ignored/ingesta-correo/<uuid>/<hash-message-id>/` por defecto.
 
-4. **Si vas a curar el dataset.** La ingesta de este paso no confirma etiquetas ni toca
+5. **Si vas a curar el dataset.** La ingesta de este paso no confirma etiquetas ni toca
    `datasets/escaneo-guias/`. Para curar, usa el sidecar y video de la carpeta local o del
-   staging impreso en el paso 3 con `scripts/curar_captura_developer.py`. Antes de
+   staging impreso en el paso 4 con `scripts/curar_captura_developer.py`. Antes de
    `--aplicar`, pide explícitamente al mantenedor que confirme que `capture.label` es la
    etiqueta correcta; solo con esa confirmación ejecuta con
    `--etiqueta-confirmada <capture.label>`. Nunca confirmes la etiqueta por tu cuenta.
@@ -63,5 +73,7 @@ Reglas y configuración completas: [`docs/modo-developer.md`](../../../docs/modo
 Para una ejecución periódica (cron o Tarea programada) usa solo el comando de correo con
 `--aplicar`; la búsqueda es idempotente por UUID, `Message-ID` y hashes. Configura
 `VIE_CORREO_IMAP_*` o deja que use el SMTP guardado de la app (misma cuenta Gmail por
-IMAP) según `docs/modo-developer.md`. No programes `curar_captura_developer.py` en
-automático: la confirmación de etiqueta es humana.
+IMAP) según `docs/modo-developer.md`. Esa automatización debe quedar aprobada por el
+mantenedor al configurarla; cada ejecución manual de un agente sigue pidiendo aprobación
+antes de `--aplicar`. No programes `curar_captura_developer.py` en automático: la
+confirmación de etiqueta es humana.

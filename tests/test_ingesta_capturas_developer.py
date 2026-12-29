@@ -266,6 +266,15 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
         _parsear(auth_fallida, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "autenticacion_rechazada"
 
+    dmarc_ajeno = _construir_correo(
+        sidecar,
+        uuid=uuid,
+        auth="mx.google.com; dmarc=pass header.from=otro.example",
+    )
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(dmarc_ajeno, remitentes={"notificaciones@vie-app.co"})
+    assert exc.value.codigo == "autenticacion_no_verificada"
+
     asunto_malo = _construir_correo(
         sidecar, uuid=uuid, subject=f"[VIE Developer] Captura {ETIQUETA} otro"
     )
@@ -415,6 +424,83 @@ def test_ingesta_correo_aplica_staging_y_mantiene_correlacion(
     assert _fila(uuid).ingestado_at == marca
 
 
+def test_ingesta_correo_completa_correlacion_en_fila_registrada_por_carpeta(
+    entorno_captura, tmp_path, monkeypatch, capsys
+):
+    uuid, sidecar = _sidecar_para(entorno_captura)
+    carpeta = tmp_path / "material"
+    carpeta.mkdir()
+    (carpeta / f"captura-{uuid}.json").write_bytes(sidecar)
+    (carpeta / f"captura-{uuid}.webm").write_bytes(WEBM)
+    assert cli.main([
+        "--fuente", "carpeta", "--carpeta", str(carpeta), "--registrar", "--aplicar",
+    ]) == 0
+    marca = _fila(uuid).ingestado_at
+    assert _fila(uuid).email_status == "no_enviado"
+
+    message_id = f"<captura-{uuid[:8]}@vie-app.co>"
+    raw = _construir_correo(sidecar, uuid=uuid, message_id=message_id)
+    monkeypatch.setenv("VIE_CORREO_IMAP_HOST", "imap.example.test")
+    monkeypatch.setenv("VIE_CORREO_IMAP_USUARIO", "notificaciones@vie-app.co")
+    monkeypatch.setenv("VIE_CORREO_IMAP_PASSWORD", "app-password")
+    monkeypatch.setenv("VIE_CORREO_STAGING_DIR", str(tmp_path / "staging"))
+    monkeypatch.setattr(
+        cli.ingesta,
+        "leer_correos_imap",
+        lambda config, limite=20: [{"carpeta": "INBOX", "uid": "11", "raw": raw}],
+    )
+    assert cli.main(["--fuente", "correo", "--aplicar"]) == 0
+    fila = _fila(uuid)
+    assert fila.ingestado_at == marca
+    assert fila.email_status == "enviado"
+    assert fila.email_message_id == message_id
+    assert fila.email_enviado_at is not None
+    assert "Correo correlacionado" in capsys.readouterr().out
+
+
+def test_ingesta_correo_dry_run_valida_staging_existente_y_cuota(
+    entorno_captura, tmp_path, monkeypatch, capsys
+):
+    uuid, sidecar = _sidecar_para(entorno_captura)
+    message_id = f"<captura-{uuid[:8]}@vie-app.co>"
+    _crear_fila_app(entorno_captura, uuid, sidecar, message_id)
+    raw = _construir_correo(sidecar, uuid=uuid, message_id=message_id)
+    staging = tmp_path / "staging"
+    monkeypatch.setenv("VIE_CORREO_IMAP_HOST", "imap.example.test")
+    monkeypatch.setenv("VIE_CORREO_IMAP_USUARIO", "notificaciones@vie-app.co")
+    monkeypatch.setenv("VIE_CORREO_IMAP_PASSWORD", "app-password")
+    monkeypatch.setenv("VIE_CORREO_STAGING_DIR", str(staging))
+    monkeypatch.setattr(
+        cli.ingesta,
+        "leer_correos_imap",
+        lambda config, limite=20: [{"carpeta": "INBOX", "uid": "12", "raw": raw}],
+    )
+
+    correo = _parsear(
+        raw,
+        buzon_usuario="notificaciones@vie-app.co",
+        remitentes={"notificaciones@vie-app.co"},
+    )
+    carpeta, _ = ingesta.guardar_en_staging(staging, correo)
+    (carpeta / correo["json_nombre"]).write_bytes(b"alterado")
+    assert cli.main(["--fuente", "correo"]) == 2
+    assert "staging" in capsys.readouterr().err.lower()
+    assert _fila(uuid).ingestado_at is None
+
+    from app.database import SessionLocal
+    from app.models import DeveloperCapture
+
+    with SessionLocal() as db:
+        db.query(DeveloperCapture).filter(DeveloperCapture.uuid == uuid).delete()
+        db.commit()
+    staging_cuota = tmp_path / "staging_cuota"
+    monkeypatch.setenv("VIE_CORREO_STAGING_DIR", str(staging_cuota))
+    monkeypatch.setenv("VIE_CORREO_STAGING_MAX_BYTES", "10")
+    assert cli.main(["--fuente", "correo"]) == 2
+    assert "staging" in capsys.readouterr().err.lower()
+    assert not ingesta.staging_dir(staging_cuota, uuid, message_id).exists()
+
+
 def test_ingesta_correo_rechaza_message_id_distinto_y_no_cambia_fila(
     entorno_captura, tmp_path, monkeypatch, capsys
 ):
@@ -562,7 +648,7 @@ def test_leer_correos_imap_usa_peek_y_respeta_limite(monkeypatch):
         def uid(self, comando, *args):
             llamadas.append(("uid", comando, *args))
             if comando == "SEARCH":
-                return "OK", [b"1 2 3"]
+                return "OK", [b"2 9 10"]
             if comando == "FETCH" and args[-1] == "(RFC822.SIZE)":
                 return "OK", [b"99 (RFC822.SIZE 100)"]
             if comando == "FETCH":
@@ -584,7 +670,7 @@ def test_leer_correos_imap_usa_peek_y_respeta_limite(monkeypatch):
         },
         limite=2,
     )
-    assert [m["uid"] for m in mensajes] == ["3", "2"]
+    assert [m["uid"] for m in mensajes] == ["10", "9"]
     assert all(m["raw"] == b"abc" for m in mensajes)
     assert any(c[0] == "uid" and c[1] == "FETCH" and c[-1] == "(BODY.PEEK[])" for c in llamadas)
     assert any(c[0] == "select" and c[2] is True for c in llamadas)
