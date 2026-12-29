@@ -3594,6 +3594,7 @@
   "error.api.developer_mime_invalido": "The file is not a valid WebM or MP4 video.",
   "error.api.developer_logs_invalidos": "The capture logs are not valid.",
   "error.api.developer_archivo_invalido": "The capture data is not valid.",
+  "error.api.developer_correo_invalido": "The capture's email delivery data is not valid.",
   "error.api.developer_captura_duplicada": "A capture with that video and label already exists.",
   "error.api.developer_captura_no_encontrada": "Capture not found.",
   "error.api.developer_captura_conflicto": "The database capture does not match the local sidecar.",

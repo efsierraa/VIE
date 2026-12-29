@@ -275,6 +275,19 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
         _parsear(dmarc_ajeno, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "autenticacion_no_verificada"
 
+    auth_inyectada = _construir_correo(sidecar, uuid=uuid, auth="").replace(
+        b"From:",
+        (
+            b"Authentication-Results: mx.google.com; dmarc=none\r\n"
+            b"Authentication-Results: mx.google.com; dmarc=pass "
+            b"header.from=vie-app.co\r\nFrom:"
+        ),
+        1,
+    )
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(auth_inyectada, remitentes={"notificaciones@vie-app.co"})
+    assert exc.value.codigo == "autenticacion_no_verificada"
+
     asunto_malo = _construir_correo(
         sidecar, uuid=uuid, subject=f"[VIE Developer] Captura {ETIQUETA} otro"
     )
@@ -314,6 +327,47 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
             control_id, remitentes={"notificaciones@vie-app.co"}
         )
     assert exc.value.codigo == "message_id_faltante"
+
+    from app import modo_developer
+
+    sin_video_uuid, sin_video = _sidecar_para(entorno_captura, con_video=False)
+    con_video_sobrante = _construir_correo(sin_video, uuid=sin_video_uuid)
+    with pytest.raises(modo_developer.CapturaInvalida) as exc:
+        _parsear(con_video_sobrante, remitentes={"notificaciones@vie-app.co"})
+    assert exc.value.clave == "error.api.developer_video_no_coincide"
+
+
+def test_registrar_manual_rechaza_estado_de_correo_incoherente(entorno_captura):
+    from app import modo_developer
+    from app.database import SessionLocal
+    from app.models import User
+
+    _, sidecar = _sidecar_para(entorno_captura)
+    payload = modo_developer.validar_sidecar_manual(sidecar, WEBM)
+    with SessionLocal() as db:
+        cuenta = db.get(User, entorno_captura["user_id"])
+        with pytest.raises(modo_developer.CapturaInvalida) as exc:
+            modo_developer.registrar_captura_manual(
+                db,
+                payload,
+                cuenta,
+                aplicar=False,
+                email_status="enviado",
+                email_message_id=None,
+                email_enviado_at=None,
+            )
+        assert exc.value.clave == "error.api.developer_correo_invalido"
+        with pytest.raises(modo_developer.CapturaInvalida) as exc:
+            modo_developer.registrar_captura_manual(
+                db,
+                payload,
+                cuenta,
+                aplicar=False,
+                email_status="no_enviado",
+                email_message_id="<x@vie-app.co>",
+                email_enviado_at=None,
+            )
+        assert exc.value.clave == "error.api.developer_correo_invalido"
 
 
 def test_ingesta_carpeta_dry_run_aplica_y_es_idempotente(

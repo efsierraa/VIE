@@ -13,6 +13,7 @@ import contextlib
 import hashlib
 import imaplib
 import json
+import logging
 import os
 import re
 import ssl
@@ -22,6 +23,8 @@ from email.parser import BytesParser
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
 from pathlib import Path
 from uuid import UUID
+
+log = logging.getLogger("vie")
 
 ROOT = Path(__file__).resolve().parents[1]
 REMITENTE_CAPTURA_DEFECTO = "notificaciones@vie-app.co"
@@ -158,12 +161,11 @@ def _resultado_autenticacion(
     if authserv_id:
         partes = authserv_id.strip().lower().split()
         servidor = partes[0] if partes else ""
-    if servidor:
-        for cabecera in cabeceras:
-            identificador = cabecera.split(";", 1)[0].strip().lower()
-            if identificador == servidor:
-                auth_confiable = cabecera.lower()
-                break
+    if servidor and cabeceras:
+        primera = cabeceras[0]
+        identificador = primera.split(";", 1)[0].strip().lower().split()
+        if identificador and identificador[0] == servidor:
+            auth_confiable = primera.lower()
     if not auth_confiable:
         raise CorreoInvalido("autenticacion_no_verificada")
     dominio = remitente.rsplit("@", 1)[-1]
@@ -252,7 +254,8 @@ def parsear_correo_captura(
     if len(asunto) > MAX_ASUNTO or not asunto.startswith("[VIE Developer] Captura "):
         raise CorreoInvalido("asunto_invalido")
 
-    adjuntos: dict[str, bytes] = {}
+    partes_adjuntas: list[tuple[str, object]] = []
+    nombres_vistos: set[str] = set()
     for parte in mensaje.walk():
         if parte.is_multipart():
             continue
@@ -262,10 +265,14 @@ def parsear_correo_captura(
         nombre = str(nombre).strip()
         if Path(nombre).name != nombre or not _adjunto_valido(nombre, uuid):
             raise CorreoInvalido("adjunto_inesperado")
-        if nombre in adjuntos:
+        if nombre in nombres_vistos:
             raise CorreoInvalido("adjunto_duplicado")
-        if len(adjuntos) >= 2:
+        if len(partes_adjuntas) >= 2:
             raise CorreoInvalido("adjunto_inesperado")
+        nombres_vistos.add(nombre)
+        partes_adjuntas.append((nombre, parte))
+    adjuntos: dict[str, bytes] = {}
+    for nombre, parte in partes_adjuntas:
         datos = parte.get_payload(decode=True)
         if datos is None:
             raise CorreoInvalido("adjunto_inesperado")
@@ -361,6 +368,21 @@ def staging_dir(staging_raiz: Path, uuid: str, message_id: str) -> Path:
     return Path(staging_raiz).resolve() / uuid / huella
 
 
+def _archivo_igual(ruta: Path, datos: bytes) -> bool:
+    if not ruta.is_file():
+        return False
+    try:
+        if ruta.stat().st_size != len(datos):
+            return False
+        digest = hashlib.sha256()
+        with ruta.open("rb") as archivo:
+            for bloque in iter(lambda: archivo.read(1024 * 1024), b""):
+                digest.update(bloque)
+        return digest.digest() == hashlib.sha256(datos).digest()
+    except OSError:
+        return False
+
+
 def _tamano_staging(raiz: Path) -> int:
     if not raiz.exists():
         return 0
@@ -414,8 +436,7 @@ def validar_staging(
         if correo["video_nombre"]:
             esperados[correo["video_nombre"]] = correo["video_bytes"]
         for nombre, datos in esperados.items():
-            ruta = carpeta / nombre
-            if not ruta.is_file() or ruta.read_bytes() != datos:
+            if not _archivo_igual(carpeta / nombre, datos):
                 raise CorreoInvalido("staging_conflicto")
         return carpeta, True
     limite = STAGING_MAX_BYTES_DEFECTO if max_bytes is None else max_bytes
@@ -445,7 +466,14 @@ def _escribir_staging(correo: dict, carpeta: Path) -> None:
             json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        temporal.rename(carpeta)
+        try:
+            temporal.rename(carpeta)
+        except FileExistsError as exc:
+            raise CorreoInvalido("staging_conflicto") from exc
+        except OSError as exc:
+            if carpeta.exists():
+                raise CorreoInvalido("staging_conflicto") from exc
+            raise
     except Exception:
         for ruta in sorted(temporal.glob("*"), reverse=True):
             try:
@@ -493,7 +521,8 @@ def _smtp_guardado_app() -> dict | None:
         with SessionLocal() as db:
             reg = integraciones.obtener(db, crear=False)
             return integraciones.smtp_guardado(reg) or integraciones.smtp_desde_entorno()
-    except Exception:  # noqa: BLE001 - el respaldo SMTP es opcional si no hay base
+    except Exception as exc:  # noqa: BLE001 - el respaldo SMTP es opcional si no hay base
+        log.warning("correo_smtp_respaldo_no_disponible tipo=%s", type(exc).__name__)
         return None
 
 

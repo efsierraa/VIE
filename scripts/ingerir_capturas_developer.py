@@ -30,6 +30,7 @@ import ingesta_developer as ingesta
 
 MENSAJES_ERROR = {
     "error.api.developer_archivo_invalido": "El sidecar JSON no es válido o está incompleto.",
+    "error.api.developer_correo_invalido": "Los datos de envío por correo de la captura no son válidos.",
     "error.api.developer_archivo_vacio": "El archivo está vacío.",
     "error.api.developer_captura_duplicada": "Ya existe una captura con ese UUID o con ese video y etiqueta.",
     "error.api.developer_captura_no_encontrada": "No existe una fila para ese UUID en developer_captures.",
@@ -138,7 +139,7 @@ def _procesar_en_base(
             )
             if not aplicar:
                 if completar_email:
-                    return "simulada" if cambio else "simulada_email"
+                    return "simulada_completa" if cambio else "simulada_email"
                 return "simulada" if cambio else "sin_cambios"
             email_actualizado = False
             if completar_email:
@@ -162,9 +163,19 @@ def _procesar_en_base(
                         synchronize_session=False,
                     )
                 )
-                db.commit()
-                db.refresh(captura)
-                email_actualizado = bool(filas)
+                if filas:
+                    db.commit()
+                    db.refresh(captura)
+                    email_actualizado = True
+                else:
+                    db.rollback()
+                    db.refresh(captura)
+                    if (
+                        captura.email_message_id
+                        and ingesta._normalizar_message_id(captura.email_message_id)
+                        != ingesta._normalizar_message_id(message_id)
+                    ):
+                        raise ingesta.CorreoInvalido("message_id_no_coincide")
             if cambio:
                 return "marcada"
             if email_actualizado:
@@ -213,6 +224,11 @@ def _imprimir_estado_base(estado: str, *, aplicar: bool) -> None:
             print("[dry-run] Sin cambios: la captura ya está marcada como ingerida.")
     elif estado == "simulada":
         print("[dry-run] Se marcaría la captura como ingerida en developer_captures.")
+    elif estado == "simulada_completa":
+        print(
+            "[dry-run] Se marcaría la captura como ingerida y se correlacionaría "
+            "el correo en developer_captures."
+        )
     elif estado == "simulada_email":
         print(
             "[dry-run] Se correlacionaría el correo en developer_captures "
@@ -273,6 +289,7 @@ def _procesar_carpeta(
                 "simulada",
                 "email_actualizado",
                 "simulada_email",
+                "simulada_completa",
             ):
                 cambios += 1
         except Exception as exc:  # noqa: BLE001 - se reporta por captura y se continúa
@@ -336,10 +353,6 @@ def _procesar_correo(
                     correo,
                     max_bytes=config.get("staging_max_bytes"),
                 )
-                if ya_staged:
-                    print(f"Staging existente: {staging}")
-                else:
-                    print(f"[dry-run] Se guardaría en staging: {staging}")
             try:
                 estado = _procesar_en_base(
                     payload,
@@ -367,12 +380,17 @@ def _procesar_correo(
                     + str(staging)
                     + (" (reutilizado)" if ya_staged else " (guardado)")
                 )
+            elif ya_staged:
+                print(f"Staging existente: {staging}")
+            else:
+                print(f"[dry-run] Staging validado; se guardaría en: {staging}")
             if estado in (
                 "marcada",
                 "registrada",
                 "simulada",
                 "email_actualizado",
                 "simulada_email",
+                "simulada_completa",
             ):
                 cambios += 1
         except Exception as exc:  # noqa: BLE001 - se reporta por mensaje y se continúa
