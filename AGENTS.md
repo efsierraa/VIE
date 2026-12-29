@@ -100,7 +100,7 @@ cuando hay una dependencia real, no cuando hay prisa.
 
 ## Merge
 
-Solo el mantenedor (`@efsierraa`) aprueba PRs. Un agente no aprueba PRs ni activa
+Solo el mantenedor (`@mapacho314`) aprueba PRs. Un agente no aprueba PRs ni activa
 auto-merge por iniciativa propia.
 
 Cuando el mantenedor solicita activar auto-merge en una PR, esa solicitud incluye su
