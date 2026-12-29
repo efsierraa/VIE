@@ -882,7 +882,7 @@ que hay que corregir.
 
 ## Empezar en local
 
-> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`) y Node `^22.22.3 || >=24.8` (`package.json`). Si usas [mise](https://mise.jdx.dev), `mise install` deja ambas listas a partir de `.mise.toml`; si no, instala Python y Node manualmente (pyenv + nvm son equivalentes).
+> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`) y Node `^22.22.3 || >=24.8` (`package.json`). Si usas [mise](https://mise.jdx.dev), `mise install` deja ambas listas a partir de `.mise.toml` y `.python-version`; si no, instala Python y Node manualmente (pyenv + nvm son equivalentes).
 
 ```powershell
 python -m venv .venv
