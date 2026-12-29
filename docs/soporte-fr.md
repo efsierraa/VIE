@@ -25,12 +25,12 @@ Le jeton doit avoir des permissions sur le dépôt où les issues sont publiées
 
 | Type de jeton | Permissions |
 |---|---|
-| Fine-grained | Accès au dépôt `efsierraa/VIE`; **Issues: Read and write** et **Contents: Read and write** (les assets du release utilisent Contents) |
+| Fine-grained | Accès au dépôt `mapacho314/VIE`; **Issues: Read and write** et **Contents: Read and write** (les assets du release utilisent Contents) |
 | Classique | `repo`; si le dépôt est public, `public_repo` suffit |
 
 Configurez `VIE_GITHUB_TOKEN` dans l’environnement. Sur Railway, c’est une variable du service; en local, dans `.env`. Le jeton est lu à chaque appel et n’est jamais écrit dans les journaux ni dans le champ `error` du signalement.
 
-`VIE_GITHUB_REPO` définit le dépôt et vaut `efsierraa/VIE` par défaut. `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPLOADS_URL` existent pour pointer vers un serveur de test; en production, ils restent à leurs valeurs par défaut (`https://api.github.com` et `https://uploads.github.com`).
+`VIE_GITHUB_REPO` définit le dépôt et vaut `mapacho314/VIE` par défaut. `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPLOADS_URL` existent pour pointer vers un serveur de test; en production, ils restent à leurs valeurs par défaut (`https://api.github.com` et `https://uploads.github.com`).
 
 ### Release des pièces jointes
 
@@ -97,7 +97,7 @@ Pour tester sans toucher GitHub, pointez `VIE_GITHUB_API_URL` et `VIE_GITHUB_UPL
 | Variable | Description | Défaut |
 |---|---|---|
 | `VIE_GITHUB_TOKEN` | Jeton qui publie les issues et assets | vide : les signalements restent en attente |
-| `VIE_GITHUB_REPO` | Dépôt cible | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Dépôt cible | `mapacho314/VIE` |
 | `VIE_GITHUB_API_URL` | API GitHub; tests seulement | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Serveur de téléversement; tests seulement | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes | `data/feedback` |

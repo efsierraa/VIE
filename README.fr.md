@@ -2,7 +2,7 @@
 
 [Español](README.md) | [English](README.en.md) | [Português](README.pt.md) | Français
 
-[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![CI](https://github.com/mapacho314/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/mapacho314/VIE/actions/workflows/ci.yml)
 [![Licence MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
 [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
@@ -136,7 +136,7 @@ La QA visuelle de cette page a été exécutée dans Chromium headless à 1280, 
 ## Documentation utilisateur
 
 Le guide d’utilisation et d’exploitation pour les gardes, l’administration, les résidents
-et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/efsierraa/VIE/wiki/Home-fr).
+et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/mapacho314/VIE/wiki/Home-fr).
 Ses pages sources vivent dans [`docs/wiki/`](docs/wiki/) et sont publiées à l’intégration
 des changements dans `main`; chaque page utilisateur a ses versions en anglais (`*-en.md`),
 portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut et de vraies captures de l’application illustrant chaque fonctionnalité dans les quatre langues. La règle de
@@ -505,7 +505,7 @@ Règle complète dans [docs/piscina-fr.md](docs/piscina-fr.md).
 Tout compte authentifié ouvre `/soporte` et envoie un signalement de type **erreur**,
 **suggestion** ou **autre**, avec titre, description et jusqu’à 4 images ou vidéos.
 L’application complète le contexte — immeuble, rôle, utilisateur, écran, navigateur,
-version déployée et date — et crée une issue `[Soporte] <titre>` dans `efsierraa/VIE`. Les
+version déployée et date — et crée une issue `[Soporte] <titre>` dans `mapacho314/VIE`. Les
 pièces jointes sont téléversées comme assets du release `feedback-media`.
 
 L’issue et ses pièces jointes sont **publiques** : le formulaire exige une case de
@@ -916,7 +916,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_DEFAULT_CONJUNTO_NAME` | Immeuble pour les données migrées | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Code de connexion de cet immeuble | `principal` |
 | `VIE_GITHUB_TOKEN` | Jeton pour publier les signalements d’assistance; sans lui ils restent en attente | vide |
-| `VIE_GITHUB_REPO` | Dépôt où les issues d’assistance sont créées | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Dépôt où les issues d’assistance sont créées | `mapacho314/VIE` |
 | `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes, hors de `app/static` | `data/feedback` |
 | `VIE_DEVELOPER_EMAIL` | Adresse qui reçoit les captures envoyées au soutien depuis `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Clé du modèle de l’assistant en solution de rechange lorsqu’aucune n’est enregistrée dans le panneau; sans aucune des deux l’assistant répond indisponible | vide |
@@ -924,7 +924,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_AGENTE_URL` | URL de base du fournisseur compatible OpenAI | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` seulement si le modèle configuré accepte les images; les photos vont au modèle de vision et sinon restent pour le brouillon d’Assistance | `0` |
 | `VIE_WIKI_DIR` | Dossier local de wiki injectable (tests/exploitation locale) | vide |
-| `VIE_WIKI_REMOTE` | Dépôt Git de la wiki que l’assistant lit | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_REMOTE` | Dépôt Git de la wiki que l’assistant lit | `https://github.com/mapacho314/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Branche de la wiki | `master` |
 | `VIE_WIKI_ALLOW_LOCAL` | Tests/développement seulement : `1` autorise les dépôts `file://`/`http://` et les chemins locaux hors production | `0` |
 | `VIE_WIKI_CACHE_DIR` | Dossier de cache du clone de la wiki | dossier temporaire du système |
@@ -1040,7 +1040,7 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
 
 ### Étape 2 — Créer le service web depuis le dépôt
 
-1. Dans le projet, **New → GitHub Repo** → sélectionnez `efsierraa/VIE`. Railway construit
+1. Dans le projet, **New → GitHub Repo** → sélectionnez `mapacho314/VIE`. Railway construit
    avec Railpack en utilisant `railpack.json`.
 2. Dans **Settings → Networking → Public Networking**, cliquez sur **Generate Domain**.
    Railway attribue une URL comme `https://vie-production-xxxx.up.railway.app` et expose
@@ -1062,7 +1062,7 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
    - `VIE_CLIENT_IP_HEADER=x-real-ip` et `VIE_PROXY_CONFIABLE=1` : Railway termine TLS à
      son bord et transmet `X-Real-IP` avec l’IP du client (voir
      [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
-   - `VIE_GITHUB_REPO=efsierraa/VIE` et, si vous voulez publier les signalements
+   - `VIE_GITHUB_REPO=mapacho314/VIE` et, si vous voulez publier les signalements
      d’assistance, `VIE_GITHUB_TOKEN` avec `issues:write` et `contents:write`; sans jeton
      les signalements restent en attente.
    - `VIE_FEEDBACK_DIR=data/feedback`. Sans volume, le disque est éphémère : pour conserver
@@ -1274,7 +1274,7 @@ l’administration est dans
   pytest + pip-audit et sauvegardes vérifiées.
 
 **Analyse statique.** CodeQL analyse `main` avec
-[Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). Après chaque
+[Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning). Après chaque
 fusion, les alertes ouvertes sont examinées : elles sont corrigées ou écartées avec la
 justification technique consignée dans l’alerte. Les commentaires `codeql[...]` dans le code
 ne silencent pas l’analyse.

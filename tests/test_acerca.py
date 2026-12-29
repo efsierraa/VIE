@@ -8,7 +8,7 @@ def test_acerca_es_publica_y_completa(client):
     assert "Hecho con amor en" in r.text
     assert "bandera-co.svg" in r.text  # el emoji de bandera no se ve en Windows: va como imagen
     assert "Colombia y México" in r.text  # la bandera del español mezcla ambos países
-    assert "github.com/efsierraa/VIE" in r.text
+    assert "github.com/mapacho314/VIE" in r.text
     assert "pull requests" in r.text.lower()
     assert "software libre" in r.text
     assert "empresas de seguridad" in r.text

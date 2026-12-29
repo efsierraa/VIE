@@ -20,11 +20,11 @@ GitHub solo ofrece cola de merge en repositorios públicos de una organización;
 Para relanzar el CI de una rama:
 
 ```sh
-gh workflow run ci.yml --ref <rama> --repo efsierraa/VIE
-gh run list --workflow ci.yml --branch <rama> --repo efsierraa/VIE --limit 5
+gh workflow run ci.yml --ref <rama> --repo mapacho314/VIE
+gh run list --workflow ci.yml --branch <rama> --repo mapacho314/VIE --limit 5
 ```
 
-Si el run ya existe, `gh run rerun <id> --repo efsierraa/VIE` repite el workflow sobre el mismo SHA. El merge no se hace hasta que `tests` y `pip-audit` del run fresco terminen en verde.
+Si el run ya existe, `gh run rerun <id> --repo mapacho314/VIE` repite el workflow sobre el mismo SHA. El merge no se hace hasta que `tests` y `pip-audit` del run fresco terminen en verde.
 
 ## Excepción vigente de pip-audit
 
@@ -77,12 +77,12 @@ Cuerpo para recrearla:
 ```
 
 ```sh
-gh api -X POST repos/efsierraa/VIE/actions/policies \
+gh api -X POST repos/mapacho314/VIE/actions/policies \
   -H 'X-GitHub-Api-Version: 2026-03-10' \
   --input policy.json
 ```
 
-La política se ve en [Settings → Actions](https://github.com/efsierraa/VIE/settings/actions). No vive en el repositorio: si se borra, el workflow vuelve a fallar en el arranque. Si el archivo se renombra o se mueve, actualiza `workflow_path`.
+La política se ve en [Settings → Actions](https://github.com/mapacho314/VIE/settings/actions). No vive en el repositorio: si se borra, el workflow vuelve a fallar en el arranque. Si el archivo se renombra o se mueve, actualiza `workflow_path`.
 
 ## Alternativas descartadas
 

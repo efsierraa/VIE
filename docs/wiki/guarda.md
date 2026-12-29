@@ -17,7 +17,7 @@ La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas 
 - **Editar ingreso manual:** puedes corregir tus propios ingresos manuales mientras sigan `pendiente` o `dentro`, durante los primeros 60 minutos, incluidos el celular y el correo del visitante. Debe quedar al menos un contacto válido. Una visita manual con salida registrada o cancelada queda congelada. El control de ediciones registra «correo actualizado» o «correo eliminado» sin el valor.
 - **Cierre automático:** si nadie marca la salida, la visita `dentro` pasa a `finalizada` cuando vence el pase y queda con la nota «salida automática».
 
-Los detalles del pase, los estados y los roles del visitante están en [Visitas](visitas). Los límites de los reenvíos por correo y el alcance de los canales están en [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Los detalles del pase, los estados y los roles del visitante están en [Visitas](visitas). Los límites de los reenvíos por correo y el alcance de los canales están en [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Pantalla /guarda para escanear pases de visita con lector USB o cámara, elegir Entrada o Salida y ver visitas activas.](guarda-visitas-es.webp)
 
@@ -85,7 +85,7 @@ El flujo completo, los estados y los métodos de entrega están en [Paquetes](pa
 
 - En **Mi perfil** (`/cuenta`) están tus datos, contactos, cambio de clave y verificación en dos pasos (opcional para guarda).
 - El formato de los códigos del conjunto lo elige solo administración y aplica a todos los roles; el guarda ve siempre el formato efectivo y puede escanear cualquiera de los dos.
-- Para reportar un error de la app usa [Soporte](soporte). Si la app falla, registra cada paquete recibido en la plantilla CSV de contingencia y entrégala a administración al volver el servicio. La plantilla y las instrucciones están en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md) y el resumen del flujo en [Paquetes](paquetes#recepción-durante-una-caída-csv). No marques paquetes como entregados o devueltos en el CSV: anota la recepción y completa la entrega o cancelación en portería cuando vuelva la app.
+- Para reportar un error de la app usa [Soporte](soporte). Si la app falla, registra cada paquete recibido en la plantilla CSV de contingencia y entrégala a administración al volver el servicio. La plantilla y las instrucciones están en [`docs/contingencia-paquetes-csv.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv.md) y el resumen del flujo en [Paquetes](paquetes#recepción-durante-una-caída-csv). No marques paquetes como entregados o devueltos en el CSV: anota la recepción y completa la entrega o cancelación en portería cuando vuelva la app.
 
 ![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
 
@@ -93,7 +93,7 @@ El flujo completo, los estados y los métodos de entrega están en [Paquetes](pa
 
 ## Configuración de torre y etiquetas
 
-Los formularios y tablas de portería usan las etiquetas configuradas por administración para torre y apartamento. Si el conjunto no usa torre, el campo de torre no aparece en los formularios ni en los filtros; los registros históricos que conservan torre la siguen mostrando en tablas, pases y resultados. Al escribir un destino o buscar un residente, usa la etiqueta configurada. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+Los formularios y tablas de portería usan las etiquetas configuradas por administración para torre y apartamento. Si el conjunto no usa torre, el campo de torre no aparece en los formularios ni en los filtros; los registros históricos que conservan torre la siguen mostrando en tablas, pases y resultados. Al escribir un destino o buscar un residente, usa la etiqueta configurada. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
 ![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
 

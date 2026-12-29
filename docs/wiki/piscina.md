@@ -110,9 +110,9 @@ El rol `piscina` se crea desde **Administración → Cuentas** o por CSV. No hab
 
 ## Torre y etiquetas configurables
 
-La administración decide en `/admin` si el conjunto usa torre y cómo se llaman los campos. Con torre activa, un residente requiere torre y apartamento y la búsqueda de destino los combina (`T4 1005`, `4-1005`, `T4.1005` o la etiqueta configurada). Con torre desactivada, el residente solo requiere apartamento, el buscador acepta apartamento (`101`, `101-A`) o nombre, y el campo de torre desaparece de formularios y filtros. Los destinos históricos conservan su torre y se muestran con las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+La administración decide en `/admin` si el conjunto usa torre y cómo se llaman los campos. Con torre activa, un residente requiere torre y apartamento y la búsqueda de destino los combina (`T4 1005`, `4-1005`, `T4.1005` o la etiqueta configurada). Con torre desactivada, el residente solo requiere apartamento, el buscador acepta apartamento (`101`, `101-A`) o nombre, y el campo de torre desaparece de formularios y filtros. Los destinos históricos conservan su torre y se muestran con las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalle técnico: [`docs/piscina.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina.md).
+Detalle técnico: [`docs/piscina.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina.md).
 
 ![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
 

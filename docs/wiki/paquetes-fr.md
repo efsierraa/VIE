@@ -74,7 +74,7 @@ Dans `/guarda/paquetes`, la carte **Scanner un code** permet de lire le **Numér
 
 Si l’application n’est pas disponible, la guérite enregistre chaque colis reçu sur un modèle CSV. L’administration l’importe au retour du service :
 
-1. **Avant la panne :** téléchargez le modèle dans `/admin/paquetes/csv` (**Télécharger le modèle CSV**) ou utilisez [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprimez-le ou partagez-le avec la guérite.
+1. **Avant la panne :** téléchargez le modèle dans `/admin/paquetes/csv` (**Télécharger le modèle CSV**) ou utilisez [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/mapacho314/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprimez-le ou partagez-le avec la guérite.
 2. **Pendant la panne :** une ligne par colis reçu, UTF-8 séparé par des virgules, avec date et heure de réception à la zone horaire effective de l’immeuble (`AAAA-MM-JJ HH:MM`), destinataire (`residente` ou `tercero`), nom d’utilisateur ou prénoms et nom de famille, tour (lorsque l’immeuble l’utilise) et appartement, description, numéro de suivi facultatif, `recibido_por` et `marca_unica` facultatif.
 3. **Au retour du service :** l’administration téléverse le CSV dans `/admin/paquetes/csv`, examine l’aperçu ligne par ligne et confirme. Seules les lignes valides sont créées; chaque erreur est signalée avec sa ligne et son motif.
 
@@ -88,7 +88,7 @@ Règles d’importation :
 - Les colis importés **n’envoient pas d’avis ni de rappels automatiques**.
 - Le fichier permet jusqu’à 1 Mo et 1000 lignes; un fichier plus grand ou vide est rejeté en entier. L’importation est consignée dans le journal des modifications avec l’utilisateur, les compteurs et la référence du fichier.
 
-Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
+Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
 
 ![Écran d’importation des colis reçus pendant une panne avec téléchargement du modèle et envoi du CSV.](admin-paquetes-csv-fr.webp)
 
@@ -158,7 +158,7 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 À la réclamation d’un colis de non-enregistré, la personne présente son QR et sa pièce d’identité. Le garde vérifie le nom par rapport à la pièce, reçoit le colis par code si le type possède un lecteur (PDF417 de la carte d’identité colombienne ou QR de la carte numérique ou d’étranger comme signature), ou saisit le numéro comme solution de rechange; sans code lisible, la photo justificative est obligatoire. La livraison est enregistrée comme `busqueda` et ne dégage pas.
 
 - **Assignation :** l’administration reçoit l’alerte des colis sans résident sur le tableau de bord, enregistre le résident dans **Nouveau compte** et appuie sur **Assigner à un résident**. Le colis obtient un propriétaire et le résident le voit dans son application. Un colis peut aussi être assigné après la livraison.
-- **Litiges ouverts :** les litiges de n’importe quelle date apparaissent dans **Litiges ouverts** de `/guarda/paquetes` et dans le centre **Litiges** de l’administration (`/admin/disputas`), avec le panneau résumé sur `/admin`. La résolution est à deux parties : la guérite (garde ou administration) et le résident confirment séparément et le litige ne se ferme que lorsque les deux acceptent; chaque confirmation est consignée dans le contrôle des modifications. Le garde et l’administration peuvent **vérifier de nouveau** la pièce par rapport à la preuve enregistrée; chaque tentative est consignée dans `package_document_checks` avec qui, quand, le format et si elle correspondait. Guide dans [`docs/centro-disputas-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-fr.md).
+- **Litiges ouverts :** les litiges de n’importe quelle date apparaissent dans **Litiges ouverts** de `/guarda/paquetes` et dans le centre **Litiges** de l’administration (`/admin/disputas`), avec le panneau résumé sur `/admin`. La résolution est à deux parties : la guérite (garde ou administration) et le résident confirment séparément et le litige ne se ferme que lorsque les deux acceptent; chaque confirmation est consignée dans le contrôle des modifications. Le garde et l’administration peuvent **vérifier de nouveau** la pièce par rapport à la preuve enregistrée; chaque tentative est consignée dans `package_document_checks` avec qui, quand, le format et si elle correspondait. Guide dans [`docs/centro-disputas-admin-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/centro-disputas-admin-fr.md).
 - La photo justificative de la pièce n’a pas de vérification automatique de code : un garde ou une personne de l’administration l’examine. Le résident voit l’issue du litige sans le numéro de pièce ni la signature.
 
 ![Enregistrement de colis avec « Le destinataire N’EST PAS inscrit » : noms, mobile, courriel facultatif, tour, appartement et photo.](guarda-paquetes-tercero-fr.webp)
@@ -183,9 +183,9 @@ Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/e
 - L’administration voit **livrés sans confirmation** sur le tableau de bord et dans `/admin/historial?tipo=paquetes&estado=entregado`, avec « N jours sans confirmation (automatique à 30) », et exporte ce filtre vers Excel.
 - Les photos des colis livrés sont supprimées 30 jours après la livraison; les photos des colis en attente sont conservées jusqu’à la livraison. Les registres `entregado`, `confirmado` ou `cancelado` sont purgés après 12 mois.
 
-Les formulaires, recherches, laissez-passer et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires de colis cachent le champ tour et la destination est capturée avec l’appartement seulement; les colis historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+Les formulaires, recherches, laissez-passer et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires de colis cachent le champ tour et la destination est capturée avec l’appartement seulement; les colis historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
-Détails techniques : [`docs/paquetes-confirmacion-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-fr.md), [`docs/entrega-qr-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-fr.md), [`docs/documentos-identidad-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-fr.md) et [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Détails techniques : [`docs/paquetes-confirmacion-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/paquetes-confirmacion-fr.md), [`docs/entrega-qr-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/entrega-qr-fr.md), [`docs/documentos-identidad-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-fr.md) et [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Liste Mes colis avec états, méthode de remise et boutons pour confirmer la réception ou marquer Non reçu.](residente-paquetes-fr.webp)
 

@@ -78,6 +78,6 @@ Cada código de backup serve uma vez. O consumo do código e a sessão nova são
 
 ## Documentos relacionados
 
-- [Contas e convites](https://github.com/efsierraa/VIE/wiki/cuentas-pt) (wiki)
+- [Contas e convites](https://github.com/mapacho314/VIE/wiki/cuentas-pt) (wiki)
 - [2FA para administração e plataforma](2fa-admin-pt.md)
 - [Política de PII](pii-pt.md)

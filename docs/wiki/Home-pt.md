@@ -6,7 +6,7 @@
 
 O VIE é um aplicativo para a portaria de condomínios residenciais: visitas com passe QR, encomendas com foto e reclamação, piscina, contas e suporte. Esta wiki explica como o aplicativo é usado e operado, organizada por papel e por módulo.
 
-Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consulte o [README do repositório](https://github.com/efsierraa/VIE/blob/main/README.pt.md) e a pasta [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs). O escopo desta wiki em relação à documentação técnica está em [o que se publica aqui](#o-que-se-publica-aqui).
+Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consulte o [README do repositório](https://github.com/mapacho314/VIE/blob/main/README.pt.md) e a pasta [`docs/`](https://github.com/mapacho314/VIE/tree/main/docs). O escopo desta wiki em relação à documentação técnica está em [o que se publica aqui](#o-que-se-publica-aqui).
 
 ![Menu flutuante do app com as seções do papel, Assistente de suporte e Sobre.](home-menu-pt.webp)
 
@@ -112,4 +112,4 @@ O cabeçalho inclui um seletor com bandeiras (uma bandeira híbrida da Colômbia
 
 - **Nesta wiki:** fluxos de usuário e operação por papel e por módulo, estados, requisitos, mensagens visíveis, configuração operacional de alto nível e regras de negócio.
 - **Só no repositório:** desenvolvimento e arquitetura, implantação, variáveis de ambiente, backups e restauração, segurança e auditoria, evidência de QA, experimentos e configuração detalhada de provedores (SMTP, Twilio, token do GitHub).
-- **Regra de atualização:** as páginas-fonte vivem em `docs/wiki/` do repositório e são publicadas por um workflow ao integrar mudanças em `main`. As mudanças são feitas por PR no repositório; editar uma página diretamente no GitHub é sobrescrito na próxima sincronização. Detalhes em [wiki-publicacion.md](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+- **Regra de atualização:** as páginas-fonte vivem em `docs/wiki/` do repositório e são publicadas por um workflow ao integrar mudanças em `main`. As mudanças são feitas por PR no repositório; editar uma página diretamente no GitHub é sobrescrito na próxima sincronização. Detalhes em [wiki-publicacion.md](https://github.com/mapacho314/VIE/blob/main/docs/wiki-publicacion.md).

@@ -74,7 +74,7 @@ Cualquier cuenta autenticada puede abrir `/soporte` y enviar un reporte con capt
 
 ## Torre y etiquetas configurables
 
-Las etiquetas de tu residencia, pases y destinos las define administración en `/admin`. Si el conjunto no usa torre, tu residencia solo requiere apartamento y los formularios ocultan la torre; si tu cuenta conserva una torre histórica, las vistas y pases la siguen mostrando. El formato de destino en los pases usa las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+Las etiquetas de tu residencia, pases y destinos las define administración en `/admin`. Si el conjunto no usa torre, tu residencia solo requiere apartamento y los formularios ocultan la torre; si tu cuenta conserva una torre histórica, las vistas y pases la siguen mostrando. El formato de destino en los pases usa las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
 ![Configuración del conjunto en /admin: uso de torre, etiquetas de torre y apartamento, zona horaria y canales.](admin-configuracion-es.webp)
 

@@ -263,7 +263,7 @@ def test_home_indexa_roles_y_modulos():
 
 def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "https://github.com/efsierraa/VIE/wiki" in readme
+    assert "https://github.com/mapacho314/VIE/wiki" in readme
     assert "docs/wiki-publicacion.md" in readme
     assert "docs/wiki/" in readme
     assert "README.en.md" in readme
@@ -408,8 +408,8 @@ def test_mensaje_por_defecto_usa_sha(monkeypatch):
 
 def test_separa_credenciales_del_remoto():
     modulo = _cargar_sync_wiki()
-    limpio, usuario, clave = modulo._sin_credenciales("https://x-access-token:secreto@github.com/efsierraa/VIE.wiki.git")
-    assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
+    limpio, usuario, clave = modulo._sin_credenciales("https://x-access-token:secreto@github.com/mapacho314/VIE.wiki.git")
+    assert limpio == "https://github.com/mapacho314/VIE.wiki.git"
     assert usuario == "x-access-token"
     assert clave == "secreto"
     limpio, usuario, clave = modulo._sin_credenciales("https://usuario:p@ss@github.com/a@v2")
@@ -420,26 +420,26 @@ def test_separa_credenciales_del_remoto():
     with pytest.raises(RuntimeError, match="URL con esquema"):
         modulo._sin_credenciales("repo.wiki.git")
     with pytest.raises(RuntimeError, match="URL con esquema"):
-        modulo._sin_credenciales("git@github.com:efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("git@github.com:mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="no soportado"):
-        modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("ssh://git@github.com/mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usa https://"):
-        modulo._sin_credenciales("http://github.com/efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("http://github.com/mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario sin clave"):
-        modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("https://TOKEN@github.com/mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="clave sin usuario"):
-        modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("https://:TOKEN@github.com/mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario del remoto"):
-        modulo._sin_credenciales("https://%22%24%28id%29:TOKEN@github.com/efsierraa/VIE.wiki.git")
+        modulo._sin_credenciales("https://%22%24%28id%29:TOKEN@github.com/mapacho314/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario sin clave"):
-        modulo._sin_credenciales("https://otro@github.com/efsierraa/VIE.wiki.git?token=SECRETO")
+        modulo._sin_credenciales("https://otro@github.com/mapacho314/VIE.wiki.git?token=SECRETO")
     with pytest.raises(RuntimeError, match="token en la URL está vacío"):
-        modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=")
+        modulo._sin_credenciales("https://github.com/mapacho314/VIE.wiki.git?token=")
     with pytest.raises(RuntimeError, match="file:// no admite credenciales"):
         modulo._sin_credenciales("file:///tmp/repo.git?token=SECRETO")
     assert modulo._sin_credenciales("https://github.com/a/b#frag") == ("https://github.com/a/b", None, None)
-    limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
-    assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
+    limpio, usuario, clave = modulo._sin_credenciales("https://github.com/mapacho314/VIE.wiki.git?token=secreto&x=1")
+    assert limpio == "https://github.com/mapacho314/VIE.wiki.git?x=1"
     assert usuario is None
     assert clave == "secreto"
 

@@ -47,7 +47,7 @@ Canada (`CA`) uses these types, also with a manual number and supporting photo:
 
 Provincial formats vary; Canada does not collect the social insurance number (SIN) or provincial health cards.
 
-If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States, `DL` in Canada, `CPF` in Brazil); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico, the United States, Canada, and Brazil the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
+If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States, `DL` in Canada, `CPF` in Brazil); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico, the United States, Canada, and Brazil the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-en.md).
 
 ![Identity document field with document type, number and options to receive it by code, photo or manually typed number.](documento-campo-en.webp)
 
@@ -137,7 +137,7 @@ In a dispute, gate staff or administration can **re-check** the document of the 
 - The resident sees the dispute outcome without the number or signature and cannot open the photo.
 - Matching does not validate identity or query the Registraduría or Migración Colombia; it only compares evidence with what was stored.
 
-Technical detail: [`docs/documentos-identidad-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-en.md).
+Technical detail: [`docs/documentos-identidad-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-en.md).
 
 ![Open disputes list at the gate with the package evidence and the action to resolve.](guarda-disputas-en.webp)
 

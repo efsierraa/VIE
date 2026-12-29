@@ -110,9 +110,9 @@ The `piscina` role is created from **Administration → Accounts** or by CSV. It
 
 ## Configurable tower and labels
 
-Administration decides in `/admin` whether the building uses towers and what the fields are called. With towers enabled, a resident requires tower and apartment and destination search combines them (`T4 1005`, `4-1005`, `T4.1005`, or the configured label). With towers disabled, a resident requires apartment only, search accepts apartment (`101`, `101-A`) or name, and the tower field disappears from forms and filters. Historical destinations keep their tower and show it with the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Administration decides in `/admin` whether the building uses towers and what the fields are called. With towers enabled, a resident requires tower and apartment and destination search combines them (`T4 1005`, `4-1005`, `T4.1005`, or the configured label). With towers disabled, a resident requires apartment only, search accepts apartment (`101`, `101-A`) or name, and the tower field disappears from forms and filters. Historical destinations keep their tower and show it with the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
-Technical detail: [`docs/piscina-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-en.md).
+Technical detail: [`docs/piscina-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina-en.md).
 
 ![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
 

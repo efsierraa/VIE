@@ -47,7 +47,7 @@ Le Canada (`CA`) utilise ces types, aussi avec numéro manuel et photo justifica
 
 Les formats provinciaux varient; le Canada ne recueille ni le numéro d’assurance sociale (NAS) ni les cartes de santé provinciales.
 
-Si aucun type n’est envoyé, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `DL` au Canada, `CPF` au Brésil); les registres historiques conservent leur type et leur étiquette. Le pays décide des types offerts pour les nouveaux registres, des règles de cellulaire et WhatsApp, de la zone horaire et des textes; les registres déjà enregistrés conservent leur type et leur étiquette même si le pays change. Au Mexique, aux États-Unis, au Canada et au Brésil, les types actuels sont manuels avec photo justificative : l’interface n’affiche pas de scan pour eux. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+Si aucun type n’est envoyé, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `DL` au Canada, `CPF` au Brésil); les registres historiques conservent leur type et leur étiquette. Le pays décide des types offerts pour les nouveaux registres, des règles de cellulaire et WhatsApp, de la zone horaire et des textes; les registres déjà enregistrés conservent leur type et leur étiquette même si le pays change. Au Mexique, aux États-Unis, au Canada et au Brésil, les types actuels sont manuels avec photo justificative : l’interface n’affiche pas de scan pour eux. Détails dans [`docs/paises-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-fr.md).
 
 ![Champ de pièce d’identité avec type de document, numéro et options pour le recevoir par code, photo ou saisie manuelle.](documento-campo-fr.webp)
 
@@ -137,7 +137,7 @@ Dans un litige, le personnel de guérite ou l’administration peut **vérifier 
 - Le résident voit l’issue du litige sans le numéro ni la signature et ne peut pas ouvrir la photo.
 - La comparaison ne valide pas l’identité et ne consulte pas la Registraduría ni Migración Colombia; elle compare seulement la preuve avec ce qui a été enregistré.
 
-Détail technique : [`docs/documentos-identidad-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-fr.md).
+Détail technique : [`docs/documentos-identidad-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-fr.md).
 
 ![Liste des litiges ouverts à la guérite avec la preuve du colis et l’action pour les résoudre.](guarda-disputas-fr.webp)
 

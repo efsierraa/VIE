@@ -74,7 +74,7 @@ Qualquer conta autenticada pode abrir `/soporte` e enviar um relato com capturas
 
 ## Torre e rótulos configuráveis
 
-Os rótulos da sua residência, passes e destinos são definidos pela administração em `/admin`. Se o condomínio não usa torre, sua residência exige apenas apartamento e os formulários ocultam a torre; se sua conta conserva uma torre histórica, as telas e passes continuam mostrando-a. O formato do destino nos passes usa os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+Os rótulos da sua residência, passes e destinos são definidos pela administração em `/admin`. Se o condomínio não usa torre, sua residência exige apenas apartamento e os formulários ocultam a torre; se sua conta conserva uma torre histórica, as telas e passes continuam mostrando-a. O formato do destino nos passes usa os rótulos configurados. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 ![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
 

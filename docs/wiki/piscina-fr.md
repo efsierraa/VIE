@@ -110,9 +110,9 @@ Le rôle `piscina` se crée depuis **Administration → Comptes** ou par CSV. Il
 
 ## Tour et étiquettes configurables
 
-L’administration décide dans `/admin` si l’immeuble utilise une tour et comment s’appellent les champs. Avec la tour active, un résident exige une tour et un appartement et la recherche de destination les combine (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette configurée). Avec la tour désactivée, le résident exige seulement un appartement, la recherche accepte l’appartement (`101`, `101-A`) ou le nom, et le champ tour disparaît des formulaires et filtres. Les destinations historiques conservent leur tour et s’affichent avec les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+L’administration décide dans `/admin` si l’immeuble utilise une tour et comment s’appellent les champs. Avec la tour active, un résident exige une tour et un appartement et la recherche de destination les combine (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette configurée). Avec la tour désactivée, le résident exige seulement un appartement, la recherche accepte l’appartement (`101`, `101-A`) ou le nom, et le champ tour disparaît des formulaires et filtres. Les destinations historiques conservent leur tour et s’affichent avec les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
-Détail technique : [`docs/piscina-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina-fr.md).
+Détail technique : [`docs/piscina-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina-fr.md).
 
 ![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
 

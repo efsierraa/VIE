@@ -74,7 +74,7 @@ Any authenticated account can open `/soporte` and send a report with screenshots
 
 ## Configurable tower and labels
 
-Administration defines the labels for your residence, passes, and destinations in `/admin`. If the building does not use towers, your residence requires apartment only and forms hide the tower; if your account keeps a historical tower, views and passes keep showing it. The destination format in passes uses the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Administration defines the labels for your residence, passes, and destinations in `/admin`. If the building does not use towers, your residence requires apartment only and forms hide the tower; if your account keeps a historical tower, views and passes keep showing it. The destination format in passes uses the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
 

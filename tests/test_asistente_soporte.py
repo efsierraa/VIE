@@ -159,7 +159,7 @@ def test_wiki_lee_directorio_dinamico_y_ve_paginas_nuevas_editadas(tmp_path, mon
     paginas = asistente.obtener_paginas()
     assert [p.slug for p in paginas] == ["guarda"]
     assert paginas[0].titulo == "Guarda"
-    assert paginas[0].url == "https://github.com/efsierraa/VIE/wiki/guarda"
+    assert paginas[0].url == "https://github.com/mapacho314/VIE/wiki/guarda"
 
     # Una página nueva aparece sin reiniciar ni mantener un índice a mano.
     (wiki / "paquetes.md").write_text("# Paquetes\n\nEntrega segura.\n", encoding="utf-8")
@@ -335,7 +335,7 @@ def test_validar_respuesta_ignora_referencias_inventadas_y_fallback():
     )
     assert valida["sin_cobertura"] is False
     assert [r["slug"] for r in valida["referencias"]] == ["piscina"]
-    assert valida["referencias"][0]["url"] == "https://github.com/efsierraa/VIE/wiki/piscina"
+    assert valida["referencias"][0]["url"] == "https://github.com/mapacho314/VIE/wiki/piscina"
 
     sin_refs = asistente.validar_respuesta_modelo(
         {"texto": "Inventé una respuesta", "slugs": ["no-existe"]}, paginas
@@ -547,7 +547,7 @@ def test_evaluador_y_conjunto_de_preguntas():
         )[0], texto
     assert asistente.evaluar_respuesta(
         {
-            "texto": "Ver https://github.com/efsierraa/VIE/wiki/piscina.",
+            "texto": "Ver https://github.com/mapacho314/VIE/wiki/piscina.",
             "referencias": [{"slug": "piscina"}],
             "sin_cobertura": False,
         },
@@ -1518,19 +1518,19 @@ def test_recuperacion_prompt_y_fallback_en_portugues():
             slug="piscina",
             titulo="Piscina",
             contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina",
+            url="https://github.com/mapacho314/VIE/wiki/piscina",
         ),
         asistente.Pagina(
             slug="piscina-en",
             titulo="Pool",
             contenido="A child cannot enter the pool alone; an adult must accompany them.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina-en",
+            url="https://github.com/mapacho314/VIE/wiki/piscina-en",
         ),
         asistente.Pagina(
             slug="piscina-pt",
             titulo="Piscina",
             contenido="Uma criança não pode entrar sozinha na piscina; precisa de um adulto.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina-pt",
+            url="https://github.com/mapacho314/VIE/wiki/piscina-pt",
         ),
     ]
     assert asistente.idioma_de_pagina(paginas[2]) == "pt"
@@ -1573,13 +1573,13 @@ def test_recuperacion_prompt_y_fallback_en_frances():
             slug="piscina",
             titulo="Piscina",
             contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina",
+            url="https://github.com/mapacho314/VIE/wiki/piscina",
         ),
         asistente.Pagina(
             slug="piscina-fr",
             titulo="Piscine",
             contenido="Un enfant ne peut pas entrer seul à la piscine; il doit être accompagné d’un adulte.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina-fr",
+            url="https://github.com/mapacho314/VIE/wiki/piscina-fr",
         ),
     ]
     assert asistente.idioma_de_pagina(paginas[1]) == "fr"
@@ -1636,13 +1636,13 @@ def test_respuesta_referencia_y_errores_en_portugues(client, monkeypatch):
             slug="piscina",
             titulo="Piscina",
             contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina",
+            url="https://github.com/mapacho314/VIE/wiki/piscina",
         ),
         asistente.Pagina(
             slug="piscina-pt",
             titulo="Piscina",
             contenido="Uma criança não pode entrar sozinha na piscina; precisa de um adulto.",
-            url="https://github.com/efsierraa/VIE/wiki/piscina-pt",
+            url="https://github.com/mapacho314/VIE/wiki/piscina-pt",
         ),
     ]
     monkeypatch.setattr(asistente, "obtener_paginas", lambda **kwargs: paginas)
@@ -2180,11 +2180,11 @@ console.log(JSON.stringify({
   urlDobleBarra: window.VieMarkdown.urlWikiSegura(input.urlDobleBarra, input.base)
 }));
 """
-    base = "https://github.com/efsierraa/VIE/wiki"
+    base = "https://github.com/mapacho314/VIE/wiki"
     texto = (
         "**Buscar paquete**\n"
         "- Paso *uno* con `código`\n"
-        "- Enlace [Piscina](https://github.com/efsierraa/VIE/wiki/piscina)\n\n"
+        "- Enlace [Piscina](https://github.com/mapacho314/VIE/wiki/piscina)\n\n"
         "1. Primero\n"
         "2. Segundo\n\n"
         "Primera línea\nSegunda línea\n\n"
@@ -2308,7 +2308,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
         "referencias": [
             {
                 "titulo": "Packages",
-                "url": "https://github.com/efsierraa/VIE/wiki/paquetes-en",
+                "url": "https://github.com/mapacho314/VIE/wiki/paquetes-en",
             }
         ],
         "fotos": [{"nombre": "captura.png", "data_url": _data_url_foto("PNG")}],
@@ -2338,7 +2338,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     descripcion = datos["borrador"]["descripcion"]
     assert "Question: How do I deliver a package?" in descripcion
     assert "Assistant answer or notice: I don't have that information in the VIE wiki." in descripcion
-    assert "Cited references: Packages (https://github.com/efsierraa/VIE/wiki/paquetes-en)" in descripcion
+    assert "Cited references: Packages (https://github.com/mapacho314/VIE/wiki/paquetes-en)" in descripcion
     assert "Attached photos: 1" in descripcion
     assert "Language: English" in descripcion
     assert datos["limpio"] is None
@@ -2449,13 +2449,13 @@ def test_remoto_wiki_restringe_esquemas_locales_en_produccion(monkeypatch):
         "file:///tmp/wiki",
         "http://example.com/VIE.wiki.git",
         "/tmp/wiki",
-        "git@github.com:efsierraa/VIE.wiki.git",
+        "git@github.com:mapacho314/VIE.wiki.git",
     ):
         with pytest.raises(asistente.WikiNoDisponible):
             asistente._validar_remoto(remoto)
     assert (
-        asistente._validar_remoto("https://github.com/efsierraa/VIE.wiki.git")
-        == "https://github.com/efsierraa/VIE.wiki.git"
+        asistente._validar_remoto("https://github.com/mapacho314/VIE.wiki.git")
+        == "https://github.com/mapacho314/VIE.wiki.git"
     )
 
 
@@ -2500,11 +2500,11 @@ def test_validar_respuesta_rechaza_esquemas_markdown_y_respeta_parentesis():
         slug="foo_(bar)",
         titulo="Foo",
         contenido="# Foo\n\nContenido",
-        url="https://github.com/efsierraa/VIE/wiki/foo_%28bar%29",
+        url="https://github.com/mapacho314/VIE/wiki/foo_%28bar%29",
     )
     valida = asistente.validar_respuesta_modelo(
         {
-            "texto": "Ver https://github.com/efsierraa/VIE/wiki/foo_(bar).",
+            "texto": "Ver https://github.com/mapacho314/VIE/wiki/foo_(bar).",
             "slugs": ["foo_(bar)"],
         },
         {pagina.slug: pagina},

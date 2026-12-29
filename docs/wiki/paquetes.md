@@ -74,7 +74,7 @@ En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía d
 
 Si la app no está disponible, la portería registra cada paquete recibido en una plantilla CSV. Administración la importa cuando vuelve el servicio:
 
-1. **Antes de la caída:** descarga la plantilla en `/admin/paquetes/csv` (**Descargar plantilla CSV**) o usa [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprímela o compártela con portería.
+1. **Antes de la caída:** descarga la plantilla en `/admin/paquetes/csv` (**Descargar plantilla CSV**) o usa [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/mapacho314/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprímela o compártela con portería.
 2. **Durante la caída:** una fila por paquete recibido, en UTF-8 separado por comas, con fecha y hora de recepción en la zona horaria efectiva del conjunto (`AAAA-MM-DD HH:MM`), destinatario (`residente` o `tercero`), usuario o nombres y apellidos, torre (si el conjunto la usa) y apartamento, descripción, guía opcional, `recibido_por` y `marca_unica` opcional.
 3. **Al volver el servicio:** administración sube el CSV en `/admin/paquetes/csv`, revisa la vista previa fila por fila y confirma. Solo se crean las filas válidas; cada error se informa con su línea y motivo.
 
@@ -88,7 +88,7 @@ Reglas de la importación:
 - Los paquetes importados **no envían avisos ni recordatorios** automáticos.
 - El archivo admite hasta 1 MB y 1000 filas; uno mayor o vacío se rechaza completo. La importación queda en el control de ediciones con usuario, conteos y referencia del archivo.
 
-Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv.md).
 
 ![Pantalla de importación de paquetes recibidos durante una caída con descarga de plantilla y carga de CSV.](admin-paquetes-csv-es.webp)
 
@@ -158,7 +158,7 @@ En portería el residente muestra su QR o código de barras, o el guarda busca e
 Al reclamar un paquete de no registrado, la persona presenta su QR y su documento de identidad. El guarda coteja el nombre con el documento, lo recibe por su código si el tipo tiene lector (PDF417 de la cédula colombiana o QR de la cédula digital o de extranjería como firma) o digita el número como alternativa; sin código legible la foto de soporte es obligatoria. La entrega se registra como `busqueda` y no exonera.
 
 - **Asignación:** administración recibe la alerta de paquetes sin residente en el dashboard, registra al residente en **Nueva cuenta** y pulsa **Asignar a residente**. El paquete gana dueño y el residente lo ve en su app. También se puede asignar un paquete después de entregado.
-- **Disputas abiertas:** las de cualquier fecha aparecen en **Disputas abiertas** de `/guarda/paquetes` y en el centro **Disputas** de administración (`/admin/disputas`), con el panel resumen en `/admin`. La resolución es de dos partes: portería (guarda o administración) y residente confirman por separado y solo se cierra cuando ambas aceptan; cada confirmación queda en el control de ediciones. Guarda y administración pueden **cotejar de nuevo** el documento con la evidencia guardada; cada intento queda en `package_document_checks` con quién, cuándo, formato y si coincidió. Guía en [`docs/centro-disputas-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin.md).
+- **Disputas abiertas:** las de cualquier fecha aparecen en **Disputas abiertas** de `/guarda/paquetes` y en el centro **Disputas** de administración (`/admin/disputas`), con el panel resumen en `/admin`. La resolución es de dos partes: portería (guarda o administración) y residente confirman por separado y solo se cierra cuando ambas aceptan; cada confirmación queda en el control de ediciones. Guarda y administración pueden **cotejar de nuevo** el documento con la evidencia guardada; cada intento queda en `package_document_checks` con quién, cuándo, formato y si coincidió. Guía en [`docs/centro-disputas-admin.md`](https://github.com/mapacho314/VIE/blob/main/docs/centro-disputas-admin.md).
 - La foto de soporte del documento no tiene cotejo automático por código: la revisa una persona de guarda o administración. El residente ve el resultado de la disputa sin número ni firma del documento.
 
 ![Registro de paquete con «El destinatario NO está registrado»: nombres, celular, correo opcional, torre, apartamento y foto.](guarda-paquetes-tercero-es.webp)
@@ -183,9 +183,9 @@ Al reclamar un paquete de no registrado, la persona presenta su QR y su document
 - Administración ve los **entregados sin confirmar** en el dashboard y en `/admin/historial?tipo=paquetes&estado=entregado`, con «hace N días sin confirmar (auto a 30)», y exporta ese filtro a Excel.
 - Las fotos de paquetes entregados se borran 30 días después de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los registros `entregado`, `confirmado` o `cancelado` se purgan a los 12 meses.
 
-Los formularios, búsquedas, pases y exportación usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios de paquetes ocultan el campo de torre y el destino se captura solo con apartamento; los paquetes históricos conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+Los formularios, búsquedas, pases y exportación usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios de paquetes ocultan el campo de torre y el destino se captura solo con apartamento; los paquetes históricos conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalles técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr.md), [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md) y [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalles técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/mapacho314/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/mapacho314/VIE/blob/main/docs/entrega-qr.md), [`docs/documentos-identidad.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad.md) y [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Lista Mis paquetes con estados, método de entrega y botones para confirmar la recepción o marcar No lo recibí.](residente-paquetes-es.webp)
 

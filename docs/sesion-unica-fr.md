@@ -78,6 +78,6 @@ Chaque code de secours ne sert qu’une fois. La consommation du code et la nouv
 
 ## Documents associés
 
-- [Comptes et invitations](https://github.com/efsierraa/VIE/wiki/cuentas-fr) (wiki)
+- [Comptes et invitations](https://github.com/mapacho314/VIE/wiki/cuentas-fr) (wiki)
 - [2FA pour l’administration et la plateforme](2fa-admin-fr.md)
 - [Politique de PII](pii-fr.md)

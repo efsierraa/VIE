@@ -17,7 +17,7 @@ The guard account works at a community gate. It has two main screens: `/guarda` 
 - **Edit manual entry:** you can correct your own manual entries while they are `pendiente` or `dentro`, during the first 60 minutes, including the visitor phone and email. At least one valid contact must remain. A manual visit with an exit recorded or cancelled is frozen. Edit control records "email updated" or "email removed" without the value.
 - **Automatic closure:** if no one marks the exit, a visit that is `dentro` becomes `finalizada` when the pass expires and gets the note "salida automática".
 
-Pass details, states, and visitor roles are in [Visits](visitas-en). Email resend limits and channel scope are in [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Pass details, states, and visitor roles are in [Visits](visitas-en). Email resend limits and channel scope are in [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Gate screen /guarda to scan visit passes with a USB reader or camera, choose Entry or Exit and see active visits.](guarda-visitas-en.webp)
 
@@ -85,7 +85,7 @@ The full flow, states, and delivery methods are in [Packages](paquetes-en). Docu
 
 - **My profile** (`/cuenta`) contains your details, contacts, password change, and two-step verification (optional for guards).
 - Only administration chooses the building's code format and it applies to every role; the guard always sees the effective format and can scan either one.
-- To report an app error, use [Support](soporte-en). If the app fails, record each received package on the contingency CSV template and hand it to administration when the service returns. The template and instructions are in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md) and the flow summary in [Packages](paquetes-en#reception-during-an-outage-csv). Do not mark packages as delivered or returned in the CSV: record the reception and complete delivery or cancellation at the gate when the app returns.
+- To report an app error, use [Support](soporte-en). If the app fails, record each received package on the contingency CSV template and hand it to administration when the service returns. The template and instructions are in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-en.md) and the flow summary in [Packages](paquetes-en#reception-during-an-outage-csv). Do not mark packages as delivered or returned in the CSV: record the reception and complete delivery or cancellation at the gate when the app returns.
 
 ![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
 
@@ -93,7 +93,7 @@ The full flow, states, and delivery methods are in [Packages](paquetes-en). Docu
 
 ## Tower and label configuration
 
-Gate forms and tables use the tower and apartment labels configured by administration. If the building does not use towers, the tower field does not appear in forms or filters; historical records that keep a tower still show it in tables, passes, and results. When typing a destination or searching for a resident, use the configured label. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Gate forms and tables use the tower and apartment labels configured by administration. If the building does not use towers, the tower field does not appear in forms or filters; historical records that keep a tower still show it in tables, passes, and results. When typing a destination or searching for a resident, use the configured label. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ![Community settings in /admin: tower use, tower and apartment labels, time zone and channels.](admin-configuracion-en.webp)
 

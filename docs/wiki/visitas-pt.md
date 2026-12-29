@@ -156,9 +156,9 @@ Em `/admin/historial` → **Entradas**, a administração filtra por data, estad
 - Ver e reenviar o e-mail de visitas ativas; a administração não altera o e-mail de uma visita criada por morador, que só o dono corrige.
 - Consultar o papel legível do visitante em tabelas e Excel.
 
-Os formulários, passes, filtros e exportação de visitas usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários ocultam o campo de torre e as visitas novas são registradas apenas com apartamento; as visitas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+Os formulários, passes, filtros e exportação de visitas usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários ocultam o campo de torre e as visitas novas são registradas apenas com apartamento; as visitas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
-Detalhes técnicos para desenvolvimento: [`docs/roles-visitante-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-pt.md), [`docs/codigos-generados-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-pt.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalhes técnicos para desenvolvimento: [`docs/roles-visitante-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante-pt.md), [`docs/codigos-generados-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados-pt.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md) e [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Histórico da administração com abas Entradas, Encomendas e Piscina, filtros e exportação para Excel.](admin-historial-pt.webp)
 

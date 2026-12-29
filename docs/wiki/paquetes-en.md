@@ -74,7 +74,7 @@ In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracki
 
 If the app is unavailable, the gate records each received package on a CSV template. Administration imports it when the service returns:
 
-1. **Before the outage:** download the template at `/admin/paquetes/csv` (**Download CSV template**) or use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Print it or share it with the gate.
+1. **Before the outage:** download the template at `/admin/paquetes/csv` (**Download CSV template**) or use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/mapacho314/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Print it or share it with the gate.
 2. **During the outage:** one row per received package, UTF-8 comma-separated, with reception date and time in the building's effective time zone (`YYYY-MM-DD HH:MM`), recipient (`residente` or `tercero`), username or first and last names, tower (when the community uses it) and apartment, description, optional tracking number, `recibido_por`, and optional `marca_unica`.
 3. **When the service returns:** administration uploads the CSV at `/admin/paquetes/csv`, reviews the row-by-row preview, and confirms. Only valid rows are created; each error is reported with its line and reason.
 
@@ -88,7 +88,7 @@ Import rules:
 - Imported packages **do not send automatic notices or reminders**.
 - The file allows up to 1 MB and 1000 rows; a larger or empty file is rejected as a whole. The import is recorded in the edit log with user, counts, and file reference.
 
-Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
+Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
 
 ![Outage package import screen with template download and CSV upload.](admin-paquetes-csv-en.webp)
 
@@ -158,7 +158,7 @@ At the gate, the resident shows their QR or barcode, or the guard searches for t
 When claiming an unregistered package, the person presents their QR and identity document. The guard checks the name against the document, receives it by code if the type has a reader (PDF417 from the Colombian ID card or QR from the digital or foreigner ID as a signature), or types the number as an alternative; without a readable code, the supporting photo is required. Delivery is recorded as `busqueda` and does not exonerate.
 
 - **Assignment:** administration receives the alert for packages without a resident on the dashboard, registers the resident in **New account**, and presses **Assign to resident**. The package gets an owner and the resident sees it in their app. A package can also be assigned after delivery.
-- **Open disputes:** disputes from any date appear in **Open disputes** in `/guarda/paquetes` and in the administration **Disputes** center (`/admin/disputas`), with the summary panel on `/admin`. Resolution is two-party: the gate (guard or administration) and the resident confirm separately and close only when both accept; every confirmation is recorded in edit control. Guard and administration can **re-check** the document against the saved evidence; every attempt is recorded in `package_document_checks` with who, when, format, and whether it matched. Guide in [`docs/centro-disputas-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-en.md).
+- **Open disputes:** disputes from any date appear in **Open disputes** in `/guarda/paquetes` and in the administration **Disputes** center (`/admin/disputas`), with the summary panel on `/admin`. Resolution is two-party: the gate (guard or administration) and the resident confirm separately and close only when both accept; every confirmation is recorded in edit control. Guard and administration can **re-check** the document against the saved evidence; every attempt is recorded in `package_document_checks` with who, when, format, and whether it matched. Guide in [`docs/centro-disputas-admin-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/centro-disputas-admin-en.md).
 - The document's supporting photo has no automatic code check: a guard or administration person reviews it. The resident sees the dispute outcome without the document number or signature.
 
 ![Package registration with “The recipient is NOT registered”: names, mobile, optional email, tower, apartment and photo.](guarda-paquetes-tercero-en.webp)
@@ -183,9 +183,9 @@ When claiming an unregistered package, the person presents their QR and identity
 - Administration sees **delivered without confirmation** on the dashboard and in `/admin/historial?tipo=paquetes&estado=entregado`, with "N days without confirmation (auto at 30)", and exports that filter to Excel.
 - Photos of delivered packages are deleted 30 days after delivery; photos of pending packages are kept until delivered. `entregado`, `confirmado`, or `cancelado` records are purged after 12 months.
 
-Forms, searches, passes, and exports use the configured tower and apartment labels. If the building does not use towers, package forms hide the tower field and destination is captured with apartment only; historical packages keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Forms, searches, passes, and exports use the configured tower and apartment labels. If the building does not use towers, package forms hide the tower field and destination is captured with apartment only; historical packages keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
-Technical details: [`docs/paquetes-confirmacion-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-en.md), [`docs/entrega-qr-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-en.md), [`docs/documentos-identidad-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-en.md), and [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Technical details: [`docs/paquetes-confirmacion-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/paquetes-confirmacion-en.md), [`docs/entrega-qr-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/entrega-qr-en.md), [`docs/documentos-identidad-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-en.md), and [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![My packages list with statuses, delivery method and buttons to confirm receipt or mark Not received.](residente-paquetes-en.webp)
 

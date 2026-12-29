@@ -43,14 +43,14 @@ O token precisa de permissões no repositório onde as issues são publicadas:
 
 | Tipo de token | Permissões |
 |---|---|
-| Fine-grained | Acesso ao repositório `efsierraa/VIE`; **Issues: Read and write** e **Contents: Read and write** (os assets do release usam Contents) |
+| Fine-grained | Acesso ao repositório `mapacho314/VIE`; **Issues: Read and write** e **Contents: Read and write** (os assets do release usam Contents) |
 | Clássico | `repo`; se o repositório for público basta `public_repo` |
 
 Configure `VIE_GITHUB_TOKEN` no ambiente. Na Railway vai como variável do
 serviço; localmente, em `.env`. O token é lido em cada chamada e nunca é gravado
 nos logs nem no campo `error` do relatório.
 
-`VIE_GITHUB_REPO` define o repositório e por padrão é `efsierraa/VIE`.
+`VIE_GITHUB_REPO` define o repositório e por padrão é `mapacho314/VIE`.
 `VIE_GITHUB_API_URL` e `VIE_GITHUB_UPLOADS_URL` existem para apontar a um servidor de
 teste; em produção ficam com seus valores padrão (`https://api.github.com` e
 `https://uploads.github.com`).
@@ -146,7 +146,7 @@ suíte `tests/test_soporte.py` faz isso com `ThreadingHTTPServer`.
 | Variável | Descrição | Padrão |
 |---|---|---|
 | `VIE_GITHUB_TOKEN` | Token que publica issues e assets | vazio: os relatórios ficam pendentes |
-| `VIE_GITHUB_REPO` | Repositório de destino | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Repositório de destino | `mapacho314/VIE` |
 | `VIE_GITHUB_API_URL` | API do GitHub; somente para testes | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Servidor de uploads; somente para testes | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Pasta local de anexos | `data/feedback` |

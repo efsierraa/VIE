@@ -13,7 +13,7 @@ Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (admin
 | `residente` | `/residente`. | Apartamento obligatorio; torre si el conjunto la usa. |
 | `piscina` | `/piscina`. | No requeridos. |
 
-La administración decide en `/admin` → **Configuración del conjunto** si el conjunto usa torre y cómo se llaman los campos de torre y apartamento. Las etiquetas cambian formularios, tablas, filtros, pases, mensajes y exportación sin reescribir datos históricos. Si la torre está desactivada, el campo desaparece de altas y edición, los residentes se guardan solo con apartamento y las cuentas históricas conservan su torre visible. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+La administración decide en `/admin` → **Configuración del conjunto** si el conjunto usa torre y cómo se llaman los campos de torre y apartamento. Las etiquetas cambian formularios, tablas, filtros, pases, mensajes y exportación sin reescribir datos históricos. Si la torre está desactivada, el campo desaparece de altas y edición, los residentes se guardan solo con apartamento y las cuentas históricas conservan su torre visible. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ![Inicio de sesión con código del conjunto, usuario, clave y selector de idioma en la cabecera.](login-es.webp)
 
@@ -73,7 +73,7 @@ stateDiagram-v2
 - La clave debe tener entre 8 y 72 caracteres; los acentos y emojis cuentan como varios. Se cambia en **Mi perfil** (`/cuenta` → **Cambiar mi clave**).
 - Cuando la cuenta ya está activa, administración puede asignar una clave desde **Cuentas**.
 - **2FA TOTP obligatorio** para administración y plataforma: sin código de 6 dígitos no se entra a `/admin` ni a `/plataforma`. Guarda y residente pueden activarlo u omitirlo.
-- Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+- Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/mapacho314/VIE/blob/main/docs/2fa-admin.md).
 
 ![Segundo factor: la app pide el código de 6 dígitos de la app TOTP.](login-2fa-es.webp)
 
@@ -98,7 +98,7 @@ stateDiagram-v2
 - Con 2FA activo, escribir la clave sola no desplaza la sesión vigente; hace falta completar el segundo factor (código de la app o respaldo de un solo uso).
 - Cerrar sesión invalida la sesión en el servidor. Si se pierde el dispositivo, entrar desde otro lo invalida; si sospechas que alguien conoce tu clave, cámbiala desde **Mi perfil** para cerrar todas las cookies de la cuenta.
 - Administración también cierra la sesión de una cuenta al asignarle una clave, al reiniciar su 2FA, al desactivarla o, en plataforma, al regenerar la invitación de un administrador activo.
-- Detalle técnico y operativo: [`docs/sesion-unica.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica.md).
+- Detalle técnico y operativo: [`docs/sesion-unica.md`](https://github.com/mapacho314/VIE/blob/main/docs/sesion-unica.md).
 
 ![Aviso en el inicio de sesión cuando la cuenta inició sesión en otro dispositivo y esta sesión se cerró.](sesion-reemplazada-es.webp)
 
@@ -115,7 +115,7 @@ Administración → **Importar usuarios desde CSV** crea cuentas **activas** con
 - `torre` y `apartamento`: para residentes, apartamento obligatorio y torre obligatoria solo si el conjunto usa torre; vacíos para los demás roles. Con torre desactivada, la columna `torre` debe existir pero puede ir vacía y su valor se ignora.
 - `celular`: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (Colombia: 10 dígitos que empiezan por 3 reciben 57; México: 10 nacionales reciben 52; Estados Unidos y Canadá: 10 nacionales reciben 1; Brasil: 11 nacionales reciben 55). Estados Unidos y Canadá comparten el indicativo `+1` y no se distinguen por los dígitos. `email` se guarda en minúsculas.
 - Si una fila falla, el resto se importa igual y al final se listan los errores con su número de línea.
-- Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+- Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/mapacho314/VIE#importar-usuarios-por-csv).
 
 ![Pantalla /admin/cuentas con el alta de una cuenta y la importación de usuarios desde CSV.](admin-cuentas-es.webp)
 
@@ -123,7 +123,7 @@ Administración → **Importar usuarios desde CSV** crea cuentas **activas** con
 
 ## Contactos y perfil
 
-La administración del conjunto ve el país en modo lectura en `/admin/cuentas`, y cada persona lo ve en **Mi perfil** (`/cuenta`) cuando su cuenta tiene conjunto. Solo la superadministración cambia el país desde `/plataforma`. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+La administración del conjunto ve el país en modo lectura en `/admin/cuentas`, y cada persona lo ve en **Mi perfil** (`/cuenta`) cuando su cuenta tiene conjunto. Solo la superadministración cambia el país desde `/plataforma`. Detalle en [`docs/paises.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises.md).
 
 Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 
@@ -131,7 +131,7 @@ Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 - **Formato de los códigos del conjunto:** solo administración elige entre **código de barras** (predeterminado) y **QR**. La elección aplica a todos los pases y reclamos del conjunto, sin importar el rol; el resto de las cuentas ve el formato actual sin control. Los cambios de administración quedan en el control de ediciones.
 - **Verificación en dos pasos** y **Cambiar mi clave**. Los botones de acción de cada sección, como **Reconfigurar segundo factor** y **Regenerar códigos de respaldo**, quedan separados entre sí y envuelven sin tocarse en móvil y escritorio.
 
-Detalle técnico de mensajería e invitaciones: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalle técnico de mensajería e invitaciones: [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.](cuenta-es.webp)
 

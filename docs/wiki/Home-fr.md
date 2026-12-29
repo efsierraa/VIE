@@ -6,7 +6,7 @@
 
 VIE est une application pour la guérite des immeubles résidentiels : visites avec laissez-passer QR, colis avec photo et réclamation, piscine, comptes et assistance. Cette wiki explique comment utiliser et exploiter l’application, organisée par rôle et par module.
 
-Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, consultez le [README du dépôt](https://github.com/efsierraa/VIE/blob/main/README.fr.md) et le dossier [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs). La limite entre cette wiki et la documentation technique est décrite dans [ce qui est publié ici](#ce-qui-est-publié-ici).
+Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, consultez le [README du dépôt](https://github.com/mapacho314/VIE/blob/main/README.fr.md) et le dossier [`docs/`](https://github.com/mapacho314/VIE/tree/main/docs). La limite entre cette wiki et la documentation technique est décrite dans [ce qui est publié ici](#ce-qui-est-publié-ici).
 
 ![Menu flottant de l’application avec les sections du rôle, l’Assistant de soutien et À propos.](home-menu-fr.webp)
 
@@ -112,4 +112,4 @@ L’en-tête inclut un sélecteur avec drapeaux (un drapeau hybride de la Colomb
 
 - **Dans cette wiki :** les flux d’utilisation et d’exploitation par rôle et par module, les statuts, les exigences, les messages visibles, la configuration opérationnelle de haut niveau et les règles d’affaires.
 - **Seulement dans le dépôt :** développement et architecture, déploiement, variables d’environnement, sauvegardes et restauration, sécurité et audit, preuves de QA, expérimentations et configuration détaillée des fournisseurs (SMTP, Twilio, jeton GitHub).
-- **Règle de mise à jour :** les pages sources vivent dans `docs/wiki/` du dépôt et sont publiées par un workflow lors de l’intégration de changements dans `main`. Les changements se font par PR dans le dépôt; modifier une page directement sur GitHub est écrasé à la synchronisation suivante. Détails dans [wiki-publicacion.md](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+- **Règle de mise à jour :** les pages sources vivent dans `docs/wiki/` du dépôt et sont publiées par un workflow lors de l’intégration de changements dans `main`. Les changements se font par PR dans le dépôt; modifier une page directement sur GitHub est écrasé à la synchronisation suivante. Détails dans [wiki-publicacion.md](https://github.com/mapacho314/VIE/blob/main/docs/wiki-publicacion.md).

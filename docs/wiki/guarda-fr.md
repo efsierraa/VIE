@@ -17,7 +17,7 @@ Le compte de garde travaille à la guérite d’un immeuble. Il a deux écrans p
 - **Modifier l’entrée manuelle :** vous pouvez corriger vos propres entrées manuelles tant qu’elles sont `pendiente` ou `dentro`, pendant les 60 premières minutes, y compris le cellulaire et le courriel du visiteur. Au moins un contact valide doit rester. Une visite manuelle avec sortie enregistrée ou annulée est figée. Le contrôle des modifications consigne « courriel mis à jour » ou « courriel supprimé » sans la valeur.
 - **Fermeture automatique :** si personne ne marque la sortie, la visite `dentro` passe à `finalizada` lorsque le laissez-passer expire et reçoit la note « sortie automatique ».
 
-Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans [Visites](visitas-fr). Les limites de renvoi par courriel et la portée des canaux sont dans [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Les détails du laissez-passer, les statuts et les rôles du visiteur sont dans [Visites](visitas-fr). Les limites de renvoi par courriel et la portée des canaux sont dans [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Écran /guarda pour lire les laissez-passer avec un lecteur USB ou la caméra, choisir Entrée ou Sortie et voir les visites actives.](guarda-visitas-fr.webp)
 
@@ -85,7 +85,7 @@ Le flux complet, les statuts et les méthodes de livraison sont dans [Colis](paq
 
 - Dans **Mon profil** (`/cuenta`) se trouvent vos données, contacts, changement de mot de passe et vérification en deux étapes (facultative pour le garde).
 - Le format des codes de l’immeuble est choisi seulement par l’administration et s’applique à tous les rôles; le garde voit toujours le format effectif et peut scanner l’un ou l’autre.
-- Pour signaler une erreur de l’application, utilisez [Assistance](soporte-fr). Si l’application échoue, enregistrez chaque colis reçu sur le modèle CSV de contingence et remettez-le à l’administration au retour du service. Le modèle et les instructions sont dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md) et le résumé du flux dans [Colis](paquetes-fr#réception-pendant-une-panne-csv). Ne marquez pas de colis comme livrés ou retournés dans le CSV : notez la réception et complétez la livraison ou l’annulation à la guérite quand l’application revient.
+- Pour signaler une erreur de l’application, utilisez [Assistance](soporte-fr). Si l’application échoue, enregistrez chaque colis reçu sur le modèle CSV de contingence et remettez-le à l’administration au retour du service. Le modèle et les instructions sont dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md) et le résumé du flux dans [Colis](paquetes-fr#réception-pendant-une-panne-csv). Ne marquez pas de colis comme livrés ou retournés dans le CSV : notez la réception et complétez la livraison ou l’annulation à la guérite quand l’application revient.
 
 ![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
 
@@ -93,7 +93,7 @@ Le flux complet, les statuts et les méthodes de livraison sont dans [Colis](paq
 
 ## Configuration de tour et d’étiquettes
 
-Les formulaires et tableaux de la guérite utilisent les étiquettes configurées par l’administration pour la tour et l’appartement. Si l’immeuble n’utilise pas de tour, le champ tour n’apparaît pas dans les formulaires ni dans les filtres; les registres historiques qui conservent une tour la montrent encore dans les tableaux, laissez-passer et résultats. En écrivant une destination ou en cherchant un résident, utilisez l’étiquette configurée. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+Les formulaires et tableaux de la guérite utilisent les étiquettes configurées par l’administration pour la tour et l’appartement. Si l’immeuble n’utilise pas de tour, le champ tour n’apparaît pas dans les formulaires ni dans les filtres; les registres historiques qui conservent une tour la montrent encore dans les tableaux, laissez-passer et résultats. En écrivant une destination ou en cherchant un résident, utilisez l’étiquette configurée. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 ![Configuration de la copropriété dans /admin : usage des tours, libellés tour et appartement, fuseau horaire et canaux.](admin-configuracion-fr.webp)
 

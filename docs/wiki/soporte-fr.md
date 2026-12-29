@@ -101,9 +101,9 @@ Le bouton flottant de l’application inclut **Assistant de soutien**, un dialog
 
 ## Configuration de la publication
 
-La publication exige `VIE_GITHUB_TOKEN` dans l’environnement de l’application, avec les permissions **Issues: Read and write** et **Contents: Read and write** sur `efsierraa/VIE` (ou `repo` dans un jeton classique). Le dépôt se configure avec `VIE_GITHUB_REPO` (défaut `efsierraa/VIE`). Le jeton est lu à chaque appel et n’est jamais écrit dans les journaux ni dans le champ d’erreur.
+La publication exige `VIE_GITHUB_TOKEN` dans l’environnement de l’application, avec les permissions **Issues: Read and write** et **Contents: Read and write** sur `mapacho314/VIE` (ou `repo` dans un jeton classique). Le dépôt se configure avec `VIE_GITHUB_REPO` (défaut `mapacho314/VIE`). Le jeton est lu à chaque appel et n’est jamais écrit dans les journaux ni dans le champ d’erreur.
 
-Sans jeton, les signalements restent `pendiente` et l’administration les réessaie une fois la publication configurée. Le guide complet des permissions, du release `feedback-media` et des diagnostics vit seulement dans le dépôt : [`docs/soporte-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/soporte-fr.md).
+Sans jeton, les signalements restent `pendiente` et l’administration les réessaie une fois la publication configurée. Le guide complet des permissions, du release `feedback-media` et des diagnostics vit seulement dans le dépôt : [`docs/soporte-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/soporte-fr.md).
 
 ![Écran /admin/soporte avec les signalements de la copropriété et l’action pour réessayer de les publier.](admin-soporte-fr.webp)
 
