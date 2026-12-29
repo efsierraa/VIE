@@ -313,12 +313,14 @@ marcada devuelve `Sin cambios`.
 - El remitente debe estar en `VIE_CORREO_REMITENTES_PERMITIDOS` (por defecto
   `notificaciones@vie-app.co`); un remitente distinto se rechaza.
 - Un fallo explícito de `spf`, `dkim` o `dmarc` en `Authentication-Results` o
-  `Received-SPF` se rechaza siempre. Si el mensaje viene del buzón de una cuenta que no
-  es el propio remitente permitido, exige una prueba positiva: `dmarc=pass`, un
-  `dkim=pass` alineado con el dominio del remitente o un `spf=pass` con
-  `smtp.mailfrom` del dominio; sin esa prueba el correo no se acepta. Cuando la cuenta
-  IMAP configurada coincide con el remitente permitido (por ejemplo para leer sus
-  enviados), la procedencia del buzón basta.
+  `Received-SPF` (incluido `temperror`) se rechaza siempre. Si el mensaje viene del
+  buzón de una cuenta que no es el propio remitente permitido, exige una prueba
+  positiva emitida por el `authserv-id` confiable: `dmarc=pass` con
+  `header.from`/`header.d`/`header.i` alineado o un `dkim=pass` alineado con el dominio
+  del remitente; `spf=pass` por sí solo no basta. Solo la primera cabecera
+  `Authentication-Results` del servidor confiable aporta el veredicto, para impedir
+  inyección de cabeceras. Cuando la cuenta IMAP configurada coincide con un remitente
+  permitido (por ejemplo para leer sus enviados), la procedencia del buzón basta.
 - El mensaje debe tener exactamente una cabecera `X-Vie-Capture-UUID` con el UUID del
   sidecar, un `Message-ID` ASCII imprimible válido y el asunto exacto
   `[VIE Developer] Captura <etiqueta> <uuid8>`.

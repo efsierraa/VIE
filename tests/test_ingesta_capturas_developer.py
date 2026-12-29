@@ -257,6 +257,15 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
         _parsear(sin_uuid, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "cabecera_uuid_faltante"
 
+    spf_solo = _construir_correo(
+        sidecar,
+        uuid=uuid,
+        auth="mx.google.com; spf=pass smtp.mailfrom=notificaciones@vie-app.co",
+    )
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(spf_solo, remitentes={"notificaciones@vie-app.co"})
+    assert exc.value.codigo == "autenticacion_no_verificada"
+
     auth_fallida = _construir_correo(
         sidecar,
         uuid=uuid,
@@ -368,6 +377,11 @@ def test_registrar_manual_rechaza_estado_de_correo_incoherente(entorno_captura):
                 email_enviado_at=None,
             )
         assert exc.value.clave == "error.api.developer_correo_invalido"
+
+
+def test_ingesta_carpeta_vacia_no_es_error(tmp_path, capsys):
+    assert cli.main(["--fuente", "carpeta", "--carpeta", str(tmp_path)]) == 0
+    assert "No se encontraron archivos" in capsys.readouterr().err
 
 
 def test_ingesta_carpeta_dry_run_aplica_y_es_idempotente(
@@ -726,5 +740,10 @@ def test_leer_correos_imap_usa_peek_y_respeta_limite(monkeypatch):
     )
     assert [m["uid"] for m in mensajes] == ["10", "9"]
     assert all(m["raw"] == b"abc" for m in mensajes)
-    assert any(c[0] == "uid" and c[1] == "FETCH" and c[-1] == "(BODY.PEEK[])" for c in llamadas)
+    assert any(
+        c[0] == "uid"
+        and c[1] == "FETCH"
+        and str(c[-1]).startswith("(BODY.PEEK[]<0.")
+        for c in llamadas
+    )
     assert any(c[0] == "select" and c[2] is True for c in llamadas)

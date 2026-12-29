@@ -131,6 +131,9 @@ def _procesar_en_base(
             completar_email = bool(
                 fuente == "correo" and message_id and not captura.email_message_id
             )
+            # Si el proceso falla entre la marca y la correlación de correo,
+            # una nueva corrida vuelve a entrar por completar_email; ambas
+            # escrituras son idempotentes y se reintentan sin duplicar.
             cambio = modo_developer.marcar_ingesta_manual(
                 db,
                 captura,
@@ -256,7 +259,7 @@ def _procesar_carpeta(
             f"No se encontraron archivos captura-<uuid>.json en {carpeta}.",
             file=sys.stderr,
         )
-        return 0, 1
+        return 0, 0
     errores = 0
     cambios = 0
     for ruta_json in rutas:
@@ -292,7 +295,7 @@ def _procesar_carpeta(
                 "simulada_completa",
             ):
                 cambios += 1
-        except Exception as exc:  # noqa: BLE001 - se reporta por captura y se continúa
+        except (ingesta.CorreoInvalido, modo_developer.CapturaInvalida) as exc:
             errores += 1
             print(
                 f"Error en {ruta_json.name}: {_texto_error(exc)}",
@@ -308,6 +311,8 @@ def _procesar_correo(
     aplicar: bool,
     registrar: bool,
 ) -> tuple[int, int]:
+    from app import modo_developer
+
     mensajes = ingesta.leer_correos_imap(config, limite=limite)
     if not mensajes:
         print("No se encontraron correos [VIE Developer] en las carpetas configuradas.")
@@ -393,7 +398,7 @@ def _procesar_correo(
                 "simulada_completa",
             ):
                 cambios += 1
-        except Exception as exc:  # noqa: BLE001 - se reporta por mensaje y se continúa
+        except (ingesta.CorreoInvalido, modo_developer.CapturaInvalida) as exc:
             errores += 1
             print(f"Error en {origen}: {_texto_error(exc)}", file=sys.stderr)
     return cambios, errores

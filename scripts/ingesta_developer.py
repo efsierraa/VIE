@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import ssl
+import tempfile
 from datetime import datetime, timezone
 from email import policy
 from email.parser import BytesParser
@@ -35,7 +36,8 @@ MAX_ASUNTO = 200
 PATRON_CAPTURA_JSON = re.compile(r"^captura-([0-9a-f-]{36})\.json$")
 PATRON_MESSAGE_ID = re.compile(r"^<[\x21-\x3b\x3d\x3f-\x7e]{1,198}>$")
 PATRON_FALLO_AUTENTICACION = re.compile(
-    r"\b(?:spf|dkim|dmarc)=(?:fail|softfail|permerror|reject)\b", re.IGNORECASE
+    r"\b(?:spf|dkim|dmarc)=(?:fail|softfail|permerror|temperror|reject)\b",
+    re.IGNORECASE,
 )
 
 
@@ -132,6 +134,7 @@ def _resultado_autenticacion(
     remitente: str,
     buzon_usuario: str | None,
     authserv_id: str | None,
+    permitidos: set[str] | None = None,
 ) -> str:
     """Exige remitente permitido y una prueba positiva o el buzón propio.
 
@@ -151,10 +154,15 @@ def _resultado_autenticacion(
         raise CorreoInvalido("autenticacion_rechazada")
     for valor in mensaje.get_all("Received-SPF") or []:
         estado = str(valor).strip().split(" ", 1)[0].strip().lower()
-        if estado in ("fail", "softfail", "permerror"):
+        if estado in ("fail", "softfail", "permerror", "temperror"):
             raise CorreoInvalido("autenticacion_rechazada")
     propio = _normalizar_email(str(mensaje.get("From", "")))
-    if buzon_usuario and propio and propio == _normalizar_email(buzon_usuario):
+    if (
+        buzon_usuario
+        and propio
+        and propio == _normalizar_email(buzon_usuario)
+        and propio in permitidos
+    ):
         return "buzon_propio"
     auth_confiable = ""
     servidor = ""
@@ -179,10 +187,6 @@ def _resultado_autenticacion(
         rf"header\.[di]=@?(?:[^;\s()]*\.)?{dominio_re}(?![a-z0-9.-])", auth_confiable
     ):
         return "dkim_alineado"
-    if re.search(r"\bspf=pass\b", auth_confiable) and re.search(
-        rf"smtp\.mailfrom=(?:[^;\s()]*@)?{dominio_re}(?![a-z0-9.-])", auth_confiable
-    ):
-        return "spf_alineado"
     raise CorreoInvalido("autenticacion_no_verificada")
 
 
@@ -233,7 +237,7 @@ def parsear_correo_captura(
     if _normalizar_email(str(mensaje.get("From", ""))) != remitente:
         raise CorreoInvalido("remitente_no_permitido")
     autenticacion = _resultado_autenticacion(
-        mensaje, remitente, buzon_usuario, authserv_id
+        mensaje, remitente, buzon_usuario, authserv_id, permitidos
     )
 
     uuid_cabecera = _leer_cabecera_unica(mensaje, "X-Vie-Capture-UUID")
@@ -454,11 +458,8 @@ def _escribir_staging(correo: dict, carpeta: Path) -> None:
     manifiesto = _manifiesto_correo(correo)
     padre = carpeta.parent
     padre.mkdir(parents=True, exist_ok=True)
-    temporal = padre / f".{carpeta.name}.tmp-{os.getpid()}"
-    if temporal.exists():
-        raise CorreoInvalido("staging_conflicto")
+    temporal = Path(tempfile.mkdtemp(prefix=f".{carpeta.name}.tmp-", dir=padre))
     try:
-        temporal.mkdir()
         (temporal / correo["json_nombre"]).write_bytes(correo["sidecar_bytes"])
         if correo["video_nombre"]:
             (temporal / correo["video_nombre"]).write_bytes(correo["video_bytes"])
@@ -466,6 +467,8 @@ def _escribir_staging(correo: dict, carpeta: Path) -> None:
             json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
+        if carpeta.exists():
+            raise CorreoInvalido("staging_conflicto")
         try:
             temporal.rename(carpeta)
         except FileExistsError as exc:
@@ -670,7 +673,11 @@ def leer_correos_imap(config: dict, *, limite: int = 20) -> list[dict]:
                     if restante <= 0:
                         break
                     continue
-                typ, partes = cliente.uid("FETCH", uid, "(BODY.PEEK[])")
+                typ, partes = cliente.uid(
+                    "FETCH",
+                    uid,
+                    f"(BODY.PEEK[]<0.{MAX_CORREO_BYTES + 1}>)",
+                )
                 if typ != "OK":
                     continue
                 raw = None
@@ -679,6 +686,17 @@ def leer_correos_imap(config: dict, *, limite: int = 20) -> list[dict]:
                         raw = bytes(parte[1])
                         break
                 if raw is None:
+                    continue
+                if len(raw) > MAX_CORREO_BYTES:
+                    salida.append({
+                        "carpeta": carpeta,
+                        "uid": uid.decode("ascii", "replace"),
+                        "raw": None,
+                        "error": "mensaje_grande",
+                    })
+                    restante -= 1
+                    if restante <= 0:
+                        break
                     continue
                 salida.append({
                     "carpeta": carpeta,
