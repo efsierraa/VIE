@@ -13,7 +13,7 @@ Les comptes appartiennent à un immeuble et ont l’un de ces rôles : `admin` (
 | `residente` | `/residente`. | Appartement requis; tour si l’immeuble utilise des tours. |
 | `piscina` | `/piscina`. | Non requis. |
 
-L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 ![Connexion avec le code de la copropriété, l’utilisateur, le mot de passe et le sélecteur de langue dans l’en-tête.](login-fr.webp)
 
@@ -73,7 +73,7 @@ stateDiagram-v2
 - Le mot de passe doit contenir entre 8 et 72 caractères ; les accents et les emojis comptent pour plusieurs. Il se change dans **Mon profil** (`/cuenta` → **Changer mon mot de passe**).
 - Une fois le compte actif, l’administration peut attribuer un mot de passe depuis **Comptes**.
 - **2FA TOTP obligatoire** pour l’administration et la plateforme : sans code à 6 chiffres, impossible d’entrer dans `/admin` ou `/plataforma`. Les gardes et les résidents peuvent l’activer ou le sauter.
-- Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
+- Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/2fa-admin-fr.md).
 
 ![Second facteur : l’application demande le code à 6 chiffres de votre application TOTP.](login-2fa-fr.webp)
 
@@ -98,7 +98,7 @@ stateDiagram-v2
 - Avec la 2FA activée, saisir le mot de passe seul ne déplace pas la session active ; il faut franchir le deuxième facteur (code de l’application ou code de secours à usage unique).
 - Se déconnecter invalide la session sur le serveur. En cas de perte de l’appareil, se connecter depuis un autre l’invalide ; si vous soupçonnez que quelqu’un connaît votre mot de passe, changez-le depuis **Mon profil** pour fermer tous les cookies du compte.
 - L’administration ferme aussi la session d’un compte lors de l’attribution d’un mot de passe, de la réinitialisation de sa 2FA, de sa désactivation ou, sur la plateforme, de la régénération de l’invitation d’un administrateur actif.
-- Détails techniques et opérationnels : [`docs/sesion-unica-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-fr.md).
+- Détails techniques et opérationnels : [`docs/sesion-unica-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/sesion-unica-fr.md).
 
 ![Avis à la connexion lorsque le compte s’est connecté sur un autre appareil et que cette session a été fermée.](sesion-reemplazada-fr.webp)
 
@@ -115,7 +115,7 @@ Administration → **Importer des utilisateurs depuis un CSV** crée des comptes
 - `torre` et `apartamento` : pour les résidents, l’appartement est obligatoire et la tour seulement si l’immeuble utilise des tours; vide pour les autres rôles. Avec les tours désactivées, la colonne `torre` doit exister mais peut être vide et sa valeur est ignorée.
 - `celular` : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis et Canada : les numéros nationaux de 10 chiffres reçoivent `1`; Brésil : les numéros nationaux de 11 chiffres reçoivent `55`). Les États-Unis et le Canada partagent le préfixe `+1` et ne se distinguent pas par leurs chiffres. `email` est enregistré en minuscules.
 - Si une ligne échoue, les autres sont importées quand même et les erreurs sont listées à la fin avec leur numéro de ligne.
-- Fichier UTF-8 (ou CSV Windows classique); l’importateur attend des virgules. Un exemple se trouve dans `/static/ejemplo_usuarios.csv` et le format complet dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
+- Fichier UTF-8 (ou CSV Windows classique); l’importateur attend des virgules. Un exemple se trouve dans `/static/ejemplo_usuarios.csv` et le format complet dans le [README](https://github.com/mapacho314/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
 
 ![Écran /admin/cuentas avec création de compte et importation d’utilisateurs depuis un CSV.](admin-cuentas-fr.webp)
 
@@ -123,7 +123,7 @@ Administration → **Importer des utilisateurs depuis un CSV** crée des comptes
 
 ## Contacts et profil
 
-L’administration de l’immeuble voit le pays en lecture seule dans `/admin/cuentas`, et chaque personne le voit dans **Mon profil** (`/cuenta`) lorsque son compte a un immeuble. Seule la superadministration change le pays depuis `/plataforma`. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+L’administration de l’immeuble voit le pays en lecture seule dans `/admin/cuentas`, et chaque personne le voit dans **Mon profil** (`/cuenta`) lorsque son compte a un immeuble. Seule la superadministration change le pays depuis `/plataforma`. Détails dans [`docs/paises-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-fr.md).
 
 Chaque personne met à jour ses données dans **Mon profil** (`/cuenta`) :
 
@@ -131,7 +131,7 @@ Chaque personne met à jour ses données dans **Mon profil** (`/cuenta`) :
 - **Format des codes de l’immeuble :** seule l’administration de l’immeuble choisit entre **code à barres** (défaut) et **QR**. Le choix s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, quel que soit le rôle; les autres comptes voient le format actuel sans contrôle. Les changements de l’administration sont consignés dans le contrôle des modifications.
 - **Vérification en deux étapes** et **Changer mon mot de passe**. Les boutons d’action de chaque section, comme **Reconfigurer le deuxième facteur** et **Régénérer les codes de secours**, sont séparés et s’enroulent sans se toucher sur mobile et ordinateur.
 
-Détails techniques de messagerie et d’invitations : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Détails techniques de messagerie et d’invitations : [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.](cuenta-fr.webp)
 

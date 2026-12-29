@@ -74,7 +74,7 @@ Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da en
 
 Se o aplicativo não está disponível, a portaria registra cada encomenda recebida em um modelo CSV. A administração a importa quando o serviço volta:
 
-1. **Antes da queda:** baixe o modelo em `/admin/paquetes/csv` (**Baixar modelo CSV**) ou use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprima-o ou compartilhe-o com a portaria.
+1. **Antes da queda:** baixe o modelo em `/admin/paquetes/csv` (**Baixar modelo CSV**) ou use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/mapacho314/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprima-o ou compartilhe-o com a portaria.
 2. **Durante a queda:** uma linha por encomenda recebida, em UTF-8 separado por vírgulas, com data e hora de recebimento no fuso horário efetivo do condomínio (`AAAA-MM-DD HH:MM`), destinatário (`residente` ou `tercero`), usuário ou nomes e sobrenomes, torre (se o condomínio a usa) e apartamento, descrição, guia opcional, `recibido_por` e `marca_unica` opcional.
 3. **Quando o serviço voltar:** a administração envia o CSV em `/admin/paquetes/csv`, revisa a prévia linha por linha e confirma. Só são criadas as linhas válidas; cada erro é informado com sua linha e motivo.
 
@@ -88,7 +88,7 @@ Regras da importação:
 - As encomendas importadas **não enviam avisos nem lembretes** automáticos.
 - O arquivo admite até 1 MB e 1000 linhas; um arquivo maior ou vazio é rejeitado por completo. A importação fica no controle de edições com usuário, contagens e referência do arquivo.
 
-Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
+Guia completo em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md).
 
 ![Tela de importação de encomendas recebidas durante uma queda com download da planilha e envio do CSV.](admin-paquetes-csv-pt.webp)
 
@@ -158,7 +158,7 @@ Na portaria o morador mostra seu QR ou código de barras, ou o guarda busca a en
 Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu documento de identidade. O guarda confere o nome com o documento, recebe-a por seu código se o tipo tiver leitor (PDF417 da cédula colombiana ou QR da cédula digital ou de estrangeiro como assinatura) ou digita o número como alternativa; sem código legível a foto de suporte é obrigatória. A entrega é registrada como `busqueda` e não exonera.
 
 - **Atribuição:** a administração recebe o alerta de encomendas sem morador no dashboard, registra o morador em **Nova conta** e toca em **Atribuir a morador**. A encomenda ganha dono e o morador a vê em seu aplicativo. Também se pode atribuir uma encomenda depois de entregue.
-- **Disputas abertas:** as de qualquer data aparecem em **Disputas abertas** de `/guarda/paquetes` e na central **Disputas** da administração (`/admin/disputas`), com o painel resumo em `/admin`. A resolução é em duas partes: portaria (vigilante ou administração) e morador confirmam separadamente e só se fecha quando ambos aceitam; cada confirmação fica no controle de edições. Vigilante e administração podem **conferir de novo** o documento com a evidência guardada; cada tentativa fica em `package_document_checks` com quem, quando, formato e se coincidiu. Guia em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md).
+- **Disputas abertas:** as de qualquer data aparecem em **Disputas abertas** de `/guarda/paquetes` e na central **Disputas** da administração (`/admin/disputas`), com o painel resumo em `/admin`. A resolução é em duas partes: portaria (vigilante ou administração) e morador confirmam separadamente e só se fecha quando ambos aceitam; cada confirmação fica no controle de edições. Vigilante e administração podem **conferir de novo** o documento com a evidência guardada; cada tentativa fica em `package_document_checks` com quem, quando, formato e se coincidiu. Guia em [`docs/centro-disputas-admin-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/centro-disputas-admin-pt.md).
 - A foto de suporte do documento não tem conferência automática por código: ela é revisada por uma pessoa de guarda ou administração. O morador vê o resultado da disputa sem número nem assinatura do documento.
 
 ![Registro de encomenda com «O destinatário NÃO está cadastrado»: nomes, celular, e-mail opcional, torre, apartamento e foto.](guarda-paquetes-tercero-pt.webp)
@@ -183,9 +183,9 @@ Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu do
 - A administração vê os **entregues sem confirmar** no dashboard e em `/admin/historial?tipo=paquetes&estado=entregado`, com «há N dias sem confirmar (auto aos 30)», e exporta esse filtro para Excel.
 - As fotos de encomendas entregues são apagadas 30 dias após a entrega; as de encomendas pendentes são conservadas até serem entregues. Os registros `entregado`, `confirmado` ou `cancelado` são purgados aos 12 meses.
 
-Os formulários, buscas, passes e exportação usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários de encomendas ocultam o campo de torre e o destino é capturado apenas com apartamento; as encomendas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+Os formulários, buscas, passes e exportação usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários de encomendas ocultam o campo de torre e o destino é capturado apenas com apartamento; as encomendas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
-Detalhes técnicos: [`docs/paquetes-confirmacion-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-pt.md), [`docs/entrega-qr-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-pt.md), [`docs/documentos-identidad-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-pt.md) e [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalhes técnicos: [`docs/paquetes-confirmacion-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/paquetes-confirmacion-pt.md), [`docs/entrega-qr-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/entrega-qr-pt.md), [`docs/documentos-identidad-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-pt.md) e [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Lista Minhas encomendas com status, método de entrega e botões para confirmar o recebimento ou marcar Não recebi.](residente-paquetes-pt.webp)
 

@@ -25,12 +25,12 @@ The token needs permissions on the repository where issues are published:
 
 | Token type | Permissions |
 |---|---|
-| Fine-grained | Access to repository `efsierraa/VIE`; **Issues: Read and write** and **Contents: Read and write** (release assets use Contents) |
+| Fine-grained | Access to repository `mapacho314/VIE`; **Issues: Read and write** and **Contents: Read and write** (release assets use Contents) |
 | Classic | `repo`; if the repository is public, `public_repo` is enough |
 
 Configure `VIE_GITHUB_TOKEN` in the environment. On Railway it is a service variable; locally, in `.env`. The token is read on each call and is never written to logs or to the report's `error` field.
 
-`VIE_GITHUB_REPO` defines the repository and defaults to `efsierraa/VIE`. `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLOADS_URL` exist to point at a test server; in production they keep their default values (`https://api.github.com` and `https://uploads.github.com`).
+`VIE_GITHUB_REPO` defines the repository and defaults to `mapacho314/VIE`. `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLOADS_URL` exist to point at a test server; in production they keep their default values (`https://api.github.com` and `https://uploads.github.com`).
 
 ### Attachments release
 
@@ -97,7 +97,7 @@ To test without touching GitHub, point `VIE_GITHUB_API_URL` and `VIE_GITHUB_UPLO
 | Variable | Description | Default |
 |---|---|---|
 | `VIE_GITHUB_TOKEN` | Token that publishes issues and assets | empty: reports remain pending |
-| `VIE_GITHUB_REPO` | Target repository | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Target repository | `mapacho314/VIE` |
 | `VIE_GITHUB_API_URL` | GitHub API; tests only | `https://api.github.com` |
 | `VIE_GITHUB_UPLOADS_URL` | Uploads server; tests only | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder | `data/feedback` |

@@ -113,7 +113,7 @@ VIE no llega a imponerse: llega a **acompañar**.
 - **Acceso controlado**: los datos se filtran por conjunto, por rol y por propietario. Un guarda o administrador de otro conjunto no ve datos ajenos.
 - **Segundo factor**: administración y plataforma exigen TOTP; los demás roles lo pueden activar.
 - **Retención**: las fotos de paquetes entregados se borran a los 30 días; las visitas y paquetes terminales se purgan a los 12 meses por defecto.
-- **Open source = auditorable**: cualquiera puede revisar el código y verificar qué hace con los datos. El código está en [github.com/efsierraa/VIE](https://github.com/efsierraa/VIE) bajo licencia MIT. La transparencia es la mejor política de privacidad.
+- **Open source = auditorable**: cualquiera puede revisar el código y verificar qué hace con los datos. El código está en [github.com/mapacho314/VIE](https://github.com/mapacho314/VIE) bajo licencia MIT. La transparencia es la mejor política de privacidad.
 
 ## 8. Roadmap futuro
 

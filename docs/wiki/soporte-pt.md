@@ -101,9 +101,9 @@ O botão flutuante do aplicativo inclui **Assistente de suporte**, um diálogo p
 
 ## Configuração de publicação
 
-A publicação exige `VIE_GITHUB_TOKEN` no ambiente do aplicativo, com permissões de **Issues: Read and write** e **Contents: Read and write** sobre `efsierraa/VIE` (ou `repo` em um token clássico). O repositório é configurado com `VIE_GITHUB_REPO` (por padrão `efsierraa/VIE`). O token é lido em cada chamada e nunca é escrito em logs nem no campo de erro.
+A publicação exige `VIE_GITHUB_TOKEN` no ambiente do aplicativo, com permissões de **Issues: Read and write** e **Contents: Read and write** sobre `mapacho314/VIE` (ou `repo` em um token clássico). O repositório é configurado com `VIE_GITHUB_REPO` (por padrão `mapacho314/VIE`). O token é lido em cada chamada e nunca é escrito em logs nem no campo de erro.
 
-Sem token, os relatos ficam `pendiente` e a administração tenta novamente quando a publicação estiver configurada. O guia completo de permissões, release `feedback-media` e diagnóstico está apenas no repositório: [`docs/soporte-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/soporte-pt.md).
+Sem token, os relatos ficam `pendiente` e a administração tenta novamente quando a publicação estiver configurada. O guia completo de permissões, release `feedback-media` e diagnóstico está apenas no repositório: [`docs/soporte-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/soporte-pt.md).
 
 ![Tela /admin/soporte com os relatos do condomínio e a ação para tentar publicá-los novamente.](admin-soporte-pt.webp)
 

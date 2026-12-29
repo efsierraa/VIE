@@ -2,7 +2,7 @@
 
 [Español](README.md) | [English](README.en.md) | Português | [Français](README.fr.md)
 
-[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![CI](https://github.com/mapacho314/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/mapacho314/VIE/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
 [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
@@ -130,7 +130,7 @@ A QA visual desta landing foi executada em Chromium headless a 1280, 390 e 320 p
 ## Documentação para usuários
 
 O guia de uso e operação para vigilante, administração, morador e empresa de segurança
-está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki/Home-pt). Suas páginas-fonte ficam
+está na [wiki do VIE](https://github.com/mapacho314/VIE/wiki/Home-pt). Suas páginas-fonte ficam
 em [`docs/wiki/`](docs/wiki/) e são publicadas ao integrar mudanças em `main`; cada página
 de usuário tem suas versões em inglês (`*-en.md`), português (`*-pt.md`) e francês (`*-fr.md`)
 com links de idioma no topo e capturas reais do app como exemplo de cada funcionalidade nos quatro idiomas.
@@ -549,7 +549,7 @@ completa em [docs/piscina-pt.md](docs/piscina-pt.md).
 Qualquer conta autenticada abre `/soporte` e envia um relatório do tipo **erro**,
 **sugestão** ou **outro**, com título, descrição e até 4 imagens ou vídeos. O app
 completa o contexto —condomínio, papel, usuário, tela, navegador, versão implantada e
-data— e cria uma issue `[Soporte] <título>` em `efsierraa/VIE`. Os anexos são enviados como
+data— e cria uma issue `[Soporte] <título>` em `mapacho314/VIE`. Os anexos são enviados como
 assets do release `feedback-media`.
 
 A issue e seus anexos são **públicos**: o formulário exige uma caixa de consentimento
@@ -584,7 +584,7 @@ painel indica isso. O mesmo cartão liga ou desliga o assistente e fixa um limit
 e, ao se esgotar, o app responde 429 sem chamar o modelo. A arquitetura, as variáveis,
 a fonte da wiki e como avaliar respostas estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md). A página de usuário está na
-wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-pt).
+wiki: [Assistente de suporte](https://github.com/mapacho314/VIE/wiki/asistente-de-soporte-pt).
 
 Desde #265 o assistente registra telemetria por solicitação (usuário, papel, conjunto, modelo,
 tokens, custo estimado, latência e estado; nunca o texto da pergunta), aplica orçamento mensal
@@ -937,7 +937,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_DEFAULT_CONJUNTO_NAME` | Condomínio dos dados migrados | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login desse condomínio | `principal` |
 | `VIE_GITHUB_TOKEN` | Token para publicar os relatórios de suporte; sem ele ficam pendentes | vazio |
-| `VIE_GITHUB_REPO` | Repositório onde são criadas as issues de suporte | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Repositório onde são criadas as issues de suporte | `mapacho314/VIE` |
 | `VIE_FEEDBACK_DIR` | Pasta local de anexos, fora de `app/static` | `data/feedback` |
 | `VIE_DEVELOPER_EMAIL` | E-mail que recebe as capturas enviadas ao suporte por `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Chave do modelo do assistente como backup se não houver uma salva no painel; sem nenhuma das duas responde indisponível | vazio |
@@ -945,7 +945,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_AGENTE_URL` | Base compatível com OpenAI do provedor | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` só se o modelo configurado aceita imagens; as fotos são enviadas ao modelo com visão e, se não, ficam para o rascunho do Suporte | `0` |
 | `VIE_WIKI_DIR` | Diretório local de wiki injetável (testes/operação local) | vazio |
-| `VIE_WIKI_REMOTE` | Repositório Git da wiki que o assistente lê | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_REMOTE` | Repositório Git da wiki que o assistente lê | `https://github.com/mapacho314/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Branch da wiki | `master` |
 | `VIE_WIKI_ALLOW_LOCAL` | Só testes/desenvolvimento: `1` permite remotos `file://`/`http://` e caminhos locais fora de produção | `0` |
 | `VIE_WIKI_CACHE_DIR` | Cache do clone da wiki | temporário do sistema |
@@ -1055,7 +1055,7 @@ Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os s
 
 ### Passo 2 — Criar o serviço web a partir do repo
 
-1. No projeto, **New → GitHub Repo** → selecione `efsierraa/VIE`. A Railway constrói com
+1. No projeto, **New → GitHub Repo** → selecione `mapacho314/VIE`. A Railway constrói com
    Railpack usando `railpack.json`.
 2. Em **Settings → Networking → Public Networking**, clique em **Generate Domain**. A
    Railway atribui uma URL como `https://vie-production-xxxx.up.railway.app` e expõe
@@ -1076,7 +1076,7 @@ Free da Railway custa 0 USD por mês, inclui 5 USD de uso mensal e suspende os s
    - `VIE_CLIENT_IP_HEADER=x-real-ip` e `VIE_PROXY_CONFIABLE=1`: a Railway termina TLS na
      borda e encaminha `X-Real-IP` com o IP do cliente (veja
      [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
-   - `VIE_GITHUB_REPO=efsierraa/VIE` e, se quiser publicar relatórios de suporte,
+   - `VIE_GITHUB_REPO=mapacho314/VIE` e, se quiser publicar relatórios de suporte,
      `VIE_GITHUB_TOKEN` com `issues:write` e `contents:write`; sem token os relatórios ficam
      pendentes.
    - `VIE_FEEDBACK_DIR=data/feedback`. Sem volume o disco é efêmero: para conservar anexos
@@ -1278,7 +1278,7 @@ inglês em
   fotos de pacotes e 12 meses para fotos de suporte de documento (cifradas), CI com
   pytest + pip-audit e backups verificados.
 
-**Análise estática.** O CodeQL revisa `main` com [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning).
+**Análise estática.** O CodeQL revisa `main` com [Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning).
 Depois de cada merge as alertas abertas são revisadas: são corrigidas ou descartadas com a
 justificativa técnica registrada na alerta. Os comentários `codeql[...]` no código não
 silenciam a análise.

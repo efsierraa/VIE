@@ -23,7 +23,7 @@ from app.models import Conjunto, Feedback
 
 TIMEOUT = 20
 TAG_ADJUNTOS = "feedback-media"
-REPO_POR_DEFECTO = "efsierraa/VIE"
+REPO_POR_DEFECTO = "mapacho314/VIE"
 API_POR_DEFECTO = "https://api.github.com"
 UPLOADS_POR_DEFECTO = "https://uploads.github.com"
 MAX_ERROR = 2000

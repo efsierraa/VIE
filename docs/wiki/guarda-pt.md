@@ -55,7 +55,7 @@ Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](v
 - **Disputas abertas:** aparecem as de qualquer data. Você pode conferir de novo o documento de quem reclamou uma encomenda de não cadastrado com a evidência guardada.
 - **Pendentes e entregues:** as listas do dia incluem as encomendas na portaria e as entregues.
 
-Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](visitas-pt). Os limites de reenvio por e-mail e o alcance dos canais estão em [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Os detalhes do passe, os estados e os papéis do visitante estão em [Visitas](visitas-pt). Os limites de reenvio por e-mail e o alcance dos canais estão em [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paquetes-pt). A captura de documentos está em [Documentos de identidade](documentos-de-identidad-pt).
 
@@ -87,7 +87,7 @@ O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paq
 
 - Em **Meu perfil** (`/cuenta`) estão seus dados, contatos, alteração de senha e verificação em duas etapas (opcional para guarda).
 - O formato dos códigos do condomínio é escolhido apenas pela administração e se aplica a todos os papéis; o guarda vê sempre o formato efetivo e pode escanear qualquer um dos dois.
-- Para relatar um erro do aplicativo, use [Suporte](soporte-pt). Se o aplicativo falhar, registre cada encomenda recebida no modelo CSV de contingência e entregue-o à administração quando o serviço voltar. O modelo e as instruções estão em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md) e o resumo do fluxo em [Encomendas](paquetes-pt#recebimento-durante-uma-queda-csv). Não marque encomendas como entregues ou devolvidas no CSV: anote o recebimento e complete a entrega ou o cancelamento na portaria quando o aplicativo voltar.
+- Para relatar um erro do aplicativo, use [Suporte](soporte-pt). Se o aplicativo falhar, registre cada encomenda recebida no modelo CSV de contingência e entregue-o à administração quando o serviço voltar. O modelo e as instruções estão em [`docs/contingencia-paquetes-csv-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/contingencia-paquetes-csv-pt.md) e o resumo do fluxo em [Encomendas](paquetes-pt#recebimento-durante-uma-queda-csv). Não marque encomendas como entregues ou devolvidas no CSV: anote o recebimento e complete a entrega ou o cancelamento na portaria quando o aplicativo voltar.
 
 ![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
 
@@ -95,7 +95,7 @@ O fluxo completo, os estados e os métodos de entrega estão em [Encomendas](paq
 
 ## Configuração de torre e rótulos
 
-Os formulários e tabelas da portaria usam os rótulos configurados pela administração para torre e apartamento. Se o condomínio não usa torre, o campo de torre não aparece nos formulários nem nos filtros; os registros históricos que conservam torre continuam mostrando-a em tabelas, passes e resultados. Ao digitar um destino ou buscar um morador, use o rótulo configurado. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md).
+Os formulários e tabelas da portaria usam os rótulos configurados pela administração para torre e apartamento. Se o condomínio não usa torre, o campo de torre não aparece nos formulários nem nos filtros; os registros históricos que conservam torre continuam mostrando-a em tabelas, passes e resultados. Ao digitar um destino ou buscar um morador, use o rótulo configurado. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md).
 
 ![Configuração do condomínio em /admin: uso de torre, rótulos de torre e apartamento, fuso horário e canais.](admin-configuracion-pt.webp)
 

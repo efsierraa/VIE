@@ -78,6 +78,6 @@ Cada código de respaldo sirve una vez. El consumo del código y la sesión nuev
 
 ## Documentos relacionados
 
-- [Cuentas e invitaciones](https://github.com/efsierraa/VIE/wiki/cuentas) (wiki)
+- [Cuentas e invitaciones](https://github.com/mapacho314/VIE/wiki/cuentas) (wiki)
 - [2FA para administración y plataforma](2fa-admin.md)
 - [Política de PII](pii.md)

@@ -156,9 +156,9 @@ In `/admin/historial` → **Entries**, administration filters by date, status, t
 - View and resend the email for active visits; administration does not change the email of a visit created by a resident, which only its owner corrects.
 - View the readable visitor role in tables and Excel.
 
-Visit forms, passes, filters, and exports use the configured tower and apartment labels. If the building does not use towers, forms hide the tower field and new visits are recorded with apartment only; historical visits keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+Visit forms, passes, filters, and exports use the configured tower and apartment labels. If the building does not use towers, forms hide the tower field and new visits are recorded with apartment only; historical visits keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
-Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-en.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md), and [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados-en.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md), and [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Admin history with Visits/Entries, Packages and Pool tabs, filters and Excel export.](admin-historial-en.webp)
 

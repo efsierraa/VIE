@@ -59,8 +59,8 @@ from app.utils import en_produccion, utcnow
 
 log = logging.getLogger("vie")
 
-WIKI_URL_BASE = "https://github.com/efsierraa/VIE/wiki"
-WIKI_REMOTO_DEFECTO = "https://github.com/efsierraa/VIE.wiki.git"
+WIKI_URL_BASE = "https://github.com/mapacho314/VIE/wiki"
+WIKI_REMOTO_DEFECTO = "https://github.com/mapacho314/VIE.wiki.git"
 WIKI_RAMA_DEFECTO = "master"
 AGENTE_URL_DEFECTO = "https://opencode.ai/inference/go/openai/v1"
 AGENTE_MODELO_DEFECTO = "deepseek-v4.1-flash"
@@ -813,7 +813,7 @@ def obtener_paginas(*, forzar: bool = False) -> list[Pagina]:
       listado o la fecha de modificación de cualquier .md (efecto inmediato) y
       también por TTL.
     - Sin `VIE_WIKI_DIR`: repositorio `VIE_WIKI_REMOTE` (por defecto
-      `https://github.com/efsierraa/VIE.wiki.git`), rama `VIE_WIKI_BRANCH`
+      `https://github.com/mapacho314/VIE.wiki.git`), rama `VIE_WIKI_BRANCH`
       (por defecto `master`), clonado en `VIE_WIKI_CACHE_DIR` o en la carpeta
       temporal del sistema. El remoto se actualiza como máximo una vez cada
       `TTL_WIKI_SEGUNDOS` (60 s); si falla y hay caché, se usa la caché.

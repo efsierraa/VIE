@@ -137,7 +137,7 @@ mergear, no para aprobar PRs: la aprobación sigue siendo del mantenedor.
 ## Seguridad continua
 
 Cada PR mergeada se revisa contra
-[Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). Si hay
+[Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning). Si hay
 hallazgos abiertos, se corrigen en una PR nueva o se descartan con la justificación
 técnica registrada en la alerta. Los comentarios `codeql[...]` en el código no
 silencian el análisis.

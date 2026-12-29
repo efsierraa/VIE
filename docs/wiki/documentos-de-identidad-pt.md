@@ -47,7 +47,7 @@ O Canadá (`CA`) usa estes tipos, também com número manual e foto de comprova�
 
 Os formatos provinciais variam; no Canadá não se recolhem o número de seguro social (SIN) nem as carteiras de saúde provinciais.
 
-Se o tipo não for enviado, a API usa o tipo padrão do país (`CC` na Colômbia, `INE` no México, `DL` nos Estados Unidos, `DL` no Canadá, `CPF` no Brasil); os registros históricos conservam seu tipo e rótulo. O país decide quais tipos são oferecidos para registros novos, as regras de celular e WhatsApp, o fuso horário e os textos; os registros já guardados conservam seu tipo e seu rótulo mesmo que o país mude. No México, nos Estados Unidos, no Canadá e no Brasil os tipos atuais são manuais com foto de comprovação: a interface não mostra leitura de código para eles. Detalhes em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
+Se o tipo não for enviado, a API usa o tipo padrão do país (`CC` na Colômbia, `INE` no México, `DL` nos Estados Unidos, `DL` no Canadá, `CPF` no Brasil); os registros históricos conservam seu tipo e rótulo. O país decide quais tipos são oferecidos para registros novos, as regras de celular e WhatsApp, o fuso horário e os textos; os registros já guardados conservam seu tipo e seu rótulo mesmo que o país mude. No México, nos Estados Unidos, no Canadá e no Brasil os tipos atuais são manuais com foto de comprovação: a interface não mostra leitura de código para eles. Detalhes em [`docs/paises-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-pt.md).
 
 ![Campo de identificação com tipo de documento, número e opções de receber por código, foto ou número manual.](documento-campo-pt.webp)
 
@@ -137,7 +137,7 @@ Em uma disputa, a portaria ou a administração podem **conferir de novo** o doc
 - O morador vê o resultado da disputa sem o número nem a assinatura e não pode abrir a foto.
 - A conferência não valida a identidade nem consulta a Registraduría ou a Migración Colombia; apenas compara a evidência com a guardada.
 
-Detalhe técnico: [`docs/documentos-identidad-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-pt.md).
+Detalhe técnico: [`docs/documentos-identidad-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/documentos-identidad-pt.md).
 
 ![Lista de disputas abertas na portaria com a evidência da encomenda e a ação para resolver.](guarda-disputas-pt.webp)
 

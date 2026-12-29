@@ -13,7 +13,7 @@ As contas pertencem a um condomínio e têm um destes papéis: `admin` (administ
 | `residente` | `/residente`. | Apartamento obrigatório; torre se o condomínio a usa. |
 | `piscina` | `/piscina`. | Não exigidos. |
 
-A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-pt.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-pt.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ![Entrada com código do condomínio, usuário, senha e seletor de idioma no cabeçalho.](login-pt.webp)
 
@@ -73,7 +73,7 @@ stateDiagram-v2
 - A senha deve ter entre 8 e 72 caracteres; acentos e emojis contam como vários. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
 - Quando a conta já está ativa, a administração pode atribuir uma senha em **Contas**.
 - **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
-- Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-pt.md).
+- Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/2fa-admin-pt.md).
 
 ![Segundo fator: o app pede o código de 6 dígitos do app TOTP.](login-2fa-pt.webp)
 
@@ -98,7 +98,7 @@ stateDiagram-v2
 - Com 2FA ativo, digitar apenas a senha não desloca a sessão vigente; é preciso concluir o segundo fator (código do app ou código de backup de uso único).
 - Sair encerra a sessão no servidor. Se o dispositivo for perdido, entrar por outro o invalida; se suspeitar que alguém conhece sua senha, altere-a em **Meu perfil** para encerrar todos os cookies da conta.
 - A administração também encerra a sessão de uma conta ao atribuir uma senha, ao reiniciar seu 2FA, ao desativá-la ou, na plataforma, ao regenerar o convite de um administrador ativo.
-- Detalhe técnico e operacional: [`docs/sesion-unica-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-pt.md).
+- Detalhe técnico e operacional: [`docs/sesion-unica-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/sesion-unica-pt.md).
 
 ![Aviso na entrada quando a conta entrou em outro dispositivo e esta sessão foi encerrada.](sesion-reemplazada-pt.webp)
 
@@ -115,7 +115,7 @@ Administração → **Importar usuários a partir de CSV** cria contas **ativas*
 - `torre` e `apartamento`: para moradores, apartamento obrigatório e torre obrigatória apenas se o condomínio usa torre; vazios para os demais papéis. Com a torre desativada, a coluna `torre` deve existir mas pode ir vazia e seu valor é ignorado.
 - `celular`: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam por 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos e Canadá: 10 nacionais recebem 1; Brasil: 11 nacionais recebem 55). Estados Unidos e Canadá compartilham o indicativo `+1` e não se distinguem pelos dígitos. `email` é guardado em minúsculas.
 - Se uma linha falhar, o restante é importado igualmente e ao final os erros são listados com seu número de linha.
-- Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE/blob/main/README.pt.md#importar-usuários-por-csv).
+- Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/mapacho314/VIE/blob/main/README.pt.md#importar-usuários-por-csv).
 
 ![Tela /admin/cuentas com cadastro de conta e importação de usuários por CSV.](admin-cuentas-pt.webp)
 
@@ -123,7 +123,7 @@ Administração → **Importar usuários a partir de CSV** cria contas **ativas*
 
 ## Contatos e perfil
 
-A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
+A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises-pt.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-pt.md).
 
 Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
 
@@ -131,7 +131,7 @@ Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
 - **Formato dos códigos do condomínio:** apenas a administração escolhe entre **código de barras** (padrão) e **QR**. A escolha aplica-se a todos os passes e reclamações do condomínio, independentemente do papel; as demais contas veem o formato atual sem controle. As mudanças da administração ficam no controle de edições.
 - **Verificação em duas etapas** e **Alterar minha senha**. Os botões de ação de cada seção, como **Reconfigurar segundo fator** e **Regenerar códigos de backup**, ficam separados entre si e quebram linha sem se tocarem no celular e no desktop.
 
-Detalhe técnico de mensagens e convites: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalhe técnico de mensagens e convites: [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.](cuenta-pt.webp)
 

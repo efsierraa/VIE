@@ -159,7 +159,7 @@ def github(monkeypatch):
                     201,
                     {
                         "number": 7,
-                        "html_url": "https://github.com/efsierraa/VIE/issues/7",
+                        "html_url": "https://github.com/mapacho314/VIE/issues/7",
                     },
                 )
                 return
@@ -293,7 +293,7 @@ def test_issue_creado_con_contexto_y_assets(client, github):
     assert respuesta.status_code == 200, respuesta.text
     cuerpo = respuesta.json()
     assert cuerpo["estado"] == "enviado"
-    assert cuerpo["issue_url"] == "https://github.com/efsierraa/VIE/issues/7"
+    assert cuerpo["issue_url"] == "https://github.com/mapacho314/VIE/issues/7"
     assert len(github["assets"]) == 1
     assert github["assets"][0]["body"] == png
     assert github["assets"][0]["mime"] == "image/png"
@@ -336,7 +336,7 @@ def test_reintento_no_duplica_assets(client, github):
 
     assert reintento.status_code == 200, reintento.text
     assert reintento.json()["estado"] == "enviado"
-    assert reintento.json()["issue_url"] == "https://github.com/efsierraa/VIE/issues/7"
+    assert reintento.json()["issue_url"] == "https://github.com/mapacho314/VIE/issues/7"
     assert len(github["assets"]) == 1
     assert len(github["issues"]) == 2
 
@@ -511,7 +511,7 @@ def test_envio_final_borrador_handoff_requiere_consentimiento(client):
         "description": (
             "Pregunta: ¿Puede un niño entrar solo a la piscina?\n"
             "Respuesta o aviso del asistente: No tengo esa información en la wiki de VIE.\n"
-            "Referencias citadas: Piscina (https://github.com/efsierraa/VIE/wiki/piscina)\n"
+            "Referencias citadas: Piscina (https://github.com/mapacho314/VIE/wiki/piscina)\n"
             "Fotos adjuntas: 1\n"
             "Idioma: Español"
         ),

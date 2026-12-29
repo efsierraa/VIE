@@ -1,6 +1,6 @@
 # Publicación de la wiki de usuario
 
-La wiki de GitHub de `efsierraa/VIE` (`https://github.com/efsierraa/VIE/wiki`) es la referencia pública de consulta para usuarios y operación de la app. Sus páginas fuente viven en `docs/wiki/` y se publican en `https://github.com/efsierraa/VIE.wiki.git` mediante un workflow cuando un cambio llega a `main`.
+La wiki de GitHub de `mapacho314/VIE` (`https://github.com/mapacho314/VIE/wiki`) es la referencia pública de consulta para usuarios y operación de la app. Sus páginas fuente viven en `docs/wiki/` y se publican en `https://github.com/mapacho314/VIE.wiki.git` mediante un workflow cuando un cambio llega a `main`.
 
 ## Qué va a la wiki y qué vive solo en el repositorio
 
@@ -10,7 +10,7 @@ La wiki de GitHub de `efsierraa/VIE` (`https://github.com/efsierraa/VIE/wiki`) e
 | `README.md` | Presentación del proyecto, inicio rápido, despliegue gratuito, variables de entorno, importación CSV, seguridad, CI y contribución. Enlaza a la wiki para usuarios y a sus versiones en inglés `README.en.md`, portugués `README.pt.md` y francés `README.fr.md`. |
 | `docs/` del repositorio | Desarrollo, arquitectura, despliegue, respaldos y restauración, seguridad y auditoría, QA, experimentos, runbooks y configuración detallada de proveedores (SMTP, Twilio, token de GitHub). Las guías de usuario con contraparte `-en.md`, `-pt.md` y `-fr.md` y su alcance están en `docs/idiomas.md`; el detalle técnico del asistente queda en `docs/asistente-soporte.md`. |
 
-Una página de la wiki explica cómo se usa la app; no documenta codecs internos, tablas, endpoints de desarrollo ni cómo desplegarla. Si un dato técnico hace falta para operar, la página de la wiki resume el requisito visible y enlaza al documento del repositorio con una URL absoluta de `https://github.com/efsierraa/VIE/blob/main/...`.
+Una página de la wiki explica cómo se usa la app; no documenta codecs internos, tablas, endpoints de desarrollo ni cómo desplegarla. Si un dato técnico hace falta para operar, la página de la wiki resume el requisito visible y enlaza al documento del repositorio con una URL absoluta de `https://github.com/mapacho314/VIE/blob/main/...`.
 
 ## Regla de sincronización
 
@@ -27,7 +27,7 @@ Una página de la wiki explica cómo se usa la app; no documenta codecs internos
 La publicación normal la hace el workflow al integrar en `main`. Para publicar o revisar desde local:
 
 ```bash
-export VIE_WIKI_REMOTE="https://github.com/efsierraa/VIE.wiki.git"
+export VIE_WIKI_REMOTE="https://github.com/mapacho314/VIE.wiki.git"
 export VIE_WIKI_TOKEN="$(gh auth token)"
 python scripts/sync_wiki.py --source docs/wiki --branch master
 ```
@@ -48,4 +48,4 @@ El repositorio Git de la wiki solo lo crea GitHub después de guardar la primera
 ## Verificación
 
 - La prueba `tests/test_wiki.py` comprueba que las páginas requeridas existan, que cada página de usuario tenga sus copias `-en.md`, `-pt.md` y `-fr.md` y enlaces de idioma correctos en todos los sentidos, que `Home-en.md`, `Home-pt.md` y `Home-fr.md` indexen sus páginas, que los enlaces internos de la wiki resuelvan a páginas existentes, que `README.md` enlace `README.en.md`, `README.pt.md` y `README.fr.md` y que `README.md` y `AGENTS.md` enlacen la wiki y su regla, que el workflow pase el SHA y la rama por variables de entorno y que el script actualice, elimine páginas (incluidos archivos en subdirectorios de la wiki), rechace subdirectorios y ramas inválidas, reintente un push rechazado por fast-forward y diagnostique rama inexistente o fallo de acceso en un remoto local de prueba.
-- Tras una sincronización real, verifica en GitHub que `https://github.com/efsierraa/VIE/wiki/Home` y las páginas enlazadas respondan y muestren el contenido esperado.
+- Tras una sincronización real, verifica en GitHub que `https://github.com/mapacho314/VIE/wiki/Home` y las páginas enlazadas respondan y muestren el contenido esperado.

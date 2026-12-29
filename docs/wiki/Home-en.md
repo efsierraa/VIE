@@ -6,7 +6,7 @@
 
 VIE is an app for residential community gates: visits with QR passes, packages with photos and claims, pool access, accounts, and support. This wiki explains how to use and operate the app, organized by role and by module.
 
-To install, develop, deploy, back up, or audit security, see the [repository README](https://github.com/efsierraa/VIE/blob/main/README.en.md) and the [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs) folder. The boundary between this wiki and technical documentation is described in [what is published here](#what-is-published-here).
+To install, develop, deploy, back up, or audit security, see the [repository README](https://github.com/mapacho314/VIE/blob/main/README.en.md) and the [`docs/`](https://github.com/mapacho314/VIE/tree/main/docs) folder. The boundary between this wiki and technical documentation is described in [what is published here](#what-is-published-here).
 
 ![Floating app menu with the role sections, Support assistant and About.](home-menu-en.webp)
 
@@ -112,4 +112,4 @@ The header includes a selector with flags (a hybrid flag of Colombia and Mexico 
 
 - **In this wiki:** user and operating flows by role and module, states, requirements, visible messages, high-level operational settings, and business rules.
 - **Repository only:** development and architecture, deployment, environment variables, backups and restoration, security and auditing, QA evidence, experiments, and detailed provider configuration (SMTP, Twilio, GitHub token).
-- **Update rule:** source pages live in `docs/wiki/` in the repository and are published by a workflow when changes are merged into `main`. Changes are made by PR in the repository; editing a page directly on GitHub is overwritten on the next sync. Details in [wiki-publicacion.md](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+- **Update rule:** source pages live in `docs/wiki/` in the repository and are published by a workflow when changes are merged into `main`. Changes are made by PR in the repository; editing a page directly on GitHub is overwritten on the next sync. Details in [wiki-publicacion.md](https://github.com/mapacho314/VIE/blob/main/docs/wiki-publicacion.md).

@@ -78,6 +78,6 @@ Each backup code works once. Consuming the code and creating the new session are
 
 ## Related documents
 
-- [Accounts and invitations](https://github.com/efsierraa/VIE/wiki/cuentas-en) (wiki)
+- [Accounts and invitations](https://github.com/mapacho314/VIE/wiki/cuentas-en) (wiki)
 - [2FA for administration and platform](2fa-admin-en.md)
 - [PII policy](pii-en.md)

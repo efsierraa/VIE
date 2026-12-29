@@ -2,7 +2,7 @@
 
 [Español](README.md) | English | [Português](README.pt.md) | [Français](README.fr.md)
 
-[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![CI](https://github.com/mapacho314/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/mapacho314/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
 [![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB.svg)](https://www.python.org/)
 
@@ -123,7 +123,7 @@ Visual QA for this landing ran in headless Chromium at 1280, 390, and 320 px; it
 
 ## User documentation
 
-The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki/Home-en). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top and real app screenshots showing every described feature in all four languages. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/). The journey to the first stable release is in [docs/mvp.html](docs/mvp.html): a self-contained visual report, in Spanish, detailing the commits, pull requests, and issues of the MVP.
+The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/mapacho314/VIE/wiki/Home-en). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top and real app screenshots showing every described feature in all four languages. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/). The journey to the first stable release is in [docs/mvp.html](docs/mvp.html): a self-contained visual report, in Spanish, detailing the commits, pull requests, and issues of the MVP.
 
 ## Languages
 
@@ -237,7 +237,7 @@ The pool role records entries and exits for **adult residents**, **children** �
 
 ### Support
 
-Any authenticated account opens `/soporte` and sends a report of type **error**, **suggestion**, or **other**, with title, description, and up to 4 images or videos. The app completes the context — community, role, user, screen, browser, deployed version, and date — and creates an issue `[Soporte] <title>` in `efsierraa/VIE`. Attachments are uploaded as assets of the `feedback-media` release.
+Any authenticated account opens `/soporte` and sends a report of type **error**, **suggestion**, or **other**, with title, description, and up to 4 images or videos. The app completes the context — community, role, user, screen, browser, deployed version, and date — and creates an issue `[Soporte] <title>` in `mapacho314/VIE`. Attachments are uploaded as assets of the `feedback-media` release.
 
 The issue and its attachments are **public**: the form requires a consent checkbox and the description is published with `@` mentions neutralized. Attachments are stored outside `app/static`, with a random name, and downloading them requires an administration session for the same community.
 
@@ -249,7 +249,7 @@ The floating button includes **Support assistant**, a dialog that answers usage 
 
 It includes a single composer with a microphone (**Dictate question**, Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and send. Answers render safe Markdown (paragraphs, bold, lists, code, and links only to the wiki), with a **Thinking…** state while waiting; on desktop the dialog can be resized with a handle and remembers its size, while on mobile it fills the screen. It includes the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
-It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Assistant settings`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Assistant settings`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte-en.md](docs/asistente-soporte-en.md). The user page is in the wiki: [Support assistant](https://github.com/mapacho314/VIE/wiki/asistente-de-soporte-en).
 
 Since #265 the assistant records per-request telemetry (user, role, community, model, tokens,
 estimated cost, latency, and state; never the question text), applies a monthly budget in
@@ -486,7 +486,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_DEFAULT_CONJUNTO_NAME` | Community for migrated data | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Login code for that community | `principal` |
 | `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
-| `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
+| `VIE_GITHUB_REPO` | Repository where support issues are created | `mapacho314/VIE` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
 | `VIE_DEVELOPER_EMAIL` | Address that receives captures sent to support from `/developer` | `soporte@vie-app.co` |
 | `VIE_AGENTE_API_KEY` | Support assistant model key as a fallback when none is saved in the panel; without either one the assistant responds unavailable | empty |
@@ -494,7 +494,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_AGENTE_URL` | OpenAI-compatible provider base URL | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` only if the configured model accepts images; photos go to a vision model and otherwise stay for the Support draft | `0` |
 | `VIE_WIKI_DIR` | Injectable local wiki directory (tests/local operation) | empty |
-| `VIE_WIKI_REMOTE` | Git repository of the wiki the assistant reads | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_REMOTE` | Git repository of the wiki the assistant reads | `https://github.com/mapacho314/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Wiki branch | `master` |
 | `VIE_WIKI_ALLOW_LOCAL` | Tests/development only: `1` allows `file://`/`http://` remotes and local paths outside production | `0` |
 | `VIE_WIKI_CACHE_DIR` | Cache directory for the wiki clone | system temp |
@@ -564,14 +564,14 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
 
 ### Step 2 — Create the web service from the repo
 
-1. In the project, **New → GitHub Repo** → select `efsierraa/VIE`. Railway builds with Railpack using `railpack.json`.
+1. In the project, **New → GitHub Repo** → select `mapacho314/VIE`. Railway builds with Railpack using `railpack.json`.
 2. In **Settings → Networking → Public Networking**, click **Generate Domain**. Railway assigns a URL like `https://vie-production-xxxx.up.railway.app` and exposes `RAILWAY_PUBLIC_DOMAIN` without a scheme: the app prefixes `https://` and uses it as a fallback for invitation links even if you do not save a URL. To confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Railway's domain.
 3. In the web service's **Variables**, define:
    - `VIE_DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (reference to the Postgres service; adjust the name if you changed it).
    - `VIE_SECRET`, `VIE_CREDENTIALS_KEY`, and `VIE_PII_KEY`: generate each one with `python -c "import secrets; print(secrets.token_urlsafe(48))"` for `VIE_SECRET` and `secrets.token_urlsafe(32)` for the other two. `VIE_CREDENTIALS_KEY` encrypts SMTP/Twilio credentials and the assistant API key; `VIE_PII_KEY` encrypts PII and must be stored outside Railway (without it PII cannot be decrypted; if missing, the app derives it from `VIE_SECRET` with a warning).
    - `VIE_COOKIE_SECURE=1`.
    - `VIE_CLIENT_IP_HEADER=x-real-ip` and `VIE_PROXY_CONFIABLE=1`: Railway terminates TLS at its edge and forwards `X-Real-IP` with the client IP (see [docs/seguridad-ddos.md](docs/seguridad-ddos.md)).
-   - `VIE_GITHUB_REPO=efsierraa/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
+   - `VIE_GITHUB_REPO=mapacho314/VIE` and, if you want to publish support reports, `VIE_GITHUB_TOKEN` with `issues:write` and `contents:write`; without a token reports stay pending.
    - `VIE_FEEDBACK_DIR=data/feedback`. Without a volume the disk is ephemeral: to keep attachments across redeploys, mount a volume in **Settings → Volumes** and point `VIE_FEEDBACK_DIR` inside it.
    - If you use developer mode, the video and its JSON are saved in the local folder chosen in the browser; the server does not need a volume or space for captures.
    - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
@@ -711,7 +711,7 @@ Spanish version in
 - PII encrypted at rest and keyed HMAC for exact searches, with idempotent migration, key rotation, and log redaction ([policy](docs/pii-en.md)).
 - JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest + pip-audit, and verified backups.
 
-**Static analysis.** CodeQL reviews `main` with [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). After each merge, open alerts are reviewed: they are fixed or dismissed with the technical justification recorded in the alert. `codeql[...]` comments in code do not silence analysis.
+**Static analysis.** CodeQL reviews `main` with [Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning). After each merge, open alerts are reviewed: they are fixed or dismissed with the technical justification recorded in the alert. `codeql[...]` comments in code do not silence analysis.
 
 Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_seguridad.md). How to report a vulnerability: [SECURITY.md](SECURITY.md).
 

@@ -101,9 +101,9 @@ The app's floating button includes **Support assistant**, a dialog for usage que
 
 ## Publication configuration
 
-Publication requires `VIE_GITHUB_TOKEN` in the app environment, with **Issues: Read and write** and **Contents: Read and write** permissions on `efsierraa/VIE` (or `repo` in a classic token). The repository is configured with `VIE_GITHUB_REPO` (default `efsierraa/VIE`). The token is read on each call and is never written to logs or the error field.
+Publication requires `VIE_GITHUB_TOKEN` in the app environment, with **Issues: Read and write** and **Contents: Read and write** permissions on `mapacho314/VIE` (or `repo` in a classic token). The repository is configured with `VIE_GITHUB_REPO` (default `mapacho314/VIE`). The token is read on each call and is never written to logs or the error field.
 
-Without a token, reports remain `pendiente` and administration retries them once publication is configured. The full guide for permissions, the `feedback-media` release, and diagnostics lives only in the repository: [`docs/soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/soporte-en.md).
+Without a token, reports remain `pendiente` and administration retries them once publication is configured. The full guide for permissions, the `feedback-media` release, and diagnostics lives only in the repository: [`docs/soporte-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/soporte-en.md).
 
 ![Screen /admin/soporte with the community reports and the action to retry publishing them.](admin-soporte-en.webp)
 

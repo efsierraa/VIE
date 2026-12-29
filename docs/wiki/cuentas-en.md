@@ -13,7 +13,7 @@ Accounts belong to one community and have one of these roles: `admin` (administr
 | `residente` | `/residente`. | Apartment required; tower if the building uses towers. |
 | `piscina` | `/piscina`. | Not required. |
 
-Administration decides in `/admin` → **Building configuration** whether the building uses towers and what the tower and apartment fields are called. Labels change forms, tables, filters, passes, messages, and exports without rewriting historical data. If towers are disabled, the field disappears from creation and editing, residents are saved with apartment only, and historical accounts keep their tower visible. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md)).
+Administration decides in `/admin` → **Building configuration** whether the building uses towers and what the tower and apartment fields are called. Labels change forms, tables, filters, passes, messages, and exports without rewriting historical data. If towers are disabled, the field disappears from creation and editing, residents are saved with apartment only, and historical accounts keep their tower visible. See [`docs/configuracion-conjunto-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md)).
 
 ![Sign-in with the community code, username, password and the language selector in the header.](login-en.webp)
 
@@ -73,7 +73,7 @@ stateDiagram-v2
 - The password must be between 8 and 72 characters; accents and emojis count as several. It is changed in **My profile** (`/cuenta` → **Change my password**).
 - Once the account is active, administration can assign a password from **Accounts**.
 - **Mandatory TOTP 2FA** for administration and platform: without a 6-digit code, you cannot enter `/admin` or `/plataforma`. Guards and residents can enable it or skip it.
-- Each account that enables 2FA receives 8 single-use backup codes. Administration can reset another account's 2FA in its community with a reason; the platform superadministrator is recovered from the console (`seed_platform.py --reset-2fa`). See [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).
+- Each account that enables 2FA receives 8 single-use backup codes. Administration can reset another account's 2FA in its community with a reason; the platform superadministrator is recovered from the console (`seed_platform.py --reset-2fa`). See [`docs/2fa-admin-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/2fa-admin-en.md).
 
 ![Second factor: the app asks for the 6-digit code from your TOTP app.](login-2fa-en.webp)
 
@@ -98,7 +98,7 @@ stateDiagram-v2
 - With 2FA enabled, entering the password alone does not displace the active session; the second factor must be completed (app code or single-use backup code).
 - Signing out invalidates the session on the server. If the device is lost, signing in from another one invalidates it; if you suspect someone knows your password, change it from **My profile** to close all cookies for the account.
 - Administration also closes an account's session when assigning a password, when resetting its 2FA, when deactivating it, or, on the platform, when regenerating an active administrator's invitation.
-- Technical and operational details: [`docs/sesion-unica-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/sesion-unica-en.md).
+- Technical and operational details: [`docs/sesion-unica-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/sesion-unica-en.md).
 
 ![Sign-in notice when the account signed in on another device and this session was closed.](sesion-reemplazada-en.webp)
 
@@ -115,7 +115,7 @@ Administration → **Import users from CSV** creates **active** accounts with th
 - `torre` and `apartamento`: for residents, apartment is required and tower is required only if the building uses towers; empty for other roles. With towers disabled, the `torre` column must exist but may be empty and its value is ignored.
 - `celular`: 7 to 15 digits; the country profile decides the prefix and rules (Colombia: 10-digit numbers starting with 3 receive `57`; Mexico: 10-digit national numbers receive `52`; United States and Canada: 10-digit national numbers receive `1`; Brazil: 11-digit national numbers receive `55`). The United States and Canada share the `+1` prefix and are not distinguished by their digits. `email` is stored in lowercase.
 - If a row fails, the rest are imported anyway and errors are listed at the end with their line number.
-- UTF-8 file (or classic Windows CSV); the importer expects commas. There is an example at `/static/ejemplo_usuarios.csv` and the full format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
+- UTF-8 file (or classic Windows CSV); the importer expects commas. There is an example at `/static/ejemplo_usuarios.csv` and the full format in the [README](https://github.com/mapacho314/VIE/blob/main/README.en.md#import-users-from-csv).
 
 ![Accounts screen /admin/cuentas with new account form and CSV user import.](admin-cuentas-en.webp)
 
@@ -123,7 +123,7 @@ Administration → **Import users from CSV** creates **active** accounts with th
 
 ## Contacts and profile
 
-Building administration sees the country read-only in `/admin/cuentas`, and each person sees it in **My profile** (`/cuenta`) when their account has a building. Only superadministration changes the country from `/plataforma`. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
+Building administration sees the country read-only in `/admin/cuentas`, and each person sees it in **My profile** (`/cuenta`) when their account has a building. Only superadministration changes the country from `/plataforma`. Details in [`docs/paises-en.md`](https://github.com/mapacho314/VIE/blob/main/docs/paises-en.md).
 
 Each person updates their details in **My profile** (`/cuenta`):
 
@@ -131,7 +131,7 @@ Each person updates their details in **My profile** (`/cuenta`):
 - **Format of building codes:** only building administration chooses between **barcode** (default) and **QR**. The choice applies to every visit pass and package claim in the building, regardless of role; other accounts see the current format without a control. Administration changes are recorded in edit control.
 - **Two-step verification** and **Change my password**. The action buttons in each section, such as **Reconfigure second factor** and **Regenerate backup codes**, are separated and wrap without touching on mobile and desktop.
 
-Technical details for messaging and invitations: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Technical details for messaging and invitations: [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![My profile screen with personal data, contacts, community code format, 2FA and password change.](cuenta-en.webp)
 

@@ -156,9 +156,9 @@ En `/admin/historial` → **Ingresos**, administración filtra por fecha, estado
 - Ver y reenviar el correo de visitas activas; no cambiar el correo de una visita creada por un residente, que solo corrige su dueño.
 - Consultar el rol legible del visitante en tablas y Excel.
 
-Los formularios, pases, filtros y exportación de visitas usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios ocultan el campo de torre y las visitas nuevas se registran solo con apartamento; las visitas históricas conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+Los formularios, pases, filtros y exportación de visitas usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios ocultan el campo de torre y las visitas nuevas se registran solo con apartamento; las visitas históricas conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto.md).
 
-Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md), [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md) y [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
+Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/mapacho314/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/mapacho314/VIE/blob/main/docs/codigos-generados.md), [`docs/escaneo-barras.md`](https://github.com/mapacho314/VIE/blob/main/docs/escaneo-barras.md) y [`docs/integraciones.md`](https://github.com/mapacho314/VIE/blob/main/docs/integraciones.md).
 
 ![Historial de administración con pestañas de Ingresos, Paquetes y Piscina, filtros y exportación a Excel.](admin-historial-es.webp)
 

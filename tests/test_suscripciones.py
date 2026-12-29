@@ -207,7 +207,7 @@ def test_landing_publica_y_redireccion_con_sesion(client):
         precio = suscripciones.obtener_config(db, crear=True).precio_cop
     assert suscripciones.formatear_cop(precio) in texto
     assert "/condiciones" in texto
-    assert "github.com/efsierraa/VIE" in texto
+    assert "github.com/mapacho314/VIE" in texto
     assert client.get("/suscripcion", follow_redirects=False).status_code == 303
 
     login(client, "admin1")
