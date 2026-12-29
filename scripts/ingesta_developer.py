@@ -27,9 +27,10 @@ ROOT = Path(__file__).resolve().parents[1]
 REMITENTE_CAPTURA_DEFECTO = "notificaciones@vie-app.co"
 STAGING_DEFECTO = ROOT / "ignored" / "ingesta-correo"
 MAX_CORREO_BYTES = 26 * 1024 * 1024
+STAGING_MAX_BYTES_DEFECTO = 512 * 1024 * 1024
 MAX_ASUNTO = 200
 PATRON_CAPTURA_JSON = re.compile(r"^captura-([0-9a-f-]{36})\.json$")
-PATRON_MESSAGE_ID = re.compile(r"^<[^<>\s]{1,280}>$")
+PATRON_MESSAGE_ID = re.compile(r"^<[\x21-\x3b\x3d\x3f-\x7e]{1,198}>$")
 PATRON_FALLO_AUTENTICACION = re.compile(
     r"\b(?:spf|dkim|dmarc)=(?:fail|softfail|permerror|reject)\b", re.IGNORECASE
 )
@@ -52,6 +53,8 @@ MENSAJES_CORREO = {
     "mensaje_grande": "El correo supera el tamaño máximo permitido.",
     "remitente_no_permitido": "El remitente no está permitido para capturas developer.",
     "autenticacion_rechazada": "El correo trae un resultado de autenticación fallido.",
+    "autenticacion_no_verificada": "El correo no prueba un dominio autenticado para el remitente permitido.",
+    "etiqueta_no_pendiente": "El sidecar no está pendiente de confirmación o su origen no es humano.",
     "cabecera_uuid_faltante": "Falta la cabecera X-Vie-Capture-UUID o hay más de una.",
     "cabecera_uuid_invalida": "La cabecera X-Vie-Capture-UUID no contiene un UUID válido.",
     "message_id_faltante": "El correo no tiene un Message-ID válido.",
@@ -64,6 +67,7 @@ MENSAJES_CORREO = {
     "video_no_adjunto": "El sidecar declara un video que no llegó adjunto.",
     "message_id_no_coincide": "El Message-ID del correo no coincide con el registrado en developer_captures.",
     "staging_conflicto": "El staging ya contiene esa captura con contenido distinto.",
+    "staging_cuota": "El staging local alcanzó el tamaño máximo configurado.",
 }
 
 
@@ -120,6 +124,60 @@ def _normalizar_message_id(valor: str | None) -> str:
     return (valor or "").strip()
 
 
+def _resultado_autenticacion(
+    mensaje,
+    remitente: str,
+    buzon_usuario: str | None,
+    authserv_id: str | None,
+) -> str:
+    """Exige remitente permitido y una prueba positiva o el buzón propio.
+
+    Los fallos explícitos de SPF/DKIM/DMARC se rechazan siempre. Si el mensaje
+    se lee desde el buzón del propio remitente permitido (por ejemplo su
+    carpeta de enviados), la procedencia del buzón basta; si viene de otro
+    buzón, debe traer un resultado positivo y alineado con su dominio, emitido
+    por el ``authserv-id`` confiable configurado. Se usa la primera cabecera
+    ``Authentication-Results`` de ese servidor: una cabecera inyectada por el
+    remitente debajo de la del receptor no puede aportar el veredicto.
+    """
+    cabeceras = [
+        str(valor) for valor in (mensaje.get_all("Authentication-Results") or [])
+    ]
+    auth_texto = " ".join(cabeceras).lower()
+    if PATRON_FALLO_AUTENTICACION.search(auth_texto):
+        raise CorreoInvalido("autenticacion_rechazada")
+    for valor in mensaje.get_all("Received-SPF") or []:
+        estado = str(valor).strip().split(" ", 1)[0].strip().lower()
+        if estado in ("fail", "softfail", "permerror"):
+            raise CorreoInvalido("autenticacion_rechazada")
+    propio = _normalizar_email(str(mensaje.get("From", "")))
+    if buzon_usuario and propio and propio == _normalizar_email(buzon_usuario):
+        return "buzon_propio"
+    auth_confiable = ""
+    servidor = (authserv_id or "").strip().lower().split()[0] if authserv_id else ""
+    if servidor:
+        for cabecera in cabeceras:
+            identificador = cabecera.split(";", 1)[0].strip().lower()
+            if identificador == servidor:
+                auth_confiable = cabecera.lower()
+                break
+    if not auth_confiable:
+        raise CorreoInvalido("autenticacion_no_verificada")
+    dominio = remitente.rsplit("@", 1)[-1]
+    dominio_re = re.escape(dominio)
+    if re.search(r"\bdmarc=pass\b", auth_confiable):
+        return "dmarc_pass"
+    if re.search(r"\bdkim=pass\b", auth_confiable) and re.search(
+        rf"header\.[di]=@?(?:[^;\s()]*\.)?{dominio_re}(?![a-z0-9.-])", auth_confiable
+    ):
+        return "dkim_alineado"
+    if re.search(r"\bspf=pass\b", auth_confiable) and re.search(
+        rf"smtp\.mailfrom=(?:[^;\s()]*@)?{dominio_re}(?![a-z0-9.-])", auth_confiable
+    ):
+        return "spf_alineado"
+    raise CorreoInvalido("autenticacion_no_verificada")
+
+
 def _adjunto_valido(nombre: str, uuid: str) -> bool:
     if Path(nombre).name != nombre or "/" in nombre or "\\" in nombre or ".." in nombre:
         return False
@@ -136,6 +194,8 @@ def parsear_correo_captura(
     raw: bytes,
     *,
     remitentes: set[str] | None = None,
+    buzon_usuario: str | None = None,
+    authserv_id: str | None = None,
 ) -> dict:
     """Valida un mensaje RFC 822 y devuelve sidecar, video y metadatos de origen.
 
@@ -164,11 +224,9 @@ def parsear_correo_captura(
     remitente = direcciones[0]
     if _normalizar_email(str(mensaje.get("From", ""))) != remitente:
         raise CorreoInvalido("remitente_no_permitido")
-
-    for cabecera in ("Authentication-Results", "Received-SPF"):
-        for valor in mensaje.get_all(cabecera) or []:
-            if PATRON_FALLO_AUTENTICACION.search(str(valor)):
-                raise CorreoInvalido("autenticacion_rechazada")
+    autenticacion = _resultado_autenticacion(
+        mensaje, remitente, buzon_usuario, authserv_id
+    )
 
     uuid_cabecera = _leer_cabecera_unica(mensaje, "X-Vie-Capture-UUID")
     if not uuid_cabecera:
@@ -231,6 +289,8 @@ def parsear_correo_captura(
     payload = modo_developer.validar_sidecar_manual(sidecar_bytes, video_bytes)
     if payload["uuid"] != uuid:
         raise CorreoInvalido("uuid_no_coincide")
+    if payload["label_status"] != "pendiente_confirmacion" or payload["label_source"] != "humano":
+        raise CorreoInvalido("etiqueta_no_pendiente")
     if payload["video_sha256"]:
         if video_bytes is None:
             raise CorreoInvalido("video_no_adjunto")
@@ -257,7 +317,7 @@ def parsear_correo_captura(
         "json_nombre": nombre_json,
         "video_nombre": video_nombre,
         "payload": payload,
-        "autenticacion": "remitente_permitido",
+        "autenticacion": autenticacion,
     }
 
 
@@ -284,6 +344,8 @@ def _manifiesto_correo(correo: dict) -> dict:
         "sidecar_nombre": correo["json_nombre"],
         "sidecar_sha256": _sha256_bytes(correo["sidecar_bytes"]),
         "sidecar_size": len(correo["sidecar_bytes"]),
+        "app_version": payload["app_version"],
+        "backend": payload["backend"],
         "autenticacion": correo["autenticacion"],
     }
 
@@ -293,7 +355,25 @@ def staging_dir(staging_raiz: Path, uuid: str, message_id: str) -> Path:
     return Path(staging_raiz).resolve() / uuid / huella
 
 
-def guardar_en_staging(staging_raiz: Path, correo: dict) -> tuple[Path, bool]:
+def _tamano_staging(raiz: Path) -> int:
+    if not raiz.exists():
+        return 0
+    total = 0
+    for ruta in raiz.rglob("*"):
+        try:
+            if ruta.is_file() and not ruta.is_symlink():
+                total += ruta.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def guardar_en_staging(
+    staging_raiz: Path,
+    correo: dict,
+    *,
+    max_bytes: int | None = None,
+) -> tuple[Path, bool]:
     """Guarda la captura validada de forma atómica e idempotente.
 
     Devuelve ``(carpeta, ya_existia)``. Si la carpeta existe, exige que el
@@ -317,6 +397,14 @@ def guardar_en_staging(staging_raiz: Path, correo: dict) -> tuple[Path, bool]:
                 raise CorreoInvalido("staging_conflicto")
         return carpeta, True
 
+    limite = STAGING_MAX_BYTES_DEFECTO if max_bytes is None else max_bytes
+    nuevos_bytes = (
+        len(correo["sidecar_bytes"])
+        + len(correo.get("video_bytes") or b"")
+        + 2048
+    )
+    if _tamano_staging(Path(staging_raiz)) + nuevos_bytes > limite:
+        raise CorreoInvalido("staging_cuota")
     padre = carpeta.parent
     padre.mkdir(parents=True, exist_ok=True)
     temporal = padre / f".{carpeta.name}.tmp-{os.getpid()}"
@@ -344,6 +432,22 @@ def guardar_en_staging(staging_raiz: Path, correo: dict) -> tuple[Path, bool]:
             pass
         raise
     return carpeta, False
+
+
+def descartar_staging(carpeta: Path, nombres: list[str]) -> None:
+    """Elimina un staging recién creado si falló la escritura en la base."""
+    ruta_carpeta = Path(carpeta)
+    for nombre in nombres:
+        if not nombre or Path(nombre).name != nombre:
+            continue
+        ruta = ruta_carpeta / nombre
+        try:
+            if ruta.is_file() and not ruta.is_symlink():
+                ruta.unlink()
+        except OSError:
+            continue
+    with contextlib.suppress(OSError):
+        ruta_carpeta.rmdir()
 
 
 def _host_imap_desde_smtp(host_smtp: str) -> str:
@@ -415,6 +519,19 @@ def configuracion_imap(env: dict[str, str] | None = None) -> dict:
     staging = Path(
         (env.get("VIE_CORREO_STAGING_DIR") or "").strip() or STAGING_DEFECTO
     ).expanduser()
+    try:
+        staging_max = int(
+            (env.get("VIE_CORREO_STAGING_MAX_BYTES") or str(STAGING_MAX_BYTES_DEFECTO)).strip()
+        )
+    except ValueError as exc:
+        raise ConfiguracionInvalida(
+            "VIE_CORREO_STAGING_MAX_BYTES no es un entero válido."
+        ) from exc
+    if staging_max <= 0:
+        raise ConfiguracionInvalida("VIE_CORREO_STAGING_MAX_BYTES debe ser positivo.")
+    authserv_id = (env.get("VIE_CORREO_AUTHSERV_ID") or "").strip()
+    if not authserv_id and host.lower() in ("imap.gmail.com", "imap.googlemail.com"):
+        authserv_id = "mx.google.com"
     return {
         "host": host,
         "puerto": puerto,
@@ -423,6 +540,8 @@ def configuracion_imap(env: dict[str, str] | None = None) -> dict:
         "carpetas": carpetas,
         "remitentes": remitentes_permitidos(env),
         "staging": staging,
+        "staging_max_bytes": staging_max,
+        "authserv_id": authserv_id,
     }
 
 

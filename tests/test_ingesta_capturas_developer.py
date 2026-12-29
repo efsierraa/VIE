@@ -18,6 +18,12 @@ WEBM = b"\x1aE\xdf\xa3" + b"\x00" * 8 + b"webm" + b"\x00" * 128
 CREADO = "2026-12-27T02:41:46.248995Z"
 
 
+def _parsear(raw: bytes, **kwargs):
+    kwargs.setdefault("remitentes", {"notificaciones@vie-app.co"})
+    kwargs.setdefault("authserv_id", "mx.google.com")
+    return ingesta.parsear_correo_captura(raw, **kwargs)
+
+
 def _modulo(nombre: str, ruta: Path):
     spec = importlib.util.spec_from_file_location(nombre, ruta)
     modulo = importlib.util.module_from_spec(spec)
@@ -39,11 +45,12 @@ def _sidecar_bytes(
     user_id: int,
     label: str = ETIQUETA,
     con_video: bool = True,
+    label_status: str = "pendiente_confirmacion",
 ) -> bytes:
     capture = {
         "uuid": uuid,
         "label": label,
-        "label_status": "pendiente_confirmacion",
+        "label_status": label_status,
         "label_source": "humano",
         "label_confidence": 1.0,
         "label_notes": None,
@@ -206,9 +213,7 @@ def _fila(uuid: str):
 def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captura):
     uuid, sidecar = _sidecar_para(entorno_captura)
     raw = _construir_correo(sidecar, uuid=uuid)
-    correo = ingesta.parsear_correo_captura(
-        raw, remitentes={"notificaciones@vie-app.co"}
-    )
+    correo = _parsear(raw, remitentes={"notificaciones@vie-app.co"})
     assert correo["uuid"] == uuid
     assert correo["label"] == ETIQUETA
     assert correo["payload"]["uuid"] == uuid
@@ -217,12 +222,39 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
 
     ajeno = _construir_correo(sidecar, uuid=uuid, remitente="otro@vie-app.co")
     with pytest.raises(ingesta.CorreoInvalido) as exc:
-        ingesta.parsear_correo_captura(ajeno, remitentes={"notificaciones@vie-app.co"})
+        _parsear(ajeno, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "remitente_no_permitido"
+
+    sin_autenticacion = _construir_correo(sidecar, uuid=uuid, auth="")
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(
+            sin_autenticacion, remitentes={"notificaciones@vie-app.co"}
+        )
+    assert exc.value.codigo == "autenticacion_no_verificada"
+    propio = _parsear(
+        sin_autenticacion,
+        remitentes={"notificaciones@vie-app.co"},
+        buzon_usuario="notificaciones@vie-app.co",
+    )
+    assert propio["autenticacion"] == "buzon_propio"
+
+    crudo_spf = sin_autenticacion.replace(
+        b"From:",
+        (
+            b"Received-SPF: Fail (mx.google.com) "
+            b"smtp.mailfrom=notificaciones@vie-app.co\r\nFrom:"
+        ),
+        1,
+    )
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(
+            crudo_spf, remitentes={"notificaciones@vie-app.co"}
+        )
+    assert exc.value.codigo == "autenticacion_rechazada"
 
     sin_uuid = _construir_correo(sidecar, uuid=uuid, uuid_header="")
     with pytest.raises(ingesta.CorreoInvalido) as exc:
-        ingesta.parsear_correo_captura(sin_uuid, remitentes={"notificaciones@vie-app.co"})
+        _parsear(sin_uuid, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "cabecera_uuid_faltante"
 
     auth_fallida = _construir_correo(
@@ -231,29 +263,48 @@ def test_parsear_correo_valida_y_rechaza_remitente_uuid_y_adjuntos(entorno_captu
         auth="mx.google.com; spf=pass; dkim=pass; dmarc=fail",
     )
     with pytest.raises(ingesta.CorreoInvalido) as exc:
-        ingesta.parsear_correo_captura(auth_fallida, remitentes={"notificaciones@vie-app.co"})
+        _parsear(auth_fallida, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "autenticacion_rechazada"
 
     asunto_malo = _construir_correo(
         sidecar, uuid=uuid, subject=f"[VIE Developer] Captura {ETIQUETA} otro"
     )
     with pytest.raises(ingesta.CorreoInvalido) as exc:
-        ingesta.parsear_correo_captura(asunto_malo, remitentes={"notificaciones@vie-app.co"})
+        _parsear(asunto_malo, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "asunto_invalido"
 
     nombre_raro = _construir_correo(
         sidecar, uuid=uuid, nombre_video=f"../captura-{uuid}.webm"
     )
     with pytest.raises(ingesta.CorreoInvalido) as exc:
-        ingesta.parsear_correo_captura(nombre_raro, remitentes={"notificaciones@vie-app.co"})
+        _parsear(nombre_raro, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.codigo == "adjunto_inesperado"
 
     alterado = _construir_correo(sidecar, uuid=uuid, video=WEBM + b"x")
     from app import modo_developer
 
     with pytest.raises(modo_developer.CapturaInvalida) as exc:
-        ingesta.parsear_correo_captura(alterado, remitentes={"notificaciones@vie-app.co"})
+        _parsear(alterado, remitentes={"notificaciones@vie-app.co"})
     assert exc.value.clave == "error.api.developer_video_no_coincide"
+
+    confirmada_uuid, confirmada = _sidecar_para(
+        entorno_captura, label_status="confirmada"
+    )
+    correo_confirmado = _construir_correo(confirmada, uuid=confirmada_uuid)
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(
+            correo_confirmado, remitentes={"notificaciones@vie-app.co"}
+        )
+    assert exc.value.codigo == "etiqueta_no_pendiente"
+
+    control_id = _construir_correo(
+        sidecar, uuid=uuid, message_id=f"<captura-{uuid[:8]}\x1b@vie-app.co>"
+    )
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        _parsear(
+            control_id, remitentes={"notificaciones@vie-app.co"}
+        )
+    assert exc.value.codigo == "message_id_faltante"
 
 
 def test_ingesta_carpeta_dry_run_aplica_y_es_idempotente(
@@ -357,7 +408,7 @@ def test_ingesta_correo_aplica_staging_y_mantiene_correlacion(
     assert manifiesto["remitente"] == "notificaciones@vie-app.co"
     assert manifiesto["uuid"] == uuid
     assert manifiesto["video_sha256"] == hashlib.sha256(WEBM).hexdigest()
-    assert manifiesto["autenticacion"] == "remitente_permitido"
+    assert manifiesto["autenticacion"] == "buzon_propio"
 
     assert cli.main(["--fuente", "correo", "--aplicar"]) == 0
     assert "reutilizado" in capsys.readouterr().out
@@ -384,6 +435,7 @@ def test_ingesta_correo_rechaza_message_id_distinto_y_no_cambia_fila(
     assert cli.main(["--fuente", "correo", "--aplicar"]) == 2
     assert "Message-ID" in capsys.readouterr().err
     assert _fila(uuid).ingestado_at is None
+    assert not ingesta.staging_dir(tmp_path / "staging", uuid, otro).exists()
 
 
 def test_ingesta_correo_registra_fila_ausente_y_rechaza_remitente_ajeno(
@@ -444,6 +496,7 @@ def test_configuracion_imap_prioriza_entorno_y_usa_smtp_de_la_app(monkeypatch):
     assert config["puerto"] == 993
     assert config["carpetas"] == ["INBOX", "[Gmail]/Sent Mail"]
     assert config["remitentes"] == {"notificaciones@vie-app.co"}
+    assert config["staging_max_bytes"] == ingesta.STAGING_MAX_BYTES_DEFECTO
 
     monkeypatch.setattr(
         ingesta,
@@ -458,6 +511,37 @@ def test_configuracion_imap_prioriza_entorno_y_usa_smtp_de_la_app(monkeypatch):
     assert config["host"] == "imap.gmail.com"
     assert config["usuario"] == "notificaciones@vie-app.co"
     assert config["password"] == "app-password"
+
+
+def test_staging_rechaza_cuota_y_no_sobrescribe(entorno_captura, tmp_path):
+    uuid, sidecar = _sidecar_para(entorno_captura)
+    raw = _construir_correo(sidecar, uuid=uuid)
+    correo = _parsear(raw, remitentes={"notificaciones@vie-app.co"})
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        ingesta.guardar_en_staging(tmp_path / "staging", correo, max_bytes=10)
+    assert exc.value.codigo == "staging_cuota"
+    with pytest.raises(ingesta.CorreoInvalido) as exc:
+        ingesta.guardar_en_staging(tmp_path / "staging", correo, max_bytes=1024)
+    assert exc.value.codigo == "staging_cuota"
+    carpeta, existia = ingesta.guardar_en_staging(
+        tmp_path / "staging", correo, max_bytes=1024 * 1024
+    )
+    assert existia is False
+    assert (carpeta / "manifiesto.json").is_file()
+    carpeta_reuso, existia = ingesta.guardar_en_staging(
+        tmp_path / "staging", correo, max_bytes=1024 * 1024
+    )
+    assert existia is True
+    assert carpeta_reuso == carpeta
+    ingesta.descartar_staging(
+        carpeta,
+        [
+            correo["json_nombre"],
+            correo.get("video_nombre"),
+            "manifiesto.json",
+        ],
+    )
+    assert not carpeta.exists()
 
 
 def test_leer_correos_imap_usa_peek_y_respeta_limite(monkeypatch):

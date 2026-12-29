@@ -309,22 +309,31 @@ segundo `--aplicar` es idempotente: si la fila ya está marcada devuelve `Sin ca
 
 - El remitente debe estar en `VIE_CORREO_REMITENTES_PERMITIDOS` (por defecto
   `notificaciones@vie-app.co`); un remitente distinto se rechaza.
+- Un fallo explícito de `spf`, `dkim` o `dmarc` en `Authentication-Results` o
+  `Received-SPF` se rechaza siempre. Si el mensaje viene del buzón de una cuenta que no
+  es el propio remitente permitido, exige una prueba positiva: `dmarc=pass`, un
+  `dkim=pass` alineado con el dominio del remitente o un `spf=pass` con
+  `smtp.mailfrom` del dominio; sin esa prueba el correo no se acepta. Cuando la cuenta
+  IMAP configurada coincide con el remitente permitido (por ejemplo para leer sus
+  enviados), la procedencia del buzón basta.
 - El mensaje debe tener exactamente una cabecera `X-Vie-Capture-UUID` con el UUID del
-  sidecar, un `Message-ID` válido y el asunto exacto
+  sidecar, un `Message-ID` ASCII imprimible válido y el asunto exacto
   `[VIE Developer] Captura <etiqueta> <uuid8>`.
-- Si el correo trae `Authentication-Results` o `Received-SPF`, cualquier fallo
-  explícito de `spf`, `dkim` o `dmarc` se rechaza. La lista de remitentes permitidos es
-  el control principal; el buzón debe estar restringido al operador.
+- El sidecar debe conservar `label_status = pendiente_confirmacion` y
+  `label_source = humano`; un correo no puede registrar una etiqueta ya confirmada ni
+  atribuirse otro origen.
 - Solo se aceptan adjuntos con nombre `captura-<uuid>.json` y, si el sidecar declara
   video, `captura-<uuid>.webm|mp4|mov`. Se rechazan nombres con ruta, adjuntos extra,
   duplicados, tamaños sobre los límites del modo developer y hashes/MIME que no
   coincidan con el sidecar. El cuerpo del correo no se interpreta ni se guarda.
 - El `Message-ID` se correlaciona con `developer_captures.email_message_id` cuando la
-  fila ya lo tiene; si no coincide, no se modifica nada.
+  fila ya lo tiene; si no coincide, no se modifica nada y se descarta el staging recién
+  creado.
 - El staging guarda solo el sidecar, el video y `manifiesto.json` con `Message-ID`,
-  remitente, asunto, fecha del correo, UUID, etiqueta, hashes y tamaños. Si la carpeta
-  ya existe, se reutiliza solo cuando manifiesto y bytes coinciden; si no, devuelve
-  conflicto.
+  remitente, asunto, fecha del correo, UUID, etiqueta, hashes, tamaños, versión de la
+  app, backend y resultado de autenticación. Si la carpeta ya existe, se reutiliza solo
+  cuando manifiesto y bytes coinciden; si no, devuelve conflicto. El tamaño acumulado
+  se limita con `VIE_CORREO_STAGING_MAX_BYTES`.
 
 ### Configuración IMAP
 
@@ -338,7 +347,9 @@ Variables de entorno del proceso (ver `.env.example`):
 | `VIE_CORREO_IMAP_PASSWORD` | Contraseña o app password de esa cuenta; si falta, se usa la contraseña SMTP cifrada de la app. Nunca se imprime. | vacío |
 | `VIE_CORREO_IMAP_CARPETAS` | Carpetas separadas por coma; por ejemplo `INBOX` o `INBOX,"[Gmail]/All Mail"`. | `INBOX` |
 | `VIE_CORREO_REMITENTES_PERMITIDOS` | Remitentes aceptados, separados por coma. | `notificaciones@vie-app.co` |
+| `VIE_CORREO_AUTHSERV_ID` | `authserv-id` cuyo `Authentication-Results` se acepta como prueba; si falta y el host es Gmail se usa `mx.google.com`. | `mx.google.com` en Gmail |
 | `VIE_CORREO_STAGING_DIR` | Raíz del staging local. | `ignored/ingesta-correo` |
+| `VIE_CORREO_STAGING_MAX_BYTES` | Tope acumulado del staging en bytes; si se supera, el correo nuevo se rechaza sin escribir. | `536870912` (512 MiB) |
 
 Para leer la copia enviada por la app con la misma cuenta Gmail que autentica el SMTP,
 basta con el usuario y el app password guardados en `/plataforma → Integraciones`; el

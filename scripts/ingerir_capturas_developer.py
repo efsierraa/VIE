@@ -137,6 +137,11 @@ def _procesar_en_base(
                 return "simulada" if cambio else "sin_cambios"
             return "marcada" if cambio else "sin_cambios"
 
+        if (
+            payload["label_status"] != "pendiente_confirmacion"
+            or payload["label_source"] != "humano"
+        ):
+            raise ingesta.CorreoInvalido("etiqueta_no_pendiente")
         if not registrar:
             raise modo_developer.CapturaInvalida(
                 "error.api.developer_captura_no_encontrada"
@@ -253,6 +258,8 @@ def _procesar_correo(
             correo = ingesta.parsear_correo_captura(
                 mensaje["raw"],
                 remitentes=config["remitentes"],
+                buzon_usuario=config.get("usuario"),
+                authserv_id=config.get("authserv_id"),
             )
             payload = correo["payload"]
             staging = ingesta.staging_dir(
@@ -268,20 +275,38 @@ def _procesar_correo(
                     f"Fecha del correo: {_fecha(correo['fecha_correo'])}"
                 ),
             )
+            recien_creada = False
             if aplicar:
-                staging, ya_staged = ingesta.guardar_en_staging(config["staging"], correo)
+                staging, ya_staged = ingesta.guardar_en_staging(
+                    config["staging"],
+                    correo,
+                    max_bytes=config.get("staging_max_bytes"),
+                )
+                recien_creada = not ya_staged
             elif ya_staged:
                 print(f"Staging existente: {staging}")
             else:
                 print(f"[dry-run] Se guardaría en staging: {staging}")
-            estado = _procesar_en_base(
-                payload,
-                fuente="correo",
-                message_id=correo["message_id"],
-                fecha_correo=correo["fecha_correo"],
-                aplicar=aplicar,
-                registrar=registrar,
-            )
+            try:
+                estado = _procesar_en_base(
+                    payload,
+                    fuente="correo",
+                    message_id=correo["message_id"],
+                    fecha_correo=correo["fecha_correo"],
+                    aplicar=aplicar,
+                    registrar=registrar,
+                )
+            except Exception:
+                if aplicar and recien_creada:
+                    ingesta.descartar_staging(
+                        staging,
+                        [
+                            correo["json_nombre"],
+                            correo.get("video_nombre"),
+                            "manifiesto.json",
+                        ],
+                    )
+                raise
             _imprimir_estado_base(estado, aplicar=aplicar)
             if aplicar:
                 print(
