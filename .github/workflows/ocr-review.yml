@@ -141,7 +141,7 @@ jobs:
           llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
           llm_model: ${{ vars.OCR_LLM_MODEL }}
           llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || 'false' }}
-          ocr_version: '1.14.9'
+          ocr_version: '1.15.2'
           language: Spanish
           effort: medium
           max_tokens_budget: '2000000'
