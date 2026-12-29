@@ -852,6 +852,8 @@ démarre pas et l’erreur nomme les codes à corriger.
 
 ## Démarrer localement
 
+> Versions d'outils : le dépôt fixe Python 3.15.3 (`.python-version`) et Node `^22.22.3 || >=24.8` (`package.json`). Si vous utilisez [mise](https://mise.jdx.dev), `mise install` prépare les deux depuis `.mise.toml` et `.python-version` ; sinon, installez Python et Node manuellement (pyenv + nvm sont équivalents).
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
