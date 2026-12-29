@@ -135,13 +135,13 @@ jobs:
 
       - name: OpenCodeReview
         if: env.OCR_ENABLED == 'true'
-        uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
+        uses: alibaba/open-code-review@e5fa828b46402260be812065b284e84211358f4e # v1.15.2
         with:
           llm_url: ${{ secrets.OCR_LLM_URL }}
           llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
           llm_model: ${{ vars.OCR_LLM_MODEL }}
           llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || 'false' }}
-          ocr_version: '1.14.9'
+          ocr_version: '1.15.2'
           language: Spanish
           effort: medium
           max_tokens_budget: '2000000'
