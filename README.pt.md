@@ -873,6 +873,8 @@ que devem ser corrigidos.
 
 ## Começar localmente
 
+> Versões de ferramentas: o repositório fixa Python 3.15.3 (`.python-version`) e Node `^22.22.3 || >=24.8` (`package.json`). Se você usa [mise](https://mise.jdx.dev), `mise install` deixa ambos prontos a partir de `.mise.toml`; caso contrário, instale Python e Node manualmente (pyenv + nvm são equivalentes).
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt

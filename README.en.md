@@ -423,6 +423,8 @@ Existing data migrates automatically on startup to "Main organization / Main com
 
 ## Run locally
 
+> Tool versions: the repo pins Python 3.15.3 (`.python-version`) and Node `^22.22.3 || >=24.8` (`package.json`). If you use [mise](https://mise.jdx.dev), `mise install` sets up both from `.mise.toml`; otherwise install Python and Node manually (pyenv + nvm are equivalent).
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
