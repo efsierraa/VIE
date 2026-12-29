@@ -120,10 +120,12 @@ GPU; la primera llamada a `requestAdapter()` no bloquea más de 3 s.
 
 ## Datos y entrenamiento
 
-- **Dataset:** `datasets/escaneo-guias/` versión `2026-12-27.15`, 2 173 perfiles reales
-  de 20 videos (`1 699 train / 264 val / 210 test`), 352 de ellos de los cinco videos
-  posteriores a `.12` (tres del 2026-12-26 y dos capturas de `/developer`); 65 son
-  held-out (val/test de esos cinco videos). Ver [`datasets/escaneo-guias/README.md`](../datasets/escaneo-guias/README.md).
+- **Dataset:** `datasets/escaneo-guias/` versión `2026-12-29.16`, 2 254 perfiles reales
+  de 21 videos (`1 767 train / 270 val / 217 test`), 433 de ellos de los seis videos
+  posteriores a `.12` (tres del 2026-12-26 y tres capturas de `/developer`); 78 son
+  held-out (val/test de esos seis videos). Ver [`datasets/escaneo-guias/README.md`](../datasets/escaneo-guias/README.md).
+  Las métricas y tablas de resultados siguientes se midieron sobre `2026-12-27.15` y
+  quedan provisionales hasta reentrenar con `.16`.
 - **Sintéticos:** 52 000 perfiles etiquetados con el generador determinista de
   `scripts/restauracion/dataset.py`: 24 000 con `w` 1,15–3,0, 24 000 subpíxel con `w`
   0,7–1,6 y 4 000 con etiquetas ASCII imprimible aleatorias. Más 40 776 copias
