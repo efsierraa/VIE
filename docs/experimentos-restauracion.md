@@ -8,9 +8,13 @@ fracasos: un experimento descartado es información útil y no se borra.
 <!-- HEADLINE-COMPARATIVA-INICIO -->
 ## Headline: comparativa del lector (2026-12-27)
 
-La comparativa vigente usa el dataset `2026-12-27.15` (2 173 perfiles reales de 20
-videos; 1 699 train / 264 val / 210 test; E29) y compara la cadena anterior con la
-rama directa CTC 1D. **L0 app** es la U-Net 32 con receta v22 reentrenada sobre `.15`
+La comparativa vigente se midió sobre el dataset `2026-12-27.15` (2 173 perfiles
+reales de 20 videos; 1 699 train / 264 val / 210 test; E29) y compara la cadena
+anterior con la rama directa CTC 1D. El dataset vigente es `2026-12-29.16` (2 254
+perfiles reales de 21 videos; 1 767 train / 270 val / 217 test; E33), que añade 81
+perfiles de una captura de `/developer`; las métricas de esta tabla siguen medidas
+sobre `.15` y quedan provisionales hasta el próximo reentrenamiento. **L0 app** es la
+U-Net 32 con receta v22 reentrenada sobre `.15`
 (E30) y evaluada con el lector completo de la app (candidatos duros y blandos), que
 lee 102/264 en val, 64/210 en test y 11/65 en los nuevos held-out. **B** y **D** son
 redes CTC 1D sobre el perfil crudo de 640 muestras (E31); **B2** y **D2** continúan
@@ -87,11 +91,11 @@ con Compuesta 0.7440, mCA 0.7855, Peor corrupción
 0.7998. DSR limpio en el
 subconjunto: 0.521 (FP 0.021; F1 0.676).
 
-> **Datos vigentes:** el dataset `2026-12-27.15` incorpora 44 perfiles reales
-> de una captura de `/developer` (total 2 173 reales; 1 699 train / 264 val /
-> 210 test; E29). La tabla y la gráfica siguen medidas sobre `2026-12-26.13`
+> **Datos vigentes:** el dataset `2026-12-29.16` incorpora 81 perfiles reales
+> de una captura de `/developer` (total 2 254 reales; 1 767 train / 270 val /
+> 217 test; E33). La tabla y la gráfica siguen medidas sobre `2026-12-26.13`
 > (208 test y 251 perfiles nuevos); no se reentrenó ningún modelo en este cambio,
-> así que las métricas de modelos para los splits `.14` y `.15` quedan
+> así que las métricas de modelos para los splits `.14`, `.15` y `.16` quedan
 > provisionales hasta el próximo entrenamiento.
 
 ![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
@@ -172,6 +176,7 @@ flowchart LR
   D12[Dataset .13 · 2072 perfiles · 07-28-18/49/19] --> V22
   D13[Dataset .14 · 2129 perfiles · captura developer 48921117900] --> DATOS
   D14[Dataset .15 · 2173 perfiles · captura developer 798861009405001] --> DATOS
+  D15[Dataset .16 · 2254 perfiles · captura developer 3272113006] --> DATOS
 ```
 
 La ruta rápida de producción usa v22 y candidatos soft de umbral ampliado para el
@@ -926,6 +931,29 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   bandera de reversión de una release. Exportación: 1,62 MB + 1,64 MB.
 - **Decisión:** `keep` de la política acuerdo+umbral y de la rama CTC como lector
   experimental primario.
+
+### E33. Dataset `2026-12-29.16`: captura de `/developer` con etiqueta `3272113006`
+
+- **Commit:** el commit que añade el dataset `.16`, la documentación y la prueba del
+  dataset actualizado.
+- **Datos:** captura local `0a4375db-4c16-401e-bb58-b2b73fdd94f4`
+  (`captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm`, 15,331 s, 640×480,
+  1 422 296 bytes, SHA-256
+  `3a74aca0f59d4fcf2044ec5610cd942933ba36339fb6e24e44b51cc68a86db60`), etiqueta
+  `3272113006` confirmada explícitamente por el mantenedor antes de la curación.
+  La extracción encontró 84 perfiles; con el filtro de calidad y la guarda de vecinos
+  quedaron 81 (68 train / 6 val / 7 test), tres muestras de cámara y el sidecar
+  catalogado en `raw-material.json`. Total: **2 254 perfiles reales** de veintiún
+  videos (`1 767 train / 270 val / 217 test`). Criterio de calidad:
+  `width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`.
+- **Métricas:** `datasets/escaneo-guias/validar.py` en verde (2 254 perfiles, 68
+  archivos verificados, muestra sintética reproducible); dry-run previo sin escritura;
+  fila de `developer_captures` actualizada a `label_status = confirmada`,
+  `dataset_version = 2026-12-29.16`; `tests/test_dataset_escaneo.py` actualizado y en
+  verde. No se entrenó ni evaluó ningún modelo.
+- **Decisión:** `keep` del dataset `.16`; las métricas de la tabla principal siguen
+  siendo las medidas sobre `.15` y quedan pendientes de actualizar con un
+  reentrenamiento posterior.
 
 ## Headline: estabilización de imagen (2026-12-26)
 

@@ -22,7 +22,9 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-27.15`: añade la captura de `/developer` `captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, grabada a 640×480 con la cámara del navegador, guía `798861009405001`, 44 perfiles de 46 candidatos); **44 perfiles reales nuevos** y total de **2 173 observaciones reales** (1 699 train / 264 val / 210 test) de veinte videos. La captura usa el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también el sidecar de la captura. El video principal actual sigue siendo `07-29-19.mp4`.
+`2026-12-29.16`: añade la captura de `/developer` `captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, grabada a 640×480 con la cámara del navegador, guía `3272113006`, 81 perfiles de 84 candidatos); **81 perfiles reales nuevos** y total de **2 254 observaciones reales** (1 767 train / 270 val / 217 test) de veintiún videos. La captura usa el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también el sidecar de la captura. El video principal actual sigue siendo `07-29-19.mp4`.
+
+La versión anterior `2026-12-27.15` añadió la captura de `/developer` `captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`, 44 perfiles), que dejó 2 173 perfiles reales (1 699 train / 264 val / 210 test) en veinte videos.
 
 La versión anterior `2026-12-27.14` añadió la captura de `/developer` `captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s, 640×480, guía `48921117900`, 57 perfiles), que dejó 2 129 perfiles reales (1 661 train / 258 val / 210 test) en diecinueve videos.
 
@@ -36,7 +38,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 2 173 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 2 254 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -49,9 +51,10 @@ Los videos de entrada se capturaron con OBS a 1920×1080 y 60 fps; la cámara ú
 ocupa `640×480` en `(618, 319)`. El video principal actual es
 `ignored/test_material/2026-12-26 07-29-19.mp4` (26,03 s) con la guía
 `48886087118` y 116 perfiles; las capturas developer
-`captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s, 640×480, guía `48921117900`) y
-`captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`)
-aportan 57 y 44 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
+`captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s, 640×480, guía `48921117900`),
+`captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`) y
+`captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, 640×480, guía `3272113006`)
+aportan 57, 44 y 81 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
 `21-45-49` (83), `21-45-11` (90), `21-39-53` (97), `14-22-46` (169), `14-22-14` (45),
 `19-12-39` (151), `22-33-30` (183), `22-07-31` (237), `20-55-16` (284), `17-31-53` (137),
 `17-08-34` (91), `16-38-59` (63), `14-39-59` (81), `11-37-41` (74) y `07-25-38` (36)
@@ -71,7 +74,13 @@ conservan sus perfiles. Las guías son:
 - `48886087118` (video `07-29-19`)
 - `48921117900` (captura developer `3ffbdc91-bac5-4e41-946c-1c34a34c9ab9`)
 - `798861009405001` (captura developer `bd2c9e06-5225-4ab0-bcb7-488cf7763b81`)
+- `3272113006` (captura developer `0a4375db-4c16-401e-bb58-b2b73fdd94f4`)
 
+En `2026-12-29.16` se admitió la captura developer `0a4375db-4c16-401e-bb58-b2b73fdd94f4`:
+84 candidatos extraídos y 81 curados (68 train / 6 val / 7 test) con el mismo criterio
+(`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`)
+y muestreo a 10 fps del video de 640×480; tres muestras nuevas y el sidecar en
+`raw-material.json`.
 En `2026-12-27.15` se admitió la captura developer `bd2c9e06-5225-4ab0-bcb7-488cf7763b81`:
 46 candidatos extraídos y 44 curados (38 train / 6 val / 0 test) con el mismo criterio
 (`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`)
@@ -109,7 +118,7 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (1 699), `val` (264) o `test` (210); en videos previos por bloques
+- `split`: `train` (1 767), `val` (270) o `test` (217); en videos previos por bloques
 temporales y en los videos nuevos y la captura developer por bloques alternos con
 guarda de vecinos, descritos en `manifest.json`
   orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro

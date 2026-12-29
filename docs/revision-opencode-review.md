@@ -6,7 +6,7 @@
 
 Cada ejecución manda el diff al proveedor del modelo y consume presupuesto. Si el workflow se disparara al abrir o actualizar cada PR, cualquier cambio —incluidos PRs de forks y de Dependabot— gastaría presupuesto sin que nadie lo haya pedido, y un participante sin permisos de mantenimiento podría provocar ejecuciones comentando en la PR. Por eso la revisión solo arranca con un comentario explícito de una cuenta con permiso de mantenedor.
 
-La revisión sigue siendo parte obligatoria y automática del flujo de cada PR: el mantenedor autoriza explícitamente a sus agentes y orquestador a invocarla en su nombre usando su cuenta (`efsierraa`). Tras abrir o actualizar una PR, y tras cada push, el agente comenta `/open-code-review` o `@open-code-review`; el workflow lo acepta porque la cuenta tiene permiso de mantenedor. El mantenedor no tiene que intervenir en cada ronda. El guardrail es únicamente que solo una cuenta de mantenedor (`admin`, `maintain` o `write`) puede invocarlo: no se permite que terceros ni PRs no autorizadas lo disparen automáticamente.
+La revisión sigue siendo parte obligatoria y automática del flujo de cada PR: el mantenedor autoriza explícitamente a sus agentes y orquestador a invocarla en su nombre usando su cuenta (`mapacho314`). Tras abrir o actualizar una PR, y tras cada push, el agente comenta `/open-code-review` o `@open-code-review`; el workflow lo acepta porque la cuenta tiene permiso de mantenedor. El mantenedor no tiene que intervenir en cada ronda. El guardrail es únicamente que solo una cuenta de mantenedor (`admin`, `maintain` o `write`) puede invocarlo: no se permite que terceros ni PRs no autorizadas lo disparen automáticamente.
 
 ## Cómo se invoca
 
