@@ -3,7 +3,7 @@
 Revalidación final de `/piscina` sobre la rama `efsierraa/piscina-ux-351`, después
 del commit de app `854e87c2` (revisión UX) y del commit de docs `5a6227b5`, encima de
 la QA anterior `683f11d4`. Contraste contra la decisión y la especificación de
-implementación del issue [#351](https://github.com/efsierraa/VIE/issues/351).
+implementación del issue [#351](https://github.com/mapacho314/VIE/issues/351).
 
 **Resultado:** pasan los 20 criterios medidos: los 12 bloques originales, el criterio
 H3 y siete criterios nuevos para la revisión UX (`UX-01` a `UX-08`, `UX-13` y

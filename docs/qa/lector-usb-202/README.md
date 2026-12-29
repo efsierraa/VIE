@@ -1,7 +1,7 @@
 # Lector USB de códigos de barras en portería
 
 Diseño UX/UI previo a la implementación del issue
-[#202](https://github.com/efsierraa/VIE/issues/202). El lector de referencia es el
+[#202](https://github.com/mapacho314/VIE/issues/202). El lector de referencia es el
 **SAT LD101R PLUS 1D láser USB** en su interfaz de fábrica USB-KB: el sistema lo ve como
 un teclado que escribe el código y termina con Enter (CR). El manual del fabricante confirma
 que USB-KB, el carácter final Enter y Code128 vienen activos por defecto.

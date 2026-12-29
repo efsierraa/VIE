@@ -205,7 +205,7 @@
   "handoff": {
     "ruta": "/soporte",
     "titulo": "Asistente: ¿Puede un niño entrar solo a la piscina?",
-    "descripcion": "Pregunta: ¿Puede un niño entrar solo a la piscina?\nRespuesta o aviso del asistente: Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.\nReferencias citadas: Piscina (https://github.com/efsierraa/VIE/wiki/piscina)\nFotos adjuntas: 1\nIdioma: Español",
+    "descripcion": "Pregunta: ¿Puede un niño entrar solo a la piscina?\nRespuesta o aviso del asistente: Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.\nReferencias citadas: Piscina (https://github.com/mapacho314/VIE/wiki/piscina)\nFotos adjuntas: 1\nIdioma: Español",
     "adjuntos": 1,
     "aviso_visible": true,
     "consentimiento_marcado": false
