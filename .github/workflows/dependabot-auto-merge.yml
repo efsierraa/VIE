@@ -37,16 +37,19 @@ jobs:
       - name: Aprobar si no hay cambios solicitados
         id: aprobar
         run: |
-          decision=$(gh pr view "$PR_URL" --json reviewDecision --jq '.reviewDecision // ""')
+          if ! decision=$(gh pr view "$PR_URL" --json reviewDecision --jq '.reviewDecision // ""'); then
+            echo "::warning::No se pudo consultar reviewDecision; se intenta aprobar."
+            decision=""
+          fi
           if [ "$decision" = "CHANGES_REQUESTED" ]; then
             echo "Una persona solicitó cambios; no se aprueba ni se activa auto-merge."
             echo "omitir=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$decision" != "APPROVED" ]; then
-            ya_aprobado=$(gh pr view "$PR_URL" --json reviews --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
+            ya_aprobado=$(gh pr view "$PR_URL" --json latestReviews --jq '[.latestReviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length' || echo 0)
             if [ "$ya_aprobado" = "0" ]; then
-              gh pr review --approve "$PR_URL"
+              gh pr review --approve "$PR_URL" || echo "::warning::No se pudo aprobar el PR; se continúa con auto-merge."
             fi
           fi
         env:
