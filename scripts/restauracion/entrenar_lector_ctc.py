@@ -88,10 +88,17 @@ def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1
         arreglo = crudo[pos:pos + n].reshape(capa["shape"])
         pos += n
         estado[capa["name"]] = torch.from_numpy(arreglo.copy())
-    faltan = set(modelo.state_dict()) - set(estado)
-    sobran = set(estado) - set(modelo.state_dict())
+    esperado_estado = modelo.state_dict()
+    faltan = set(esperado_estado) - set(estado)
+    sobran = set(estado) - set(esperado_estado)
     if faltan or sobran:
         raise ValueError(f"Capas no coinciden; faltan={sorted(faltan)} sobran={sorted(sobran)}")
+    for nombre, tensor in esperado_estado.items():
+        if tuple(estado[nombre].shape) != tuple(tensor.shape):
+            raise ValueError(
+                f"Forma inesperada en {nombre}: esperada {tuple(tensor.shape)}, "
+                f"recibida {tuple(estado[nombre].shape)}"
+            )
     modelo.load_state_dict(estado)
     return modelo, meta
 
@@ -124,7 +131,11 @@ def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) ->
 
 def cargar_checkpoint_pt(ruta: Path) -> LectorCTC1D:
     try:
-        datos = torch.load(ruta, map_location="cpu", weights_only=True)
+        try:
+            datos = torch.load(ruta, map_location="cpu", weights_only=True)
+        except TypeError:
+            # Compatibilidad con versiones antiguas de PyTorch sin weights_only.
+            datos = torch.load(ruta, map_location="cpu")
     except Exception as exc:  # noqa: BLE001 - se reporta el contexto de carga
         raise ValueError(f"No se pudo cargar el checkpoint {ruta}: {exc}") from exc
     if not isinstance(datos, dict) or "state_dict" not in datos:
@@ -161,7 +172,12 @@ def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
 
 
 def cargar_reales(dataset_dir: Path) -> dict:
-    z = np.load(dataset_dir / "real" / "perfiles.npz", allow_pickle=True)
+    z = np.load(dataset_dir / "real" / "perfiles.npz", allow_pickle=False)
+    if "split" not in z.files:
+        raise ValueError(
+            "El dataset real no contiene la columna 'split'; "
+            "regenera el dataset versionado con el esquema esperado"
+        )
     salida = {
         "x_norm": z["x_norm"].astype(np.float32),
         "y": z["y"].astype(np.float32),
@@ -215,6 +231,8 @@ def generar_sinteticos(
         )
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
+    # La distribución subpíxel conserva longitudes 6-20 de la receta original;
+    # el cubo arbitrario cubre longitudes 6-24.
     for _ in range(n_subpixel):
         texto = texto_aleatorio(rng, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", 6, 20)
         x, y, _ = dataset_sintetico.genera_perfil(
@@ -250,13 +268,15 @@ def aumentar_reales(xs, ys, copias, rng):
             y = y0.copy()
             sh = int(rng.integers(-12, 13))
             if sh:
-                relleno = np.zeros(abs(sh), dtype=np.float32)
+                relleno_y = np.zeros(abs(sh), dtype=np.float32)
                 if sh > 0:
-                    x = np.concatenate([relleno, x[:-sh]])
-                    y = np.concatenate([relleno, y[:-sh]])
+                    relleno_x = np.full(sh, x[0], dtype=np.float32)
+                    x = np.concatenate([relleno_x, x[:-sh]])
+                    y = np.concatenate([relleno_y, y[:-sh]])
                 else:
-                    x = np.concatenate([x[abs(sh):], relleno])
-                    y = np.concatenate([y[abs(sh):], relleno])
+                    relleno_x = np.full(abs(sh), x[-1], dtype=np.float32)
+                    x = np.concatenate([x[abs(sh):], relleno_x])
+                    y = np.concatenate([y[abs(sh):], relleno_y])
             ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
             salida_x[k] = normalizar_perfil(x + ruido)
             salida_y[k] = y
@@ -279,7 +299,7 @@ def _cache_coincide(z, argumentos) -> bool:
 def construir_datos(argumentos, reales):
     cache = Path(argumentos.cache_sinteticos)
     if cache.is_file() and not argumentos.rehacer_datos:
-        z = np.load(cache, allow_pickle=True)
+        z = np.load(cache, allow_pickle=False)
         if _cache_coincide(z, argumentos):
             Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
             print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
@@ -297,16 +317,17 @@ def construir_datos(argumentos, reales):
         )
         cache = Path(argumentos.cache_sinteticos)
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            cache,
-            X=Xs,
-            Y=Ys,
-            text=textos_s,
-            seed_datos=argumentos.seed_datos,
-            sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
-            sinteticos_subpixel=argumentos.sinteticos_subpixel,
-            sinteticos_base=argumentos.sinteticos_base,
-        )
+        with cache.open("wb") as archivo:
+            np.savez_compressed(
+                archivo,
+                X=Xs,
+                Y=Ys,
+                text=textos_s,
+                seed_datos=argumentos.seed_datos,
+                sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
+                sinteticos_subpixel=argumentos.sinteticos_subpixel,
+                sinteticos_base=argumentos.sinteticos_base,
+            )
     rng = np.random.default_rng(argumentos.seed_datos + 1)
     Xr, Yr = aumentar_reales(
         reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
@@ -321,9 +342,10 @@ def construir_datos(argumentos, reales):
     return X[perm], Y[perm], textos[perm]
 
 
-def validacion_sintetica(argumentos):
-    # genera_lote ya aplica la normalización percentil 2/98 y clip a [0, 1.3],
-    # igual que el normalizar() del lector JS; no se vuelve a normalizar.
+def validacion_sintetica():
+    # Conjunto fijo de 3 000 perfiles para comparar corridas; genera_lote ya
+    # aplica la normalización percentil 2/98 y clip a [0, 1.3], igual que el
+    # normalizar() del lector JS, así que no se vuelve a normalizar.
     X, Y, textos = dataset_sintetico.genera_lote(
         3000, seed=11, fijos=None, fijos_frac=0.0, w_min=1.15, w_max=3.0
     )
@@ -382,9 +404,26 @@ def lse(a, b):
 
 
 def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
-    """Beam CTC con la misma gramática Code128B que app/static/js/lector_ctc.js."""
+    """Beam CTC con la misma gramática Code128B que app/static/js/lector_ctc.js.
+
+    El ancho 24 y el top-12 por paso están fijados por la calibración de
+    `UMBRAL_CONFIANZA`; cambiar cualquiera de los dos invalida ese umbral.
+    """
     T = logp.shape[0]
     beams = {(0, ()): (0.0, -math.inf)}
+    acc_cache = {}
+
+    def acc_de(seq):
+        valor = acc_cache.get(seq)
+        if valor is not None:
+            return valor
+        acc = INICIO_B % 103
+        for i, v in enumerate(seq[1:], start=1):
+            acc = (acc + i * v) % 103
+        if len(acc_cache) > 4096:
+            acc_cache.clear()
+        acc_cache[seq] = acc
+        return acc
     for t in range(T):
         fila = logp[t]
         top = np.argpartition(fila, -top_k)[-top_k:]
@@ -422,12 +461,7 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
             if base_lp > -math.inf:
                 acumular(seq, fase, pb=base_lp + blank_lp)
             ultimo = seq[-1] if seq else -1
-            if fase != 2 and seq:
-                acc = INICIO_B % 103
-                for i, v in enumerate(seq[1:], start=1):
-                    acc = (acc + i * v) % 103
-            else:
-                acc = 0
+            acc = acc_de(seq) if fase != 2 and seq else 0
             for c in tokens:
                 lp = float(fila[c])
                 if fase == 2:
@@ -462,10 +496,10 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
     return mejor
 
 
-def evaluar_lecturas(modelo, x, textos, device, batch=128):
+def evaluar_lecturas(modelo, x, device, batch=128):
     lp = log_probs_modelo(modelo, x, device, lote=batch)
     lecturas = []
-    for i in range(len(textos)):
+    for i in range(len(x)):
         res = decodificar_beam(lp[i].T)
         lecturas.append(res)
     return lecturas
@@ -486,16 +520,23 @@ def politica(lectura_b, lectura_d, umbral):
 
 
 def resumen_lecturas(lecturas, textos):
+    """Resume decisiones aceptadas; las abstenciones se cuentan aparte.
+
+    `None` es una abstención: no suma a `exactos` ni a `fp`. `n` es el total
+    de perfiles evaluados, no el total de lecturas aceptadas.
+    """
     exactos = 0
     fp = 0
+    abstencion = 0
     for lectura, esperado in zip(lecturas, textos):
         if lectura is None:
+            abstencion += 1
             continue
         if lectura["texto"] == esperado:
             exactos += 1
         else:
             fp += 1
-    return {"exactos": exactos, "fp": fp, "n": len(textos)}
+    return {"exactos": exactos, "fp": fp, "abstencion": abstencion, "n": len(textos)}
 
 
 def calibrar_umbral(val_b, val_d, textos, fp_max=5):
@@ -516,12 +557,12 @@ def calibrar_umbral(val_b, val_d, textos, fp_max=5):
     return mejor[1], mejor[2]
 
 
-def evaluar_comparativa(b, d, datos, device, nombre="modelos"):
+def evaluar_comparativa(b, d, datos, device, nombre="D2"):
     salida = {"b_nombre": "B2", "d_nombre": nombre}
     for split in ("val", "test", "heldout"):
         textos = datos[split]["text"]
-        lb = evaluar_lecturas(b, datos[split]["x"], textos, device)
-        ld = evaluar_lecturas(d, datos[split]["x"], textos, device)
+        lb = evaluar_lecturas(b, datos[split]["x"], device)
+        ld = evaluar_lecturas(d, datos[split]["x"], device)
         salida[split] = {
             "b": resumen_lecturas(lb, textos),
             "d": resumen_lecturas(ld, textos),
@@ -552,7 +593,7 @@ def perdida_lote(modelo, xb, yb, targets, target_lengths):
     ctc = F.ctc_loss(
         lp,
         targets,
-        torch.full((xb.shape[0],), PASOS_CTC, dtype=torch.long, device=xb.device),
+        torch.full((xb.shape[0],), lp.shape[0], dtype=torch.long, device=xb.device),
         target_lengths,
         blank=BLANK,
         zero_infinity=True,
@@ -603,7 +644,7 @@ def evaluar_perdida_total(modelo, datos, device):
                 logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
                 lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
                 ctc = F.ctc_loss(
-                    lp, tb, torch.full((len(xb),), PASOS_CTC, dtype=torch.long, device=device),
+                    lp, tb, torch.full((len(xb),), lp.shape[0], dtype=torch.long, device=device),
                     lb, blank=BLANK, zero_infinity=True,
                 )
                 if aux is not None:
@@ -627,7 +668,7 @@ def entrenar(argumentos):
     dataset_dir = Path(argumentos.dataset)
     reales = cargar_reales(dataset_dir)
     X, Y, textos = construir_datos(argumentos, reales)
-    Xv_s, Yv_s, tv_s = validacion_sintetica(argumentos)
+    Xv_s, Yv_s, tv_s = validacion_sintetica()
     datos_val = {
         "val": reales["val"],
         "val_sint": {"x": Xv_s, "y": Yv_s, "text": tv_s},
@@ -695,7 +736,10 @@ def entrenar(argumentos):
         "state_dict": mejor[2],
         "epoca": mejor[1],
         "historial": historial,
-        "argumentos": vars(argumentos),
+        "argumentos": {
+            k: str(v) if isinstance(v, Path) else v
+            for k, v in vars(argumentos).items()
+        },
     }, salida)
     Path(str(salida) + ".metricas.json").write_text(
         json.dumps({"mejor_epoca": mejor[1], "historial": historial}, indent=2) + "\n",

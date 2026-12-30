@@ -77,8 +77,9 @@ class BloqueResidualCTC(nn.Module):
     """Bloque residual 1D sin activación después de la segunda convolución.
 
     Reproduce el grafo de app/static/js/lector_ctc.js: conv1 GELU -> conv2 ->
-    suma con la entrada. El orden de los módulos y sus nombres coinciden con el
-    manifiesto exportado (`bloques.i.conv1`, `bloques.i.conv2`).
+    suma con la entrada. Los kernels están fijados por el contrato de
+    `leerPesos` del lector JS: conv1 k=5 y conv2 k=3. No deben parametrizarse
+    sin actualizar el manifiesto exportado (`bloques.i.conv1`, `bloques.i.conv2`).
     """
 
     def __init__(self, ch, dil=1):
@@ -98,6 +99,9 @@ class LectorCTC1D(nn.Module):
     entrenamiento; en inferencia se descarta y se conserva la cabeza CTC.
     Los nombres de parámetros coinciden con los metadatos de
     modelo_lector_ctc_{b,d}.json y con app/static/js/lector_ctc.js.
+
+    Formas de salida: `logits` es `(B, clases, T)` (canal primero, como
+    Conv1d) y `aux` es `(B, 1, L)` con la longitud del perfil de entrada.
     """
 
     def __init__(self, c=48, aux=False, clases=108):
@@ -133,6 +137,11 @@ class LectorCTC1D(nn.Module):
     def forward(self, x, devolver_aux=False):
         h = self.stem(x)
         aux = self.aux_head(h) if self.aux_head is not None else None
+        if aux is not None and aux.shape[-1] != x.shape[-1]:
+            raise ValueError(
+                f"La cabeza auxiliar produjo longitud {aux.shape[-1]} "
+                f"para una entrada de longitud {x.shape[-1]}"
+            )
         for bloque in self.bloques:
             h = bloque(h)
         h = self.down(h)
