@@ -3,3 +3,5 @@ datasets/escaneo-guias/validar.py -text
 datasets/escaneo-guias/raw-material.json -text
 datasets/escaneo-guias/public/123metro/manifest-muestra.jsonl -text
 .githooks/* text eol=lf
+bun.lock text eol=lf
+package.json text eol=lf

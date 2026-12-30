@@ -14,16 +14,22 @@ if ! command -v bun >/dev/null 2>&1; then
   exit 1
 fi
 
+# Mantener sincronizado con engines.bun y packageManager de package.json.
 version_bun=$(bun --version 2>/dev/null || true)
-major=${version_bun%%.*}
-resto=${version_bun#*.}
-minor=${resto%%.*}
-case "${major:-x}${minor:-x}" in
-  *[!0-9]*)
+case "$version_bun" in
+  "" | *[!0-9.]* | .* | *.)
+    echo "pre-commit: no se pudo leer la versión de Bun ($version_bun)." >&2
+    exit 1
+    ;;
+  *.*) ;;
+  *)
     echo "pre-commit: no se pudo leer la versión de Bun ($version_bun)." >&2
     exit 1
     ;;
 esac
+major=${version_bun%%.*}
+resto=${version_bun#*.}
+minor=${resto%%.*}
 if [ "$major" -lt 1 ] ||
   { [ "$major" -eq 1 ] && [ "$minor" -lt 5 ]; } ||
   [ "$major" -ge 2 ]; then
