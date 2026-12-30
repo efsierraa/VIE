@@ -3,6 +3,7 @@
 # Python se lee de `.python-version`; Node se fija aquí en 22.22.3, un valor
 # concreto dentro del rango de `engines.node` en package.json (^22.22.3 || >=24.8).
 # Alternativa equivalente: pyenv + nvm leyendo `.python-version` y package.json.
+# Mantener la versión de uv alineada con `version:` de setup-uv en .github/workflows/.
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
 

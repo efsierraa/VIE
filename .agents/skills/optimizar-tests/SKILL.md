@@ -77,7 +77,7 @@ quitar aserciones, sin omitir pruebas y sin volver inestable la suite.
 - No cambies el comportamiento de producción durante esta pasada. Si el cuello de botella
   está en `app/`, abre un issue y una PR aparte.
 - No agregues `pytest-xdist`, `pytest-testmon`, `pytest-cov` ni otro plugin sin actualizar
-  `requirements.txt`, justificar la dependencia en el issue/PR y verificar CI.
+  `pyproject.toml` (y regenerar `uv.lock`), justificar la dependencia en el issue/PR y verificar CI.
 - `--lf`, `--testmon`, `-x` y `-m` sirven para iterar en local; la verificación final y el
   CI siguen ejecutando la suite completa.
 - Si la corrida no se puede completar en el entorno local, dilo en la PR con el tiempo

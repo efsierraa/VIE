@@ -10,6 +10,7 @@ on:
       - "AGENTS.md"
       - "tests/test_wiki.py"
       - "scripts/sync_wiki.py"
+      - "uv.lock"
       - ".github/workflows/wiki-sync.yml"
   workflow_dispatch:
     inputs:
@@ -81,7 +82,7 @@ jobs:
           version: "0.14.0"
           enable-cache: true
       - name: Preparar entorno con uv
-        run: uv sync --frozen
+        run: uv sync --frozen --no-dev
       - name: Publicar páginas de docs/wiki en la wiki
         shell: bash
         env:
@@ -89,4 +90,4 @@ jobs:
           VIE_WIKI_TOKEN: ${{ github.token }}
           VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
-        run: uv run --frozen python scripts/sync_wiki.py --source docs/wiki
+        run: uv run --frozen --no-dev python scripts/sync_wiki.py --source docs/wiki

@@ -69,5 +69,5 @@ jobs:
       # Retirar --ignore-vuln cuando Pillow publique una versión corregida.
       # Exporta runtime y dev del lock (igual que requirements.txt antes); se
       # auditan las versiones exactas fijadas por uv.lock.
-      - run: uv export --frozen --no-hashes --no-emit-project --output-file /tmp/requirements-audit.txt
+      - run: uv export --frozen --all-groups --no-hashes --no-emit-project --output-file /tmp/requirements-audit.txt
       - run: uv run --frozen pip-audit --desc -r /tmp/requirements-audit.txt --ignore-vuln CVE-2026-137940
