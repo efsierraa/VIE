@@ -1053,10 +1053,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   function construirGrafoGpuConLimpieza(device, modelo) {
+    const buffersAntes = new Set(estadoGpu.buffers);
     try {
       return construirGrafoGpu(device, modelo);
     } catch (err) {
-      limpiarGpu();
+      // Libera solo los buffers creados en este intento para no invalidar
+      // grafos/pesos de otros modelos ya construidos.
+      for (const buffer of Array.from(estadoGpu.buffers)) {
+        if (!buffersAntes.has(buffer)) destruirBufferGpu(buffer);
+      }
       throw err;
     }
   }

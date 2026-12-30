@@ -3685,6 +3685,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const L = 11;
     const i0 = Math.max(0, Math.floor(x0 - 2));
     const i1 = Math.min(r.length, Math.ceil(x0 + L * w + 2));
+    // Ventana de inicio demasiado corta: no hay coste que evaluar.
     const pLen = i1 - i0;
     if (pLen < 5) return Infinity;
     const base = tablaCostesSimbolo(r, x0, w, L, null);

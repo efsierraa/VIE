@@ -9,6 +9,7 @@ updates:
       - "dependencias"
   - package-ecosystem: "bun"
     directory: "/"
+    versioning-strategy: "increase-if-necessary"
     schedule:
       interval: "weekly"
     labels:

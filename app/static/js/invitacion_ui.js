@@ -249,6 +249,8 @@ function enfocarBotonCopiar() {
   if (boton) boton.focus({ preventScroll: true });
 }
 
+// alFallar permite al llamador persistir destino/aviso (sessionStorage) antes
+// de la recarga; no debe devolver estado en memoria que la recarga descarte.
 function entregarInvitacion(datos, alFallar) {
   const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
