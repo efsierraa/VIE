@@ -2961,6 +2961,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
   async function prepararAceleracion(opciones = {}) {
     const g = estadoAceleracion.gpu;
     const w = estadoAceleracion.workers;
+    const hayWorkers = estadoAceleracion.info.workers > 0;
     if (
       g.probado &&
       w.probado &&
@@ -2968,7 +2969,7 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       (!w.reintentoEn || Date.now() < w.reintentoEn) &&
       estadoAceleracion.info.gpu === g.disponible &&
       estadoAceleracion.info.workers === w.lista.length &&
-      estadoAceleracion.info.workers > 0 === w.disponibles
+      hayWorkers === w.disponibles
     ) {
       return { ...estadoAceleracion.info };
     }
