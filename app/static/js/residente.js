@@ -134,10 +134,12 @@ form.addEventListener("submit", async (e) => {
       docVisita.contenido,
     );
     if (usaDocumento && !docVisita.numero) {
-      Identificacion.marcarError(
-        form,
-        window.tSeguro("error.doc.numero_requerido"),
-      );
+      const mensajeError = window.tSeguro("error.doc.numero_requerido");
+      if (typeof Identificacion.marcarError === "function") {
+        Identificacion.marcarError(form, mensajeError);
+      } else {
+        alert(mensajeError);
+      }
       return;
     }
     data.id_tipo = docVisita.tipo;
@@ -199,9 +201,12 @@ document.querySelectorAll("[data-verqr]").forEach((btn) =>
       );
       return;
     }
-    if (r.ok && j.ok) mostrarPase(j, { puedeReenviar: true });
+    if (r.ok && j && j.ok) mostrarPase(j, { puedeReenviar: true });
     else
-      alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
+      alert(
+        (j && j.detail) ||
+          window.tSeguro("js.residente.no_abrir_pase_generico"),
+      );
   }),
 );
 

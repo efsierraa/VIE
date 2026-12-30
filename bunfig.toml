@@ -10,6 +10,8 @@ ignorePatterns = [".agents/", "app/static/js/vendor/"]
 # Los scripts del frontend son clásicos y comparten globals entre archivos que
 # las plantillas cargan en orden: las definiciones de nivel superior se usan en
 # otros archivos. Los errores atrapados sin usar no son código muerto.
+# Mantener varsIgnorePattern sincronizado con [lint.globals]: ahí se declaran
+# los globals compartidos y aquí se exime su definición de no-unused-vars.
 "no-unused-vars" = ["warn", { caughtErrors = "none", varsIgnorePattern = "^(MS_REINTENTO_CAMARA|TEXTOS_LECTOR_USB|TEXTO_ERROR_.*|TEXTO_LECTOR_USB_.*|aplicarFormatoCodigoImg|asignarCampo|avisarEnPagina|camposUbicacion|cerrarEscaner|configurarReenvioPaseCorreo|conTorreConfigurada|consumirAviso|crearCapturadorLectorUsb|crearManejadorErroresEscaneo|datosDocumentoVisita|enviarPaseWhatsapp|esErrorLectorBarras|exigirContactoVisita|hayPendiente|iniciarEscanerAmbos|limpiarReenvioPaseCorreo|mostrarAvisoCamara|mostrarErrorEnPagina|normalizarContextoConfirmacion|ocultarAviso|parrafoAvisos|procesarCodigoPorteria|procesarInvitacion|recordarAviso|recordarDestino|selectorFilaUsuario|textoPaseVisita|validarEmailOpcional|valorCampo)$" }]
 
 [lint.globals]
