@@ -35,19 +35,25 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Aprobar si no hay cambios solicitados
+        id: aprobar
         run: |
-          decision=$(gh pr view "$PR_URL" --json reviewDecision --jq '.reviewDecision // "NONE"')
+          decision=$(gh pr view "$PR_URL" --json reviewDecision --jq '.reviewDecision // ""')
           if [ "$decision" = "CHANGES_REQUESTED" ]; then
-            echo "Una persona solicitó cambios; no se aprueba automáticamente."
+            echo "Una persona solicitó cambios; no se aprueba ni se activa auto-merge."
+            echo "omitir=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$decision" != "APPROVED" ]; then
-            gh pr review --approve "$PR_URL"
+            ya_aprobado=$(gh pr view "$PR_URL" --json reviews --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
+            if [ "$ya_aprobado" = "0" ]; then
+              gh pr review --approve "$PR_URL"
+            fi
           fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Activar auto-merge
+        if: steps.aprobar.outputs.omitir != 'true'
         run: gh pr merge --auto --squash --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
