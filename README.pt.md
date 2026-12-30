@@ -1301,7 +1301,8 @@ o PostgreSQL ou introduza uma vulnerabilidade conhecida não é mesclada. O `pip
 depois de `tests` (`needs: tests`) e, se terminou há mais de 10 minutos ou `main` recebeu
 commits novos, o CI é reexecutado no SHA da PR antes do merge; o GitHub não oferece fila de
 merge para repositórios de contas pessoais. As actions estão fixadas por SHA e o Dependabot
-ativa o auto-merge em suas PRs; o merge aguarda a aprovação humana e esses checks.
+ativa o auto-merge em suas PRs e o workflow as aprova automaticamente salvo se uma pessoa
+solicitou mudanças; o merge aguarda esses checks.
 
 Enquanto o Pillow 13.0.0 não tiver uma versão corrigida publicada para `CVE-2026-137940`,
 o `pip-audit` ignora esse ID com uma exceção justificada em `ci.yml` e registrada em

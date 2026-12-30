@@ -101,7 +101,8 @@ cuando hay una dependencia real, no cuando hay prisa.
 ## Merge
 
 Solo el mantenedor (`@mapacho314`) aprueba PRs. Un agente no aprueba PRs ni activa
-auto-merge por iniciativa propia.
+auto-merge por iniciativa propia. La única excepción es la autoaprobación de PRs de
+Dependabot por `.github/workflows/dependabot-auto-merge.yml`, descrita abajo.
 
 Cuando el mantenedor solicita activar auto-merge en una PR, esa solicitud incluye su
 aprobación tácita de la PR. El agente puede activar auto-merge y completar el merge sin
@@ -125,9 +126,11 @@ que:
   antes de mergear. GitHub no ofrece cola de merge para repositorios de cuentas
   personales, así que no se usa un `pip-audit` viejo como prueba final.
 
-Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot sigue la
-misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
-puede ejecutar el merge.
+Si falta alguna condición, el agente no mergea y lo dice. Los PRs de Dependabot se
+autoaprueban con `.github/workflows/dependabot-auto-merge.yml` cuando ninguna persona
+solicitó cambios, y el workflow activa auto-merge; el merge sigue esperando `tests`,
+`pip-audit` y la rama actualizada con `main`. Si una persona solicitó cambios, la
+aprobación vuelve a ser humana y, con su autorización, el agente puede ejecutar el merge.
 
 Cuando el mantenedor escribe `enable automerge` (o pide activar auto-merge de forma
 equivalente), autoriza al agente a activar auto-merge y a fusionar las PRs de la sesión en

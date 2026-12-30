@@ -1,12 +1,25 @@
 # Auto-merge de Dependabot
 
-[`.github/workflows/dependabot-auto-merge.yml`](../.github/workflows/dependabot-auto-merge.yml) activa auto-merge (`gh pr merge --auto --squash --delete-branch`) en los PRs que abre Dependabot. No aprueba ni salta la protección: `main` exige una aprobación y los checks requeridos `tests` y `pip-audit`; `pip-audit` corre después de `tests` y antes de mergear se verifica que su resultado sea fresco.
+[`.github/workflows/dependabot-auto-merge.yml`](../.github/workflows/dependabot-auto-merge.yml) aprueba y activa auto-merge (`gh pr merge --auto --squash --delete-branch`) en los PRs que abre Dependabot. No salta la protección: `main` exige una aprobación y los checks requeridos `tests` y `pip-audit`; `pip-audit` corre después de `tests` y antes de mergear se verifica que su resultado sea fresco.
 
 ## Qué prueba el CI antes del merge
 
 El check requerido `tests` corre la suite completa dos veces: contra SQLite y contra PostgreSQL. Producción usa PostgreSQL, así que una actualización de SQLAlchemy, psycopg, FastAPI o uvicorn que rompa el arranque, las migraciones o una consulta no llega a `main`. `pip-audit` es también un check requerido: una vulnerabilidad conocida bloquea el merge aunque el resto del CI pase.
 
-La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa las notas de la versión y confirma que el cambio y sus checks corresponden a lo esperado. Si el mantenedor pide activar el auto-merge, esa solicitud cuenta como aprobación tácita según `AGENTS.md`; el agente solo completa el merge con checks frescos, Code Scanning y OpenCodeReview en verde.
+## Autoaprobación de Dependabot
+
+Los PRs de Dependabot se autoaprueban: el workflow ejecuta `gh pr review --approve` con `github-actions` cuando el autor es `dependabot[bot]` y ninguna persona solicitó cambios (`reviewDecision` distinto de `CHANGES_REQUESTED`); si el PR ya está `APPROVED`, no vuelve a aprobar. Si una persona solicitó cambios, el workflow no aprueba y el PR sigue bloqueado hasta que esa persona lo apruebe o descarte la solicitud.
+
+Para que la aprobación cuente, el repositorio tiene activada la opción «Allow GitHub Actions to create and approve pull requests» en la configuración de Actions; sin ella, `gh pr review --approve` falla con «GitHub Actions is not permitted to approve pull requests» y el PR no avanza. La opción se verifica y se activa así:
+
+```sh
+gh api repos/mapacho314/VIE/actions/permissions/workflow
+gh api -X PUT repos/mapacho314/VIE/actions/permissions/workflow \
+  -F default_workflow_permissions=read \
+  -F can_approve_pull_request_reviews=true
+```
+
+La aprobación automática vale solo para PRs de Dependabot y no relaja los checks: el merge sigue esperando `tests` y `pip-audit` en verde y la rama actualizada con `main`. Si el mantenedor pide activar el auto-merge en una PR que no es de Dependabot, esa solicitud cuenta como aprobación tácita según `AGENTS.md`; el agente solo completa el merge con checks frescos, Code Scanning y OpenCodeReview en verde.
 
 ## Checks frescos sin cola de merge
 
@@ -93,5 +106,6 @@ La política con alcance a un archivo conserva el disparador y las garantías ac
 
 ## Cómo verificar
 
-- Un PR de Dependabot debe dejar el run de `Dependabot auto-merge` en `success` y el PR con auto-merge activado, en espera de la aprobación.
+- Un PR de Dependabot debe dejar el run de `Dependabot auto-merge` en `success` y el PR con auto-merge activado; cuando `tests` y `pip-audit` terminan en verde, el PR se fusiona sin aprobación humana.
+- Un PR de Dependabot con cambios solicitados por una persona debe quedar bloqueado (`CHANGES_REQUESTED`) sin aprobación automática.
 - Un PR que no es de Dependabot debe dejar el run en `skipped` por el `if` del job, sin `startup_failure`.
