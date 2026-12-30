@@ -1305,11 +1305,21 @@ Auditoría completa y mapeo a SOC 2 / Ley 1581 en
 ```powershell
 .venv\Scripts\python -m pytest
 bun install
+bun run hooks:install
 bun test
 bun lint
 bun check
 bun fmt --check
 ```
+
+`bun run hooks:install` configura `core.hooksPath=.githooks` de forma local en el clon.
+A partir de ahí, `.githooks/pre-commit` ejecuta `bun install --frozen-lockfile
+--ignore-scripts` y `bun run precommit` (`bun fmt --check`, `bun lint`, `bun check` y
+`bun test`) en cada commit, las mismas comprobaciones del job `js`; no ejecuta `pytest`
+para no bloquear el commit con la suite completa, que sigue corriendo en CI. Si
+`bun fmt --check` falla, ejecuta `bun fmt`, añade los cambios y vuelve a intentar el
+commit. El hook se puede saltar con `git commit --no-verify`; CI sigue siendo el guardia
+final.
 
 Cada push y cada PR ejecutan en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) la
 suite completa de `pytest` contra SQLite y contra PostgreSQL, las comprobaciones de

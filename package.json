@@ -18,6 +18,8 @@
     "lint": "bun lint",
     "check": "bun check",
     "fmt": "bun fmt",
-    "fmt:check": "bun fmt --check"
+    "fmt:check": "bun fmt --check",
+    "precommit": "bun run fmt:check && bun run lint && bun run check && bun run test",
+    "hooks:install": "git config --local core.hooksPath .githooks"
   }
 }

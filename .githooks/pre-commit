@@ -1,0 +1,52 @@
+#!/bin/sh
+# Mismas comprobaciones JS/TS que el job `js` de CI. `bun fmt` arregla el
+# formato; este hook falla si hay algo pendiente para que el commit no lo suba.
+set -eu
+
+raiz=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "pre-commit: no se pudo localizar la raíz del repositorio." >&2
+  exit 1
+}
+cd "$raiz"
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "pre-commit: falta bun. Instala Bun 1.5+ (ver README)." >&2
+  exit 1
+fi
+
+# Mantener sincronizado con engines.bun y packageManager de package.json.
+version_bun=$(bun --version 2>/dev/null || true)
+case "$version_bun" in
+  "" | *[!0-9.]* | .* | *.)
+    echo "pre-commit: no se pudo leer la versión de Bun ($version_bun)." >&2
+    exit 1
+    ;;
+  *.*) ;;
+  *)
+    echo "pre-commit: no se pudo leer la versión de Bun ($version_bun)." >&2
+    exit 1
+    ;;
+esac
+major=${version_bun%%.*}
+resto=${version_bun#*.}
+minor=${resto%%.*}
+if [ "$major" -lt 1 ] ||
+  { [ "$major" -eq 1 ] && [ "$minor" -lt 5 ]; } ||
+  [ "$major" -ge 2 ]; then
+  echo "pre-commit: se requiere Bun >=1.5.0 <2 (encontrado $version_bun)." >&2
+  exit 1
+fi
+
+if ! bun install --frozen-lockfile --ignore-scripts; then
+  echo "pre-commit: bun install --frozen-lockfile --ignore-scripts falló; actualiza bun.lock o corrige las dependencias y reintenta." >&2
+  exit 1
+fi
+if [ ! -d node_modules ]; then
+  echo "pre-commit: bun install terminó sin crear node_modules." >&2
+  exit 1
+fi
+
+if ! bun run precommit; then
+  echo "pre-commit: fallaron las comprobaciones de Bun (fmt:check, lint, check, test). Si falló el formato, ejecuta 'bun fmt', añade los cambios y reintenta el commit." >&2
+  exit 1
+fi
