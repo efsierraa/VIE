@@ -1297,11 +1297,11 @@ bun fmt --check
 ```
 
 `bun run hooks:install` configure `core.hooksPath=.githooks` dans le clone. Ensuite,
-`.githooks/pre-commit` exécute `bun run precommit` (`bun fmt --check`, `bun lint`,
-`bun check` et `bun test`) à chaque commit, les mêmes contrôles que le job `js` ; il
-n’exécute pas `pytest` pour ne pas bloquer le commit avec la suite complète, qui reste
-dans le CI. Si `bun fmt --check` échoue, lancez `bun fmt`, ajoutez les modifications et
-relancez le commit.
+`.githooks/pre-commit` exécute `bun install --frozen-lockfile` et `bun run precommit`
+(`bun fmt --check`, `bun lint`, `bun check` et `bun test`) à chaque commit, les mêmes
+contrôles que le job `js` ; il n’exécute pas `pytest` pour ne pas bloquer le commit avec
+la suite complète, qui reste dans le CI. Si `bun fmt --check` échoue, lancez `bun fmt`,
+ajoutez les modifications et relancez le commit.
 
 Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL,
 les contrôles JavaScript/TypeScript avec Bun (`js` : `bun fmt --check`, `bun lint`,

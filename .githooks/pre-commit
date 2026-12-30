@@ -3,16 +3,16 @@
 # formato; este hook falla si hay algo pendiente para que el commit no lo suba.
 set -eu
 
-cd "$(git rev-parse --show-toplevel)"
+raiz=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "pre-commit: no se pudo localizar la raíz del repositorio." >&2
+  exit 1
+}
+cd "$raiz"
 
 if ! command -v bun >/dev/null 2>&1; then
-  echo "pre-commit: falta bun. Instala Bun 1.5+ (ver README) y ejecuta bun install --frozen-lockfile." >&2
+  echo "pre-commit: falta bun. Instala Bun 1.5+ (ver README)." >&2
   exit 1
 fi
 
-if [ ! -d node_modules ]; then
-  echo "pre-commit: faltan dependencias JS. Ejecuta bun install --frozen-lockfile." >&2
-  exit 1
-fi
-
+bun install --frozen-lockfile --silent
 bun run precommit

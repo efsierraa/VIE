@@ -1301,11 +1301,11 @@ bun fmt --check
 ```
 
 `bun run hooks:install` configura `core.hooksPath=.githooks` no clone. A partir daí,
-`.githooks/pre-commit` executa `bun run precommit` (`bun fmt --check`, `bun lint`,
-`bun check` e `bun test`) em cada commit, as mesmas verificações do job `js`; não executa
-`pytest` para não bloquear o commit com a suíte completa, que continua no CI. Se
-`bun fmt --check` falhar, execute `bun fmt`, adicione as mudanças e tente o commit
-novamente.
+`.githooks/pre-commit` executa `bun install --frozen-lockfile` e `bun run precommit`
+(`bun fmt --check`, `bun lint`, `bun check` e `bun test`) em cada commit, as mesmas
+verificações do job `js`; não executa `pytest` para não bloquear o commit com a suíte
+completa, que continua no CI. Se `bun fmt --check` falhar, execute `bun fmt`, adicione as
+mudanças e tente o commit novamente.
 
 Cada push e cada PR executam em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) a
 suíte completa de `pytest` contra SQLite e contra PostgreSQL, as verificações de
