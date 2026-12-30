@@ -334,16 +334,8 @@ if (paseHistorialCard) {
       r = await fetch(url);
     } catch (error) {
       console.error("pedir pase historial:", error);
-      const err = new Error(window.t("js.historial.no_conectar"), {
-        cause: error,
-      });
-      if (!("cause" in err)) {
-        Object.defineProperty(err, "cause", {
-          value: error,
-          writable: true,
-          configurable: true,
-        });
-      }
+      const err = new Error(window.t("js.historial.no_conectar"));
+      err.cause = error;
       throw err;
     }
     const j = await r.json().catch(() => ({}));
