@@ -14,5 +14,33 @@ if ! command -v bun >/dev/null 2>&1; then
   exit 1
 fi
 
-bun install --frozen-lockfile --silent
-bun run precommit
+version_bun=$(bun --version 2>/dev/null || true)
+major=${version_bun%%.*}
+resto=${version_bun#*.}
+minor=${resto%%.*}
+case "${major:-x}${minor:-x}" in
+  *[!0-9]*)
+    echo "pre-commit: no se pudo leer la versión de Bun ($version_bun)." >&2
+    exit 1
+    ;;
+esac
+if [ "$major" -lt 1 ] ||
+  { [ "$major" -eq 1 ] && [ "$minor" -lt 5 ]; } ||
+  [ "$major" -ge 2 ]; then
+  echo "pre-commit: se requiere Bun >=1.5.0 <2 (encontrado $version_bun)." >&2
+  exit 1
+fi
+
+if ! bun install --frozen-lockfile; then
+  echo "pre-commit: bun install --frozen-lockfile falló; actualiza bun.lock o corrige las dependencias y reintenta." >&2
+  exit 1
+fi
+if [ ! -d node_modules ]; then
+  echo "pre-commit: bun install terminó sin crear node_modules." >&2
+  exit 1
+fi
+
+if ! bun run precommit; then
+  echo "pre-commit: fallaron las comprobaciones de Bun (fmt:check, lint, check, test). Si falló el formato, ejecuta 'bun fmt', añade los cambios y reintenta el commit." >&2
+  exit 1
+fi
