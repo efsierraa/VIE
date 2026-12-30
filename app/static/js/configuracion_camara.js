@@ -705,6 +705,17 @@
       });
   }
 
+  function textoRestauracionDelApi(api) {
+    if (!api) return "";
+    if (typeof api.textoRestauracionDesactivada === "function") {
+      return api.textoRestauracionDesactivada();
+    }
+    if (typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string") {
+      return api.TEXTO_RESTAURACION_DESACTIVADA;
+    }
+    return "";
+  }
+
   function actualizarEstadoRestauracion() {
     const checkbox = elemento("config-camara-restauracion-ia");
     if (!checkbox) {
@@ -726,12 +737,7 @@
       return;
     }
     if (api) falloRestauracion = false;
-    const textoApi =
-      api && typeof api.textoRestauracionDesactivada === "function"
-        ? api.textoRestauracionDesactivada()
-        : api && typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string"
-          ? api.TEXTO_RESTAURACION_DESACTIVADA
-          : "";
+    const textoApi = textoRestauracionDelApi(api);
     const base = textoApi || textoRestauracionInicial;
     estado.textContent = base;
     estado.hidden = activa || !base;
@@ -1023,12 +1029,9 @@
     const select = elemento("config-camara-select");
     const permitir = elemento("config-camara-permitir");
     const cerrar = elemento("config-camara-cerrar");
-    const foco =
-      select && !select.disabled
-        ? select
-        : permitir && !permitir.hidden
-          ? permitir
-          : cerrar;
+    let foco = cerrar;
+    if (select && !select.disabled) foco = select;
+    else if (permitir && !permitir.hidden) foco = permitir;
     let activo;
     try {
       activo = typeof document !== "undefined" ? document.activeElement : null;
