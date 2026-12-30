@@ -5,6 +5,8 @@
     "module": "Preserve",
     "moduleResolution": "bundler",
     "allowJs": true,
+    // checkJs=false: los JS se validan solo por sintaxis; strict queda activo
+    // para los TS y para cuando se habilite checkJs.
     "checkJs": false,
     "noEmit": true,
     "strict": true,

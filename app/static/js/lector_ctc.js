@@ -1052,6 +1052,15 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     };
   }
 
+  function construirGrafoGpuConLimpieza(device, modelo) {
+    try {
+      return construirGrafoGpu(device, modelo);
+    } catch (err) {
+      limpiarGpu();
+      throw err;
+    }
+  }
+
   function enColaGpu(tarea) {
     const promesa = estadoGpu.cola.catch(() => undefined).then(tarea);
     estadoGpu.cola = promesa.then(
@@ -1073,14 +1082,10 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
     const pipeline = estadoGpu.pipeline;
     if (!device || !pipeline) throw new Error("WebGPU no disponible");
     if (!estadoGpu.grafos.has(modelo)) {
-      let construido;
-      try {
-        construido = construirGrafoGpu(device, modelo);
-      } catch (err) {
-        limpiarGpu();
-        throw err;
-      }
-      estadoGpu.grafos.set(modelo, construido);
+      estadoGpu.grafos.set(
+        modelo,
+        construirGrafoGpuConLimpieza(device, modelo),
+      );
     }
     const grafo = estadoGpu.grafos.get(modelo);
     if (grafo.T !== PASOS_CTC) {

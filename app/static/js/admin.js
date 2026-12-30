@@ -102,11 +102,7 @@ if (form) {
       if (r.ok && j.ok) {
         exito = true;
         if (typeof procesarInvitacion === "function") {
-          const resultado = procesarInvitacion(
-            j,
-            window.t("js.admin.pendiente_sin_enlace"),
-          );
-          if (!resultado) location.reload();
+          procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"));
         } else {
           const usuario = String(data.username || "")
             .trim()
@@ -159,11 +155,10 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
       }
       exito = true;
       if (typeof procesarInvitacion === "function") {
-        const resultado = procesarInvitacion(
+        procesarInvitacion(
           j,
           window.t("js.admin.invitacion_regenerada_sin_enlace"),
         );
-        if (!resultado) location.reload();
       } else {
         alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
         location.reload();

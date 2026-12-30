@@ -1501,11 +1501,19 @@
     }
 
     function cargaModelosDesdeApi(api) {
-      if (typeof api.cargarModelos === "function") return api.cargarModelos();
-      if (typeof api.cargarModelo === "function") {
-        // La rama legada de un solo modelo también se normaliza a arreglo para
-        // compartir el mismo contrato con el resto del flujo.
-        return api.cargarModelo().then((m) => (m ? [m] : null));
+      try {
+        if (typeof api.cargarModelos === "function") return api.cargarModelos();
+        if (typeof api.cargarModelo === "function") {
+          // La rama legada de un solo modelo también se normaliza a arreglo
+          // para compartir el mismo contrato con el resto del flujo.
+          return api.cargarModelo().then((m) => (m ? [m] : null));
+        }
+      } catch (err) {
+        console.error("cargar modelo de restauración:", err);
+        emitirEventoIA(TIPOS_EVENTO_IA.modeloError, {
+          error: err && err.message ? err.message : String(err),
+        });
+        return null;
       }
       return null;
     }

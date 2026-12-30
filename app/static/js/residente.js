@@ -139,7 +139,10 @@ form.addEventListener("submit", async (e) => {
     );
     if (usaDocumento && !docVisita.numero) {
       const mensajeError = window.tSeguro("error.doc.numero_requerido");
-      if (typeof Identificacion.marcarError === "function") {
+      if (
+        window.Identificacion &&
+        typeof Identificacion.marcarError === "function"
+      ) {
         Identificacion.marcarError(form, mensajeError);
       } else {
         alert(mensajeError);
