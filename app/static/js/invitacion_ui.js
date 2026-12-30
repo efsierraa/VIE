@@ -249,10 +249,11 @@ function enfocarBotonCopiar() {
   if (boton) boton.focus({ preventScroll: true });
 }
 
-function entregarInvitacion(datos) {
+function entregarInvitacion(datos, alFallar) {
   const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
     alert(window.t("js.invitacion.invalido"));
+    if (typeof alFallar === "function") alFallar();
     location.reload();
     return;
   }
@@ -262,6 +263,7 @@ function entregarInvitacion(datos) {
     olvidarPendiente();
     if (!mostrarInvitacion(payload)) {
       alert(window.t("js.invitacion.no_mostrar"));
+      if (typeof alFallar === "function") alFallar();
       location.reload();
       return;
     }
@@ -274,14 +276,15 @@ function entregarInvitacion(datos) {
   location.reload();
 }
 
-function procesarInvitacion(respuesta, mensajeSinEnlace) {
+function procesarInvitacion(respuesta, mensajeSinEnlace, alFallar) {
   const datos = datosInvitacion(respuesta);
   if (!datos) {
     alert(mensajeSinEnlace);
+    if (typeof alFallar === "function") alFallar();
     location.reload();
     return;
   }
-  entregarInvitacion(datos);
+  entregarInvitacion(datos, alFallar);
 }
 
 const pendienteInvitacion = leerPendiente();

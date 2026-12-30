@@ -166,4 +166,9 @@ ignorePatterns = [
 [test]
 # Solo las pruebas del proyecto; las habilidades versionadas traen sus propias
 # pruebas con node:test y no forman parte de la suite de VIE.
-pathIgnorePatterns = [".agents/**", "ignored/**", "node_modules/**"]
+pathIgnorePatterns = [
+  ".agents/**",
+  "ignored/**",
+  "node_modules/**",
+  "tests/e2e/**",
+]

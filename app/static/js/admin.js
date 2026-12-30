@@ -6,6 +6,18 @@ function recordarDestinoCuenta(usuario) {
   recordarDestino(selectorFilaUsuario(usuario) || "#cuentas", "#cuentas");
 }
 
+function recordarCuentaPendiente(data) {
+  const usuario = String((data && data.username) || "")
+    .trim()
+    .toLowerCase();
+  recordarDestinoCuenta(usuario);
+  recordarAviso(
+    usuario
+      ? window.t("js.admin.cuenta_pendiente_usuario", { usuario })
+      : window.t("js.admin.cuenta_pendiente"),
+  );
+}
+
 function mostrarAvisoPendiente() {
   const texto = consumirAviso();
   if (!texto) return;
@@ -102,17 +114,11 @@ if (form) {
       if (r.ok && j.ok) {
         exito = true;
         if (typeof procesarInvitacion === "function") {
-          procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"));
-        } else {
-          const usuario = String(data.username || "")
-            .trim()
-            .toLowerCase();
-          recordarDestinoCuenta(usuario);
-          recordarAviso(
-            usuario
-              ? window.t("js.admin.cuenta_pendiente_usuario", { usuario })
-              : window.t("js.admin.cuenta_pendiente"),
+          procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"), () =>
+            recordarCuentaPendiente(data),
           );
+        } else {
+          recordarCuentaPendiente(data);
           location.reload();
         }
       } else alert(j.detail || window.t("js.admin.error_crear_cuenta"));
