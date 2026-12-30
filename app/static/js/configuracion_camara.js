@@ -245,14 +245,6 @@
     return null;
   }
 
-  function almacenLocalSeguro() {
-    try {
-      return almacenLocal();
-    } catch (err) {
-      return null;
-    }
-  }
-
   function enfocar(el) {
     if (!el || typeof el.focus !== "function") return false;
     try {
@@ -1877,7 +1869,7 @@
 
   function manejarStorage(evento) {
     const e = evento || {};
-    const almacen = almacenLocalSeguro();
+    const almacen = almacenLocal();
     // Sin almacenamiento local accesible no se puede comparar el origen del
     // evento; se evita aplicar cambios de DOM o cargar/liberar módulos.
     if (!almacen) return;

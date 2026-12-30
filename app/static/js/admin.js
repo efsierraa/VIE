@@ -91,7 +91,7 @@ if (form) {
       return;
     const boton = form.querySelector("button[type=submit]");
     bloquearBoton(boton);
-    let recargando = false;
+    let exito = false;
     try {
       const r = await fetch("/api/users", {
         method: "POST",
@@ -101,7 +101,7 @@ if (form) {
       const j = await leerJson(r);
       if (r.ok && j.ok) {
         if (typeof procesarInvitacion === "function") {
-          recargando =
+          exito =
             procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace")) ===
             true;
         } else {
@@ -115,13 +115,13 @@ if (form) {
               : window.t("js.admin.cuenta_pendiente"),
           );
           location.reload();
-          recargando = true;
+          exito = true;
         }
       } else alert(j.detail || window.t("js.admin.error_crear_cuenta"));
     } catch (error) {
       alert(window.t("js.admin.error_red_crear_cuenta"));
     } finally {
-      if (!recargando) liberarBoton(boton);
+      if (!exito) liberarBoton(boton);
     }
   });
 }
@@ -144,7 +144,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
     )
       return;
     bloquearBoton(btn);
-    let recargando = false;
+    let exito = false;
     try {
       const r = await fetch(
         "/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion",
@@ -156,7 +156,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
         return;
       }
       if (typeof procesarInvitacion === "function") {
-        recargando =
+        exito =
           procesarInvitacion(
             j,
             window.t("js.admin.invitacion_regenerada_sin_enlace"),
@@ -164,14 +164,14 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
       } else {
         alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
         location.reload();
-        recargando = true;
+        exito = true;
       }
     } catch (error) {
       alert(window.t("js.admin.error_red_regenerar"));
       location.reload();
-      recargando = true;
+      exito = true;
     } finally {
-      if (!recargando) liberarBoton(btn);
+      if (!exito) liberarBoton(btn);
     }
   }),
 );

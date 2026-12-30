@@ -266,7 +266,7 @@ function entregarInvitacion(datos) {
     mostrarEstadoInvitacion(window.t("js.invitacion.copia_ahora"), "error");
     irAlResultado(DESTINO_INVITACION, { enfocar: false });
     enfocarBotonCopiar();
-    return false;
+    return true;
   }
   recordarDestino(DESTINO_INVITACION);
   location.reload();
