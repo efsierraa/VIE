@@ -340,14 +340,16 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "scripts/sync_wiki.py" in workflow
     assert ".github/workflows/wiki-sync.yml" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
-    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7" in workflow
-    assert 'python-version: "3.15"' in workflow
+    assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in workflow
+    assert 'version: "0.14.0"' in workflow
+    assert "enable-cache: true" in workflow
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow
-    assert "pip install -r requirements-wiki.txt" in workflow
-    assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.2.0"
-    assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
+    assert "uv sync --frozen" in workflow
+    assert "uv run --frozen python -m pytest --noconftest tests/test_wiki.py -q" in workflow
+    assert "requirements-wiki.txt" not in workflow
+    assert not (ROOT / "requirements-wiki.txt").exists()
     assert "dry_run:" in workflow
     assert "VIE_WIKI_DRY_RUN: \"false\"" not in workflow
     assert "x-access-token" not in workflow
@@ -362,8 +364,6 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "group: wiki-sync-publish-${{ github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
     assert "cancel-in-progress: false" in workflow
-    assert "cache: pip" in workflow
-    assert "cache-dependency-path: requirements-wiki.txt" in workflow
     assert "shell: bash" in workflow
     assert "needs: validate" in workflow
     assert "  validate:" in workflow

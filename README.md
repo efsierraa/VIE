@@ -882,21 +882,20 @@ que hay que corregir.
 
 ## Empezar en local
 
-> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`) y Node `^22.22.3 || >=24.8` (`package.json`). Si usas [mise](https://mise.jdx.dev), `mise install` deja ambas listas a partir de `.mise.toml` y `.python-version`; si no, instala Python y Node manualmente (pyenv + nvm son equivalentes).
+> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`) y uv 0.14.0 (`.mise.toml`). Si usas [mise](https://mise.jdx.dev), `mise install` deja las tres listas; si no, instala Python, Node y [uv](https://docs.astral.sh/uv/) manualmente (pyenv + nvm son equivalentes para Python y Node).
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
+uv sync
 
 # secreto local (no reutilizar este valor en producción)
 $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 
 # crear el superadministrador de plataforma (la clave se lee del entorno)
 $env:VIE_SEED_CLAVE = "una-clave-segura"
-.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+uv run python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
 # levantar el servidor (sin proxy headers de uvicorn: la IP sale del socket)
-.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
+uv run python -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Abre `http://127.0.0.1:8000`.
@@ -1043,7 +1042,7 @@ navegador no envía cookies `Secure` por HTTP y el login falla.
 Railway ejecuta el servicio y el Postgres del proyecto. El repo incluye
 [`railpack.json`](railpack.json), que fija el arranque de uvicorn con `--no-proxy-headers`, y
 [`.python-version`](.python-version), que fija Python 3.15.3. Railpack detecta
-`requirements.txt` y construye la imagen sin `Dockerfile` propio. El plan Free de Railway
+`pyproject.toml` y `uv.lock` y construye la imagen con uv sin `Dockerfile` propio. El plan Free de Railway
 cuesta 0 USD al mes, incluye 5 USD de uso mensual y suspende los servicios tras 5–10
 minutos sin tráfico saliente; la siguiente solicitud los despierta.
 
@@ -1103,7 +1102,7 @@ minutos sin tráfico saliente; la siguiente solicitud los despierta.
      inyecta. La app usa `RAILWAY_GIT_COMMIT_SHA` en `/health` y en los reportes.
 4. En **Settings → Deploy → Healthcheck Path**, define `/health`. El endpoint valida app,
    base de datos y commit, y no consume el límite de tasa.
-5. Haz **Deploy**. El primer build instala `requirements.txt` (~2 min). HTTPS está
+5. Haz **Deploy**. El primer build instala las dependencias fijadas en `uv.lock`. HTTPS está
    incluido, así que la cámara del guarda funciona. Si el deploy falla, revisa los logs de
    build; si la app arranca pero `/health` da 503, revisa `VIE_DATABASE_URL` y que el
    servicio Postgres esté activo.

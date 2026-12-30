@@ -147,7 +147,7 @@ Los bloques de la tarjeta enlazan al lugar donde la superadministración actúa 
 La ciudad se estima sin llamadas externas por visita:
 
 1. **Base local MMDB** en `VIE_GEOIP_DB` (MaxMind GeoLite2 City o DB-IP City Lite),
-   leída con `geoip2` (incluido en `requirements.txt`). Solo se consultan IPs globales; las
+   leída con `geoip2` (declarado en `pyproject.toml`). Solo se consultan IPs globales; las
    privadas, loopback o inválidas quedan sin ciudad. La IP no se persiste ni se registra.
 2. **Cabeceras de borde** `CF-IPCity`/`CF-IPCountry` únicamente si
    `VIE_CLIENT_IP_HEADER=cf-connecting-ip`, `VIE_TRUSTED_PROXIES` está definido y el peer

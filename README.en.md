@@ -423,21 +423,20 @@ Existing data migrates automatically on startup to "Main organization / Main com
 
 ## Run locally
 
-> Tool versions: the repo pins Python 3.15.3 (`.python-version`) and Node `^22.22.3 || >=24.8` (`package.json`). If you use [mise](https://mise.jdx.dev), `mise install` sets up both from `.mise.toml` and `.python-version`; otherwise install Python and Node manually (pyenv + nvm are equivalent).
+> Tool versions: the repo pins Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`), and uv 0.14.0 (`.mise.toml`). If you use [mise](https://mise.jdx.dev), `mise install` sets up all three; otherwise install Python, Node, and [uv](https://docs.astral.sh/uv/) manually (pyenv + nvm are equivalent for Python and Node).
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
+uv sync
 
 # local secret (do not reuse this value in production)
 $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 
 # create the platform superadministrator (the password is read from the environment)
 $env:VIE_SEED_CLAVE = "una-clave-segura"
-.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+uv run python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
 # start the server (without uvicorn proxy headers: client IP comes from the socket)
-.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
+uv run python -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Open `http://127.0.0.1:8000`.
@@ -554,7 +553,7 @@ Do not disable TLS verification to remove the warning: neither `verify=False` in
 
 ## Free deployment
 
-Railway runs the service and the project's Postgres. The repo includes [`railpack.json`](railpack.json), which fixes the uvicorn start command with `--no-proxy-headers`, and [`.python-version`](.python-version), which pins Python 3.15.3. Railpack detects `requirements.txt` and builds the image without a custom `Dockerfile`. Railway's Free plan costs USD 0 per month, includes USD 5 of monthly usage, and suspends services after 5–10 minutes without outbound traffic; the next request wakes them.
+Railway runs the service and the project's Postgres. The repo includes [`railpack.json`](railpack.json), which fixes the uvicorn start command with `--no-proxy-headers`, and [`.python-version`](.python-version), which pins Python 3.15.3. Railpack detects `pyproject.toml` and `uv.lock` and builds the image with uv without a custom `Dockerfile`. Railway's Free plan costs USD 0 per month, includes USD 5 of monthly usage, and suspends services after 5–10 minutes without outbound traffic; the next request wakes them.
 
 > **SMTP email on the free plan.** On Railway, Free, Trial, and Hobby plans block outbound SMTP; Pro and above enables it and requires redeploying the service. `Test connection` and SMTP sends fail even if Gmail is configured correctly, and invitations remain available as a manual link. For automatic email, upgrade to Pro or integrate an HTTPS API provider, which is not implemented today. Gmail requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
@@ -579,7 +578,7 @@ Railway runs the service and the project's Postgres. The repo includes [`railpac
    - Optional: `VIE_MERCADOPAGO_ACCESS_TOKEN_PROD`, `VIE_MERCADOPAGO_WEBHOOK_SECRET_PROD`, and the legacy `VIE_SMTP_*`, `VIE_WHATSAPP_*` variables if you come from environment-based configuration.
    - Do not set `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_GIT_COMMIT_SHA`, or `PORT`: Railway injects them. The app uses `RAILWAY_GIT_COMMIT_SHA` in `/health` and in reports.
 4. In **Settings → Deploy → Healthcheck Path**, set `/health`. The endpoint checks the app, database, and commit, and does not consume the rate limit.
-5. Click **Deploy**. The first build installs `requirements.txt` (~2 min). HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.
+5. Click **Deploy**. The first build installs the dependencies pinned in `uv.lock`. HTTPS is included, so the guard's camera works. If the deploy fails, check the build logs; if the app starts but `/health` returns 503, check `VIE_DATABASE_URL` and that the Postgres service is running.
 
 > **Variables and blueprint.** The repo does not include a Railway blueprint: build and start live in `railpack.json`, and variables and secrets are defined in the service panel. `railpack.json` installs `git` in the runtime so the support assistant can clone the wiki.
 
