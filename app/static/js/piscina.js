@@ -313,7 +313,8 @@ function nuevaFilaNino(numero, prefijo) {
 
   const error = document.createElement("p");
   error.className = "piscina-error-campo";
-  error.id = "pis-nino-error-" + prefijo + "-" + ++secuenciaErrorNino;
+  const secuencia = ++secuenciaErrorNino;
+  error.id = "pis-nino-error-" + prefijo + "-" + secuencia;
   error.setAttribute("role", "alert");
   error.hidden = true;
   fila.appendChild(error);
