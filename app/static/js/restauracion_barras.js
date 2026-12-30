@@ -3955,8 +3955,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
       opciones,
     );
     if (!geom) return null;
-    const x0 = geom.x0,
-      w = geom.w;
+    const x0 = geom.x0;
+    const w = geom.w;
     const ci = costeInicio(restaurado, x0, w, bits);
     if (!isFinite(ci)) return null;
     const maxN = opciones.maxLargo || 45;

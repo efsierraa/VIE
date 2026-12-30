@@ -118,7 +118,11 @@ form.addEventListener("submit", async (e) => {
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docVisita = null;
   try {
-    if (window.Identificacion && typeof Identificacion.leer === "function") {
+    if (window.Identificacion) {
+      if (typeof Identificacion.leer !== "function") {
+        alert(window.tSeguro("js.comun.error_leer_id"));
+        return;
+      }
       docVisita = Identificacion.leer(form);
     }
   } catch (err) {
@@ -257,8 +261,10 @@ if (contactoForm) {
       );
       return;
     }
-    if (!(r.ok && j.ok)) {
-      alert(j.detail || window.tSeguro("js.comun.error_guardar_contacto"));
+    if (!(r.ok && j && j.ok)) {
+      alert(
+        (j && j.detail) || window.tSeguro("js.comun.error_guardar_contacto"),
+      );
       return;
     }
     if (j.visit) {
