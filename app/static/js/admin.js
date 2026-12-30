@@ -91,7 +91,6 @@ if (form) {
       return;
     const boton = form.querySelector("button[type=submit]");
     bloquearBoton(boton);
-    let exito = false;
     try {
       const r = await fetch("/api/users", {
         method: "POST",
@@ -100,7 +99,6 @@ if (form) {
       });
       const j = await leerJson(r);
       if (r.ok && j.ok) {
-        exito = true;
         if (typeof procesarInvitacion === "function") {
           procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"));
         } else {
@@ -119,7 +117,7 @@ if (form) {
     } catch (error) {
       alert(window.t("js.admin.error_red_crear_cuenta"));
     } finally {
-      if (!exito) liberarBoton(boton);
+      liberarBoton(boton);
     }
   });
 }
@@ -142,7 +140,6 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
     )
       return;
     bloquearBoton(btn);
-    let exito = false;
     try {
       const r = await fetch(
         "/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion",
@@ -153,7 +150,6 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
         alert(j.detail || window.t("js.admin.error_regenerar"));
         return;
       }
-      exito = true;
       if (typeof procesarInvitacion === "function") {
         procesarInvitacion(
           j,
@@ -165,10 +161,9 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
       }
     } catch (error) {
       alert(window.t("js.admin.error_red_regenerar"));
-      exito = true;
       location.reload();
     } finally {
-      if (!exito) liberarBoton(btn);
+      liberarBoton(btn);
     }
   }),
 );
