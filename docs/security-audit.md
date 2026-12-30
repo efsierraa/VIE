@@ -12,7 +12,7 @@ La skill está versionada en `.agents/skills/security-audit/`, fijada en `skills
 |---|---|---|
 | Guía | Preguntas, revisión de un archivo o flujo concreto. | Lee el código indicado, contrasta límites de confianza y reporta hallazgos con evidencia; no crea archivos de auditoría ni lanza agentes masivos. |
 | Diff review | PR que toca autenticación, sesiones, permisos, PII, pagos, webhooks, CSP, subidas o dependencias. | Revisa el diff contra la base y el código que lo llama; los hallazgos confirmados se corrigen o se rechazan con motivo técnico en la PR. |
-| Auditoría completa | Pedido explícito con alcance y presupuesto. | Ejecuta primero `node .agents/skills/security-audit/advise.cjs --repo .`, acota unidades si hace falta, reparte paquetes y consolida resultados. |
+| Auditoría completa | Pedido explícito con alcance y presupuesto. | Ejecuta primero `bun .agents/skills/security-audit/advise.cjs --repo .`, acota unidades si hace falta, reparte paquetes y consolida resultados. |
 
 La revisión es de solo lectura sobre el repositorio: no lee `.env`, `ignored/secrets.env`,
 variables de entorno del host ni secretos; no consulta producción ni endpoints vivos; no

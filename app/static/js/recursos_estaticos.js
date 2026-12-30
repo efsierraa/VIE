@@ -5,13 +5,20 @@
   "use strict";
 
   function urlMeta(nombreMeta) {
-    if (typeof document === "undefined" || typeof document.querySelector !== "function") return "";
+    if (
+      typeof document === "undefined" ||
+      typeof document.querySelector !== "function"
+    )
+      return "";
     const meta = document.querySelector(`meta[name="${nombreMeta}"]`);
     if (!meta || typeof meta.getAttribute !== "function") return "";
     const valor = meta.getAttribute("content") || "";
     if (!valor) return "";
     try {
-      const origen = typeof window !== "undefined" && window.location ? window.location.origin : "";
+      const origen =
+        typeof window !== "undefined" && window.location
+          ? window.location.origin
+          : "";
       if (!origen) return "";
       const destino = new URL(valor, origen);
       if (destino.origin !== origen) return "";

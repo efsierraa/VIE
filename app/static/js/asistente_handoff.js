@@ -29,7 +29,8 @@
   function nombreIdioma(idioma, traducir) {
     const clave = `idioma.nombre.${idioma}`;
     const traducido = typeof traducir === "function" ? traducir(clave) : "";
-    if (typeof traducido === "string" && traducido && traducido !== clave) return traducido;
+    if (typeof traducido === "string" && traducido && traducido !== clave)
+      return traducido;
     if (idioma === "pt") return "Português (Brasil)";
     if (idioma === "en") return "English (United States)";
     if (idioma === "fr") return "Français (Canada)";
@@ -60,14 +61,16 @@
     const idioma = normalizarIdioma(datos.idioma);
     const pregunta = recortar(datos.pregunta, 500);
     const respuesta = recortar(datos.respuesta, 4000);
-    const referencias = (Array.isArray(datos.referencias) ? datos.referencias : [])
+    const referencias = (
+      Array.isArray(datos.referencias) ? datos.referencias : []
+    )
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const titulo = recortarTitulo(item.titulo, 160);
         let url = recortarUrl(item.url);
         if (url && !/^https?:\/\//i.test(url)) url = "";
         if (!titulo && !url) return null;
-        return {titulo, url};
+        return { titulo, url };
       })
       .filter(Boolean)
       .slice(0, MAX_REFERENCIAS);
@@ -75,15 +78,17 @@
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const dataUrl = typeof item.data_url === "string" ? item.data_url : "";
-        if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUrl)) return null;
+        if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUrl))
+          return null;
         return {
           nombre: recortar(item.nombre, 120).replace(/[\r\n]+/g, " ") || "foto",
-          data_url: dataUrl
+          data_url: dataUrl,
         };
       })
       .filter(Boolean)
       .slice(0, MAX_FOTOS);
-    if (!pregunta && !respuesta && !referencias.length && !fotos.length) return null;
+    if (!pregunta && !respuesta && !referencias.length && !fotos.length)
+      return null;
     const payload = {
       version: 1,
       creado_en: creadoEn,
@@ -91,7 +96,7 @@
       pregunta,
       respuesta,
       referencias,
-      fotos
+      fotos,
     };
     if (datos.fotos_omitidas === true) payload.fotos_omitidas = true;
     return payload;
@@ -114,7 +119,10 @@
     };
     if (intentar(payload)) return "completo";
     if (Array.isArray(payload.fotos) && payload.fotos.length) {
-      const sinFotos = Object.assign({}, payload, {fotos: [], fotos_omitidas: true});
+      const sinFotos = Object.assign({}, payload, {
+        fotos: [],
+        fotos_omitidas: true,
+      });
       if (intentar(sinFotos)) return "sin_fotos";
     }
     return "error";
@@ -127,7 +135,8 @@
       const crudo = almacen.getItem(CLAVE_SOPORTE);
       if (!crudo) return null;
       const datos = JSON.parse(crudo);
-      if (!datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+      if (!datos || typeof datos !== "object" || Array.isArray(datos))
+        return null;
       const creado = Number(datos.creado_en);
       if (
         !Number.isFinite(creado) ||
@@ -171,44 +180,60 @@
     const idioma = normalizarIdioma(fuente.idioma);
     const pregunta = recortar(fuente.pregunta, 500);
     const respuesta = recortar(fuente.respuesta, 4000);
-    const referencias = (Array.isArray(fuente.referencias) ? fuente.referencias : [])
+    const referencias = (
+      Array.isArray(fuente.referencias) ? fuente.referencias : []
+    )
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const titulo = recortarTitulo(item.titulo, 160);
         let url = recortarUrl(item.url);
         if (url && !/^https?:\/\//i.test(url)) url = "";
         if (!titulo && !url) return null;
-        return {titulo, url};
+        return { titulo, url };
       })
       .filter(Boolean)
       .slice(0, MAX_REFERENCIAS);
-    const fotos = (Array.isArray(fuente.fotos) ? fuente.fotos : []).slice(0, MAX_FOTOS);
+    const fotos = (Array.isArray(fuente.fotos) ? fuente.fotos : []).slice(
+      0,
+      MAX_FOTOS,
+    );
     const lineas = [];
-    if (pregunta) lineas.push(t("js.soporte.handoff_pregunta", {texto: pregunta}));
-    if (respuesta) lineas.push(t("js.soporte.handoff_respuesta", {texto: respuesta}));
+    if (pregunta)
+      lineas.push(t("js.soporte.handoff_pregunta", { texto: pregunta }));
+    if (respuesta)
+      lineas.push(t("js.soporte.handoff_respuesta", { texto: respuesta }));
     if (referencias.length) {
       const lista = referencias
-        .map((item) => item.url ? `${item.titulo || item.url} (${item.url})` : item.titulo)
+        .map((item) =>
+          item.url ? `${item.titulo || item.url} (${item.url})` : item.titulo,
+        )
         .join("; ");
-      lineas.push(t("js.soporte.handoff_referencias", {lista}));
+      lineas.push(t("js.soporte.handoff_referencias", { lista }));
     }
-    if (fotos.length) lineas.push(t("js.soporte.handoff_fotos", {n: fotos.length}));
+    if (fotos.length)
+      lineas.push(t("js.soporte.handoff_fotos", { n: fotos.length }));
     if (fuente.fotos_omitidas) {
       lineas.push(t("js.soporte.handoff_fotos_omitidas"));
     }
-    lineas.push(t("js.soporte.handoff_idioma", {idioma: nombreIdioma(idioma, t)}));
-    const titulo = root.recortarTexto(t("js.soporte.handoff_titulo", {
-      pregunta: pregunta || t("js.soporte.handoff_sin_pregunta")
-    }).trim(), 160);
+    lineas.push(
+      t("js.soporte.handoff_idioma", { idioma: nombreIdioma(idioma, t) }),
+    );
+    const titulo = root.recortarTexto(
+      t("js.soporte.handoff_titulo", {
+        pregunta: pregunta || t("js.soporte.handoff_sin_pregunta"),
+      }).trim(),
+      160,
+    );
     const lineasFinales = [];
     let total = 0;
     for (const linea of lineas) {
       const separador = lineasFinales.length ? 1 : 0;
       const restante = MAX_DESCRIPCION - total - separador;
       if (restante <= 0) break;
-      const parte = linea.length > restante
-        ? root.recortarTexto(linea, restante).trimEnd()
-        : linea;
+      const parte =
+        linea.length > restante
+          ? root.recortarTexto(linea, restante).trimEnd()
+          : linea;
       if (!parte) continue;
       lineasFinales.push(parte);
       total += parte.length + separador;
@@ -226,7 +251,7 @@
         }
       }
     }
-    return {titulo, descripcion};
+    return { titulo, descripcion };
   }
 
   root.VieHandoff = {
@@ -235,6 +260,6 @@
     guardar,
     leer,
     limpiar,
-    describir
+    describir,
   };
 })(typeof window !== "undefined" ? window : globalThis);

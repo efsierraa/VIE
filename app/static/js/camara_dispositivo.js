@@ -26,7 +26,8 @@
   }
 
   function guardarCamaraSeleccionada(deviceId) {
-    const valor = deviceId === null || deviceId === undefined ? "" : String(deviceId);
+    const valor =
+      deviceId === null || deviceId === undefined ? "" : String(deviceId);
     try {
       if (valor) localStorage.setItem(CLAVE_CAMARA, valor);
       else localStorage.removeItem(CLAVE_CAMARA);
@@ -37,10 +38,16 @@
     }
   }
 
-  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+  function restriccionesVideoCamara(
+    opciones = {},
+    usarAutomatica = false,
+    idCamara = null,
+  ) {
     const id = usarAutomatica
       ? ""
-      : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
+      : idCamara === null || idCamara === undefined
+        ? leerCamaraGuardada()
+        : idCamara;
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
     if (opciones && opciones.facingMode !== undefined) return { ...opciones };
     return { ...opciones, facingMode: { ideal: "environment" } };
@@ -52,7 +59,9 @@
       return nombre === "OverconstrainedError" || nombre === "NotFoundError";
     }
     const texto = String(err && err.message ? err.message : err || "");
-    return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+    return (
+      texto.includes("OverconstrainedError") || texto.includes("NotFoundError")
+    );
   }
 
   window.CamaraDispositivo = {

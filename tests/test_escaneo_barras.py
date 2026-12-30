@@ -1,6 +1,6 @@
 """Pruebas del lector Code128 del escáner de guías.
 
-Las pruebas puras corren en Node sobre filas sintéticas, capturas reales de la guía
+Las pruebas puras corren en Bun sobre filas sintéticas, capturas reales de la guía
 JTC000282490061 y fotogramas sintéticos del caso de webcam del issue #167. No
 necesitan cámara ni BarcodeDetector; la sintaxis del módulo la cubre
 test_sintaxis_js.py.
@@ -646,7 +646,7 @@ def leer_fotograma(ruta, libre=False, max_ticks=24):
             "maxTicks": max_ticks,
         }
     r = subprocess.run(
-        ["node", "-e", SCRIPT_FOTOGRAMA],
+        ["bun", "-e", SCRIPT_FOTOGRAMA],
         input=json.dumps(datos),
         capture_output=True,
         text=True,
@@ -668,7 +668,7 @@ def simular_foco(fotogramas, pasos):
             "b64": base64.b64encode(imagen.tobytes()).decode("ascii"),
         })
     r = subprocess.run(
-        ["node", "-e", SCRIPT_FOCO_SECUENCIA],
+        ["bun", "-e", SCRIPT_FOCO_SECUENCIA],
         input=json.dumps({"frames": serializados, "pasos": pasos}),
         capture_output=True,
         text=True,
@@ -683,7 +683,7 @@ CUADRO_AMARILLO = REAL / "v10-cuadro-520-JTC000282490061.png"
 QA_WEBCAM = RAIZ / "docs/qa/escaneo-webcam-167"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_webcam_lee_el_caso_de_porteria_sin_digitarlo():
     """Fotogramas sintéticos con las condiciones medidas en el video de la Brio 100."""
     casos = [
@@ -697,7 +697,7 @@ def test_webcam_lee_el_caso_de_porteria_sin_digitarlo():
         assert datos["verdes"] >= 1, ruta.name  # el indicador verde aparece antes de entregar
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_codigo_de_barras_con_texto_libre_para_pases():
     ruta = QA_WEBCAM / "token-code128.png"
     libre = leer_fotograma(ruta, libre=True)
@@ -714,10 +714,10 @@ def fila_de_imagen(ruta, y):
         return list(imagen.crop((0, y, imagen.width, y + 1)).tobytes())
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_decodifica_code128_y_rechaza_codigos_incompletos():
     r = subprocess.run(
-        ["node", "-e", SCRIPT_FILA],
+        ["bun", "-e", SCRIPT_FILA],
         input=json.dumps({"patron": PATRON_GUIA}),
         capture_output=True,
         text=True,
@@ -734,7 +734,7 @@ def test_decodifica_code128_y_rechaza_codigos_incompletos():
     assert datos["calidadResiduoDebil"] < 0.48
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_decodifica_las_dos_capturas_de_la_guia():
     datos = [
         {
@@ -749,7 +749,7 @@ def test_decodifica_las_dos_capturas_de_la_guia():
         },
     ]
     r = subprocess.run(
-        ["node", "-e", SCRIPT_IMAGENES],
+        ["bun", "-e", SCRIPT_IMAGENES],
         input=json.dumps(datos),
         capture_output=True,
         text=True,
@@ -760,10 +760,10 @@ def test_decodifica_las_dos_capturas_de_la_guia():
     assert salida["captura"]["texto"] == "JTC000282490061"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     script = SCRIPT_LECTOR.replace("PATRON", json.dumps(PATRON_GUIA))
-    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", script], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout)
     assert datos["crudo"] == "GUIA-CRUDO"
@@ -798,9 +798,9 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["retrato"] == {"ancho": 720, "alto": 1280}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
-    r = subprocess.run(["node", "-e", SCRIPT_ZOOM], capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", SCRIPT_ZOOM], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout)
     assert datos["fuenteUnoEsVideo"] is True
@@ -824,9 +824,9 @@ def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
     assert datos["drawCaja"][7:9] == [800, 600]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_liberar_durante_deteccion_cancela_sin_error():
-    r = subprocess.run(["node", "-e", SCRIPT_CANCELAR], capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", SCRIPT_CANCELAR], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout)
     assert datos["resultado"] == {
@@ -841,7 +841,7 @@ def test_liberar_durante_deteccion_cancela_sin_error():
     assert datos["canvasListo"] is False
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_semaforo_de_foco_clasifica_tres_estados_con_histeresis():
     base = Image.open(CUADRO_VERDE).convert("L")
     amarillo = Image.open(CUADRO_AMARILLO).convert("L")
@@ -869,7 +869,7 @@ def test_semaforo_de_foco_clasifica_tres_estados_con_histeresis():
     assert 0.8 <= datos[8]["enfoque"] < 2
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_semaforo_de_foco_es_alcanzable_y_responde_al_desenfoque():
     base = Image.open(CUADRO_VERDE).convert("L")
     fotogramas = {
@@ -903,10 +903,10 @@ def test_semaforo_de_foco_es_alcanzable_y_responde_al_desenfoque():
         assert [d["estado"] for d in salida] == ["rojo", "verde"], ruta.name
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_con_restauracion_ia_desactivada_no_carga_modelos_y_lee_code128():
     script = SCRIPT_RESTAURACION_IA_DESHABILITADA.replace("PATRON", json.dumps(PATRON_GUIA))
-    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", script], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout)
     assert datos["activa"] is False
@@ -1025,9 +1025,9 @@ process.stdout.write(JSON.stringify({
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
-    r = subprocess.run(["node", "-e", SCRIPT_REALCE], capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", SCRIPT_REALCE], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     datos = json.loads(r.stdout)
     assert datos["origen"] == [100, 100, 130, 170, 200, 200]
@@ -1048,7 +1048,7 @@ def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
     assert datos["invalidos"] == [9, 9, 9, 9, 9, 9, 9]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_rechaza_lectura_con_simbolos_de_ancho_inconsistente():
     # Regresión de los falsos positivos que aparecían al recortar 4×-5× la
     # guía: un ajuste numérico a un patrón no puede contradecir el ancho

@@ -219,7 +219,7 @@ console.log(JSON.stringify(salida));
 
 
 def _ejecutar_dialogo(modo=None):
-    args = ["node", "-e", DIALOGO_SCRIPT, "app/static/js/configuracion_camara.js"]
+    args = ["bun", "-e", DIALOGO_SCRIPT, "app/static/js/configuracion_camara.js"]
     if modo:
         args.append(modo)
     r = subprocess.run(args, capture_output=True, text=True, timeout=30)
@@ -227,7 +227,7 @@ def _ejecutar_dialogo(modo=None):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_dialogo_camara_guarda_cierra_y_devuelve_foco_al_menu():
     datos = _ejecutar_dialogo()
     assert datos == {
@@ -246,7 +246,7 @@ def test_dialogo_camara_guarda_cierra_y_devuelve_foco_al_menu():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_dialogo_camara_devuelve_foco_al_disparador():
     datos = _ejecutar_dialogo("disparador")
     assert datos["abierto"] is True
@@ -259,10 +259,10 @@ def test_dialogo_camara_devuelve_foco_al_disparador():
     assert datos["foco_toggle"] is False
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_configuracion_camara_auto_inicializa_sin_dialogo_ni_controles():
     r = subprocess.run(
-        ["node", "-e", SIN_CONTROLES_SCRIPT, "app/static/js/configuracion_camara.js"],
+        ["bun", "-e", SIN_CONTROLES_SCRIPT, "app/static/js/configuracion_camara.js"],
         capture_output=True,
         text=True,
         timeout=30,
@@ -639,7 +639,7 @@ globalThis.cerrarMenuFlotante = cerrarMenuFlotante; globalThis.t = t; globalThis
 """
 
 
-def _script_node(cuerpo: str, config: dict | None = None) -> str:
+def _script_bun(cuerpo: str, config: dict | None = None) -> str:
     config_json = json.dumps(config or {})
     setup = FAKE_DOM_JS.replace("globalThis.__config || {}", config_json)
     return (
@@ -655,9 +655,9 @@ def _script_node(cuerpo: str, config: dict | None = None) -> str:
     )
 
 
-def _ejecutar_node(script: str, *args: str, timeout: int = 30) -> dict:
+def _ejecutar_bun(script: str, *args: str, timeout: int = 30) -> dict:
     r = subprocess.run(
-        ["node", "-e", script, "app/static/js/configuracion_camara.js", *args],
+        ["bun", "-e", script, "app/static/js/configuracion_camara.js", *args],
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -688,7 +688,7 @@ console.log(JSON.stringify(salida));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("url", "esperado"),
     [
@@ -712,14 +712,14 @@ console.log(JSON.stringify(salida));
 )
 def test_url_modulo_restauracion_fallback_estricta(url, esperado):
     config = {"sinURL": True, "sinRestauracionModulo": True}
-    datos = _ejecutar_node(_script_node(FALLBACK_URL_SCRIPT, config), url)
+    datos = _ejecutar_bun(_script_bun(FALLBACK_URL_SCRIPT, config), url)
     if esperado is None:
         assert datos["scripts"] == 0
     else:
         assert datos == {"scripts": 1, "src": esperado}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("modo_atributo", ["ausente", "vacio"])
 def test_url_modulo_restauracion_usa_ruta_fija_sin_atributo(modo_atributo):
     cuerpo = """
@@ -743,7 +743,7 @@ console.log(JSON.stringify(salida));
         "sinRestauracionModulo": True,
         "currentScriptNonce": {"valor": "nonce-fijo", "soloAtributo": False},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config), modo_atributo)
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), modo_atributo)
     assert datos == {
         "scripts": 1,
         "src": "/static/js/restauracion_barras.js",
@@ -752,7 +752,7 @@ console.log(JSON.stringify(salida));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_estado_restauracion_modulo_no_disponible_prioriza_fallo():
     cuerpo = """
 (async () => {
@@ -779,7 +779,7 @@ def test_estado_restauracion_modulo_no_disponible_prioriza_fallo():
         "estadoTextoInicial": "base",
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["activo"] == {
         "texto": "js.porteria.restauracion_no_disponible",
         "oculto": False,
@@ -787,7 +787,7 @@ def test_estado_restauracion_modulo_no_disponible_prioriza_fallo():
     assert datos["inactivo"] == {"texto": "base", "oculto": False}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("modo", ["sin_global", "parcial"])
 def test_carga_restauracion_invalida_marca_fallo_en_estado(modo):
     cuerpo = """
@@ -816,7 +816,7 @@ def test_carga_restauracion_invalida_marca_fallo_en_estado(modo):
         "estadoTextoInicial": "base",
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config), modo)
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), modo)
     assert datos == {
         "sinRestos": True,
         "trasCarga": {
@@ -830,7 +830,7 @@ def test_carga_restauracion_invalida_marca_fallo_en_estado(modo):
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_estado_restauracion_fallo_prioriza_sobre_texto_del_api():
     cuerpo = """
 (async () => {
@@ -859,14 +859,14 @@ def test_estado_restauracion_fallo_prioriza_sobre_texto_del_api():
         "estadoTextoInicial": "base",
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "texto": "js.porteria.restauracion_no_disponible",
         "oculto": False,
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("solo_atributo", [False, True])
 def test_configuracion_camara_propaga_nonce_al_script_dinamico(solo_atributo):
     config = {
@@ -889,8 +889,8 @@ const salida = {
 if (script && typeof script.onerror === 'function') script.onerror();
 console.log(JSON.stringify(salida));
 """
-    datos = _ejecutar_node(
-        _script_node(cuerpo, config),
+    datos = _ejecutar_bun(
+        _script_bun(cuerpo, config),
         "/static/js/restauracion_barras.js?v=9",
     )
     assert datos == {
@@ -933,7 +933,7 @@ setTimeout(() => {
         "sinRestauracionModulo": True,
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["antes"] == {
         "abierto": True,
         "script": True,
@@ -968,7 +968,7 @@ console.log(JSON.stringify({fallo, trasCierre, trasSinCasilla}));
         "estadoTextoInicial": "base",
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["fallo"] == {"texto": "js.porteria.restauracion_no_disponible", "oculto": False}
     assert datos["trasCierre"] == {"texto": "base", "oculto": True}
     assert datos["trasSinCasilla"] == {"texto": "base", "oculto": True}
@@ -1008,7 +1008,7 @@ def test_permiso_en_curso_bloquea_guardar_y_restaura_estado():
 })();
 """
     config = {"getUserMediaPendiente": True}
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["listo"] == {"opciones": 2, "guardarDeshabilitado": True}
     assert datos["durante"] == {"guardarDeshabilitado": True, "busy": "true"}
     assert datos["trasSubmit"] == {"abierto": True, "camara": None}
@@ -1021,7 +1021,7 @@ def test_permiso_en_curso_bloquea_guardar_y_restaura_estado():
     assert datos["trasGuardar"] == {"abierto": False, "camara": "cam-a"}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_manejar_permiso_sin_elemento_permitir_completa_flujo():
     cuerpo = """
 (async () => {
@@ -1053,7 +1053,7 @@ def test_manejar_permiso_sin_elemento_permitir_completa_flujo():
 })();
 """
     config = {"getUserMediaPendiente": True}
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["durante"] == {"ausente": True, "token": "1", "busy": "true"}
     assert datos["tras"] == {
         "ausente": True,
@@ -1064,7 +1064,7 @@ def test_manejar_permiso_sin_elemento_permitir_completa_flujo():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_cambios_y_storage_durante_permiso_recalculan_guardar_sin_habilitarlo():
     cuerpo = """
 (async () => {
@@ -1140,7 +1140,7 @@ def test_cambios_y_storage_durante_permiso_recalculan_guardar_sin_habilitarlo():
         },
         "dispositivos": [{"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"}],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["duranteInicio"] == {
         "guardar": True,
         "token": "1",
@@ -1163,7 +1163,7 @@ def test_cambios_y_storage_durante_permiso_recalculan_guardar_sin_habilitarlo():
     assert datos["habilitadoConToken"] is False
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_durante_permiso_no_resincroniza_dom_ni_carga_ni_libera():
     cuerpo = """
 (async () => {
@@ -1231,7 +1231,7 @@ def test_storage_durante_permiso_no_resincroniza_dom_ni_carga_ni_libera():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "rest": True,
         "estab": False,
@@ -1254,7 +1254,7 @@ def test_storage_durante_permiso_no_resincroniza_dom_ni_carga_ni_libera():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_envio_sincrono_durante_permiso_no_sobrescribe_preferencias():
     cuerpo = """
 (async () => {
@@ -1303,7 +1303,7 @@ def test_envio_sincrono_durante_permiso_no_sobrescribe_preferencias():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "abierto": True,
         "camara": "cam-a",
@@ -1327,7 +1327,7 @@ def test_envio_sincrono_durante_permiso_no_sobrescribe_preferencias():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_flujo_permiso_viejo_no_pisa_estado_tras_cerrar_y_reabrir():
     cuerpo = """
 (async () => {
@@ -1377,7 +1377,7 @@ def test_flujo_permiso_viejo_no_pisa_estado_tras_cerrar_y_reabrir():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["tokenViejo"] == "1"
     assert datos["tokenNuevo"] == "2"
     assert datos["antesViejo"] == {
@@ -1403,7 +1403,7 @@ def test_flujo_permiso_viejo_no_pisa_estado_tras_cerrar_y_reabrir():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_permiso_viejo_rechazado_no_borra_token_nuevo_ni_restaura_controles():
     cuerpo = """
 (async () => {
@@ -1446,7 +1446,7 @@ def test_permiso_viejo_rechazado_no_borra_token_nuevo_ni_restaura_controles():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["tokenViejo"] == "1"
     assert datos["tokenNuevo"] == "2"
     assert datos["trasViejo"] == {
@@ -1510,7 +1510,7 @@ def test_storage_resincroniza_camara_salvo_seleccion_editada():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ]
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {"valor": "", "opciones": 3}
     assert datos["externo"] == {"valor": "cam-b", "editado": None}
     assert datos["editado"] == {"valor": "cam-a", "editado": "1"}
@@ -1527,7 +1527,7 @@ def test_storage_resincroniza_camara_salvo_seleccion_editada():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "esperado"),
     [
@@ -1619,13 +1619,13 @@ def test_etiquetas_vacias_distingue_estado_de_permiso(config, esperado):
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["abierto"] is True
     datos.pop("abierto")
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "esperado"),
     [
@@ -1714,11 +1714,11 @@ def test_manejar_permiso_limpia_estado_en_finally(config, esperado):
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "esperado"),
     [
@@ -1832,11 +1832,11 @@ def test_manejar_permiso_recalcula_guardar_tras_error_o_exito(config, esperado):
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "esperado"),
     [
@@ -1937,11 +1937,11 @@ def test_envio_revierte_todas_las_preferencias_aplicadas(config, esperado):
         },
     }
     config_con_previas.update(config)
-    datos = _ejecutar_node(_script_node(cuerpo, config_con_previas))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config_con_previas))
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "esperado"),
     [
@@ -2019,11 +2019,11 @@ def test_envio_avisa_cuando_falla_la_reversion(config, esperado):
         },
     }
     config_con_previas.update(config)
-    datos = _ejecutar_node(_script_node(cuerpo, config_con_previas))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config_con_previas))
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("caso", "config_extra", "esperado"),
     [
@@ -2116,11 +2116,11 @@ def test_envio_valida_casillas_deshabilitadas_con_diferencia(caso, config_extra,
         ],
     }
     config.update(config_extra)
-    datos = _ejecutar_node(_script_node(cuerpo, config), caso)
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), caso)
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_envio_con_restauracion_forzada_no_guarda_ni_avisa():
     cuerpo = """
 (async () => {
@@ -2150,7 +2150,7 @@ def test_envio_con_restauracion_forzada_no_guarda_ni_avisa():
         "restauracionForzada": True,
         "localStorage": {"vie_restauracion_ia": "0"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "abierto": False,
         "aviso": "",
@@ -2161,7 +2161,7 @@ def test_envio_con_restauracion_forzada_no_guarda_ni_avisa():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_envio_con_rechazo_de_solo_lectura_no_avisa_fallo_de_almacenamiento():
     cuerpo = """
 (async () => {
@@ -2204,7 +2204,7 @@ def test_envio_con_rechazo_de_solo_lectura_no_avisa_fallo_de_almacenamiento():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "inicial": {"abierto": True, "rest": True},
         "abierto": False,
@@ -2218,7 +2218,7 @@ def test_envio_con_rechazo_de_solo_lectura_no_avisa_fallo_de_almacenamiento():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_envio_con_centinela_de_restauracion_forzada_no_avisa_fallo_de_almacenamiento():
     cuerpo = """
 (async () => {
@@ -2262,7 +2262,7 @@ def test_envio_con_centinela_de_restauracion_forzada_no_avisa_fallo_de_almacenam
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "inicial": {"abierto": True, "rest": True},
         "abierto": False,
@@ -2277,7 +2277,7 @@ def test_envio_con_centinela_de_restauracion_forzada_no_avisa_fallo_de_almacenam
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_soporte_solo_camara_guarda_camara_sin_controles_de_preferencias():
     cuerpo = """
 (async () => {
@@ -2324,7 +2324,7 @@ def test_soporte_solo_camara_guarda_camara_sin_controles_de_preferencias():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "inicial": {
             "abierto": True,
@@ -2342,7 +2342,7 @@ def test_soporte_solo_camara_guarda_camara_sin_controles_de_preferencias():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_carga_doble_del_controlador_es_idempotente():
     cuerpo = """
 const api = ctx.window.ConfiguracionCamara;
@@ -2361,7 +2361,7 @@ disparador.closest = (sel) => sel === '[data-abrir-config-camara]' ? disparador 
 for (const fn of ctx.document.listeners.click || []) fn({target: disparador});
 console.log(JSON.stringify({antes, despues, abierto: dialogo.open}));
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {}))
     assert datos == {
         "antes": {"mismaApi": True, "click": 1, "storage": 1, "devicechange": 1},
         "despues": {"mismaApi": True, "click": 1, "storage": 1, "devicechange": 1},
@@ -2369,7 +2369,7 @@ console.log(JSON.stringify({antes, despues, abierto: dialogo.open}));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_sin_casillas_actualiza_marcas_para_cambios_posteriores():
     cuerpo = """
 (async () => {
@@ -2416,7 +2416,7 @@ def test_storage_sin_casillas_actualiza_marcas_para_cambios_posteriores():
             "vie_estabilizacion_imagen": "0",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == {
         "abierto": True,
         "restCheck": False,
@@ -2426,7 +2426,7 @@ def test_storage_sin_casillas_actualiza_marcas_para_cambios_posteriores():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_tras_error_de_enumeracion_no_descarta_cambio_externo_de_restauracion():
     cuerpo = """
 (async () => {
@@ -2473,7 +2473,7 @@ def test_storage_tras_error_de_enumeracion_no_descarta_cambio_externo_de_restaur
             "vie_estabilizacion_imagen": "0",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "abierto": True,
         "rest": True,
@@ -2493,7 +2493,7 @@ def test_storage_tras_error_de_enumeracion_no_descarta_cambio_externo_de_restaur
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_durante_carga_en_curso_se_aplica_al_terminar():
     cuerpo = """
 (async () => {
@@ -2563,7 +2563,7 @@ def test_storage_durante_carga_en_curso_se_aplica_al_terminar():
         },
         "dispositivos": [{"kind": "videoinput", "deviceId": "cam-a", "label": "Cam A"}],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["duranteInicial"] == {
         "busy": "true",
         "rest": True,
@@ -2592,7 +2592,7 @@ def test_storage_durante_carga_en_curso_se_aplica_al_terminar():
     assert datos["repetido"] == {"liberaciones": 1, "rest": False, "estab": True}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_pendiente_no_se_pierde_ante_evento_de_clave_ajena():
     cuerpo = """
 (async () => {
@@ -2638,7 +2638,7 @@ def test_storage_pendiente_no_se_pierde_ante_evento_de_clave_ajena():
         "estadoTextoInicial": "base",
         "localStorage": {"vie_camara_id": "cam-a", "vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "rest": True,
         "oculto": True,
@@ -2659,7 +2659,7 @@ def test_storage_pendiente_no_se_pierde_ante_evento_de_clave_ajena():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_con_dialogo_cerrado_no_toca_dom_ni_carga_modulos():
     cuerpo = """
 const api = ctx.window.ConfiguracionCamara;
@@ -2703,7 +2703,7 @@ console.log(JSON.stringify({antes, despues}));
         "localStorage": {"vie_restauracion_ia": "0", "vie_camara_id": "cam-a"},
         "dispositivos": [{"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"}],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["antes"] == {
         "abierto": False,
         "estado": "base",
@@ -2721,7 +2721,7 @@ console.log(JSON.stringify({antes, despues}));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_repetido_con_dialogo_abierto_es_idempotente():
     cuerpo = """
 (async () => {
@@ -2774,7 +2774,7 @@ def test_storage_repetido_con_dialogo_abierto_es_idempotente():
             "vie_estabilizacion_imagen": "0",
         }
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {"abierto": True, "check": False, "liberaciones": 0}
     assert datos["activa"] == {"check": True, "oculto": True, "liberaciones": 0}
     assert datos["inactiva"] == {
@@ -2787,7 +2787,7 @@ def test_storage_repetido_con_dialogo_abierto_es_idempotente():
     assert datos["estabEditada"] == {"check": True, "editado": "1"}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_clear_resincroniza_y_es_idempotente():
     cuerpo = """
 (async () => {
@@ -2831,7 +2831,7 @@ def test_storage_clear_resincroniza_y_es_idempotente():
             "vie_estabilizacion_imagen": "1",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "abierto": True,
         "camara": "cam-a",
@@ -2853,7 +2853,7 @@ def test_storage_clear_resincroniza_y_es_idempotente():
     assert datos["repetido"] == datos["trasClear"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_primer_evento_tras_reabrir_no_resincroniza_ni_libera():
     cuerpo = """
 (async () => {
@@ -2917,7 +2917,7 @@ def test_storage_primer_evento_tras_reabrir_no_resincroniza_ni_libera():
             "vie_estabilizacion_imagen": "1",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "restCheck": True,
         "estabCheck": True,
@@ -2938,7 +2938,7 @@ def test_storage_primer_evento_tras_reabrir_no_resincroniza_ni_libera():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_en_pestana_oculta_difiere_carga_hasta_ser_visible():
     cuerpo = """
 (async () => {
@@ -2992,7 +2992,7 @@ def test_storage_en_pestana_oculta_difiere_carga_hasta_ser_visible():
         "estadoTextoInicial": "base",
         "localStorage": {"vie_camara_id": "cam-a", "vie_restauracion_ia": "0"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["trasFallo"] == {
         "scripts": 0,
         "texto": "base",
@@ -3012,7 +3012,7 @@ def test_storage_en_pestana_oculta_difiere_carga_hasta_ser_visible():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_storage_en_pestana_oculta_difiere_liberacion_hasta_ser_visible():
     cuerpo = """
 (async () => {
@@ -3055,7 +3055,7 @@ def test_storage_en_pestana_oculta_difiere_liberacion_hasta_ser_visible():
             "vie_estabilizacion_imagen": "0",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {"check": True, "liberaciones": 0}
     assert datos["oculta"] == {
         "check": False,
@@ -3070,7 +3070,7 @@ def test_storage_en_pestana_oculta_difiere_liberacion_hasta_ser_visible():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_pendiente_oculta_se_descarta_al_cerrar_y_reabrir():
     cuerpo = """
 (async () => {
@@ -3119,7 +3119,7 @@ def test_pendiente_oculta_se_descarta_al_cerrar_y_reabrir():
             "vie_estabilizacion_imagen": "0",
         },
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["oculta"] == {
         "check": False,
         "liberaciones": 0,
@@ -3135,7 +3135,7 @@ def test_pendiente_oculta_se_descarta_al_cerrar_y_reabrir():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_dialogo_camara_cancel_nativo_cierra_y_devuelve_foco():
     cuerpo = """
 (async () => {
@@ -3162,7 +3162,7 @@ def test_dialogo_camara_cancel_nativo_cierra_y_devuelve_foco():
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo))
+    datos = _ejecutar_bun(_script_bun(cuerpo))
     assert datos == {
         "abierto": True,
         "cerrado": True,
@@ -3174,7 +3174,7 @@ def test_dialogo_camara_cancel_nativo_cierra_y_devuelve_foco():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_dialogo_camara_clic_fondo_solo_cierra_fuera_de_rectangulo():
     cuerpo = """
 (async () => {
@@ -3200,11 +3200,11 @@ def test_dialogo_camara_clic_fondo_solo_cierra_fuera_de_rectangulo():
   console.log(JSON.stringify({dentro, fuera, sinRect, hijo}));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo))
+    datos = _ejecutar_bun(_script_bun(cuerpo))
     assert datos == {"dentro": True, "fuera": False, "sinRect": True, "hijo": True}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_camara_usa_localstorage_si_falta_camara_dispositivo():
     cuerpo = """
 (async () => {
@@ -3241,14 +3241,14 @@ def test_camara_usa_localstorage_si_falta_camara_dispositivo():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {"valor": "cam-a", "opciones": 3}
     assert datos["guardada"] == {"cerrado": True, "valor": "cam-b"}
     assert datos["reabierta"] == {"valor": "cam-b"}
     assert datos["automatica"] == {"cerrado": True, "tiene": False, "valor": ""}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config", "casilla"),
     [
@@ -3345,7 +3345,7 @@ def test_camara_guardada_faltante_guardar_refleja_cambios_persistibles(config, c
 """
     config_caso = dict(config)
     config_caso["casilla"] = casilla
-    datos = _ejecutar_node(_script_node(cuerpo, config_caso))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config_caso))
     assert datos["inicial"] == {
         "opciones": 2,
         "valor": "",
@@ -3374,7 +3374,7 @@ def test_camara_guardada_faltante_guardar_refleja_cambios_persistibles(config, c
     assert datos["trasGuardar"] == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config_extra", "esperado"),
     [
@@ -3448,7 +3448,7 @@ def test_envio_falla_camara_tras_restauracion_con_camara_guardada_faltante(confi
         "fallarGuardarCamara": True,
     }
     config.update(config_extra)
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "camara": "",
         "faltante": "1",
@@ -3471,7 +3471,7 @@ def test_envio_falla_camara_tras_restauracion_con_camara_guardada_faltante(confi
     assert datos["guardarDeshabilitado"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_abrir_por_delegacion_antes_de_inicializar_prepara_dialogo():
     cuerpo = """
 (async () => {
@@ -3510,7 +3510,7 @@ def test_abrir_por_delegacion_antes_de_inicializar_prepara_dialogo():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["readyState"] == "loading"
     assert datos["clickListeners"] == 1
     assert datos["abierto"] is True
@@ -3521,7 +3521,7 @@ def test_abrir_por_delegacion_antes_de_inicializar_prepara_dialogo():
     assert datos["camara"] == "cam-b"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_carga_camaras_pendiente_vieja_ignorada_tras_cerrar_y_reabrir():
     cuerpo = """
 (async () => {
@@ -3564,7 +3564,7 @@ def test_carga_camaras_pendiente_vieja_ignorada_tras_cerrar_y_reabrir():
   console.log(JSON.stringify({trasDeviceChange, trasNueva, trasVieja}));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {"enumerarPendiente": True}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {"enumerarPendiente": True}))
     assert datos["trasDeviceChange"] == {
         "pendientes": 1,
         "estado": "js.porteria.comprobando_camaras",
@@ -3579,7 +3579,7 @@ def test_carga_camaras_pendiente_vieja_ignorada_tras_cerrar_y_reabrir():
     assert datos["trasVieja"] == datos["trasNueva"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_devicechange_durante_carga_vieja_no_pisa_la_nueva():
     cuerpo = """
 (async () => {
@@ -3615,7 +3615,7 @@ def test_devicechange_durante_carga_vieja_no_pisa_la_nueva():
   console.log(JSON.stringify({trasDeviceChange, trasNueva, trasVieja}));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {"enumerarPendiente": True}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {"enumerarPendiente": True}))
     assert datos["trasDeviceChange"] == {"pendientes": 2}
     assert datos["trasNueva"] == {
         "valores": ["", "cam-nueva"],
@@ -3628,7 +3628,7 @@ def test_devicechange_durante_carga_vieja_no_pisa_la_nueva():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_devicechange_coalesce_rafagas_y_cancela_al_cerrar():
     cuerpo = """
 (async () => {
@@ -3663,7 +3663,7 @@ def test_devicechange_coalesce_rafagas_y_cancela_al_cerrar():
   console.log(JSON.stringify({trasAbrir, trasRafaga, trasSegunda, trasCerrarYReabrir}));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {}))
     assert datos == {
         "trasAbrir": 1,
         "trasRafaga": 2,
@@ -3778,7 +3778,7 @@ def test_dialogo_camara_respeta_banderas_por_pagina(client):
             db.commit()
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config_extra", "esperado"),
     [
@@ -3870,14 +3870,14 @@ console.log(JSON.stringify(salida));
 """
     config = {"sinRestauracionModulo": True}
     config.update(config_extra)
-    datos = _ejecutar_node(_script_node(cuerpo, config), "/static/js/restauracion_barras.js?v=9")
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), "/static/js/restauracion_barras.js?v=9")
     assert datos["scripts"] == 1
     assert datos["src"] == "/static/js/restauracion_barras.js?v=9"
     assert datos["nonce"] == esperado
     assert datos["attr"] == (esperado or None)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_url_modulo_invalida_limpia_parcial_e_invalida_promesa_previa():
     cuerpo = r"""
 (async () => {
@@ -3917,7 +3917,7 @@ def test_url_modulo_invalida_limpia_parcial_e_invalida_promesa_previa():
         "sinRestauracionModulo": True,
         "localStorage": {"vie_restauracion_ia": "1"},
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["trasInvalida"] == {
         "abierto": True,
         "scripts": 1,
@@ -3931,7 +3931,7 @@ def test_url_modulo_invalida_limpia_parcial_e_invalida_promesa_previa():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_carga_restauracion_parcial_limpia_y_permite_reintento():
     cuerpo = r"""
 (async () => {
@@ -3983,7 +3983,7 @@ def test_carga_restauracion_parcial_limpia_y_permite_reintento():
 })();
 """
     config = {"sinRestauracionModulo": True, "localStorage": {"vie_restauracion_ia": "1"}}
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["trasFallo"] == {
         "existe": False,
         "tipo": "undefined",
@@ -4004,7 +4004,7 @@ def test_carga_restauracion_parcial_limpia_y_permite_reintento():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_carga_restauracion_parcial_restaura_objeto_previo():
     cuerpo = r"""
 (async () => {
@@ -4026,11 +4026,11 @@ def test_carga_restauracion_parcial_restaura_objeto_previo():
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {"sinRestauracionModulo": True}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {"sinRestauracionModulo": True}))
     assert datos == {"restaurado": True, "esParcial": False}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_carga_restauracion_parcial_conserva_api_valida_concurrente():
     cuerpo = r"""
 (async () => {
@@ -4056,11 +4056,11 @@ def test_carga_restauracion_parcial_conserva_api_valida_concurrente():
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo, {"sinRestauracionModulo": True}))
+    datos = _ejecutar_bun(_script_bun(cuerpo, {"sinRestauracionModulo": True}))
     assert datos == {"conservada": True, "texto": "valida"}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("modo", ["removeChild", "textContent"])
 def test_select_sin_replace_children_limpia_lista(modo):
     cuerpo = r"""
@@ -4108,7 +4108,7 @@ def test_select_sin_replace_children_limpia_lista(modo):
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config), modo)
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), modo)
     assert datos == {
         "valores": ["", "cam-a", "cam-b"],
         "opciones": 3,
@@ -4118,7 +4118,7 @@ def test_select_sin_replace_children_limpia_lista(modo):
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("modo", ["ignora_primera", "ignora_siempre"])
 def test_select_remove_child_ignorado_usa_bucle_acotado_y_fallback(modo):
     cuerpo = r"""
@@ -4170,7 +4170,7 @@ def test_select_remove_child_ignorado_usa_bucle_acotado_y_fallback(modo):
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config), modo)
+    datos = _ejecutar_bun(_script_bun(cuerpo, config), modo)
     assert datos["valores"] == ["", "cam-a", "cam-b"]
     assert datos["opciones"] == 3
     assert datos["deshabilitado"] is False
@@ -4179,7 +4179,7 @@ def test_select_remove_child_ignorado_usa_bucle_acotado_y_fallback(modo):
     assert datos["llamadas"] >= 2
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_permiso_viejo_limpia_token_si_la_generacion_cambio_o_se_cerro():
     cuerpo = r"""
 (async () => {
@@ -4221,7 +4221,7 @@ def test_permiso_viejo_limpia_token_si_la_generacion_cambio_o_se_cerro():
 })();
 """
     config = {"getUserMediaPendiente": True}
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["tokenViejo"] == "1"
     assert datos["antesResolver"] == {"abierto": False, "token": "1"}
     assert datos["trasViejo"] == {
@@ -4239,7 +4239,7 @@ def test_permiso_viejo_limpia_token_si_la_generacion_cambio_o_se_cerro():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize(
     ("config_extra", "esperado"),
     [
@@ -4343,11 +4343,11 @@ def test_envio_fallo_con_rollback_inconsistente_resincroniza_ui(config_extra, es
         },
     }
     config.update(config_extra)
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos == esperado
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_rollback_incompleto_mantiene_aviso_y_eventos_storage_reconcilian_ui_y_marcas():
     cuerpo = r"""
 (async () => {
@@ -4423,7 +4423,7 @@ def test_rollback_incompleto_mantiene_aviso_y_eventos_storage_reconcilian_ui_y_m
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["trasFallo"] == {
         "abierto": True,
         "camara": "cam-a",
@@ -4483,7 +4483,7 @@ console.log(JSON.stringify(salida));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("sin_url", [False, True])
 @pytest.mark.parametrize(
     "url",
@@ -4503,11 +4503,11 @@ def test_nonce_script_configuracion_acepta_ruta_exacta_con_consulta_y_fragmento(
     }
     if sin_url:
         config["sinURL"] = True
-    datos = _ejecutar_node(_script_node(NONCE_CONFIGURACION_SCRIPT, config))
+    datos = _ejecutar_bun(_script_bun(NONCE_CONFIGURACION_SCRIPT, config))
     assert datos == {"scripts": 1, "nonce": "nonce-bueno", "attr": "nonce-bueno"}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("sin_url", [False, True])
 @pytest.mark.parametrize(
     "url",
@@ -4532,11 +4532,11 @@ def test_nonce_script_configuracion_rechaza_urls_invalidas(url, sin_url):
     }
     if sin_url:
         config["sinURL"] = True
-    datos = _ejecutar_node(_script_node(NONCE_CONFIGURACION_SCRIPT, config))
+    datos = _ejecutar_bun(_script_bun(NONCE_CONFIGURACION_SCRIPT, config))
     assert datos == {"scripts": 1, "nonce": "", "attr": None}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("sin_url", [False, True])
 @pytest.mark.parametrize(
     ("url", "esperado"),
@@ -4564,14 +4564,14 @@ def test_url_modulo_restauracion_valida_mismo_origen_y_rechaza_codificaciones(ur
     config = {"sinRestauracionModulo": True}
     if sin_url:
         config["sinURL"] = True
-    datos = _ejecutar_node(_script_node(FALLBACK_URL_SCRIPT, config), url)
+    datos = _ejecutar_bun(_script_bun(FALLBACK_URL_SCRIPT, config), url)
     if esperado is None:
         assert datos["scripts"] == 0
     else:
         assert datos == {"scripts": 1, "src": esperado}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_enfocar_inicial_soporta_dialogo_sin_dataset_o_contains_invalido():
     cuerpo = """
 (async () => {
@@ -4597,11 +4597,11 @@ def test_enfocar_inicial_soporta_dialogo_sin_dataset_o_contains_invalido():
   }));
 })();
 """
-    datos = _ejecutar_node(_script_node(cuerpo))
+    datos = _ejecutar_bun(_script_bun(cuerpo))
     assert datos == {"abierto": True, "selectEnfocado": True, "sinDataset": True}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_error_validacion_restablece_edicion_y_conserva_marca_faltante():
     cuerpo = r"""
 (async () => {
@@ -4671,7 +4671,7 @@ def test_error_validacion_restablece_edicion_y_conserva_marca_faltante():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "valor": "",
         "faltante": "1",
@@ -4700,7 +4700,7 @@ def test_error_validacion_restablece_edicion_y_conserva_marca_faltante():
     assert datos["trasCerrarFaltante"] == "1"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_envio_exitoso_limpia_edicion_y_conserva_marca_faltante():
     cuerpo = r"""
 (async () => {
@@ -4748,7 +4748,7 @@ def test_envio_exitoso_limpia_edicion_y_conserva_marca_faltante():
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {"valor": "", "faltante": "1"}
     assert datos["antes"] == {
         "editadoRest": "1",
@@ -4767,7 +4767,7 @@ def test_envio_exitoso_limpia_edicion_y_conserva_marca_faltante():
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 @pytest.mark.parametrize("modo", ["null", "lanza"])
 def test_storage_sin_almacen_local_ignora_eventos_sin_tocar_dom_ni_modulos(modo):
     cuerpo = r"""
@@ -4813,7 +4813,7 @@ def test_storage_sin_almacen_local_ignora_eventos_sin_tocar_dom_ni_modulos(modo)
             {"kind": "videoinput", "deviceId": "cam-b", "label": "Cam B"},
         ],
     }
-    datos = _ejecutar_node(_script_node(cuerpo, config))
+    datos = _ejecutar_bun(_script_bun(cuerpo, config))
     assert datos["inicial"] == {
         "abierto": True,
         "camara": "cam-a",

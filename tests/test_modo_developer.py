@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 from datetime import timedelta
@@ -350,14 +351,14 @@ def test_modo_developer_delega_dialogo_y_fuerza_restauracion_en_memoria():
     assert "defineProperty" not in codigo
     assert "vie-restauracion-barras-lista" in codigo
     assert 'registrarManejadorDeveloper("pageshow"' in codigo
-    assert codigo.index("if (!video") < codigo.index("forzarRestauracionDeveloper();")
-    assert codigo.index("if (!video") < codigo.index("registrarPageshowDeveloper();")
+    assert codigo.index("!video ||") < codigo.index("forzarRestauracionDeveloper();")
+    assert codigo.index("!video ||") < codigo.index("registrarPageshowDeveloper();")
     assert "dialogo-config-camara" not in codigo
     assert "config-camara-form" not in codigo
     assert "abrirConfigCamaraDev" not in codigo
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_ayuda_carpeta_solo_con_api_y_error_de_bloqueo():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -484,7 +485,7 @@ function crearEntorno(conCarpeta) {
 })();
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -510,7 +511,7 @@ function crearEntorno(conCarpeta) {
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_lector_usb_llena_etiqueta_y_la_mantiene_editable():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -753,7 +754,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -815,7 +816,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_pageshow_idempotente_y_limitado_a_developer():
     script = r"""
 const listeners = {};
@@ -931,7 +932,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -954,7 +955,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_pagehide_fallido_avisa_y_conserva_pendiente():
     script = r"""
 const listeners = {};
@@ -1050,7 +1051,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -1070,7 +1071,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_ruta_compartida_y_ubicacion_invalida():
     script = r"""
 const listeners = {};
@@ -1204,7 +1205,7 @@ const escenarios = {
 process.stdout.write(JSON.stringify(escenarios));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -1230,7 +1231,7 @@ process.stdout.write(JSON.stringify(escenarios));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_reintenta_forzar_sin_api_y_no_repite():
     script = r"""
 const listeners = {};
@@ -1486,7 +1487,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -1562,7 +1563,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_pageshow_reemplaza_manejador_obsoleto():
     script = r"""
 const listeners = {};
@@ -1698,7 +1699,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -1725,7 +1726,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_pageshow_limpieza_transaccional():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -1937,7 +1938,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -1986,7 +1987,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_pageshow_limpia_fuera_developer_y_conserva_en_developer():
     script = r"""
 const listeners = {};
@@ -2135,7 +2136,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2173,7 +2174,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_forzar_restauracion_ia_no_escribe_localstorage_y_se_aplica():
     script = r"""
 const store = new Map([["vie_restauracion_ia", "0"]]);
@@ -2275,7 +2276,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2341,7 +2342,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_guardar_restauracion_ia_semantica_de_fallo_y_modo_forzado():
     script = r"""
 const errores = [];
@@ -2400,7 +2401,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2429,7 +2430,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_limpia_espera_en_cambio_de_ruta_y_sin_dom():
     script = r"""
 const listeners = {};
@@ -2597,7 +2598,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2645,7 +2646,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_retorno_sin_dom_conserva_pendientes_si_falla_limpieza():
     script = r"""
 const listeners = {};
@@ -2775,7 +2776,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2818,7 +2819,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_reintenta_en_camara_tras_carga_tardia():
     script = r"""
 const listeners = {};
@@ -2965,7 +2966,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -2998,7 +2999,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_espera_api_reevaluacion_no_duplica():
     script = r"""
 const listeners = {};
@@ -3172,7 +3173,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -3235,7 +3236,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_espera_api_conserva_registro_si_falla_retiro():
     script = r"""
 const listeners = {};
@@ -3407,7 +3408,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -3452,7 +3453,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_espera_api_falla_alta_no_bloquea():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -3650,7 +3651,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -3695,7 +3696,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_api_presente_que_lanza_no_reintenta_espera():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -3907,7 +3908,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -3969,7 +3970,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_pagehide_limpia_espera_y_pageshow_reinstala():
     script = r"""
 const listeners = {};
@@ -4135,7 +4136,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -4224,7 +4225,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_reintenta_restauracion_al_resolver_camara():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -4438,7 +4439,7 @@ async function ejecutar(modo) {
 });
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -4554,7 +4555,7 @@ async function ejecutar(modo) {
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_camara_api_presente_forzado_falso_no_reinstala():
     script = r"""
 const listeners = {};
@@ -4704,7 +4705,7 @@ function foto() {
 });
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -4743,7 +4744,7 @@ function foto() {
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_pagehide_resuelve_el_espacio_vigente():
     script = r"""
 const listeners = {};
@@ -4888,7 +4889,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -4942,7 +4943,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_rutas_developer_desde_atributo_del_body():
     script = r"""
 const listeners = {};
@@ -5060,7 +5061,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -5148,7 +5149,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_prefiere_api_y_lee_rutas_del_body():
     script = r"""
 const listeners = {};
@@ -5309,7 +5310,7 @@ const escenarios = {
 process.stdout.write(JSON.stringify(escenarios));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -5419,7 +5420,7 @@ process.stdout.write(JSON.stringify(escenarios));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_registra_manejadores_parciales_sin_duplicar():
     script = r"""
 const listeners = {};
@@ -5561,7 +5562,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -5639,7 +5640,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_manejadores_conservan_refs_si_falla_retiro_o_alta():
     script = r"""
 const listeners = {};
@@ -5780,7 +5781,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -5829,7 +5830,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_barras_avisa_api_lista_con_guardas():
     script = r"""
 const listeners = {};
@@ -5934,7 +5935,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -5958,7 +5959,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_escucha_evento_real_de_restauracion_barras():
     script = r"""
 const listeners = {};
@@ -6069,7 +6070,7 @@ const despues = {
 process.stdout.write(JSON.stringify({ antes, despues }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6100,7 +6101,7 @@ process.stdout.write(JSON.stringify({ antes, despues }));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_opciones_listeners_coinciden_entre_alta_y_retiro():
     script = r"""
 const listeners = {};
@@ -6174,7 +6175,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6201,7 +6202,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_lee_constantes_api_y_opciones_listeners():
     script = r"""
 const listeners = {};
@@ -6327,7 +6328,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6357,7 +6358,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_namespace_reevaluado_y_propiedad_existente():
     script = r"""
 let listeners = {};
@@ -6588,7 +6589,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6645,7 +6646,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_alta_parcial_conserva_pendiente_y_reintenta_limpieza():
     script = r"""
 const listeners = {};
@@ -6780,7 +6781,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6824,7 +6825,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_limpieza_forzada_por_visibilidad_y_consumidores():
     script = r"""
 const listeners = {};
@@ -6941,7 +6942,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -6976,7 +6977,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_espacio_no_configurable_usa_respaldo_sin_duplicar():
     script = r"""
 let listeners = {};
@@ -7100,7 +7101,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7166,7 +7167,7 @@ def test_restauracion_sin_helper_limpiar_forzada_muerto():
     assert "function limpiarRestauracionForzadaFueraDeDeveloper(" in codigo
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_inicio_fallido_conserva_refs_en_respaldo_y_limpia_luego():
     script = r"""
 const listeners = {};
@@ -7294,7 +7295,7 @@ const trasRecuperar = {
 process.stdout.write(JSON.stringify({ trasFallo, trasRecuperar }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7327,7 +7328,7 @@ process.stdout.write(JSON.stringify({ trasFallo, trasRecuperar }));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_guardar_restauracion_ia_usa_espacio_unico_entre_resoluciones():
     script = r"""
 const listeners = {};
@@ -7421,7 +7422,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7454,7 +7455,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_pendientes_sellados_no_lanzan_y_no_duplican():
     script = r"""
 const listeners = {};
@@ -7518,7 +7519,7 @@ const trasReevaluar = {
 process.stdout.write(JSON.stringify({ trasPrimera, trasReevaluar }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7555,8 +7556,14 @@ process.stdout.write(JSON.stringify({ trasPrimera, trasReevaluar }));
 
 def test_guardar_restauracion_ia_contrato_forzado_y_controlador_omite():
     codigo = Path("app/static/js/configuracion_camara.js").read_text(encoding="utf-8")
-    assert "if (!checkbox || checkbox.disabled || restauracionForzadaActiva()) return false;" in codigo
-    assert "if (restauracion && !restauracionForzada && !restauracion.disabled" in codigo
+    assert re.search(
+        r"if \(!checkbox \|\| checkbox\.disabled \|\| restauracionForzadaActiva\(\)\)\s+return false;",
+        codigo,
+    )
+    assert re.search(
+        r"if \(\s*restauracion &&\s*!restauracionForzada &&\s*!restauracion\.disabled",
+        codigo,
+    )
 
     script = r"""
 const listeners = {};
@@ -7629,7 +7636,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7664,7 +7671,7 @@ process.stdout.write(JSON.stringify({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_reintenta_forzar_al_usar_camara_antes_de_load():
     script = r"""
 const listeners = {};
@@ -7813,7 +7820,7 @@ resolverCamara({
 });
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -7838,7 +7845,7 @@ resolverCamara({
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_espera_api_retirada_parcial_conserva_reintento():
     script = r"""
 const listeners = {};
@@ -7980,7 +7987,7 @@ const trasEventoApi = {
 process.stdout.write(JSON.stringify({ trasRetiradaParcial, trasEventoApi }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -8009,7 +8016,7 @@ process.stdout.write(JSON.stringify({ trasRetiradaParcial, trasEventoApi }));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_alta_parcial_pageshow_conserva_pendiente_y_reintenta():
     script = r"""
 const listeners = {};
@@ -8134,7 +8141,7 @@ const trasRecuperar = {
 process.stdout.write(JSON.stringify({ trasPrimera, trasSegunda, trasRecuperar }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -8164,7 +8171,7 @@ process.stdout.write(JSON.stringify({ trasPrimera, trasSegunda, trasRecuperar })
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modo_developer_camara_recalcula_api_tras_await():
     script = r"""
 const ruta = require.resolve("./app/static/js/modo_developer.js");
@@ -8334,7 +8341,7 @@ async function ejecutar(modo) {
 });
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -8370,7 +8377,7 @@ async function ejecutar(modo) {
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_pendientes_lecturas_puras_no_escriben():
     script = r"""
 const listeners = {};
@@ -8436,7 +8443,7 @@ const trasReevaluar = {
 process.stdout.write(JSON.stringify({ trasReemplazos, trasReevaluar }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
@@ -8457,7 +8464,7 @@ process.stdout.write(JSON.stringify({ trasReemplazos, trasReevaluar }));
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_restauracion_pendientes_no_mutan_persistido_si_falla_guardado():
     script = r"""
 const listeners = {};
@@ -8574,7 +8581,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,

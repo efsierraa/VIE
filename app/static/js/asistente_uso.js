@@ -16,25 +16,32 @@ let abridorLimitesUso = null;
 let contadorSeriesUso = 0;
 
 function localeUso() {
-  return typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
+  return typeof window.localeDeIdioma === "function"
+    ? window.localeDeIdioma()
+    : "es-CO";
 }
 
 function numeroUso(valor) {
   if (valor === null || valor === undefined || valor === "") return null;
-  const numero = typeof valor === "number" ? valor : Number(String(valor).trim());
+  const numero =
+    typeof valor === "number" ? valor : Number(String(valor).trim());
   return Number.isFinite(numero) ? numero : null;
 }
 
 function formatearEnteroUso(valor) {
   const numero = numeroUso(valor);
   if (numero === null) return window.tSeguro("comun.sin_dato");
-  return new Intl.NumberFormat(localeUso(), {maximumFractionDigits: 0}).format(numero);
+  return new Intl.NumberFormat(localeUso(), {
+    maximumFractionDigits: 0,
+  }).format(numero);
 }
 
 function formatearPorcentajeUso(valor) {
   const numero = numeroUso(valor);
   if (numero === null) return window.tSeguro("comun.sin_dato");
-  return new Intl.NumberFormat(localeUso(), {maximumFractionDigits: 1}).format(numero);
+  return new Intl.NumberFormat(localeUso(), {
+    maximumFractionDigits: 1,
+  }).format(numero);
 }
 
 function formatearUsdUso(valor) {
@@ -47,7 +54,7 @@ function formatearUsdUso(valor) {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(0.01);
-    return window.tSeguro("plataforma.uso_menor_que", {monto: centavo});
+    return window.tSeguro("plataforma.uso_menor_que", { monto: centavo });
   }
   return new Intl.NumberFormat(localeUso(), {
     style: "currency",
@@ -184,7 +191,9 @@ function fijarTextoUso(id, texto) {
 }
 
 function normalizarUsuarioUso(valor) {
-  return String(valor || "").trim().toLowerCase();
+  return String(valor || "")
+    .trim()
+    .toLowerCase();
 }
 
 function periodoConFechasUso() {
@@ -199,20 +208,20 @@ function periodoConFechasUso() {
 function calcularRangoUso(periodo, desde, hasta) {
   if (periodo === "7d") {
     const hoy = hoyIsoUso();
-    return {desde: sumarDiasUso(hoy, -6), hasta: hoy};
+    return { desde: sumarDiasUso(hoy, -6), hasta: hoy };
   }
   if (periodo === "30d") {
     const hoy = hoyIsoUso();
-    return {desde: sumarDiasUso(hoy, -29), hasta: hoy};
+    return { desde: sumarDiasUso(hoy, -29), hasta: hoy };
   }
   if (periodo === "personalizado") {
     const inicio = normalizarFechaUso(desde);
     const fin = normalizarFechaUso(hasta);
     if (!inicio || !fin || inicio > fin) return null;
-    return {desde: inicio, hasta: fin};
+    return { desde: inicio, hasta: fin };
   }
   const hoy = hoyIsoUso();
-  return {desde: `${hoy.slice(0, 7)}-01`, hasta: hoy};
+  return { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy };
 }
 
 function leerEstadoUrlUso() {
@@ -222,10 +231,10 @@ function leerEstadoUrlUso() {
   if (periodo === "personalizado") {
     const desde = normalizarFechaUso(parametros.get("uso_desde"));
     const hasta = normalizarFechaUso(parametros.get("uso_hasta"));
-    if (desde && hasta && desde <= hasta) return {periodo, desde, hasta};
-    return {periodo: "mes", desde: "", hasta: ""};
+    if (desde && hasta && desde <= hasta) return { periodo, desde, hasta };
+    return { periodo: "mes", desde: "", hasta: "" };
   }
-  return {periodo, desde: "", hasta: ""};
+  return { periodo, desde: "", hasta: "" };
 }
 
 function aplicarPeriodoUso(estado) {
@@ -269,16 +278,20 @@ function sincronizarUrlUso(estado) {
 }
 
 async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
-  const opciones = {method: metodo, cache: "no-store"};
+  const opciones = { method: metodo, cache: "no-store" };
   if (cuerpo !== undefined) {
-    opciones.headers = {"Content-Type": "application/json"};
+    opciones.headers = { "Content-Type": "application/json" };
     opciones.body = JSON.stringify(cuerpo);
   }
   let respuesta;
   try {
     respuesta = await fetch(`${API_USO}${ruta}`, opciones);
   } catch (error) {
-    return {ok: false, error: window.tSeguro("js.plataforma.sin_conectar"), status: 0};
+    return {
+      ok: false,
+      error: window.tSeguro("js.plataforma.sin_conectar"),
+      status: 0,
+    };
   }
   let datos = null;
   try {
@@ -290,7 +303,11 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   if (respuesta.status === 401) {
     return {
       ok: false,
-      error: mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
+      error: mensajeSesionReemplazada(
+        respuesta,
+        datos,
+        "js.plataforma.sesion_expirada",
+      ),
       status: 401,
     };
   }
@@ -306,11 +323,13 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   if (!respuesta.ok) {
     return {
       ok: false,
-      error: detalleServidor(datos) || window.tSeguro("js.plataforma.operacion_incompleta"),
+      error:
+        detalleServidor(datos) ||
+        window.tSeguro("js.plataforma.operacion_incompleta"),
       status: respuesta.status,
     };
   }
-  return {ok: true, datos: datos || {}, status: respuesta.status};
+  return { ok: true, datos: datos || {}, status: respuesta.status };
 }
 
 function iniciarCargaUso() {
@@ -390,7 +409,8 @@ function ocultarErrorFiltroUso() {
 }
 
 function textoProyeccionUso(proyeccion, esUsd) {
-  if (proyeccion === null) return window.tSeguro("plataforma.uso_proyeccion_sin_datos");
+  if (proyeccion === null)
+    return window.tSeguro("plataforma.uso_proyeccion_sin_datos");
   if (esUsd) return formatearUsdUso(proyeccion);
   return window.tSeguro("plataforma.uso_allowance_celda", {
     valor: formatearEnteroUso(proyeccion),
@@ -423,7 +443,8 @@ function pintarResumenUso(datos) {
 
   const totalesSolicitudes = numeroUso(totales.solicitudes) ?? 0;
   const totalesTokens = numeroUso(totales.tokens_total) ?? 0;
-  const costoMes = numeroUso(pres.costo_usd_mes) ?? numeroUso(totales.costo_usd) ?? 0;
+  const costoMes =
+    numeroUso(pres.costo_usd_mes) ?? numeroUso(totales.costo_usd) ?? 0;
   const tokensMes = numeroUso(pres.tokens_mes) ?? totalesTokens;
   const usdPres = numeroUso(pres.mensual_costo_usd);
   const tokPres = numeroUso(pres.mensual_tokens);
@@ -433,7 +454,7 @@ function pintarResumenUso(datos) {
   if (tieneUsd && tieneTokens) {
     // Con ambos topes configurados, la barra y los chips muestran el que está
     // más cerca de agotarse; el backend aplica los dos.
-    modo = (costoMes / usdPres) >= (tokensMes / tokPres) ? "usd" : "tokens";
+    modo = costoMes / usdPres >= tokensMes / tokPres ? "usd" : "tokens";
   } else if (tieneUsd) {
     modo = "usd";
   } else if (tieneTokens) {
@@ -442,17 +463,25 @@ function pintarResumenUso(datos) {
 
   fijarTextoUso("asistente-uso-gasto", formatearUsdUso(totales.costo_usd ?? 0));
   fijarTextoUso("asistente-uso-tokens", formatearEnteroUso(totalesTokens));
-  fijarTextoUso("asistente-uso-solicitudes", formatearEnteroUso(totalesSolicitudes));
-
+  fijarTextoUso(
+    "asistente-uso-solicitudes",
+    formatearEnteroUso(totalesSolicitudes),
+  );
 
   const chipEstado = document.getElementById("asistente-uso-chip-estado");
   const chipGasto = document.getElementById("asistente-uso-chip-gasto");
-  const chipProyeccion = document.getElementById("asistente-uso-chip-proyeccion");
+  const chipProyeccion = document.getElementById(
+    "asistente-uso-chip-proyeccion",
+  );
   const chipTokens = document.getElementById("asistente-uso-chip-tokens");
   const progreso = document.getElementById("asistente-uso-progreso");
   const progresoTexto = document.getElementById("asistente-uso-progreso-texto");
-  const sinPresupuesto = document.getElementById("asistente-uso-sin-presupuesto");
-  const proyDetalle = document.getElementById("asistente-uso-proyeccion-detalle");
+  const sinPresupuesto = document.getElementById(
+    "asistente-uso-sin-presupuesto",
+  );
+  const proyDetalle = document.getElementById(
+    "asistente-uso-proyeccion-detalle",
+  );
 
   if (chipTokens) {
     chipTokens.hidden = false;
@@ -490,20 +519,31 @@ function pintarResumenUso(datos) {
       } else {
         chipProyeccion.hidden = false;
         chipProyeccion.className = "chip";
-        chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion", {
-          monto: formatearUsdUso(proyeccionUsd),
-        });
+        chipProyeccion.textContent = window.tSeguro(
+          "plataforma.uso_chip_proyeccion",
+          {
+            monto: formatearUsdUso(proyeccionUsd),
+          },
+        );
       }
     }
   } else {
     const esUsd = modo === "usd";
     const presupuestoValor = esUsd ? usdPres : tokPres;
     const gastoValor = esUsd ? costoMes : tokensMes;
-    const restanteCrudo = numeroUso(esUsd ? pres.restante_costo_usd : pres.restante_tokens);
-    const restanteValor = restanteCrudo === null ? presupuestoValor - gastoValor : restanteCrudo;
-    const porcentaje = presupuestoValor > 0 ? (gastoValor / presupuestoValor) * 100 : 0;
-    const gastoTxt = esUsd ? formatearUsdUso(gastoValor) : formatearEnteroUso(gastoValor);
-    const presupuestoTxt = esUsd ? formatearUsdUso(presupuestoValor) : formatearEnteroUso(presupuestoValor);
+    const restanteCrudo = numeroUso(
+      esUsd ? pres.restante_costo_usd : pres.restante_tokens,
+    );
+    const restanteValor =
+      restanteCrudo === null ? presupuestoValor - gastoValor : restanteCrudo;
+    const porcentaje =
+      presupuestoValor > 0 ? (gastoValor / presupuestoValor) * 100 : 0;
+    const gastoTxt = esUsd
+      ? formatearUsdUso(gastoValor)
+      : formatearEnteroUso(gastoValor);
+    const presupuestoTxt = esUsd
+      ? formatearUsdUso(presupuestoValor)
+      : formatearEnteroUso(presupuestoValor);
     const restanteTxt = textoMontoPresupuestoUso(restanteValor, esUsd);
     const porcentajeTxt = formatearPorcentajeUso(porcentaje);
 
@@ -511,8 +551,14 @@ function pintarResumenUso(datos) {
       chipGasto.hidden = false;
       chipGasto.className = "chip";
       chipGasto.textContent = window.tSeguro(
-        esUsd ? "plataforma.uso_chip_gasto" : "plataforma.uso_chip_gasto_tokens",
-        {gasto: gastoTxt, presupuesto: presupuestoTxt, porcentaje: porcentajeTxt},
+        esUsd
+          ? "plataforma.uso_chip_gasto"
+          : "plataforma.uso_chip_gasto_tokens",
+        {
+          gasto: gastoTxt,
+          presupuesto: presupuestoTxt,
+          porcentaje: porcentajeTxt,
+        },
       );
     }
     if (chipEstado) {
@@ -522,7 +568,9 @@ function pintarResumenUso(datos) {
         chipEstado.textContent = window.tSeguro("plataforma.uso_chip_dentro");
       } else if (porcentaje <= 100) {
         chipEstado.className = "chip pendiente";
-        chipEstado.textContent = window.tSeguro("plataforma.uso_chip_cerca", {restante: restanteTxt});
+        chipEstado.textContent = window.tSeguro("plataforma.uso_chip_cerca", {
+          restante: restanteTxt,
+        });
       } else {
         chipEstado.className = "chip estado-inactivo";
         chipEstado.textContent = window.tSeguro("plataforma.uso_chip_agotado");
@@ -534,18 +582,26 @@ function pintarResumenUso(datos) {
     }
     if (progresoTexto) {
       progresoTexto.hidden = false;
-      progresoTexto.textContent = window.tSeguro("plataforma.uso_progreso_texto", {
-        porcentaje: porcentajeTxt,
-        gasto: gastoTxt,
-        presupuesto: presupuestoTxt,
-      });
+      progresoTexto.textContent = window.tSeguro(
+        "plataforma.uso_progreso_texto",
+        {
+          porcentaje: porcentajeTxt,
+          gasto: gastoTxt,
+          presupuesto: presupuestoTxt,
+        },
+      );
     }
     if (sinPresupuesto) sinPresupuesto.hidden = true;
     fijarTextoUso("asistente-uso-restante", restanteTxt);
 
-    const proyeccionCruda = esUsd ? pres.proyeccion_costo_usd : pres.proyeccion_tokens;
+    const proyeccionCruda = esUsd
+      ? pres.proyeccion_costo_usd
+      : pres.proyeccion_tokens;
     const proyeccion = numeroUso(proyeccionCruda);
-    fijarTextoUso("asistente-uso-proyeccion", textoProyeccionUso(proyeccion, esUsd));
+    fijarTextoUso(
+      "asistente-uso-proyeccion",
+      textoProyeccionUso(proyeccion, esUsd),
+    );
     if (chipProyeccion) {
       if (proyeccion === null) {
         chipProyeccion.hidden = true;
@@ -553,33 +609,51 @@ function pintarResumenUso(datos) {
         chipProyeccion.hidden = false;
         chipProyeccion.className = "chip";
         if (esUsd) {
-          chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion", {
-            monto: formatearUsdUso(proyeccion),
-          });
+          chipProyeccion.textContent = window.tSeguro(
+            "plataforma.uso_chip_proyeccion",
+            {
+              monto: formatearUsdUso(proyeccion),
+            },
+          );
         } else {
-          chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion_tokens", {
-            tokens: formatearEnteroUso(proyeccion),
-          });
+          chipProyeccion.textContent = window.tSeguro(
+            "plataforma.uso_chip_proyeccion_tokens",
+            {
+              tokens: formatearEnteroUso(proyeccion),
+            },
+          );
         }
       }
     }
     if (proyDetalle) {
       proyDetalle.hidden = false;
       if (proyeccion === null) {
-        proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_sin_datos");
+        proyDetalle.textContent = window.tSeguro(
+          "plataforma.uso_proyeccion_sin_datos",
+        );
       } else {
-        const porcentajeProyeccion = presupuestoValor > 0 ? (proyeccion / presupuestoValor) * 100 : 0;
-        proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_generica", {
-          monto: textoProyeccionUso(proyeccion, esUsd),
-          porcentaje: formatearPorcentajeUso(porcentajeProyeccion),
-        });
+        const porcentajeProyeccion =
+          presupuestoValor > 0 ? (proyeccion / presupuestoValor) * 100 : 0;
+        proyDetalle.textContent = window.tSeguro(
+          "plataforma.uso_proyeccion_generica",
+          {
+            monto: textoProyeccionUso(proyeccion, esUsd),
+            porcentaje: formatearPorcentajeUso(porcentajeProyeccion),
+          },
+        );
       }
     }
   }
 
-  pintarSerieUso(Array.isArray(datos.serie_diaria) ? datos.serie_diaria : [], periodo);
+  pintarSerieUso(
+    Array.isArray(datos.serie_diaria) ? datos.serie_diaria : [],
+    periodo,
+  );
   pintarTopUso(Array.isArray(datos.top_usuarios) ? datos.top_usuarios : []);
-  pintarRolesUso(Array.isArray(datos.por_rol) ? datos.por_rol : [], totalesSolicitudes);
+  pintarRolesUso(
+    Array.isArray(datos.por_rol) ? datos.por_rol : [],
+    totalesSolicitudes,
+  );
   pintarEstadosUso(totales);
   pintarPresupuestoFormularioUso(pres);
   actualizarCurlUso();
@@ -600,11 +674,15 @@ function indicesEjeSerieUso(total, hueco) {
   if (total <= 0) return [];
   if (total === 1) return [0];
   const paso = Math.max(1, Math.ceil(58 / hueco));
-  const tramos = Math.max(1, Math.min(total - 1, Math.floor((total - 1) / paso)));
+  const tramos = Math.max(
+    1,
+    Math.min(total - 1, Math.floor((total - 1) / paso)),
+  );
   const indices = [];
   for (let j = 0; j <= tramos; j += 1) {
     const indice = Math.round((j * (total - 1)) / tramos);
-    if (!indices.length || indice > indices[indices.length - 1]) indices.push(indice);
+    if (!indices.length || indice > indices[indices.length - 1])
+      indices.push(indice);
   }
   return indices;
 }
@@ -620,16 +698,18 @@ function pintarSerieUso(serie, periodo) {
   if (cuerpo) limpiarHijosUso(cuerpo);
 
   const items = serie
-    .map(dia => ({
+    .map((dia) => ({
       fecha: String(dia.fecha || ""),
       solicitudes: numeroUso(dia.solicitudes) ?? 0,
       tokens: numeroUso(dia.tokens_total) ?? 0,
       costo: numeroUso(dia.costo_usd) ?? 0,
     }))
-    .filter(dia => normalizarFechaUso(dia.fecha))
+    .filter((dia) => normalizarFechaUso(dia.fecha))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
-  const hayConsumo = items.some(dia => dia.solicitudes > 0 || dia.tokens > 0 || dia.costo > 0);
+  const hayConsumo = items.some(
+    (dia) => dia.solicitudes > 0 || dia.tokens > 0 || dia.costo > 0,
+  );
   if (!items.length || !hayConsumo) {
     if (vacio) vacio.hidden = false;
     if (subtitulo) subtitulo.hidden = true;
@@ -655,27 +735,39 @@ function pintarSerieUso(serie, periodo) {
   }
   let diasPeriodo = 0;
   if (desde && hasta) {
-    const milisegundos = new Date(`${hasta}T00:00:00Z`) - new Date(`${desde}T00:00:00Z`);
-    if (Number.isFinite(milisegundos)) diasPeriodo = Math.round(milisegundos / 86400000) + 1;
+    const milisegundos =
+      new Date(`${hasta}T00:00:00Z`) - new Date(`${desde}T00:00:00Z`);
+    if (Number.isFinite(milisegundos))
+      diasPeriodo = Math.round(milisegundos / 86400000) + 1;
   }
   // Regla de agregación: si el rango solicitado o representado supera 60 días,
   // las barras y la tabla agrupan por semana UTC (lunes como inicio).
   if (diasPeriodo > 60) {
     const semanas = new Map();
-    items.forEach(dia => {
+    items.forEach((dia) => {
       const inicio = inicioSemanaIso(dia.fecha);
       if (!inicio) return;
-      const acumulado = semanas.get(inicio) || {fecha: inicio, solicitudes: 0, tokens: 0, costo: 0};
+      const acumulado = semanas.get(inicio) || {
+        fecha: inicio,
+        solicitudes: 0,
+        tokens: 0,
+        costo: 0,
+      };
       acumulado.solicitudes += dia.solicitudes;
       acumulado.tokens += dia.tokens;
       acumulado.costo += dia.costo;
       semanas.set(inicio, acumulado);
     });
-    datos = Array.from(semanas.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    datos = Array.from(semanas.values()).sort((a, b) =>
+      a.fecha.localeCompare(b.fecha),
+    );
     if (subtitulo) {
-      subtitulo.textContent = window.tSeguro("plataforma.uso_serie_subtitulo_semanal", {
-        dias: formatearEnteroUso(diasPeriodo),
-      });
+      subtitulo.textContent = window.tSeguro(
+        "plataforma.uso_serie_subtitulo_semanal",
+        {
+          dias: formatearEnteroUso(diasPeriodo),
+        },
+      );
       subtitulo.hidden = false;
     }
   } else if (subtitulo) {
@@ -683,16 +775,25 @@ function pintarSerieUso(serie, periodo) {
   }
   if (!datos.length) return;
 
-  const totalSolicitudes = datos.reduce((suma, dia) => suma + dia.solicitudes, 0);
+  const totalSolicitudes = datos.reduce(
+    (suma, dia) => suma + dia.solicitudes,
+    0,
+  );
   const totalCosto = datos.reduce((suma, dia) => suma + dia.costo, 0);
-  const maxCosto = datos.reduce((maximo, dia) => Math.max(maximo, dia.costo), 0);
+  const maxCosto = datos.reduce(
+    (maximo, dia) => Math.max(maximo, dia.costo),
+    0,
+  );
   const maxSolicitudes = datos.reduce(
     (maximo, dia) => Math.max(maximo, dia.solicitudes),
     0,
   );
   const usarCosto = maxCosto > 0;
   const maxValor = usarCosto ? maxCosto : maxSolicitudes;
-  const diaMayor = datos.reduce((mejor, dia) => (dia.costo > mejor.costo ? dia : mejor), datos[0]);
+  const diaMayor = datos.reduce(
+    (mejor, dia) => (dia.costo > mejor.costo ? dia : mejor),
+    datos[0],
+  );
 
   contadorSeriesUso += 1;
   const idTituloSerie = `asistente-uso-serie-svg-titulo-${contadorSeriesUso}`;
@@ -703,7 +804,7 @@ function pintarSerieUso(serie, periodo) {
     class: "uso-serie-svg",
     "aria-labelledby": idTituloSerie,
   });
-  const titulo = crearSvgUso("title", {id: idTituloSerie});
+  const titulo = crearSvgUso("title", { id: idTituloSerie });
   titulo.textContent = window.tSeguro("plataforma.uso_serie_svg_titulo");
   const descripcion = crearSvgUso("desc");
   descripcion.textContent = window.tSeguro("plataforma.uso_serie_svg_desc", {
@@ -764,14 +865,14 @@ function pintarSerieUso(serie, periodo) {
   contenedor.appendChild(svg);
 
   if (cuerpo) {
-    datos.forEach(dia => {
+    datos.forEach((dia) => {
       const fila = document.createElement("tr");
       [
         formatearFechaUso(dia.fecha),
         formatearEnteroUso(dia.solicitudes),
         formatearEnteroUso(dia.tokens),
         formatearUsdUso(dia.costo),
-      ].forEach(texto => {
+      ].forEach((texto) => {
         const celda = document.createElement("td");
         celda.textContent = texto;
         fila.appendChild(celda);
@@ -784,7 +885,8 @@ function pintarSerieUso(serie, periodo) {
 function crearCeldaUsuarioUso(usuario) {
   const celda = crearCeldaUso(window.tSeguro("comun.usuario"));
   const nombre = document.createElement("strong");
-  nombre.textContent = usuario.nombre || usuario.username || window.tSeguro("comun.sin_dato");
+  nombre.textContent =
+    usuario.nombre || usuario.username || window.tSeguro("comun.sin_dato");
   celda.appendChild(nombre);
   if (usuario.nombre && usuario.username) {
     celda.appendChild(document.createElement("br"));
@@ -794,8 +896,12 @@ function crearCeldaUsuarioUso(usuario) {
   }
   const chips = document.createElement("div");
   chips.className = "uso-chips";
-  if (usuario.rol) chips.appendChild(crearChipUso(etiquetaRolUso(usuario.rol), `role-${usuario.rol}`));
-  if (usuario.conjunto) chips.appendChild(crearChipUso(usuario.conjunto, "conjunto"));
+  if (usuario.rol)
+    chips.appendChild(
+      crearChipUso(etiquetaRolUso(usuario.rol), `role-${usuario.rol}`),
+    );
+  if (usuario.conjunto)
+    chips.appendChild(crearChipUso(usuario.conjunto, "conjunto"));
   if (chips.childElementCount) celda.appendChild(chips);
   return celda;
 }
@@ -834,7 +940,9 @@ function pintarTopUso(top) {
 
     fila.appendChild(crearCeldaUsuarioUso(usuario));
 
-    const solicitudes = crearCeldaUso(window.tSeguro("plataforma.uso_col_solicitudes"));
+    const solicitudes = crearCeldaUso(
+      window.tSeguro("plataforma.uso_col_solicitudes"),
+    );
     solicitudes.textContent = formatearEnteroUso(usuario.solicitudes ?? 0);
     fila.appendChild(solicitudes);
 
@@ -856,27 +964,32 @@ function pintarTopUso(top) {
       focusable: "false",
       class: "uso-barra",
     });
-    svg.appendChild(crearSvgUso("rect", {
-      x: "0",
-      y: "0",
-      width: "100",
-      height: "10",
-      rx: "2",
-      class: "uso-barra-fondo",
-    }));
-    const valor = usarCosto
-      ? numeroUso(usuario.costo_usd) ?? 0
-      : numeroUso(usuario.solicitudes) ?? 0;
-    const ancho = maxValor > 0 && valor > 0 ? Math.max(2, (valor / maxValor) * 100) : 0;
-    if (ancho > 0) {
-      svg.appendChild(crearSvgUso("rect", {
+    svg.appendChild(
+      crearSvgUso("rect", {
         x: "0",
         y: "0",
-        width: String(ancho),
+        width: "100",
         height: "10",
         rx: "2",
-        class: "uso-barra-valor",
-      }));
+        class: "uso-barra-fondo",
+      }),
+    );
+    const valor = usarCosto
+      ? (numeroUso(usuario.costo_usd) ?? 0)
+      : (numeroUso(usuario.solicitudes) ?? 0);
+    const ancho =
+      maxValor > 0 && valor > 0 ? Math.max(2, (valor / maxValor) * 100) : 0;
+    if (ancho > 0) {
+      svg.appendChild(
+        crearSvgUso("rect", {
+          x: "0",
+          y: "0",
+          width: String(ancho),
+          height: "10",
+          rx: "2",
+          class: "uso-barra-valor",
+        }),
+      );
     }
     barraCelda.appendChild(svg);
     fila.appendChild(barraCelda);
@@ -898,17 +1011,23 @@ function pintarRolesUso(porRol, totalSolicitudes) {
   if (vacio) vacio.hidden = true;
   if (contenedor) contenedor.hidden = false;
 
-  const total = totalSolicitudes > 0
-    ? totalSolicitudes
-    : porRol.reduce((suma, fila) => suma + (numeroUso(fila.solicitudes) ?? 0), 0);
+  const total =
+    totalSolicitudes > 0
+      ? totalSolicitudes
+      : porRol.reduce(
+          (suma, fila) => suma + (numeroUso(fila.solicitudes) ?? 0),
+          0,
+        );
 
-  porRol.forEach(filaRol => {
+  porRol.forEach((filaRol) => {
     const fila = document.createElement("tr");
     const celdaRol = document.createElement("td");
-    celdaRol.appendChild(crearChipUso(
-      etiquetaRolUso(filaRol.rol),
-      filaRol.rol ? `role-${filaRol.rol}` : "",
-    ));
+    celdaRol.appendChild(
+      crearChipUso(
+        etiquetaRolUso(filaRol.rol),
+        filaRol.rol ? `role-${filaRol.rol}` : "",
+      ),
+    );
     fila.appendChild(celdaRol);
 
     const solicitudes = document.createElement("td");
@@ -924,7 +1043,8 @@ function pintarRolesUso(porRol, totalSolicitudes) {
     fila.appendChild(costo);
 
     const porcentaje = document.createElement("td");
-    const proporcion = total > 0 ? ((numeroUso(filaRol.solicitudes) ?? 0) / total) * 100 : 0;
+    const proporcion =
+      total > 0 ? ((numeroUso(filaRol.solicitudes) ?? 0) / total) * 100 : 0;
     porcentaje.textContent = window.tSeguro("plataforma.uso_porcentaje", {
       valor: formatearPorcentajeUso(proporcion),
     });
@@ -953,7 +1073,7 @@ function pintarEstadosUso(totales) {
 
 function leerFiltrosUsuariosUso() {
   const buscarEl = document.getElementById("asistente-uso-usuarios-buscar");
-  return {buscar: buscarEl ? buscarEl.value.trim() : ""};
+  return { buscar: buscarEl ? buscarEl.value.trim() : "" };
 }
 
 function consultaUsuariosUso(rango, pagina, filtros) {
@@ -989,26 +1109,42 @@ function crearFilaUsuarioUso(usuario) {
   const allowanceManual = numeroUso(usuario.allowance_diaria);
   const allowanceEfectiva = numeroUso(usuario.allowance_efectiva);
 
-  const celdaAllowance = crearCeldaUso(window.tSeguro("plataforma.uso_col_allowance"));
-  celdaAllowance.textContent = allowanceEfectiva === null
-    ? window.tSeguro("comun.sin_dato")
-    : formatearEnteroUso(allowanceEfectiva);
+  const celdaAllowance = crearCeldaUso(
+    window.tSeguro("plataforma.uso_col_allowance"),
+  );
+  celdaAllowance.textContent =
+    allowanceEfectiva === null
+      ? window.tSeguro("comun.sin_dato")
+      : formatearEnteroUso(allowanceEfectiva);
   fila.appendChild(celdaAllowance);
 
   const celdaEstado = crearCeldaUso(window.tSeguro("comun.estado"));
   const chipsEstado = document.createElement("div");
   chipsEstado.className = "uso-chips";
-  chipsEstado.appendChild(crearChipUso(
-    window.tSeguro(allowanceManual !== null ? "plataforma.uso_chip_manual" : "plataforma.uso_chip_dinamica"),
-    allowanceManual !== null ? "manual" : "estado-activo",
-  ));
+  chipsEstado.appendChild(
+    crearChipUso(
+      window.tSeguro(
+        allowanceManual !== null
+          ? "plataforma.uso_chip_manual"
+          : "plataforma.uso_chip_dinamica",
+      ),
+      allowanceManual !== null ? "manual" : "estado-activo",
+    ),
+  );
   const demoradas = numeroUso(usuario.demoradas) ?? 0;
   const delay = numeroUso(usuario.delay_segundos) ?? 0;
   if (demoradas > 0 || delay > 0) {
-    chipsEstado.appendChild(crearChipUso(window.tSeguro("plataforma.uso_chip_demorado"), "pendiente"));
+    chipsEstado.appendChild(
+      crearChipUso(window.tSeguro("plataforma.uso_chip_demorado"), "pendiente"),
+    );
   }
   if (penalizacionVigenteUso(usuario.penalizacion_hasta)) {
-    chipsEstado.appendChild(crearChipUso(window.tSeguro("plataforma.uso_chip_penalizado"), "estado-inactivo"));
+    chipsEstado.appendChild(
+      crearChipUso(
+        window.tSeguro("plataforma.uso_chip_penalizado"),
+        "estado-inactivo",
+      ),
+    );
   }
   celdaEstado.appendChild(chipsEstado);
   fila.appendChild(celdaEstado);
@@ -1021,8 +1157,10 @@ function crearFilaUsuarioUso(usuario) {
   boton.dataset.nombre = usuario.nombre || "";
   boton.dataset.rol = usuario.rol || "";
   boton.dataset.conjunto = usuario.conjunto || "";
-  boton.dataset.allowance = allowanceManual !== null ? String(allowanceManual) : "";
-  boton.dataset.allowanceEfectiva = allowanceEfectiva !== null ? String(allowanceEfectiva) : "";
+  boton.dataset.allowance =
+    allowanceManual !== null ? String(allowanceManual) : "";
+  boton.dataset.allowanceEfectiva =
+    allowanceEfectiva !== null ? String(allowanceEfectiva) : "";
   boton.dataset.delay = String(delay);
   boton.dataset.penalizacion = usuario.penalizacion_hasta || "";
   boton.dataset.solicitudes = String(numeroUso(usuario.solicitudes) ?? 0);
@@ -1071,8 +1209,9 @@ function aplicarUsuarioRespuestaUso(datos, usuario) {
     "rol",
     "conjunto",
     "nombre",
-  ].forEach(campo => {
-    if (Object.prototype.hasOwnProperty.call(usuario, campo)) datos[campo] = usuario[campo];
+  ].forEach((campo) => {
+    if (Object.prototype.hasOwnProperty.call(usuario, campo))
+      datos[campo] = usuario[campo];
   });
   return datos;
 }
@@ -1081,12 +1220,15 @@ function buscarBotonAjusteUso(username) {
   const objetivo = String(username || "");
   if (!objetivo) return null;
   const normalizado = normalizarUsuarioUso(objetivo);
-  const botones = document.querySelectorAll("#asistente-uso-usuarios-cuerpo button[data-ajustar-uso]");
+  const botones = document.querySelectorAll(
+    "#asistente-uso-usuarios-cuerpo button[data-ajustar-uso]",
+  );
   for (const boton of botones) {
     if (boton.dataset.ajustarUso === objetivo) return boton;
   }
   for (const boton of botones) {
-    if (normalizarUsuarioUso(boton.dataset.ajustarUso) === normalizado) return boton;
+    if (normalizarUsuarioUso(boton.dataset.ajustarUso) === normalizado)
+      return boton;
   }
   return null;
 }
@@ -1095,8 +1237,12 @@ function pintarUsuariosUso(datos, filtros) {
   const cuerpo = document.getElementById("asistente-uso-usuarios-cuerpo");
   const vacio = document.getElementById("asistente-uso-usuarios-vacio");
   const paginador = document.getElementById("asistente-uso-usuarios-paginador");
-  const botonAnterior = document.getElementById("asistente-uso-usuarios-anterior");
-  const botonSiguiente = document.getElementById("asistente-uso-usuarios-siguiente");
+  const botonAnterior = document.getElementById(
+    "asistente-uso-usuarios-anterior",
+  );
+  const botonSiguiente = document.getElementById(
+    "asistente-uso-usuarios-siguiente",
+  );
   if (!cuerpo) return;
   const contenedorTabla = cuerpo.closest(".table-wrap");
   const usuarios = Array.isArray(datos.usuarios) ? datos.usuarios : [];
@@ -1109,7 +1255,8 @@ function pintarUsuariosUso(datos, filtros) {
 
   limpiarHijosUso(cuerpo);
   const sinFiltros = !filtros.buscar;
-  if (sinFiltros) fijarTextoUso("asistente-uso-usuarios-activos", formatearEnteroUso(total));
+  if (sinFiltros)
+    fijarTextoUso("asistente-uso-usuarios-activos", formatearEnteroUso(total));
 
   if (!usuarios.length) {
     if (vacio) vacio.hidden = false;
@@ -1117,7 +1264,9 @@ function pintarUsuariosUso(datos, filtros) {
   } else {
     if (vacio) vacio.hidden = true;
     if (contenedorTabla) contenedorTabla.hidden = false;
-    usuarios.forEach(usuario => cuerpo.appendChild(crearFilaUsuarioUso(usuario)));
+    usuarios.forEach((usuario) =>
+      cuerpo.appendChild(crearFilaUsuarioUso(usuario)),
+    );
   }
 
   if (paginador) paginador.hidden = total === 0;
@@ -1125,7 +1274,10 @@ function pintarUsuariosUso(datos, filtros) {
   if (botonSiguiente) botonSiguiente.disabled = pagina >= paginas;
   const info = document.getElementById("asistente-uso-usuarios-pagina");
   if (info) {
-    info.textContent = window.tSeguro("plataforma.uso_pagina_info", {pagina, paginas});
+    info.textContent = window.tSeguro("plataforma.uso_pagina_info", {
+      pagina,
+      paginas,
+    });
   }
 }
 
@@ -1146,7 +1298,9 @@ async function cargarResumenUso() {
   }
   if (!versionVigenteUso("versionResumen", version)) return false;
   if (!res || !res.ok) {
-    mostrarErrorCargaUso((res && res.error) || window.tSeguro("plataforma.uso_error_carga"));
+    mostrarErrorCargaUso(
+      (res && res.error) || window.tSeguro("plataforma.uso_error_carga"),
+    );
     return false;
   }
   pintarResumenUso(res.datos || {});
@@ -1174,7 +1328,8 @@ async function cargarUsuariosUso(opciones = {}) {
   if (!res || !res.ok) {
     if (paginaPrevia !== undefined) tarjetaUso.dataset.pagina = paginaPrevia;
     mostrarErrorCargaUso(
-      (res && res.error) || window.tSeguro("plataforma.uso_error_carga_usuarios"),
+      (res && res.error) ||
+        window.tSeguro("plataforma.uso_error_carga_usuarios"),
     );
     return false;
   }
@@ -1185,7 +1340,7 @@ async function cargarUsuariosUso(opciones = {}) {
   if (total > 0 && pagina > paginas && !opciones.reintento) {
     if (!versionVigenteUso("versionUsuarios", version)) return false;
     tarjetaUso.dataset.pagina = String(paginas);
-    return cargarUsuariosUso({...opciones, reintento: true});
+    return cargarUsuariosUso({ ...opciones, reintento: true });
   }
   pintarUsuariosUso(datos, filtros);
   return true;
@@ -1193,7 +1348,11 @@ async function cargarUsuariosUso(opciones = {}) {
 
 async function cargarUsoCompleto(opciones = {}) {
   if (!tarjetaUso) return;
-  if (!opciones.forzar && Number(tarjetaUso.dataset.cargandoCompleto || "0") > 0) return;
+  if (
+    !opciones.forzar &&
+    Number(tarjetaUso.dataset.cargandoCompleto || "0") > 0
+  )
+    return;
   const rango = periodoConFechasUso();
   if (!rango) return;
   tarjetaUso.dataset.cargandoCompleto = String(
@@ -1217,7 +1376,10 @@ async function cargarUsoCompleto(opciones = {}) {
     ]);
   } finally {
     terminarCargaUso();
-    const restantes = Math.max(0, Number(tarjetaUso.dataset.cargandoCompleto || "0") - 1);
+    const restantes = Math.max(
+      0,
+      Number(tarjetaUso.dataset.cargandoCompleto || "0") - 1,
+    );
     if (restantes === 0) delete tarjetaUso.dataset.cargandoCompleto;
     else tarjetaUso.dataset.cargandoCompleto = String(restantes);
   }
@@ -1228,15 +1390,18 @@ async function cargarUsoCompleto(opciones = {}) {
     if (resResumen && resResumen.ok) {
       pintarResumenUso(resResumen.datos || {});
     } else {
-      fallo = (resResumen && resResumen.error) || window.tSeguro("plataforma.uso_error_carga");
+      fallo =
+        (resResumen && resResumen.error) ||
+        window.tSeguro("plataforma.uso_error_carga");
     }
   }
   if (usuariosVigente) {
     if (resUsuarios && resUsuarios.ok) {
       pintarUsuariosUso(resUsuarios.datos || {}, filtros);
     } else if (!fallo) {
-      fallo = (resUsuarios && resUsuarios.error)
-        || window.tSeguro("plataforma.uso_error_carga_usuarios");
+      fallo =
+        (resUsuarios && resUsuarios.error) ||
+        window.tSeguro("plataforma.uso_error_carga_usuarios");
     }
   }
   if (fallo) mostrarErrorCargaUso(fallo);
@@ -1255,15 +1420,18 @@ function actualizarCurlUso() {
   });
   const formExportar = document.getElementById("asistente-uso-exportar-form");
   if (formExportar) {
-    const usuario = (formExportar.querySelector('[name="username"]')?.value || "").trim();
+    const usuario = (
+      formExportar.querySelector('[name="username"]')?.value || ""
+    ).trim();
     const rol = formExportar.querySelector('[name="rol"]')?.value || "";
-    const conjunto = formExportar.querySelector('[name="conjunto_id"]')?.value || "";
+    const conjunto =
+      formExportar.querySelector('[name="conjunto_id"]')?.value || "";
     if (usuario) parametros.set("username", usuario);
     if (rol) parametros.set("rol", rol);
     if (conjunto) parametros.set("conjunto_id", conjunto);
   }
   const url = `${location.origin}${API_USO}/exportar?${parametros.toString()}`;
-  codigo.textContent = window.tSeguro("plataforma.uso_curl_comando", {url});
+  codigo.textContent = window.tSeguro("plataforma.uso_curl_comando", { url });
 }
 
 function mismoNumeroCampoUso(actual, original) {
@@ -1273,7 +1441,11 @@ function mismoNumeroCampoUso(actual, original) {
   if (actualTxt === "" || originalTxt === "") return false;
   const valorActual = numeroUso(actualTxt);
   const valorOriginal = numeroUso(originalTxt);
-  return valorActual !== null && valorOriginal !== null && valorActual === valorOriginal;
+  return (
+    valorActual !== null &&
+    valorOriginal !== null &&
+    valorActual === valorOriginal
+  );
 }
 
 function textoCampoPresupuestoUso(valor) {
@@ -1288,20 +1460,21 @@ function textoCampoOpcionalUso(valor) {
 
 function marcarPresupuestoGuardadoUso(form) {
   if (!form) return;
-  form.querySelectorAll("input").forEach(campo => {
+  form.querySelectorAll("input").forEach((campo) => {
     if (campo.type === "checkbox") campo.defaultChecked = campo.checked;
     else campo.defaultValue = campo.value;
   });
   const contenedorPrecios = document.getElementById("asistente-uso-precios");
   if (contenedorPrecios) {
     const resultado = recogerPreciosUso();
-    if (resultado.ok) contenedorPrecios.dataset.cargados = JSON.stringify(resultado.precios);
+    if (resultado.ok)
+      contenedorPrecios.dataset.cargados = JSON.stringify(resultado.precios);
   }
 }
 
 function deshabilitarFormularioUso(form, deshabilitado) {
   if (!form) return;
-  form.querySelectorAll("input, select, button").forEach(control => {
+  form.querySelectorAll("input, select, button").forEach((control) => {
     control.disabled = deshabilitado;
   });
 }
@@ -1324,13 +1497,23 @@ function anadirFilaPrecioUso(precio, cargada = false) {
   const fila = document.createElement("div");
   fila.className = "row uso-precio-fila";
   const definiciones = [
-    {campo: "modelo", etiqueta: "plataforma.uso_precio_modelo", tipo: "text"},
-    {campo: "entrada", etiqueta: "plataforma.uso_precio_entrada", tipo: "number"},
-    {campo: "salida", etiqueta: "plataforma.uso_precio_salida", tipo: "number"},
+    { campo: "modelo", etiqueta: "plataforma.uso_precio_modelo", tipo: "text" },
+    {
+      campo: "entrada",
+      etiqueta: "plataforma.uso_precio_entrada",
+      tipo: "number",
+    },
+    {
+      campo: "salida",
+      etiqueta: "plataforma.uso_precio_salida",
+      tipo: "number",
+    },
   ];
-  definiciones.forEach(definicion => {
+  definiciones.forEach((definicion) => {
     const etiqueta = document.createElement("label");
-    etiqueta.appendChild(document.createTextNode(window.tSeguro(definicion.etiqueta)));
+    etiqueta.appendChild(
+      document.createTextNode(window.tSeguro(definicion.etiqueta)),
+    );
     const entrada = document.createElement("input");
     entrada.type = definicion.tipo;
     entrada.dataset.campo = definicion.campo;
@@ -1345,7 +1528,8 @@ function anadirFilaPrecioUso(precio, cargada = false) {
     let valor = "";
     if (precio && typeof precio === "object") {
       if (definicion.campo === "modelo") valor = String(precio.modelo || "");
-      else if (definicion.campo === "entrada") valor = textoCampoOpcionalUso(precio.entrada_usd_millon);
+      else if (definicion.campo === "entrada")
+        valor = textoCampoOpcionalUso(precio.entrada_usd_millon);
       else valor = textoCampoOpcionalUso(precio.salida_usd_millon);
     }
     entrada.defaultValue = valor;
@@ -1369,16 +1553,38 @@ function pintarPresupuestoFormularioUso(pres) {
   const form = document.getElementById("asistente-uso-presupuesto-form");
   if (!form) return;
   if (form.dataset.pendiente !== "1") {
-    fijarCampoUso(form, "presupuesto_mensual_usd", textoCampoPresupuestoUso(pres.mensual_costo_usd));
-    fijarCampoUso(form, "presupuesto_mensual_tokens", textoCampoPresupuestoUso(pres.mensual_tokens));
+    fijarCampoUso(
+      form,
+      "presupuesto_mensual_usd",
+      textoCampoPresupuestoUso(pres.mensual_costo_usd),
+    );
+    fijarCampoUso(
+      form,
+      "presupuesto_mensual_tokens",
+      textoCampoPresupuestoUso(pres.mensual_tokens),
+    );
     if (Object.prototype.hasOwnProperty.call(pres, "margen_dinamico_pct")) {
-      fijarCampoUso(form, "margen_dinamico_pct", textoCampoOpcionalUso(pres.margen_dinamico_pct));
+      fijarCampoUso(
+        form,
+        "margen_dinamico_pct",
+        textoCampoOpcionalUso(pres.margen_dinamico_pct),
+      );
     }
-    if (Object.prototype.hasOwnProperty.call(pres, "delay_umbral_solicitudes")) {
-      fijarCampoUso(form, "delay_umbral_solicitudes", textoCampoOpcionalUso(pres.delay_umbral_solicitudes));
+    if (
+      Object.prototype.hasOwnProperty.call(pres, "delay_umbral_solicitudes")
+    ) {
+      fijarCampoUso(
+        form,
+        "delay_umbral_solicitudes",
+        textoCampoOpcionalUso(pres.delay_umbral_solicitudes),
+      );
     }
     if (Object.prototype.hasOwnProperty.call(pres, "delay_segundos")) {
-      fijarCampoUso(form, "delay_segundos", textoCampoOpcionalUso(pres.delay_segundos));
+      fijarCampoUso(
+        form,
+        "delay_segundos",
+        textoCampoOpcionalUso(pres.delay_segundos),
+      );
     }
     fijarCampoUso(form, "allowance_dinamica", Boolean(pres.allowance_dinamica));
     fijarCampoUso(form, "presupuesto_duro", Boolean(pres.presupuesto_duro));
@@ -1388,13 +1594,16 @@ function pintarPresupuestoFormularioUso(pres) {
       const precios = Array.isArray(pres.precios) ? pres.precios : null;
       if (precios) {
         limpiarHijosUso(contenedorPrecios);
-        if (precios.length) precios.forEach(precio => anadirFilaPrecioUso(precio, true));
+        if (precios.length)
+          precios.forEach((precio) => anadirFilaPrecioUso(precio, true));
         else anadirFilaPrecioUso(null, false);
-        contenedorPrecios.dataset.cargados = JSON.stringify(precios.map(precio => ({
-          modelo: String(precio.modelo || ""),
-          entrada_usd_millon: Number(precio.entrada_usd_millon ?? 0),
-          salida_usd_millon: Number(precio.salida_usd_millon ?? 0),
-        })));
+        contenedorPrecios.dataset.cargados = JSON.stringify(
+          precios.map((precio) => ({
+            modelo: String(precio.modelo || ""),
+            entrada_usd_millon: Number(precio.entrada_usd_millon ?? 0),
+            salida_usd_millon: Number(precio.salida_usd_millon ?? 0),
+          })),
+        );
       } else if (!contenedorPrecios.querySelector(".uso-precio-fila")) {
         anadirFilaPrecioUso(null, false);
       }
@@ -1409,20 +1618,29 @@ function pintarPresupuestoFormularioUso(pres) {
       ? window.tSeguro("plataforma.uso_allowance_activa")
       : window.tSeguro("plataforma.uso_allowance_manual_estado");
     if (usd !== null && usd > 0) {
-      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen", {
-        valor: formatearUsdUso(usd),
-        estado,
-      });
+      resumen.textContent = window.tSeguro(
+        "plataforma.uso_presupuesto_resumen",
+        {
+          valor: formatearUsdUso(usd),
+          estado,
+        },
+      );
     } else if (tokens !== null && tokens > 0) {
-      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen", {
-        valor: window.tSeguro("plataforma.uso_allowance_celda", {
-          valor: formatearEnteroUso(tokens),
-          unidad: window.tSeguro("plataforma.uso_unidad_tokens"),
-        }),
-        estado,
-      });
+      resumen.textContent = window.tSeguro(
+        "plataforma.uso_presupuesto_resumen",
+        {
+          valor: window.tSeguro("plataforma.uso_allowance_celda", {
+            valor: formatearEnteroUso(tokens),
+            unidad: window.tSeguro("plataforma.uso_unidad_tokens"),
+          }),
+          estado,
+        },
+      );
     } else {
-      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen_sin", {estado});
+      resumen.textContent = window.tSeguro(
+        "plataforma.uso_presupuesto_resumen_sin",
+        { estado },
+      );
     }
   }
 }
@@ -1437,7 +1655,7 @@ function ocultarErrorPresupuestoUso() {
 
 function recogerPreciosUso() {
   const contenedor = document.getElementById("asistente-uso-precios");
-  if (!contenedor) return {ok: true, precios: []};
+  if (!contenedor) return { ok: true, precios: [] };
   const precios = [];
   const modelosVistos = new Set();
   for (const fila of contenedor.querySelectorAll(".uso-precio-fila")) {
@@ -1448,18 +1666,23 @@ function recogerPreciosUso() {
     const entradaCruda = entradaEl ? entradaEl.value.trim() : "";
     const salidaCruda = salidaEl ? salidaEl.value.trim() : "";
     if (!modelo && !entradaCruda && !salidaCruda) continue;
-    if (!modelo || !entradaCruda || !salidaCruda) return {ok: false, precios: []};
+    if (!modelo || !entradaCruda || !salidaCruda)
+      return { ok: false, precios: [] };
     const claveModelo = modelo.toLowerCase();
-    if (modelosVistos.has(claveModelo)) return {ok: false, precios: []};
+    if (modelosVistos.has(claveModelo)) return { ok: false, precios: [] };
     modelosVistos.add(claveModelo);
     const entrada = numeroUso(entradaCruda);
     const salida = numeroUso(salidaCruda);
     if (entrada === null || salida === null || entrada < 0 || salida < 0) {
-      return {ok: false, precios: []};
+      return { ok: false, precios: [] };
     }
-    precios.push({modelo, entrada_usd_millon: entrada, salida_usd_millon: salida});
+    precios.push({
+      modelo,
+      entrada_usd_millon: entrada,
+      salida_usd_millon: salida,
+    });
   }
-  return {ok: true, precios};
+  return { ok: true, precios };
 }
 
 async function guardarPresupuestoUso(evento) {
@@ -1467,7 +1690,7 @@ async function guardarPresupuestoUso(evento) {
   const form = evento.currentTarget;
   const boton = document.getElementById("asistente-uso-presupuesto-guardar");
   ocultarErrorPresupuestoUso();
-  const campo = nombre => form.querySelector(`[name="${nombre}"]`);
+  const campo = (nombre) => form.querySelector(`[name="${nombre}"]`);
   const usdCrudo = (campo("presupuesto_mensual_usd")?.value || "").trim();
   const tokensCrudo = (campo("presupuesto_mensual_tokens")?.value || "").trim();
   const margenCrudo = (campo("margen_dinamico_pct")?.value || "").trim();
@@ -1490,9 +1713,11 @@ async function guardarPresupuestoUso(evento) {
   if (tokensCrudo !== "") {
     const numeroTokens = Number(tokensCrudo);
     if (!/^\d+$/.test(tokensCrudo) || !Number.isSafeInteger(numeroTokens)) {
-      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
-        campo: window.tSeguro("plataforma.uso_presupuesto_tokens"),
-      }));
+      mostrarErrorPresupuestoUso(
+        window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+          campo: window.tSeguro("plataforma.uso_presupuesto_tokens"),
+        }),
+      );
       return;
     }
     tokens = numeroTokens;
@@ -1500,32 +1725,38 @@ async function guardarPresupuestoUso(evento) {
   if (margenCrudo !== "") {
     const margen = Number(margenCrudo);
     if (
-      !/^\d+$/.test(margenCrudo)
-      || !Number.isSafeInteger(margen)
-      || margen < 0
-      || margen > 100
+      !/^\d+$/.test(margenCrudo) ||
+      !Number.isSafeInteger(margen) ||
+      margen < 0 ||
+      margen > 100
     ) {
-      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_porcentaje", {
-        campo: window.tSeguro("plataforma.uso_margen_label"),
-      }));
+      mostrarErrorPresupuestoUso(
+        window.tSeguro("plataforma.uso_error_porcentaje", {
+          campo: window.tSeguro("plataforma.uso_margen_label"),
+        }),
+      );
       return;
     }
   }
   if (umbralCrudo !== "") {
     const umbral = Number(umbralCrudo);
     if (!/^\d+$/.test(umbralCrudo) || !Number.isSafeInteger(umbral)) {
-      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
-        campo: window.tSeguro("plataforma.uso_umbral_delay_label"),
-      }));
+      mostrarErrorPresupuestoUso(
+        window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+          campo: window.tSeguro("plataforma.uso_umbral_delay_label"),
+        }),
+      );
       return;
     }
   }
   if (delayCrudo !== "") {
     const delay = Number(delayCrudo);
     if (!/^\d+$/.test(delayCrudo) || !Number.isSafeInteger(delay)) {
-      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
-        campo: window.tSeguro("plataforma.uso_delay_global_label"),
-      }));
+      mostrarErrorPresupuestoUso(
+        window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+          campo: window.tSeguro("plataforma.uso_delay_global_label"),
+        }),
+      );
       return;
     }
   }
@@ -1545,14 +1776,12 @@ async function guardarPresupuestoUso(evento) {
   const contenedorPrecios = document.getElementById("asistente-uso-precios");
   const usdDefault = campoUsd ? campoUsd.defaultValue.trim() : "";
   const tokensDefault = campoTokens ? campoTokens.defaultValue.trim() : "";
-  const quitaPresupuesto = (
-    (numeroUso(usdDefault) ?? 0) > 0 && usd === 0
-  ) || (
-    (numeroUso(tokensDefault) ?? 0) > 0 && tokens === 0
-  );
+  const quitaPresupuesto =
+    ((numeroUso(usdDefault) ?? 0) > 0 && usd === 0) ||
+    ((numeroUso(tokensDefault) ?? 0) > 0 && tokens === 0);
   if (
-    quitaPresupuesto
-    && !confirm(window.tSeguro("plataforma.uso_confirmar_quitar_presupuesto"))
+    quitaPresupuesto &&
+    !confirm(window.tSeguro("plataforma.uso_confirmar_quitar_presupuesto"))
   ) {
     return;
   }
@@ -1563,23 +1792,39 @@ async function guardarPresupuestoUso(evento) {
   if (!mismoNumeroCampoUso(tokensCrudo, tokensDefault)) {
     cuerpo.presupuesto_mensual_tokens = tokens;
   }
-  if (campoAllowance && campoAllowance.checked !== campoAllowance.defaultChecked) {
+  if (
+    campoAllowance &&
+    campoAllowance.checked !== campoAllowance.defaultChecked
+  ) {
     cuerpo.allowance_dinamica = campoAllowance.checked;
   }
   if (campoDuro && campoDuro.checked !== campoDuro.defaultChecked) {
     cuerpo.presupuesto_duro = campoDuro.checked;
   }
-  if (!mismoNumeroCampoUso(margenCrudo, campoMargen ? campoMargen.defaultValue : "")) {
+  if (
+    !mismoNumeroCampoUso(
+      margenCrudo,
+      campoMargen ? campoMargen.defaultValue : "",
+    )
+  ) {
     cuerpo.margen_dinamico_pct = margenCrudo === "" ? 0 : Number(margenCrudo);
   }
-  if (!mismoNumeroCampoUso(umbralCrudo, campoUmbral ? campoUmbral.defaultValue : "")) {
-    cuerpo.delay_umbral_solicitudes = umbralCrudo === "" ? 0 : Number(umbralCrudo);
+  if (
+    !mismoNumeroCampoUso(
+      umbralCrudo,
+      campoUmbral ? campoUmbral.defaultValue : "",
+    )
+  ) {
+    cuerpo.delay_umbral_solicitudes =
+      umbralCrudo === "" ? 0 : Number(umbralCrudo);
   }
-  if (!mismoNumeroCampoUso(delayCrudo, campoDelay ? campoDelay.defaultValue : "")) {
+  if (
+    !mismoNumeroCampoUso(delayCrudo, campoDelay ? campoDelay.defaultValue : "")
+  ) {
     cuerpo.delay_segundos = delayCrudo === "" ? 0 : Number(delayCrudo);
   }
   const preciosCargados = contenedorPrecios
-    ? (contenedorPrecios.dataset.cargados || "[]")
+    ? contenedorPrecios.dataset.cargados || "[]"
     : "[]";
   if (JSON.stringify(resultadoPrecios.precios) !== preciosCargados) {
     cuerpo.precios = resultadoPrecios.precios;
@@ -1595,7 +1840,9 @@ async function guardarPresupuestoUso(evento) {
   try {
     const res = await peticionUso("/presupuesto", "PATCH", cuerpo);
     if (!res.ok) {
-      mostrarErrorPresupuestoUso(res.error || window.tSeguro("plataforma.uso_error_guardar"));
+      mostrarErrorPresupuestoUso(
+        res.error || window.tSeguro("plataforma.uso_error_guardar"),
+      );
       return;
     }
     form.dataset.pendiente = "0";
@@ -1620,7 +1867,7 @@ function isoADatetimeLocalUso(iso) {
   if (!iso) return "";
   const fecha = new Date(iso);
   if (Number.isNaN(fecha.getTime())) return "";
-  const dos = numero => String(numero).padStart(2, "0");
+  const dos = (numero) => String(numero).padStart(2, "0");
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}`;
 }
 
@@ -1639,7 +1886,10 @@ function mismaFechaMinutoUso(a, b) {
   if (Number.isNaN(primera.getTime()) || Number.isNaN(segunda.getTime())) {
     return String(a) === String(b);
   }
-  return Math.floor(primera.getTime() / 60000) === Math.floor(segunda.getTime() / 60000);
+  return (
+    Math.floor(primera.getTime() / 60000) ===
+    Math.floor(segunda.getTime() / 60000)
+  );
 }
 
 function debeConfirmarBajaAllowanceUso(allowance, original, efectiva) {
@@ -1655,13 +1905,20 @@ function actualizarPreviaLimitesUso() {
   if (!lista) return;
   limpiarHijosUso(lista);
   const mensajes = [];
-  const allowanceCruda = (document.getElementById("asistente-uso-limites-allowance")?.value || "").trim();
-  const delayCrudo = (document.getElementById("asistente-uso-limites-delay")?.value || "").trim();
-  const penalValor = document.getElementById("asistente-uso-limites-penalizacion")?.value || "";
+  const allowanceCruda = (
+    document.getElementById("asistente-uso-limites-allowance")?.value || ""
+  ).trim();
+  const delayCrudo = (
+    document.getElementById("asistente-uso-limites-delay")?.value || ""
+  ).trim();
+  const penalValor =
+    document.getElementById("asistente-uso-limites-penalizacion")?.value || "";
   if (/^\d+$/.test(delayCrudo) && Number(delayCrudo) > 0) {
-    mensajes.push(window.tSeguro("asistente.demora", {
-      segundos: formatearEnteroUso(Number(delayCrudo)),
-    }));
+    mensajes.push(
+      window.tSeguro("asistente.demora", {
+        segundos: formatearEnteroUso(Number(delayCrudo)),
+      }),
+    );
   }
   if (/^\d+$/.test(allowanceCruda)) {
     mensajes.push(window.tSeguro("asistente.allowance_agotada"));
@@ -1669,15 +1926,20 @@ function actualizarPreviaLimitesUso() {
   if (penalValor) {
     const fecha = new Date(penalValor);
     if (!Number.isNaN(fecha.getTime())) {
-      const segundos = Math.max(0, Math.floor((fecha.getTime() - Date.now()) / 1000));
+      const segundos = Math.max(
+        0,
+        Math.floor((fecha.getTime() - Date.now()) / 1000),
+      );
       if (segundos > 0) {
-        mensajes.push(window.tSeguro("asistente.penalizado", {
-          segundos: formatearEnteroUso(segundos),
-        }));
+        mensajes.push(
+          window.tSeguro("asistente.penalizado", {
+            segundos: formatearEnteroUso(segundos),
+          }),
+        );
       }
     }
   }
-  mensajes.forEach(texto => {
+  mensajes.forEach((texto) => {
     const elemento = document.createElement("li");
     elemento.textContent = texto;
     lista.appendChild(elemento);
@@ -1693,27 +1955,39 @@ function abrirDialogoLimitesUso(boton) {
   dialogo.dataset.username = username;
   dialogo.dataset.nombre = boton.dataset.nombre || username;
   dialogo.dataset.allowanceOriginal = boton.dataset.allowance || "";
-  dialogo.dataset.allowanceEfectivaOriginal = boton.dataset.allowanceEfectiva || "";
+  dialogo.dataset.allowanceEfectivaOriginal =
+    boton.dataset.allowanceEfectiva || "";
   dialogo.dataset.delayOriginal = boton.dataset.delay || "0";
   dialogo.dataset.penalizacionOriginal = boton.dataset.penalizacion || "";
 
   const linea = document.getElementById("asistente-uso-limites-usuario");
   if (linea) {
     const partes = [username];
-    if (boton.dataset.nombre && boton.dataset.nombre !== username) partes.push(boton.dataset.nombre);
+    if (boton.dataset.nombre && boton.dataset.nombre !== username)
+      partes.push(boton.dataset.nombre);
     if (boton.dataset.rol) partes.push(etiquetaRolUso(boton.dataset.rol));
     if (boton.dataset.conjunto) partes.push(boton.dataset.conjunto);
     linea.textContent = partes.join(" · ");
   }
   dialogo.setAttribute("aria-describedby", "asistente-uso-limites-usuario");
-  const unidad = document.getElementById("asistente-uso-limites-allowance-unidad");
-  if (unidad) unidad.textContent = window.tSeguro("plataforma.uso_allowance_unidad");
-  const campoAllowance = document.getElementById("asistente-uso-limites-allowance");
+  const unidad = document.getElementById(
+    "asistente-uso-limites-allowance-unidad",
+  );
+  if (unidad)
+    unidad.textContent = window.tSeguro("plataforma.uso_allowance_unidad");
+  const campoAllowance = document.getElementById(
+    "asistente-uso-limites-allowance",
+  );
   const campoDelay = document.getElementById("asistente-uso-limites-delay");
-  const campoPenal = document.getElementById("asistente-uso-limites-penalizacion");
+  const campoPenal = document.getElementById(
+    "asistente-uso-limites-penalizacion",
+  );
   if (campoAllowance) campoAllowance.value = dialogo.dataset.allowanceOriginal;
   if (campoDelay) campoDelay.value = dialogo.dataset.delayOriginal;
-  if (campoPenal) campoPenal.value = isoADatetimeLocalUso(dialogo.dataset.penalizacionOriginal);
+  if (campoPenal)
+    campoPenal.value = isoADatetimeLocalUso(
+      dialogo.dataset.penalizacionOriginal,
+    );
   ocultarErrorLimitesUso();
   actualizarPreviaLimitesUso();
 
@@ -1763,43 +2037,68 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
 
   let cuerpo;
   if (quitar) {
-    cuerpo = {allowance_diaria: null, delay_segundos: 0, penalizacion_hasta: null};
+    cuerpo = {
+      allowance_diaria: null,
+      delay_segundos: 0,
+      penalizacion_hasta: null,
+    };
   } else {
-    const allowanceCruda = (document.getElementById("asistente-uso-limites-allowance")?.value || "").trim();
+    const allowanceCruda = (
+      document.getElementById("asistente-uso-limites-allowance")?.value || ""
+    ).trim();
     let allowance = null;
     if (allowanceCruda !== "") {
-      if (!/^\d+$/.test(allowanceCruda) || !Number.isSafeInteger(Number(allowanceCruda))) {
-        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_allowance"));
+      if (
+        !/^\d+$/.test(allowanceCruda) ||
+        !Number.isSafeInteger(Number(allowanceCruda))
+      ) {
+        mostrarErrorLimitesUso(
+          window.tSeguro("plataforma.uso_limites_error_allowance"),
+        );
         return;
       }
       allowance = Number(allowanceCruda);
     }
-    const delayCrudo = (document.getElementById("asistente-uso-limites-delay")?.value || "").trim();
+    const delayCrudo = (
+      document.getElementById("asistente-uso-limites-delay")?.value || ""
+    ).trim();
     let delay = 0;
     if (delayCrudo !== "") {
-      if (!/^\d+$/.test(delayCrudo) || !Number.isSafeInteger(Number(delayCrudo))) {
-        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_delay"));
+      if (
+        !/^\d+$/.test(delayCrudo) ||
+        !Number.isSafeInteger(Number(delayCrudo))
+      ) {
+        mostrarErrorLimitesUso(
+          window.tSeguro("plataforma.uso_limites_error_delay"),
+        );
         return;
       }
       delay = Number(delayCrudo);
     }
-    const penalValor = document.getElementById("asistente-uso-limites-penalizacion")?.value || "";
+    const penalValor =
+      document.getElementById("asistente-uso-limites-penalizacion")?.value ||
+      "";
     let penalizacion = null;
     if (penalValor) {
       penalizacion = datetimeLocalAIsoUso(penalValor);
       if (!penalizacion) {
-        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_fecha"));
+        mostrarErrorLimitesUso(
+          window.tSeguro("plataforma.uso_limites_error_fecha"),
+        );
         return;
       }
     }
     const allowanceOriginalCruda = dialogo.dataset.allowanceOriginal || "";
-    const allowanceOriginal = allowanceOriginalCruda === "" ? null : numeroUso(allowanceOriginalCruda);
-    const efectivaOriginalCruda = dialogo.dataset.allowanceEfectivaOriginal || "";
-    const efectivaOriginal = efectivaOriginalCruda === "" ? null : numeroUso(efectivaOriginalCruda);
+    const allowanceOriginal =
+      allowanceOriginalCruda === "" ? null : numeroUso(allowanceOriginalCruda);
+    const efectivaOriginalCruda =
+      dialogo.dataset.allowanceEfectivaOriginal || "";
+    const efectivaOriginal =
+      efectivaOriginalCruda === "" ? null : numeroUso(efectivaOriginalCruda);
     const penalizacionOriginal = dialogo.dataset.penalizacionOriginal || "";
     if (
-      penalizacion !== null
-      && mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion)
+      penalizacion !== null &&
+      mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion)
     ) {
       penalizacion = penalizacionOriginal || penalizacion;
     }
@@ -1810,42 +2109,93 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
     );
     if (bajaAllowance) {
       const valor = textoSolicitudesUso(allowance);
-      if (!confirm(window.tSeguro("plataforma.uso_confirmar_bajar_allowance", {usuario: nombre, valor}))) {
+      if (
+        !confirm(
+          window.tSeguro("plataforma.uso_confirmar_bajar_allowance", {
+            usuario: nombre,
+            valor,
+          }),
+        )
+      ) {
         return;
       }
     }
-    const aplicaPenalizacion = penalizacion !== null
-      && !mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion);
+    const aplicaPenalizacion =
+      penalizacion !== null &&
+      !mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion);
     if (aplicaPenalizacion) {
       const fecha = formatearFechaHoraUso(penalizacion);
-      if (!confirm(window.tSeguro("plataforma.uso_confirmar_penalizacion", {usuario: nombre, fecha}))) {
+      if (
+        !confirm(
+          window.tSeguro("plataforma.uso_confirmar_penalizacion", {
+            usuario: nombre,
+            fecha,
+          }),
+        )
+      ) {
         return;
       }
     }
-    cuerpo = {allowance_diaria: allowance, delay_segundos: delay, penalizacion_hasta: penalizacion};
+    cuerpo = {
+      allowance_diaria: allowance,
+      delay_segundos: delay,
+      penalizacion_hasta: penalizacion,
+    };
   }
 
   if (botonGuardar) botonGuardar.disabled = true;
   if (botonQuitar) botonQuitar.disabled = true;
   try {
-    const res = await peticionUso(`/usuarios/${encodeURIComponent(username)}`, "PATCH", cuerpo);
+    const res = await peticionUso(
+      `/usuarios/${encodeURIComponent(username)}`,
+      "PATCH",
+      cuerpo,
+    );
     if (!res.ok) {
-      mostrarErrorLimitesUso(res.error || window.tSeguro("plataforma.uso_error_guardar"));
+      mostrarErrorLimitesUso(
+        res.error || window.tSeguro("plataforma.uso_error_guardar"),
+      );
       return;
     }
-    const usuarioRespuesta = res.datos && res.datos.usuario ? res.datos.usuario : null;
+    const usuarioRespuesta =
+      res.datos && res.datos.usuario ? res.datos.usuario : null;
     let actualizada = false;
     const boton = buscarBotonAjusteUso(username);
-    if (boton && usuarioRespuesta && Object.prototype.hasOwnProperty.call(usuarioRespuesta, "allowance_efectiva")) {
+    if (
+      boton &&
+      usuarioRespuesta &&
+      Object.prototype.hasOwnProperty.call(
+        usuarioRespuesta,
+        "allowance_efectiva",
+      )
+    ) {
       const fila = boton.closest("tr");
-      const datosFila = aplicarUsuarioRespuestaUso(datosUsuarioDesdeBotonUso(boton), usuarioRespuesta);
-      if (!Object.prototype.hasOwnProperty.call(usuarioRespuesta, "allowance_diaria")) {
+      const datosFila = aplicarUsuarioRespuestaUso(
+        datosUsuarioDesdeBotonUso(boton),
+        usuarioRespuesta,
+      );
+      if (
+        !Object.prototype.hasOwnProperty.call(
+          usuarioRespuesta,
+          "allowance_diaria",
+        )
+      ) {
         datosFila.allowance_diaria = cuerpo.allowance_diaria;
       }
-      if (!Object.prototype.hasOwnProperty.call(usuarioRespuesta, "delay_segundos")) {
+      if (
+        !Object.prototype.hasOwnProperty.call(
+          usuarioRespuesta,
+          "delay_segundos",
+        )
+      ) {
         datosFila.delay_segundos = cuerpo.delay_segundos;
       }
-      if (!Object.prototype.hasOwnProperty.call(usuarioRespuesta, "penalizacion_hasta")) {
+      if (
+        !Object.prototype.hasOwnProperty.call(
+          usuarioRespuesta,
+          "penalizacion_hasta",
+        )
+      ) {
         datosFila.penalizacion_hasta = cuerpo.penalizacion_hasta;
       }
       if (fila) {
@@ -1866,10 +2216,14 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
       cerrarDialogoLimitesUso();
     }
     if (avisar) {
-      avisarUso(window.tSeguro(
-        quitar ? "plataforma.uso_limites_quitados" : "plataforma.uso_limites_guardados",
-        {usuario: nombre},
-      ));
+      avisarUso(
+        window.tSeguro(
+          quitar
+            ? "plataforma.uso_limites_quitados"
+            : "plataforma.uso_limites_guardados",
+          { usuario: nombre },
+        ),
+      );
     }
   } finally {
     if (botonGuardar) botonGuardar.disabled = false;
@@ -1888,7 +2242,9 @@ function ocultarErrorExportarUso() {
 function nombreArchivoExportacionUso(disposicion, rango, formato) {
   let nombre = "";
   if (disposicion) {
-    const extendido = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;\r\n]+)/i.exec(disposicion);
+    const extendido = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;\r\n]+)/i.exec(
+      disposicion,
+    );
     if (extendido) {
       const valor = extendido[1].trim().replace(/^"|"$/g, "");
       try {
@@ -1898,7 +2254,9 @@ function nombreArchivoExportacionUso(disposicion, rango, formato) {
       }
     }
     if (!nombre) {
-      const simple = /filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;\s]+))/i.exec(disposicion);
+      const simple = /filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;\s]+))/i.exec(
+        disposicion,
+      );
       if (simple) {
         nombre = (simple[1] || simple[2] || "").replace(/\\(.)/g, "$1");
       }
@@ -1907,6 +2265,7 @@ function nombreArchivoExportacionUso(disposicion, rango, formato) {
   nombre = String(nombre || "")
     .split(/[\\/]/)
     .pop()
+    // eslint-disable-next-line no-control-regex -- sustituye controles y caracteres inválidos
     .replace(/[\u0000-\u001f<>:"|?*]+/g, "_")
     .replace(/\.{2,}/g, ".")
     .replace(/^\.+/, "")
@@ -1943,7 +2302,8 @@ async function descargarExportacionUso(evento) {
   if (conjunto) parametros.set("conjunto_id", conjunto);
 
   if (boton) boton.disabled = true;
-  const controlador = typeof AbortController === "function" ? new AbortController() : null;
+  const controlador =
+    typeof AbortController === "function" ? new AbortController() : null;
   const temporizador = controlador
     ? window.setTimeout(() => controlador.abort(), USO_TIMEOUT_EXPORTAR_MS)
     : null;
@@ -1952,20 +2312,28 @@ async function descargarExportacionUso(evento) {
     try {
       const opcionesFetch = {
         method: "GET",
-        headers: {Accept: formato === "csv" ? "text/csv" : "application/json"},
+        headers: {
+          Accept: formato === "csv" ? "text/csv" : "application/json",
+        },
       };
       if (controlador) opcionesFetch.signal = controlador.signal;
-      respuesta = await fetch(`${API_USO}/exportar?${parametros.toString()}`, opcionesFetch);
+      respuesta = await fetch(
+        `${API_USO}/exportar?${parametros.toString()}`,
+        opcionesFetch,
+      );
     } catch (error) {
-      const mensaje = error && error.name === "AbortError"
-        ? window.tSeguro("plataforma.uso_exportacion_tiempo")
-        : window.tSeguro("js.plataforma.sin_conectar");
+      const mensaje =
+        error && error.name === "AbortError"
+          ? window.tSeguro("plataforma.uso_exportacion_tiempo")
+          : window.tSeguro("js.plataforma.sin_conectar");
       mostrarErrorExportarUso(mensaje);
       return;
     }
     if (!respuesta.ok) {
       let datos = null;
-      const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
+      const tipoError = (
+        respuesta.headers.get("content-type") || ""
+      ).toLowerCase();
       if (tipoError.includes("application/json")) {
         try {
           datos = await respuesta.json();
@@ -1976,40 +2344,61 @@ async function descargarExportacionUso(evento) {
       const detalle = detalleServidor(datos);
       if (respuesta.status === 401) {
         mostrarErrorExportarUso(
-          mensajeSesionReemplazada(respuesta, datos, "js.plataforma.sesion_expirada"),
+          mensajeSesionReemplazada(
+            respuesta,
+            datos,
+            "js.plataforma.sesion_expirada",
+          ),
         );
         return;
       }
       if (respuesta.status === 403) {
         const codigo = respuesta.headers.get("X-Vie-Error") || "";
         mostrarErrorExportarUso(
-          (codigo ? detalle : "") || window.tSeguro("js.plataforma.sin_permisos"),
+          (codigo ? detalle : "") ||
+            window.tSeguro("js.plataforma.sin_permisos"),
         );
         return;
       }
-      mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
+      mostrarErrorExportarUso(
+        detalle || window.tSeguro("plataforma.uso_exportacion_error"),
+      );
       return;
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
-    const tipoValido = formato === "csv"
-      ? tipo.startsWith("text/csv")
-      : tipo.includes("application/json");
+    const tipoValido =
+      formato === "csv"
+        ? tipo.startsWith("text/csv")
+        : tipo.includes("application/json");
     if (!tipoValido) {
-      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
+      mostrarErrorExportarUso(
+        window.tSeguro("plataforma.uso_exportacion_error"),
+      );
       return;
     }
-    const largoCabecera = Number(respuesta.headers.get("content-length") || "0");
-    if (Number.isFinite(largoCabecera) && largoCabecera > USO_MAX_EXPORT_BYTES) {
-      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_grande"));
+    const largoCabecera = Number(
+      respuesta.headers.get("content-length") || "0",
+    );
+    if (
+      Number.isFinite(largoCabecera) &&
+      largoCabecera > USO_MAX_EXPORT_BYTES
+    ) {
+      mostrarErrorExportarUso(
+        window.tSeguro("plataforma.uso_exportacion_grande"),
+      );
       return;
     }
     const blob = await respuesta.blob();
     if (!blob.size) {
-      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
+      mostrarErrorExportarUso(
+        window.tSeguro("plataforma.uso_exportacion_error"),
+      );
       return;
     }
     if (blob.size > USO_MAX_EXPORT_BYTES) {
-      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_grande"));
+      mostrarErrorExportarUso(
+        window.tSeguro("plataforma.uso_exportacion_grande"),
+      );
       return;
     }
     const nombre = nombreArchivoExportacionUso(
@@ -2056,7 +2445,9 @@ async function cargarEstadoTokenUso() {
   const res = await peticionUso("/export-token/estado");
   if (!versionVigenteUso("versionToken", version)) return false;
   if (!res.ok) {
-    mostrarErrorTokenUso(res.error || window.tSeguro("plataforma.uso_error_carga"));
+    mostrarErrorTokenUso(
+      res.error || window.tSeguro("plataforma.uso_error_carga"),
+    );
     return false;
   }
   const datos = res.datos || {};
@@ -2070,7 +2461,9 @@ async function cargarEstadoTokenUso() {
   const ultimo = datos.ultimo_uso_at || datos.ultimo_uso || "";
   estadoEl.textContent = window.tSeguro("plataforma.uso_token_activo", {
     creado: formatearFechaHoraUso(datos.creado_at),
-    ultimo: ultimo ? formatearFechaHoraUso(ultimo) : window.tSeguro("plataforma.uso_token_nunca"),
+    ultimo: ultimo
+      ? formatearFechaHoraUso(ultimo)
+      : window.tSeguro("plataforma.uso_token_nunca"),
   });
   return true;
 }
@@ -2092,19 +2485,24 @@ async function generarTokenUso() {
       if (!estadoOk) return;
     }
     if (
-      tarjetaUso.dataset.tokenActivo === "1"
-      && !confirm(window.tSeguro("plataforma.uso_token_reemplazar"))
+      tarjetaUso.dataset.tokenActivo === "1" &&
+      !confirm(window.tSeguro("plataforma.uso_token_reemplazar"))
     ) {
       return;
     }
     const res = await peticionUso("/export-token", "POST", {});
     if (!res.ok) {
-      mostrarErrorTokenUso(res.error || window.tSeguro("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(
+        res.error || window.tSeguro("js.plataforma.operacion_incompleta"),
+      );
       return;
     }
-    const token = res.datos && typeof res.datos.token === "string" ? res.datos.token : "";
+    const token =
+      res.datos && typeof res.datos.token === "string" ? res.datos.token : "";
     if (!token) {
-      mostrarErrorTokenUso(window.tSeguro("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(
+        window.tSeguro("js.plataforma.operacion_incompleta"),
+      );
       return;
     }
     nuevaVersionUso("versionToken");
@@ -2133,12 +2531,15 @@ async function revocarTokenUso() {
   if (tarjetaUso.dataset.tokenEnCurso === "1") return;
   tarjetaUso.dataset.tokenEnCurso = "1";
   try {
-    if (!confirm(window.tSeguro("plataforma.uso_token_revocar_confirmar"))) return;
+    if (!confirm(window.tSeguro("plataforma.uso_token_revocar_confirmar")))
+      return;
     ocultarErrorTokenUso();
     boton.disabled = true;
     const res = await peticionUso("/export-token", "DELETE");
     if (!res.ok) {
-      mostrarErrorTokenUso(res.error || window.tSeguro("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(
+        res.error || window.tSeguro("js.plataforma.operacion_incompleta"),
+      );
       return;
     }
     nuevaVersionUso("versionToken");
@@ -2146,7 +2547,8 @@ async function revocarTokenUso() {
     boton.hidden = true;
     limpiarTokenEnPantallaUso();
     const estadoEl = document.getElementById("asistente-uso-token-estado");
-    if (estadoEl) estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
+    if (estadoEl)
+      estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
     avisarUso(window.tSeguro("plataforma.uso_token_revocado"));
   } finally {
     limpiarTokenEnPantallaUso();
@@ -2162,7 +2564,10 @@ async function copiarTokenUso() {
   if (!token) return;
   ocultarErrorTokenUso();
   let copiado = false;
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+  if (
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === "function"
+  ) {
     try {
       await navigator.clipboard.writeText(token);
       copiado = true;
@@ -2185,27 +2590,50 @@ async function copiarTokenUso() {
     }
   }
   if (copiado) avisarUso(window.tSeguro("plataforma.uso_token_copiado"));
-  else mostrarErrorTokenUso(window.tSeguro("plataforma.uso_token_error_copiar"));
+  else
+    mostrarErrorTokenUso(window.tSeguro("plataforma.uso_token_error_copiar"));
 }
 
 function enlazarEventosUso() {
   if (!tarjetaUso) return;
-  const dialogoLimites = document.getElementById("asistente-uso-limites-dialogo");
+  const dialogoLimites = document.getElementById(
+    "asistente-uso-limites-dialogo",
+  );
   const formFiltros = document.getElementById("asistente-uso-filtros");
   const selectPeriodo = document.getElementById("asistente-uso-periodo");
   const reintentar = document.getElementById("asistente-uso-reintentar");
-  const formUsuarios = document.getElementById("asistente-uso-usuarios-filtros");
-  const botonAnterior = document.getElementById("asistente-uso-usuarios-anterior");
-  const botonSiguiente = document.getElementById("asistente-uso-usuarios-siguiente");
-  const formPresupuesto = document.getElementById("asistente-uso-presupuesto-form");
-  const botonAnadirPrecio = document.getElementById("asistente-uso-anadir-precio");
+  const formUsuarios = document.getElementById(
+    "asistente-uso-usuarios-filtros",
+  );
+  const botonAnterior = document.getElementById(
+    "asistente-uso-usuarios-anterior",
+  );
+  const botonSiguiente = document.getElementById(
+    "asistente-uso-usuarios-siguiente",
+  );
+  const formPresupuesto = document.getElementById(
+    "asistente-uso-presupuesto-form",
+  );
+  const botonAnadirPrecio = document.getElementById(
+    "asistente-uso-anadir-precio",
+  );
   const contenedorPrecios = document.getElementById("asistente-uso-precios");
-  const detallesExportacion = document.getElementById("asistente-uso-exportacion");
+  const detallesExportacion = document.getElementById(
+    "asistente-uso-exportacion",
+  );
   const formExportar = document.getElementById("asistente-uso-exportar-form");
-  const botonGenerarToken = document.getElementById("asistente-uso-token-generar");
-  const botonRevocarToken = document.getElementById("asistente-uso-token-revocar");
-  const botonCopiarToken = document.getElementById("asistente-uso-token-copiar");
-  const botonOcultarToken = document.getElementById("asistente-uso-token-ocultar");
+  const botonGenerarToken = document.getElementById(
+    "asistente-uso-token-generar",
+  );
+  const botonRevocarToken = document.getElementById(
+    "asistente-uso-token-revocar",
+  );
+  const botonCopiarToken = document.getElementById(
+    "asistente-uso-token-copiar",
+  );
+  const botonOcultarToken = document.getElementById(
+    "asistente-uso-token-ocultar",
+  );
 
   if (formPresupuesto) formPresupuesto.dataset.pendiente = "0";
   const marcarPresupuestoPendienteUso = () => {
@@ -2215,15 +2643,17 @@ function enlazarEventosUso() {
   tarjetaUso.addEventListener("toggle", () => {
     if (tarjetaUso.open) {
       actualizarCurlUso();
-      const detallesExportacionAbierto = document.getElementById("asistente-uso-exportacion");
+      const detallesExportacionAbierto = document.getElementById(
+        "asistente-uso-exportacion",
+      );
       if (detallesExportacionAbierto && detallesExportacionAbierto.open) {
         limpiarTokenEnPantallaUso();
         ocultarErrorTokenUso();
         cargarEstadoTokenUso();
       }
       if (
-        tarjetaUso.dataset.cargado !== "1"
-        && Number(tarjetaUso.dataset.cargandoCompleto || "0") === 0
+        tarjetaUso.dataset.cargado !== "1" &&
+        Number(tarjetaUso.dataset.cargandoCompleto || "0") === 0
       ) {
         cargarUsoCompleto();
       }
@@ -2252,8 +2682,13 @@ function enlazarEventosUso() {
         const rango = periodoConFechasUso() || calcularRangoUso("mes", "", "");
         if (desdeInput && !desdeInput.value) desdeInput.value = rango.desde;
         if (hastaInput && !hastaInput.value) hastaInput.value = rango.hasta;
-        if (desdeInput && hastaInput && desdeInput.value && hastaInput.value
-          && desdeInput.value > hastaInput.value) {
+        if (
+          desdeInput &&
+          hastaInput &&
+          desdeInput.value &&
+          hastaInput.value &&
+          desdeInput.value > hastaInput.value
+        ) {
           hastaInput.value = desdeInput.value;
         }
       }
@@ -2261,19 +2696,31 @@ function enlazarEventosUso() {
   }
 
   if (formFiltros) {
-    formFiltros.addEventListener("submit", evento => {
+    formFiltros.addEventListener("submit", (evento) => {
       evento.preventDefault();
       const select = document.getElementById("asistente-uso-periodo");
       const periodo = select ? select.value : "mes";
-      const desde = (document.getElementById("asistente-uso-desde")?.value || "").trim();
-      const hasta = (document.getElementById("asistente-uso-hasta")?.value || "").trim();
+      const desde = (
+        document.getElementById("asistente-uso-desde")?.value || ""
+      ).trim();
+      const hasta = (
+        document.getElementById("asistente-uso-hasta")?.value || ""
+      ).trim();
       if (periodo === "personalizado") {
         if (!desde || !hasta) {
-          mostrarErrorFiltroUso(window.tSeguro("plataforma.uso_error_filtro_fechas_falta"));
+          mostrarErrorFiltroUso(
+            window.tSeguro("plataforma.uso_error_filtro_fechas_falta"),
+          );
           return;
         }
-        if (!normalizarFechaUso(desde) || !normalizarFechaUso(hasta) || desde > hasta) {
-          mostrarErrorFiltroUso(window.tSeguro("plataforma.uso_error_filtro_fechas"));
+        if (
+          !normalizarFechaUso(desde) ||
+          !normalizarFechaUso(hasta) ||
+          desde > hasta
+        ) {
+          mostrarErrorFiltroUso(
+            window.tSeguro("plataforma.uso_error_filtro_fechas"),
+          );
           return;
         }
       }
@@ -2288,22 +2735,22 @@ function enlazarEventosUso() {
       tarjetaUso.dataset.pagina = "1";
       tarjetaUso.dataset.cargado = "";
       actualizarCurlUso();
-      cargarUsoCompleto({forzar: true});
+      cargarUsoCompleto({ forzar: true });
     });
   }
 
   if (reintentar) {
     reintentar.addEventListener("click", () => {
-      if (tarjetaUso.open) cargarUsoCompleto({forzar: true});
+      if (tarjetaUso.open) cargarUsoCompleto({ forzar: true });
       else cargarResumenUso();
     });
   }
 
   if (formUsuarios) {
-    formUsuarios.addEventListener("submit", evento => {
+    formUsuarios.addEventListener("submit", (evento) => {
       evento.preventDefault();
       tarjetaUso.dataset.pagina = "1";
-      cargarUsuariosUso({reiniciarPagina: true});
+      cargarUsuariosUso({ reiniciarPagina: true });
     });
   }
 
@@ -2326,7 +2773,7 @@ function enlazarEventosUso() {
     });
   }
 
-  tarjetaUso.addEventListener("click", evento => {
+  tarjetaUso.addEventListener("click", (evento) => {
     const origen = evento.target instanceof Element ? evento.target : null;
     const boton = origen ? origen.closest("button[data-ajustar-uso]") : null;
     if (!boton || boton.disabled) return;
@@ -2346,7 +2793,9 @@ function enlazarEventosUso() {
       if (boton) {
         boton.focus();
       } else {
-        const respaldo = document.querySelector("#asistente-uso-usuarios-filtros button[type=submit]");
+        const respaldo = document.querySelector(
+          "#asistente-uso-usuarios-filtros button[type=submit]",
+        );
         if (respaldo) respaldo.focus();
       }
       abridorLimitesUso = null;
@@ -2357,17 +2806,24 @@ function enlazarEventosUso() {
     if (cancelar) cancelar.addEventListener("click", cerrarDialogoLimitesUso);
     const formLimites = document.getElementById("asistente-uso-limites-form");
     if (formLimites) {
-      formLimites.addEventListener("submit", evento => guardarLimitesUso(evento, false));
+      formLimites.addEventListener("submit", (evento) =>
+        guardarLimitesUso(evento, false),
+      );
     }
     const botonQuitar = document.getElementById("asistente-uso-limites-quitar");
     if (botonQuitar) {
-      botonQuitar.addEventListener("click", evento => guardarLimitesUso(evento, true));
+      botonQuitar.addEventListener("click", (evento) =>
+        guardarLimitesUso(evento, true),
+      );
     }
-    ["asistente-uso-limites-allowance", "asistente-uso-limites-delay", "asistente-uso-limites-penalizacion"]
-      .forEach(id => {
-        const campo = document.getElementById(id);
-        if (campo) campo.addEventListener("input", actualizarPreviaLimitesUso);
-      });
+    [
+      "asistente-uso-limites-allowance",
+      "asistente-uso-limites-delay",
+      "asistente-uso-limites-penalizacion",
+    ].forEach((id) => {
+      const campo = document.getElementById(id);
+      if (campo) campo.addEventListener("input", actualizarPreviaLimitesUso);
+    });
   }
 
   if (formPresupuesto) {
@@ -2379,16 +2835,22 @@ function enlazarEventosUso() {
     botonAnadirPrecio.addEventListener("click", () => {
       marcarPresupuestoPendienteUso();
       anadirFilaPrecioUso(null, false);
-      const filas = document.querySelectorAll("#asistente-uso-precios .uso-precio-fila");
+      const filas = document.querySelectorAll(
+        "#asistente-uso-precios .uso-precio-fila",
+      );
       const ultima = filas[filas.length - 1];
-      const modelo = ultima ? ultima.querySelector('[data-campo="modelo"]') : null;
+      const modelo = ultima
+        ? ultima.querySelector('[data-campo="modelo"]')
+        : null;
       if (modelo) modelo.focus();
     });
   }
   if (contenedorPrecios) {
-    contenedorPrecios.addEventListener("click", evento => {
+    contenedorPrecios.addEventListener("click", (evento) => {
       const origen = evento.target instanceof Element ? evento.target : null;
-      const boton = origen ? origen.closest("button[data-quitar-precio]") : null;
+      const boton = origen
+        ? origen.closest("button[data-quitar-precio]")
+        : null;
       if (!boton) return;
       const fila = boton.closest(".uso-precio-fila");
       if (fila) {
@@ -2453,5 +2915,5 @@ if (tarjetaUso) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = {indicesEjeSerieUso};
+  module.exports = { indicesEjeSerieUso };
 }

@@ -87,11 +87,7 @@ escaneo incluyen `visitor_role`, `visitor_role_otro` y `visitor_role_label`.
 
 ```powershell
 .venv\Scripts\python -m pytest tests/test_roles_visitante.py tests/test_sintaxis_js.py -q
-node --check app/static/app.js
-node --check app/static/js/guarda_ingresos.js
-node --check app/static/js/residente.js
-node --check app/static/js/admin_historial.js
-node --check app/static/js/porteria.js
+bun check
 ```
 
 Las pruebas de `tests/test_roles_visitante.py` cubren las opciones en los formularios,

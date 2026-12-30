@@ -65,11 +65,7 @@ Les tableaux de `/guarda`, `/residente` et `/admin/historial` montrent l’étiq
 
 ```powershell
 .venv\Scripts\python -m pytest tests/test_roles_visitante.py tests/test_sintaxis_js.py -q
-node --check app/static/app.js
-node --check app/static/js/guarda_ingresos.js
-node --check app/static/js/residente.js
-node --check app/static/js/admin_historial.js
-node --check app/static/js/porteria.js
+bun check
 ```
 
 `tests/test_roles_visitante.py` couvre les options dans les formulaires, la création avec chaque catégorie, le détail « Autre » normalisé, la validation d’un rôle vide/long/invalide, l’effacement du détail lors du changement de catégorie en modification et la colonne du rôle dans l’export Excel.

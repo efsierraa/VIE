@@ -1,6 +1,6 @@
 """Preferencia compartida de cámara (issue #328).
 
-Pruebas deterministas en Node/VM: el módulo camara_dispositivo.js, el diálogo
+Pruebas deterministas en Bun/VM: el módulo camara_dispositivo.js, el diálogo
 de foto de escritorio de foto_camara.js con DOM y getUserMedia simulados, y el
 respaldo de identificacion.js con el módulo compartido. No usan red ni cámara
 física. La comprobación estática de identificacion.js cubre además que ningún
@@ -518,7 +518,7 @@ async function escenarioFoto(opciones) {
 
 def _ejecutar_script():
     r = subprocess.run(
-        ["node", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO), str(IDENTIFICACION), str(PORTERIA)],
+        ["bun", "-e", SCRIPT, str(MODULO_CAMARA), str(MODULO_FOTO), str(IDENTIFICACION), str(PORTERIA)],
         capture_output=True,
         text=True,
         check=True,
@@ -541,7 +541,7 @@ def _cuerpo_funcion(codigo, nombre):
     return codigo[inicio.end():i - 1]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modulo_compartido_leer_guardar_restricciones_y_errores():
     datos = _ejecutar_script()["modulo"]
     assert datos["leida"] == "cam-a"
@@ -578,7 +578,7 @@ def test_modulo_compartido_leer_guardar_restricciones_y_errores():
     assert datos["dobleCarga"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     foto = _ejecutar_script()["foto"]
 
@@ -742,7 +742,7 @@ def test_foto_camara_escritorio_usa_camara_guardada_y_respalda_con_aviso():
     assert tras_cierre["guardada"] == "cam-b"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_identificacion_respaldo_js_vm_conserva_preferencia():
     ident = _ejecutar_script()["identificacion"]
     base = {"width": {"ideal": 1920}, "height": {"ideal": 1080}}
@@ -803,7 +803,7 @@ def test_identificacion_respaldo_js_vm_conserva_preferencia():
         assert sin_permiso["guardada"] == "cam-doc"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_porteria_guardas_sin_modulo_y_descarta_helpers_muertos():
     porteria = _ejecutar_script()["porteria"]
     assert porteria["faltante"] == {

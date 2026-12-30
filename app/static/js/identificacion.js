@@ -7,7 +7,9 @@
 
   if (typeof window.tSeguro !== "function") {
     console.warn("i18n_base.js no cargó tSeguro; se usan claves como respaldo");
-    window.tSeguro = function (clave) { return clave; };
+    window.tSeguro = function (clave) {
+      return clave;
+    };
   }
   const DOCUMENTO_GENERICO = window.tSeguro("doc.documento_generico");
   const CLAVE_CAMARA = "vie_camara_id";
@@ -18,7 +20,8 @@
   // Las URLs versionadas con estatico() vienen de <meta> en la plantilla; si
   // falta el recurso compartido o la etiqueta, el cargador falla con su aviso.
   function urlRecursoQr(nombreMeta) {
-    return window.RecursoEstatico && typeof window.RecursoEstatico.urlMeta === "function"
+    return window.RecursoEstatico &&
+      typeof window.RecursoEstatico.urlMeta === "function"
       ? window.RecursoEstatico.urlMeta(nombreMeta)
       : "";
   }
@@ -128,14 +131,17 @@
       con_lector: Boolean(base.con_lector),
       input_mode: base.input_mode || "text",
       solo_manual: Boolean(base.solo_manual),
-      metodos_codigo: Array.isArray(base.metodos_codigo) ? base.metodos_codigo.slice() : [],
+      metodos_codigo: Array.isArray(base.metodos_codigo)
+        ? base.metodos_codigo.slice()
+        : [],
       metodos_codigo_conocidos: Array.isArray(base.metodos_codigo),
       pista_numero: base.pista_numero || "",
       escanear: base.escanear || "",
       ayuda_codigo: base.ayuda_codigo || "",
       ayuda_manual: base.ayuda_manual || "",
       foto_boton: base.foto_boton || window.tSeguro("js.id.tomar_foto_doc"),
-      foto_ayuda_sin_codigo: base.foto_ayuda_sin_codigo || TEXTOS_FOTO.sinCodigo,
+      foto_ayuda_sin_codigo:
+        base.foto_ayuda_sin_codigo || TEXTOS_FOTO.sinCodigo,
     };
   }
 
@@ -150,29 +156,37 @@
     }
     let tipos = Array.isArray(base.tipos)
       ? base.tipos
-        .map((tipo) => normalizarTipoDocumento(tipo))
-        .filter((tipo) => tipo.valor)
+          .map((tipo) => normalizarTipoDocumento(tipo))
+          .filter((tipo) => tipo.valor)
       : [];
-    const etiquetasRaw = perfil && typeof perfil === "object" ? perfil.etiquetas_tipo : null;
-    const etiquetasBase = etiquetasRaw && typeof etiquetasRaw === "object" && !Array.isArray(etiquetasRaw)
-      ? etiquetasRaw
-      : {};
+    const etiquetasRaw =
+      perfil && typeof perfil === "object" ? perfil.etiquetas_tipo : null;
+    const etiquetasBase =
+      etiquetasRaw &&
+      typeof etiquetasRaw === "object" &&
+      !Array.isArray(etiquetasRaw)
+        ? etiquetasRaw
+        : {};
     if (!tipos.length) {
       const claves = Object.keys(etiquetasBase);
       if (claves.length) {
         // Un perfil sin `tipos` pero con el registro global de etiquetas
         // históricas conserva opciones manuales en lugar de un selector vacío.
-        tipos = claves.map((valor) => normalizarTipoDocumento({
-          valor,
-          etiqueta: etiquetasBase[valor] || valor,
-          etiqueta_corta: etiquetasBase[valor] || valor,
-          con_lector: false,
-          input_mode: "text",
-          solo_manual: true,
-        }));
+        tipos = claves.map((valor) =>
+          normalizarTipoDocumento({
+            valor,
+            etiqueta: etiquetasBase[valor] || valor,
+            etiqueta_corta: etiquetasBase[valor] || valor,
+            con_lector: false,
+            input_mode: "text",
+            solo_manual: true,
+          }),
+        );
       }
       if (!tipos.length) {
-        tipos = PERFIL_FALLBACK.tipos.map((tipo) => normalizarTipoDocumento(tipo));
+        tipos = PERFIL_FALLBACK.tipos.map((tipo) =>
+          normalizarTipoDocumento(tipo),
+        );
       }
     }
     const etiquetas = Object.create(null);
@@ -184,18 +198,18 @@
     tipos.forEach((tipo) => {
       const clave = String(tipo.valor || "").toUpperCase();
       if (!clave) return;
-      if (!etiquetas[clave]) etiquetas[clave] = tipo.etiqueta_corta || tipo.etiqueta;
+      if (!etiquetas[clave])
+        etiquetas[clave] = tipo.etiqueta_corta || tipo.etiqueta;
     });
     const valores = tipos.map((tipo) => tipo.valor);
     let defecto = String(base.tipo_defecto || "").toUpperCase();
     if (!defecto || !valores.includes(defecto)) defecto = valores[0] || "";
-    const campo = (nombre) => (
-      Object.prototype.hasOwnProperty.call(base, nombre)
-      && base[nombre] !== undefined
-      && base[nombre] !== null
+    const campo = (nombre) =>
+      Object.prototype.hasOwnProperty.call(base, nombre) &&
+      base[nombre] !== undefined &&
+      base[nombre] !== null
         ? base[nombre]
-        : PERFIL_FALLBACK[nombre]
-    );
+        : PERFIL_FALLBACK[nombre];
     return {
       ...PERFIL_FALLBACK,
       ...base,
@@ -235,16 +249,17 @@
     // Prioriza el ancestro del contenedor; si vive fuera de <main> (diálogo,
     // lector USB en body) usa el perfil global. El caché se valida por el
     // valor crudo del atributo para reutilizarlo entre formularios.
-    let raiz = contenedor && contenedor.closest
-      ? contenedor.closest("[data-perfil-pais]")
-      : null;
+    let raiz =
+      contenedor && contenedor.closest
+        ? contenedor.closest("[data-perfil-pais]")
+        : null;
     if (!raiz) raiz = document.querySelector("[data-perfil-pais]");
     if (!raiz) return perfilEfectivo(null);
     const crudo = (raiz.dataset && raiz.dataset.perfilPais) || "";
     const guardado = perfilesCache.get(raiz);
     if (guardado && guardado.crudo === crudo) return guardado.perfil;
     const perfil = parsearPerfilCrudo(crudo);
-    perfilesCache.set(raiz, {crudo, perfil});
+    perfilesCache.set(raiz, { crudo, perfil });
     return perfil;
   }
 
@@ -272,8 +287,9 @@
 
   function tipoEnPerfil(inst, clave) {
     return Boolean(
-      inst && inst.tiposPorValor
-      && Object.prototype.hasOwnProperty.call(inst.tiposPorValor, clave)
+      inst &&
+      inst.tiposPorValor &&
+      Object.prototype.hasOwnProperty.call(inst.tiposPorValor, clave),
     );
   }
 
@@ -310,7 +326,9 @@
 
   function quitarOpcionHistorica(inst, mantener) {
     if (!inst.tipoSelect || !inst.tipoSelect.querySelectorAll) return;
-    Array.from(inst.tipoSelect.querySelectorAll('option[data-historico="1"]')).forEach((opcion) => {
+    Array.from(
+      inst.tipoSelect.querySelectorAll('option[data-historico="1"]'),
+    ).forEach((opcion) => {
       if (opcion.value !== mantener) opcion.remove();
     });
   }
@@ -328,12 +346,16 @@
       // Tipo guardado que el país actual no ofrece: se conserva como opción
       // histórica para no perder la evidencia al editar otros campos.
       quitarOpcionHistorica(inst, clave);
-      if (!Array.from(inst.tipoSelect.options).some((opcion) => opcion.value === clave)) {
+      if (
+        !Array.from(inst.tipoSelect.options).some(
+          (opcion) => opcion.value === clave,
+        )
+      ) {
         const etiqueta = etiquetaGlobalExiste(inst.perfil, clave)
           ? etiquetaGlobalTipo(inst.perfil, clave)
           : clave;
         inst.tipoSelect.append(
-          crear("option", { value: clave, "data-historico": "1" }, etiqueta)
+          crear("option", { value: clave, "data-historico": "1" }, etiqueta),
         );
       }
     }
@@ -342,9 +364,8 @@
       inst.tipoSelect.value = objetivo;
       return;
     }
-    const respaldo = inst.tipoDefecto
-      || (opciones[0] && opciones[0].value)
-      || "";
+    const respaldo =
+      inst.tipoDefecto || (opciones[0] && opciones[0].value) || "";
     if (respaldo && opciones.some((opcion) => opcion.value === respaldo)) {
       inst.tipoSelect.value = respaldo;
     } else if (opciones.length) {
@@ -374,7 +395,14 @@
 
   function mensajeError(j) {
     if (j && typeof j.detail === "string") return j.detail;
-    if (j && Array.isArray(j.detail) && j.detail.length && j.detail[0] && j.detail[0].msg) return j.detail[0].msg;
+    if (
+      j &&
+      Array.isArray(j.detail) &&
+      j.detail.length &&
+      j.detail[0] &&
+      j.detail[0].msg
+    )
+      return j.detail[0].msg;
     return window.tSeguro("js.id.error_analizar");
   }
 
@@ -382,7 +410,10 @@
     if (typeof window.Html5Qrcode === "function") return Promise.resolve();
     if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
     const url = urlRecursoQr("vie-html5-qrcode");
-    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+    if (!url)
+      return Promise.reject(
+        new Error(window.tSeguro("js.id.lector_qr_no_cargar")),
+      );
     promesaHtml5Qrcode = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;
@@ -404,12 +435,14 @@
       script.async = true;
       script.onload = () => {
         if (typeof window.Html5Qrcode === "function") terminar();
-        else terminar(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
+        else
+          terminar(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
       };
-      script.onerror = () => terminar(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
+      script.onerror = () =>
+        terminar(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
       temporizador = setTimeout(
         () => terminar(new Error(window.tSeguro("js.id.lector_qr_timeout"))),
-        10000
+        10000,
       );
       document.head.append(script);
     }).catch((err) => {
@@ -423,7 +456,10 @@
     if (typeof window.jsQR === "function") return Promise.resolve();
     if (promesaJsQR) return promesaJsQR;
     const url = urlRecursoQr("vie-jsqr");
-    if (!url) return Promise.reject(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
+    if (!url)
+      return Promise.reject(
+        new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")),
+      );
     promesaJsQR = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       let terminado = false;
@@ -445,12 +481,17 @@
       script.async = true;
       script.onload = () => {
         if (typeof window.jsQR === "function") terminar();
-        else terminar(new Error(window.tSeguro("js.id.lector_qr_doc_no_disponible")));
+        else
+          terminar(
+            new Error(window.tSeguro("js.id.lector_qr_doc_no_disponible")),
+          );
       };
-      script.onerror = () => terminar(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
+      script.onerror = () =>
+        terminar(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
       temporizador = setTimeout(
-        () => terminar(new Error(window.tSeguro("js.id.lector_qr_doc_timeout"))),
-        10000
+        () =>
+          terminar(new Error(window.tSeguro("js.id.lector_qr_doc_timeout"))),
+        10000,
       );
       document.head.append(script);
     }).catch((err) => {
@@ -473,14 +514,24 @@
     }
   }
 
-  function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+  function restriccionesVideoCamara(
+    opciones = {},
+    usarAutomatica = false,
+    idCamara = null,
+  ) {
     const modulo = window.CamaraDispositivo;
     if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
-      return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
+      return modulo.restriccionesVideoCamara(
+        opciones,
+        usarAutomatica,
+        idCamara,
+      );
     }
-    const id = usarAutomatica
-      ? ""
-      : (idCamara === null || idCamara === undefined ? camaraGuardada() : idCamara);
+    let id = "";
+    if (!usarAutomatica) {
+      if (idCamara === null || idCamara === undefined) id = camaraGuardada();
+      else id = idCamara;
+    }
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
     if (opciones && opciones.facingMode !== undefined) return { ...opciones };
     return { ...opciones, facingMode: { ideal: "environment" } };
@@ -511,9 +562,10 @@
   }
 
   function tipoActual(inst) {
-    const valor = (inst && inst.tipoSelect ? inst.tipoSelect.value : "")
-      || (inst && inst.tipoDefecto)
-      || "";
+    const valor =
+      (inst && inst.tipoSelect ? inst.tipoSelect.value : "") ||
+      (inst && inst.tipoDefecto) ||
+      "";
     return String(valor).toUpperCase();
   }
 
@@ -530,7 +582,8 @@
     if (texto && tipo === "error") inst.estadoEl.setAttribute("role", "alert");
     else inst.estadoEl.setAttribute("role", "status");
     if (inst.numeroInput) {
-      if (tipo === "error") inst.numeroInput.setAttribute("aria-invalid", "true");
+      if (tipo === "error")
+        inst.numeroInput.setAttribute("aria-invalid", "true");
       else inst.numeroInput.removeAttribute("aria-invalid");
     }
   }
@@ -589,7 +642,10 @@
             throw new Error(TEXTOS_FOTO.errorLeer);
           }
           const max = 1500;
-          const escala = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const escala = Math.min(
+            1,
+            max / Math.max(img.naturalWidth, img.naturalHeight),
+          );
           const w = Math.max(1, Math.round(img.naturalWidth * escala));
           const h = Math.max(1, Math.round(img.naturalHeight * escala));
           const canvas = document.createElement("canvas");
@@ -599,10 +655,15 @@
           if (!ctx) throw new Error(TEXTOS_FOTO.errorLeer);
           ctx.drawImage(img, 0, 0, w, h);
           let calidad = 0.85;
-          const aBlob = (q) => new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
+          const aBlob = (q) =>
+            new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
           let blob = await aBlob(calidad);
           if (!blob) throw new Error(TEXTOS_FOTO.errorLeer);
-          for (let intento = 0; blob && blob.size > 2_000_000 && intento < 4; intento += 1) {
+          for (
+            let intento = 0;
+            blob && blob.size > 2_000_000 && intento < 4;
+            intento += 1
+          ) {
             calidad -= 0.1;
             blob = await aBlob(calidad);
           }
@@ -631,9 +692,12 @@
       marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
       const data = await comprimirFotoDocumento(archivo);
       if (inst.destruido) return;
-      const teniaCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
+      const teniaCodigo = Boolean(
+        inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo),
+      );
       const previaCodigo = Boolean(
-        inst.estado.evidenciaPrevia && METODOS_CODIGO.has(inst.estado.evidenciaPrevia)
+        inst.estado.evidenciaPrevia &&
+        METODOS_CODIGO.has(inst.estado.evidenciaPrevia),
       );
       inst.estado.foto = data;
       inst.fotoHidden.value = data;
@@ -662,7 +726,11 @@
       inst.fotoAmpliar.focus({ preventScroll: true });
     } catch (err) {
       if (!inst.destruido) {
-        marcarEstado(inst, err && err.message ? err.message : TEXTOS_FOTO.errorLeer, "error");
+        marcarEstado(
+          inst,
+          err && err.message ? err.message : TEXTOS_FOTO.errorLeer,
+          "error",
+        );
       }
     }
   }
@@ -670,7 +738,9 @@
   function textoAyudaFoto(inst) {
     const info = perfilTipoActual(inst);
     if (inst.estado.foto) return window.tSeguro("js.id.foto_cambiar_ayuda");
-    const tieneCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
+    const tieneCodigo = Boolean(
+      inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo),
+    );
     if (tieneCodigo) return TEXTOS_FOTO.conCodigo;
     return info.foto_ayuda_sin_codigo || TEXTOS_FOTO.sinCodigo;
   }
@@ -689,21 +759,29 @@
 
   function actualizarFotoUI(inst) {
     if (
-      !inst.accionesFoto || !inst.ayudaFoto || !inst.fotoImg ||
-      !inst.botonFoto || !inst.fotoPreview || !inst.fotoExistenteLink
+      !inst.accionesFoto ||
+      !inst.ayudaFoto ||
+      !inst.fotoImg ||
+      !inst.botonFoto ||
+      !inst.fotoPreview ||
+      !inst.fotoExistenteLink
     ) {
       return;
     }
-    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false && !inst.opciones.soloNumero;
+    const visible =
+      !inst.opciones.modoVerificacion &&
+      inst.opciones.conFoto !== false &&
+      !inst.opciones.soloNumero;
     inst.accionesFoto.hidden = !visible;
     if (!visible) return;
     const info = perfilTipoActual(inst);
     const conFoto = Boolean(inst.estado.foto);
     const valorExistente = urlFotoSegura(inst.estado.fotoExistente);
     const existente = Boolean(valorExistente);
-    inst.botonFoto.textContent = conFoto || existente
-      ? window.tSeguro("js.id.cambiar_foto")
-      : (info.foto_boton || window.tSeguro("js.id.tomar_foto_doc"));
+    inst.botonFoto.textContent =
+      conFoto || existente
+        ? window.tSeguro("js.id.cambiar_foto")
+        : info.foto_boton || window.tSeguro("js.id.tomar_foto_doc");
     inst.ayudaFoto.textContent = textoAyudaFoto(inst);
     inst.fotoExistenteLink.hidden = !(existente && !conFoto);
     if (existente) inst.fotoExistenteLink.href = valorExistente;
@@ -731,11 +809,13 @@
   }
 
   function restaurarEvidenciaSiVuelveAlOriginal(inst, valor) {
-    const volvio = inst.estado.numeroOriginal !== null
-      && valor === inst.estado.numeroOriginal
-      && tipoActual(inst) === inst.estado.tipoOriginal;
+    const volvio =
+      inst.estado.numeroOriginal !== null &&
+      valor === inst.estado.numeroOriginal &&
+      tipoActual(inst) === inst.estado.tipoOriginal;
     if (!volvio || inst.estado.firma || inst.estado.foto) return false;
-    if (!inst.estado.evidenciaOriginal && !inst.estado.fotoOriginal) return false;
+    if (!inst.estado.evidenciaOriginal && !inst.estado.fotoOriginal)
+      return false;
     inst.estado.evidenciaPrevia = inst.estado.evidenciaOriginal;
     inst.estado.fotoExistente = inst.estado.fotoOriginal;
     actualizarFotoUI(inst);
@@ -749,23 +829,31 @@
     }
     if (inst.opciones.soloNumero) return true;
     if (info.solo_manual) return true;
-    return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
+    return (
+      inst.modo === "manual" ||
+      (Boolean(inst.estado.firma) && inst.estado.metodo === "qr")
+    );
   }
 
   function actualizarInterfaz(inst) {
     const info = perfilTipoActual(inst);
     const soloNumero = Boolean(inst.opciones.soloNumero);
-    const conEscaneo = Boolean(inst.opciones.conEscaneo && info.con_lector && !soloNumero);
+    const conEscaneo = Boolean(
+      inst.opciones.conEscaneo && info.con_lector && !soloNumero,
+    );
     const enCodigo = inst.modo === "codigo" && !info.solo_manual && !soloNumero;
 
     const modoEntrada = String(info.input_mode || "text").toLowerCase();
-    inst.numeroInput.inputMode = ["numeric", "text", "tel"].includes(modoEntrada)
+    inst.numeroInput.inputMode = ["numeric", "text", "tel"].includes(
+      modoEntrada,
+    )
       ? modoEntrada
       : "text";
     if (inst.opciones.modoVerificacion) {
-      inst.numeroInput.placeholder = inst.estado.metodo === "qr"
-        ? TEXTOS_VERIFICACION.pistaQr
-        : TEXTOS_VERIFICACION.pistaNumero;
+      inst.numeroInput.placeholder =
+        inst.estado.metodo === "qr"
+          ? TEXTOS_VERIFICACION.pistaQr
+          : TEXTOS_VERIFICACION.pistaNumero;
     } else {
       inst.numeroInput.placeholder = info.pista_numero || "";
     }
@@ -776,19 +864,25 @@
     inst.botonEscanear.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta
       ? window.tSeguro("comun.detener_camara")
-      : (inst.opciones.ayudaEscanear || info.escanear || window.tSeguro("js.id.esc_documento"));
-    inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
-    inst.ayudaCodigo.textContent = inst.opciones.ayuda || info.ayuda_codigo || "";
-    inst.ayudaManual.textContent = soloNumero && inst.opciones.ayuda
-      ? inst.opciones.ayuda
-      : (info.ayuda_manual || "");
+      : inst.opciones.ayudaEscanear ||
+        info.escanear ||
+        window.tSeguro("js.id.esc_documento");
+    inst.botonDigitar.hidden =
+      !conEscaneo || Boolean(inst.opciones.modoVerificacion);
+    inst.ayudaCodigo.textContent =
+      inst.opciones.ayuda || info.ayuda_codigo || "";
+    inst.ayudaManual.textContent =
+      soloNumero && inst.opciones.ayuda
+        ? inst.opciones.ayuda
+        : info.ayuda_manual || "";
     inst.ayudaCodigo.hidden = !enCodigo;
     inst.ayudaManual.hidden = enCodigo;
     actualizarFotoUI(inst);
 
     const descripcion = enCodigo ? inst.ayudaCodigo.id : inst.ayudaManual.id;
     const descripciones = [descripcion, inst.estadoEl.id, inst.cotejoEl.id];
-    if (inst.ayudaFoto && !inst.accionesFoto.hidden) descripciones.push(inst.ayudaFoto.id);
+    if (inst.ayudaFoto && !inst.accionesFoto.hidden)
+      descripciones.push(inst.ayudaFoto.id);
     inst.numeroInput.setAttribute("aria-describedby", descripciones.join(" "));
     inst.botonEscanear.setAttribute("aria-describedby", inst.ayudaCodigo.id);
   }
@@ -835,7 +929,9 @@
       return nombre === "OverconstrainedError" || nombre === "NotFoundError";
     }
     const texto = String(err && err.message ? err.message : err || "");
-    return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+    return (
+      texto.includes("OverconstrainedError") || texto.includes("NotFoundError")
+    );
   }
 
   function zoomDigitalDocumento(caja) {
@@ -848,9 +944,18 @@
     const stream = video && video.srcObject;
     if (!stream || typeof stream.getVideoTracks !== "function") return;
     const pista = stream.getVideoTracks()[0] || null;
-    if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
+    if (
+      !pista ||
+      typeof pista.getCapabilities !== "function" ||
+      typeof pista.applyConstraints !== "function"
+    )
+      return;
     let capacidades;
-    try { capacidades = pista.getCapabilities(); } catch (err) { return; }
+    try {
+      capacidades = pista.getCapabilities();
+    } catch (err) {
+      return;
+    }
     const modos = [];
     for (const [clave, valor] of [
       ["focusMode", "continuous"],
@@ -858,22 +963,32 @@
       ["whiteBalanceMode", "continuous"],
     ]) {
       const disponibles = capacidades && capacidades[clave];
-      if (Array.isArray(disponibles) && disponibles.includes(valor)) modos.push([clave, valor]);
+      if (Array.isArray(disponibles) && disponibles.includes(valor))
+        modos.push([clave, valor]);
     }
     if (!modos.length) return;
-    Promise.allSettled(modos.map(async ([clave, valor]) => {
-      try { await pista.applyConstraints({ advanced: [{ [clave]: valor }] }); }
-      catch (err) { console.warn("control de cámara no aplicado:", clave, err); }
-    }));
+    Promise.allSettled(
+      modos.map(async ([clave, valor]) => {
+        try {
+          await pista.applyConstraints({ advanced: [{ [clave]: valor }] });
+        } catch (err) {
+          console.warn("control de cámara no aplicado:", clave, err);
+        }
+      }),
+    );
   }
 
   async function abrirStreamDocumento() {
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    if (
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
       throw new Error(window.tSeguro("js.id.camara_no_disponible"));
     }
     const id = camaraGuardada();
     const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
-    const pedir = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
+    const pedir = (video) =>
+      navigator.mediaDevices.getUserMedia({ audio: false, video });
     let respaldo = false;
     let stream;
     try {
@@ -885,13 +1000,22 @@
     }
     if (!id) {
       const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
-      const facing = pista && typeof pista.getSettings === "function" ? pista.getSettings().facingMode : "";
+      const facing =
+        pista && typeof pista.getSettings === "function"
+          ? pista.getSettings().facingMode
+          : "";
       if (facing === "user") {
         stream.getTracks().forEach((track) => track.stop());
         try {
-          stream = await pedir({ ...base, facingMode: { exact: "environment" } });
+          stream = await pedir({
+            ...base,
+            facingMode: { exact: "environment" },
+          });
         } catch (err) {
-          stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+          stream = await pedir({
+            ...base,
+            facingMode: { ideal: "environment" },
+          });
         }
       }
     }
@@ -903,9 +1027,14 @@
     inst.motorDocumento = null;
     if (!motor) return;
     if (motor.lector) {
-      try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
+      try {
+        motor.lector.clear();
+      } catch (err) {
+        /* nodo oculto ya retirado */
+      }
     }
-    if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
+    if (motor.contenedor && motor.contenedor.parentNode)
+      motor.contenedor.remove();
     if (motor.canvas) {
       motor.canvas.width = 0;
       motor.canvas.height = 0;
@@ -956,8 +1085,9 @@
       if (formatos) opciones.formatsToSupport = [formatos.PDF_417];
       lector = new window.Html5Qrcode(id, opciones);
     }
-    try { await cargarJsQR(); }
-    catch (err) {
+    try {
+      await cargarJsQR();
+    } catch (err) {
       console.warn("jsQR para documentos:", err);
       marcarEstado(inst, window.tSeguro("js.id.lector_doc_aviso"), "aviso");
     }
@@ -984,10 +1114,14 @@
   function apiEstabilizacionDocumento() {
     if (typeof window === "undefined") return null;
     const api = window.EstabilizacionImagen;
-    if (!api || typeof api.estabilizacionActiva !== "function"
-      || typeof api.estabilizarRafaga !== "function"
-      || typeof api.siguienteFotograma !== "function"
-      || typeof api.grisDeRgba !== "function") return null;
+    if (
+      !api ||
+      typeof api.estabilizacionActiva !== "function" ||
+      typeof api.estabilizarRafaga !== "function" ||
+      typeof api.siguienteFotograma !== "function" ||
+      typeof api.grisDeRgba !== "function"
+    )
+      return null;
     return api;
   }
 
@@ -996,8 +1130,10 @@
     const alto = video.videoHeight || video.height || 0;
     if (!ancho || !alto) return null;
     const nivel = zoomDigitalDocumento(inst.contenedorCamara);
-    const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
-    const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
+    const anchoRecorte =
+      nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
+    const altoRecorte =
+      nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
     return { ancho, alto, nivel, anchoRecorte, altoRecorte };
   }
 
@@ -1013,7 +1149,7 @@
         0,
         0,
         anchoRecorte,
-        altoRecorte
+        altoRecorte,
       );
     } else {
       ctx.drawImage(video, 0, 0, anchoRecorte, altoRecorte);
@@ -1027,7 +1163,8 @@
       if (!medidas) return null;
       const { anchoRecorte, altoRecorte } = medidas;
       const total = anchoRecorte * altoRecorte;
-      if (!motor.rafagaCanvas) motor.rafagaCanvas = document.createElement("canvas");
+      if (!motor.rafagaCanvas)
+        motor.rafagaCanvas = document.createElement("canvas");
       const temporal = motor.rafagaCanvas;
       if (temporal.width !== anchoRecorte || temporal.height !== altoRecorte) {
         temporal.width = anchoRecorte;
@@ -1035,19 +1172,26 @@
         motor.rafagaContexto = null;
       }
       if (!motor.rafagaContexto) {
-        motor.rafagaContexto = temporal.getContext("2d", { willReadFrequently: true });
+        motor.rafagaContexto = temporal.getContext("2d", {
+          willReadFrequently: true,
+        });
       }
       const ctx = motor.rafagaContexto;
       if (!ctx) return null;
-      const cantidadRafaga = Number.isInteger(api.TAMANO_RAFAGA) && api.TAMANO_RAFAGA >= 1
-        ? Math.min(api.TAMANO_RAFAGA, 5)
-        : 3;
+      const cantidadRafaga =
+        Number.isInteger(api.TAMANO_RAFAGA) && api.TAMANO_RAFAGA >= 1
+          ? Math.min(api.TAMANO_RAFAGA, 5)
+          : 3;
       const geometria = motor.rafagaGeometria;
-      const buffers = motor.rafagaBuffers && motor.rafagaBuffers.length === cantidadRafaga
-        && motor.rafagaBuffers[0] && geometria
-        && geometria.ancho === anchoRecorte && geometria.alto === altoRecorte
-        ? motor.rafagaBuffers
-        : Array.from({ length: cantidadRafaga }, () => new Uint8Array(total));
+      const buffers =
+        motor.rafagaBuffers &&
+        motor.rafagaBuffers.length === cantidadRafaga &&
+        motor.rafagaBuffers[0] &&
+        geometria &&
+        geometria.ancho === anchoRecorte &&
+        geometria.alto === altoRecorte
+          ? motor.rafagaBuffers
+          : Array.from({ length: cantidadRafaga }, () => new Uint8Array(total));
       motor.rafagaBuffers = buffers;
       motor.rafagaGeometria = { ancho: anchoRecorte, alto: altoRecorte };
       const capturar = (destino) => {
@@ -1078,18 +1222,31 @@
         }
         return null;
       }
-      const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+      const canvas =
+        motor.canvas || (motor.canvas = document.createElement("canvas"));
       if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
         canvas.width = anchoRecorte;
         canvas.height = altoRecorte;
       }
-      const contexto = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+      const contexto =
+        motor.contexto ||
+        (motor.contexto = canvas.getContext("2d", {
+          willReadFrequently: true,
+        }));
       if (!contexto) return null;
-      if (!motor.rafagaImagen || motor.rafagaImagen.width !== anchoRecorte || motor.rafagaImagen.height !== altoRecorte) {
-        motor.rafagaImagen = contexto.createImageData(anchoRecorte, altoRecorte);
+      if (
+        !motor.rafagaImagen ||
+        motor.rafagaImagen.width !== anchoRecorte ||
+        motor.rafagaImagen.height !== altoRecorte
+      ) {
+        motor.rafagaImagen = contexto.createImageData(
+          anchoRecorte,
+          altoRecorte,
+        );
       }
       if (inst.motorDocumento !== motor || inst.destruido) return null;
-      if (!resultado || !resultado.cuadro || resultado.cuadro.length < total) return null;
+      if (!resultado || !resultado.cuadro || resultado.cuadro.length < total)
+        return null;
       const imagen = motor.rafagaImagen;
       const salida = imagen.data;
       const gris = resultado.cuadro;
@@ -1120,12 +1277,15 @@
     const medidas = medidasDocumento(inst, video);
     if (!medidas) return null;
     const { anchoRecorte, altoRecorte } = medidas;
-    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    const canvas =
+      motor.canvas || (motor.canvas = document.createElement("canvas"));
     if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
       canvas.width = anchoRecorte;
       canvas.height = altoRecorte;
     }
-    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+    const ctx =
+      motor.contexto ||
+      (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
     if (!ctx) return null;
     dibujarRecorteDocumento(ctx, video, medidas);
     return canvas;
@@ -1133,7 +1293,10 @@
 
   function blobDocumento(canvas) {
     return new Promise((resolve) => {
-      if (!canvas || typeof canvas.toBlob !== "function") { resolve(null); return; }
+      if (!canvas || typeof canvas.toBlob !== "function") {
+        resolve(null);
+        return;
+      }
       canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
     });
   }
@@ -1162,7 +1325,10 @@
   }
 
   function grisPixel(datos, indice) {
-    return (datos[indice] * 77 + datos[indice + 1] * 150 + datos[indice + 2] * 29) >> 8;
+    return (
+      (datos[indice] * 77 + datos[indice + 1] * 150 + datos[indice + 2] * 29) >>
+      8
+    );
   }
 
   function percentilHistograma(hist, total, fraccion) {
@@ -1181,16 +1347,24 @@
     if (!total) return null;
     const hist = motor.histograma;
     hist.fill(0);
-    for (let i = 0, j = 0; i < total; i += 1, j += 4) hist[grisPixel(src, j)] += 1;
+    for (let i = 0, j = 0; i < total; i += 1, j += 4)
+      hist[grisPixel(src, j)] += 1;
     const bajo = percentilHistograma(hist, total, 0.02);
     const alto = percentilHistograma(hist, total, 0.98);
     const rango = Math.max(1, alto - bajo);
-    if (!motor.imagenMejorada || motor.imagenMejorada.width !== imagen.width || motor.imagenMejorada.height !== imagen.height) {
+    if (
+      !motor.imagenMejorada ||
+      motor.imagenMejorada.width !== imagen.width ||
+      motor.imagenMejorada.height !== imagen.height
+    ) {
       motor.imagenMejorada = new ImageData(imagen.width, imagen.height);
     }
     const out = motor.imagenMejorada.data;
     for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-      const v = Math.max(0, Math.min(255, Math.round(((grisPixel(src, j) - bajo) * 255) / rango)));
+      const v = Math.max(
+        0,
+        Math.min(255, Math.round(((grisPixel(src, j) - bajo) * 255) / rango)),
+      );
       out[j] = v;
       out[j + 1] = v;
       out[j + 2] = v;
@@ -1200,13 +1374,23 @@
   }
 
   function fijarIndicadorDocumento(inst, estado) {
-    const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_DOCUMENTO, estado) ? estado : "rojo";
+    const valido = Object.prototype.hasOwnProperty.call(
+      TEXTOS_INDICADOR_DOCUMENTO,
+      estado,
+    )
+      ? estado
+      : "rojo";
     const ind = inst.indicadorDocumento;
     if (ind) {
       if (ind.dataset.estado !== valido) ind.dataset.estado = valido;
       if (ind.classList.contains("hidden")) ind.classList.remove("hidden");
-      if (inst.indicadorDocumentoTexto && inst.indicadorDocumentoTexto.textContent !== TEXTOS_INDICADOR_DOCUMENTO[valido]) {
-        inst.indicadorDocumentoTexto.textContent = TEXTOS_INDICADOR_DOCUMENTO[valido];
+      if (
+        inst.indicadorDocumentoTexto &&
+        inst.indicadorDocumentoTexto.textContent !==
+          TEXTOS_INDICADOR_DOCUMENTO[valido]
+      ) {
+        inst.indicadorDocumentoTexto.textContent =
+          TEXTOS_INDICADOR_DOCUMENTO[valido];
       }
     }
     if (inst.contenedorCamara.dataset.estadoIndicador !== valido) {
@@ -1220,7 +1404,8 @@
       ind.classList.add("hidden");
       ind.dataset.estado = "inactivo";
     }
-    if (inst.indicadorDocumentoTexto) inst.indicadorDocumentoTexto.textContent = "";
+    if (inst.indicadorDocumentoTexto)
+      inst.indicadorDocumentoTexto.textContent = "";
     delete inst.contenedorCamara.dataset.estadoIndicador;
   }
 
@@ -1233,7 +1418,8 @@
     const roiY1 = Math.floor(alto * 0.78);
     const anchoRoi = roiX1 - roiX0;
     const altoRoi = roiY1 - roiY0;
-    if (anchoRoi < 8 || altoRoi < 8) return { contraste: 0, nitidez: 0, bordes: 0 };
+    if (anchoRoi < 8 || altoRoi < 8)
+      return { contraste: 0, nitidez: 0, bordes: 0 };
     const rw = Math.min(640, anchoRoi);
     const rh = Math.max(4, Math.round((altoRoi * rw) / anchoRoi));
     const total = rw * rh;
@@ -1260,7 +1446,9 @@
         hist[v] += 1;
       }
     }
-    const contraste = percentilHistograma(hist, total, 0.95) - percentilHistograma(hist, total, 0.05);
+    const contraste =
+      percentilHistograma(hist, total, 0.95) -
+      percentilHistograma(hist, total, 0.05);
     if (contraste < 18) return { contraste, nitidez: 0, bordes: 0 };
     let lapSuma = 0;
     let interior = 0;
@@ -1282,7 +1470,8 @@
         pares += 2;
       }
     }
-    const nitidez = interior > 0 ? (lapSuma / interior) / Math.max(contraste, 1) : 0;
+    const nitidez =
+      interior > 0 ? lapSuma / interior / Math.max(contraste, 1) : 0;
     const bordesRatio = pares > 0 ? bordes / pares : 0;
     return { contraste, nitidez, bordes: bordesRatio };
   }
@@ -1292,16 +1481,34 @@
       fijarIndicadorDocumento(inst, "rojo");
       return;
     }
-    const calidad = medirCalidadDocumento(imagen, inst.focoMemo || (inst.focoMemo = {}));
+    const calidad = medirCalidadDocumento(
+      imagen,
+      inst.focoMemo || (inst.focoMemo = {}),
+    );
     let base = "rojo";
     if (calidad.contraste >= 25 && calidad.bordes >= 0.025) {
-      if (calidad.nitidez >= 0.10 && calidad.bordes >= 0.06) base = "verde";
-      else if (calidad.nitidez >= 0.04 && calidad.bordes >= 0.035) base = "amarillo";
+      if (calidad.nitidez >= 0.1 && calidad.bordes >= 0.06) base = "verde";
+      else if (calidad.nitidez >= 0.04 && calidad.bordes >= 0.035)
+        base = "amarillo";
     }
-    const foco = inst.focoDocumento || (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 });
+    const foco =
+      inst.focoDocumento ||
+      (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 });
     let destino = base;
-    if (base === "rojo" && foco.estado === "amarillo" && calidad.nitidez >= 0.03 && calidad.bordes >= 0.03) destino = "amarillo";
-    if (base === "amarillo" && foco.estado === "verde" && calidad.nitidez >= 0.085 && calidad.bordes >= 0.055) destino = "verde";
+    if (
+      base === "rojo" &&
+      foco.estado === "amarillo" &&
+      calidad.nitidez >= 0.03 &&
+      calidad.bordes >= 0.03
+    )
+      destino = "amarillo";
+    if (
+      base === "amarillo" &&
+      foco.estado === "verde" &&
+      calidad.nitidez >= 0.085 &&
+      calidad.bordes >= 0.055
+    )
+      destino = "verde";
     if (destino === foco.estado) {
       foco.pendiente = "";
       foco.cuenta = 0;
@@ -1347,7 +1554,9 @@
       canvas = recortarDocumento(inst, video);
       if (!canvas) return "";
       try {
-        imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
+        imagen = motor.contexto
+          ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height)
+          : null;
       } catch (err) {
         console.debug("cuadro de documento:", err);
       }
@@ -1356,7 +1565,9 @@
 
     if (typeof window.jsQR === "function" && imagen) {
       try {
-        const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+        const qr = window.jsQR(imagen.data, canvas.width, canvas.height, {
+          inversionAttempts: "dontInvert",
+        });
         const texto = textoQrDeResultado(qr);
         if (texto) return texto;
       } catch (err) {
@@ -1368,7 +1579,9 @@
         try {
           const mejorada = imagenContrasteDocumento(motor, imagen);
           if (mejorada) {
-            const qr = window.jsQR(mejorada.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+            const qr = window.jsQR(mejorada.data, canvas.width, canvas.height, {
+              inversionAttempts: "dontInvert",
+            });
             const texto = textoQrDeResultado(qr);
             if (texto) return texto;
           }
@@ -1387,7 +1600,9 @@
       try {
         const codigos = await motor.detectorPdf.detect(canvas);
         const primero = Array.isArray(codigos)
-          ? codigos.find((c) => c && typeof c.rawValue === "string" && c.rawValue)
+          ? codigos.find(
+              (c) => c && typeof c.rawValue === "string" && c.rawValue,
+            )
           : null;
         return primero ? primero.rawValue : "";
       } catch (err) {
@@ -1402,9 +1617,13 @@
     try {
       const blob = await blobDocumento(canvas);
       if (!blob) return "";
-      const archivo = new File([blob], "documento.jpg", { type: blob.type || "image/jpeg" });
+      const archivo = new File([blob], "documento.jpg", {
+        type: blob.type || "image/jpeg",
+      });
       const resultado = await motor.lector.scanFileV2(archivo, false);
-      return resultado && typeof resultado.decodedText === "string" ? resultado.decodedText : "";
+      return resultado && typeof resultado.decodedText === "string"
+        ? resultado.decodedText
+        : "";
     } catch (err) {
       // «No MultiFormat Readers were able to detect the code» es un cuadro sin
       // código legible; el bucle sigue probando sin llenar la consola.
@@ -1420,15 +1639,19 @@
       if (inst.sesionCamara !== sesion || inst.destruido) return;
       if (!document.hidden && video.readyState >= 2 && video.videoWidth) {
         let texto = "";
-        try { texto = await detectarTextoDocumento(inst, video); }
-        catch (err) { console.debug("lectura de documento:", err); }
+        try {
+          texto = await detectarTextoDocumento(inst, video);
+        } catch (err) {
+          console.debug("lectura de documento:", err);
+        }
         if (inst.sesionCamara !== sesion || inst.destruido) return;
         if (texto && texto.trim()) {
           alLeerCodigo(inst, sesion, texto.trim());
           return;
         }
       }
-      if (inst.sesionCamara === sesion) sesion.timer = setTimeout(tick, INTERVALO_DOCUMENTO_MS);
+      if (inst.sesionCamara === sesion)
+        sesion.timer = setTimeout(tick, INTERVALO_DOCUMENTO_MS);
     };
     sesion.timer = setTimeout(tick, 80);
   }
@@ -1439,14 +1662,25 @@
     inst.sesionCamara = null;
     inst.camaraAbierta = false;
     if (sesion && sesion.timer) clearTimeout(sesion.timer);
-    const stream = inst.videoDocumento && inst.videoDocumento.srcObject
-      ? inst.videoDocumento.srcObject
-      : (sesion ? sesion.stream : null);
+    let stream = null;
+    if (inst.videoDocumento && inst.videoDocumento.srcObject) {
+      stream = inst.videoDocumento.srcObject;
+    } else if (sesion) {
+      stream = sesion.stream;
+    }
     if (stream && typeof stream.getTracks === "function") {
-      try { stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* pista ya detenida */ }
+      try {
+        stream.getTracks().forEach((track) => track.stop());
+      } catch (err) {
+        /* pista ya detenida */
+      }
     }
     if (inst.videoDocumento) {
-      try { inst.videoDocumento.pause(); } catch (err) { /* video ya retirado */ }
+      try {
+        inst.videoDocumento.pause();
+      } catch (err) {
+        /* video ya retirado */
+      }
       inst.videoDocumento.srcObject = null;
       inst.videoDocumento = null;
     }
@@ -1456,7 +1690,11 @@
     inst.focoGris = null;
     inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
     if (typeof window.ocultarZoomCamara === "function") {
-      try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
+      try {
+        window.ocultarZoomCamara(inst.contenedorCamara);
+      } catch (err) {
+        /* control ausente */
+      }
     }
     inst.reader.replaceChildren();
     inst.contenedorCamara.hidden = true;
@@ -1467,13 +1705,28 @@
 
   function evaluarCoincidencia(inst, esperadoTexto, leido, lugar) {
     const resultado = compararNombres(esperadoTexto, leido);
-    inst.contenedor.dataset.coincide = resultado === "completa" ? "si" : (resultado === "parcial" ? "parcial" : "no");
+    let coincide = "no";
+    if (resultado === "completa") coincide = "si";
+    else if (resultado === "parcial") coincide = "parcial";
+    inst.contenedor.dataset.coincide = coincide;
     if (resultado === "completa") {
-      marcarCotejo(inst, window.tSeguro("js.id.nombres_coinciden", {lugar}), "ok");
+      marcarCotejo(
+        inst,
+        window.tSeguro("js.id.nombres_coinciden", { lugar }),
+        "ok",
+      );
     } else if (resultado === "parcial") {
-      marcarCotejo(inst, window.tSeguro("js.id.nombres_parcial", {lugar, leido}), "aviso");
+      marcarCotejo(
+        inst,
+        window.tSeguro("js.id.nombres_parcial", { lugar, leido }),
+        "aviso",
+      );
     } else {
-      marcarCotejo(inst, window.tSeguro("js.id.nombres_no_coinciden", {lugar, leido}), "error");
+      marcarCotejo(
+        inst,
+        window.tSeguro("js.id.nombres_no_coinciden", { lugar, leido }),
+        "error",
+      );
     }
   }
 
@@ -1487,18 +1740,31 @@
     }
     if (inst.opciones.compararCon) {
       const esperado = inst.opciones.compararCon;
-      const esperadoTexto = [esperado.nombres, esperado.apellidos].filter(Boolean).join(" ");
+      const esperadoTexto = [esperado.nombres, esperado.apellidos]
+        .filter(Boolean)
+        .join(" ");
       if (!esperadoTexto.trim()) {
-        marcarCotejo(inst, window.tSeguro("js.id.doc_trae", {leido}), "");
+        marcarCotejo(inst, window.tSeguro("js.id.doc_trae", { leido }), "");
         return;
       }
-      evaluarCoincidencia(inst, esperadoTexto, leido, window.tSeguro("js.id.la_etiqueta"));
+      evaluarCoincidencia(
+        inst,
+        esperadoTexto,
+        leido,
+        window.tSeguro("js.id.la_etiqueta"),
+      );
       return;
     }
-    const campoNombres = inst.opciones.nombresId ? document.getElementById(inst.opciones.nombresId) : null;
-    const campoApellidos = inst.opciones.apellidosId ? document.getElementById(inst.opciones.apellidosId) : null;
+    const campoNombres = inst.opciones.nombresId
+      ? document.getElementById(inst.opciones.nombresId)
+      : null;
+    const campoApellidos = inst.opciones.apellidosId
+      ? document.getElementById(inst.opciones.apellidosId)
+      : null;
     if (!campoNombres && !campoApellidos) return;
-    const vacios = (!campoNombres || !campoNombres.value.trim()) && (!campoApellidos || !campoApellidos.value.trim());
+    const vacios =
+      (!campoNombres || !campoNombres.value.trim()) &&
+      (!campoApellidos || !campoApellidos.value.trim());
     if (vacios) {
       if (campoNombres && nombres) campoNombres.value = nombres;
       if (campoApellidos && apellidos) campoApellidos.value = apellidos;
@@ -1506,13 +1772,25 @@
       marcarCotejo(inst, window.tSeguro("js.id.nombres_completados"), "ok");
       return;
     }
-    const actual = [campoNombres ? campoNombres.value : "", campoApellidos ? campoApellidos.value : ""].join(" ");
-    evaluarCoincidencia(inst, actual, leido, window.tSeguro("js.id.el_formulario"));
+    const actual = [
+      campoNombres ? campoNombres.value : "",
+      campoApellidos ? campoApellidos.value : "",
+    ].join(" ");
+    evaluarCoincidencia(
+      inst,
+      actual,
+      leido,
+      window.tSeguro("js.id.el_formulario"),
+    );
   }
 
   function avisoQrSinNombres(inst) {
     if (inst.opciones.compararCon) {
-      marcarCotejo(inst, window.tSeguro("js.id.qr_sin_nombres_etiqueta"), "aviso");
+      marcarCotejo(
+        inst,
+        window.tSeguro("js.id.qr_sin_nombres_etiqueta"),
+        "aviso",
+      );
     } else if (inst.opciones.nombresId || inst.opciones.apellidosId) {
       marcarCotejo(inst, window.tSeguro("js.id.qr_sin_nombres_form"), "aviso");
     }
@@ -1535,7 +1813,11 @@
       })
       .catch((err) => {
         console.error("captura para verificación:", err);
-        notificarEvento(inst, "alErrorLectura", window.tSeguro("js.id.captura_error"));
+        notificarEvento(
+          inst,
+          "alErrorLectura",
+          window.tSeguro("js.id.captura_error"),
+        );
       });
   }
 
@@ -1620,17 +1902,26 @@
       inst.modo = "codigo";
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
-      const nombre = datos.nombre_completo || [datos.nombres, datos.apellidos].filter(Boolean).join(" ");
-      const prefijo = formato === "pdf417"
-        ? window.tSeguro("js.id.codigo_cedula_leido")
-        : window.tSeguro("js.id.franja_leida");
-      const avisoNumero = escritoPrevio && inst.estado.numero && escritoPrevio !== inst.estado.numero
-        ? window.tSeguro("js.id.numero_no_coincidia", {escrito: escritoPrevio, codigo: inst.estado.numero})
-        : "";
+      const nombre =
+        datos.nombre_completo ||
+        [datos.nombres, datos.apellidos].filter(Boolean).join(" ");
+      const prefijo =
+        formato === "pdf417"
+          ? window.tSeguro("js.id.codigo_cedula_leido")
+          : window.tSeguro("js.id.franja_leida");
+      const avisoNumero =
+        escritoPrevio &&
+        inst.estado.numero &&
+        escritoPrevio !== inst.estado.numero
+          ? window.tSeguro("js.id.numero_no_coincidia", {
+              escrito: escritoPrevio,
+              codigo: inst.estado.numero,
+            })
+          : "";
       marcarEstado(
         inst,
         `${prefijo}: ${inst.estado.numero}${nombre ? " · " + nombre : ""}.${avisoNumero ? " " + avisoNumero : ""}`,
-        avisoNumero ? "aviso" : "ok"
+        avisoNumero ? "aviso" : "ok",
       );
       compararYCotejar(inst, datos);
       if (avisoNumero) marcarCotejo(inst, avisoNumero, "error");
@@ -1639,7 +1930,9 @@
     }
     // QR de cédula digital o de extranjería: se guarda como evidencia; no trae el número.
     const metodoPrevio = inst.estado.metodo;
-    const numeroDeCodigoPrevio = (metodoPrevio === "pdf417" || metodoPrevio === "mrz") && Boolean(inst.estado.numero);
+    const numeroDeCodigoPrevio =
+      (metodoPrevio === "pdf417" || metodoPrevio === "mrz") &&
+      Boolean(inst.estado.numero);
     inst.estado.metodo = "qr";
     inst.modo = "codigo";
     if (numeroDeCodigoPrevio) {
@@ -1670,7 +1963,8 @@
     cancelarProgramacionQr(inst);
     inst.analizando = true;
     const token = ++inst.tokenAnalisis;
-    if (inst.opciones.modoVerificacion) notificarEvento(inst, "alIniciarCaptura");
+    if (inst.opciones.modoVerificacion)
+      notificarEvento(inst, "alIniciarCaptura");
     // La evidencia anterior se conserva hasta que el nuevo código se valide:
     // si el análisis falla o se descarta, el estado previo queda intacto.
     marcarEstado(inst, window.tSeguro("js.id.analizando"), "");
@@ -1685,7 +1979,8 @@
       if (!r.ok || !j.ok) {
         const mensaje = mensajeError(j);
         marcarEstado(inst, mensaje, "error");
-        if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
+        if (inst.opciones.modoVerificacion)
+          notificarEvento(inst, "alErrorLectura", mensaje);
         return false;
       }
       aplicarLectura(inst, j, contenido, token);
@@ -1695,7 +1990,8 @@
       console.error("analizar documento:", err);
       const mensaje = window.tSeguro("js.id.analizar_error_conexion");
       marcarEstado(inst, mensaje, "error");
-      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
+      if (inst.opciones.modoVerificacion)
+        notificarEvento(inst, "alErrorLectura", mensaje);
       return false;
     } finally {
       if (token === inst.tokenAnalisis) inst.analizando = false;
@@ -1710,7 +2006,11 @@
       await analizarContenido(inst, texto);
     } catch (err) {
       console.error("lectura de código de documento:", err);
-      marcarEstado(inst, window.tSeguro("js.id.procesar_codigo_error"), "error");
+      marcarEstado(
+        inst,
+        window.tSeguro("js.id.procesar_codigo_error"),
+        "error",
+      );
     } finally {
       inst.procesandoEscaneo = false;
     }
@@ -1730,18 +2030,37 @@
     marcarEstado(inst, window.tSeguro("js.id.apunta_reverso"), "");
     try {
       const motor = await crearMotorDocumento(inst);
-      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+      if (
+        inst.destruido ||
+        generacion !== inst.generacionCamara ||
+        !inst.contenedorCamara.isConnected
+      ) {
         if (motor) {
-          if (motor.lector) { try { motor.lector.clear(); } catch (err) { /* sin nodo */ } }
-          if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
+          if (motor.lector) {
+            try {
+              motor.lector.clear();
+            } catch (err) {
+              /* sin nodo */
+            }
+          }
+          if (motor.contenedor && motor.contenedor.parentNode)
+            motor.contenedor.remove();
         }
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
       }
       inst.motorDocumento = motor;
       const apertura = await abrirStreamDocumento();
-      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+      if (
+        inst.destruido ||
+        generacion !== inst.generacionCamara ||
+        !inst.contenedorCamara.isConnected
+      ) {
+        try {
+          apertura.stream.getTracks().forEach((track) => track.stop());
+        } catch (err) {
+          /* sin pista */
+        }
         limpiarMotorDocumento(inst);
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
@@ -1767,14 +2086,30 @@
           if (error) reject(error);
           else resolve();
         };
-        video.addEventListener("loadedmetadata", () => terminar(), { once: true });
+        video.addEventListener("loadedmetadata", () => terminar(), {
+          once: true,
+        });
         video.addEventListener("canplay", () => terminar(), { once: true });
-        video.addEventListener("error", () => terminar(new Error(window.tSeguro("js.id.video_error"))), { once: true });
-        Promise.resolve(video.play()).then(() => terminar()).catch((err) => terminar(err));
+        video.addEventListener(
+          "error",
+          () => terminar(new Error(window.tSeguro("js.id.video_error"))),
+          { once: true },
+        );
+        Promise.resolve(video.play())
+          .then(() => terminar())
+          .catch((err) => terminar(err));
         temporizador = setTimeout(() => terminar(), 1500);
       });
-      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+      if (
+        inst.destruido ||
+        generacion !== inst.generacionCamara ||
+        !inst.contenedorCamara.isConnected
+      ) {
+        try {
+          apertura.stream.getTracks().forEach((track) => track.stop());
+        } catch (err) {
+          /* sin pista */
+        }
         video.srcObject = null;
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
@@ -1783,13 +2118,18 @@
       const sesion = { stream: apertura.stream, timer: null, generacion };
       inst.sesionCamara = sesion;
       aplicarControlesCamaraDocumento(video);
-      if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
+      if (typeof window.activarZoomCamara === "function")
+        window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
         // Se conserva vie_camara_id a propósito (contrato de #328 documentado
         // en docs/configuracion-camara*): el guarda puede cambiarla en
         // Configuración de cámara cuando está disponible en /guarda,
         // /guarda/paquetes o /developer; no se borra automáticamente.
-        marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
+        marcarEstado(
+          inst,
+          window.tSeguro("js.id.camara_guardada_respaldo"),
+          "aviso",
+        );
       }
       iniciarBucleDocumento(inst, sesion, video);
       actualizarInterfaz(inst);
@@ -1817,8 +2157,11 @@
       tiposVistos.add(clave);
       tipos.push(tipo);
     });
-    if (!tipos.length) tipos.push(normalizarTipoDocumento(PERFIL_FALLBACK.tipos[0]));
-    const valoresTipo = tipos.map((tipo) => String(tipo.valor || "").toUpperCase());
+    if (!tipos.length)
+      tipos.push(normalizarTipoDocumento(PERFIL_FALLBACK.tipos[0]));
+    const valoresTipo = tipos.map((tipo) =>
+      String(tipo.valor || "").toUpperCase(),
+    );
     let tipoDefecto = String(perfil.tipo_defecto || "").toUpperCase();
     if (!valoresTipo.includes(tipoDefecto)) tipoDefecto = valoresTipo[0] || "";
     const tiposPorValor = Object.create(null);
@@ -1843,19 +2186,47 @@
     };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
-    const legend = crear("legend", null, opciones.etiqueta || window.tSeguro("identificacion.etiqueta"));
-    if (!opciones.obligatorio) legend.append(crear("span", { class: "opcional" }, " " + window.tSeguro("identificacion.opcional")));
+    const legend = crear(
+      "legend",
+      null,
+      opciones.etiqueta || window.tSeguro("identificacion.etiqueta"),
+    );
+    if (!opciones.obligatorio)
+      legend.append(
+        crear(
+          "span",
+          { class: "opcional" },
+          " " + window.tSeguro("identificacion.opcional"),
+        ),
+      );
     fieldset.append(legend);
 
     const fila = crear("div", { class: "campo-id-fila" });
-    const etiquetaTipo = crear("label", null, window.tSeguro("identificacion.tipo"));
-    const tipoSelect = crear("select", { name: campos.tipo || "id_tipo", "data-id-tipo": "" });
-    tipos.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
+    const etiquetaTipo = crear(
+      "label",
+      null,
+      window.tSeguro("identificacion.tipo"),
+    );
+    const tipoSelect = crear("select", {
+      name: campos.tipo || "id_tipo",
+      "data-id-tipo": "",
+    });
+    tipos.forEach((t) =>
+      tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)),
+    );
     if (tipoDefecto) tipoSelect.value = tipoDefecto;
     etiquetaTipo.append(tipoSelect);
 
     const etiquetaNumero = crear("label");
-    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? TEXTOS_VERIFICACION.etiquetaNumero : window.tSeguro("identificacion.numero")));
+    etiquetaNumero.append(
+      crear(
+        "span",
+        null,
+        opciones.modoVerificacion
+          ? TEXTOS_VERIFICACION.etiquetaNumero
+          : window.tSeguro("identificacion.numero"),
+      ),
+    );
     const numeroInput = crear("input", {
       type: "text",
       name: campos.numero || "id_number",
@@ -1866,32 +2237,49 @@
     });
     if (opciones.numeroId) numeroInput.id = opciones.numeroId;
     if (opciones.obligatorio) numeroInput.required = true;
-    if (opciones.modoVerificacion) numeroInput.setAttribute("data-lector-usb", "");
+    if (opciones.modoVerificacion)
+      numeroInput.setAttribute("data-lector-usb", "");
     etiquetaNumero.append(numeroInput);
     fila.append(etiquetaTipo, etiquetaNumero);
 
     const acciones = crear("div", { class: "campo-id-acciones" });
-    const botonEscanear = crear("button", {
-      type: "button",
-      class: "campo-id-escanear",
-      "data-id-escanear": "",
-      "aria-controls": `id-camara-${idSecuencia}`,
-      "aria-expanded": "false",
-    }, (tiposPorValor[tipoDefecto] || {}).escanear || window.tSeguro("js.id.esc_documento"));
-    const botonDigitar = crear("button", {
-      type: "button",
-      class: "secundario",
-      "data-id-digitar": "",
-    }, window.tSeguro("js.id.digitar"));
+    const botonEscanear = crear(
+      "button",
+      {
+        type: "button",
+        class: "campo-id-escanear",
+        "data-id-escanear": "",
+        "aria-controls": `id-camara-${idSecuencia}`,
+        "aria-expanded": "false",
+      },
+      (tiposPorValor[tipoDefecto] || {}).escanear ||
+        window.tSeguro("js.id.esc_documento"),
+    );
+    const botonDigitar = crear(
+      "button",
+      {
+        type: "button",
+        class: "secundario",
+        "data-id-digitar": "",
+      },
+      window.tSeguro("js.id.digitar"),
+    );
     acciones.append(botonEscanear, botonDigitar);
 
-    const accionesFoto = crear("div", { class: "campo-id-foto-acciones", "data-id-foto-acciones": "" });
-    const botonFoto = crear("button", {
-      type: "button",
-      class: "secundario",
-      "data-id-foto-tomar": "",
-      "aria-describedby": `id-ayuda-foto-${idSecuencia}`,
-    }, window.tSeguro("js.id.tomar_foto_doc"));
+    const accionesFoto = crear("div", {
+      class: "campo-id-foto-acciones",
+      "data-id-foto-acciones": "",
+    });
+    const botonFoto = crear(
+      "button",
+      {
+        type: "button",
+        class: "secundario",
+        "data-id-foto-tomar": "",
+        "aria-describedby": `id-ayuda-foto-${idSecuencia}`,
+      },
+      window.tSeguro("js.id.tomar_foto_doc"),
+    );
     const fotoArchivo = crear("input", {
       type: "file",
       accept: "image/jpeg,image/png,image/webp",
@@ -1901,7 +2289,9 @@
       tabindex: "-1",
     });
     const fotoPreview = crear("div", {
-      class: "campo-id-foto-vista", "data-id-foto-vista": "", hidden: true,
+      class: "campo-id-foto-vista",
+      "data-id-foto-vista": "",
+      hidden: true,
     });
     const fotoAmpliar = crear("button", {
       type: "button",
@@ -1915,47 +2305,80 @@
       "data-id-foto-img": "",
     });
     fotoAmpliar.append(fotoImg);
-    const fotoQuitar = crear("button", {
-      type: "button", class: "small secundario", "data-id-foto-quitar": "",
-    }, window.tSeguro("js.id.quitar_foto"));
+    const fotoQuitar = crear(
+      "button",
+      {
+        type: "button",
+        class: "small secundario",
+        "data-id-foto-quitar": "",
+      },
+      window.tSeguro("js.id.quitar_foto"),
+    );
     fotoPreview.append(fotoAmpliar, fotoQuitar);
-    const fotoExistenteLink = crear("a", {
-      class: "small",
-      "data-id-foto-existente": "",
-      "data-ampliar-imagen": "",
-      "data-imagen-alt": window.tSeguro("js.id.foto_guardada"),
-      href: "#",
-      hidden: true,
-    }, window.tSeguro("js.id.ver_foto_guardada"));
+    const fotoExistenteLink = crear(
+      "a",
+      {
+        class: "small",
+        "data-id-foto-existente": "",
+        "data-ampliar-imagen": "",
+        "data-imagen-alt": window.tSeguro("js.id.foto_guardada"),
+        href: "#",
+        hidden: true,
+      },
+      window.tSeguro("js.id.ver_foto_guardada"),
+    );
     const ayudaFoto = crear("p", {
       class: "hint campo-id-ayuda",
       id: `id-ayuda-foto-${idSecuencia}`,
       "data-id-ayuda-foto": "",
     });
     const fotoHidden = crear("input", {
-      type: "hidden", name: campos.foto || "id_foto_b64", "data-id-foto": "",
+      type: "hidden",
+      name: campos.foto || "id_foto_b64",
+      "data-id-foto": "",
     });
     accionesFoto.append(
-      botonFoto, fotoArchivo, fotoPreview, fotoExistenteLink, ayudaFoto, fotoHidden
+      botonFoto,
+      fotoArchivo,
+      fotoPreview,
+      fotoExistenteLink,
+      ayudaFoto,
+      fotoHidden,
     );
 
     const ayudaCodigo = crear("p", {
-      class: "hint campo-id-ayuda", id: `id-ayuda-codigo-${idSecuencia}`, "data-id-ayuda-codigo": "",
+      class: "hint campo-id-ayuda",
+      id: `id-ayuda-codigo-${idSecuencia}`,
+      "data-id-ayuda-codigo": "",
     });
     const ayudaManual = crear("p", {
-      class: "hint campo-id-ayuda", id: `id-ayuda-manual-${idSecuencia}`, "data-id-ayuda-manual": "", hidden: true,
+      class: "hint campo-id-ayuda",
+      id: `id-ayuda-manual-${idSecuencia}`,
+      "data-id-ayuda-manual": "",
+      hidden: true,
     });
 
     const contenedorCamara = crear("div", {
-      class: "camara-contenedor camara-documento", id: `id-camara-${idSecuencia}`, "data-id-camara": "", hidden: true,
+      class: "camara-contenedor camara-documento",
+      id: `id-camara-${idSecuencia}`,
+      "data-id-camara": "",
+      hidden: true,
     });
-    const reader = crear("div", { class: "reader", id: `id-reader-${idSecuencia}`, "data-id-reader": "" });
-    const cerrar = crear("button", {
-      type: "button",
-      class: "cerrar-camara",
-      "data-id-cerrar-camara": "",
-      "aria-label": window.tSeguro("comun.detener_camara"),
-    }, "✕");
+    const reader = crear("div", {
+      class: "reader",
+      id: `id-reader-${idSecuencia}`,
+      "data-id-reader": "",
+    });
+    const cerrar = crear(
+      "button",
+      {
+        type: "button",
+        class: "cerrar-camara",
+        "data-id-cerrar-camara": "",
+        "aria-label": window.tSeguro("comun.detener_camara"),
+      },
+      "✕",
+    );
     const zoomCamara = crear("div", {
       class: "zoom-camara hidden",
       "data-zoom-camara": "",
@@ -1963,18 +2386,38 @@
       "aria-label": window.tSeguro("zoom.etiqueta"),
       hidden: true,
     });
-    const zoomMenos = crear("button", {
-      type: "button", class: "zoom-btn", "data-zoom": "menos",
-      "aria-label": window.tSeguro("zoom.alejar"), disabled: true,
-    }, "−");
-    const zoomValor = crear("output", { class: "zoom-valor", "aria-live": "polite" }, "1×");
+    const zoomMenos = crear(
+      "button",
+      {
+        type: "button",
+        class: "zoom-btn",
+        "data-zoom": "menos",
+        "aria-label": window.tSeguro("zoom.alejar"),
+        disabled: true,
+      },
+      "−",
+    );
+    const zoomValor = crear(
+      "output",
+      { class: "zoom-valor", "aria-live": "polite" },
+      "1×",
+    );
     const zoomEstado = crear("span", {
-      class: "zoom-estado hidden", role: "status", "aria-live": "polite",
+      class: "zoom-estado hidden",
+      role: "status",
+      "aria-live": "polite",
     });
-    const zoomMas = crear("button", {
-      type: "button", class: "zoom-btn", "data-zoom": "mas",
-      "aria-label": window.tSeguro("zoom.acercar"), disabled: true,
-    }, "+");
+    const zoomMas = crear(
+      "button",
+      {
+        type: "button",
+        class: "zoom-btn",
+        "data-zoom": "mas",
+        "aria-label": window.tSeguro("zoom.acercar"),
+        disabled: true,
+      },
+      "+",
+    );
     zoomCamara.append(zoomMenos, zoomValor, zoomEstado, zoomMas);
     const indicadorDocumento = crear("span", {
       class: "camara-indicador hidden",
@@ -1984,8 +2427,13 @@
       "aria-live": "polite",
       "aria-atomic": "true",
     });
-    const indicadorPunto = crear("span", { class: "camara-indicador-punto", "aria-hidden": "true" });
-    const indicadorTexto = crear("span", { "data-id-indicador-documento-texto": "" });
+    const indicadorPunto = crear("span", {
+      class: "camara-indicador-punto",
+      "aria-hidden": "true",
+    });
+    const indicadorTexto = crear("span", {
+      "data-id-indicador-documento-texto": "",
+    });
     indicadorDocumento.append(indicadorPunto, indicadorTexto);
     contenedorCamara.append(reader, zoomCamara, indicadorDocumento, cerrar);
 
@@ -2005,12 +2453,28 @@
       "aria-atomic": "true",
       "data-id-cotejo": "",
     });
-    const metodoInput = crear("input", { type: "hidden", name: campos.metodo || "id_metodo", "data-id-metodo": "" });
-    const firmaInput = crear("input", { type: "hidden", name: campos.firma || "id_firma", "data-id-firma": "" });
+    const metodoInput = crear("input", {
+      type: "hidden",
+      name: campos.metodo || "id_metodo",
+      "data-id-metodo": "",
+    });
+    const firmaInput = crear("input", {
+      type: "hidden",
+      name: campos.firma || "id_firma",
+      "data-id-firma": "",
+    });
 
     fieldset.append(
-      fila, acciones, accionesFoto, ayudaCodigo, ayudaManual,
-      contenedorCamara, estadoEl, cotejoEl, metodoInput, firmaInput
+      fila,
+      acciones,
+      accionesFoto,
+      ayudaCodigo,
+      ayudaManual,
+      contenedorCamara,
+      estadoEl,
+      cotejoEl,
+      metodoInput,
+      firmaInput,
     );
     contenedor.replaceChildren(fieldset);
 
@@ -2067,7 +2531,10 @@
       const nuevo = tipoActual(inst);
       if (anterior === nuevo) return;
       const teniaEvidencia = Boolean(
-        inst.estado.firma || inst.estado.foto || inst.estado.fotoExistente || inst.estado.evidenciaPrevia
+        inst.estado.firma ||
+        inst.estado.foto ||
+        inst.estado.fotoExistente ||
+        inst.estado.evidenciaPrevia,
       );
       const teniaNumero = Boolean(inst.numeroInput.value.trim());
       if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -2088,14 +2555,21 @@
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
       const infoNuevo = tipoPorValor(inst, nuevo) || {};
-      inst.modo = inst.opciones.soloNumero || infoNuevo.solo_manual || teniaNumero ? "manual" : "codigo";
+      inst.modo =
+        inst.opciones.soloNumero || infoNuevo.solo_manual || teniaNumero
+          ? "manual"
+          : "codigo";
       actualizarOcultos(inst);
       delete contenedor.dataset.coincide;
       delete contenedor.dataset.metodo;
       aplicarTipo(inst);
       marcarCotejo(inst, "", "");
       if (teniaEvidencia) {
-        marcarEstado(inst, window.tSeguro("js.id.cambio_tipo_evidencia"), "aviso");
+        marcarEstado(
+          inst,
+          window.tSeguro("js.id.cambio_tipo_evidencia"),
+          "aviso",
+        );
       } else {
         marcarEstado(inst, "", "");
       }
@@ -2144,7 +2618,7 @@
         marcarEstado(
           inst,
           valor ? window.tSeguro("js.id.numero_guardado_ref") : "",
-          valor ? "ok" : ""
+          valor ? "ok" : "",
         );
         return;
       }
@@ -2164,10 +2638,18 @@
           inst.estado.metodo = "foto";
           actualizarOcultos(inst);
           actualizarInterfaz(inst);
-          marcarEstado(inst, valor ? window.tSeguro("js.id.numero_editado_foto") : "", valor ? "aviso" : "");
+          marcarEstado(
+            inst,
+            valor ? window.tSeguro("js.id.numero_editado_foto") : "",
+            valor ? "aviso" : "",
+          );
           return;
         }
-        marcarEstado(inst, valor ? window.tSeguro("js.id.numero_editado_manual") : "", valor ? "aviso" : "");
+        marcarEstado(
+          inst,
+          valor ? window.tSeguro("js.id.numero_editado_manual") : "",
+          valor ? "aviso" : "",
+        );
         return;
       }
       if (inst.estado.foto) {
@@ -2178,7 +2660,7 @@
         marcarEstado(
           inst,
           valor ? TEXTOS_FOTO.lista : TEXTOS_FOTO.faltante,
-          valor ? "ok" : "aviso"
+          valor ? "ok" : "aviso",
         );
         return;
       }
@@ -2213,7 +2695,11 @@
       } else if (inst.estado.foto) {
         marcarEstado(inst, window.tSeguro("js.id.escribe_doc_foto_lista"), "");
       } else {
-        marcarEstado(inst, window.tSeguro("js.id.escribe_numero_sin_codigo"), "");
+        marcarEstado(
+          inst,
+          window.tSeguro("js.id.escribe_numero_sin_codigo"),
+          "",
+        );
       }
     });
 
@@ -2271,7 +2757,8 @@
       } else {
         marcarEstado(inst, TEXTOS_FOTO.faltante, "aviso");
       }
-      if (!inst.accionesFoto.hidden) inst.botonFoto.focus({ preventScroll: true });
+      if (!inst.accionesFoto.hidden)
+        inst.botonFoto.focus({ preventScroll: true });
       else inst.numeroInput.focus({ preventScroll: true });
     });
 
@@ -2343,19 +2830,30 @@
     if (!contenedor) return null;
     const existente = instancias.get(contenedor);
     if (existente) return existente;
-    const tieneDatos = Boolean(contenedor.dataset && Object.keys(contenedor.dataset).length);
+    const tieneDatos = Boolean(
+      contenedor.dataset && Object.keys(contenedor.dataset).length,
+    );
     const base = tieneDatos ? opcionesDesdeDataset(contenedor) : {};
-    const combinadas = { ...base, ...opciones, campos: { ...(base.campos || {}), ...(opciones.campos || {}) } };
+    const combinadas = {
+      ...base,
+      ...opciones,
+      campos: { ...(base.campos || {}), ...(opciones.campos || {}) },
+    };
     contenedor.setAttribute("data-identificacion", "");
     return crearInstancia(contenedor, combinadas);
+  }
+
+  function buscarContenedor(raiz) {
+    if (!raiz) return null;
+    if (raiz.matches && raiz.matches("[data-identificacion]")) return raiz;
+    if (raiz.querySelector) return raiz.querySelector("[data-identificacion]");
+    return null;
   }
 
   function instanciaDe(raiz) {
     if (!raiz) return null;
     if (instancias.has(raiz)) return instancias.get(raiz);
-    const contenedor = raiz.matches && raiz.matches("[data-identificacion]")
-      ? raiz
-      : raiz.querySelector ? raiz.querySelector("[data-identificacion]") : null;
+    const contenedor = buscarContenedor(raiz);
     return contenedor ? instancias.get(contenedor) || montar(contenedor) : null;
   }
 
@@ -2385,7 +2883,8 @@
   function establecer(raiz, datos = {}) {
     const inst = instanciaDe(raiz);
     if (!inst) return null;
-    if (ultimoEnfocado === inst && document.activeElement !== inst.numeroInput) ultimoEnfocado = null;
+    if (ultimoEnfocado === inst && document.activeElement !== inst.numeroInput)
+      ultimoEnfocado = null;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     const tipo = String(datos.tipo || inst.tipoDefecto || "").toUpperCase();
@@ -2427,25 +2926,31 @@
     inst.estado.fotoOriginal = inst.estado.fotoExistente;
     inst.fotoHidden.value = "";
     inst.fotoArchivo.value = "";
-    const tienePrevia = Boolean(inst.estado.evidenciaPrevia || inst.estado.fotoExistente);
-    inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase()
-      || (inst.estado.numero && !tienePrevia ? "manual" : "");
+    const tienePrevia = Boolean(
+      inst.estado.evidenciaPrevia || inst.estado.fotoExistente,
+    );
+    inst.estado.metodo =
+      String(datos.metodo || "")
+        .trim()
+        .toLowerCase() || (inst.estado.numero && !tienePrevia ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
     const infoTipo = tipoPorValor(inst, inst.tipoSelect.value) || {};
     // Los tipos históricos y el fallback no conocen métodos del perfil y
     // conservan la evidencia previa; un tipo de perfil sí filtra por método.
     const conoceMetodos = infoTipo.metodos_codigo_conocidos === true;
     if (
-      inst.estado.firma
-      && conoceMetodos
-      && !(infoTipo.metodos_codigo || []).includes(inst.estado.metodo)
+      inst.estado.firma &&
+      conoceMetodos &&
+      !(infoTipo.metodos_codigo || []).includes(inst.estado.metodo)
     ) {
       // Un tipo solo conserva firma de código con los métodos que admite.
       inst.estado.firma = "";
       inst.estado.metodo = inst.estado.numero ? "manual" : "";
     }
     if (inst.estado.numero && !inst.estado.firma) inst.modo = "manual";
-    else inst.modo = inst.estado.firma ? "codigo" : (infoTipo.solo_manual ? "manual" : "codigo");
+    else if (inst.estado.firma) inst.modo = "codigo";
+    else if (infoTipo.solo_manual) inst.modo = "manual";
+    else inst.modo = "codigo";
     aplicarTipo(inst);
     actualizarOcultos(inst);
     actualizarFotoUI(inst);
@@ -2454,16 +2959,23 @@
     marcarCotejo(inst, "", "");
     if (inst.estado.firma) {
       const metodo = ETIQUETAS_METODO[inst.estado.metodo] || inst.estado.metodo;
-      marcarEstado(inst, window.tSeguro("js.id.doc_recibido_codigo", {metodo}), "ok");
-    } else if (tienePrevia) {
-      const previa = ETIQUETAS_METODO[inst.estado.evidenciaPrevia]
-        || inst.estado.evidenciaPrevia
-        || window.tSeguro("js.id.foto_soporte_generica");
       marcarEstado(
         inst,
-        window.tSeguro("js.id.evidencia_guardada", {previa})
-          + (inst.estado.fotoExistente ? window.tSeguro("js.id.evidencia_guardada_extra") : ""),
-        ""
+        window.tSeguro("js.id.doc_recibido_codigo", { metodo }),
+        "ok",
+      );
+    } else if (tienePrevia) {
+      const previa =
+        ETIQUETAS_METODO[inst.estado.evidenciaPrevia] ||
+        inst.estado.evidenciaPrevia ||
+        window.tSeguro("js.id.foto_soporte_generica");
+      marcarEstado(
+        inst,
+        window.tSeguro("js.id.evidencia_guardada", { previa }) +
+          (inst.estado.fotoExistente
+            ? window.tSeguro("js.id.evidencia_guardada_extra")
+            : ""),
+        "",
       );
     } else {
       marcarEstado(inst, "", "");
@@ -2524,7 +3036,9 @@
     const posPdf = valor.indexOf("PubDSK_");
     if (posPdf >= 0) return posPdf <= 32 && valor.length >= 120;
     const compacto = valor.toUpperCase().replace(/[^A-Z0-9<]/g, "");
-    return /^(?:ID|I<|IC|AC|P<)[A-Z]{3}/.test(compacto) && compacto.length >= 60;
+    return (
+      /^(?:ID|I<|IC|AC|P<)[A-Z]{3}/.test(compacto) && compacto.length >= 60
+    );
   }
 
   // Un lector USB en modo teclado puede enviar el código como ráfaga. Solo se
@@ -2535,7 +3049,10 @@
     const activo = document.activeElement;
     let inst = null;
     for (const candidata of instancias.values()) {
-      if (candidata.contenedor.isConnected && candidata.numeroInput === activo) {
+      if (
+        candidata.contenedor.isConnected &&
+        candidata.numeroInput === activo
+      ) {
         inst = candidata;
         break;
       }
@@ -2564,7 +3081,11 @@
       }
       if (limpio.length < MIN_LECTURA_DOCUMENTO) {
         marcarEstado(inst, TEXTOS_VERIFICACION.lecturaCorta, "error");
-        notificarEvento(inst, "alErrorLectura", TEXTOS_VERIFICACION.lecturaCorta);
+        notificarEvento(
+          inst,
+          "alErrorLectura",
+          TEXTOS_VERIFICACION.lecturaCorta,
+        );
         return true;
       }
     } else if (!esCodigoDocumentoFuerte(valor)) {
@@ -2579,9 +3100,7 @@
     if (!raiz) return;
     let inst = instancias.get(raiz);
     if (!inst) {
-      const contenedor = raiz.matches && raiz.matches("[data-identificacion]")
-        ? raiz
-        : raiz.querySelector ? raiz.querySelector("[data-identificacion]") : null;
+      const contenedor = buscarContenedor(raiz);
       inst = contenedor ? instancias.get(contenedor) : null;
     }
     if (!inst) return;
@@ -2590,8 +3109,10 @@
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     if (inst.fotoCamara) {
-      if (typeof inst.fotoCamara.cerrar === "function") inst.fotoCamara.cerrar();
-      if (typeof inst.fotoCamara.destruir === "function") inst.fotoCamara.destruir();
+      if (typeof inst.fotoCamara.cerrar === "function")
+        inst.fotoCamara.cerrar();
+      if (typeof inst.fotoCamara.destruir === "function")
+        inst.fotoCamara.destruir();
     }
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     instancias.delete(inst.contenedor);
@@ -2599,7 +3120,9 @@
   }
 
   function instanciaEnfocada() {
-    return ultimoEnfocado && ultimoEnfocado.contenedor.isConnected ? ultimoEnfocado : null;
+    return ultimoEnfocado && ultimoEnfocado.contenedor.isConnected
+      ? ultimoEnfocado
+      : null;
   }
 
   function etiquetaTipoConPerfil(tipo, perfil) {
@@ -2608,7 +3131,8 @@
       const defecto = String(perfil.tipo_defecto || "").toUpperCase();
       if (defecto && etiquetaGlobalExiste(perfil, defecto)) clave = defecto;
     }
-    if (!clave || !etiquetaGlobalExiste(perfil, clave)) return DOCUMENTO_GENERICO;
+    if (!clave || !etiquetaGlobalExiste(perfil, clave))
+      return DOCUMENTO_GENERICO;
     return etiquetaGlobalTipo(perfil, clave);
   }
 
@@ -2620,7 +3144,7 @@
     const perfil = perfilDelDocumento(contenedor);
     const clave = String(tipo || "").toUpperCase();
     const info = tiposDePerfil(perfil).find(
-      (item) => String(item.valor || "").toUpperCase() === clave
+      (item) => String(item.valor || "").toUpperCase() === clave,
     );
     if (info && info.etiqueta_corta) return info.etiqueta_corta;
     return etiquetaTipoConPerfil(tipo, perfil);
@@ -2629,21 +3153,31 @@
   function tipoPorDefecto(contenedor) {
     const perfil = perfilDelDocumento(contenedor);
     const tipos = tiposDePerfil(perfil);
-    return String(perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "").toUpperCase();
+    return String(
+      perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "",
+    ).toUpperCase();
   }
 
   function etiquetaMetodo(metodo) {
-    const clave = String(metodo || "").trim().toLowerCase();
+    const clave = String(metodo || "")
+      .trim()
+      .toLowerCase();
     if (!clave) return ETIQUETAS_METODO.manual;
     if (!ETIQUETAS_METODO[clave] && !METODOS_AVISADOS.has(clave)) {
       METODOS_AVISADOS.add(clave);
       console.warn("método de documento no reconocido:", clave);
     }
-    return ETIQUETAS_METODO[clave] || window.tSeguro("doc.metodo.no_reconocido");
+    return (
+      ETIQUETAS_METODO[clave] || window.tSeguro("doc.metodo.no_reconocido")
+    );
   }
 
   function esMetodoCodigo(metodo) {
-    return METODOS_CODIGO.has(String(metodo || "").trim().toLowerCase());
+    return METODOS_CODIGO.has(
+      String(metodo || "")
+        .trim()
+        .toLowerCase(),
+    );
   }
 
   function evidenciaPresente(doc) {
@@ -2655,7 +3189,9 @@
   function fijarEstado(raiz, texto, tipo = "") {
     const inst = instanciaDe(raiz);
     if (!inst) return false;
-    const clase = ["", "ok", "aviso", "error"].includes(String(tipo || "")) ? String(tipo || "") : "";
+    const clase = ["", "ok", "aviso", "error"].includes(String(tipo || ""))
+      ? String(tipo || "")
+      : "";
     marcarEstado(inst, texto || "", clase);
     return true;
   }

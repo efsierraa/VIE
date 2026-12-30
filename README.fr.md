@@ -848,11 +848,11 @@ démarre pas et l’erreur nomme les codes à corriger.
 | **Backend** | Python + FastAPI, SQLAlchemy, SQLite (développement) / Postgres (production) |
 | **Frontend** | Jinja2 + CSS personnalisé, sans frameworks. PWA installable sur Android. Ressources statiques avec hachage de contenu, gzip et un service worker cache-first pour les URL versionnées. Le style suit le Zen de Python : règles dans [AGENTS.md](AGENTS.md) |
 | **QR** | Signé HMAC (itsdangerous), à usage unique validé sur le serveur |
-| **Tests** | pytest |
+| **Tests** | pytest (backend) et Bun (`bun test`, `bun lint`, `bun check`, `bun fmt`) |
 
 ## Démarrer localement
 
-> Versions d'outils : le dépôt fixe Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`) et uv 0.14.0 (`.mise.toml`). Si vous utilisez [mise](https://mise.jdx.dev), `mise install` prépare les trois ; sinon, installez Python, Node et [uv](https://docs.astral.sh/uv/) manuellement (pyenv + nvm sont équivalents pour Python et Node).
+> Versions d'outils : le dépôt fixe Python 3.15.3 (`.python-version`), Bun 1.5.0 (`.mise.toml` et `package.json`) et uv 0.14.0 (`.mise.toml`). Si vous utilisez [mise](https://mise.jdx.dev), `mise install` prépare les trois ; sinon, installez Python, [Bun](https://bun.sh) et [uv](https://docs.astral.sh/uv/) manuellement (pyenv est équivalent pour Python).
 
 ```powershell
 uv sync
@@ -1272,7 +1272,7 @@ l’administration est dans
 - PII chiffrée au repos et HMAC keyé pour les recherches exactes, avec migration idempotente, rotation de clé et rédaction dans les journaux ([politique](docs/pii-fr.md)).
 - Journaux JSON, `/health`, rétention de 12 mois pour visites et colis, 30 jours pour les
   photos de colis et 12 mois pour les photos chiffrées des pièces d’identité, CI avec
-  pytest + pip-audit et sauvegardes vérifiées.
+  pytest, Bun (lint, check, test et format), pip-audit et sauvegardes vérifiées.
 
 **Analyse statique.** CodeQL analyse `main` avec
 [Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning). Après chaque
@@ -1288,14 +1288,22 @@ Audit complet et correspondance SOC 2 / loi 1581 dans
 
 ```powershell
 .venv\Scripts\python -m pytest
+bun install
+bun test
+bun lint
+bun check
+bun fmt --check
 ```
 
-Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL
-dans [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Les contrôles
-requis sont `tests` et `pip-audit` : une mise à jour de dépendance qui casse PostgreSQL ou
-introduit une vulnérabilité connue ne fusionne pas. `pip-audit` s’exécute après `tests`
-(`needs: tests`) et, s’il a terminé il y a plus de 10 minutes ou si `main` a reçu de nouveaux
-commits, le CI est relancé sur le SHA de la PR avant la fusion ; GitHub n’offre pas de file
+Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL,
+les contrôles JavaScript/TypeScript avec Bun (`js` : `bun fmt --check`, `bun lint`,
+`bun check`, `bun test`) et `pip-audit` dans
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). Les contrôles requis sont `tests`
+et `pip-audit` : une mise à jour de dépendance qui casse PostgreSQL ou introduit une
+vulnérabilité connue ne fusionne pas. `pip-audit` s’exécute après `tests` et `js`
+(`needs: [tests, js]`) et, s’il a terminé il y a plus de 10 minutes ou si `main` a reçu de
+nouveaux commits, le CI est relancé sur le SHA de la PR avant la fusion ; GitHub n’offre
+pas de file
 de fusion pour les dépôts de comptes personnels. Les actions sont épinglées par SHA et
 Dependabot active l’auto-fusion sur ses PR; son workflow les approuve automatiquement sauf
 si une personne a demandé des modifications, et la fusion attend ces contrôles.

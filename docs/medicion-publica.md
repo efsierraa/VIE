@@ -181,8 +181,8 @@ personalizado. El repositorio no incluye scripts inline.
 - `tests/test_conversion_compra_386.py` cubre el retorno de pago, la cookie firmada,
   la ventana de 30 días, la deduplicación, el rechazo de cookie o suscripción no vigente,
   la ausencia de token y PII, el admin con sesión, el valor, la moneda y el destino, y el
-  comportamiento de `medicion.js` con y sin consentimiento usando Node.
+  comportamiento de `medicion.js` con y sin consentimiento usando Bun.
 - `tests/test_medicion_publica.py` cubre rutas, nonce, CSP y ausencia en páginas
   autenticadas y con token.
-- `node --check app/static/js/medicion.js`.
+- `bun check`.
 - QA visual en `docs/qa/conversion-compra-386/` con escritorio y móvil.

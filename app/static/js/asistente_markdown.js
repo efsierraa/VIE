@@ -13,37 +13,42 @@
       // Los fragmentos (#seccion) son válidos dentro de una página de la wiki;
       // una query se rechaza para mantener el contrato de enlaces de referencia.
       if (url.search) return "";
-      if (url.protocol !== baseUrl.protocol || url.origin !== baseUrl.origin) return "";
+      if (url.protocol !== baseUrl.protocol || url.origin !== baseUrl.origin)
+        return "";
       const rutaBase = baseUrl.pathname.replace(/\/+$/, "") + "/";
       if (!url.pathname.startsWith(rutaBase)) return "";
       let segmentos;
       try {
-        segmentos = url.pathname.split("/").filter(Boolean).map((parte) => {
-          let actual = parte;
-          for (let i = 0; i < 2; i += 1) {
-            let siguiente;
-            try {
-              siguiente = decodeURIComponent(actual);
-            } catch {
-              if (i === 0) throw new Error("segmento");
-              break;
+        segmentos = url.pathname
+          .split("/")
+          .filter(Boolean)
+          .map((parte) => {
+            let actual = parte;
+            for (let i = 0; i < 2; i += 1) {
+              let siguiente;
+              try {
+                siguiente = decodeURIComponent(actual);
+              } catch {
+                if (i === 0) throw new Error("segmento");
+                break;
+              }
+              actual = siguiente;
+              if (
+                actual === "." ||
+                actual === ".." ||
+                actual.includes("/") ||
+                actual.includes("\\")
+              ) {
+                throw new Error("segmento");
+              }
             }
-            actual = siguiente;
-            if (
-              actual === "." ||
-              actual === ".." ||
-              actual.includes("/") ||
-              actual.includes("\\")
-            ) {
-              throw new Error("segmento");
-            }
-          }
-          return actual;
-        });
+            return actual;
+          });
       } catch {
         return "";
       }
-      if (segmentos.some((segmento) => segmento === "." || segmento === "..")) return "";
+      if (segmentos.some((segmento) => segmento === "." || segmento === ".."))
+        return "";
       return url.href;
     } catch {
       return "";
@@ -109,7 +114,12 @@
           if (fin > i + 2) {
             vaciar();
             const fuerte = document.createElement("strong");
-            analizarInline(texto.slice(i + 2, fin), fuerte, base, profundidad + 1);
+            analizarInline(
+              texto.slice(i + 2, fin),
+              fuerte,
+              base,
+              profundidad + 1,
+            );
             destino.appendChild(fuerte);
             i = fin + 2;
             continue;
@@ -126,7 +136,12 @@
           if (fin > i + 1 && texto[i + 1] !== "*" && texto[fin + 1] !== "*") {
             vaciar();
             const enfasis = document.createElement("em");
-            analizarInline(texto.slice(i + 1, fin), enfasis, base, profundidad + 1);
+            analizarInline(
+              texto.slice(i + 1, fin),
+              enfasis,
+              base,
+              profundidad + 1,
+            );
             destino.appendChild(enfasis);
             i = fin + 1;
             continue;
@@ -172,7 +187,7 @@
               destino,
               texto.slice(i + 1, cierreEtiqueta),
               texto.slice(cierreEtiqueta + 2, finUrl),
-              base
+              base,
             );
             i = finUrl + 1;
             continue;
@@ -238,9 +253,13 @@
         if (ordenada) {
           const inicio = linea.match(/^\s*(\d+)/);
           const numeroInicial = Number.parseInt(inicio ? inicio[1] : "1", 10);
-          if (numeroInicial > 1) lista.setAttribute("start", String(numeroInicial));
+          if (numeroInicial > 1)
+            lista.setAttribute("start", String(numeroInicial));
         }
-        while (i < lineas.length && (ordenada ? esItemOrdenado(lineas[i]) : esItemDesordenado(lineas[i]))) {
+        while (
+          i < lineas.length &&
+          (ordenada ? esItemOrdenado(lineas[i]) : esItemDesordenado(lineas[i]))
+        ) {
           const coincide = lineas[i].match(patron);
           if (!coincide) break;
           const item = document.createElement("li");
@@ -274,6 +293,6 @@
 
   global.VieMarkdown = {
     renderizar: renderizarMarkdown,
-    urlWikiSegura: urlWikiSegura
+    urlWikiSegura: urlWikiSegura,
   };
 })(window);

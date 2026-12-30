@@ -7,7 +7,9 @@ const CLAVE_INVITACION = "vie_invitacion";
 const DESTINO_INVITACION = "#invitacion-box";
 
 function rutaPropia(ruta) {
-  return typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta);
+  return (
+    typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta)
+  );
 }
 
 function mostrarEstadoInvitacion(texto, tipo) {
@@ -28,17 +30,30 @@ function ocultarEstadoInvitacion() {
 }
 
 function normalizarInvitacion(datos) {
-  if (typeof datos === "string") datos = {ruta: datos};
+  if (typeof datos === "string") datos = { ruta: datos };
   if (!datos || typeof datos !== "object") return null;
-  const contacto = datos.contacto && typeof datos.contacto === "object"
-    ? {email: String(datos.contacto.email || ""), whatsapp: String(datos.contacto.whatsapp || "")}
-    : {email: "", whatsapp: ""};
-  const conjunto = datos.conjunto && typeof datos.conjunto === "object"
-    ? {nombre: String(datos.conjunto.nombre || ""), codigo: String(datos.conjunto.codigo || "")}
-    : null;
-  const envio = datos.envio && typeof datos.envio === "object"
-    ? {estado: String(datos.envio.estado || ""), canal: datos.envio.canal || null, detalle: String(datos.envio.detalle || "")}
-    : {estado: "", canal: null, detalle: ""};
+  const contacto =
+    datos.contacto && typeof datos.contacto === "object"
+      ? {
+          email: String(datos.contacto.email || ""),
+          whatsapp: String(datos.contacto.whatsapp || ""),
+        }
+      : { email: "", whatsapp: "" };
+  const conjunto =
+    datos.conjunto && typeof datos.conjunto === "object"
+      ? {
+          nombre: String(datos.conjunto.nombre || ""),
+          codigo: String(datos.conjunto.codigo || ""),
+        }
+      : null;
+  const envio =
+    datos.envio && typeof datos.envio === "object"
+      ? {
+          estado: String(datos.envio.estado || ""),
+          canal: datos.envio.canal || null,
+          detalle: String(datos.envio.detalle || ""),
+        }
+      : { estado: "", canal: null, detalle: "" };
   return {
     ruta: typeof datos.ruta === "string" ? datos.ruta : "",
     url_publica: typeof datos.url_publica === "string" ? datos.url_publica : "",
@@ -64,7 +79,10 @@ function datosInvitacion(respuesta) {
 
 function urlInvitacionAbsoluta(datos) {
   if (!datos || !rutaPropia(datos.ruta)) return "";
-  const guardada = typeof datos.url_publica === "string" ? datos.url_publica.replace(/\/+$/, "") : "";
+  const guardada =
+    typeof datos.url_publica === "string"
+      ? datos.url_publica.replace(/\/+$/, "")
+      : "";
   const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
   return base + datos.ruta;
 }
@@ -73,11 +91,21 @@ function textoInvitacionManual(datos) {
   const url = urlInvitacionAbsoluta(datos);
   const partes = [];
   if (datos.conjunto && datos.conjunto.nombre) {
-    partes.push(datos.conjunto.nombre + (datos.conjunto.codigo ? window.t("js.invitacion.codigo_sufijo", {codigo: datos.conjunto.codigo}) : ""));
+    partes.push(
+      datos.conjunto.nombre +
+        (datos.conjunto.codigo
+          ? window.t("js.invitacion.codigo_sufijo", {
+              codigo: datos.conjunto.codigo,
+            })
+          : ""),
+    );
   }
-  if (datos.username) partes.push(window.t("js.invitacion.usuario", {usuario: datos.username}));
-  const identidad = partes.length ? window.t("js.invitacion.para", {partes: partes.join(" · ")}) : "";
-  return window.t("js.invitacion.hola", {identidad, url});
+  if (datos.username)
+    partes.push(window.t("js.invitacion.usuario", { usuario: datos.username }));
+  const identidad = partes.length
+    ? window.t("js.invitacion.para", { partes: partes.join(" · ") })
+    : "";
+  return window.t("js.invitacion.hola", { identidad, url });
 }
 
 function textoEnvioInvitacion(envio) {
@@ -89,8 +117,10 @@ function textoEnvioInvitacion(envio) {
     };
     return porCanal[envio.canal] || window.t("js.invitacion.enviada");
   }
-  const detalle = envio.detalle ? envio.detalle.replace(/[.]+$/, "") + ". " : "";
-  return window.t("js.invitacion.no_enviada", {detalle});
+  const detalle = envio.detalle
+    ? envio.detalle.replace(/[.]+$/, "") + ". "
+    : "";
+  return window.t("js.invitacion.no_enviada", { detalle });
 }
 
 function mostrarInvitacion(datos) {
@@ -111,11 +141,23 @@ function mostrarInvitacion(datos) {
   const destinoEl = document.getElementById("invitacion-destino");
   if (destinoEl) {
     const partes = [];
-    if (datos.username) partes.push(window.t("js.invitacion.usuario", {usuario: datos.username}));
+    if (datos.username)
+      partes.push(
+        window.t("js.invitacion.usuario", { usuario: datos.username }),
+      );
     if (datos.conjunto && datos.conjunto.nombre) {
-      partes.push(window.t("js.invitacion.conjunto", {nombre: datos.conjunto.nombre}) + (datos.conjunto.codigo ? window.t("js.invitacion.codigo_sufijo", {codigo: datos.conjunto.codigo}) : ""));
+      partes.push(
+        window.t("js.invitacion.conjunto", { nombre: datos.conjunto.nombre }) +
+          (datos.conjunto.codigo
+            ? window.t("js.invitacion.codigo_sufijo", {
+                codigo: datos.conjunto.codigo,
+              })
+            : ""),
+      );
     }
-    destinoEl.textContent = partes.length ? window.t("js.invitacion.para_destino", {partes: partes.join(" · ")}) : "";
+    destinoEl.textContent = partes.length
+      ? window.t("js.invitacion.para_destino", { partes: partes.join(" · ") })
+      : "";
     destinoEl.hidden = !partes.length;
   }
 
@@ -138,7 +180,8 @@ function mostrarInvitacion(datos) {
   if (wa) {
     const numero = String(datos.contacto.whatsapp || "").replace(/\D/g, "");
     if (numero) {
-      wa.href = "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
+      wa.href =
+        "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
       wa.hidden = false;
     } else {
       wa.removeAttribute("href");
@@ -151,8 +194,17 @@ function mostrarInvitacion(datos) {
     const separador = email.lastIndexOf("@");
     if (separador > 0 && email.indexOf("@") === separador) {
       const asunto = window.t("js.invitacion.asunto");
-      const destino = encodeURIComponent(email.slice(0, separador)) + "@" + encodeURIComponent(email.slice(separador + 1));
-      correo.href = "mailto:" + destino + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(texto);
+      const destino =
+        encodeURIComponent(email.slice(0, separador)) +
+        "@" +
+        encodeURIComponent(email.slice(separador + 1));
+      correo.href =
+        "mailto:" +
+        destino +
+        "?subject=" +
+        encodeURIComponent(asunto) +
+        "&body=" +
+        encodeURIComponent(texto);
       correo.hidden = false;
     } else {
       correo.removeAttribute("href");
@@ -194,13 +246,17 @@ function leerPendiente() {
 
 function enfocarBotonCopiar() {
   const boton = document.getElementById("copiar-invitacion");
-  if (boton) boton.focus({preventScroll: true});
+  if (boton) boton.focus({ preventScroll: true });
 }
 
-function entregarInvitacion(datos) {
+// alFallar permite al llamador persistir destino/aviso (sessionStorage) antes
+// de la recarga; no debe devolver estado en memoria que la recarga descarte.
+function entregarInvitacion(datos, alFallar) {
   const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
     alert(window.t("js.invitacion.invalido"));
+    if (typeof alFallar === "function") alFallar();
+    location.reload();
     return;
   }
   try {
@@ -209,10 +265,12 @@ function entregarInvitacion(datos) {
     olvidarPendiente();
     if (!mostrarInvitacion(payload)) {
       alert(window.t("js.invitacion.no_mostrar"));
+      if (typeof alFallar === "function") alFallar();
+      location.reload();
       return;
     }
     mostrarEstadoInvitacion(window.t("js.invitacion.copia_ahora"), "error");
-    irAlResultado(DESTINO_INVITACION, {enfocar: false});
+    irAlResultado(DESTINO_INVITACION, { enfocar: false });
     enfocarBotonCopiar();
     return;
   }
@@ -220,14 +278,15 @@ function entregarInvitacion(datos) {
   location.reload();
 }
 
-function procesarInvitacion(respuesta, mensajeSinEnlace) {
+function procesarInvitacion(respuesta, mensajeSinEnlace, alFallar) {
   const datos = datosInvitacion(respuesta);
   if (!datos) {
     alert(mensajeSinEnlace);
+    if (typeof alFallar === "function") alFallar();
     location.reload();
     return;
   }
-  entregarInvitacion(datos);
+  entregarInvitacion(datos, alFallar);
 }
 
 const pendienteInvitacion = leerPendiente();
@@ -238,7 +297,7 @@ if (pendienteInvitacion) {
   }
 }
 
-document.addEventListener("vie-destino-listo", evento => {
+document.addEventListener("vie-destino-listo", (evento) => {
   if (!evento.detail || evento.detail.destino !== DESTINO_INVITACION) return;
   evento.preventDefault();
   enfocarBotonCopiar();
@@ -253,7 +312,10 @@ if (botonCopiarInvitacion) {
       alert(window.t("js.invitacion.no_hay_enlace"));
       return;
     }
-    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+    if (
+      !navigator.clipboard ||
+      typeof navigator.clipboard.writeText !== "function"
+    ) {
       alert(window.t("js.invitacion.no_copiar"));
       return;
     }
@@ -263,7 +325,10 @@ if (botonCopiarInvitacion) {
       alert(window.t("js.invitacion.no_copiar"));
       return;
     }
-    const estado = mostrarEstadoInvitacion(window.tSeguro("js.invitacion.enlace_copiado"), "ok");
-    if (estado) irAlResultado(estado, {enfocar: false});
+    const estado = mostrarEstadoInvitacion(
+      window.tSeguro("js.invitacion.enlace_copiado"),
+      "ok",
+    );
+    if (estado) irAlResultado(estado, { enfocar: false });
   });
 }

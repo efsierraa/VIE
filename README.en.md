@@ -419,11 +419,11 @@ Existing data migrates automatically on startup to "Main organization / Main com
 | **Backend** | Python + FastAPI, SQLAlchemy, SQLite (development) / Postgres (production) |
 | **Frontend** | Jinja2 + custom CSS, no frameworks. Installable PWA on Android. Static assets with content hash, gzip, and a cache-first service worker for versioned URLs. Style follows the Zen of Python: rules in [AGENTS.md](AGENTS.md) |
 | **QR** | HMAC-signed (itsdangerous), single-use validated on the server |
-| **Tests** | pytest |
+| **Tests** | pytest (backend) and Bun (`bun test`, `bun lint`, `bun check`, `bun fmt`) |
 
 ## Run locally
 
-> Tool versions: the repo pins Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`), and uv 0.14.0 (`.mise.toml`). If you use [mise](https://mise.jdx.dev), `mise install` sets up all three; otherwise install Python, Node, and [uv](https://docs.astral.sh/uv/) manually (pyenv + nvm are equivalent for Python and Node).
+> Tool versions: the repo pins Python 3.15.3 (`.python-version`), Bun 1.5.0 (`.mise.toml` and `package.json`), and uv 0.14.0 (`.mise.toml`). If you use [mise](https://mise.jdx.dev), `mise install` sets up all three; otherwise install Python, [Bun](https://bun.sh), and [uv](https://docs.astral.sh/uv/) manually (pyenv is equivalent for Python).
 
 ```powershell
 uv sync
@@ -710,7 +710,7 @@ Spanish version in
 - Security headers (CSP, HSTS...), validated photos without EXIF.
 - Single-use invitations with HMAC token and 72-hour expiration; active links created before this change are still verified until regenerated.
 - PII encrypted at rest and keyed HMAC for exact searches, with idempotent migration, key rotation, and log redaction ([policy](docs/pii-en.md)).
-- JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest + pip-audit, and verified backups.
+- JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest, Bun (lint, check, test, and format), and pip-audit, plus verified backups.
 
 **Static analysis.** CodeQL reviews `main` with [Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning). After each merge, open alerts are reviewed: they are fixed or dismissed with the technical justification recorded in the alert. `codeql[...]` comments in code do not silence analysis.
 
@@ -720,9 +720,14 @@ Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_se
 
 ```powershell
 .venv\Scripts\python -m pytest
+bun install
+bun test
+bun lint
+bun check
+bun fmt --check
 ```
 
-Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. `pip-audit` runs after `tests` (`needs: tests`) and, if it finished more than 10 minutes ago or `main` received new commits, CI is re-run on the PR SHA before merging; GitHub does not offer a merge queue for personal-account repositories. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; its workflow auto-approves them unless a person requested changes, and merge waits for those checks.
+Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL, the JavaScript/TypeScript checks with Bun (`js`: `bun fmt --check`, `bun lint`, `bun check`, `bun test`), and `pip-audit` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. `pip-audit` runs after `tests` and `js` (`needs: [tests, js]`) and, if it finished more than 10 minutes ago or `main` received new commits, CI is re-run on the PR SHA before merging; GitHub does not offer a merge queue for personal-account repositories. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; its workflow auto-approves them unless a person requested changes, and merge waits for those checks.
 
 While Pillow 13.0.0 has no published patched release for `CVE-2026-137940`, `pip-audit` ignores that ID with a justified exception in `ci.yml`, documented in [`SECURITY.md`](SECURITY.md); issue #293 tracks its removal.
 

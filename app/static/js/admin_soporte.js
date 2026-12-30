@@ -22,18 +22,26 @@
   };
   function etiquetaEstado(estado) {
     const clave = CLAVE_ESTADO[estado];
-    return clave ? window.tSeguro(clave) : (estado || "—");
+    return clave ? window.tSeguro(clave) : estado || "—";
   }
   function etiquetaTipo(kind) {
     const clave = CLAVE_TIPO[kind];
-    return clave ? window.tSeguro(clave) : (kind || "—");
+    return clave ? window.tSeguro(clave) : kind || "—";
   }
 
-  const LOCALE = typeof window.localeDeIdioma === "function"
-    ? window.localeDeIdioma()
-    : "es-CO";
-  const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
-  const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
+  const LOCALE =
+    typeof window.localeDeIdioma === "function"
+      ? window.localeDeIdioma()
+      : "es-CO";
+  const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {
+    maximumFractionDigits: 0,
+    useGrouping: false,
+  });
+  const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  });
   const ZONA_RESPALDO = "America/Bogota";
   let zonaSolicitadaCache = "";
   let formatoFechaCache = null;
@@ -57,20 +65,24 @@
   }
 
   function formatoFecha() {
-    const zona = typeof window.zonaHorariaDePagina === "function"
-      ? window.zonaHorariaDePagina()
-      : "";
+    const zona =
+      typeof window.zonaHorariaDePagina === "function"
+        ? window.zonaHorariaDePagina()
+        : "";
     let efectiva = zona || ZONA_RESPALDO;
     if (!zona && !avisadoSinZona) {
       avisadoSinZona = true;
       console.warn("zona horaria de página no disponible; se usa " + efectiva);
     }
-    if (formatoFechaCache && zonaSolicitadaCache === efectiva) return formatoFechaCache;
+    if (formatoFechaCache && zonaSolicitadaCache === efectiva)
+      return formatoFechaCache;
     let formato = crearFormato(efectiva);
     if (!formato) {
       if (!avisadoZonaInvalida) {
         avisadoZonaInvalida = true;
-        console.warn("zona horaria no válida en soporte; se usa " + ZONA_RESPALDO);
+        console.warn(
+          "zona horaria no válida en soporte; se usa " + ZONA_RESPALDO,
+        );
       }
       efectiva = ZONA_RESPALDO;
       formato = crearFormato(efectiva);
@@ -92,10 +104,10 @@
   function formatearTamano(bytes) {
     const numero = Number(bytes) || 0;
     if (numero < 1024) return FORMATO_ENTERO.format(numero) + " B";
-    if (numero < 1024 * 1024) return FORMATO_NUMERO.format(numero / 1024) + " KB";
+    if (numero < 1024 * 1024)
+      return FORMATO_NUMERO.format(numero / 1024) + " KB";
     return FORMATO_NUMERO.format(numero / (1024 * 1024)) + " MB";
   }
-
 
   function crearChip(texto, clase) {
     const chip = document.createElement("span");
@@ -119,7 +131,8 @@
     figura.className = "soporte-adjunto";
     const url = typeof adjunto.url === "string" ? adjunto.url : "";
     const mime = typeof adjunto.mime === "string" ? adjunto.mime : "";
-    const nombre = adjunto.filename || window.tSeguro("js.soporte.adjunto_nombre");
+    const nombre =
+      adjunto.filename || window.tSeguro("js.soporte.adjunto_nombre");
 
     if (url && mime.startsWith("image/")) {
       const enlace = document.createElement("a");
@@ -166,33 +179,44 @@
 
     const cabecera = document.createElement("div");
     cabecera.className = "soporte-reporte-cabecera";
-    const chipEstado = crearChip(etiquetaEstado(reporte.status), "status-" + (reporte.status || ""));
+    const chipEstado = crearChip(
+      etiquetaEstado(reporte.status),
+      "status-" + (reporte.status || ""),
+    );
     chipEstado.classList.add("soporte-estado");
-    cabecera.append(chipEstado, crearChip(etiquetaTipo(reporte.kind), "tipo-" + (reporte.kind || "")));
+    cabecera.append(
+      chipEstado,
+      crearChip(etiquetaTipo(reporte.kind), "tipo-" + (reporte.kind || "")),
+    );
     articulo.append(cabecera);
 
     const titulo = document.createElement("h2");
-    titulo.textContent = reporte.title || window.tSeguro("js.soporte.sin_titulo");
+    titulo.textContent =
+      reporte.title || window.tSeguro("js.soporte.sin_titulo");
     articulo.append(titulo);
 
     const meta = document.createElement("p");
     meta.className = "soporte-meta";
     const partes = [];
     const autor = document.createElement("span");
-    autor.textContent = (reporte.username || "—") + " · " + (reporte.role || "—");
+    autor.textContent =
+      (reporte.username || "—") + " · " + (reporte.role || "—");
     partes.push(autor);
     const conjunto = document.createElement("span");
-    conjunto.textContent = reporte.conjunto || window.tSeguro("js.soporte.sin_conjunto");
+    conjunto.textContent =
+      reporte.conjunto || window.tSeguro("js.soporte.sin_conjunto");
     partes.push(conjunto);
     const tiempo = document.createElement("time");
     if (reporte.created_at) tiempo.dateTime = reporte.created_at;
     tiempo.textContent = formatearFecha(reporte.created_at);
     partes.push(tiempo);
     const pantalla = document.createElement("span");
-    pantalla.textContent = window.tSeguro("js.soporte.pantalla") + (reporte.page_url || "—");
+    pantalla.textContent =
+      window.tSeguro("js.soporte.pantalla") + (reporte.page_url || "—");
     partes.push(pantalla);
     const version = document.createElement("span");
-    version.textContent = window.tSeguro("js.soporte.version") + (reporte.app_version || "—");
+    version.textContent =
+      window.tSeguro("js.soporte.version") + (reporte.app_version || "—");
     partes.push(version);
     partes.forEach((parte, indice) => {
       if (indice) meta.append(" · ");
@@ -208,7 +232,8 @@
     if (reporte.error) {
       const fallo = document.createElement("p");
       fallo.className = "soporte-fallo";
-      fallo.textContent = window.tSeguro("js.soporte.ultimo_fallo") + reporte.error;
+      fallo.textContent =
+        window.tSeguro("js.soporte.ultimo_fallo") + reporte.error;
       articulo.append(fallo);
     }
 
@@ -228,7 +253,9 @@
       boton.type = "button";
       boton.className = "secundario soporte-reintentar";
       boton.textContent = window.tSeguro("js.soporte.reintentar");
-      boton.addEventListener("click", () => reintentar(reporte.uuid, articulo, boton));
+      boton.addEventListener("click", () =>
+        reintentar(reporte.uuid, articulo, boton),
+      );
       acciones.append(boton);
     }
     articulo.append(acciones);
@@ -283,7 +310,8 @@
         if (acciones) articulo.insertBefore(fallo, acciones);
         else articulo.append(fallo);
       }
-      fallo.textContent = window.tSeguro("js.soporte.ultimo_fallo") + datos.error;
+      fallo.textContent =
+        window.tSeguro("js.soporte.ultimo_fallo") + datos.error;
     } else if (fallo) {
       fallo.remove();
     }
@@ -301,7 +329,7 @@
     try {
       const respuesta = await fetch(
         "/api/admin/feedback/" + encodeURIComponent(uuid) + "/reintentar",
-        {method: "POST"},
+        { method: "POST" },
       );
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
@@ -310,7 +338,11 @@
       }
       actualizarReporte(articulo, cuerpo);
     } catch {
-      alert(window.tSeguro("js.soporte.no_reintentar_red", {conexion: AVISO_SIN_CONEXION}));
+      alert(
+        window.tSeguro("js.soporte.no_reintentar_red", {
+          conexion: AVISO_SIN_CONEXION,
+        }),
+      );
     } finally {
       if (boton.isConnected) {
         boton.disabled = false;
@@ -332,12 +364,21 @@
       const reportes = Array.isArray(cuerpo.reportes) ? cuerpo.reportes : [];
       pintarReportes(reportes);
       const total = reportes.length;
-      anunciar(total
-        ? window.tSeguro(total === 1 ? "js.soporte.total_1" : "js.soporte.total_n", {n: FORMATO_ENTERO.format(total)})
-        : "");
+      anunciar(
+        total
+          ? window.tSeguro(
+              total === 1 ? "js.soporte.total_1" : "js.soporte.total_n",
+              { n: FORMATO_ENTERO.format(total) },
+            )
+          : "",
+      );
     } catch {
       anunciar("");
-      alert(window.tSeguro("js.soporte.no_cargar_red", {conexion: AVISO_SIN_CONEXION}));
+      alert(
+        window.tSeguro("js.soporte.no_cargar_red", {
+          conexion: AVISO_SIN_CONEXION,
+        }),
+      );
     }
   }
 

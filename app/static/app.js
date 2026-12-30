@@ -16,10 +16,16 @@ if (typeof window.recortarTexto !== "function") {
 
 // Escapa texto antes de insertarlo en innerHTML. Lo usan todas las páginas
 // (base.html carga app.js antes que los scripts de cada página).
-const MAPA_ESC = Object.freeze({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"});
+const MAPA_ESC = Object.freeze({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+});
 
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => MAPA_ESC[c]);
+  return String(s ?? "").replace(/[&<>"']/g, (c) => MAPA_ESC[c]);
 }
 
 // Valida y normaliza un correo opcional de formulario; devuelve "" si está
@@ -64,11 +70,18 @@ function detalleServidor(datos) {
 // cuando X-Vie-Error marca la sesión reemplazada; si falta, usa la clave del
 // catálogo. Cualquier otro 401 conserva la clave de respaldo de la pantalla.
 function mensajeSesionReemplazada(respuesta, datos, claveRespaldo) {
-  const codigo = respuesta && respuesta.headers
-    ? (respuesta.headers.get("X-Vie-Error") || "")
-    : "";
-  if (respuesta && respuesta.status === 401 && codigo === CODIGO_SESION_REEMPLAZADA) {
-    return detalleServidor(datos) || window.tSeguro("error.api.sesion_reemplazada");
+  const codigo =
+    respuesta && respuesta.headers
+      ? respuesta.headers.get("X-Vie-Error") || ""
+      : "";
+  if (
+    respuesta &&
+    respuesta.status === 401 &&
+    codigo === CODIGO_SESION_REEMPLAZADA
+  ) {
+    return (
+      detalleServidor(datos) || window.tSeguro("error.api.sesion_reemplazada")
+    );
   }
   return window.tSeguro(claveRespaldo);
 }
@@ -98,9 +111,9 @@ function perfilDePagina() {
   if (!raiz) return null;
   const crudo = raiz.dataset ? raiz.dataset.perfilPais : "";
   if (
-    perfilPaginaCache !== undefined
-    && perfilPaginaCacheRaiz === raiz
-    && perfilPaginaCacheCrudo === crudo
+    perfilPaginaCache !== undefined &&
+    perfilPaginaCacheRaiz === raiz &&
+    perfilPaginaCacheCrudo === crudo
   ) {
     return perfilPaginaCache;
   }
@@ -109,7 +122,10 @@ function perfilDePagina() {
     try {
       perfil = JSON.parse(crudo);
     } catch (err) {
-      console.warn("perfil de país inválido; se usa el respaldo de página:", err);
+      console.warn(
+        "perfil de país inválido; se usa el respaldo de página:",
+        err,
+      );
       perfil = null;
     }
   }
@@ -125,7 +141,9 @@ function perfilDePagina() {
 const TEXTOS_PERFIL_RESPALDO = {
   texto_reclamo_documento: window.tSeguro("js.perfil.texto_reclamo_documento"),
   texto_cotejo_nombre: window.tSeguro("js.perfil.texto_cotejo_nombre"),
-  texto_cotejo_nombre_apellidos: window.tSeguro("js.perfil.texto_cotejo_nombre_apellidos"),
+  texto_cotejo_nombre_apellidos: window.tSeguro(
+    "js.perfil.texto_cotejo_nombre_apellidos",
+  ),
 };
 
 const CAMPOS_PERFIL_AVISADOS = new Set();
@@ -147,11 +165,12 @@ let zonaHorariaCacheCrudo = null;
 
 function zonaHorariaDePagina() {
   const perfil = perfilDePagina();
-  const crudoZona = perfil && perfil.zona_horaria ? String(perfil.zona_horaria) : "";
+  const crudoZona =
+    perfil && perfil.zona_horaria ? String(perfil.zona_horaria) : "";
   if (
-    zonaHorariaCache !== undefined
-    && zonaHorariaCachePerfil === perfil
-    && zonaHorariaCacheCrudo === crudoZona
+    zonaHorariaCache !== undefined &&
+    zonaHorariaCachePerfil === perfil &&
+    zonaHorariaCacheCrudo === crudoZona
   ) {
     return zonaHorariaCache;
   }
@@ -163,16 +182,26 @@ function zonaHorariaDePagina() {
     console.warn("perfil sin zona_horaria; se usa " + ZONA_HORARIA_RESPALDO);
   } else {
     try {
-      if (typeof Intl === "undefined" || typeof Intl.DateTimeFormat !== "function") {
+      if (
+        typeof Intl === "undefined" ||
+        typeof Intl.DateTimeFormat !== "function"
+      ) {
         throw new Error("Intl no disponible");
       }
-      const formato = new Intl.DateTimeFormat(undefined, { timeZone: candidata });
+      const formato = new Intl.DateTimeFormat(undefined, {
+        timeZone: candidata,
+      });
       if (!formato.resolvedOptions || !formato.resolvedOptions().timeZone) {
         throw new Error("zona sin resolver");
       }
       valida = candidata;
     } catch (err) {
-      console.warn("zona horaria de perfil no válida; se usa " + ZONA_HORARIA_RESPALDO + ":", candidata);
+      console.warn(
+        "zona horaria de perfil no válida; se usa " +
+          ZONA_HORARIA_RESPALDO +
+          ":",
+        candidata,
+      );
     }
   }
   zonaHorariaCache = valida;
@@ -185,19 +214,27 @@ function etiquetaTipoDePagina(tipo) {
   const generico = window.tSeguro("doc.documento_generico");
   const perfil = perfilDePagina();
   let clave = String(tipo || "").toUpperCase();
-  if (!clave) clave = String((perfil && perfil.tipo_defecto) || "").toUpperCase();
+  if (!clave)
+    clave = String((perfil && perfil.tipo_defecto) || "").toUpperCase();
   if (!clave) return generico;
   const etiquetasRaw = perfil && perfil.etiquetas_tipo;
-  const etiquetas = etiquetasRaw && typeof etiquetasRaw === "object" && !Array.isArray(etiquetasRaw)
-    ? etiquetasRaw
-    : {};
-  const claveEtiqueta = Object.keys(etiquetas).find((item) => String(item).toUpperCase() === clave);
+  const etiquetas =
+    etiquetasRaw &&
+    typeof etiquetasRaw === "object" &&
+    !Array.isArray(etiquetasRaw)
+      ? etiquetasRaw
+      : {};
+  const claveEtiqueta = Object.keys(etiquetas).find(
+    (item) => String(item).toUpperCase() === clave,
+  );
   if (claveEtiqueta) {
     const valor = etiquetas[claveEtiqueta];
     if (typeof valor === "string" && valor) return valor;
   }
   const tipos = perfil && Array.isArray(perfil.tipos) ? perfil.tipos : [];
-  const info = tipos.find((item) => String((item && item.valor) || "").toUpperCase() === clave);
+  const info = tipos.find(
+    (item) => String((item && item.valor) || "").toUpperCase() === clave,
+  );
   if (info) {
     const etiqueta = info.etiqueta_corta || info.etiqueta;
     if (typeof etiqueta === "string" && etiqueta) return etiqueta;
@@ -205,11 +242,17 @@ function etiquetaTipoDePagina(tipo) {
   if (/^[A-Z0-9_]{1,8}$/.test(clave)) {
     const claveDoc = "doc.etiqueta." + clave;
     const etiquetaDoc = window.tSeguro(claveDoc);
-    if (typeof etiquetaDoc === "string" && etiquetaDoc && etiquetaDoc !== claveDoc) {
+    if (
+      typeof etiquetaDoc === "string" &&
+      etiquetaDoc &&
+      etiquetaDoc !== claveDoc
+    ) {
       return etiquetaDoc;
     }
   }
-  return typeof generico === "string" && generico && generico !== "doc.documento_generico"
+  return typeof generico === "string" &&
+    generico &&
+    generico !== "doc.documento_generico"
     ? generico
     : "";
 }
@@ -223,9 +266,14 @@ const CLAVES_METODO_RESPALDO = {
 };
 
 function etiquetaMetodoDePagina(metodo) {
-  const clave = String(metodo || "").trim().toLowerCase();
+  const clave = String(metodo || "")
+    .trim()
+    .toLowerCase();
   if (!clave) return window.tSeguro(CLAVES_METODO_RESPALDO.manual);
-  if (window.Identificacion && typeof window.Identificacion.etiquetaMetodo === "function") {
+  if (
+    window.Identificacion &&
+    typeof window.Identificacion.etiquetaMetodo === "function"
+  ) {
     return window.Identificacion.etiquetaMetodo(clave);
   }
   const claveCatalogo = CLAVES_METODO_RESPALDO[clave];
@@ -236,10 +284,15 @@ function tipoPorDefectoDocumento() {
   const perfil = perfilDePagina();
   if (perfil) {
     const tipos = Array.isArray(perfil.tipos) ? perfil.tipos : [];
-    const tipo = String(perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "").toUpperCase();
+    const tipo = String(
+      perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "",
+    ).toUpperCase();
     if (tipo) return tipo;
   }
-  if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
+  if (
+    window.Identificacion &&
+    typeof window.Identificacion.tipoPorDefecto === "function"
+  ) {
     const tipo = window.Identificacion.tipoPorDefecto();
     if (tipo) return tipo;
   }
@@ -247,23 +300,30 @@ function tipoPorDefectoDocumento() {
 }
 
 function campoTipoEdicion(form) {
-  const contenedor = form && form.querySelector
-    ? form.querySelector("[data-identificacion]")
-    : null;
-  return (form && form.querySelector
-    ? form.querySelector("[data-id-tipo], select[name=id_tipo]")
-    : null) || (contenedor && contenedor.querySelector
-    ? contenedor.querySelector("select")
-    : null);
+  const contenedor =
+    form && form.querySelector
+      ? form.querySelector("[data-identificacion]")
+      : null;
+  return (
+    (form && form.querySelector
+      ? form.querySelector("[data-id-tipo], select[name=id_tipo]")
+      : null) ||
+    (contenedor && contenedor.querySelector
+      ? contenedor.querySelector("select")
+      : null)
+  );
 }
 
 function aplicarTipoEdicion(form, tipoOriginal) {
   const select = campoTipoEdicion(form);
   const tipo = String(
-    tipoOriginal
-    || (select && select.options && select.options[0] && select.options[0].value)
-    || tipoPorDefectoDocumento()
-    || ""
+    tipoOriginal ||
+      (select &&
+        select.options &&
+        select.options[0] &&
+        select.options[0].value) ||
+      tipoPorDefectoDocumento() ||
+      "",
   ).toUpperCase();
   if (select && tipo) {
     Array.from(select.options).forEach((opcion) => {
@@ -275,7 +335,9 @@ function aplicarTipoEdicion(form, tipoOriginal) {
       delete opcion.dataset.historicoEdicion;
       delete opcion.dataset.historico;
     });
-    const existe = Array.from(select.options).some((opcion) => opcion.value === tipo);
+    const existe = Array.from(select.options).some(
+      (opcion) => opcion.value === tipo,
+    );
     if (existe) {
       select.value = tipo;
     } else {
@@ -294,59 +356,86 @@ function aplicarTipoEdicion(form, tipoOriginal) {
 function campoNumeroEdicion(form) {
   if (!form || !form.querySelector) return null;
   const contenedor = form.querySelector("[data-identificacion]");
-  const numeroId = contenedor && contenedor.dataset ? contenedor.dataset.numeroId : "";
-  const porId = numeroId && form.ownerDocument
-    ? (() => {
-      const candidato = form.ownerDocument.getElementById(numeroId);
-      return candidato && typeof form.contains === "function" && form.contains(candidato)
-        ? candidato
-        : null;
-    })()
-    : null;
-  return form.querySelector("[data-id-numero], input[name=id_number]")
-    || porId
-    || form.querySelector("#edit-v-id");
+  const numeroId =
+    contenedor && contenedor.dataset ? contenedor.dataset.numeroId : "";
+  const porId =
+    numeroId && form.ownerDocument
+      ? (() => {
+          const candidato = form.ownerDocument.getElementById(numeroId);
+          return candidato &&
+            typeof form.contains === "function" &&
+            form.contains(candidato)
+            ? candidato
+            : null;
+        })()
+      : null;
+  return (
+    form.querySelector("[data-id-numero], input[name=id_number]") ||
+    porId ||
+    form.querySelector("#edit-v-id")
+  );
 }
 
 // Lectura del documento en formularios de edición. Si identificacion.js no
 // está disponible, usa el tipo original guardado en el dataset del formulario
 // (o el select montado) para no enviar un id_tipo vacío.
 function documentoEdicionVisita(form) {
-  if (window.Identificacion && typeof window.Identificacion.leer === "function") {
+  if (
+    window.Identificacion &&
+    typeof window.Identificacion.leer === "function"
+  ) {
     const doc = window.Identificacion.leer(form);
     if (!doc || typeof doc !== "object") {
-      return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+      return {
+        numero: "",
+        tipo: "",
+        metodo: "",
+        firma: "",
+        sinDocumento: true,
+      };
     }
     const tieneDatos = Boolean(
-      doc.numero || doc.metodo || doc.firma
-      || doc.contenido || doc.foto || doc.evidenciaPrevia
+      doc.numero ||
+      doc.metodo ||
+      doc.firma ||
+      doc.contenido ||
+      doc.foto ||
+      doc.evidenciaPrevia,
     );
-    return tieneDatos ? { ...doc, sinDocumento: false } : {
-      numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true,
-    };
+    return tieneDatos
+      ? { ...doc, sinDocumento: false }
+      : {
+          numero: "",
+          tipo: "",
+          metodo: "",
+          firma: "",
+          sinDocumento: true,
+        };
   }
   // Estos selectores deben mantenerse alineados con `campo_identificacion`
   // y con los campos que monta `identificacion.js` en los formularios de edición.
   const input = campoNumeroEdicion(form);
   const select = campoTipoEdicion(form);
-  const metodoInput = form && form.querySelector
-    ? form.querySelector("[data-id-metodo], input[name=id_metodo]")
-    : null;
-  const firmaInput = form && form.querySelector
-    ? form.querySelector("[data-id-firma], input[name=id_firma]")
-    : null;
-  const contenedor = form && form.querySelector
-    ? form.querySelector("[data-identificacion]")
-    : null;
+  const metodoInput =
+    form && form.querySelector
+      ? form.querySelector("[data-id-metodo], input[name=id_metodo]")
+      : null;
+  const firmaInput =
+    form && form.querySelector
+      ? form.querySelector("[data-id-firma], input[name=id_firma]")
+      : null;
+  const contenedor =
+    form && form.querySelector
+      ? form.querySelector("[data-identificacion]")
+      : null;
   const oculto = Boolean(
-    contenedor && (
-      contenedor.hidden
-      || (contenedor.classList && contenedor.classList.contains("hidden"))
-      || (contenedor.closest && contenedor.closest("[hidden]"))
-    )
+    contenedor &&
+    (contenedor.hidden ||
+      (contenedor.classList && contenedor.classList.contains("hidden")) ||
+      (contenedor.closest && contenedor.closest("[hidden]"))),
   );
   const hayNumero = Boolean(
-    input && input.type !== "hidden" && !input.disabled && !input.readOnly
+    input && input.type !== "hidden" && !input.disabled && !input.readOnly,
   );
   if (!contenedor || oculto || !hayNumero) {
     // Sin el campo visible del número no hay documento editable que leer;
@@ -363,10 +452,10 @@ function documentoEdicionVisita(form) {
     return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
   }
   const tipo = String(
-    (form && form.dataset && form.dataset.tipoOriginal)
-    || (select && select.value)
-    || tipoPorDefectoDocumento()
-    || ""
+    (form && form.dataset && form.dataset.tipoOriginal) ||
+      (select && select.value) ||
+      tipoPorDefectoDocumento() ||
+      "",
   ).toUpperCase();
   return {
     numero,
@@ -379,10 +468,13 @@ function documentoEdicionVisita(form) {
 
 // Texto plano para diálogos nativos: sin controles, una sola línea.
 function textoDialogo(texto) {
-  return String(texto ?? "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    String(texto ?? "")
+      // eslint-disable-next-line no-control-regex -- sustituye controles por espacio
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // Contexto breve para los confirm de disputas: una línea, sin controles ni
@@ -399,10 +491,19 @@ function normalizarContextoConfirmacion(texto) {
 
 // Normaliza un valor booleano de configuración; ausente o vacío usa el default.
 function booleanoConfig(valor, porDefecto = true) {
-  if (valor === undefined || valor === null || String(valor).trim() === "") return porDefecto;
+  if (valor === undefined || valor === null || String(valor).trim() === "")
+    return porDefecto;
   const texto = String(valor).trim().toLowerCase();
-  if (texto === "false" || texto === "0" || texto === "no" || texto === "off") return false;
-  if (texto === "true" || texto === "1" || texto === "si" || texto === "sí" || texto === "on") return true;
+  if (texto === "false" || texto === "0" || texto === "no" || texto === "off")
+    return false;
+  if (
+    texto === "true" ||
+    texto === "1" ||
+    texto === "si" ||
+    texto === "sí" ||
+    texto === "on"
+  )
+    return true;
   console.warn("configuracion_conjunto_booleano_desconocido", valor);
   return porDefecto;
 }
@@ -426,15 +527,21 @@ function configuracionConjunto() {
     };
   }
   const datos = document.body.dataset || {};
-  const etiquetaTorre = String(datos.etiquetaTorre || window.tSeguro("comun.torre")).trim()
-    || window.tSeguro("comun.torre");
-  const etiquetaApartamento = String(datos.etiquetaApartamento || window.tSeguro("comun.apartamento")).trim()
-    || window.tSeguro("comun.apartamento");
+  const etiquetaTorre =
+    String(datos.etiquetaTorre || window.tSeguro("comun.torre")).trim() ||
+    window.tSeguro("comun.torre");
+  const etiquetaApartamento =
+    String(
+      datos.etiquetaApartamento || window.tSeguro("comun.apartamento"),
+    ).trim() || window.tSeguro("comun.apartamento");
   configuracionCache = {
     usaTorre: booleanoConfig(datos.usaTorre, true),
     etiquetaTorre,
     etiquetaApartamento,
-    usaFormatoCompacto: booleanoConfig(datos.formatoCompacto, etiquetaTorre.toLowerCase() === "torre"),
+    usaFormatoCompacto: booleanoConfig(
+      datos.formatoCompacto,
+      etiquetaTorre.toLowerCase() === "torre",
+    ),
     maxLargoEtiqueta: Number(datos.maxLargoEtiqueta) || 40,
   };
   return configuracionCache;
@@ -451,7 +558,8 @@ function textoDestino(tower, apartment, opciones = {}) {
   const conEtiquetas = Boolean(opciones.conEtiquetas);
   const partes = [];
   if (torre) {
-    if (conEtiquetas || !cfg.usaFormatoCompacto) partes.push(cfg.etiquetaTorre + " " + torre);
+    if (conEtiquetas || !cfg.usaFormatoCompacto)
+      partes.push(cfg.etiquetaTorre + " " + torre);
     else partes.push("T" + torre);
   }
   if (apartamento) {
@@ -463,7 +571,8 @@ function textoDestino(tower, apartment, opciones = {}) {
 
 // Frase de campos de ubicación con las etiquetas configuradas.
 function camposUbicacion(cfg = configuracionConjunto(), minusculas = false) {
-  const adaptar = texto => minusculas ? String(texto).toLowerCase() : String(texto);
+  const adaptar = (texto) =>
+    minusculas ? String(texto).toLowerCase() : String(texto);
   if (!cfg.usaTorre) return adaptar(cfg.etiquetaApartamento);
   return window.t("ubicacion.campos_con_torre", {
     torre: adaptar(cfg.etiquetaTorre),
@@ -487,11 +596,13 @@ function asignarCampo(id, valor) {
 // en la plantilla. Se usa en altas y ediciones porque la UI no muestra el campo
 // cuando está desactivado; el backend conserva el dato histórico si existe.
 function conTorreConfigurada(datos, campoId) {
-  const resultado = {...datos};
+  const resultado = { ...datos };
   const campo = document.getElementById(campoId);
   const usaTorre = configuracionConjunto().usaTorre;
   if (usaTorre && campo) resultado.tower = campo.value;
-  else if (usaTorre && !campo) console.warn("campo_torre_no_encontrado", campoId);
+  else if (usaTorre && !campo) {
+    console.warn("campo_torre_no_encontrado", campoId);
+  }
   return resultado;
 }
 
@@ -514,13 +625,16 @@ function datosDocumentoVisita(doc) {
 function formatearFechaHora(iso) {
   if (!iso) return "";
   const texto = String(iso).trim().replace(" ", "T");
-  const fecha = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z");
+  const fecha = new Date(
+    /[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z",
+  );
   if (Number.isNaN(fecha.getTime())) return "";
   try {
     const zona = zonaHorariaDePagina();
-    const locale = typeof window.localeDeIdioma === "function"
-      ? window.localeDeIdioma()
-      : "es-CO";
+    const locale =
+      typeof window.localeDeIdioma === "function"
+        ? window.localeDeIdioma()
+        : "es-CO";
     const opciones = {
       day: "2-digit",
       month: "2-digit",
@@ -576,12 +690,17 @@ function sincronizarRolVisitante(select, campoOtro) {
 
 function configurarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;
-  select.addEventListener("change", () => sincronizarRolVisitante(select, campoOtro));
+  select.addEventListener("change", () =>
+    sincronizarRolVisitante(select, campoOtro),
+  );
   sincronizarRolVisitante(select, campoOtro);
 }
 
-document.querySelectorAll("[data-rol-otro-campo]").forEach(select => {
-  configurarRolVisitante(select, document.getElementById(select.dataset.rolOtroCampo));
+document.querySelectorAll("[data-rol-otro-campo]").forEach((select) => {
+  configurarRolVisitante(
+    select,
+    document.getElementById(select.dataset.rolOtroCampo),
+  );
 });
 
 // Los scripts de cada pantalla comprueban estas funciones en window.
@@ -605,11 +724,12 @@ const CLAVE_AVISO = "vie_aviso";
 // Un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
   if (!destino) return null;
-  if (typeof destino !== "string") return destino instanceof HTMLElement ? destino : null;
+  if (typeof destino !== "string")
+    return destino instanceof HTMLElement ? destino : null;
   try {
     return document.querySelector(destino);
   } catch (error) {
-    return null;  // un selector inválido no rompe la inicialización
+    return null; // un selector inválido no rompe la inicialización
   }
 }
 
@@ -631,13 +751,19 @@ function selectorFilaUsuario(username) {
 // Enfoca el resultado. Un contenedor recibe tabindex=-1 mientras dura la guía;
 // el atributo se retira al perder el foco o si el foco no llegó a entrar.
 function enfocarResultado(el) {
-  if (!el || typeof el.focus !== "function" || el === document.activeElement) return;
+  if (!el || typeof el.focus !== "function" || el === document.activeElement)
+    return;
   let quitarTabindex = null;
-  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+  if (
+    typeof el.matches === "function" &&
+    !el.matches("button, input, select, textarea, a[href], [tabindex]")
+  ) {
     const previo = el.getAttribute("tabindex");
     el.tabIndex = -1;
-    const alPerderFoco = () => { if (quitarTabindex) quitarTabindex(); };
-    el.addEventListener("blur", alPerderFoco, {once: true});
+    const alPerderFoco = () => {
+      if (quitarTabindex) quitarTabindex();
+    };
+    el.addEventListener("blur", alPerderFoco, { once: true });
     quitarTabindex = () => {
       el.removeEventListener("blur", alPerderFoco);
       if (previo === null) el.removeAttribute("tabindex");
@@ -646,30 +772,39 @@ function enfocarResultado(el) {
     };
   }
   try {
-    el.focus({preventScroll: true});
+    el.focus({ preventScroll: true });
   } catch (error) {
     // Si el foco falla, no dejar el tabindex colgando.
   }
   if (quitarTabindex && !el.contains(document.activeElement)) quitarTabindex();
 }
 
+function prefiereMovimientoReducido() {
+  try {
+    return (
+      typeof window.matchMedia === "function" &&
+      Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    );
+  } catch (error) {
+    return false;
+  }
+}
+
 // Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
 // escondería el destino: se abre el propio y sus ancestros antes de desplazar.
-function irAlResultado(destino, {enfocar = true} = {}) {
+function irAlResultado(destino, { enfocar = true } = {}) {
   const el = resolverElemento(destino);
   if (!el) return null;
   if (el.tagName === "DETAILS") el.open = true;
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
   }
-  let sinMovimiento = false;
-  try {
-    sinMovimiento = typeof window.matchMedia === "function" && Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  } catch (error) {
-    sinMovimiento = false;
-  }
+  const sinMovimiento = prefiereMovimientoReducido();
   if (typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
+    el.scrollIntoView({
+      behavior: sinMovimiento ? "auto" : "smooth",
+      block: "center",
+    });
   }
   if (enfocar) enfocarResultado(el);
   return el;
@@ -718,14 +853,13 @@ function recordarAviso(texto) {
 }
 
 function consumirAviso() {
-  let texto = null;
   try {
-    texto = sessionStorage.getItem(CLAVE_AVISO);
+    const texto = sessionStorage.getItem(CLAVE_AVISO);
     if (texto) sessionStorage.removeItem(CLAVE_AVISO);
+    return texto;
   } catch (error) {
     return null;
   }
-  return texto;
 }
 
 // Guarda el destino de la próxima carga y desactiva la restauración automática
@@ -735,7 +869,8 @@ function recordarDestino(destino, respaldo = null) {
   if (typeof destino !== "string" || !destino) return false;
   try {
     sessionStorage.setItem(CLAVE_DESTINO, destino);
-    if (typeof respaldo === "string" && respaldo) sessionStorage.setItem(CLAVE_DESTINO_RESPALDO, respaldo);
+    if (typeof respaldo === "string" && respaldo)
+      sessionStorage.setItem(CLAVE_DESTINO_RESPALDO, respaldo);
     else sessionStorage.removeItem(CLAVE_DESTINO_RESPALDO);
   } catch (error) {
     return false;
@@ -746,25 +881,23 @@ function recordarDestino(destino, respaldo = null) {
 
 // Lee y borra el destino pendiente: se consume una sola vez.
 function consumirDestino() {
-  let destino = null;
   try {
-    destino = sessionStorage.getItem(CLAVE_DESTINO);
+    const destino = sessionStorage.getItem(CLAVE_DESTINO);
     if (destino) sessionStorage.removeItem(CLAVE_DESTINO);
+    return destino;
   } catch (error) {
     return null;
   }
-  return destino;
 }
 
 function consumirRespaldoDestino() {
-  let destino = null;
   try {
-    destino = sessionStorage.getItem(CLAVE_DESTINO_RESPALDO);
+    const destino = sessionStorage.getItem(CLAVE_DESTINO_RESPALDO);
     if (destino) sessionStorage.removeItem(CLAVE_DESTINO_RESPALDO);
+    return destino;
   } catch (error) {
     return null;
   }
-  return destino;
 }
 
 let destinoProcesado = false;
@@ -775,21 +908,24 @@ function procesarDestinoPendiente() {
   if (!destino) {
     consumirRespaldoDestino();
     // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
-    if ("scrollRestoration" in history && history.scrollRestoration === "manual") {
+    if (
+      "scrollRestoration" in history &&
+      history.scrollRestoration === "manual"
+    ) {
       history.scrollRestoration = "auto";
     }
     return;
   }
   let elemento = null;
   try {
-    elemento = irAlResultado(destino, {enfocar: false});
+    elemento = irAlResultado(destino, { enfocar: false });
   } catch (error) {
     console.error("ir al destino:", error);
   }
   const respaldo = consumirRespaldoDestino();
   if (!elemento && respaldo) {
     try {
-      elemento = irAlResultado(respaldo, {enfocar: false});
+      elemento = irAlResultado(respaldo, { enfocar: false });
     } catch (error) {
       console.error("ir al destino de respaldo:", error);
     }
@@ -800,7 +936,10 @@ function procesarDestinoPendiente() {
   if (elemento) {
     // La página que necesita un foco más preciso (p. ej. un botón dentro del
     // resultado) cancela el evento y mueve el foco por su cuenta.
-    const evento = new CustomEvent("vie-destino-listo", {detail: {destino, elemento}, cancelable: true});
+    const evento = new CustomEvent("vie-destino-listo", {
+      detail: { destino, elemento },
+      cancelable: true,
+    });
     document.dispatchEvent(evento);
     if (!evento.defaultPrevented) enfocarResultado(elemento);
   }
@@ -832,7 +971,8 @@ function procesarDestinoPendiente() {
   frame = requestAnimationFrame(esperarDestino);
 }
 
-if (document.readyState === "loading") window.addEventListener("load", procesarDestinoPendiente, {once: true});
+if (document.readyState === "loading")
+  window.addEventListener("load", procesarDestinoPendiente, { once: true });
 else procesarDestinoPendiente();
 
 // Menú flotante: el botón hamburguesa alterna el panel; se cierra al tocar fuera.
@@ -852,7 +992,8 @@ function cerrarMenuFlotante(menu) {
 }
 
 document.addEventListener("click", (e) => {
-  const toggle = e.target instanceof Element ? e.target.closest("#menu-toggle") : null;
+  const toggle =
+    e.target instanceof Element ? e.target.closest("#menu-toggle") : null;
   if (toggle) {
     const menu = toggle.closest(".menu-flotante");
     if (!menu) return;
@@ -881,7 +1022,10 @@ function cerrarTarjeta(card) {
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-cerrar]");
   if (!btn) return;
-  if (btn.hasAttribute("data-recargar")) { location.reload(); return; }
+  if (btn.hasAttribute("data-recargar")) {
+    location.reload();
+    return;
+  }
   cerrarTarjeta(document.getElementById(btn.dataset.cerrar));
 });
 
@@ -905,11 +1049,21 @@ document.addEventListener("keydown", (e) => {
 // el data URI nunca se copia a otro atributo.
 const visorImagen = document.getElementById("visor-imagen");
 const visorImagenImg = document.getElementById("visor-imagen-img");
-const cerrarVisorImagen = visorImagen ? visorImagen.querySelector("[data-cerrar-imagen]") : null;
-const zoomVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-zoom") : null;
-const marcoVisorImagen = visorImagen ? visorImagen.querySelector(".visor-foto-marco") : null;
-const ayudaVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-ayuda") : null;
-const lienzoVisorImagen = visorImagen ? visorImagen.querySelector("#visor-imagen-lienzo") : null;
+const cerrarVisorImagen = visorImagen
+  ? visorImagen.querySelector("[data-cerrar-imagen]")
+  : null;
+const zoomVisorImagen = visorImagen
+  ? visorImagen.querySelector("#visor-imagen-zoom")
+  : null;
+const marcoVisorImagen = visorImagen
+  ? visorImagen.querySelector(".visor-foto-marco")
+  : null;
+const ayudaVisorImagen = visorImagen
+  ? visorImagen.querySelector("#visor-imagen-ayuda")
+  : null;
+const lienzoVisorImagen = visorImagen
+  ? visorImagen.querySelector("#visor-imagen-lienzo")
+  : null;
 const VALOR_IMAGEN_ZOOM = "1";
 let disparadorImagen = null;
 let visorPermiteZoomImagen = false;
@@ -921,12 +1075,15 @@ function fijarZoomVisor(activo) {
   if (lienzoVisorImagen) {
     lienzoVisorImagen.scrollLeft = 0;
     lienzoVisorImagen.scrollTop = 0;
-    if (activo) lienzoVisorImagen.setAttribute("aria-describedby", "visor-imagen-ayuda");
+    if (activo)
+      lienzoVisorImagen.setAttribute("aria-describedby", "visor-imagen-ayuda");
     else lienzoVisorImagen.removeAttribute("aria-describedby");
   }
   if (ayudaVisorImagen) ayudaVisorImagen.hidden = !activo;
   if (!zoomVisorImagen) return;
-  const etiqueta = activo ? traducirAviso("base.reducir_imagen") : traducirAviso("base.ampliar_imagen");
+  const etiqueta = activo
+    ? traducirAviso("base.reducir_imagen")
+    : traducirAviso("base.ampliar_imagen");
   zoomVisorImagen.textContent = activo ? "−" : "＋";
   zoomVisorImagen.setAttribute("aria-pressed", activo ? "true" : "false");
   zoomVisorImagen.setAttribute("aria-label", etiqueta);
@@ -968,24 +1125,31 @@ function urlDeImagen(disparador) {
 
 if (visorImagen && visorImagenImg) {
   document.addEventListener("click", (e) => {
-    const disparador = e.target instanceof Element ? e.target.closest("[data-ampliar-imagen]") : null;
+    const disparador =
+      e.target instanceof Element
+        ? e.target.closest("[data-ampliar-imagen]")
+        : null;
     if (!disparador) return;
     const origen = urlDeImagen(disparador);
     if (!origen) return;
     e.preventDefault();
     disparadorImagen = disparador;
-    visorPermiteZoomImagen = disparador.dataset.imagenZoom === VALOR_IMAGEN_ZOOM;
+    visorPermiteZoomImagen =
+      disparador.dataset.imagenZoom === VALOR_IMAGEN_ZOOM;
     visorImagen.classList.toggle("permite-zoom", visorPermiteZoomImagen);
     visorImagenImg.src = origen;
-    visorImagenImg.alt = disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
+    visorImagenImg.alt =
+      disparador.dataset.imagenAlt || traducirAviso("base.imagen_ampliada");
     if (zoomVisorImagen) zoomVisorImagen.hidden = !visorPermiteZoomImagen;
     fijarZoomVisor(visorPermiteZoomImagen);
     if (!visorImagen.open) visorImagen.showModal();
     if (visorPermiteZoomImagen && lienzoVisorImagen) lienzoVisorImagen.focus();
     else if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
-  if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
-  if (zoomVisorImagen) zoomVisorImagen.addEventListener("click", alternarZoomVisor);
+  if (cerrarVisorImagen)
+    cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
+  if (zoomVisorImagen)
+    zoomVisorImagen.addEventListener("click", alternarZoomVisor);
   visorImagenImg.addEventListener("click", () => {
     if (visorPermiteZoomImagen) alternarZoomVisor();
   });
@@ -1004,12 +1168,19 @@ if (visorImagen && visorImagenImg) {
     alert(traducirAviso("app.imagen_no_carga"));
   });
   // `closedby="any"` cierra al pulsar fuera; el fallback cubre navegadores sin la propiedad.
-  if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
+  if (
+    typeof HTMLDialogElement === "undefined" ||
+    !("closedBy" in HTMLDialogElement.prototype)
+  ) {
     const fueraDelVisor = (evento) => {
       if (evento.clientX === 0 && evento.clientY === 0) return false;
       const rect = (marcoVisorImagen || visorImagen).getBoundingClientRect();
-      return evento.clientX < rect.left || evento.clientX > rect.right
-        || evento.clientY < rect.top || evento.clientY > rect.bottom;
+      return (
+        evento.clientX < rect.left ||
+        evento.clientX > rect.right ||
+        evento.clientY < rect.top ||
+        evento.clientY > rect.bottom
+      );
     };
     let punteroFuera = null;
     visorImagen.addEventListener("pointerdown", (evento) => {
@@ -1038,7 +1209,8 @@ if (visorImagen && visorImagenImg) {
     visorPermiteZoomImagen = false;
     const disparador = disparadorImagen;
     disparadorImagen = null;
-    if (disparador && disparador.isConnected) disparador.focus({preventScroll: true});
+    if (disparador && disparador.isConnected)
+      disparador.focus({ preventScroll: true });
   });
 }
 
@@ -1050,42 +1222,47 @@ document.addEventListener("click", (e) => {
 });
 
 // Ojo dentro del campo para mostrar/ocultar la clave
-const OJO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const OJO_TACHADO = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+const OJO =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OJO_TACHADO =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
 // Estados de los avisos que devuelve el servidor por canal. "programado" no
 // se anuncia como enviado: el envío ocurre en el backend.
 function traducirAviso(clave, parametros) {
   if (typeof window.t === "function") return window.t(clave, parametros);
-  if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+  if (typeof window.tSeguro === "function")
+    return window.tSeguro(clave, parametros);
   return clave;
 }
 
 function textoAvisoCanal(canal, estado) {
   const estadoSeguro = typeof estado === "string" ? estado : "";
-  const claveEstado = {
-    programado: "paquetes.aviso_estado_programado",
-    desactivado: "paquetes.aviso_estado_desactivado",
-    sin_configurar: "paquetes.aviso_estado_sin_configurar",
-    sin_contacto: "paquetes.aviso_estado_sin_contacto",
-    limitado: "paquetes.aviso_estado_limitado",
-  }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
+  const claveEstado =
+    {
+      programado: "paquetes.aviso_estado_programado",
+      desactivado: "paquetes.aviso_estado_desactivado",
+      sin_configurar: "paquetes.aviso_estado_sin_configurar",
+      sin_contacto: "paquetes.aviso_estado_sin_contacto",
+      limitado: "paquetes.aviso_estado_limitado",
+    }[estadoSeguro] || "js.paquetes.aviso_estado_desconocido";
   const clavesCanal = {
     email: "paquetes.aviso_canal_correo",
     whatsapp: "paquetes.aviso_canal_whatsapp",
   };
   const claveCanal = clavesCanal[canal];
   if (!claveCanal) return "";
-  return traducirAviso(claveCanal, {estado: traducirAviso(claveEstado)});
+  return traducirAviso(claveCanal, { estado: traducirAviso(claveEstado) });
 }
 
 // `j.aviso` es {email: estado, whatsapp: estado}; muestra solo los canales
 // presentes. `correoIndicado` es tri-estado: false = no se indicó correo,
 // true = se indicó pero falta confirmación, undefined = no aplica.
-function lineasAvisos(aviso, {correoIndicado} = {}) {
+function lineasAvisos(aviso, { correoIndicado } = {}) {
   const datos = aviso && typeof aviso === "object" ? aviso : {};
   const lineas = [];
-  if (correoIndicado === false) lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
+  if (correoIndicado === false)
+    lineas.push(traducirAviso("paquetes.aviso_sin_correo"));
   if (!Object.keys(datos).length) return lineas;
   const tieneEmail = "email" in datos;
   if (correoIndicado === true && !tieneEmail) {
@@ -1099,7 +1276,11 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
     if (linea) lineas.push(linea);
   }
   for (const canal of Object.keys(datos)) {
-    if (canal !== "email" && canal !== "whatsapp" && !canalesAvisoAdvertidos.has(canal)) {
+    if (
+      canal !== "email" &&
+      canal !== "whatsapp" &&
+      !canalesAvisoAdvertidos.has(canal)
+    ) {
       canalesAvisoAdvertidos.add(canal);
       console.warn("aviso con canal desconocido:", canal);
     }
@@ -1109,10 +1290,13 @@ function lineasAvisos(aviso, {correoIndicado} = {}) {
 
 function parrafoAvisos(lineas) {
   if (!lineas.length) return "";
-  return '<p class="hint">' + lineas.map(linea => esc(linea)).join(" ") + "</p>";
+  return (
+    '<p class="hint">' + lineas.map((linea) => esc(linea)).join(" ") + "</p>"
+  );
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Valida que quede al menos un contacto de visita y avisa con el texto del
 // backend; devuelve true si el formulario puede enviarse.
@@ -1127,7 +1311,7 @@ const uuidsAvisoAdvertidos = new Set();
 
 // URL única para reenviar el pase de una visita o un paquete al contacto guardado.
 function urlReenvioPaseCorreo(tipo, uuid) {
-  const recurso = {visita: "visits", paquete: "packages"}[tipo];
+  const recurso = { visita: "visits", paquete: "packages" }[tipo];
   if (!recurso) return "";
   const valor = String(uuid || "");
   if (!UUID_RE.test(valor)) {
@@ -1158,7 +1342,9 @@ function limpiarReenvioPaseCorreo(estadoEl, boton) {
   boton.hidden = true;
   boton.disabled = false;
   boton.onclick = null;
-  boton.dataset.correoToken = String((Number(boton.dataset.correoToken) || 0) + 1);
+  boton.dataset.correoToken = String(
+    (Number(boton.dataset.correoToken) || 0) + 1,
+  );
 }
 
 function configurarReenvioPaseCorreo({
@@ -1176,13 +1362,18 @@ function configurarReenvioPaseCorreo({
   const emailEstado = typeof datos.email === "string" ? datos.email : "";
   const endpoint = urlReenvioPaseCorreo(tipo, uuid);
   const puede = Boolean(
-    permitirReenvio && endpoint && tieneEmail === true && emailEstado === "programado"
+    permitirReenvio &&
+    endpoint &&
+    tieneEmail === true &&
+    emailEstado === "programado",
   );
   boton.hidden = !puede;
   boton.disabled = false;
   if (!puede) {
     boton.onclick = null;
-    boton.dataset.correoToken = String((Number(boton.dataset.correoToken) || 0) + 1);
+    boton.dataset.correoToken = String(
+      (Number(boton.dataset.correoToken) || 0) + 1,
+    );
     return;
   }
   // El token cambia al volver a pintar u ocultar la tarjeta: una respuesta
@@ -1191,29 +1382,36 @@ function configurarReenvioPaseCorreo({
   boton.dataset.correoToken = token;
   let enviando = false;
   boton.onclick = async () => {
-    if (enviando || boton.disabled || boton.dataset.correoToken !== token) return;
+    if (enviando || boton.disabled || boton.dataset.correoToken !== token)
+      return;
     enviando = true;
     boton.disabled = true;
     try {
-      const r = await fetch(endpoint, {method: "POST"});
+      const r = await fetch(endpoint, { method: "POST" });
       const j = await leerJson(r);
       if (!(r.ok && j.ok)) {
         alert(j.detail || window.tSeguro("js.comun.error_reenviar_correo"));
         return;
       }
       if (boton.dataset.correoToken !== token) return;
-      const avisoNuevo = j.aviso && typeof j.aviso === "object"
-        ? j.aviso
-        : {email: "programado"};
+      const avisoNuevo =
+        j.aviso && typeof j.aviso === "object"
+          ? j.aviso
+          : { email: "programado" };
       pintarEstadoAvisoCorreo(estadoEl, avisoNuevo);
       if (estadoEl && !estadoEl.hidden) {
-        estadoEl.textContent += " " + window.tSeguro("js.comun.reenvio_solicitado");
+        estadoEl.textContent +=
+          " " + window.tSeguro("js.comun.reenvio_solicitado");
         estadoEl.hidden = false;
       }
       if (boton.dataset.correoToken === token) boton.hidden = true;
     } catch (error) {
       console.error("reenviar correo:", error);
-      alert(window.tSeguro("js.comun.error_reenviar_correo") + " " + AVISO_SIN_CONEXION);
+      alert(
+        window.tSeguro("js.comun.error_reenviar_correo") +
+          " " +
+          AVISO_SIN_CONEXION,
+      );
     } finally {
       enviando = false;
       if (boton.dataset.correoToken === token) boton.disabled = false;
@@ -1230,27 +1428,33 @@ function dataUriToFile(dataUri, filename) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], filename, {type: mime});
+  return new File([bytes], filename, { type: mime });
 }
 
 // Texto del pase de visita para WhatsApp. Los separadores viven aquí, no en
 // las traducciones, para que cambiar el copy no rompa el formato.
 function lineaPase(valor) {
-  return String(valor || "").replace(/[\r\n]+/g, " ").trim();
+  return String(valor || "")
+    .replace(/[\r\n]+/g, " ")
+    .trim();
 }
 
-function textoPaseVisita(v, {codigo = "", pie = ""} = {}) {
+function textoPaseVisita(v, { codigo = "", pie = "" } = {}) {
   const lineas = [window.t("guarda.pase_ingreso_titulo")];
   if (lineaPase(v.visitor_name)) {
-    lineas.push(window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name));
+    lineas.push(
+      window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name),
+    );
   }
   if (lineaPase(v.visitor_role_label)) {
-    lineas.push(window.t("guarda.pase_rol") + ": " + lineaPase(v.visitor_role_label));
+    lineas.push(
+      window.t("guarda.pase_rol") + ": " + lineaPase(v.visitor_role_label),
+    );
   }
   if (lineaPase(v.subject)) {
     lineas.push(window.t("guarda.pase_asunto") + ": " + lineaPase(v.subject));
   }
-  const destino = textoDestino(v.tower, v.apartment, {conEtiquetas: true});
+  const destino = textoDestino(v.tower, v.apartment, { conEtiquetas: true });
   if (destino) lineas.push(destino);
   const vigencia = formatearFechaHoraPase(v.expires_at);
   if (vigencia) {
@@ -1263,9 +1467,9 @@ function textoPaseVisita(v, {codigo = "", pie = ""} = {}) {
 
 async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
   const archivo = dataUriToFile(qrDataUri, nombreArchivo);
-  if (navigator.canShare && navigator.canShare({files: [archivo]})) {
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
     try {
-      await navigator.share({files: [archivo], text: texto});
+      await navigator.share({ files: [archivo], text: texto });
       return;
     } catch (err) {
       if (err && err.name === "AbortError") return;
@@ -1276,11 +1480,15 @@ async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
   enlace.href = qrDataUri;
   enlace.download = nombreArchivo;
   enlace.click();
-  try { await navigator.clipboard.writeText(texto); } catch (e) {}
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch {
+    /* sin portapapeles no hay alternativa */
+  }
   alert(window.t("app.compartir_respaldo"));
 }
 
-document.querySelectorAll("input[type=password]").forEach(inp => {
+document.querySelectorAll("input[type=password]").forEach((inp) => {
   const campo = document.createElement("span");
   campo.className = "pw-field";
   inp.replaceWith(campo);
@@ -1296,13 +1504,14 @@ document.querySelectorAll("input[type=password]").forEach(inp => {
     const oculta = inp.type === "password";
     inp.type = oculta ? "text" : "password";
     btn.innerHTML = oculta ? OJO : OJO_TACHADO; // visible = ojo abierto
-    const texto = oculta ? window.t("app.ocultar_clave") : window.t("app.mostrar_clave");
+    const texto = oculta
+      ? window.t("app.ocultar_clave")
+      : window.t("app.mostrar_clave");
     btn.title = texto;
     btn.setAttribute("aria-label", texto);
   });
   campo.appendChild(btn);
 });
-
 
 // Alterna el estilo ancho de los códigos de barras generados (los QR conservan su tamaño).
 function aplicarFormatoCodigoImg(img, formato) {
@@ -1316,6 +1525,7 @@ const selectorIdioma = document.querySelector(".selector-idioma");
 if (selectorIdioma) {
   selectorIdioma.addEventListener("submit", () => {
     const siguiente = selectorIdioma.querySelector('input[name="siguiente"]');
-    if (siguiente) siguiente.value = location.pathname + location.search + location.hash;
+    if (siguiente)
+      siguiente.value = location.pathname + location.search + location.hash;
   });
 }

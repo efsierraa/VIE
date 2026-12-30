@@ -22,7 +22,8 @@
   // un solo intento: se registra con console.warn, se retira la espera y no se
   // reinstala para no reintentar en bucle desde cada evento; los caminos
   // explícitos (pageshow, cámara) pueden volver a intentarlo.
-  const EVENTO_API_RESTAURACION_LISTA_FALLBACK = "vie-restauracion-barras-lista";
+  const EVENTO_API_RESTAURACION_LISTA_FALLBACK =
+    "vie-restauracion-barras-lista";
   const ESPACIO_GLOBAL_DEVELOPER = "__vieModoDeveloper";
   const ESPACIO_GLOBAL_DEVELOPER_RESPALDO = "__vieModoDeveloperRespaldo";
   const TIPOS_MANEJADORES_DEVELOPER = Object.freeze(["pageshow", "pagehide"]);
@@ -43,8 +44,11 @@
   function eventoApiRestauracionLista() {
     try {
       const api = window.RestauracionBarras;
-      if (api && typeof api.EVENTO_API_RESTAURACION_LISTA === "string"
-        && api.EVENTO_API_RESTAURACION_LISTA) {
+      if (
+        api &&
+        typeof api.EVENTO_API_RESTAURACION_LISTA === "string" &&
+        api.EVENTO_API_RESTAURACION_LISTA
+      ) {
         return api.EVENTO_API_RESTAURACION_LISTA;
       }
     } catch (err) {
@@ -152,7 +156,9 @@
   function normalizarListaManejadores(valor) {
     const base = Array.isArray(valor)
       ? valor
-      : (typeof valor === "function" ? [valor] : []);
+      : typeof valor === "function"
+        ? [valor]
+        : [];
     const lista = [];
     for (const manejador of base) {
       if (typeof manejador === "function" && lista.indexOf(manejador) < 0) {
@@ -170,8 +176,12 @@
     } catch (err) {
       console.debug("preparar manejadores developer:", err);
     }
-    let manejadores = null;
-    try { manejadores = espacio.manejadores; } catch (err) { manejadores = null; }
+    let manejadores;
+    try {
+      manejadores = espacio.manejadores;
+    } catch (err) {
+      manejadores = null;
+    }
     if (manejadores && typeof manejadores === "object") {
       for (const tipo of TIPOS_MANEJADORES_DEVELOPER) {
         try {
@@ -188,11 +198,19 @@
     } catch (err) {
       console.debug("preparar pendientes developer:", err);
     }
-    let pendientes = null;
-    try { pendientes = espacio.pendientes; } catch (err) { pendientes = null; }
+    let pendientes;
+    try {
+      pendientes = espacio.pendientes;
+    } catch (err) {
+      pendientes = null;
+    }
     if (pendientes && typeof pendientes === "object") {
-      let claves = [];
-      try { claves = Object.keys(pendientes); } catch (err) { claves = []; }
+      let claves;
+      try {
+        claves = Object.keys(pendientes);
+      } catch (err) {
+        claves = [];
+      }
       for (const tipo of claves) {
         const lista = normalizarListaManejadores(pendientes[tipo]);
         if (lista.length === 0) {
@@ -200,12 +218,16 @@
             delete pendientes[tipo];
           } catch (err) {
             console.debug("limpiar pendiente developer:", err);
-            try { pendientes[tipo] = []; } catch (err2) {
+            try {
+              pendientes[tipo] = [];
+            } catch (err2) {
               console.debug("vaciar pendiente developer:", err2);
             }
           }
         } else {
-          try { pendientes[tipo] = lista; } catch (err) {
+          try {
+            pendientes[tipo] = lista;
+          } catch (err) {
             console.debug("normalizar pendiente developer:", err);
           }
         }
@@ -235,7 +257,9 @@
           console.debug("leer espacio developer:", err);
         }
         const nuevo = crearEspacioDeveloper();
-        try { window[ESPACIO_GLOBAL_DEVELOPER] = nuevo; } catch (err) {
+        try {
+          window[ESPACIO_GLOBAL_DEVELOPER] = nuevo;
+        } catch (err) {
           console.debug("crear espacio developer:", err);
         }
         try {
@@ -321,8 +345,10 @@
 
   function guardarPendientesDeveloperDeTipo(tipo, valor) {
     try {
-      if (!espacioDeveloper.pendientes
-        || typeof espacioDeveloper.pendientes !== "object") {
+      if (
+        !espacioDeveloper.pendientes ||
+        typeof espacioDeveloper.pendientes !== "object"
+      ) {
         espacioDeveloper.pendientes = {};
       }
       const pendientes = espacioDeveloper.pendientes;
@@ -333,7 +359,9 @@
             delete pendientes[tipo];
           } catch (err) {
             console.debug("limpiar pendiente " + tipo + " developer:", err);
-            try { pendientes[tipo] = []; } catch (err2) {
+            try {
+              pendientes[tipo] = [];
+            } catch (err2) {
               console.debug("vaciar pendiente " + tipo + " developer:", err2);
               return false;
             }
@@ -351,8 +379,10 @@
 
   function pendientesInciertosDeveloper() {
     try {
-      if (!espacioDeveloper.pendientesInciertos
-        || typeof espacioDeveloper.pendientesInciertos !== "object") {
+      if (
+        !espacioDeveloper.pendientesInciertos ||
+        typeof espacioDeveloper.pendientesInciertos !== "object"
+      ) {
         espacioDeveloper.pendientesInciertos = {};
       }
       return espacioDeveloper.pendientesInciertos;
@@ -380,7 +410,9 @@
     try {
       const inciertos = espacioDeveloper.pendientesInciertos;
       if (!inciertos || typeof inciertos !== "object") return false;
-      return normalizarListaManejadores(inciertos[tipo]).indexOf(manejador) >= 0;
+      return (
+        normalizarListaManejadores(inciertos[tipo]).indexOf(manejador) >= 0
+      );
     } catch (err) {
       return false;
     }
@@ -483,7 +515,14 @@
   const localEstadoEl = $("developer-local-estado");
   const localAyudaEl = $("developer-local-ayuda");
   const botonElegirCarpeta = $("developer-elegir-carpeta");
-  if (!video || !videoWrap || !revision || !etiquetaInput || !consentimientoCheck || !cuerpoCapturas) {
+  if (
+    !video ||
+    !videoWrap ||
+    !revision ||
+    !etiquetaInput ||
+    !consentimientoCheck ||
+    !cuerpoCapturas
+  ) {
     // Sin el DOM del laboratorio no se registra nada ni queda estado pendiente:
     // se retiran listeners de una evaluación anterior. Aunque una limpieza
     // falle y conserve referencias pendientes en el namespace para reintentar,
@@ -542,17 +581,27 @@
   }
 
   function esperaListenerDebeRetirarse(registro, campo) {
-    if (registro && registro.instalados
-      && typeof registro.instalados === "object") {
+    if (
+      registro &&
+      registro.instalados &&
+      typeof registro.instalados === "object"
+    ) {
       return registro.instalados[campo] === true;
     }
     return typeof registro[campo] === "function";
   }
 
   function marcarEsperaListenerRetirado(registro, campo) {
-    if (registro && registro.instalados
-      && typeof registro.instalados === "object") {
-      try { registro.instalados[campo] = false; } catch (err) { /* sellado */ }
+    if (
+      registro &&
+      registro.instalados &&
+      typeof registro.instalados === "object"
+    ) {
+      try {
+        registro.instalados[campo] = false;
+      } catch (err) {
+        /* sellado */
+      }
     }
   }
 
@@ -586,20 +635,17 @@
         return;
       }
       try {
-        destino.removeEventListener(
-          tipo,
-          registro[campo],
-          OPCIONES_LISTENER
-        );
+        destino.removeEventListener(tipo, registro[campo], OPCIONES_LISTENER);
         marcarEsperaListenerRetirado(registro, campo);
       } catch (err) {
         fallo = true;
         console.debug("retirar espera RestauracionBarras:", err);
       }
     };
-    const eventoApi = typeof registro.eventoApi === "string" && registro.eventoApi
-      ? registro.eventoApi
-      : eventoApiRestauracionLista();
+    const eventoApi =
+      typeof registro.eventoApi === "string" && registro.eventoApi
+        ? registro.eventoApi
+        : eventoApiRestauracionLista();
     retirarListener(window, eventoApi, "apiLista");
     retirarListener(window, "load", "load");
     if (typeof document !== "undefined" && document) {
@@ -698,23 +744,28 @@
       return true;
     };
     try {
-      if (typeof window === "undefined" || !window
-        || typeof window.addEventListener !== "function") return false;
+      if (
+        typeof window === "undefined" ||
+        !window ||
+        typeof window.addEventListener !== "function"
+      )
+        return false;
       let instalado = instalar(
         window,
         registro.eventoApi || eventoApiRestauracionLista(),
-        "apiLista"
+        "apiLista",
       );
       if (instalado && !soloEventoApi) {
         instalado = instalar(window, "load", "load");
       }
-      if (instalado && !soloEventoApi && typeof document !== "undefined"
-        && document && typeof document.addEventListener === "function") {
-        instalado = instalar(
-          document,
-          "DOMContentLoaded",
-          "domContentLoaded"
-        );
+      if (
+        instalado &&
+        !soloEventoApi &&
+        typeof document !== "undefined" &&
+        document &&
+        typeof document.addEventListener === "function"
+      ) {
+        instalado = instalar(document, "DOMContentLoaded", "domContentLoaded");
       }
       return instalado;
     } catch (err) {
@@ -730,14 +781,14 @@
     } catch (err) {
       return;
     }
-    let existente = null;
+    let existente;
     try {
       existente = leerRegistroEsperaApi();
     } catch (err) {
       existente = null;
     }
     esperaApiInstalada = Boolean(
-      existente && typeof existente === "object" && existente.activa === true
+      existente && typeof existente === "object" && existente.activa === true,
     );
     const reintentar = () => reintentarForzarPendiente();
     if (esperaApiInstalada) {
@@ -752,7 +803,10 @@
         return;
       }
       const activo = registroEsperaApiActivo();
-      if (activo && !instalarListenersEsperaApi(activo, soloEventoApi, reintentar)) {
+      if (
+        activo &&
+        !instalarListenersEsperaApi(activo, soloEventoApi, reintentar)
+      ) {
         esperaApiInstalada = Boolean(registroEsperaApiActivo());
       }
       return;
@@ -767,10 +821,12 @@
       const completo = instalarListenersEsperaApi(
         parcial,
         soloEventoApi,
-        reintentar
+        reintentar,
       );
       if (completo) {
-        try { parcial.activa = true; } catch (err) {
+        try {
+          parcial.activa = true;
+        } catch (err) {
           console.debug("activar espera RestauracionBarras:", err);
         }
         esperaApiInstalada = true;
@@ -789,7 +845,9 @@
       activa: false,
     };
     if (!guardarRegistroEsperaApi(registro)) {
-      console.debug("esperar RestauracionBarras: no se pudo guardar el registro");
+      console.debug(
+        "esperar RestauracionBarras: no se pudo guardar el registro",
+      );
       return;
     }
     if (!instalarListenersEsperaApi(registro, soloEventoApi, reintentar)) {
@@ -815,14 +873,19 @@
       return false;
     }
     try {
-      if (typeof api.restauracionForzadaActiva === "function"
-        && api.restauracionForzadaActiva()) {
+      if (
+        typeof api.restauracionForzadaActiva === "function" &&
+        api.restauracionForzadaActiva()
+      ) {
         limpiarEsperaRestauracionBarras();
         return true;
       }
       const aplicado = Boolean(api.forzarRestauracionIa(true));
-      if (aplicado || (typeof api.restauracionForzadaActiva === "function"
-        && api.restauracionForzadaActiva())) {
+      if (
+        aplicado ||
+        (typeof api.restauracionForzadaActiva === "function" &&
+          api.restauracionForzadaActiva())
+      ) {
         limpiarEsperaRestauracionBarras();
         return true;
       }
@@ -838,7 +901,10 @@
       // ausente, se limpia la espera y no se reinstala para no reintentar en
       // bucle desde cada evento con una API rota; páginas/cámara pueden
       // volver a intentarlo de forma explícita.
-      console.warn("forzar restauración en developer (fallo único, sin reintento en espera):", err);
+      console.warn(
+        "forzar restauración en developer (fallo único, sin reintento en espera):",
+        err,
+      );
       forzadoPendiente = false;
       retirarEsperaApiRestauracion();
       return false;
@@ -866,7 +932,7 @@
   }
 
   function retirarManejadorDeveloper(tipo) {
-    let hayVentana = false;
+    let hayVentana;
     try {
       hayVentana = typeof window !== "undefined" && Boolean(window);
     } catch (err) {
@@ -875,7 +941,10 @@
     if (!hayVentana) return true;
     const candidatos = [];
     const agregar = (manejador) => {
-      if (typeof manejador === "function" && candidatos.indexOf(manejador) < 0) {
+      if (
+        typeof manejador === "function" &&
+        candidatos.indexOf(manejador) < 0
+      ) {
         candidatos.push(manejador);
       }
     };
@@ -942,8 +1011,12 @@
       return false;
     }
     try {
-      if (typeof window === "undefined" || !window
-        || typeof window.addEventListener !== "function") return false;
+      if (
+        typeof window === "undefined" ||
+        !window ||
+        typeof window.addEventListener !== "function"
+      )
+        return false;
     } catch (err) {
       return false;
     }
@@ -1042,17 +1115,26 @@
 
   const MIN_ETIQUETA = 6;
   const MAX_ETIQUETA = 40;
-  let PATRON_ETIQUETA = new RegExp(`^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`);
+  let PATRON_ETIQUETA = new RegExp(
+    `^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`,
+  );
   try {
-    let fuente = etiquetaInput.getAttribute("pattern")
-      || `^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`;
+    let fuente =
+      etiquetaInput.getAttribute("pattern") ||
+      `^[A-Za-z0-9-]{${MIN_ETIQUETA},${MAX_ETIQUETA}}$`;
     if (!fuente.startsWith("^")) fuente = "^" + fuente;
     if (!fuente.endsWith("$")) fuente += "$";
     const patron = new RegExp(fuente);
     // Sin flags g/y para que test() no dependa de lastIndex al repetirse.
-    PATRON_ETIQUETA = new RegExp(patron.source, patron.flags.replace(/[gy]/g, ""));
+    PATRON_ETIQUETA = new RegExp(
+      patron.source,
+      patron.flags.replace(/[gy]/g, ""),
+    );
   } catch (err) {
-    console.warn("patrón de etiqueta inválido; se usa el patrón por defecto:", err);
+    console.warn(
+      "patrón de etiqueta inválido; se usa el patrón por defecto:",
+      err,
+    );
   }
 
   function etiquetaCumplePatron(valor) {
@@ -1071,9 +1153,13 @@
     if (hayDialogoAbiertoQueBloqueaEtiqueta()) return;
     try {
       const activo = document.activeElement;
-      if (activo && activo !== etiquetaInput
-        && typeof activo.matches === "function"
-        && activo.matches("input, textarea, select")) return;
+      if (
+        activo &&
+        activo !== etiquetaInput &&
+        typeof activo.matches === "function" &&
+        activo.matches("input, textarea, select")
+      )
+        return;
       etiquetaInput.focus();
       const fin = etiquetaInput.value.length;
       if (typeof etiquetaInput.setSelectionRange === "function") {
@@ -1095,7 +1181,8 @@
         ? document.querySelectorAll("dialog[open]")
         : [];
       if (!abiertos || !abiertos.length) return false;
-      if (!etiquetaInput || typeof etiquetaInput.closest !== "function") return false;
+      if (!etiquetaInput || typeof etiquetaInput.closest !== "function")
+        return false;
       return !etiquetaInput.closest("dialog[open]");
     } catch (err) {
       return false;
@@ -1120,20 +1207,27 @@
       }
       const maxAttr = Number(etiquetaInput.getAttribute("maxlength"));
       const minAttr = Number(etiquetaInput.getAttribute("minlength"));
-      const maximo = Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : MAX_ETIQUETA;
-      const minimo = Number.isFinite(minAttr) && minAttr > 0 ? minAttr : MIN_ETIQUETA;
-      if (valor.length > maximo || valor.length < minimo || !etiquetaCumplePatron(valor)) {
+      const maximo =
+        Number.isFinite(maxAttr) && maxAttr > 0 ? maxAttr : MAX_ETIQUETA;
+      const minimo =
+        Number.isFinite(minAttr) && minAttr > 0 ? minAttr : MIN_ETIQUETA;
+      if (
+        valor.length > maximo ||
+        valor.length < minimo ||
+        !etiquetaCumplePatron(valor)
+      ) {
         mostrarEstadoEtiquetaLector("developer.lector_etiqueta_invalida");
         return;
       }
       const valorAnterior = etiquetaInput.value;
       etiquetaInput.value = valor;
-      if (typeof etiquetaInput.setCustomValidity === "function") etiquetaInput.setCustomValidity("");
+      if (typeof etiquetaInput.setCustomValidity === "function")
+        etiquetaInput.setCustomValidity("");
       if (valorAnterior !== valor) {
         if (confirmacionCheck) confirmacionCheck.checked = false;
         actualizarBotones();
       }
-      etiquetaInput.dispatchEvent(new Event("input", {bubbles: true}));
+      etiquetaInput.dispatchEvent(new Event("input", { bubbles: true }));
       // El listener de input limpia el aviso del lector; se escribe después para conservarlo.
       mostrarEstadoEtiquetaLector("developer.lector_etiqueta_aplicada");
       enfocarEtiquetaAlFinal();
@@ -1149,15 +1243,20 @@
     // En /developer no hay otro capturador; si algún módulo ya instaló uno en
     // este documento no se duplican listeners globales (mismo criterio que
     // verificacion_documento.js).
-    if (typeof api.tieneCapturador === "function" && api.tieneCapturador(document)) return;
+    if (
+      typeof api.tieneCapturador === "function" &&
+      api.tieneCapturador(document)
+    )
+      return;
     try {
       capturadorLectorEtiqueta = api.crearCapturador({
         alEscanear: aplicarLecturaLectorEtiqueta,
         alActividad: (info) => {
           if (!info || info.tipo !== "overflow") return;
-          const clave = etiquetaInput && etiquetaInput.disabled
-            ? "developer.lector_etiqueta_bloqueada"
-            : "developer.lector_etiqueta_larga";
+          const clave =
+            etiquetaInput && etiquetaInput.disabled
+              ? "developer.lector_etiqueta_bloqueada"
+              : "developer.lector_etiqueta_larga";
           mostrarEstadoEtiquetaLector(clave);
         },
       });
@@ -1178,7 +1277,8 @@
   }
 
   const labIa = $("lab-ia");
-  const MAX_VIDEO_BYTES = Number(labIa && labIa.dataset.maxVideoBytes) || 15 * 1024 * 1024;
+  const MAX_VIDEO_BYTES =
+    Number(labIa && labIa.dataset.maxVideoBytes) || 15 * 1024 * 1024;
   const MAX_DURACION_MS = Number(labIa && labIa.dataset.maxDuracionMs) || 60000;
   const INTERVALO_LECTURA_MS = 150;
   const MAX_LOGS_VISIBLES = 80;
@@ -1248,14 +1348,19 @@
 
   function abrirDbLocal() {
     return new Promise((resolve, reject) => {
-      if (!window.indexedDB) { reject(new Error("sin indexedDB")); return; }
+      if (!window.indexedDB) {
+        reject(new Error("sin indexedDB"));
+        return;
+      }
       const solicitud = window.indexedDB.open(DB_LOCAL, 1);
       solicitud.onupgradeneeded = () => {
         const db = solicitud.result;
-        if (!db.objectStoreNames.contains(ALMACEN_LOCAL)) db.createObjectStore(ALMACEN_LOCAL);
+        if (!db.objectStoreNames.contains(ALMACEN_LOCAL))
+          db.createObjectStore(ALMACEN_LOCAL);
       };
       solicitud.onsuccess = () => resolve(solicitud.result);
-      solicitud.onerror = () => reject(solicitud.error || new Error("indexedDB"));
+      solicitud.onerror = () =>
+        reject(solicitud.error || new Error("indexedDB"));
     });
   }
 
@@ -1266,7 +1371,8 @@
         const tx = db.transaction(ALMACEN_LOCAL, "readonly");
         const peticion = tx.objectStore(ALMACEN_LOCAL).get(clave);
         peticion.onsuccess = () => resolve(peticion.result ?? null);
-        peticion.onerror = () => reject(peticion.error || new Error("indexedDB"));
+        peticion.onerror = () =>
+          reject(peticion.error || new Error("indexedDB"));
       });
     } finally {
       db.close();
@@ -1304,7 +1410,10 @@
   }
 
   function extensionDeMime(mime) {
-    const base = String(mime || "").split(";")[0].trim().toLowerCase();
+    const base = String(mime || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
     if (base === "video/mp4") return ".mp4";
     if (base === "video/quicktime") return ".mov";
     return ".webm";
@@ -1330,11 +1439,12 @@
     if (localAyudaEl) {
       localAyudaEl.hidden = !soportaCarpetaLocal;
     }
-    const ayudaVisible = soportaCarpetaLocal
-      && Boolean(localAyudaEl && localAyudaEl.id && !localAyudaEl.hidden);
+    const ayudaVisible =
+      soportaCarpetaLocal &&
+      Boolean(localAyudaEl && localAyudaEl.id && !localAyudaEl.hidden);
     if (botonElegirCarpeta) {
       botonElegirCarpeta.textContent = texto(
-        carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta"
+        carpetaLocal ? "developer.cambiar_carpeta" : "developer.elegir_carpeta",
       );
       botonElegirCarpeta.hidden = !soportaCarpetaLocal;
       if (ayudaVisible) {
@@ -1349,10 +1459,11 @@
     if (!handle) return false;
     try {
       if (typeof handle.queryPermission !== "function") return true;
-      let permiso = await handle.queryPermission({mode: "readwrite"});
+      let permiso = await handle.queryPermission({ mode: "readwrite" });
       if (permiso === "granted") return true;
-      if (!interactivo || typeof handle.requestPermission !== "function") return false;
-      permiso = await handle.requestPermission({mode: "readwrite"});
+      if (!interactivo || typeof handle.requestPermission !== "function")
+        return false;
+      permiso = await handle.requestPermission({ mode: "readwrite" });
       return permiso === "granted";
     } catch (err) {
       console.debug("permiso carpeta local:", err);
@@ -1377,9 +1488,13 @@
       // selector, y el botón permite cambiar de dirección.
       carpetaLocal = guardada;
       if (await permisoCarpeta(guardada, false)) {
-        mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: guardada.name || ""});
+        mostrarEstadoCarpetaLocal("developer.local_carpeta", {
+          carpeta: guardada.name || "",
+        });
       } else {
-        mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: guardada.name || ""});
+        mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {
+          carpeta: guardada.name || "",
+        });
       }
     } catch (err) {
       console.debug("cargar carpeta local:", err);
@@ -1396,20 +1511,31 @@
     }
     const teniaCarpeta = Boolean(carpetaLocal);
     try {
-      const handle = await window.showDirectoryPicker({id: "vie-developer-capturas", mode: "readwrite"});
-      if (!await permisoCarpeta(handle, true)) {
+      const handle = await window.showDirectoryPicker({
+        id: "vie-developer-capturas",
+        mode: "readwrite",
+      });
+      if (!(await permisoCarpeta(handle, true))) {
         mostrarError("developer.carpeta_permiso");
         return null;
       }
       carpetaLocal = handle;
       actualizarBotonCarpeta();
-      try { await guardarAlmacenLocal("carpeta", handle); } catch (err) { console.debug("guardar carpeta local:", err); }
-      mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: handle.name || ""});
+      try {
+        await guardarAlmacenLocal("carpeta", handle);
+      } catch (err) {
+        console.debug("guardar carpeta local:", err);
+      }
+      mostrarEstadoCarpetaLocal("developer.local_carpeta", {
+        carpeta: handle.name || "",
+      });
       return handle;
     } catch (err) {
       if (err && err.name === "AbortError") {
         if (teniaCarpeta) {
-          mostrarEstadoCarpetaLocal("developer.local_carpeta", {carpeta: carpetaLocal.name || ""});
+          mostrarEstadoCarpetaLocal("developer.local_carpeta", {
+            carpeta: carpetaLocal.name || "",
+          });
         } else {
           mostrarError("developer.carpeta_requerida");
         }
@@ -1429,7 +1555,9 @@
     if (await permisoCarpeta(carpetaLocal, true)) return carpetaLocal;
     // No se abre el selector después de un await: se conserva la carpeta
     // guardada para reintentar o cambiarla con el botón dedicado.
-    mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {carpeta: carpetaLocal.name || ""});
+    mostrarEstadoCarpetaLocal("developer.local_carpeta_permiso", {
+      carpeta: carpetaLocal.name || "",
+    });
     mostrarError("developer.carpeta_permiso");
     return null;
   }
@@ -1444,7 +1572,7 @@
     let archivo = null;
     let escritor = null;
     try {
-      archivo = await carpeta.getFileHandle(nombre, {create: true});
+      archivo = await carpeta.getFileHandle(nombre, { create: true });
       escritor = await archivo.createWritable();
       await escritor.write(contenido);
       await escritor.close();
@@ -1463,9 +1591,10 @@
   }
 
   function descargarLocal(nombre, contenido, tipo) {
-    const blob = contenido instanceof Blob
-      ? contenido
-      : new Blob([contenido], {type: tipo || "application/octet-stream"});
+    const blob =
+      contenido instanceof Blob
+        ? contenido
+        : new Blob([contenido], { type: tipo || "application/octet-stream" });
     const url = URL.createObjectURL(blob);
     descargasActivas.add(url);
     const enlace = document.createElement("a");
@@ -1477,7 +1606,11 @@
     enlace.remove();
     setTimeout(() => {
       descargasActivas.delete(url);
-      try { URL.revokeObjectURL(url); } catch { /* sin URL */ }
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* sin URL */
+      }
     }, URL_REVOKE_DELAY_MS);
   }
 
@@ -1499,10 +1632,13 @@
   async function persistirCapturaLocal(captura, blobVideo, sidecar, conVideo) {
     if (!captura || !captura.uuid) return false;
     const nombreJson = captura.json_archivo || nombreJsonDe(captura.uuid);
-    const nombreVideo = captura.video_archivo || nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
+    const nombreVideo =
+      captura.video_archivo ||
+      nombreVideoDe(captura.uuid, captura.video_mime || estado.mime);
     const json = JSON.stringify(sidecar || {}, null, 2);
     if (soportaCarpetaLocal) {
-      if (!carpetaLocal || !(await permisoCarpeta(carpetaLocal, false))) return false;
+      if (!carpetaLocal || !(await permisoCarpeta(carpetaLocal, false)))
+        return false;
     }
     const clave = claveVideoLocal(captura.uuid);
     // Primero el blob de IndexedDB: si falla la cuota no quedan archivos sueltos.
@@ -1530,7 +1666,7 @@
           await escribirArchivoLocal(
             carpetaLocal,
             nombreJson,
-            new Blob([json], {type: "application/json"})
+            new Blob([json], { type: "application/json" }),
           );
           tocados.push(nombreJson);
         } catch (err) {
@@ -1550,7 +1686,10 @@
           console.debug("borrar video local:", borradoErr);
         }
       }
-      if (soportaCarpetaLocal && typeof carpetaLocal.removeEntry === "function") {
+      if (
+        soportaCarpetaLocal &&
+        typeof carpetaLocal.removeEntry === "function"
+      ) {
         for (const nombre of tocados) {
           try {
             await carpetaLocal.removeEntry(nombre);
@@ -1565,14 +1704,18 @@
   }
 
   function flujoOcupado() {
-    return Boolean(estado.guardando || estado.enviando || enviosEnCurso.size > 0);
+    return Boolean(
+      estado.guardando || estado.enviando || enviosEnCurso.size > 0,
+    );
   }
   let desuscribirRegistroIA = null;
 
   function texto(clave, datos) {
     try {
       if (typeof window.t === "function") return window.t(clave, datos || {});
-    } catch (err) { /* cae a la clave */ }
+    } catch (err) {
+      /* cae a la clave */
+    }
     return clave;
   }
 
@@ -1586,7 +1729,9 @@
         localeResuelto = window.localeDeIdioma();
         return localeResuelto;
       }
-    } catch (err) { /* usa el locale del documento */ }
+    } catch (err) {
+      /* usa el locale del documento */
+    }
     localeResuelto = document.documentElement.lang || "es-CO";
     return localeResuelto;
   }
@@ -1614,7 +1759,8 @@
 
   function formatearTamano(bytes) {
     const numero = Number(bytes) || 0;
-    if (numero >= 1024 * 1024) return formatearNumero(numero / (1024 * 1024), 2) + " MB";
+    if (numero >= 1024 * 1024)
+      return formatearNumero(numero / (1024 * 1024), 2) + " MB";
     return Math.round(numero / 1024) + " KB";
   }
 
@@ -1623,26 +1769,39 @@
   }
 
   function limpiarAvisos() {
-    if (avisoEl) { avisoEl.hidden = true; avisoEl.textContent = ""; }
-    if (errorEl) { errorEl.hidden = true; errorEl.textContent = ""; }
+    if (avisoEl) {
+      avisoEl.hidden = true;
+      avisoEl.textContent = "";
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
   }
 
   function mostrarAviso(clave, datos) {
     if (!avisoEl) return;
     avisoEl.textContent = texto(clave, datos);
     avisoEl.hidden = false;
-    if (errorEl) { errorEl.hidden = true; errorEl.textContent = ""; }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
   }
 
   function mostrarError(claveOTexto, directo = false) {
     if (!errorEl) return;
     errorEl.textContent = directo ? String(claveOTexto) : texto(claveOTexto);
     errorEl.hidden = false;
-    if (avisoEl) { avisoEl.hidden = true; avisoEl.textContent = ""; }
+    if (avisoEl) {
+      avisoEl.hidden = true;
+      avisoEl.textContent = "";
+    }
   }
 
   function detalleError(datos) {
-    if (datos && typeof datos.detail === "string" && datos.detail.trim()) return datos.detail;
+    if (datos && typeof datos.detail === "string" && datos.detail.trim())
+      return datos.detail;
     return texto("developer.error_generico");
   }
 
@@ -1660,7 +1819,10 @@
   }
 
   function hayTrabajoSinGuardar() {
-    return estado.grabando || Boolean((estado.blob || estado.logsSnapshot) && !estado.guardadaUuid);
+    return (
+      estado.grabando ||
+      Boolean((estado.blob || estado.logsSnapshot) && !estado.guardadaUuid)
+    );
   }
 
   function formatearTramo() {
@@ -1675,7 +1837,9 @@
     if (!recorte) return;
     const hayBlob = Boolean(estado.blob && estado.durationMs > 200);
     recorte.hidden = !hayBlob;
-    const bloqueado = Boolean(estado.grabando || estado.enviando || estado.guardadaUuid);
+    const bloqueado = Boolean(
+      estado.grabando || estado.enviando || estado.guardadaUuid,
+    );
     if (recorteInicio && recorteFin) {
       const maximo = Math.max(0.1, estado.durationMs / 1000);
       recorteInicio.max = String(maximo);
@@ -1689,11 +1853,15 @@
       recorteInicio.disabled = bloqueado;
       recorteFin.disabled = bloqueado;
     }
-    if (recorteInicioValor) recorteInicioValor.textContent = formatearSegundos(estado.trimStartMs);
-    if (recorteFinValor) recorteFinValor.textContent = formatearSegundos(estado.trimEndMs);
+    if (recorteInicioValor)
+      recorteInicioValor.textContent = formatearSegundos(estado.trimStartMs);
+    if (recorteFinValor)
+      recorteFinValor.textContent = formatearSegundos(estado.trimEndMs);
     if (recorteEstado && hayBlob) recorteEstado.textContent = formatearTramo();
-    if (botones.recorteReproducir) botones.recorteReproducir.disabled = bloqueado || !hayBlob;
-    if (botones.recorteRestablecer) botones.recorteRestablecer.disabled = bloqueado || !hayBlob;
+    if (botones.recorteReproducir)
+      botones.recorteReproducir.disabled = bloqueado || !hayBlob;
+    if (botones.recorteRestablecer)
+      botones.recorteRestablecer.disabled = bloqueado || !hayBlob;
   }
 
   function actualizarBotones() {
@@ -1712,7 +1880,12 @@
       botones.detener.disabled = estado.grabando || ocupado;
     }
     if (botones.grabar) {
-      botones.grabar.disabled = !estado.camara || estado.grabando || ocupado || !grabadora || !consentimiento;
+      botones.grabar.disabled =
+        !estado.camara ||
+        estado.grabando ||
+        ocupado ||
+        !grabadora ||
+        !consentimiento;
     }
     if (botones.parar) botones.parar.disabled = !estado.grabando;
     if (botones.descartar) {
@@ -1720,10 +1893,24 @@
       botones.descartar.disabled = estado.grabando || ocupado;
     }
     if (botones.guardar) {
-      botones.guardar.disabled = estado.grabando || ocupado || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardar.disabled =
+        estado.grabando ||
+        ocupado ||
+        !conEtiqueta ||
+        !confirmado ||
+        !consentimiento ||
+        (!estado.blob && !estado.logsSnapshot) ||
+        guardada;
     }
     if (botones.guardarEnviar) {
-      botones.guardarEnviar.disabled = estado.grabando || ocupado || !conEtiqueta || !confirmado || !consentimiento || (!estado.blob && !estado.logsSnapshot) || guardada;
+      botones.guardarEnviar.disabled =
+        estado.grabando ||
+        ocupado ||
+        !conEtiqueta ||
+        !confirmado ||
+        !consentimiento ||
+        (!estado.blob && !estado.logsSnapshot) ||
+        guardada;
     }
     if (botones.enviar) {
       botones.enviar.disabled = ocupado;
@@ -1732,7 +1919,8 @@
     if (botonElegirCarpeta) botonElegirCarpeta.disabled = ocupado;
     if (botones.soloLogs) {
       botones.soloLogs.hidden = !estado.sinGrabadora || !estado.camara;
-      botones.soloLogs.disabled = ocupado || !conEtiqueta || !confirmado || !consentimiento || guardada;
+      botones.soloLogs.disabled =
+        ocupado || !conEtiqueta || !confirmado || !consentimiento || guardada;
     }
     if (sinGrabadoraEl) sinGrabadoraEl.hidden = !estado.sinGrabadora;
     if (etiquetaInput) etiquetaInput.disabled = guardada || ocupado;
@@ -1751,7 +1939,7 @@
 
   function limpiarListenerTramo() {
     if (!estado.listenerTramo) return;
-    const {parar, limpiar} = estado.listenerTramo;
+    const { parar, limpiar } = estado.listenerTramo;
     if (previa) {
       previa.removeEventListener("timeupdate", parar);
       previa.removeEventListener("ended", limpiar);
@@ -1763,7 +1951,11 @@
   function liberarPreview() {
     limpiarListenerTramo();
     if (estado.previewUrl) {
-      try { URL.revokeObjectURL(estado.previewUrl); } catch (err) { /* sin URL */ }
+      try {
+        URL.revokeObjectURL(estado.previewUrl);
+      } catch (err) {
+        /* sin URL */
+      }
     }
     estado.previewUrl = "";
     if (previa) {
@@ -1795,7 +1987,10 @@
     if (revision) revision.hidden = true;
     if (recorte) recorte.hidden = true;
     if (recorteEstado) recorteEstado.textContent = "";
-    if (grabacionEl) { grabacionEl.hidden = true; grabacionEl.textContent = ""; }
+    if (grabacionEl) {
+      grabacionEl.hidden = true;
+      grabacionEl.textContent = "";
+    }
     actualizarBotones();
   }
 
@@ -1810,19 +2005,29 @@
     for (const tipo of candidatos) {
       try {
         if (window.MediaRecorder.isTypeSupported(tipo)) return tipo;
-      } catch (err) { /* sigue con el siguiente */ }
+      } catch (err) {
+        /* sigue con el siguiente */
+      }
     }
     return "";
   }
 
   function crearDetector() {
-    if (typeof window.BarcodeDetector !== "function") return Promise.resolve(null);
+    if (typeof window.BarcodeDetector !== "function")
+      return Promise.resolve(null);
     const util = window.EscaneoBarras && window.EscaneoBarras.utilidades;
-    const formatos = util && Array.isArray(util.formatosBarras) ? util.formatosBarras.slice() : [];
+    const formatos =
+      util && Array.isArray(util.formatosBarras)
+        ? util.formatosBarras.slice()
+        : [];
     return window.BarcodeDetector.getSupportedFormats()
       .then((soportados) => {
-        const filtrados = formatos.filter((formato) => soportados.includes(formato));
-        return filtrados.length ? new window.BarcodeDetector({formats: filtrados}) : null;
+        const filtrados = formatos.filter((formato) =>
+          soportados.includes(formato),
+        );
+        return filtrados.length
+          ? new window.BarcodeDetector({ formats: filtrados })
+          : null;
       })
       .catch(() => null);
   }
@@ -1831,13 +2036,20 @@
     if (!lecturaEl) return;
     const esperada = etiquetaValida();
     if (!esperada) {
-      lecturaEl.textContent = texto("developer.lectura_sin_etiqueta", {texto: valor});
+      lecturaEl.textContent = texto("developer.lectura_sin_etiqueta", {
+        texto: valor,
+      });
       return;
     }
     if (valor === esperada) {
-      lecturaEl.textContent = texto("developer.lectura_esperada", {texto: valor});
+      lecturaEl.textContent = texto("developer.lectura_esperada", {
+        texto: valor,
+      });
     } else {
-      lecturaEl.textContent = texto("developer.lectura_distinta", {texto: valor, esperada});
+      lecturaEl.textContent = texto("developer.lectura_distinta", {
+        texto: valor,
+        esperada,
+      });
     }
   }
 
@@ -1850,7 +2062,8 @@
         estado.detectando = true;
         try {
           const resultado = await estado.reader.detectar();
-          if (estado.camara && resultado && resultado.valor) mostrarLectura(resultado.valor);
+          if (estado.camara && resultado && resultado.valor)
+            mostrarLectura(resultado.valor);
         } catch (err) {
           console.debug("lector developer:", err);
         } finally {
@@ -1883,8 +2096,9 @@
     if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
       return modulo.restriccionesVideoCamara(base, automatica, idCamara);
     }
-    if (automatica || !idCamara) return {...base, facingMode: {ideal: "environment"}};
-    return {...base, deviceId: {exact: String(idCamara)}};
+    if (automatica || !idCamara)
+      return { ...base, facingMode: { ideal: "environment" } };
+    return { ...base, deviceId: { exact: String(idCamara) } };
   }
 
   function esCamaraNoDisponibleDev(err) {
@@ -1897,11 +2111,13 @@
   }
 
   function leerInfoCamara(stream) {
-    const pista = stream && typeof stream.getVideoTracks === "function"
-      ? stream.getVideoTracks()[0]
-      : null;
+    const pista =
+      stream && typeof stream.getVideoTracks === "function"
+        ? stream.getVideoTracks()[0]
+        : null;
     if (!pista) return null;
-    const ajustes = typeof pista.getSettings === "function" ? pista.getSettings() || {} : {};
+    const ajustes =
+      typeof pista.getSettings === "function" ? pista.getSettings() || {} : {};
     let capacidadesCrudas = {};
     if (typeof pista.getCapabilities === "function") {
       try {
@@ -1915,11 +2131,14 @@
       const minimo = Number(valor.min);
       const maximo = Number(valor.max);
       if (!Number.isFinite(minimo) || !Number.isFinite(maximo)) return null;
-      return {min: Math.max(0, minimo), max: Math.max(0, maximo)};
+      return { min: Math.max(0, minimo), max: Math.max(0, maximo) };
     };
     const lista = (valor, maximo) =>
       Array.isArray(valor)
-        ? valor.slice(0, maximo).map((item) => String(item)).filter(Boolean)
+        ? valor
+            .slice(0, maximo)
+            .map((item) => String(item))
+            .filter(Boolean)
         : [];
     const capacidades = {};
     const rangos = {
@@ -1969,11 +2188,17 @@
       return;
     }
     if (estado.camara) return;
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    if (
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
       mostrarError("developer.camara_no_disponible");
       return;
     }
-    if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
+    if (
+      !window.EscaneoBarras ||
+      typeof window.EscaneoBarras.crearLector !== "function"
+    ) {
       mostrarError("developer.lector_no_disponible");
       return;
     }
@@ -1986,12 +2211,13 @@
     actualizarBotones();
     try {
       estado.camaraInfo = null;
-      const base = {width: {ideal: 640}, height: {ideal: 480}};
+      const base = { width: { ideal: 640 }, height: { ideal: 480 } };
       const camaraGuardada = leerCamaraGuardadaDev();
-      const pedirCamara = (automatica, id) => navigator.mediaDevices.getUserMedia({
-        video: restriccionesCamaraDev(base, automatica, id),
-        audio: false,
-      });
+      const pedirCamara = (automatica, id) =>
+        navigator.mediaDevices.getUserMedia({
+          video: restriccionesCamaraDev(base, automatica, id),
+          audio: false,
+        });
       let stream;
       try {
         stream = await pedirCamara(false, camaraGuardada);
@@ -2016,13 +2242,23 @@
       });
       estado.camara = true;
       estado.sinGrabadora = !elegirMime();
-      if (window.RegistroIA && typeof window.RegistroIA.iniciar === "function") {
+      if (
+        window.RegistroIA &&
+        typeof window.RegistroIA.iniciar === "function"
+      ) {
         window.RegistroIA.iniciar();
       }
       prepararPanelLogs();
       programarTick();
-      mostrarEstado(estado.sinGrabadora ? "developer.estado_sin_grabadora" : "developer.estado_camara_lista");
-      if (window.RestauracionBarras && typeof window.RestauracionBarras.cargarModelos === "function") {
+      mostrarEstado(
+        estado.sinGrabadora
+          ? "developer.estado_sin_grabadora"
+          : "developer.estado_camara_lista",
+      );
+      if (
+        window.RestauracionBarras &&
+        typeof window.RestauracionBarras.cargarModelos === "function"
+      ) {
         window.RestauracionBarras.cargarModelos().catch((err) => {
           console.warn("modelos de restauración:", err);
         });
@@ -2039,7 +2275,11 @@
   function detenerStream() {
     if (estado.stream && typeof estado.stream.getTracks === "function") {
       for (const track of estado.stream.getTracks()) {
-        try { track.stop(); } catch (err) { /* pista ya cerrada */ }
+        try {
+          track.stop();
+        } catch (err) {
+          /* pista ya cerrada */
+        }
       }
     }
     estado.stream = null;
@@ -2055,14 +2295,20 @@
     estado.intervaloIndicador = null;
     estado.camara = false;
     if (estado.reader && typeof estado.reader.liberar === "function") {
-      try { estado.reader.liberar(); } catch (err) { console.debug("liberar lector:", err); }
+      try {
+        estado.reader.liberar();
+      } catch (err) {
+        console.debug("liberar lector:", err);
+      }
     }
     estado.reader = null;
     detenerStream();
     if (window.RegistroIA && typeof window.RegistroIA.detener === "function") {
       window.RegistroIA.detener();
     }
-    mostrarEstado(estado.blob ? "developer.estado_revision" : "developer.estado_detenida");
+    mostrarEstado(
+      estado.blob ? "developer.estado_revision" : "developer.estado_detenida",
+    );
     actualizarBotones();
   }
 
@@ -2080,18 +2326,45 @@
     const t = Number.isFinite(evento.t) ? Math.round(evento.t) + " ms" : "";
     if (tipo === "restauracion") {
       const cands = Array.isArray(evento.candidatos)
-        ? evento.candidatos.map((c) => c.texto).filter(Boolean).slice(0, 2).join(", ")
+        ? evento.candidatos
+            .map((c) => c.texto)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(", ")
         : "";
-      return [t, tipo, `perfiles=${evento.perfiles || 0}`, `ok=${evento.ok ? "sí" : "no"}`, cands ? `candidatos=${cands}` : "", evento.error ? `error=${evento.error}` : ""]
-        .filter(Boolean).join(" · ");
+      return [
+        t,
+        tipo,
+        `perfiles=${evento.perfiles || 0}`,
+        `ok=${evento.ok ? "sí" : "no"}`,
+        cands ? `candidatos=${cands}` : "",
+        evento.error ? `error=${evento.error}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     if (tipo === "lectura") {
-      return [t, tipo, evento.origen || "", evento.texto || "", Number.isFinite(evento.calidad) ? `calidad=${formatearNumero(evento.calidad, 3)}` : ""]
-        .filter(Boolean).join(" · ");
+      return [
+        t,
+        tipo,
+        evento.origen || "",
+        evento.texto || "",
+        Number.isFinite(evento.calidad)
+          ? `calidad=${formatearNumero(evento.calidad, 3)}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     if (tipo === "modelos_cargados") {
-      return [t, tipo, evento.backend || "", Number.isFinite(evento.workers) ? `workers=${evento.workers}` : ""]
-        .filter(Boolean).join(" · ");
+      return [
+        t,
+        tipo,
+        evento.backend || "",
+        Number.isFinite(evento.workers) ? `workers=${evento.workers}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     if (tipo === "modelo_error") {
       return [t, tipo, evento.error || ""].filter(Boolean).join(" · ");
@@ -2100,15 +2373,23 @@
   }
 
   function agregarLog(evento) {
-    if (!logsLista || !evento || evento.tipo === "sesion_iniciada"
-      || evento.tipo === "sesion_limpiada" || evento.tipo === "sesion_detenida") return;
+    if (
+      !logsLista ||
+      !evento ||
+      evento.tipo === "sesion_iniciada" ||
+      evento.tipo === "sesion_limpiada" ||
+      evento.tipo === "sesion_detenida"
+    )
+      return;
     if (logsVacio) logsVacio.hidden = true;
     const item = document.createElement("li");
     item.textContent = resumenEvento(evento);
     logsLista.appendChild(item);
-    while (logsLista.children.length > MAX_LOGS_VISIBLES) logsLista.removeChild(logsLista.firstElementChild);
+    while (logsLista.children.length > MAX_LOGS_VISIBLES)
+      logsLista.removeChild(logsLista.firstElementChild);
     logsLista.scrollTop = logsLista.scrollHeight;
-    if (logsContador) logsContador.textContent = String(logsLista.children.length);
+    if (logsContador)
+      logsContador.textContent = String(logsLista.children.length);
   }
 
   function actualizarIndicadorGrabacion() {
@@ -2123,11 +2404,25 @@
   function iniciarGrabacion() {
     limpiarAvisos();
     if (flujoOcupado()) return;
-    if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
-    if (!estado.camara || !estado.stream) { mostrarError("developer.camara_no_lista"); return; }
+    if (!hayConsentimiento()) {
+      mostrarError("developer.consentimiento_requerido");
+      return;
+    }
+    if (!estado.camara || !estado.stream) {
+      mostrarError("developer.camara_no_lista");
+      return;
+    }
     const mime = elegirMime();
-    if (!mime) { mostrarError("developer.sin_grabadora"); return; }
-    if ((estado.blob || estado.logsSnapshot) && !estado.guardadaUuid && !confirm(texto("developer.confirmar_reemplazar"))) return;
+    if (!mime) {
+      mostrarError("developer.sin_grabadora");
+      return;
+    }
+    if (
+      (estado.blob || estado.logsSnapshot) &&
+      !estado.guardadaUuid &&
+      !confirm(texto("developer.confirmar_reemplazar"))
+    )
+      return;
     let recorder;
     try {
       recorder = new window.MediaRecorder(estado.stream, {
@@ -2154,7 +2449,9 @@
     estado.mime = mime;
     estado.inicioGrabacion = Date.now();
     estado.durationMs = 0;
-    estado.sesionEventosDesde = window.RegistroIA ? window.RegistroIA.cantidad() : 0;
+    estado.sesionEventosDesde = window.RegistroIA
+      ? window.RegistroIA.cantidad()
+      : 0;
     estado.recorder = recorder;
     recorder.ondataavailable = (evento) => {
       if (!evento.data || !evento.data.size) return;
@@ -2191,7 +2488,10 @@
     mostrarEstado("developer.estado_grabando");
     estado.intervaloIndicador = setInterval(() => {
       actualizarIndicadorGrabacion();
-      if (estado.grabando && Date.now() - estado.inicioGrabacion >= MAX_DURACION_MS) {
+      if (
+        estado.grabando &&
+        Date.now() - estado.inicioGrabacion >= MAX_DURACION_MS
+      ) {
         mostrarError("developer.limite_duracion");
         detenerGrabacion();
       }
@@ -2200,7 +2500,8 @@
   }
 
   function detenerGrabacion() {
-    if (!estado.grabando || !estado.recorder || estado.finalizandoGrabacion) return;
+    if (!estado.grabando || !estado.recorder || estado.finalizandoGrabacion)
+      return;
     try {
       estado.recorder.stop();
     } catch (err) {
@@ -2218,7 +2519,10 @@
     estado.grabando = false;
     clearInterval(estado.intervaloIndicador);
     estado.intervaloIndicador = null;
-    estado.durationMs = Math.min(MAX_DURACION_MS, Math.max(0, Date.now() - estado.inicioGrabacion));
+    estado.durationMs = Math.min(
+      MAX_DURACION_MS,
+      Math.max(0, Date.now() - estado.inicioGrabacion),
+    );
     estado.inicioGrabacion = 0;
     estado.anchoPx = video.videoWidth || estado.anchoPx;
     estado.altoPx = video.videoHeight || estado.altoPx;
@@ -2231,8 +2535,12 @@
       estado.finalizandoGrabacion = false;
       return;
     }
-    const mimeBase = (recorder && recorder.mimeType ? recorder.mimeType : estado.mime || "video/webm").split(";")[0];
-    const blob = new Blob(estado.chunks, {type: mimeBase});
+    const mimeBase = (
+      recorder && recorder.mimeType
+        ? recorder.mimeType
+        : estado.mime || "video/webm"
+    ).split(";")[0];
+    const blob = new Blob(estado.chunks, { type: mimeBase });
     estado.chunks = [];
     estado.bytesGrabados = 0;
     if (estado.grabacionIncompleta) {
@@ -2251,11 +2559,24 @@
     estado.mime = mimeBase;
     estado.trimStartMs = 0;
     estado.trimEndMs = estado.durationMs;
-    estado.logsSnapshot = window.RegistroIA && typeof window.RegistroIA.exportar === "function"
-      ? window.RegistroIA.exportar(estado.sesionEventosDesde)
-      : {schema_version: "1.0", session_id: "", started_at: null, ended_at: new Date().toISOString(), truncado: false, total: 0, eventos: []};
+    estado.logsSnapshot =
+      window.RegistroIA && typeof window.RegistroIA.exportar === "function"
+        ? window.RegistroIA.exportar(estado.sesionEventosDesde)
+        : {
+            schema_version: "1.0",
+            session_id: "",
+            started_at: null,
+            ended_at: new Date().toISOString(),
+            truncado: false,
+            total: 0,
+            eventos: [],
+          };
     if (estado.previewUrl) {
-      try { URL.revokeObjectURL(estado.previewUrl); } catch (err) { /* sin URL */ }
+      try {
+        URL.revokeObjectURL(estado.previewUrl);
+      } catch (err) {
+        /* sin URL */
+      }
     }
     estado.previewUrl = URL.createObjectURL(blob);
     fijarPreview(estado.previewUrl, true);
@@ -2276,8 +2597,17 @@
 
   function leerRecorteSliders() {
     if (!recorteInicio || !recorteFin) return;
-    let inicio = Math.max(0, Math.min(estado.durationMs, Math.round(Number(recorteInicio.value) * 1000)));
-    let fin = Math.max(0, Math.min(estado.durationMs, Math.round(Number(recorteFin.value) * 1000)));
+    let inicio = Math.max(
+      0,
+      Math.min(
+        estado.durationMs,
+        Math.round(Number(recorteInicio.value) * 1000),
+      ),
+    );
+    let fin = Math.max(
+      0,
+      Math.min(estado.durationMs, Math.round(Number(recorteFin.value) * 1000)),
+    );
     if (fin < 100) {
       inicio = 0;
       fin = Math.min(estado.durationMs, 100);
@@ -2296,7 +2626,8 @@
     if (inicio >= fin) inicio = Math.max(0, fin - 100);
     estado.trimStartMs = inicio;
     estado.trimEndMs = fin;
-    if (recorteInicioValor) recorteInicioValor.textContent = formatearSegundos(inicio);
+    if (recorteInicioValor)
+      recorteInicioValor.textContent = formatearSegundos(inicio);
     if (recorteFinValor) recorteFinValor.textContent = formatearSegundos(fin);
     if (recorteEstado) recorteEstado.textContent = formatearTramo();
   }
@@ -2308,19 +2639,31 @@
     estado.trimEndMs = estado.durationMs;
     if (recorteInicio) recorteInicio.value = "0";
     if (recorteFin) recorteFin.value = (estado.durationMs / 1000).toFixed(1);
-    if (recorteInicioValor) recorteInicioValor.textContent = formatearSegundos(0);
-    if (recorteFinValor) recorteFinValor.textContent = formatearSegundos(estado.durationMs);
+    if (recorteInicioValor)
+      recorteInicioValor.textContent = formatearSegundos(0);
+    if (recorteFinValor)
+      recorteFinValor.textContent = formatearSegundos(estado.durationMs);
     if (recorteEstado) recorteEstado.textContent = formatearTramo();
     if (previa) {
-      try { previa.currentTime = 0; } catch (err) { /* sin búsqueda */ }
+      try {
+        previa.currentTime = 0;
+      } catch (err) {
+        /* sin búsqueda */
+      }
     }
   }
 
   function reproducirTramo() {
     if (!previa || !estado.blob) return;
     if (!Number.isFinite(previa.duration) || previa.duration <= 0) {
-      previa.addEventListener("loadedmetadata", () => reproducirTramo(), {once: true});
-      try { previa.load(); } catch (err) { /* sin recarga */ }
+      previa.addEventListener("loadedmetadata", () => reproducirTramo(), {
+        once: true,
+      });
+      try {
+        previa.load();
+      } catch (err) {
+        /* sin recarga */
+      }
       return;
     }
     limpiarListenerTramo();
@@ -2330,7 +2673,9 @@
     if (fin <= inicio + 100) fin = inicio + 100;
     try {
       previa.currentTime = Math.max(0, inicio / 1000);
-    } catch (err) { /* sin búsqueda: reproduce desde el inicio */ }
+    } catch (err) {
+      /* sin búsqueda: reproduce desde el inicio */
+    }
     const limpiar = () => limpiarListenerTramo();
     const parar = () => {
       if (previa.currentTime * 1000 >= fin || previa.ended) {
@@ -2338,7 +2683,7 @@
         limpiarListenerTramo();
       }
     };
-    estado.listenerTramo = {parar, limpiar};
+    estado.listenerTramo = { parar, limpiar };
     previa.addEventListener("timeupdate", parar);
     previa.addEventListener("ended", limpiar);
     previa.addEventListener("pause", limpiar);
@@ -2346,55 +2691,101 @@
   }
 
   function datosMetadata(incluirVideo = true) {
-    const info = window.RestauracionBarras && typeof window.RestauracionBarras.informacionAceleracion === "function"
-      ? window.RestauracionBarras.informacionAceleracion()
-      : {};
+    const info =
+      window.RestauracionBarras &&
+      typeof window.RestauracionBarras.informacionAceleracion === "function"
+        ? window.RestauracionBarras.informacionAceleracion()
+        : {};
     let modelos = [];
-    const eventos = estado.logsSnapshot && Array.isArray(estado.logsSnapshot.eventos) ? estado.logsSnapshot.eventos : [];
+    const eventos =
+      estado.logsSnapshot && Array.isArray(estado.logsSnapshot.eventos)
+        ? estado.logsSnapshot.eventos
+        : [];
     for (let i = eventos.length - 1; i >= 0; i -= 1) {
-      if (eventos[i] && eventos[i].tipo === "modelos_cargados" && Array.isArray(eventos[i].modelos)) {
+      if (
+        eventos[i] &&
+        eventos[i].tipo === "modelos_cargados" &&
+        Array.isArray(eventos[i].modelos)
+      ) {
         modelos = eventos[i].modelos;
         break;
       }
     }
     return {
-      session_id: estado.logsSnapshot ? estado.logsSnapshot.session_id || "" : "",
+      session_id: estado.logsSnapshot
+        ? estado.logsSnapshot.session_id || ""
+        : "",
       backend: info.backend || "",
       modelos,
-      umbrales: window.RestauracionBarras ? window.RestauracionBarras.umbralesResiduo || {} : {},
+      umbrales: window.RestauracionBarras
+        ? window.RestauracionBarras.umbralesResiduo || {}
+        : {},
       ancho: estado.anchoPx || video.videoWidth || 0,
       alto: estado.altoPx || video.videoHeight || 0,
-      recorte: incluirVideo && estado.blob && estado.durationMs > 0 && estado.trimEndMs > estado.trimStartMs
-        ? {
-          inicio_ms: estado.trimStartMs,
-          fin_ms: estado.trimEndMs,
-          origen: "humano_seleccion",
-          aplicado: false,
-          conserva_original: true,
-        }
-        : null,
+      recorte:
+        incluirVideo &&
+        estado.blob &&
+        estado.durationMs > 0 &&
+        estado.trimEndMs > estado.trimStartMs
+          ? {
+              inicio_ms: estado.trimStartMs,
+              fin_ms: estado.trimEndMs,
+              origen: "humano_seleccion",
+              aplicado: false,
+              conserva_original: true,
+            }
+          : null,
       camara: estado.camaraInfo || null,
     };
   }
 
   function asegurarLogsSnapshot() {
-    if (!estado.logsSnapshot && window.RegistroIA && typeof window.RegistroIA.exportar === "function") {
-      estado.logsSnapshot = window.RegistroIA.exportar(estado.sesionEventosDesde);
+    if (
+      !estado.logsSnapshot &&
+      window.RegistroIA &&
+      typeof window.RegistroIA.exportar === "function"
+    ) {
+      estado.logsSnapshot = window.RegistroIA.exportar(
+        estado.sesionEventosDesde,
+      );
     }
-    return estado.logsSnapshot || {schema_version: "1.0", session_id: "", started_at: null, ended_at: new Date().toISOString(), truncado: false, total: 0, eventos: []};
+    return (
+      estado.logsSnapshot || {
+        schema_version: "1.0",
+        session_id: "",
+        started_at: null,
+        ended_at: new Date().toISOString(),
+        truncado: false,
+        total: 0,
+        eventos: [],
+      }
+    );
   }
 
   async function guardarCaptura(enviarDespues, incluirVideo = true) {
     limpiarAvisos();
-    if (estado.grabando) { mostrarError("developer.camara_no_lista"); return; }
+    if (estado.grabando) {
+      mostrarError("developer.camara_no_lista");
+      return;
+    }
     if (flujoOcupado()) return;
     const etiqueta = etiquetaValida();
-    if (!etiqueta) { mostrarError("developer.etiqueta_invalida"); return; }
-    if (!hayConsentimiento()) { mostrarError("developer.consentimiento_requerido"); return; }
-    if (!hayConfirmacion()) { mostrarError("developer.confirmacion_requerida"); return; }
+    if (!etiqueta) {
+      mostrarError("developer.etiqueta_invalida");
+      return;
+    }
+    if (!hayConsentimiento()) {
+      mostrarError("developer.consentimiento_requerido");
+      return;
+    }
+    if (!hayConfirmacion()) {
+      mostrarError("developer.confirmacion_requerida");
+      return;
+    }
     const conVideo = Boolean(incluirVideo && estado.blob);
     const snapshot = asegurarLogsSnapshot();
-    const eventosSnapshot = snapshot && Array.isArray(snapshot.eventos) ? snapshot.eventos.length : 0;
+    const eventosSnapshot =
+      snapshot && Array.isArray(snapshot.eventos) ? snapshot.eventos.length : 0;
     if (!conVideo && eventosSnapshot === 0) {
       mostrarError("developer.nada_para_guardar");
       return;
@@ -2406,8 +2797,12 @@
     let uuidParaEnviar = null;
     try {
       // La carpeta local se resuelve dentro del gesto del botón, antes de la red.
-      if (soportaCarpetaLocal && !await carpetaListaParaGuardar()) {
-        mostrarEstado(estado.blob ? "developer.estado_revision" : "developer.estado_detenida");
+      if (soportaCarpetaLocal && !(await carpetaListaParaGuardar())) {
+        mostrarEstado(
+          estado.blob
+            ? "developer.estado_revision"
+            : "developer.estado_detenida",
+        );
         return;
       }
       const pendiente = estado.capturaPendienteLocal;
@@ -2417,7 +2812,7 @@
         pendiente.captura &&
         pendiente.captura.label === etiqueta &&
         Boolean(pendiente.conVideo) === conVideo &&
-        pendiente.blob === blobPendiente
+        pendiente.blob === blobPendiente,
       );
       let captura;
       let sidecar = null;
@@ -2444,15 +2839,31 @@
         form.append("label", etiqueta);
         form.append("consentimiento", "1");
         form.append("confirmacion_etiqueta", "1");
-        form.append("notas_etiqueta", String(notasInput ? notasInput.value || "" : "").trim());
-        form.append("confianza_etiqueta", String(confianzaSelect ? confianzaSelect.value || "" : ""));
+        form.append(
+          "notas_etiqueta",
+          String(notasInput ? notasInput.value || "" : "").trim(),
+        );
+        form.append(
+          "confianza_etiqueta",
+          String(confianzaSelect ? confianzaSelect.value || "" : ""),
+        );
         form.append("duracion_ms", String(conVideo ? estado.durationMs : 0));
         form.append("metadata", JSON.stringify(datosMetadata(conVideo)));
         form.append("logs", JSON.stringify(snapshot.eventos || []));
         form.append("video_sha256", videoSha);
-        form.append("video_mime", conVideo ? String(estado.mime || "video/webm").split(";")[0].trim() : "");
+        form.append(
+          "video_mime",
+          conVideo
+            ? String(estado.mime || "video/webm")
+                .split(";")[0]
+                .trim()
+            : "",
+        );
         form.append("video_size", conVideo ? String(estado.blob.size) : "");
-        const respuesta = await fetch("/api/developer/capturas", {method: "POST", body: form});
+        const respuesta = await fetch("/api/developer/capturas", {
+          method: "POST",
+          body: form,
+        });
         const datos = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok) {
           mostrarError(detalleError(datos), true);
@@ -2468,13 +2879,18 @@
         sidecar = datos.sidecar || null;
         // Si falla la persistencia local, el siguiente Guardar reintenta solo
         // esta parte con el mismo UUID y sin volver a crear la captura.
-        estado.capturaPendienteLocal = {captura, sidecar, conVideo, blob: blobPendiente};
+        estado.capturaPendienteLocal = {
+          captura,
+          sidecar,
+          conVideo,
+          blob: blobPendiente,
+        };
       }
       const guardadoLocal = await persistirCapturaLocal(
         captura,
         conVideo ? estado.blob : null,
         sidecar,
-        conVideo
+        conVideo,
       );
       if (!guardadoLocal) {
         mostrarError("developer.local_error");
@@ -2484,7 +2900,9 @@
       estado.capturaPendienteLocal = null;
       estado.guardadaUuid = captura.uuid;
       agregarFilaCaptura(captura);
-      revisarVideosLocales().catch((err) => console.debug("revisar videos locales:", err));
+      revisarVideosLocales().catch((err) =>
+        console.debug("revisar videos locales:", err),
+      );
       if (!soportaCarpetaLocal && conVideo) {
         mostrarAviso("developer.video_descargado_aviso");
       } else {
@@ -2506,7 +2924,10 @@
 
   async function guardarSoloLogs() {
     const snapshot = asegurarLogsSnapshot();
-    if (!snapshot) { mostrarError("developer.nada_para_guardar"); return; }
+    if (!snapshot) {
+      mostrarError("developer.nada_para_guardar");
+      return;
+    }
     estado.logsSnapshot = snapshot;
     await guardarCaptura(false, false);
   }
@@ -2520,11 +2941,17 @@
 
   function filaDeCaptura(uuid) {
     if (!cuerpoCapturas || !uuid) return null;
-    return Array.from(cuerpoCapturas.rows).find((fila) => fila.dataset.captura === uuid) || null;
+    return (
+      Array.from(cuerpoCapturas.rows).find(
+        (fila) => fila.dataset.captura === uuid,
+      ) || null
+    );
   }
 
   function textoEstadoEtiqueta(valor) {
-    return texto(CLAVES_ETIQUETA[valor] || CLAVES_ETIQUETA.pendiente_confirmacion);
+    return texto(
+      CLAVES_ETIQUETA[valor] || CLAVES_ETIQUETA.pendiente_confirmacion,
+    );
   }
 
   function textoEstadoEnvio(valor) {
@@ -2532,7 +2959,12 @@
   }
 
   function estadoIngestaDe(captura) {
-    if (!captura || captura.ingestado_at === null || captura.ingestado_at === undefined) return "pendiente";
+    if (
+      !captura ||
+      captura.ingestado_at === null ||
+      captura.ingestado_at === undefined
+    )
+      return "pendiente";
     if (captura.ingested_from === "manual") return "manual";
     return captura.ingested_from === "app" ? "subida" : "pendiente";
   }
@@ -2558,15 +2990,19 @@
     etiqueta.appendChild(document.createElement("br"));
     const chipEtiqueta = document.createElement("span");
     chipEtiqueta.className = "chip";
-    chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
+    chipEtiqueta.dataset.estadoEtiqueta =
+      captura.label_status || "pendiente_confirmacion";
     chipEtiqueta.textContent = textoEstadoEtiqueta(captura.label_status);
     etiqueta.appendChild(chipEtiqueta);
     celdas.push(etiqueta);
     const fecha = document.createElement("td");
-    fecha.textContent = captura.created_at ? captura.created_at.replace("T", " ").slice(0, 16) + " UTC" : "—";
+    fecha.textContent = captura.created_at
+      ? captura.created_at.replace("T", " ").slice(0, 16) + " UTC"
+      : "—";
     celdas.push(fecha);
     const duracion = document.createElement("td");
-    duracion.textContent = formatearNumero((Number(captura.duration_ms) || 0) / 1000, 1) + " s";
+    duracion.textContent =
+      formatearNumero((Number(captura.duration_ms) || 0) / 1000, 1) + " s";
     celdas.push(duracion);
     const tamano = document.createElement("td");
     tamano.textContent = formatearTamano(captura.video_size);
@@ -2590,10 +3026,14 @@
     acciones.className = "developer-acciones";
     const enlaceJson = document.createElement("a");
     enlaceJson.className = "small";
-    enlaceJson.href = "/api/developer/capturas/" + encodeURIComponent(captura.uuid) + "/json";
+    enlaceJson.href =
+      "/api/developer/capturas/" + encodeURIComponent(captura.uuid) + "/json";
     enlaceJson.textContent = texto("developer.descargar_json");
     acciones.appendChild(enlaceJson);
-    if (captura.email_status !== "enviado" && captura.email_status !== "enviando") {
+    if (
+      captura.email_status !== "enviado" &&
+      captura.email_status !== "enviando"
+    ) {
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = "small";
@@ -2615,7 +3055,8 @@
     }
     const chipEtiqueta = fila.querySelector("[data-estado-etiqueta]");
     if (chipEtiqueta) {
-      chipEtiqueta.dataset.estadoEtiqueta = captura.label_status || "pendiente_confirmacion";
+      chipEtiqueta.dataset.estadoEtiqueta =
+        captura.label_status || "pendiente_confirmacion";
       chipEtiqueta.textContent = textoEstadoEtiqueta(captura.label_status);
     }
     const chipEnvio = fila.querySelector("[data-estado-envio]");
@@ -2634,7 +3075,9 @@
       etiquetaCelda.firstChild.textContent = captura.label;
     }
     const acciones = fila.querySelector(".developer-acciones");
-    const boton = acciones ? acciones.querySelector("[data-enviar-captura]") : null;
+    const boton = acciones
+      ? acciones.querySelector("[data-enviar-captura]")
+      : null;
     if (captura.email_status === "enviado" && boton) boton.remove();
   }
 
@@ -2663,7 +3106,9 @@
     actualizarEstadoEnvioFila(uuid, "enviando");
     try {
       const filaOrigen = filaDeCaptura(uuid);
-      const necesitaVideo = Boolean(filaOrigen && filaOrigen.dataset.tieneVideo === "1");
+      const necesitaVideo = Boolean(
+        filaOrigen && filaOrigen.dataset.tieneVideo === "1",
+      );
       let cuerpo = null;
       const cabeceras = {};
       if (necesitaVideo) {
@@ -2690,24 +3135,34 @@
             texto("error.api.developer_video_grande", {
               max: Math.round(MAX_VIDEO_BYTES / (1024 * 1024)),
             }),
-            true
+            true,
           );
           mostrarEstado("developer.estado_error_envio");
           return;
         }
         cuerpo = blob;
-        cabeceras["Content-Type"] = (
-          String(blob.type || "video/webm").split(";")[0].trim().toLowerCase() || "video/webm"
-        );
+        cabeceras["Content-Type"] =
+          String(blob.type || "video/webm")
+            .split(";")[0]
+            .trim()
+            .toLowerCase() || "video/webm";
       }
-      const respuesta = await fetch("/api/developer/capturas/" + encodeURIComponent(uuid) + "/enviar", {
-        method: "POST",
-        headers: cabeceras,
-        body: cuerpo,
-      });
+      const respuesta = await fetch(
+        "/api/developer/capturas/" + encodeURIComponent(uuid) + "/enviar",
+        {
+          method: "POST",
+          headers: cabeceras,
+          body: cuerpo,
+        },
+      );
       const datos = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) {
-        const estadoEnvio = respuesta.status === 503 ? "no_configurado" : (respuesta.status === 409 ? "enviando" : "error");
+        const estadoEnvio =
+          respuesta.status === 503
+            ? "no_configurado"
+            : respuesta.status === 409
+              ? "enviando"
+              : "error";
         actualizarEstadoEnvioFila(uuid, estadoEnvio);
         mostrarError(detalleError(datos), true);
         mostrarEstado("developer.estado_error_envio");
@@ -2734,7 +3189,11 @@
       }
       if (estado.guardadaUuid === uuid) mostrarAviso("developer.enviado_ok");
       mostrarEstado("developer.estado_enviado");
-      await ofrecerBorrarArchivosLocales(datos.captura || {}, uuid, necesitaVideo);
+      await ofrecerBorrarArchivosLocales(
+        datos.captura || {},
+        uuid,
+        necesitaVideo,
+      );
     } catch (err) {
       console.error("enviar captura:", err);
       actualizarEstadoEnvioFila(uuid, "error");
@@ -2760,11 +3219,17 @@
   }
 
   async function ofrecerBorrarArchivosLocales(captura, uuid, necesitaVideo) {
-    if (!captura || !carpetaLocal || typeof carpetaLocal.removeEntry !== "function") {
+    if (
+      !captura ||
+      !carpetaLocal ||
+      typeof carpetaLocal.removeEntry !== "function"
+    ) {
       await borrarBlobEnviado(uuid, necesitaVideo);
       return;
     }
-    const archivos = [captura.video_archivo, captura.json_archivo].filter(Boolean);
+    const archivos = [captura.video_archivo, captura.json_archivo].filter(
+      Boolean,
+    );
     if (!archivos.length) {
       await borrarBlobEnviado(uuid, necesitaVideo);
       return;
@@ -2793,8 +3258,8 @@
       .filter((fila) => fila.dataset.emailStatus === "enviado")
       .map((fila) =>
         borrarAlmacenLocal(claveVideoLocal(fila.dataset.captura)).catch((err) =>
-          console.debug("limpiar blob enviado:", err)
-        )
+          console.debug("limpiar blob enviado:", err),
+        ),
       );
     await Promise.all(tareas);
   }
@@ -2837,48 +3302,68 @@
     estado.capturaPendienteLocal = null;
     if (confirmacionCheck) confirmacionCheck.checked = false;
     reiniciarRevision();
-    mostrarEstado(estado.camara ? (estado.sinGrabadora ? "developer.estado_sin_grabadora" : "developer.estado_camara_lista") : "developer.estado_detenida");
+    mostrarEstado(
+      estado.camara
+        ? estado.sinGrabadora
+          ? "developer.estado_sin_grabadora"
+          : "developer.estado_camara_lista"
+        : "developer.estado_detenida",
+    );
     actualizarBotones();
   }
 
   if (botones.iniciar) botones.iniciar.addEventListener("click", iniciarCamara);
   if (botones.detener) botones.detener.addEventListener("click", detenerCamara);
-  if (botones.grabar) botones.grabar.addEventListener("click", iniciarGrabacion);
+  if (botones.grabar)
+    botones.grabar.addEventListener("click", iniciarGrabacion);
   if (botones.parar) botones.parar.addEventListener("click", detenerGrabacion);
-  if (botones.descartar) botones.descartar.addEventListener("click", descartarCaptura);
-  if (botones.guardar) botones.guardar.addEventListener("click", () => guardarCaptura(false));
-  if (botones.guardarEnviar) botones.guardarEnviar.addEventListener("click", () => guardarCaptura(true));
-  if (botones.enviar) botones.enviar.addEventListener("click", () => {
-    if (estado.guardadaUuid) enviarCaptura(estado.guardadaUuid);
-  });
-  actualizarBotonCarpeta();
-  if (botonElegirCarpeta) botonElegirCarpeta.addEventListener("click", async () => {
-    limpiarAvisos();
-    estado.guardando = true;
-    actualizarBotones();
-    try {
-      await elegirCarpetaLocal();
-    } finally {
-      estado.guardando = false;
-      actualizarBotones();
-    }
-  });
-  if (botones.soloLogs) botones.soloLogs.addEventListener("click", () => {
-    guardarSoloLogs().catch((err) => {
-      console.error("guardar solo logs:", err);
-      mostrarError("developer.error_generico");
+  if (botones.descartar)
+    botones.descartar.addEventListener("click", descartarCaptura);
+  if (botones.guardar)
+    botones.guardar.addEventListener("click", () => guardarCaptura(false));
+  if (botones.guardarEnviar)
+    botones.guardarEnviar.addEventListener("click", () => guardarCaptura(true));
+  if (botones.enviar)
+    botones.enviar.addEventListener("click", () => {
+      if (estado.guardadaUuid) enviarCaptura(estado.guardadaUuid);
     });
-  });
-  if (botones.limpiarLogs) botones.limpiarLogs.addEventListener("click", () => {
-    prepararPanelLogs();
-    if (window.RegistroIA && typeof window.RegistroIA.limpiar === "function") window.RegistroIA.limpiar();
-    estado.sesionEventosDesde = window.RegistroIA ? window.RegistroIA.cantidad() : 0;
-    estado.logsSnapshot = null;
-  });
-  if (recorteInicio) recorteInicio.addEventListener("input", leerRecorteSliders);
+  actualizarBotonCarpeta();
+  if (botonElegirCarpeta)
+    botonElegirCarpeta.addEventListener("click", async () => {
+      limpiarAvisos();
+      estado.guardando = true;
+      actualizarBotones();
+      try {
+        await elegirCarpetaLocal();
+      } finally {
+        estado.guardando = false;
+        actualizarBotones();
+      }
+    });
+  if (botones.soloLogs)
+    botones.soloLogs.addEventListener("click", () => {
+      guardarSoloLogs().catch((err) => {
+        console.error("guardar solo logs:", err);
+        mostrarError("developer.error_generico");
+      });
+    });
+  if (botones.limpiarLogs)
+    botones.limpiarLogs.addEventListener("click", () => {
+      prepararPanelLogs();
+      if (window.RegistroIA && typeof window.RegistroIA.limpiar === "function")
+        window.RegistroIA.limpiar();
+      estado.sesionEventosDesde = window.RegistroIA
+        ? window.RegistroIA.cantidad()
+        : 0;
+      estado.logsSnapshot = null;
+    });
+  if (recorteInicio)
+    recorteInicio.addEventListener("input", leerRecorteSliders);
   if (recorteFin) recorteFin.addEventListener("input", leerRecorteSliders);
-  if (botones.recorteReproducir) botones.recorteReproducir.addEventListener("click", reproducirTramo);
-  if (botones.recorteRestablecer) botones.recorteRestablecer.addEventListener("click", restablecerTramo);
+  if (botones.recorteReproducir)
+    botones.recorteReproducir.addEventListener("click", reproducirTramo);
+  if (botones.recorteRestablecer)
+    botones.recorteRestablecer.addEventListener("click", restablecerTramo);
   if (etiquetaInput && etiquetaInput.dataset.lectorEtiqueta !== "1") {
     etiquetaInput.dataset.lectorEtiqueta = "1";
     etiquetaInput.addEventListener("input", () => {
@@ -2891,9 +3376,11 @@
     });
   }
   consentimientoCheck.addEventListener("change", actualizarBotones);
-  if (confirmacionCheck) confirmacionCheck.addEventListener("change", actualizarBotones);
+  if (confirmacionCheck)
+    confirmacionCheck.addEventListener("change", actualizarBotones);
   if (notasInput) notasInput.addEventListener("input", actualizarBotones);
-  if (confianzaSelect) confianzaSelect.addEventListener("change", actualizarBotones);
+  if (confianzaSelect)
+    confianzaSelect.addEventListener("change", actualizarBotones);
   if (cuerpoCapturas) {
     cuerpoCapturas.addEventListener("click", (evento) => {
       const origen = evento.target instanceof Element ? evento.target : null;
@@ -2915,7 +3402,11 @@
     clearInterval(estado.intervaloIndicador);
     clearTimeout(estado.bucle);
     for (const url of descargasActivas) {
-      try { URL.revokeObjectURL(url); } catch { /* sin URL */ }
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* sin URL */
+      }
     }
     descargasActivas.clear();
     if (estado.recorder) {
@@ -2923,8 +3414,14 @@
         estado.recorder.onstop = null;
         estado.recorder.ondataavailable = null;
         estado.recorder.onerror = null;
-      } catch (err) { /* sin grabadora */ }
-      try { if (estado.recorder.state !== "inactive") estado.recorder.stop(); } catch (err) { /* ya detenida */ }
+      } catch (err) {
+        /* sin grabadora */
+      }
+      try {
+        if (estado.recorder.state !== "inactive") estado.recorder.stop();
+      } catch (err) {
+        /* ya detenida */
+      }
     }
     estado.recorder = null;
     estado.grabando = false;
@@ -2938,13 +3435,20 @@
       desuscribirRegistroIA();
       desuscribirRegistroIA = null;
     }
-    if (window.RegistroIA && typeof window.RegistroIA.detener === "function") window.RegistroIA.detener();
+    if (window.RegistroIA && typeof window.RegistroIA.detener === "function")
+      window.RegistroIA.detener();
   });
 
   vaciarTablaSiVacia();
-  cargarCarpetaLocal().catch((err) => console.debug("cargar carpeta local:", err));
-  limpiarBlobsEnviados().catch((err) => console.debug("limpiar blobs enviados:", err));
-  revisarVideosLocales().catch((err) => console.debug("revisar videos locales:", err));
+  cargarCarpetaLocal().catch((err) =>
+    console.debug("cargar carpeta local:", err),
+  );
+  limpiarBlobsEnviados().catch((err) =>
+    console.debug("limpiar blobs enviados:", err),
+  );
+  revisarVideosLocales().catch((err) =>
+    console.debug("revisar videos locales:", err),
+  );
   actualizarBotones();
   iniciarLectorEtiqueta();
 })();

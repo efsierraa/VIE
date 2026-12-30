@@ -16,9 +16,10 @@
   if (escenas.length < 2 || !control) return;
   demo.classList.add("landing-demo-dinamico");
 
-  const mediaReduce = typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
+  const mediaReduce =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
   const reduce = mediaReduce || { matches: false };
   const intervalo = 6500;
   let indice = 0;
@@ -136,16 +137,19 @@
     }
     if ("IntersectionObserver" in window) {
       try {
-        observador = new IntersectionObserver((entradas) => {
-          if (respaldoObservador !== null) {
-            window.clearTimeout(respaldoObservador);
-            respaldoObservador = null;
-          }
-          observadorReporto = true;
-          enPantalla = entradas.some((entrada) => entrada.isIntersecting);
-          if (enPantalla) programar();
-          else detener();
-        }, { threshold: 0.15 });
+        observador = new IntersectionObserver(
+          (entradas) => {
+            if (respaldoObservador !== null) {
+              window.clearTimeout(respaldoObservador);
+              respaldoObservador = null;
+            }
+            observadorReporto = true;
+            enPantalla = entradas.some((entrada) => entrada.isIntersecting);
+            if (enPantalla) programar();
+            else detener();
+          },
+          { threshold: 0.15 },
+        );
         observador.observe(demo);
         respaldoObservador = window.setTimeout(() => {
           if (!observadorReporto) {
@@ -209,7 +213,8 @@
 
   window.addEventListener("pageshow", alRestaurarPagina);
   if (document.readyState === "complete") precargarEscena(1);
-  else window.addEventListener("load", () => precargarEscena(1), { once: true });
+  else
+    window.addEventListener("load", () => precargarEscena(1), { once: true });
   conectarEventos();
   pintarControl();
   mostrar(0);

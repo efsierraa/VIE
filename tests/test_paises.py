@@ -866,8 +866,8 @@ def test_editar_cuenta_conserva_email_historico(client):
 
 
 def test_identificacion_js_tiene_fallback_explicito_sin_perfil():
-    if shutil.which("node") is None:
-        pytest.skip("node no está instalado")
+    if shutil.which("bun") is None:
+        pytest.skip("bun no está instalado")
     base = """
 global.window = {};
 global.document = {
@@ -888,7 +888,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     sin_perfil = subprocess.run(
-        ["node", "-e", base % "null"], capture_output=True, text=True, check=True
+        ["bun", "-e", base % "null"], capture_output=True, text=True, check=True
     )
     datos = json.loads(sin_perfil.stdout)
     assert datos["defecto"] == "DOC"
@@ -901,7 +901,7 @@ process.stdout.write(JSON.stringify({
         ensure_ascii=False,
     )
     con_etiquetas = subprocess.run(
-        ["node", "-e", base % etiquetas], capture_output=True, text=True, check=True
+        ["bun", "-e", base % etiquetas], capture_output=True, text=True, check=True
     )
     datos = json.loads(con_etiquetas.stdout)
     assert datos["defecto"] == "CC"
@@ -920,7 +920,7 @@ process.stdout.write(JSON.stringify({
         ensure_ascii=False,
     )
     con_parcial = subprocess.run(
-        ["node", "-e", base % perfil_parcial], capture_output=True, text=True, check=True
+        ["bun", "-e", base % perfil_parcial], capture_output=True, text=True, check=True
     )
     datos = json.loads(con_parcial.stdout)
     assert datos["defecto"] == "CC"

@@ -878,11 +878,11 @@ que hay que corregir.
 | **Backend** | Python + FastAPI, SQLAlchemy, SQLite (desarrollo) / Postgres (producción) |
 | **Frontend** | Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. Estáticos con hash de contenido, gzip y service worker con caché primero para URLs versionadas. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md) |
 | **QR** | Firmado con HMAC (itsdangerous), uso único validado en el servidor |
-| **Tests** | pytest |
+| **Tests** | pytest (backend) y Bun (`bun test`, `bun lint`, `bun check`, `bun fmt`) |
 
 ## Empezar en local
 
-> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`) y uv 0.14.0 (`.mise.toml`). Si usas [mise](https://mise.jdx.dev), `mise install` deja las tres listas; si no, instala Python, Node y [uv](https://docs.astral.sh/uv/) manualmente (pyenv + nvm son equivalentes para Python y Node).
+> Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`), Bun 1.5.0 (`.mise.toml` y `package.json`) y uv 0.14.0 (`.mise.toml`). Si usas [mise](https://mise.jdx.dev), `mise install` deja las tres listas; si no, instala Python, [Bun](https://bun.sh) y [uv](https://docs.astral.sh/uv/) manualmente (pyenv es equivalente para Python).
 
 ```powershell
 uv sync
@@ -1289,7 +1289,7 @@ inglés en
   idempotente, rotación de clave y redacción en logs ([política](docs/pii.md)).
 - Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para
   fotos de paquetes y 12 meses para fotos de soporte de documento (cifradas), CI con
-  pytest + pip-audit y respaldos verificados.
+  pytest, Bun (lint, check, test y formato), pip-audit y respaldos verificados.
 
 **Análisis estático.** CodeQL revisa `main` con [Code Scanning](https://github.com/mapacho314/VIE/security/code-scanning).
 Después de cada merge se revisan las alertas abiertas: se corrigen o se descartan con la
@@ -1304,14 +1304,21 @@ Auditoría completa y mapeo a SOC 2 / Ley 1581 en
 
 ```powershell
 .venv\Scripts\python -m pytest
+bun install
+bun test
+bun lint
+bun check
+bun fmt --check
 ```
 
 Cada push y cada PR ejecutan en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) la
-suite completa de `pytest` contra SQLite y contra PostgreSQL, además de `pip-audit`. Los
-checks requeridos son `tests` y `pip-audit`: una actualización de dependencias que rompa
-PostgreSQL o introduzca una vulnerabilidad conocida no se fusiona. `pip-audit` corre
-después de `tests` (`needs: tests`) y, si terminó hace más de 10 minutos o `main` recibió
-commits nuevos, el CI se reejecuta sobre el SHA de la PR antes de mergear; GitHub no ofrece
+suite completa de `pytest` contra SQLite y contra PostgreSQL, las comprobaciones de
+JavaScript/TypeScript con Bun (`js`: `bun fmt --check`, `bun lint`, `bun check`, `bun test`)
+y `pip-audit`. Los checks requeridos son `tests` y `pip-audit`: una actualización de
+dependencias que rompa PostgreSQL o introduzca una vulnerabilidad conocida no se fusiona.
+`pip-audit` corre después de `tests` y `js` (`needs: [tests, js]`) y, si terminó hace más
+de 10 minutos o `main` recibió commits nuevos, el CI se reejecuta sobre el SHA de la PR
+antes de mergear; GitHub no ofrece
 cola de merge para repositorios de cuentas personales. Las actions están fijadas por SHA y
 Dependabot activa auto-merge en sus PRs y el workflow los aprueba automáticamente salvo que
 una persona haya solicitado cambios; el merge espera esos checks.

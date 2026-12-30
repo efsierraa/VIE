@@ -30,16 +30,22 @@
   const avisoGrabacion = document.getElementById("soporte-grabacion-aviso");
 
   const adjuntos = [];
-  const LOCALE_TAMANO = typeof window.localeDeIdioma === "function"
-    ? window.localeDeIdioma()
-    : "es-CO";
-  const FORMATO_TAMANO = typeof Intl === "object" && typeof Intl.NumberFormat === "function"
-    ? new Intl.NumberFormat(LOCALE_TAMANO, {minimumFractionDigits: 1, maximumFractionDigits: 1})
-    : null;
+  const LOCALE_TAMANO =
+    typeof window.localeDeIdioma === "function"
+      ? window.localeDeIdioma()
+      : "es-CO";
+  const FORMATO_TAMANO =
+    typeof Intl === "object" && typeof Intl.NumberFormat === "function"
+      ? new Intl.NumberFormat(LOCALE_TAMANO, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })
+      : null;
 
   function formatearTamano(bytes) {
     const numero = Number(bytes) || 0;
-    const formatear = (valor) => FORMATO_TAMANO ? FORMATO_TAMANO.format(valor) : valor.toFixed(1);
+    const formatear = (valor) =>
+      FORMATO_TAMANO ? FORMATO_TAMANO.format(valor) : valor.toFixed(1);
     if (numero < 1024) return numero + " B";
     if (numero < 1024 * 1024) return formatear(numero / 1024) + " KB";
     return formatear(numero / (1024 * 1024)) + " MB";
@@ -61,10 +67,13 @@
   }
 
   function dataUrlAFile(dataUrl, nombre) {
-    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) return null;
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:"))
+      return null;
     const coma = dataUrl.indexOf(",");
     if (coma < 0) return null;
-    const coincidencia = /^data:(image\/(?:jpeg|png|webp));base64$/i.exec(dataUrl.slice(0, coma));
+    const coincidencia = /^data:(image\/(?:jpeg|png|webp));base64$/i.exec(
+      dataUrl.slice(0, coma),
+    );
     if (!coincidencia) return null;
     const base64 = dataUrl.slice(coma + 1);
     if (base64.length > MAX_BASE64_HANDOFF) return null;
@@ -75,10 +84,15 @@
       return null;
     }
     const bytes = new Uint8Array(binario.length);
-    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
-    return new File([bytes], window.recortarTexto(String(nombre || "foto"), 120), {
-      type: coincidencia[1].toLowerCase(),
-    });
+    for (let i = 0; i < binario.length; i += 1)
+      bytes[i] = binario.charCodeAt(i);
+    return new File(
+      [bytes],
+      window.recortarTexto(String(nombre || "foto"), 120),
+      {
+        type: coincidencia[1].toLowerCase(),
+      },
+    );
   }
 
   function aplicarHandoff() {
@@ -89,7 +103,8 @@
     const borrador = window.VieHandoff.describir(datos, window.tSeguro);
     const campoTitulo = form.querySelector("input[name=title]");
     const campoDescripcion = form.querySelector("textarea[name=description]");
-    if (campoTitulo && !campoTitulo.value.trim()) campoTitulo.value = borrador.titulo;
+    if (campoTitulo && !campoTitulo.value.trim())
+      campoTitulo.value = borrador.titulo;
     if (campoDescripcion && !campoDescripcion.value.trim()) {
       campoDescripcion.value = borrador.descripcion;
     }
@@ -118,7 +133,9 @@
       const miniatura = document.createElement("img");
       miniatura.className = "soporte-miniatura";
       miniatura.src = entrada.url;
-      miniatura.alt = window.tSeguro("js.soporte.vista_previa", {nombre: entrada.archivo.name});
+      miniatura.alt = window.tSeguro("js.soporte.vista_previa", {
+        nombre: entrada.archivo.name,
+      });
       miniatura.loading = "lazy";
       item.append(miniatura);
     } else if (entrada.archivo.type.startsWith("video/")) {
@@ -166,7 +183,8 @@
   function quitarAdjunto(entrada) {
     const indice = adjuntos.indexOf(entrada);
     if (indice >= 0) adjuntos.splice(indice, 1);
-    if (entrada.nodo && entrada.nodo.parentNode) entrada.nodo.parentNode.removeChild(entrada.nodo);
+    if (entrada.nodo && entrada.nodo.parentNode)
+      entrada.nodo.parentNode.removeChild(entrada.nodo);
     if (entrada.url) URL.revokeObjectURL(entrada.url);
     if (!adjuntos.length) limpiarError();
   }
@@ -182,7 +200,7 @@
         (entrada) =>
           entrada.archivo.name === archivo.name &&
           entrada.archivo.size === archivo.size &&
-          entrada.archivo.type === archivo.type
+          entrada.archivo.type === archivo.type,
       );
       if (duplicado) continue;
       if (adjuntos.length >= MAX_ARCHIVOS) {
@@ -193,14 +211,21 @@
       // CodeQL las marca como texto del DOM en img.src/video.src/a.href
       // (js/xss-through-dom); es un falso positivo y la alerta se descarta
       // en GitHub, no se silencia con un comentario.
-      const entrada = {archivo, url: URL.createObjectURL(archivo), nodo: null};
+      const entrada = {
+        archivo,
+        url: URL.createObjectURL(archivo),
+        nodo: null,
+      };
       entrada.nodo = crearAdjunto(entrada);
       adjuntos.push(entrada);
       lista.append(entrada.nodo);
     }
     if (rechazados.length) {
       mostrarError([
-        window.tSeguro("js.soporte.max_archivos", {maximo: MAX_ARCHIVOS, nombres: rechazados.join(", ")}),
+        window.tSeguro("js.soporte.max_archivos", {
+          maximo: MAX_ARCHIVOS,
+          nombres: rechazados.join(", "),
+        }),
       ]);
     }
   }
@@ -211,7 +236,8 @@
     evento.target.value = "";
   }
 
-  if (entradaArchivos) entradaArchivos.addEventListener("change", alElegirArchivos);
+  if (entradaArchivos)
+    entradaArchivos.addEventListener("change", alElegirArchivos);
   if (entradaFoto) entradaFoto.addEventListener("change", alElegirArchivos);
   if (botonFoto && entradaFoto) {
     if (window.FotoCamara && typeof window.FotoCamara.activar === "function") {
@@ -247,14 +273,20 @@
     contexto.fillRect(0, 0, ancho, alto);
     contexto.drawImage(mapa, 0, 0, ancho, alto);
     if (typeof mapa.close === "function") mapa.close();
-    const reducido = await new Promise((resolver) => lienzo.toBlob(resolver, "image/jpeg", 0.85));
+    const reducido = await new Promise((resolver) =>
+      lienzo.toBlob(resolver, "image/jpeg", 0.85),
+    );
     if (!reducido) return archivo;
     const nombre = archivo.name.replace(/\.[^.]+$/, "") + ".jpg";
-    return new File([reducido], nombre, {type: "image/jpeg", lastModified: Date.now()});
+    return new File([reducido], nombre, {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
   }
 
   async function archivoPreparado(archivo) {
-    if (!archivo.type.startsWith("image/") || archivo.size <= PESO_COMPRESION) return archivo;
+    if (!archivo.type.startsWith("image/") || archivo.size <= PESO_COMPRESION)
+      return archivo;
     try {
       return await comprimirImagen(archivo);
     } catch {
@@ -265,9 +297,10 @@
   function mostrarEnviado(datos) {
     limpiarEnviado();
     const mensaje = document.createElement("span");
-    mensaje.textContent = datos.estado === "enviado"
-      ? window.tSeguro("js.soporte.reporte_enviado")
-      : window.tSeguro("js.soporte.reporte_guardado");
+    mensaje.textContent =
+      datos.estado === "enviado"
+        ? window.tSeguro("js.soporte.reporte_enviado")
+        : window.tSeguro("js.soporte.reporte_guardado");
     cajaEnviado.append(mensaje);
     if (datos.issue_url) {
       cajaEnviado.append(document.createTextNode(" "));
@@ -284,7 +317,11 @@
 
   // --- Grabación de pantalla ------------------------------------------------
 
-  const puedeGrabar = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder);
+  const puedeGrabar = !!(
+    navigator.mediaDevices &&
+    navigator.mediaDevices.getDisplayMedia &&
+    window.MediaRecorder
+  );
   if (puedeGrabar && botonGrabar) botonGrabar.hidden = false;
 
   let grabador = null;
@@ -295,19 +332,29 @@
   let descartarGrabacion = false;
 
   function tipoGrabacion() {
-    const tipos = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-    return tipos.find((tipo) => window.MediaRecorder.isTypeSupported(tipo)) || "";
+    const tipos = [
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm",
+    ];
+    return (
+      tipos.find((tipo) => window.MediaRecorder.isTypeSupported(tipo)) || ""
+    );
   }
 
   function detenerFlujo() {
-    if (flujoPantalla) flujoPantalla.getTracks().forEach((pista) => pista.stop());
+    if (flujoPantalla)
+      flujoPantalla.getTracks().forEach((pista) => pista.stop());
     flujoPantalla = null;
   }
 
   function actualizarAvisoGrabacion() {
     if (grabador && grabador.state === "recording") {
       avisoGrabacion.hidden = false;
-      avisoGrabacion.textContent = window.tSeguro("js.soporte.grabando", {segundos, maximo: MAX_SEGUNDOS_GRABACION});
+      avisoGrabacion.textContent = window.tSeguro("js.soporte.grabando", {
+        segundos,
+        maximo: MAX_SEGUNDOS_GRABACION,
+      });
     }
   }
 
@@ -326,10 +373,15 @@
     avisoGrabacion.hidden = true;
     avisoGrabacion.textContent = "";
     try {
-      flujoPantalla = await navigator.mediaDevices.getDisplayMedia({video: true, audio: false});
+      flujoPantalla = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
     } catch {
       avisoGrabacion.hidden = false;
-      avisoGrabacion.textContent = window.tSeguro("js.soporte.sin_permiso_pantalla");
+      avisoGrabacion.textContent = window.tSeguro(
+        "js.soporte.sin_permiso_pantalla",
+      );
       return;
     }
 
@@ -337,7 +389,10 @@
     descartarGrabacion = false;
     try {
       const tipo = tipoGrabacion();
-      grabador = new MediaRecorder(flujoPantalla, tipo ? {mimeType: tipo} : undefined);
+      grabador = new MediaRecorder(
+        flujoPantalla,
+        tipo ? { mimeType: tipo } : undefined,
+      );
     } catch {
       detenerFlujo();
       grabador = null;
@@ -353,8 +408,11 @@
       clearInterval(temporizador);
       temporizador = null;
       detenerFlujo();
-      const tipoSalida = grabador && grabador.mimeType ? grabador.mimeType.split(";")[0] : "video/webm";
-      const grabacion = new Blob(trozos, {type: tipoSalida});
+      const tipoSalida =
+        grabador && grabador.mimeType
+          ? grabador.mimeType.split(";")[0]
+          : "video/webm";
+      const grabacion = new Blob(trozos, { type: tipoSalida });
       trozos = [];
       grabador = null;
       avisoGrabacion.hidden = true;
@@ -363,12 +421,17 @@
       if (!descartarGrabacion && grabacion.size) {
         const marca = new Date().toISOString().replace(/[:.]/g, "-");
         agregarArchivos([
-          new File([grabacion], "pantalla-" + marca + ".webm", {type: "video/webm", lastModified: Date.now()}),
+          new File([grabacion], "pantalla-" + marca + ".webm", {
+            type: "video/webm",
+            lastModified: Date.now(),
+          }),
         ]);
       }
       descartarGrabacion = false;
     });
-    flujoPantalla.getVideoTracks().forEach((pista) => pista.addEventListener("ended", pararGrabacion));
+    flujoPantalla
+      .getVideoTracks()
+      .forEach((pista) => pista.addEventListener("ended", pararGrabacion));
 
     grabador.start(1000);
     segundos = 0;
@@ -401,7 +464,9 @@
         grabador = null;
         restaurarBotonGrabar();
         avisoGrabacion.hidden = false;
-        avisoGrabacion.textContent = window.tSeguro("js.soporte.no_iniciar_grabacion");
+        avisoGrabacion.textContent = window.tSeguro(
+          "js.soporte.no_iniciar_grabacion",
+        );
       });
     });
     botonCancelar.addEventListener("click", () => {
@@ -422,13 +487,20 @@
     }
 
     const titulo = form.querySelector("input[name=title]").value.trim();
-    const descripcion = form.querySelector("textarea[name=description]").value.trim();
+    const descripcion = form
+      .querySelector("textarea[name=description]")
+      .value.trim();
     const problemas = [];
-    if (titulo.length < 5) problemas.push(window.tSeguro("js.soporte.titulo_corto"));
-    if (titulo.length > 160) problemas.push(window.tSeguro("js.soporte.titulo_largo"));
-    if (descripcion.length < 20) problemas.push(window.tSeguro("js.soporte.descripcion_corta"));
-    if (descripcion.length > 6000) problemas.push(window.tSeguro("js.soporte.descripcion_larga"));
-    if (!campoConsentimiento.checked) problemas.push(window.tSeguro("js.soporte.consentimiento"));
+    if (titulo.length < 5)
+      problemas.push(window.tSeguro("js.soporte.titulo_corto"));
+    if (titulo.length > 160)
+      problemas.push(window.tSeguro("js.soporte.titulo_largo"));
+    if (descripcion.length < 20)
+      problemas.push(window.tSeguro("js.soporte.descripcion_corta"));
+    if (descripcion.length > 6000)
+      problemas.push(window.tSeguro("js.soporte.descripcion_larga"));
+    if (!campoConsentimiento.checked)
+      problemas.push(window.tSeguro("js.soporte.consentimiento"));
     if (problemas.length) {
       mostrarError(problemas);
       return;
@@ -451,7 +523,10 @@
         datos.append("archivos", archivo, archivo.name);
       }
 
-      const respuesta = await fetch("/api/feedback", {method: "POST", body: datos});
+      const respuesta = await fetch("/api/feedback", {
+        method: "POST",
+        body: datos,
+      });
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
         mostrarError([cuerpo.detail || window.tSeguro("js.soporte.no_enviar")]);
@@ -467,7 +542,11 @@
       }
       mostrarEnviado(cuerpo);
     } catch {
-      mostrarError([window.tSeguro("js.soporte.no_enviar_red", {conexion: AVISO_SIN_CONEXION})]);
+      mostrarError([
+        window.tSeguro("js.soporte.no_enviar_red", {
+          conexion: AVISO_SIN_CONEXION,
+        }),
+      ]);
     } finally {
       botonEnviar.disabled = false;
       botonEnviar.textContent = etiquetaEnviar;

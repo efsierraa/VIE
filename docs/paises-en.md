@@ -191,7 +191,7 @@ the selector's five options, Canada's localized label, and no horizontal overflo
    `app/documentos.py` and `app/static/js/identificacion.js`. The profile states which
    types have a reader; those without one keep manual number and photo.
 5. **Tests:** add cases for mobile normalization, documents, labels, time zone, and
-   selector rendering. Keep `python -m pytest -q` and `node --check` green.
+   selector rendering. Keep `python -m pytest -q` and `bun check` green.
 6. **Documentation:** update this file, `docs/documentos-identidad.md`,
    `docs/whatsapp-twilio.md`, `README.md`, and `/acerca`, in all four languages.
 
@@ -214,7 +214,7 @@ documentation: the app does not show incomplete countries.
   owner building's profile (Colombia regression and Canada case).
 - `tests/test_idiomas.py`: parity of the four catalogs and new keys for Canada, `PID`, and
   zones.
-- `tests/test_sintaxis_js.py`: `node --check` for every JS file.
+- `tests/test_sintaxis_js.py`: `bun check` for every JS file.
 - `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil`:
-  runs `identificacion.js` in Node with a minimal DOM and checks the options and default
+  runs `identificacion.js` in Bun with a minimal DOM and checks the options and default
   type when the profile or `tipos` is missing.

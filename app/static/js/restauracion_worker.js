@@ -52,21 +52,27 @@ function cargarModulos(mensaje) {
     }
     if (!cargadoModulo) {
       const urlModulo = urlModuloVersionada(mensaje.urlModulo, RUTA_MODULO);
-      if (!urlModulo) throw new Error("URL versionada de restauración inválida");
+      if (!urlModulo)
+        throw new Error("URL versionada de restauración inválida");
       importScripts(urlModulo);
       cargadoModulo = true;
     }
   } catch (err) {
-    const error = new Error("No se pudieron cargar los módulos de restauración: "
-      + (err && err.message ? err.message : err));
+    const error = new Error(
+      "No se pudieron cargar los módulos de restauración: " +
+        (err && err.message ? err.message : err),
+    );
     error.codigo = "modulo-no-carga";
     throw error;
   }
   RB = self.RestauracionBarras;
   util = self.EscaneoBarras && self.EscaneoBarras.utilidades;
-  if (!RB || !util) throw new Error("Los módulos de restauración no se cargaron en el worker");
-  if (typeof RB._privado.restaurarPerfilNormalizado !== "function"
-    || typeof RB.decodificarPerfilCompleto !== "function") {
+  if (!RB || !util)
+    throw new Error("Los módulos de restauración no se cargaron en el worker");
+  if (
+    typeof RB._privado.restaurarPerfilNormalizado !== "function" ||
+    typeof RB.decodificarPerfilCompleto !== "function"
+  ) {
     throw new Error("La API del worker de restauración está incompleta");
   }
 }
@@ -75,7 +81,9 @@ function crearModeloWorker(mensaje) {
   const existente = modelos.get(mensaje.clave);
   if (existente) return existente;
   if (!mensaje.meta || !mensaje.pesos) {
-    throw new Error("Faltan los pesos del modelo " + mensaje.clave + " en el worker");
+    throw new Error(
+      "Faltan los pesos del modelo " + mensaje.clave + " en el worker",
+    );
   }
   const red = RB._privado.leerPesos(mensaje.meta, mensaje.pesos);
   const modelo = { meta: mensaje.meta, red };
@@ -87,17 +95,19 @@ function crearModeloWorker(mensaje) {
 
 function restaurar(mensaje) {
   const modelo = crearModeloWorker(mensaje);
-  const perfil = mensaje.perfil instanceof Float32Array
-    ? mensaje.perfil
-    : Float32Array.from(mensaje.perfil || []);
+  const perfil =
+    mensaje.perfil instanceof Float32Array
+      ? mensaje.perfil
+      : Float32Array.from(mensaje.perfil || []);
   const restaurado = RB._privado.restaurarPerfilNormalizado(modelo, perfil);
   return { restaurado, transferir: [restaurado.buffer] };
 }
 
 function decodificar(mensaje) {
-  const restaurado = mensaje.restaurado instanceof Float32Array
-    ? mensaje.restaurado
-    : Float32Array.from(mensaje.restaurado || []);
+  const restaurado =
+    mensaje.restaurado instanceof Float32Array
+      ? mensaje.restaurado
+      : Float32Array.from(mensaje.restaurado || []);
   if (mensaje.modo === "legado") {
     return {
       resultado: RB.decodificarPerfilLegado(restaurado, {
@@ -138,7 +148,12 @@ self.onmessage = (evento) => {
     }
     if (mensaje.tipo === "decodificar") {
       const salida = decodificar(mensaje);
-      self.postMessage({ tipo: "resultado", id, ok: true, resultado: salida.resultado });
+      self.postMessage({
+        tipo: "resultado",
+        id,
+        ok: true,
+        resultado: salida.resultado,
+      });
       return;
     }
     if (mensaje.tipo === "liberar") {

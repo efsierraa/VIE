@@ -54,14 +54,17 @@
     if (!datos || !destino || !total) return 0;
     const n = Math.min(total, destino.length, Math.floor(datos.length / 4));
     for (let i = 0, j = 0; i < n; i += 1, j += 4) {
-      destino[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+      destino[i] =
+        (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
     }
     return n;
   }
 
   function roiEntero(roi, ancho, alto) {
-    if (!roi || typeof roi !== "object") return { x0: 0, y0: 0, x1: ancho, y1: alto };
-    const esNumero = (valor) => typeof valor === "number" && Number.isFinite(valor);
+    if (!roi || typeof roi !== "object")
+      return { x0: 0, y0: 0, x1: ancho, y1: alto };
+    const esNumero = (valor) =>
+      typeof valor === "number" && Number.isFinite(valor);
     const x0 = esNumero(roi.x0) ? Math.floor(roi.x0) : 0;
     const y0 = esNumero(roi.y0) ? Math.floor(roi.y0) : 0;
     const x1 = esNumero(roi.x1) ? Math.ceil(roi.x1) : ancho;
@@ -70,19 +73,29 @@
     const derecha = Math.max(0, Math.min(ancho, x1));
     const arriba = Math.max(0, Math.min(alto, y0));
     const abajo = Math.max(0, Math.min(alto, y1));
-    if (derecha - izquierda < 4 || abajo - arriba < 4) return { x0: 0, y0: 0, x1: ancho, y1: alto };
+    if (derecha - izquierda < 4 || abajo - arriba < 4)
+      return { x0: 0, y0: 0, x1: ancho, y1: alto };
     return { x0: izquierda, y0: arriba, x1: derecha, y1: abajo };
   }
 
   // Mide el gradiente medio de la zona (o del cuadro completo). Un cuadro
   // desenfocado o movido tiene menos cambios de intensidad que uno nítido.
   function evaluarNitidez(cuadro, ancho, alto, opciones = {}) {
-    if (!cuadro || !Number.isInteger(ancho) || !Number.isInteger(alto) || ancho < 4 || alto < 4) return 0;
-    if (typeof cuadro.length !== "number" || cuadro.length < ancho * alto) return 0;
+    if (
+      !cuadro ||
+      !Number.isInteger(ancho) ||
+      !Number.isInteger(alto) ||
+      ancho < 4 ||
+      alto < 4
+    )
+      return 0;
+    if (typeof cuadro.length !== "number" || cuadro.length < ancho * alto)
+      return 0;
     const roi = roiEntero(opciones.roi, ancho, alto);
-    const paso = Number.isFinite(opciones.paso) && opciones.paso > 0
-      ? Math.max(1, Math.round(opciones.paso))
-      : Math.max(1, Math.round(Math.max(ancho, alto) / MAX_LADO_BUSQUEDA));
+    const paso =
+      Number.isFinite(opciones.paso) && opciones.paso > 0
+        ? Math.max(1, Math.round(opciones.paso))
+        : Math.max(1, Math.round(Math.max(ancho, alto) / MAX_LADO_BUSQUEDA));
     // `roiEntero` ya recorta al cuadro; se repite el límite para que un ROI
     // externo inválido no produzca índices fuera de rango ni NaN.
     const xIni = Math.max(paso, roi.x0 + paso);
@@ -98,8 +111,9 @@
       const abajo = base + paso * ancho;
       for (let x = xIni; x < xFin; x += paso) {
         const p = base + x;
-        suma += Math.abs(cuadro[p + paso] - cuadro[p - paso])
-          + Math.abs(cuadro[arriba + x] - cuadro[abajo + x]);
+        suma +=
+          Math.abs(cuadro[p + paso] - cuadro[p - paso]) +
+          Math.abs(cuadro[arriba + x] - cuadro[abajo + x]);
         n += 1;
       }
     }
@@ -156,7 +170,10 @@
   function bloquesGruesos(refRed, objRed, radioNivel, rejilla) {
     const { datos: ref, w, h } = refRed;
     const obj = objRed.datos;
-    const radio = Math.max(1, Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)));
+    const radio = Math.max(
+      1,
+      Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)),
+    );
     let mejor = Infinity;
     let mejorX = 0;
     let mejorY = 0;
@@ -185,10 +202,22 @@
       }
     }
     const encontrado = Number.isFinite(mejor);
-    return { x: mejorX, y: mejorY, costo: encontrado ? mejor : Infinity, encontrado };
+    return {
+      x: mejorX,
+      y: mejorY,
+      costo: encontrado ? mejor : Infinity,
+      encontrado,
+    };
   }
 
-  function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = REGISTRO.iteraciones) {
+  function refinarLK(
+    refRed,
+    objRed,
+    objGrad,
+    inicialX,
+    inicialY,
+    iteraciones = REGISTRO.iteraciones,
+  ) {
     const { datos: ref, w, h } = refRed;
     const obj = objRed.datos;
     const gxMap = objGrad.gx;
@@ -219,17 +248,26 @@
           const b = obj[base + 1];
           const c = obj[base + w];
           const e = obj[base + w + 1];
-          const valor = a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+          const valor =
+            a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
           const ga = gxMap[base];
           const gb = gxMap[base + 1];
           const gc = gxMap[base + w];
           const ge = gxMap[base + w + 1];
-          const gx = ga + (gb - ga) * fx + (gc - ga) * fy + (ga - gb - gc + ge) * fx * fy;
+          const gx =
+            ga +
+            (gb - ga) * fx +
+            (gc - ga) * fy +
+            (ga - gb - gc + ge) * fx * fy;
           const ha = gyMap[base];
           const hb = gyMap[base + 1];
           const hc = gyMap[base + w];
           const he = gyMap[base + w + 1];
-          const gy = ha + (hb - ha) * fx + (hc - ha) * fy + (ha - hb - hc + he) * fx * fy;
+          const gy =
+            ha +
+            (hb - ha) * fx +
+            (hc - ha) * fy +
+            (ha - hb - hc + he) * fx * fy;
           if (gx * gx + gy * gy < REGISTRO.gradienteMinimo) continue;
           const error = ref[y * w + x] - valor;
           gxx += gx * gx;
@@ -243,8 +281,16 @@
       if (n < REGISTRO.muestrasMinimas) break;
       const det = gxx * gyy - gxy * gxy;
       if (Math.abs(det) < REGISTRO.determinanteMinimo) break;
-      const dx = limitar((gyy * gxt - gxy * gyt) / det, -REGISTRO.pasoMaximo, REGISTRO.pasoMaximo);
-      const dy = limitar((gxx * gyt - gxy * gxt) / det, -REGISTRO.pasoMaximo, REGISTRO.pasoMaximo);
+      const dx = limitar(
+        (gyy * gxt - gxy * gyt) / det,
+        -REGISTRO.pasoMaximo,
+        REGISTRO.pasoMaximo,
+      );
+      const dy = limitar(
+        (gxx * gyt - gxy * gxt) / det,
+        -REGISTRO.pasoMaximo,
+        REGISTRO.pasoMaximo,
+      );
       sx += dx;
       sy += dy;
       if (Math.abs(dx) + Math.abs(dy) < REGISTRO.pasoConvergencia) break;
@@ -272,13 +318,31 @@
   // Desplazamiento del contenido de `objetivo` respecto de `referencia`:
   // `objetivo(x + dx, y + dy)` se parece a `referencia(x, y)`. El signo es el
   // mismo que usa `componerFusion` al muestrear cada cuadro en la referencia.
-  function estimarDesplazamiento(refRed, objRed, radioPx, factorGrueso, factorFino) {
+  function estimarDesplazamiento(
+    refRed,
+    objRed,
+    radioPx,
+    factorGrueso,
+    factorFino,
+  ) {
     const radioGrueso = Math.max(1, Math.ceil(radioPx / factorGrueso));
-    const grueso = bloquesGruesos(refRed.grueso, objRed.grueso, radioGrueso, refRed.rejilla);
+    const grueso = bloquesGruesos(
+      refRed.grueso,
+      objRed.grueso,
+      radioGrueso,
+      refRed.rejilla,
+    );
     const inicialX = (grueso.x * factorGrueso) / factorFino;
     const inicialY = (grueso.y * factorGrueso) / factorFino;
-    if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
-    const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY);
+    if (!grueso.encontrado)
+      return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
+    const fino = refinarLK(
+      refRed.fino,
+      objRed.fino,
+      objRed.grad,
+      inicialX,
+      inicialY,
+    );
     return {
       dx: fino.x * factorFino,
       dy: fino.y * factorFino,
@@ -301,7 +365,15 @@
     });
   }
 
-  function componerFusion(cuadros, referencia, desplazamientos, pesos, ancho, alto, roi) {
+  function componerFusion(
+    cuadros,
+    referencia,
+    desplazamientos,
+    pesos,
+    ancho,
+    alto,
+    roi,
+  ) {
     const salida = new Uint8Array(referencia);
     const area = roiEntero(roi, ancho, alto);
     const anchoRoi = area.x1 - area.x0;
@@ -311,7 +383,13 @@
     for (let k = 0; k < cuadros.length; k += 1) {
       const cuadro = cuadros[k];
       const peso = Number.isFinite(pesos[k]) ? pesos[k] : 0;
-      if (!cuadro || typeof cuadro.length !== "number" || cuadro.length < ancho * alto || !(peso > 0)) continue;
+      if (
+        !cuadro ||
+        typeof cuadro.length !== "number" ||
+        cuadro.length < ancho * alto ||
+        !(peso > 0)
+      )
+        continue;
       const despl = desplazamientos[k] || [0, 0];
       // Se redondea a píxel entero para no introducir el suavizado bilineal
       // que difumina módulos de 1,6–2,4 px; el banco mide que la fusión
@@ -337,7 +415,10 @@
       const baseSalida = y * ancho;
       for (let x = area.x0; x < area.x1; x += 1) {
         const p = base + (x - area.x0);
-        if (pesoAcumulado[p] > 0) salida[baseSalida + x] = Math.round(limitar(acumulado[p] / pesoAcumulado[p], 0, 255));
+        if (pesoAcumulado[p] > 0)
+          salida[baseSalida + x] = Math.round(
+            limitar(acumulado[p] / pesoAcumulado[p], 0, 255),
+          );
       }
     }
     return salida;
@@ -349,16 +430,25 @@
     if (!Array.isArray(cuadros) || cuadros.length === 0) {
       throw new Error("estabilizarRafaga: faltan cuadros");
     }
-    if (!Number.isInteger(ancho) || !Number.isInteger(alto) || ancho < 4 || alto < 4) {
+    if (
+      !Number.isInteger(ancho) ||
+      !Number.isInteger(alto) ||
+      ancho < 4 ||
+      alto < 4
+    ) {
       throw new Error("estabilizarRafaga: dimensiones inválidas");
     }
-    const maxCuadros = Number.isFinite(opciones.maxCuadros) && opciones.maxCuadros >= 1
-      ? Math.floor(opciones.maxCuadros)
-      : 4;
+    const maxCuadros =
+      Number.isFinite(opciones.maxCuadros) && opciones.maxCuadros >= 1
+        ? Math.floor(opciones.maxCuadros)
+        : 4;
     const validos = cuadros
-      .filter((c) => c && typeof c.length === "number" && c.length >= ancho * alto)
+      .filter(
+        (c) => c && typeof c.length === "number" && c.length >= ancho * alto,
+      )
       .slice(0, maxCuadros);
-    if (validos.length === 0) throw new Error("estabilizarRafaga: cuadros inválidos");
+    if (validos.length === 0)
+      throw new Error("estabilizarRafaga: cuadros inválidos");
     const roi = roiEntero(opciones.roi, ancho, alto);
     const puntajes = validos.map((cuadro) => {
       const valor = evaluarNitidez(cuadro, ancho, alto, { ...opciones, roi });
@@ -388,14 +478,31 @@
     const maxDesplazamiento = Number.isFinite(opciones.maxDesplazamiento)
       ? opciones.maxDesplazamiento
       : Math.max(8, maxLado * 0.25);
-    const { reducidos, factorGrueso, factorFino } = crearReducidos(validos, ancho, alto);
+    const { reducidos, factorGrueso, factorFino } = crearReducidos(
+      validos,
+      ancho,
+      alto,
+    );
     const desplazamientos = validos.map((_, i) => {
       if (i === indiceNitido) return [0, 0];
-      const est = estimarDesplazamiento(reducidos[indiceNitido], reducidos[i], radio, factorGrueso, factorFino);
-      if (!est.encontrado || Math.abs(est.dx) > maxDesplazamiento || Math.abs(est.dy) > maxDesplazamiento) return [0, 0];
+      const est = estimarDesplazamiento(
+        reducidos[indiceNitido],
+        reducidos[i],
+        radio,
+        factorGrueso,
+        factorFino,
+      );
+      if (
+        !est.encontrado ||
+        Math.abs(est.dx) > maxDesplazamiento ||
+        Math.abs(est.dy) > maxDesplazamiento
+      )
+        return [0, 0];
       return [est.dx, est.dy];
     });
-    const hayMovimiento = desplazamientos.some(([dx, dy]) => Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5);
+    const hayMovimiento = desplazamientos.some(
+      ([dx, dy]) => Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5,
+    );
     if (!hayMovimiento) {
       return { ...base, desplazamientos, nitidezFusion: null };
     }
@@ -405,19 +512,47 @@
     // ni medir un gradiente artificial en el borde.
     let margen = 1;
     for (let i = 0; i < desplazamientos.length; i += 1) {
-      margen = Math.max(margen, Math.ceil(Math.abs(desplazamientos[i][0])), Math.ceil(Math.abs(desplazamientos[i][1])));
+      margen = Math.max(
+        margen,
+        Math.ceil(Math.abs(desplazamientos[i][0])),
+        Math.ceil(Math.abs(desplazamientos[i][1])),
+      );
     }
     let roiNitidez = roi;
     if (roi.x1 - roi.x0 > margen * 2 && roi.y1 - roi.y0 > margen * 2) {
-      roiNitidez = { x0: roi.x0 + margen, y0: roi.y0 + margen, x1: roi.x1 - margen, y1: roi.y1 - margen };
+      roiNitidez = {
+        x0: roi.x0 + margen,
+        y0: roi.y0 + margen,
+        x1: roi.x1 - margen,
+        y1: roi.y1 - margen,
+      };
     }
-    const fusion = componerFusion(validos, validos[indiceNitido], desplazamientos, pesos, ancho, alto, roiNitidez);
-    const nitidezRefRoi = evaluarNitidez(validos[indiceNitido], ancho, alto, { ...opciones, roi: roiNitidez });
-    const nitidezFusionRoi = evaluarNitidez(fusion, ancho, alto, { ...opciones, roi: roiNitidez });
-    const nitidezFusion = Number.isFinite(nitidezFusionRoi) ? Math.max(0, nitidezFusionRoi) : 0;
+    const fusion = componerFusion(
+      validos,
+      validos[indiceNitido],
+      desplazamientos,
+      pesos,
+      ancho,
+      alto,
+      roiNitidez,
+    );
+    const nitidezRefRoi = evaluarNitidez(validos[indiceNitido], ancho, alto, {
+      ...opciones,
+      roi: roiNitidez,
+    });
+    const nitidezFusionRoi = evaluarNitidez(fusion, ancho, alto, {
+      ...opciones,
+      roi: roiNitidez,
+    });
+    const nitidezFusion = Number.isFinite(nitidezFusionRoi)
+      ? Math.max(0, nitidezFusionRoi)
+      : 0;
     // Exigir una mejora relativa evita elegir una fusión con costura por una
     // diferencia marginal de nitidez.
-    if (nitidezRefRoi > 0 && nitidezFusion >= nitidezRefRoi * MEJORA_MINIMA_FUSION) {
+    if (
+      nitidezRefRoi > 0 &&
+      nitidezFusion >= nitidezRefRoi * MEJORA_MINIMA_FUSION
+    ) {
       return {
         cuadro: fusion,
         indice: indiceNitido,
@@ -435,7 +570,9 @@
   // Espera al siguiente fotograma del vídeo para armar la ráfaga. Si el vídeo
   // no avanza o no existe la API, resuelve false y el lector sigue con lo que tenga.
   function siguienteFotograma(video, opciones = {}) {
-    const timeoutMs = Number.isFinite(opciones.timeoutMs) ? opciones.timeoutMs : 120;
+    const timeoutMs = Number.isFinite(opciones.timeoutMs)
+      ? opciones.timeoutMs
+      : 120;
     return new Promise((resolver) => {
       if (!video || typeof video.requestVideoFrameCallback !== "function") {
         // Sin la API no se puede saber si el vídeo avanzó: es preferible no
@@ -450,8 +587,15 @@
         if (terminado) return;
         terminado = true;
         if (temporizador !== null) clearTimeout(temporizador);
-        if (id !== null && typeof video.cancelVideoFrameCallback === "function") {
-          try { video.cancelVideoFrameCallback(id); } catch (err) { console.error("cancelar espera de cuadro:", err); }
+        if (
+          id !== null &&
+          typeof video.cancelVideoFrameCallback === "function"
+        ) {
+          try {
+            video.cancelVideoFrameCallback(id);
+          } catch (err) {
+            console.error("cancelar espera de cuadro:", err);
+          }
         }
         resolver(ok);
       };

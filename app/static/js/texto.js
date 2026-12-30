@@ -19,8 +19,10 @@
       const codigo = valor.charCodeAt(corte - 1);
       const siguiente = valor.charCodeAt(corte);
       if (
-        codigo >= 0xd800 && codigo <= 0xdbff
-        && siguiente >= 0xdc00 && siguiente <= 0xdfff
+        codigo >= 0xd800 &&
+        codigo <= 0xdbff &&
+        siguiente >= 0xdc00 &&
+        siguiente <= 0xdfff
       ) {
         corte -= 1;
       }

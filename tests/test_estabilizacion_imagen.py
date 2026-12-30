@@ -1,6 +1,6 @@
 """Pruebas del módulo de estabilización de imagen del lector de códigos.
 
-Las pruebas puras corren en Node sobre cuadros sintéticos y un localStorage
+Las pruebas puras corren en Bun sobre cuadros sintéticos y un localStorage
 simulado. La integración usa el lector EscaneoBarras con vídeo y canvas
 falsos; no requieren cámara ni navegador.
 """
@@ -16,20 +16,20 @@ PATRON_GUIA = Path("tests/test_escaneo_barras.py").read_text(encoding="utf-8").s
 PATRON_GUIA = "".join(parte.strip().strip('"') for parte in PATRON_GUIA.splitlines() if parte.strip())
 
 
-def _node(script: str) -> dict:
+def _bun(script: str) -> dict:
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=RAIZ,
         capture_output=True,
         text=True,
         timeout=60,
     )
-    assert r.returncode == 0, f"node falló:\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}"
+    assert r.returncode == 0, f"bun falló:\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}"
     salida = r.stdout.strip().splitlines()
     return json.loads(salida[-1] if salida else "{}")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_modulo_estabilizacion_preferencia_nitidez_registro_y_espera():
     script = r"""
 global.window = {};
@@ -114,7 +114,7 @@ salida.error_vacio = errorVacio.includes("faltan cuadros");
   process.stdout.write(JSON.stringify(salida));
 })();
 """
-    datos = _node(script)
+    datos = _bun(script)
     assert datos["activa_por_defecto"] is False
     assert datos["guardar_true"] is True
     assert datos["activa_true"] is True
@@ -142,7 +142,7 @@ salida.error_vacio = errorVacio.includes("faltan cuadros");
         assert abs(dy - esperado_y) < 2.5, (i, dy, esperado_y)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_lector_usa_rafaga_si_la_preferencia_esta_activa_y_lee_codigo_y_qr():
     script = r"""
 global.window = {};
@@ -283,7 +283,7 @@ global.document = { createElement() { return crearLienzo(); } };
 })();
 """
     script = script.replace("__PATRON__", json.dumps(PATRON_GUIA))
-    datos = _node(script)
+    datos = _bun(script)
     assert datos["qrMotivo"] == "lectura"
     assert datos["qrValor"] == "TOKEN-QR-ESTABILIZADO"
     assert datos["qrLlamadas"] == 1
@@ -298,7 +298,7 @@ global.document = { createElement() { return crearLienzo(); } };
     assert datos["metodo"] in ("nitido", "fusion")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_lector_sin_preferencia_no_arma_rafaga_ni_llama_qr():
     script = r"""
 global.window = {};
@@ -357,7 +357,7 @@ const video = {
   }));
 })();
 """
-    datos = _node(script)
+    datos = _bun(script)
     assert datos["motivo"] == "sin-lectura"
     assert datos["valor"] is None
     assert datos["qrLlamadas"] == 0

@@ -6,10 +6,17 @@
 
 // Nombre completo en texto plano traducido; el marcado vive aquí, no en el catálogo.
 function htmlNombrePersona(nombres, apellidos, nombreCompleto) {
-  if (!nombres) return '<strong>' + esc(nombreCompleto || "—") + '</strong>';
-  return esc(window.tSeguro("js.porteria.nombres")) + ': ' + esc(nombres)
-    + ' · <strong>' + esc(window.tSeguro("js.porteria.apellidos")) + ': '
-    + esc(apellidos || "—") + '</strong>';
+  if (!nombres) return "<strong>" + esc(nombreCompleto || "—") + "</strong>";
+  return (
+    esc(window.tSeguro("js.porteria.nombres")) +
+    ": " +
+    esc(nombres) +
+    " · <strong>" +
+    esc(window.tSeguro("js.porteria.apellidos")) +
+    ": " +
+    esc(apellidos || "—") +
+    "</strong>"
+  );
 }
 const MSG_RESPUESTA_INVALIDA = window.tSeguro("js.porteria.respuesta_invalida");
 const TEXTOS_LECTOR_USB = Object.freeze({
@@ -18,20 +25,38 @@ const TEXTOS_LECTOR_USB = Object.freeze({
   guia: window.tSeguro("paquetes.lector_estado_guia"),
   entrega: window.tSeguro("paquetes.lector_estado_entrega"),
 });
-const TEXTO_LECTOR_USB_PROCESANDO = window.tSeguro("js.porteria.lector_procesando");
+const TEXTO_LECTOR_USB_PROCESANDO = window.tSeguro(
+  "js.porteria.lector_procesando",
+);
 const TEXTO_LECTOR_USB_LISTO = window.tSeguro("js.porteria.lector_listo");
 const TEXTO_LECTOR_USB_OCUPADO = window.tSeguro("js.porteria.lector_ocupado");
-const TEXTO_LECTOR_USB_RECHAZADO = window.tSeguro("js.porteria.lector_rechazado");
+const TEXTO_LECTOR_USB_RECHAZADO = window.tSeguro(
+  "js.porteria.lector_rechazado",
+);
 const TEXTO_LECTOR_USB_LARGO = window.tSeguro("js.porteria.lector_largo");
-const TEXTO_LECTOR_USB_GUIA_PREFIJO = window.tSeguro("js.porteria.lector_guia_prefijo");
-const TEXTO_LECTOR_USB_GUIA_ACCIONES = window.tSeguro("js.porteria.lector_guia_acciones");
-const TEXTO_LECTOR_USB_ENTREGA_REVISAR = window.tSeguro("js.porteria.lector_entrega_revisar");
+const TEXTO_LECTOR_USB_GUIA_PREFIJO = window.tSeguro(
+  "js.porteria.lector_guia_prefijo",
+);
+const TEXTO_LECTOR_USB_GUIA_ACCIONES = window.tSeguro(
+  "js.porteria.lector_guia_acciones",
+);
+const TEXTO_LECTOR_USB_ENTREGA_REVISAR = window.tSeguro(
+  "js.porteria.lector_entrega_revisar",
+);
 // Contratos globales consumidos por guarda_ingresos.js y guarda_paquetes.js
 // (scripts clásicos cargados después de porteria.js).
-const TEXTO_ERROR_ESCANEO_CAMARA = window.tSeguro("js.porteria.escaneo_error_camara");
-const TEXTO_ERROR_ESCANEO_MANUAL = window.tSeguro("js.porteria.escaneo_error_manual");
-const TEXTO_ERROR_ESCANEO_PAQUETE = window.tSeguro("js.porteria.escaneo_error_paquete");
-const TEXTO_ERROR_ESCANEO_GUIA = window.tSeguro("js.porteria.escaneo_error_guia");
+const TEXTO_ERROR_ESCANEO_CAMARA = window.tSeguro(
+  "js.porteria.escaneo_error_camara",
+);
+const TEXTO_ERROR_ESCANEO_MANUAL = window.tSeguro(
+  "js.porteria.escaneo_error_manual",
+);
+const TEXTO_ERROR_ESCANEO_PAQUETE = window.tSeguro(
+  "js.porteria.escaneo_error_paquete",
+);
+const TEXTO_ERROR_ESCANEO_GUIA = window.tSeguro(
+  "js.porteria.escaneo_error_guia",
+);
 const TEXTO_ERROR_LECTOR_GUIA = window.tSeguro("js.porteria.lector_guia_error");
 const MS_REINTENTO_CAMARA = 1500;
 
@@ -41,11 +66,16 @@ function actualizarEstadoLectorUsb(texto) {
 }
 
 function crearCapturadorLectorUsb(alEscanear) {
-  if (!window.LectorUSB || typeof window.LectorUSB.crearCapturador !== "function") return null;
+  if (
+    !window.LectorUSB ||
+    typeof window.LectorUSB.crearCapturador !== "function"
+  )
+    return null;
   return window.LectorUSB.crearCapturador({
     alEscanear,
-    alActividad: info => {
-      if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
+    alActividad: (info) => {
+      if (info && info.tipo === "overflow")
+        actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
     },
   });
 }
@@ -64,10 +94,24 @@ function recargarPorteria() {
 function mensajeError(j) {
   if (j && typeof j.detail === "string") return j.detail;
   if (j && Array.isArray(j.detail)) {
-    const mensajes = j.detail.map(d => typeof d === "string" ? d : d && typeof d.msg === "string" ? d.msg : null).filter(Boolean);
+    const mensajes = j.detail
+      .map((d) =>
+        typeof d === "string"
+          ? d
+          : d && typeof d.msg === "string"
+            ? d.msg
+            : null,
+      )
+      .filter(Boolean);
     if (mensajes.length) return mensajes.join("; ");
   }
-  if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
+  if (
+    j &&
+    j.detail &&
+    typeof j.detail === "object" &&
+    typeof j.detail.msg === "string"
+  )
+    return j.detail.msg;
   return window.tSeguro("js.comun.error");
 }
 
@@ -76,11 +120,17 @@ function liberarVideo(destino) {
   const cont = resolverElemento(destino);
   if (!cont) return;
   const video = cont.querySelector("video");
-  if (video && video.srcObject && typeof video.srcObject.getTracks === "function") {
+  if (
+    video &&
+    video.srcObject &&
+    typeof video.srcObject.getTracks === "function"
+  ) {
     try {
-      video.srcObject.getTracks().forEach(track => track.stop());
+      video.srcObject.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
-    } catch (err) { console.error("liberar stream:", err); }
+    } catch (err) {
+      console.error("liberar stream:", err);
+    }
   }
   cont.replaceWith(cont.cloneNode(false));
 }
@@ -89,7 +139,9 @@ function liberarVideo(destino) {
 // La preferencia es del dispositivo/navegador, no de la cuenta. Se guarda solo
 // el deviceId; nunca se envían nombres de dispositivos al servidor.
 const CLAVE_CAMARA_PORTERIA = "vie_camara_id";
-const AVISO_CAMARA_AUTOMATICA = window.tSeguro("js.porteria.camara_automatica_aviso");
+const AVISO_CAMARA_AUTOMATICA = window.tSeguro(
+  "js.porteria.camara_automatica_aviso",
+);
 
 // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
 function leerCamaraGuardada() {
@@ -109,14 +161,23 @@ function leerCamaraGuardada() {
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
 const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
-const TEXTO_SCRIPT_NO_DISPONIBLE = window.tSeguro("js.porteria.script_no_disponible");
-const MENSAJE_SCRIPT_NO_CARGADO = window.tSeguro("js.porteria.script_no_cargado");
-const MENSAJE_SCRIPT_TIEMPO_AGOTADO = window.tSeguro("js.porteria.script_timeout");
+const TEXTO_SCRIPT_NO_DISPONIBLE = window.tSeguro(
+  "js.porteria.script_no_disponible",
+);
+const MENSAJE_SCRIPT_NO_CARGADO = window.tSeguro(
+  "js.porteria.script_no_cargado",
+);
+const MENSAJE_SCRIPT_TIEMPO_AGOTADO = window.tSeguro(
+  "js.porteria.script_timeout",
+);
 let promesaRestauracionBarras = null;
 let falloRestauracion = false;
 let textoRestauracionDesactivada = "";
-const estadoInicialRestauracion = document.getElementById("estado-restauracion");
-if (estadoInicialRestauracion) textoRestauracionDesactivada = estadoInicialRestauracion.textContent.trim();
+const estadoInicialRestauracion = document.getElementById(
+  "estado-restauracion",
+);
+if (estadoInicialRestauracion)
+  textoRestauracionDesactivada = estadoInicialRestauracion.textContent.trim();
 
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
@@ -124,10 +185,17 @@ function apiRestauracionBarras() {
   const tieneLectura = typeof api.restauracionIaActiva === "function";
   const tieneGuardado = typeof api.guardarRestauracionIa === "function";
   const tieneClave = typeof api.CLAVE_RESTAURACION_IA === "string";
-  const tieneTexto = typeof api.textoRestauracionDesactivada === "function"
-    || typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
+  const tieneTexto =
+    typeof api.textoRestauracionDesactivada === "function" ||
+    typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
   const tieneLiberacion = typeof api.liberarModelosCargados === "function";
-  return tieneLectura && tieneGuardado && tieneClave && tieneTexto && tieneLiberacion ? api : null;
+  return tieneLectura &&
+    tieneGuardado &&
+    tieneClave &&
+    tieneTexto &&
+    tieneLiberacion
+    ? api
+    : null;
 }
 
 function claveRestauracionIa() {
@@ -161,7 +229,10 @@ function urlModuloRestauracionValida(url) {
   }
 }
 
-function cargarScript(url, { validar = null, errorInvalido = TEXTO_SCRIPT_NO_DISPONIBLE } = {}) {
+function cargarScript(
+  url,
+  { validar = null, errorInvalido = TEXTO_SCRIPT_NO_DISPONIBLE } = {},
+) {
   return new Promise((resolver, rechazar) => {
     const script = document.createElement("script");
     let terminado = false;
@@ -207,29 +278,37 @@ function cargarRestauracionBarras() {
   if (api) return Promise.resolve(api);
   if (promesaRestauracionBarras) return promesaRestauracionBarras;
   const estado = document.getElementById("estado-restauracion");
-  const url = urlModuloRestauracionValida(estado ? estado.dataset.moduloRestauracion : "");
+  const url = urlModuloRestauracionValida(
+    estado ? estado.dataset.moduloRestauracion : "",
+  );
   if (!url) {
     falloRestauracion = true;
     promesaRestauracionBarras = null;
     actualizarEstadoRestauracion();
-    return Promise.reject(new Error(window.tSeguro("js.porteria.modulo_url_invalida")));
+    return Promise.reject(
+      new Error(window.tSeguro("js.porteria.modulo_url_invalida")),
+    );
   }
   promesaRestauracionBarras = cargarScript(url, {
     validar: () => Boolean(apiRestauracionBarras()),
     errorInvalido: window.tSeguro("js.porteria.modulo_no_disponible"),
-  }).then(() => {
-    falloRestauracion = false;
-    return apiRestauracionBarras();
-  }).catch((err) => {
-    promesaRestauracionBarras = null;
-    falloRestauracion = true;
-    actualizarEstadoRestauracion();
-    throw err;
-  });
+  })
+    .then(() => {
+      falloRestauracion = false;
+      return apiRestauracionBarras();
+    })
+    .catch((err) => {
+      promesaRestauracionBarras = null;
+      falloRestauracion = true;
+      actualizarEstadoRestauracion();
+      throw err;
+    });
   return promesaRestauracionBarras;
 }
 
-const TEXTO_RESTAURACION_NO_DISPONIBLE = window.tSeguro("js.porteria.restauracion_no_disponible");
+const TEXTO_RESTAURACION_NO_DISPONIBLE = window.tSeguro(
+  "js.porteria.restauracion_no_disponible",
+);
 
 async function cargarRestauracionBarrasSiActiva() {
   if (!preferenciaRestauracionIaActiva()) return "";
@@ -255,9 +334,12 @@ function actualizarEstadoRestauracion() {
     estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
     return;
   }
-  const textoApi = api && typeof api.textoRestauracionDesactivada === "function"
-    ? api.textoRestauracionDesactivada()
-    : (api && typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string" ? api.TEXTO_RESTAURACION_DESACTIVADA : "");
+  const textoApi =
+    api && typeof api.textoRestauracionDesactivada === "function"
+      ? api.textoRestauracionDesactivada()
+      : api && typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string"
+        ? api.TEXTO_RESTAURACION_DESACTIVADA
+        : "";
   const texto = textoApi || textoRestauracionDesactivada;
   estado.textContent = texto;
   estado.hidden = activa || !texto;
@@ -308,22 +390,31 @@ function elementosIndicadorCamara(visor) {
   const clave = typeof visor === "string" ? visor : null;
   if (clave) {
     const guardado = cacheIndicadorCamara.get(clave);
-    if (guardado && guardado.vista.isConnected
-      && guardado.indicador && guardado.indicador.isConnected
-      && guardado.texto && guardado.texto.isConnected) {
+    if (
+      guardado &&
+      guardado.vista.isConnected &&
+      guardado.indicador &&
+      guardado.indicador.isConnected &&
+      guardado.texto &&
+      guardado.texto.isConnected
+    ) {
       return guardado;
     }
     cacheIndicadorCamara.delete(clave);
   }
   const raiz = resolverElemento(visor);
-  const vista = raiz && typeof raiz.closest === "function"
-    ? (raiz.closest("[data-vista-camara]") || raiz.closest(".camara-vista"))
-    : null;
+  const vista =
+    raiz && typeof raiz.closest === "function"
+      ? raiz.closest("[data-vista-camara]") || raiz.closest(".camara-vista")
+      : null;
   if (!vista) {
     const claveAviso = typeof visor === "string" ? visor : visor;
     if (!visoresSinVistaAvisados.has(claveAviso)) {
       visoresSinVistaAvisados.add(claveAviso);
-      console.warn("No se encontró .camara-vista para el semáforo de cámara:", visor);
+      console.warn(
+        "No se encontró .camara-vista para el semáforo de cámara:",
+        visor,
+      );
     }
     return null;
   }
@@ -338,7 +429,8 @@ function elementosIndicadorCamara(visor) {
 
 function aplicarEstadoIndicadorCamara(elementos, estado) {
   if (!elementos) return;
-  if (elementos.vista.dataset.estado !== estado) elementos.vista.dataset.estado = estado;
+  if (elementos.vista.dataset.estado !== estado)
+    elementos.vista.dataset.estado = estado;
   if (elementos.indicador && elementos.indicador.dataset.estado !== estado) {
     elementos.indicador.dataset.estado = estado;
   }
@@ -349,9 +441,17 @@ function estadoIndicadorValido(estado) {
 }
 
 function estadoIndicadorCamara(resultado) {
-  if (!resultado || !resultado.ejecutado || resultado.error || resultado.motivo === "error") return "rojo";
+  if (
+    !resultado ||
+    !resultado.ejecutado ||
+    resultado.error ||
+    resultado.motivo === "error"
+  )
+    return "rojo";
   if (resultado.valor) return "rojo";
-  return estadoIndicadorValido(resultado.estadoFoco) ? resultado.estadoFoco : "rojo";
+  return estadoIndicadorValido(resultado.estadoFoco)
+    ? resultado.estadoFoco
+    : "rojo";
 }
 
 function fijarIndicadorCamara(visor, estado) {
@@ -363,7 +463,8 @@ function fijarIndicadorCamara(visor, estado) {
     elementos.indicador.classList.remove("hidden");
   }
   const texto = TEXTOS_INDICADOR_CAMARA[valido];
-  if (elementos.texto && elementos.texto.textContent !== texto) elementos.texto.textContent = texto;
+  if (elementos.texto && elementos.texto.textContent !== texto)
+    elementos.texto.textContent = texto;
 }
 
 function ocultarIndicadorCamara(visor) {
@@ -426,7 +527,12 @@ function videoDeContenedor(contenedorId) {
 // Aplica enfoque, exposición y balance de blancos continuos cuando la pista
 // los expone; una cámara que no los trae sigue funcionando igual.
 function aplicarControlesCamara(pista) {
-  if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
+  if (
+    !pista ||
+    typeof pista.getCapabilities !== "function" ||
+    typeof pista.applyConstraints !== "function"
+  )
+    return;
   let capacidades;
   try {
     capacidades = pista.getCapabilities();
@@ -441,7 +547,8 @@ function aplicarControlesCamara(pista) {
     ["whiteBalanceMode", "continuous"],
   ]) {
     const modos = capacidades && capacidades[clave];
-    if (Array.isArray(modos) && modos.includes(valor)) modosContinuos.push([clave, valor]);
+    if (Array.isArray(modos) && modos.includes(valor))
+      modosContinuos.push([clave, valor]);
   }
   if (!modosContinuos.length) return;
   (async () => {
@@ -456,7 +563,12 @@ function aplicarControlesCamara(pista) {
 }
 
 function aplicarControlesCamaraDeVideo(video) {
-  if (!video || !video.srcObject || typeof video.srcObject.getVideoTracks !== "function") return;
+  if (
+    !video ||
+    !video.srcObject ||
+    typeof video.srcObject.getVideoTracks !== "function"
+  )
+    return;
   aplicarControlesCamara(video.srcObject.getVideoTracks()[0] ?? null);
 }
 
@@ -464,7 +576,9 @@ async function crearDetectorCodigo(formatos) {
   if (typeof BarcodeDetector !== "function") return null;
   try {
     const soportados = await BarcodeDetector.getSupportedFormats();
-    const filtrados = formatos.filter((formato) => soportados.includes(formato));
+    const filtrados = formatos.filter((formato) =>
+      soportados.includes(formato),
+    );
     if (!filtrados.length) return null;
     return new BarcodeDetector({ formats: filtrados });
   } catch (err) {
@@ -474,10 +588,17 @@ async function crearDetectorCodigo(formatos) {
 }
 
 function errorLectorBarras(mensaje, causa) {
-  const err = new Error(mensaje, causa !== undefined ? { cause: causa } : undefined);
+  const err = new Error(
+    mensaje,
+    causa !== undefined ? { cause: causa } : undefined,
+  );
   err.name = "LectorBarrasError";
   if (causa !== undefined && !("cause" in err)) {
-    Object.defineProperty(err, "cause", { value: causa, writable: true, configurable: true });
+    Object.defineProperty(err, "cause", {
+      value: causa,
+      writable: true,
+      configurable: true,
+    });
   }
   return err;
 }
@@ -529,8 +650,13 @@ function crearManejadorErroresEscaneo({
 // reproduciendo la cámara, mide el foco en cada vuelta y actualiza el mismo
 // semáforo cuando se le pasa el visor.
 function crearBucleLectorBarras(video, opciones = {}) {
-  if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
-    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_cargado"));
+  if (
+    !window.EscaneoBarras ||
+    typeof window.EscaneoBarras.crearLector !== "function"
+  ) {
+    throw errorLectorBarras(
+      window.tSeguro("js.porteria.lector_barras_no_cargado"),
+    );
   }
   const {
     detector = null,
@@ -544,9 +670,17 @@ function crearBucleLectorBarras(video, opciones = {}) {
   } = opciones;
   let lector;
   try {
-    lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto, decodificarQr });
+    lector = window.EscaneoBarras.crearLector({
+      video,
+      detector,
+      validarTexto,
+      decodificarQr,
+    });
   } catch (err) {
-    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_crear"), err);
+    throw errorLectorBarras(
+      window.tSeguro("js.porteria.lector_barras_no_crear"),
+      err,
+    );
   }
   let pausado = false;
   let detenido = false;
@@ -567,17 +701,20 @@ function crearBucleLectorBarras(video, opciones = {}) {
     let temporizador = null;
     const promesa = Promise.resolve().then(() => lector.detectar());
     deteccionPendiente = promesa;
-    promesa.finally(() => { if (deteccionPendiente === promesa) deteccionPendiente = null; }).catch(() => {});
+    promesa
+      .finally(() => {
+        if (deteccionPendiente === promesa) deteccionPendiente = null;
+      })
+      .catch(() => {});
     return Promise.race([
       promesa,
       new Promise((_, rechazar) => {
-        temporizador = setTimeout(
-          () => {
-            if (deteccionPendiente === promesa) deteccionPendiente = null;
-            rechazar(new Error(window.tSeguro("js.porteria.lector_barras_timeout")));
-          },
-          TIEMPO_MAX_DETECTAR_MS
-        );
+        temporizador = setTimeout(() => {
+          if (deteccionPendiente === promesa) deteccionPendiente = null;
+          rechazar(
+            new Error(window.tSeguro("js.porteria.lector_barras_timeout")),
+          );
+        }, TIEMPO_MAX_DETECTAR_MS);
       }),
     ]).finally(() => clearTimeout(temporizador));
   }
@@ -585,7 +722,13 @@ function crearBucleLectorBarras(video, opciones = {}) {
     timer = null;
     if (detenido) return;
     const oculto = typeof document !== "undefined" && document.hidden;
-    if (!pausado && !enVuelo && !deteccionPendiente && !oculto && !(typeof video.readyState === "number" && video.readyState < 2)) {
+    if (
+      !pausado &&
+      !enVuelo &&
+      !deteccionPendiente &&
+      !oculto &&
+      !(typeof video.readyState === "number" && video.readyState < 2)
+    ) {
       enVuelo = true;
       let resultado = null;
       try {
@@ -609,14 +752,17 @@ function crearBucleLectorBarras(video, opciones = {}) {
         if (resultado.valor && alValor && !pausado && !detenido) {
           const texto = String(resultado.valor);
           const ahora = Date.now();
-          const repetido = texto === ultimoValor && ahora - ultimoValorMs < DEDUPE_LECTURA_MS;
+          const repetido =
+            texto === ultimoValor && ahora - ultimoValorMs < DEDUPE_LECTURA_MS;
           if (!repetido) {
             ultimoValor = texto;
             ultimoValorMs = ahora;
             try {
               const retorno = alValor(texto);
               if (retorno && typeof retorno.then === "function") {
-                retorno.catch(err => console.error("procesar lectura de barras:", err));
+                retorno.catch((err) =>
+                  console.error("procesar lectura de barras:", err),
+                );
               }
             } catch (err) {
               console.error("procesar lectura de barras:", err);
@@ -669,14 +815,20 @@ function crearBucleLectorBarras(video, opciones = {}) {
 }
 
 // Fallback local si falta camara_dispositivo.js; ver camara_dispositivo.js.
-function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+function restriccionesVideoCamara(
+  opciones = {},
+  usarAutomatica = false,
+  idCamara = null,
+) {
   const modulo = window.CamaraDispositivo;
   if (modulo && typeof modulo.restriccionesVideoCamara === "function") {
     return modulo.restriccionesVideoCamara(opciones, usarAutomatica, idCamara);
   }
   const id = usarAutomatica
     ? ""
-    : (idCamara === null || idCamara === undefined ? leerCamaraGuardada() : idCamara);
+    : idCamara === null || idCamara === undefined
+      ? leerCamaraGuardada()
+      : idCamara;
   if (id) return { ...opciones, deviceId: { exact: String(id) } };
   if (opciones && opciones.facingMode !== undefined) return { ...opciones };
   return { ...opciones, facingMode: { ideal: "environment" } };
@@ -692,16 +844,24 @@ function esErrorCamaraNoDisponible(err) {
     return nombre === "OverconstrainedError" || nombre === "NotFoundError";
   }
   const texto = String(err && err.message ? err.message : err || "");
-  return texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+  return (
+    texto.includes("OverconstrainedError") || texto.includes("NotFoundError")
+  );
 }
 
 async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {
   const id = leerCamaraGuardada();
   try {
-    return { resultado: await iniciar(restriccionesVideoCamara(opciones, false, id)), aviso: "" };
+    return {
+      resultado: await iniciar(restriccionesVideoCamara(opciones, false, id)),
+      aviso: "",
+    };
   } catch (err) {
     if (!id || !esErrorCamaraNoDisponible(err)) throw err;
-    console.warn("cámara seleccionada no disponible; se usa la automática:", err);
+    console.warn(
+      "cámara seleccionada no disponible; se usa la automática:",
+      err,
+    );
     return {
       resultado: await iniciar(restriccionesVideoCamara(opciones, true, id)),
       aviso: AVISO_CAMARA_AUTOMATICA,
@@ -719,8 +879,8 @@ function limpiarEscanerQr(escaner) {
 }
 
 function urlHtml5Qrcode() {
-  return window.RecursoEstatico
-    && typeof window.RecursoEstatico.urlMeta === "function"
+  return window.RecursoEstatico &&
+    typeof window.RecursoEstatico.urlMeta === "function"
     ? window.RecursoEstatico.urlMeta("vie-html5-qrcode")
     : "";
 }
@@ -765,10 +925,16 @@ async function decodificarQrEstabilizado(canvas) {
   const api = apiEstabilizacionImagen();
   if (!api || !api.estabilizacionActiva()) return "";
   const doc = window.Identificacion;
-  if (!doc || typeof doc.cargarJsQR !== "function" || typeof doc.textoQrDeVisor !== "function") return "";
+  if (
+    !doc ||
+    typeof doc.cargarJsQR !== "function" ||
+    typeof doc.textoQrDeVisor !== "function"
+  )
+    return "";
   if (qrEnCurso.has(canvas)) return "";
   const ahora = Date.now();
-  if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO) return "";
+  if (ahora - (ultimaQrPorCanvas.get(canvas) || 0) < MS_ENTRE_QR_ESTABILIZADO)
+    return "";
   // El limitador es por canvas (cada lector tiene el suyo) y se aplica también
   // a los fallos de carga/contexto/lectura para no reintentar en cada pasada.
   ultimaQrPorCanvas.set(canvas, Date.now());
@@ -783,13 +949,18 @@ async function decodificarQrEstabilizado(canvas) {
     if (typeof window.jsQR !== "function") return "";
     let imagen = null;
     try {
-      const escala = Math.min(1, MAX_LADO_QR_ESTABILIZADO / Math.max(canvas.width, canvas.height));
+      const escala = Math.min(
+        1,
+        MAX_LADO_QR_ESTABILIZADO / Math.max(canvas.width, canvas.height),
+      );
       let fuente = canvas;
       if (escala < 1) {
         const reducido = document.createElement("canvas");
         reducido.width = Math.max(1, Math.round(canvas.width * escala));
         reducido.height = Math.max(1, Math.round(canvas.height * escala));
-        const ctxReducido = reducido.getContext("2d", { willReadFrequently: true });
+        const ctxReducido = reducido.getContext("2d", {
+          willReadFrequently: true,
+        });
         if (!ctxReducido) return "";
         ctxReducido.drawImage(canvas, 0, 0, reducido.width, reducido.height);
         fuente = reducido;
@@ -802,7 +973,9 @@ async function decodificarQrEstabilizado(canvas) {
     }
     if (!imagen) return "";
     try {
-      const qr = window.jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "dontInvert" });
+      const qr = window.jsQR(imagen.data, imagen.width, imagen.height, {
+        inversionAttempts: "dontInvert",
+      });
       return doc.textoQrDeVisor(qr);
     } catch (err) {
       console.debug("jsQR sobre cuadro estabilizado:", err);
@@ -813,18 +986,31 @@ async function decodificarQrEstabilizado(canvas) {
   }
 }
 
-async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEscanear, asignarEscaner) {
+async function iniciarEscanerQrAltaResolucion(
+  contenedorId,
+  configuracion,
+  alEscanear,
+  asignarEscaner,
+) {
   await cargarHtml5Qrcode();
   const id = leerCamaraGuardada();
   const crear = () => new Html5Qrcode(contenedorId);
   const iniciar = async (usarAutomatica) => {
-    const restricciones = restriccionesVideoCamara(RESOLUCION_IDEAL_CAMARA, usarAutomatica, id);
+    const restricciones = restriccionesVideoCamara(
+      RESOLUCION_IDEAL_CAMARA,
+      usarAutomatica,
+      id,
+    );
     const escaner = crear();
     try {
       // html5-qrcode exige un primer argumento verdadero, pero solo admite un
       // `createVideoConstraints` de una clave; `videoConstraints` lleva a la vez
       // la cámara elegida y la resolución ideal.
-      await escaner.start(restricciones, { ...configuracion, videoConstraints: restricciones }, alEscanear);
+      await escaner.start(
+        restricciones,
+        { ...configuracion, videoConstraints: restricciones },
+        alEscanear,
+      );
       return escaner;
     } catch (err) {
       limpiarEscanerQr(escaner);
@@ -841,7 +1027,10 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
       asignarEscaner(null);
       throw err;
     }
-    console.warn("cámara seleccionada no disponible; se usa la automática:", err);
+    console.warn(
+      "cámara seleccionada no disponible; se usa la automática:",
+      err,
+    );
     try {
       const escaner = await iniciar(true);
       asignarEscaner(escaner);
@@ -862,7 +1051,13 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
 //   mismo lector procesa códigos de barras y el semáforo sobre el <video>.
 // Rechaza si la cámara o el lector no arrancan (los llamadores muestran el
 // error); un fallo de restauración no bloquea: viaja en el aviso.
-async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner, opciones = {}) {
+async function iniciarEscanerAmbos(
+  contenedorId,
+  configuracion,
+  alEscanear,
+  asignarEscaner,
+  opciones = {},
+) {
   const {
     visor = "#" + contenedorId,
     validarTexto = validadorTextoLibre(),
@@ -884,7 +1079,8 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     const limpio = String(texto || "").trim();
     if (!limpio) return false;
     const ahora = Date.now();
-    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return false;
+    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS)
+      return false;
     ultimaLectura = limpio;
     ultimaLecturaMs = ahora;
     let retorno;
@@ -895,7 +1091,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       return false;
     }
     if (retorno && typeof retorno.then === "function") {
-      retorno.catch(err => console.error("procesar lectura de cámara:", err));
+      retorno.catch((err) => console.error("procesar lectura de cámara:", err));
     }
     return retorno !== false;
   }
@@ -919,7 +1115,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     if (!stream) return;
     try {
       if (typeof stream.getTracks === "function") {
-        stream.getTracks().forEach(track => track.stop());
+        stream.getTracks().forEach((track) => track.stop());
       }
     } catch (err) {
       console.error("detener cámara directa:", err);
@@ -928,7 +1124,11 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     if (!cont) return;
     cont.querySelectorAll("video").forEach((video) => {
       if (video.srcObject === stream) {
-        try { video.pause(); } catch (err) { /* el video pudo ser reemplazado */ }
+        try {
+          video.pause();
+        } catch (err) {
+          /* el video pudo ser reemplazado */
+        }
         video.srcObject = null;
       }
     });
@@ -1003,8 +1203,13 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     bucle.iniciar();
   }
   let aviso = "";
-  if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
-    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_cargado"));
+  if (
+    !window.EscaneoBarras ||
+    typeof window.EscaneoBarras.crearLector !== "function"
+  ) {
+    throw errorLectorBarras(
+      window.tSeguro("js.porteria.lector_barras_no_cargado"),
+    );
   }
   asignarEscaner(lector);
   const promesaRestauracion = cargarRestauracionBarrasSiActiva();
@@ -1015,15 +1220,23 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       return { escaner: null, aviso: "" };
     }
     if (qrNativo || !qrRequerido) {
-      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      if (
+        !navigator.mediaDevices ||
+        typeof navigator.mediaDevices.getUserMedia !== "function"
+      ) {
         throw new Error(window.tSeguro("js.porteria.camara_https_o_localhost"));
       }
       const inicio = await iniciarConCamaraSeleccionada(
-        restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
-        RESOLUCION_IDEAL_CAMARA
+        (restricciones) =>
+          navigator.mediaDevices.getUserMedia({
+            video: restricciones,
+            audio: false,
+          }),
+        RESOLUCION_IDEAL_CAMARA,
       );
       streamDirecto = inicio.resultado;
-      if (!streamDirecto) throw new Error(window.tSeguro("js.porteria.camara_stream_no_obtener"));
+      if (!streamDirecto)
+        throw new Error(window.tSeguro("js.porteria.camara_stream_no_obtener"));
       const streamInicial = streamDirecto;
       if (detenido) {
         abortarArranqueDirecto();
@@ -1034,7 +1247,10 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       video.muted = true;
       video.srcObject = streamDirecto;
       const cont = document.getElementById(contenedorId);
-      if (!cont) throw new Error(window.tSeguro("js.porteria.camara_visor_no_encontrado"));
+      if (!cont)
+        throw new Error(
+          window.tSeguro("js.porteria.camara_visor_no_encontrado"),
+        );
       cont.replaceChildren(video);
       let errorPlay = null;
       try {
@@ -1042,15 +1258,24 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       } catch (err) {
         errorPlay = err;
       }
-      if (detenido || errorPlay || streamDirecto !== streamInicial || !video.isConnected) {
+      if (
+        detenido ||
+        errorPlay ||
+        streamDirecto !== streamInicial ||
+        !video.isConnected
+      ) {
         if (streamDirecto === streamInicial) detenerStreamDirecto();
-        else if (streamInicial && typeof streamInicial.getTracks === "function") {
-          streamInicial.getTracks().forEach(track => track.stop());
+        else if (
+          streamInicial &&
+          typeof streamInicial.getTracks === "function"
+        ) {
+          streamInicial.getTracks().forEach((track) => track.stop());
         }
         if (video.isConnected) limpiarVisor();
         asignarEscaner(null);
         ocultarIndicadorCamara(visor);
-        if (!detenido && errorPlay && errorPlay.name !== "AbortError") throw errorPlay;
+        if (!detenido && errorPlay && errorPlay.name !== "AbortError")
+          throw errorPlay;
         return { escaner: null, aviso: "" };
       }
       const detector = await prepararLecturaCamara(video);
@@ -1069,7 +1294,9 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         abortarArranqueDirecto();
         return { escaner: null, aviso: "" };
       }
-      aviso = [inicio.aviso, aviso, avisoRestauracion].filter(Boolean).join(" ");
+      aviso = [inicio.aviso, aviso, avisoRestauracion]
+        .filter(Boolean)
+        .join(" ");
       return { escaner: lector, aviso };
     }
     const [avisoRestauracion] = await Promise.all([
@@ -1110,8 +1337,11 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
           await cerrarQrActivo();
           return { escaner: null, aviso: "" };
         }
-        if (!detector && qrRequerido) aviso = [aviso, AVISO_QR_PARCIAL].filter(Boolean).join(" ");
-        iniciarBucleCamara(video, detector, { decodificarQr: decodificarQrEstabilizado });
+        if (!detector && qrRequerido)
+          aviso = [aviso, AVISO_QR_PARCIAL].filter(Boolean).join(" ");
+        iniciarBucleCamara(video, detector, {
+          decodificarQr: decodificarQrEstabilizado,
+        });
       } catch (err) {
         if (bucle) {
           bucle.detener();
@@ -1150,38 +1380,59 @@ function mostrarAvisoCamara(texto) {
 // Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
 // El llamador deja su estado de escáner en null. stop() puede quedarse pendiente si
 // el escáner estaba pausado: se espera un segundo y, si no resolvió, se libera el video.
-async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
+async function cerrarEscaner(
+  scanner,
+  { btnDetener, btnAbrir, contenedor } = {},
+) {
   const detener = resolverElemento(btnDetener);
   const abrir = resolverElemento(btnAbrir);
-  const contenedorZoom = resolverElemento(contenedor) ||
+  const contenedorZoom =
+    resolverElemento(contenedor) ||
     (detener ? detener.closest(".camara-contenedor") : null);
   if (contenedorZoom) ocultarZoomCamara(contenedorZoom);
   ocultarAvisoCamara();
   if (detener) detener.classList.add("hidden");
   if (abrir) {
     abrir.disabled = false;
-    if (abrir.hasAttribute("aria-expanded")) abrir.setAttribute("aria-expanded", "false");
+    if (abrir.hasAttribute("aria-expanded"))
+      abrir.setAttribute("aria-expanded", "false");
   }
   if (!scanner) return;
   let detenido = false;
   let temporizador;
   try {
     detenido = await Promise.race([
-      Promise.resolve().then(() => scanner.stop()).then(() => true).catch(err => {
-        const texto = String(err && err.message ? err.message : err || "");
-        // Mensaje conocido de html5-qrcode al limpiar un escáner que no llegó a iniciar.
-        if (/not running|not paused/i.test(texto)) console.debug("detener escáner omitido:", err);
-        else console.error("detener escáner (tardío):", err);
-        return false;
+      Promise.resolve()
+        .then(() => scanner.stop())
+        .then(() => true)
+        .catch((err) => {
+          const texto = String(err && err.message ? err.message : err || "");
+          // Mensaje conocido de html5-qrcode al limpiar un escáner que no llegó a iniciar.
+          if (/not running|not paused/i.test(texto))
+            console.debug("detener escáner omitido:", err);
+          else console.error("detener escáner (tardío):", err);
+          return false;
+        }),
+      new Promise((resolve) => {
+        temporizador = setTimeout(() => resolve(false), MS_ESPERA_STOP);
       }),
-      new Promise(resolve => { temporizador = setTimeout(() => resolve(false), MS_ESPERA_STOP); }),
     ]).finally(() => clearTimeout(temporizador));
-  } catch (err) { console.error("detener escáner:", err); }
+  } catch (err) {
+    console.error("detener escáner:", err);
+  }
   if (detenido) {
-    try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
+    try {
+      scanner.clear();
+    } catch (err) {
+      console.error("limpiar escáner:", err);
+    }
   } else {
     liberarVideo(contenedor);
-    try { scanner.clear(); } catch (err) { console.error("limpiar escáner (timeout):", err); }
+    try {
+      scanner.clear();
+    } catch (err) {
+      console.error("limpiar escáner (timeout):", err);
+    }
   }
 }
 
@@ -1230,12 +1481,18 @@ async function procesarCodigoPorteria(texto) {
 
 async function ejecutarCodigoPorteria(raw) {
   const esCodigo = esCodigoCortoEscaneado(raw);
-  const cuerpo = esCodigo ? {code: raw.toUpperCase(), action: mode} : {token: raw, action: mode};
+  const cuerpo = esCodigo
+    ? { code: raw.toUpperCase(), action: mode }
+    : { token: raw, action: mode };
   const tokenFirmado = esCodigo ? null : raw;
-  const control = typeof AbortController === "function" ? new AbortController() : null;
-  const limite = control ? setTimeout(() => control.abort(), MS_ESPERA_ESCANEO) : null;
-  const avisoRed = err => {
-    if (err && err.name === "AbortError") return window.tSeguro("js.porteria.tiempo_espera") + AVISO_SIN_CONEXION;
+  const control =
+    typeof AbortController === "function" ? new AbortController() : null;
+  const limite = control
+    ? setTimeout(() => control.abort(), MS_ESPERA_ESCANEO)
+    : null;
+  const avisoRed = (err) => {
+    if (err && err.name === "AbortError")
+      return window.tSeguro("js.porteria.tiempo_espera") + AVISO_SIN_CONEXION;
     return AVISO_SIN_CONEXION;
   };
   let r;
@@ -1243,14 +1500,14 @@ async function ejecutarCodigoPorteria(raw) {
   try {
     r = await fetch("/api/scan/qr", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cuerpo),
-      ...(control ? {signal: control.signal} : {}),
+      ...(control ? { signal: control.signal } : {}),
     });
   } catch (err) {
     if (limite) clearTimeout(limite);
     console.error("procesar código de portería:", err);
-    show('<p class="alert error">' + esc(avisoRed(err)) + '</p>');
+    show('<p class="alert error">' + esc(avisoRed(err)) + "</p>");
     return "reintentar";
   }
   try {
@@ -1258,34 +1515,36 @@ async function ejecutarCodigoPorteria(raw) {
   } catch (err) {
     if (limite) clearTimeout(limite);
     console.error("respuesta inválida:", r.status, err);
-    const texto = err && err.name === "AbortError" ? avisoRed(err) : MSG_RESPUESTA_INVALIDA;
-    show('<p class="alert error">' + esc(texto) + '</p>');
+    const texto =
+      err && err.name === "AbortError" ? avisoRed(err) : MSG_RESPUESTA_INVALIDA;
+    show('<p class="alert error">' + esc(texto) + "</p>");
     return "reintentar";
   }
   if (limite) clearTimeout(limite);
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>");
     return "reintentar";
   }
   if (!r.ok || !j.ok) {
-    show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
+    show('<p class="alert error">' + esc(mensajeError(j)) + "</p>");
     // 4xx es estable: repetir el mismo código no cambia el resultado.
     return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {
     if (!j.package || !j.package.uuid) {
-      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>");
       return "terminal";
     }
     if (j.package.tercero) {
-      if (!renderTercero(j.package, resultBody, tokenFirmado)) {  // reclamo con cédula: la foto ayuda a cotejar
-        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+      if (!renderTercero(j.package, resultBody, tokenFirmado)) {
+        // reclamo con cédula: la foto ayuda a cotejar
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>");
         return "terminal";
       }
     } else {
       if (!renderPaquete(j, resultBody, tokenFirmado)) {
-        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>");
         return "terminal";
       }
     }
@@ -1294,16 +1553,36 @@ async function ejecutarCodigoPorteria(raw) {
   } else {
     const v = j.visit;
     if (!v) {
-      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>");
       return "terminal";
     }
-    const personaLegible = htmlNombrePersona(v.visitor_nombres, v.visitor_apellidos, v.visitor_name);
-    const quien = personaLegible + ' (' + esc(v.visitor_role_label || v.visitor_role) + ')';
-    const destino = textoDestino(v.tower, v.apartment, {conEtiquetas: true});
-    show('<p class="alert ok">' + esc(j.message) + '</p>' +
-      '<p>' + quien + '<br>' +
-      esc(v.subject) + (destino ? '<br>' + esc(destino) : '') +
-      (v.id_number ? '<br>' + esc(window.tSeguro("js.porteria.id")) + ': ' + esc(etiquetaTipoDocumento(v.id_tipo)) + ' ' + esc(v.id_number) : '') + '</p>');
+    const personaLegible = htmlNombrePersona(
+      v.visitor_nombres,
+      v.visitor_apellidos,
+      v.visitor_name,
+    );
+    const quien =
+      personaLegible + " (" + esc(v.visitor_role_label || v.visitor_role) + ")";
+    const destino = textoDestino(v.tower, v.apartment, { conEtiquetas: true });
+    show(
+      '<p class="alert ok">' +
+        esc(j.message) +
+        "</p>" +
+        "<p>" +
+        quien +
+        "<br>" +
+        esc(v.subject) +
+        (destino ? "<br>" + esc(destino) : "") +
+        (v.id_number
+          ? "<br>" +
+            esc(window.tSeguro("js.porteria.id")) +
+            ": " +
+            esc(etiquetaTipoDocumento(v.id_tipo)) +
+            " " +
+            esc(v.id_number)
+          : "") +
+        "</p>",
+    );
     recargarPorteria();
   }
   return true;
@@ -1325,13 +1604,18 @@ let resolverEntregaSinQr = null;
 let focoAntesEntregaSinQr = null;
 const TEXTO_ENTREGA_SIN_QR = window.tSeguro("js.porteria.entrega_sin_qr_texto");
 const TEXTO_TERCERO_CON_QR = window.tSeguro("js.porteria.tercero_con_qr_texto");
-const TITULO_ENTREGA_SIN_QR = window.tSeguro("js.porteria.entrega_sin_qr_titulo");
-const TITULO_TERCERO_CON_QR = window.tSeguro("js.porteria.tercero_con_qr_titulo");
+const TITULO_ENTREGA_SIN_QR = window.tSeguro(
+  "js.porteria.entrega_sin_qr_titulo",
+);
+const TITULO_TERCERO_CON_QR = window.tSeguro(
+  "js.porteria.tercero_con_qr_titulo",
+);
 
 function restaurarFocoEntregaSinQr() {
   const foco = focoAntesEntregaSinQr;
   focoAntesEntregaSinQr = null;
-  if (foco && typeof foco.focus === "function") requestAnimationFrame(() => foco.focus());
+  if (foco && typeof foco.focus === "function")
+    requestAnimationFrame(() => foco.focus());
 }
 
 function crearDialogoEntregaSinQr() {
@@ -1375,7 +1659,7 @@ function crearDialogoEntregaSinQr() {
       return;
     }
     const resolver = resolverEntregaSinQr;
-    resolverEntregaSinQr = null;  // antes de close(): el evento close no debe resolver otra vez
+    resolverEntregaSinQr = null; // antes de close(): el evento close no debe resolver otra vez
     dialogo.close();
     restaurarFocoEntregaSinQr();
     if (resolver) resolver(acepta);
@@ -1398,7 +1682,11 @@ function crearDialogoEntregaSinQr() {
     if (event.target !== dialogo) return;
     // Solo el fondo: un clic dentro del relleno del diálogo no debe cancelarlo.
     const caja = dialogo.getBoundingClientRect();
-    const fuera = event.clientX < caja.left || event.clientX > caja.right || event.clientY < caja.top || event.clientY > caja.bottom;
+    const fuera =
+      event.clientX < caja.left ||
+      event.clientX > caja.right ||
+      event.clientY < caja.top ||
+      event.clientY > caja.bottom;
     if (fuera) terminar(false);
   });
   document.body.append(dialogo);
@@ -1406,9 +1694,12 @@ function crearDialogoEntregaSinQr() {
   return dialogo;
 }
 
-function confirmarEntregaSinQr(texto = TEXTO_ENTREGA_SIN_QR, tituloTexto = TITULO_ENTREGA_SIN_QR) {
+function confirmarEntregaSinQr(
+  texto = TEXTO_ENTREGA_SIN_QR,
+  tituloTexto = TITULO_ENTREGA_SIN_QR,
+) {
   const dialogo = crearDialogoEntregaSinQr();
-  if (dialogo.open) return Promise.resolve(false);  // un segundo clic no duplica el diálogo
+  if (dialogo.open) return Promise.resolve(false); // un segundo clic no duplica el diálogo
   const encabezado = dialogo.querySelector("#dialogo-entrega-titulo");
   if (encabezado) encabezado.textContent = tituloTexto;
   const parrafo = dialogo.querySelector("#dialogo-entrega-texto");
@@ -1423,7 +1714,11 @@ function confirmarEntregaSinQr(texto = TEXTO_ENTREGA_SIN_QR, tituloTexto = TITUL
       resolverEntregaSinQr = null;
       focoAntesEntregaSinQr = null;
       if (dialogo.open) {
-        try { dialogo.close(); } catch (cerrarErr) { console.error("cerrar diálogo de entrega:", cerrarErr); }
+        try {
+          dialogo.close();
+        } catch (cerrarErr) {
+          console.error("cerrar diálogo de entrega:", cerrarErr);
+        }
       }
       dialogo.remove();
       dialogoEntregaSinQr = null;
@@ -1463,7 +1758,10 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     } catch (err) {
       console.error("entregar paquete:", err);
-      mostrarErrorEntrega(contenedor, window.tSeguro("js.porteria.error_conexion"));
+      mostrarErrorEntrega(
+        contenedor,
+        window.tSeguro("js.porteria.error_conexion"),
+      );
       return;
     }
     let j2;
@@ -1474,7 +1772,13 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       mostrarErrorEntrega(contenedor, MSG_RESPUESTA_INVALIDA);
       return;
     }
-    if (!r2.ok || !j2 || typeof j2 !== "object" || Array.isArray(j2) || !j2.ok) {
+    if (
+      !r2.ok ||
+      !j2 ||
+      typeof j2 !== "object" ||
+      Array.isArray(j2) ||
+      !j2.ok
+    ) {
       mostrarErrorEntrega(contenedor, mensajeError(j2));
       return;
     }
@@ -1492,7 +1796,7 @@ function confirmarEntrega(box, texto, uuid) {
     // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja,
     // que ya está visible y solo cambia de contenido.
     const card = cuerpo.closest("#result") || cuerpo;
-    cuerpo.innerHTML = '<p class="alert ok">' + esc(texto) + '</p>';
+    cuerpo.innerHTML = '<p class="alert ok">' + esc(texto) + "</p>";
     card.classList.remove("hidden");
     guiarA(card, true);
   }
@@ -1501,7 +1805,11 @@ function confirmarEntrega(box, texto, uuid) {
   if (hayTabla) {
     // El filtro y la paginación podrían dejar la fila fuera de la página 1.
     prepararPaginaPaquetes();
-    if (uuid) recordarDestino("#entregados-hoy tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
+    if (uuid)
+      recordarDestino(
+        "#entregados-hoy tr" + selectorAtributo("data-paquete-entregado", uuid),
+        "#entregados-hoy",
+      );
     else recordarDestino("#entregados-hoy");
   }
   recargarPorteria();
@@ -1509,56 +1817,96 @@ function confirmarEntrega(box, texto, uuid) {
 
 function htmlFotoPaquete(p) {
   return p.photo_data_uri
-    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="' + esc(window.tSeguro("js.porteria.foto_paquete_alt")) + '" aria-label="' + esc(window.tSeguro("js.porteria.ampliar_foto_paquete_alt")) + '">' +
-      '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
-      '</button>'
-    : '<p class="hint">' + esc(window.tSeguro("js.porteria.sin_foto_paquete")) + '</p>';
+    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="' +
+        esc(window.tSeguro("js.porteria.foto_paquete_alt")) +
+        '" aria-label="' +
+        esc(window.tSeguro("js.porteria.ampliar_foto_paquete_alt")) +
+        '">' +
+        '<img src="' +
+        esc(p.photo_data_uri) +
+        '" class="pkg-preview" alt="">' +
+        "</button>"
+    : '<p class="hint">' +
+        esc(window.tSeguro("js.porteria.sin_foto_paquete")) +
+        "</p>";
 }
 
 function htmlCodigoPaquete(p, notaHtml = "") {
   const partes = [];
-  if (p.short_code) partes.push('<span class="mono">' + esc(p.short_code) + '</span>');
-  if (p.numero_guia) partes.push(esc(window.tSeguro("paquetes.guia_label")) + ' ' + esc(p.numero_guia));
+  if (p.short_code)
+    partes.push('<span class="mono">' + esc(p.short_code) + "</span>");
+  if (p.numero_guia)
+    partes.push(
+      esc(window.tSeguro("paquetes.guia_label")) + " " + esc(p.numero_guia),
+    );
   if (notaHtml) partes.push(notaHtml);
-  return partes.length ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(' · ') + '</p>' : '';
+  return partes.length
+    ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(" · ") + "</p>"
+    : "";
 }
 
 function renderPaquete(j, box, token) {
   if (!box) return false;
   const p = j.package || {};
   if (!p.uuid) {
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    box.innerHTML =
+      '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>";
     return false;
   }
   const foto = htmlFotoPaquete(p);
   const codigo = htmlCodigoPaquete(p);
   const recibido = formatearFechaHora(p.created_at);
-  if (!j.residente || typeof j.residente !== "object" || Array.isArray(j.residente)) {
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+  if (
+    !j.residente ||
+    typeof j.residente !== "object" ||
+    Array.isArray(j.residente)
+  ) {
+    box.innerHTML =
+      '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>";
     return false;
   }
   const residente = j.residente;
   const cfg = configuracionConjunto();
   const nombreResidente = String(residente.nombre ?? "").trim();
-  const faltaDestino = String(residente.apartment ?? "").trim() === ""
-    || (cfg.usaTorre && String(residente.tower ?? "").trim() === "");
+  const faltaDestino =
+    String(residente.apartment ?? "").trim() === "" ||
+    (cfg.usaTorre && String(residente.tower ?? "").trim() === "");
   if (!nombreResidente || faltaDestino) {
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    box.innerHTML =
+      '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>";
     return false;
   }
-  const destino = textoDestino(residente.tower, residente.apartment, {conEtiquetas: true});
+  const destino = textoDestino(residente.tower, residente.apartment, {
+    conEtiquetas: true,
+  });
   // confirm() es texto plano: se quitan controles y se colapsan espacios, sin
   // escapar entidades HTML.
   const destinoConfirmacion = textoDialogo(destino);
   const nombreConfirmacion = textoDialogo(nombreResidente);
   box.innerHTML =
     codigo +
-    '<p class="pkg-datos"><strong>' + esc(nombreResidente) + '</strong>' + (destino ? ' · ' + esc(destino) : '') +
-    (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
-    (recibido ? '<p class="pkg-datos pkg-datos-meta">' + esc(window.tSeguro("residente.recibido")) + ': ' + esc(recibido) + '</p>' : '') +
+    '<p class="pkg-datos"><strong>' +
+    esc(nombreResidente) +
+    "</strong>" +
+    (destino ? " · " + esc(destino) : "") +
+    (p.description ? "<br>" + esc(p.description) : "") +
+    "</p>" +
+    (recibido
+      ? '<p class="pkg-datos pkg-datos-meta">' +
+        esc(window.tSeguro("residente.recibido")) +
+        ": " +
+        esc(recibido) +
+        "</p>"
+      : "") +
     foto +
-    (token ? '<p class="hint">' + esc(window.tSeguro("js.porteria.reclamo_qr_evidencia")) + '</p>' : '') +
-    '<button id="btn-entregar" type="button">' + esc(window.tSeguro("js.porteria.marcar_entregado")) + '</button>';
+    (token
+      ? '<p class="hint">' +
+        esc(window.tSeguro("js.porteria.reclamo_qr_evidencia")) +
+        "</p>"
+      : "") +
+    '<button id="btn-entregar" type="button">' +
+    esc(window.tSeguro("js.porteria.marcar_entregado")) +
+    "</button>";
   enlazarEntregar(
     p.uuid,
     box,
@@ -1567,7 +1915,7 @@ function renderPaquete(j, box, token) {
       nombre: nombreConfirmacion,
       destino: destinoConfirmacion ? " (" + destinoConfirmacion + ")" : "",
     }),
-    token
+    token,
   );
   return true;
 }
@@ -1577,25 +1925,32 @@ function tipoDocumentoPorDefecto() {
     const tipo = window.tipoPorDefectoDocumento();
     if (tipo) return tipo;
   }
-  if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
+  if (
+    window.Identificacion &&
+    typeof window.Identificacion.tipoPorDefecto === "function"
+  ) {
     return window.Identificacion.tipoPorDefecto();
   }
   return "";
 }
 
 function etiquetaTipoDocumento(tipo) {
-  const tSeguro = (clave) => (
-    typeof window.tSeguro === "function" ? window.tSeguro(clave) : ""
-  );
+  const tSeguro = (clave) =>
+    typeof window.tSeguro === "function" ? window.tSeguro(clave) : "";
   if (typeof window.etiquetaTipoDePagina === "function") {
     const etiqueta = window.etiquetaTipoDePagina(tipo);
     if (etiqueta) return etiqueta;
   }
-  if (window.Identificacion && typeof window.Identificacion.etiquetaTipo === "function") {
+  if (
+    window.Identificacion &&
+    typeof window.Identificacion.etiquetaTipo === "function"
+  ) {
     const etiqueta = window.Identificacion.etiquetaTipo(tipo);
     if (etiqueta) return etiqueta;
   }
-  const codigo = String(tipo || "").trim().toUpperCase();
+  const codigo = String(tipo || "")
+    .trim()
+    .toUpperCase();
   if (/^[A-Z0-9_]{1,8}$/.test(codigo)) {
     const clave = "doc.etiqueta." + codigo;
     const etiqueta = tSeguro(clave);
@@ -1604,21 +1959,27 @@ function etiquetaTipoDocumento(tipo) {
     }
   }
   const generico = tSeguro("doc.documento_generico");
-  return typeof generico === "string" && generico && generico !== "doc.documento_generico"
+  return typeof generico === "string" &&
+    generico &&
+    generico !== "doc.documento_generico"
     ? generico
     : "";
 }
 
 function textoMetodoDocumento(metodo) {
-  const clave = String(metodo || "").trim().toLowerCase();
-  const tSeguro = (claveTexto) => (
-    typeof window.tSeguro === "function" ? window.tSeguro(claveTexto) : ""
-  );
+  const clave = String(metodo || "")
+    .trim()
+    .toLowerCase();
+  const tSeguro = (claveTexto) =>
+    typeof window.tSeguro === "function" ? window.tSeguro(claveTexto) : "";
   if (typeof window.etiquetaMetodoDePagina === "function") {
     const etiqueta = window.etiquetaMetodoDePagina(clave);
     if (typeof etiqueta === "string" && etiqueta.trim()) return etiqueta;
   }
-  if (window.Identificacion && typeof Identificacion.etiquetaMetodo === "function") {
+  if (
+    window.Identificacion &&
+    typeof Identificacion.etiquetaMetodo === "function"
+  ) {
     const etiqueta = Identificacion.etiquetaMetodo(clave);
     if (typeof etiqueta === "string" && etiqueta.trim()) return etiqueta;
   }
@@ -1634,28 +1995,57 @@ function renderTercero(p, box, token) {
   if (!box) return false;
   if (window.Identificacion) Identificacion.destruir(box);
   if (!p || !p.uuid) {
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    box.innerHTML =
+      '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + "</p>";
     return false;
   }
-  const quien = htmlNombrePersona(p.tercero_nombres, p.tercero_apellidos, p.nombre_tercero);
+  const quien = htmlNombrePersona(
+    p.tercero_nombres,
+    p.tercero_apellidos,
+    p.nombre_tercero,
+  );
   const foto = htmlFotoPaquete(p);
-  const codigo = htmlCodigoPaquete(p, '<span class="chip manual">' + esc(window.tSeguro("paquetes.no_registrado")) + '</span>');
-  const destinoTexto = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
-  const destino = destinoTexto ? '<br>' + esc(destinoTexto) : '';
+  const codigo = htmlCodigoPaquete(
+    p,
+    '<span class="chip manual">' +
+      esc(window.tSeguro("paquetes.no_registrado")) +
+      "</span>",
+  );
+  const destinoTexto = textoDestino(p.tower, p.apartment, {
+    conEtiquetas: true,
+  });
+  const destino = destinoTexto ? "<br>" + esc(destinoTexto) : "";
   const meta = [];
-  if (p.tercero_celular) meta.push(esc(window.tSeguro("js.porteria.celular")) + ': ' + esc(p.tercero_celular));
+  if (p.tercero_celular)
+    meta.push(
+      esc(window.tSeguro("js.porteria.celular")) +
+        ": " +
+        esc(p.tercero_celular),
+    );
   const recibido = formatearFechaHora(p.created_at);
-  if (recibido) meta.push(esc(window.tSeguro("residente.recibido")) + ': ' + esc(recibido));
+  if (recibido)
+    meta.push(esc(window.tSeguro("residente.recibido")) + ": " + esc(recibido));
   const metaHtml = meta.length
-    ? '<p class="pkg-datos pkg-datos-meta">' + meta.join(' · ') + '</p>'
-    : '';
+    ? '<p class="pkg-datos pkg-datos-meta">' + meta.join(" · ") + "</p>"
+    : "";
   box.innerHTML =
     codigo +
-    '<p class="pkg-datos">' + quien + destino +
-    (p.description ? '<br>' + esc(p.description) : '') + '</p>' + metaHtml + foto +
-    (token ? '<p class="hint">' + esc(window.tSeguro("js.porteria.qr_manual_ayuda")) + '</p>' : '') +
-    '<div data-id-tercero></div>' +
-    '<button id="btn-entregar" type="button">' + esc(window.tSeguro("js.porteria.marcar_entregado")) + '</button>';
+    '<p class="pkg-datos">' +
+    quien +
+    destino +
+    (p.description ? "<br>" + esc(p.description) : "") +
+    "</p>" +
+    metaHtml +
+    foto +
+    (token
+      ? '<p class="hint">' +
+        esc(window.tSeguro("js.porteria.qr_manual_ayuda")) +
+        "</p>"
+      : "") +
+    "<div data-id-tercero></div>" +
+    '<button id="btn-entregar" type="button">' +
+    esc(window.tSeguro("js.porteria.marcar_entregado")) +
+    "</button>";
   const contenedorId = box.querySelector("[data-id-tercero]");
   const botonEntregar = box.querySelector("#btn-entregar");
   if (!contenedorId || !botonEntregar) return false;
@@ -1678,7 +2068,9 @@ function renderTercero(p, box, token) {
       },
     });
   } else {
-    contenedorId.innerHTML = '<div class="form"><label>' + esc(window.tSeguro("js.porteria.documento_reclama")) +
+    contenedorId.innerHTML =
+      '<div class="form"><label>' +
+      esc(window.tSeguro("js.porteria.documento_reclama")) +
       '<input id="tercero-cedula" maxlength="30" autocomplete="off"></label></div>';
   }
   botonEntregar.addEventListener("click", async () => {
@@ -1686,7 +2078,13 @@ function renderTercero(p, box, token) {
     try {
       doc = window.Identificacion
         ? Identificacion.leer(box)
-        : {tipo: tipoDocumentoPorDefecto() || "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+        : {
+            tipo: tipoDocumentoPorDefecto() || "CC",
+            numero: (box.querySelector("#tercero-cedula") || {}).value || "",
+            metodo: "manual",
+            firma: "",
+            contenido: "",
+          };
     } catch (err) {
       console.error("leer identificación:", err);
     }
@@ -1696,7 +2094,11 @@ function renderTercero(p, box, token) {
     }
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
-      if (window.Identificacion) Identificacion.marcarError(box, window.tSeguro("js.porteria.falta_numero_reclama"));
+      if (window.Identificacion)
+        Identificacion.marcarError(
+          box,
+          window.tSeguro("js.porteria.falta_numero_reclama"),
+        );
       else alert(window.tSeguro("js.porteria.digita_numero_reclama"));
       return;
     }
@@ -1705,17 +2107,22 @@ function renderTercero(p, box, token) {
       : Boolean(doc.firma && doc.metodo && doc.metodo !== "manual");
     if (!evidenciaOk) {
       if (window.Identificacion) {
-        Identificacion.marcarError(box, window.tSeguro("js.guarda.falta_evidencia"));
+        Identificacion.marcarError(
+          box,
+          window.tSeguro("js.guarda.falta_evidencia"),
+        );
       } else {
         alert(window.tSeguro("js.guarda.falta_evidencia"));
       }
       return;
     }
-    const porCodigo = Boolean(doc.firma && (
-      window.Identificacion && typeof Identificacion.esMetodoCodigo === "function"
+    const porCodigo = Boolean(
+      doc.firma &&
+      (window.Identificacion &&
+      typeof Identificacion.esMetodoCodigo === "function"
         ? Identificacion.esMetodoCodigo(doc.metodo)
-        : ["pdf417", "qr", "mrz"].includes(doc.metodo)
-    ));
+        : ["pdf417", "qr", "mrz"].includes(doc.metodo)),
+    );
     const porFoto = !porCodigo && Boolean(doc.foto);
     let mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
     let titulo = token ? TITULO_TERCERO_CON_QR : undefined;
@@ -1742,16 +2149,20 @@ function renderTercero(p, box, token) {
     await enviarEntrega(
       p.uuid,
       box,
-      {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
-        cedula: numero,
-        tipo_documento: doc.tipo,
-        metodo_documento: doc.metodo,
-        firma_documento: doc.firma,
-        contenido_documento: doc.contenido || "",
-        foto_documento_b64: doc.foto || "",
-        token,
-      })},
-      window.tSeguro("js.porteria.entrega_doc_ok")
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cedula: numero,
+          tipo_documento: doc.tipo,
+          metodo_documento: doc.metodo,
+          firma_documento: doc.firma,
+          contenido_documento: doc.contenido || "",
+          foto_documento_b64: doc.foto || "",
+          token,
+        }),
+      },
+      window.tSeguro("js.porteria.entrega_doc_ok"),
     );
   });
   return true;
@@ -1767,8 +2178,12 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
       return;
     }
     const opciones = token
-      ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})}
-      : {method: "POST"};
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        }
+      : { method: "POST" };
     await enviarEntrega(uuid, box, opciones, mensajeOk);
   });
 }

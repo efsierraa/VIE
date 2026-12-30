@@ -71,10 +71,10 @@ global.fetch = async (url) => {
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_lector_ctc_lee_perfiles_reales_y_respeta_liberar():
     resultado = subprocess.run(
-        ["node", "-e", NODE_SCRIPT], cwd=RAIZ, capture_output=True,
+        ["bun", "-e", NODE_SCRIPT], cwd=RAIZ, capture_output=True,
         text=True, timeout=120,
     )
     assert resultado.returncode == 0, resultado.stderr
@@ -99,10 +99,10 @@ console.log(JSON.stringify(casos));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_politica_de_acuerdo_y_umbral():
     resultado = subprocess.run(
-        ["node", "-e", NODE_POLITICA], cwd=RAIZ, capture_output=True,
+        ["bun", "-e", NODE_POLITICA], cwd=RAIZ, capture_output=True,
         text=True, timeout=60,
     )
     assert resultado.returncode == 0, resultado.stderr
@@ -176,14 +176,14 @@ def _correr_integracion(activa):
     entorno = dict(os.environ)
     entorno["VIE_IA"] = "1" if activa else "0"
     r = subprocess.run(
-        ["node", "-e", NODE_INTEGRACION], cwd=RAIZ, capture_output=True,
+        ["bun", "-e", NODE_INTEGRACION], cwd=RAIZ, capture_output=True,
         text=True, timeout=120, env=entorno,
     )
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_escaneo_usa_lector_ctc_solo_con_la_casilla_activa():
     activo = _correr_integracion(True)
     assert activo["llamadas"]["cargar"] == 1

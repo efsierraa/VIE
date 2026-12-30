@@ -542,7 +542,7 @@ def test_js_usa_configuracion_y_etiquetas():
     assert "configuracionConjunto()" in paquetes_js
     assert "camposUbicacion(cfg, true)" in paquetes_js
     assert "etiquetaApartamento" in app_js
-    assert "conTorreConfigurada({" in paquetes_js
+    assert re.search(r"conTorreConfigurada\(\s*\{", paquetes_js)
     assert "function booleanoConfig" in app_js
     assert 'window.t("js.config.etiquetas_caracteres")' in open(
         "app/static/js/admin.js", encoding="utf-8"
@@ -591,7 +591,7 @@ def test_js_usa_configuracion_y_etiquetas():
         "app/static/js/admin_historial.js",
     ):
         codigo = open(archivo, encoding="utf-8").read()
-        assert "conTorreConfigurada({" in codigo, archivo
+        assert re.search(r"conTorreConfigurada\(\s*\{", codigo), archivo
     assert "configuracionConjunto().usaTorre ? {tower" not in paquetes_js
 
 
