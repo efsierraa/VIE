@@ -600,8 +600,9 @@ function conTorreConfigurada(datos, campoId) {
   const campo = document.getElementById(campoId);
   const usaTorre = configuracionConjunto().usaTorre;
   if (usaTorre && campo) resultado.tower = campo.value;
-  else if (usaTorre && !campo)
+  else if (usaTorre && !campo) {
     console.warn("campo_torre_no_encontrado", campoId);
+  }
   return resultado;
 }
 
@@ -778,6 +779,17 @@ function enfocarResultado(el) {
   if (quitarTabindex && !el.contains(document.activeElement)) quitarTabindex();
 }
 
+function prefiereMovimientoReducido() {
+  try {
+    return (
+      typeof window.matchMedia === "function" &&
+      Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    );
+  } catch (error) {
+    return false;
+  }
+}
+
 // Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
 // escondería el destino: se abre el propio y sus ancestros antes de desplazar.
 function irAlResultado(destino, { enfocar = true } = {}) {
@@ -787,14 +799,7 @@ function irAlResultado(destino, { enfocar = true } = {}) {
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
   }
-  let sinMovimiento;
-  try {
-    sinMovimiento =
-      typeof window.matchMedia === "function" &&
-      Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  } catch (error) {
-    sinMovimiento = false;
-  }
+  const sinMovimiento = prefiereMovimientoReducido();
   if (typeof el.scrollIntoView === "function") {
     el.scrollIntoView({
       behavior: sinMovimiento ? "auto" : "smooth",
@@ -848,14 +853,13 @@ function recordarAviso(texto) {
 }
 
 function consumirAviso() {
-  let texto;
   try {
-    texto = sessionStorage.getItem(CLAVE_AVISO);
+    const texto = sessionStorage.getItem(CLAVE_AVISO);
     if (texto) sessionStorage.removeItem(CLAVE_AVISO);
+    return texto;
   } catch (error) {
     return null;
   }
-  return texto;
 }
 
 // Guarda el destino de la próxima carga y desactiva la restauración automática
@@ -877,25 +881,23 @@ function recordarDestino(destino, respaldo = null) {
 
 // Lee y borra el destino pendiente: se consume una sola vez.
 function consumirDestino() {
-  let destino;
   try {
-    destino = sessionStorage.getItem(CLAVE_DESTINO);
+    const destino = sessionStorage.getItem(CLAVE_DESTINO);
     if (destino) sessionStorage.removeItem(CLAVE_DESTINO);
+    return destino;
   } catch (error) {
     return null;
   }
-  return destino;
 }
 
 function consumirRespaldoDestino() {
-  let destino;
   try {
-    destino = sessionStorage.getItem(CLAVE_DESTINO_RESPALDO);
+    const destino = sessionStorage.getItem(CLAVE_DESTINO_RESPALDO);
     if (destino) sessionStorage.removeItem(CLAVE_DESTINO_RESPALDO);
+    return destino;
   } catch (error) {
     return null;
   }
-  return destino;
 }
 
 let destinoProcesado = false;

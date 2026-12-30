@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "vie-e2e",
+      "name": "vie",
       "devDependencies": {
         "@e2e-dev/core": "^0.26.1",
         "@e2e-dev/web": "^0.17.2",

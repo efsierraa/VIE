@@ -409,13 +409,11 @@
     document.body.appendChild(area);
     area.focus();
     area.select();
-    let copiado;
     try {
-      copiado = document.execCommand("copy");
+      if (!document.execCommand("copy")) throw new Error("copy");
     } finally {
       area.remove();
     }
-    if (!copiado) throw new Error("copy");
   }
 
   function limpiarTemporizadoresCopiado() {
