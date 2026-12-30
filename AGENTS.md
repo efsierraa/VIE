@@ -442,11 +442,12 @@ clásicos y comparten globals entre archivos; los globals compartidos se declara
 pytest del backend invoca `bun -e` (o `bun check` para sintaxis) para ejecutar los módulos
 JavaScript; uvicorn y el resto de Python siguen con uv.
 
-El hook versionado `.githooks/pre-commit` ejecuta `bun install --frozen-lockfile` y
-`bun run precommit` (`fmt:check`, `lint`, `check` y `test`) en cada commit local. Se
-activa una vez por clon con `bun run hooks:install` (`git config core.hooksPath
-.githooks`); si falta Bun o el lock no coincide, el hook rechaza el commit. No ejecuta
-`pytest` para no bloquear los commits con la suite completa, que sigue corriendo en CI.
+El hook versionado `.githooks/pre-commit` ejecuta `bun install --frozen-lockfile
+--ignore-scripts` y `bun run precommit` (`fmt:check`, `lint`, `check` y `test`) en cada
+commit local. Se activa una vez por clon con `bun run hooks:install` (`git config --local
+core.hooksPath .githooks`); si falta Bun o el lock no coincide, el hook rechaza el commit.
+No ejecuta `pytest` para no bloquear los commits con la suite completa, que sigue
+corriendo en CI.
 
 ## Frontend
 

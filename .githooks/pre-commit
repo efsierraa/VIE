@@ -37,8 +37,8 @@ if [ "$major" -lt 1 ] ||
   exit 1
 fi
 
-if ! bun install --frozen-lockfile; then
-  echo "pre-commit: bun install --frozen-lockfile falló; actualiza bun.lock o corrige las dependencias y reintenta." >&2
+if ! bun install --frozen-lockfile --ignore-scripts; then
+  echo "pre-commit: bun install --frozen-lockfile --ignore-scripts falló; actualiza bun.lock o corrige las dependencias y reintenta." >&2
   exit 1
 fi
 if [ ! -d node_modules ]; then
