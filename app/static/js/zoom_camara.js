@@ -30,6 +30,12 @@
   const NIVEL_BASE_ZOOM_DIGITAL = NIVELES_ZOOM_DIGITAL[0];
   const EPS_ZOOM = 1e-6;
 
+  function textoZoom(clave) {
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave);
+    if (typeof window.t === "function") return window.t(clave);
+    return clave;
+  }
+
   function esNumeroFinitoZoom(valor) {
     return typeof valor === "number" && Number.isFinite(valor);
   }
@@ -252,9 +258,7 @@
     if (menos)
       menos.setAttribute(
         "aria-label",
-        digital
-          ? window.tSeguro("zoom.digital_alejar")
-          : window.tSeguro("zoom.alejar"),
+        digital ? textoZoom("zoom.digital_alejar") : textoZoom("zoom.alejar"),
       );
     if (mas)
       mas.setAttribute(
@@ -448,7 +452,7 @@
       control.dataset.indice = String(indiceAnterior);
       mostrarValorZoom(control, niveles[indiceAnterior]);
       control.dataset.error = "1";
-      mostrarEstadoZoom(control, window.tSeguro("zoom.sin_zoom"));
+      mostrarEstadoZoom(control, textoZoom("zoom.sin_zoom"));
       aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
     }
     actualizarBotonesZoom(control);

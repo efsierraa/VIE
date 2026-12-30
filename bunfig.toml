@@ -10,8 +10,9 @@ ignorePatterns = [".agents/", "app/static/js/vendor/"]
 # Los scripts del frontend son clásicos y comparten globals entre archivos que
 # las plantillas cargan en orden: las definiciones de nivel superior se usan en
 # otros archivos. Los errores atrapados sin usar no son código muerto.
-# Mantener varsIgnorePattern sincronizado con [lint.globals]: ahí se declaran
-# los globals compartidos y aquí se exime su definición de no-unused-vars.
+# varsIgnorePattern lista las definiciones de nivel superior que bun lint marca
+# como no usadas porque su consumidor vive en otro script; los globals que solo
+# consumen archivos concretos se declaran en [[lint.overrides]].
 "no-unused-vars" = ["warn", { caughtErrors = "none", varsIgnorePattern = "^(MS_REINTENTO_CAMARA|TEXTOS_LECTOR_USB|TEXTO_ERROR_.*|TEXTO_LECTOR_USB_.*|aplicarFormatoCodigoImg|asignarCampo|avisarEnPagina|camposUbicacion|cerrarEscaner|configurarReenvioPaseCorreo|conTorreConfigurada|consumirAviso|crearCapturadorLectorUsb|crearManejadorErroresEscaneo|datosDocumentoVisita|enviarPaseWhatsapp|esErrorLectorBarras|exigirContactoVisita|hayPendiente|iniciarEscanerAmbos|limpiarReenvioPaseCorreo|mostrarAvisoCamara|mostrarErrorEnPagina|normalizarContextoConfirmacion|ocultarAviso|parrafoAvisos|procesarCodigoPorteria|procesarInvitacion|recordarAviso|recordarDestino|selectorFilaUsuario|textoPaseVisita|validarEmailOpcional|valorCampo)$" }]
 
 [lint.globals]
@@ -50,24 +51,19 @@ ignorePatterns = [".agents/", "app/static/js/vendor/"]
 "crearCapturadorLectorUsb" = "readonly"
 "crearManejadorErroresEscaneo" = "readonly"
 "datosDocumentoVisita" = "readonly"
-"detalleServidor" = "readonly"
 "enviarPaseWhatsapp" = "readonly"
-"esc" = "readonly"
 "esCodigoCortoEscaneado" = "readonly"
 "esErrorLectorBarras" = "readonly"
 "exigirContactoVisita" = "readonly"
 "fijarIndicadorCamara" = "readonly"
 "formatearFechaHora" = "readonly"
-"guiarA" = "readonly"
 "hayPendiente" = "readonly"
 "iniciarEscanerAmbos" = "readonly"
 "irAlResultado" = "readonly"
-"leerJson" = "readonly"
 "limpiarReenvioPaseCorreo" = "readonly"
 "lineasAvisos" = "readonly"
 "mensajeError" = "readonly"
 "mensajeSesionReemplazada" = "readonly"
-"mode" = "readonly"
 "mostrarAvisoCamara" = "readonly"
 "mostrarErrorEnPagina" = "readonly"
 "normalizarContextoConfirmacion" = "readonly"
@@ -86,13 +82,57 @@ ignorePatterns = [".agents/", "app/static/js/vendor/"]
 "resolverElemento" = "readonly"
 "selectorAtributo" = "readonly"
 "selectorFilaUsuario" = "readonly"
-"show" = "readonly"
 "sincronizarRolVisitante" = "readonly"
 "textoDestino" = "readonly"
 "textoDialogo" = "readonly"
 "textoPaseVisita" = "readonly"
 "validarEmailOpcional" = "readonly"
 "valorCampo" = "readonly"
+
+# Nombres genéricos que pueden colisionar con locales: solo se declaran en los
+# archivos que realmente los consumen.
+[[lint.overrides]]
+files = ["app/static/app.js"]
+globals = { esc = "readonly", leerJson = "readonly", detalleServidor = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/admin.js", "app/static/js/residente.js"]
+globals = { esc = "readonly", leerJson = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/guarda_ingresos.js"]
+globals = { esc = "readonly", mode = "readonly", show = "readonly", leerJson = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/porteria.js"]
+globals = { esc = "readonly", mode = "readonly", show = "readonly", guiarA = "readonly", leerJson = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/guarda_paquetes.js"]
+globals = { esc = "readonly", guiarA = "readonly", leerJson = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/asistente_uso.js"]
+globals = { detalleServidor = "readonly" }
+
+[[lint.overrides]]
+files = ["app/static/js/estadisticas_web.js"]
+globals = { leerJson = "readonly", detalleServidor = "readonly" }
+
+[[lint.overrides]]
+files = [
+  "app/static/js/admin_disputas.js",
+  "app/static/js/admin_historial.js",
+  "app/static/js/admin_paquetes_csv.js",
+  "app/static/js/admin_soporte.js",
+  "app/static/js/cuenta.js",
+  "app/static/js/identificacion.js",
+  "app/static/js/marca.js",
+  "app/static/js/soporte.js",
+  "app/static/js/suscripciones_csv.js",
+  "app/static/js/verificacion_documento.js",
+]
+globals = { leerJson = "readonly" }
 
 [fmt]
 # Bun también formatea Markdown, HTML, CSS, JSON, YAML y TOML; el repo solo usa

@@ -448,7 +448,6 @@
         if (error && error.name === "AbortError") {
           if (generacion === generacionCsv) {
             limpiarVistaCsv();
-            confirmarHabilitado = false;
             limpiarControlesCsv();
           }
           return;
@@ -545,7 +544,6 @@
         if (error && error.name === "AbortError") {
           if (generacion === generacionCsv) {
             limpiarVistaCsv();
-            confirmarHabilitado = false;
             limpiarControlesCsv();
           }
           return;
@@ -563,7 +561,6 @@
           // Cualquier intento de importación termina ocultando el confirmar:
           // éxito, error de servidor o fallo de red. Tras un error se revisa de
           // nuevo el archivo antes de reintentar.
-          confirmarHabilitado = false;
           if (!conservarArchivo) inputCsv.value = "";
           limpiarControlesCsv();
         }

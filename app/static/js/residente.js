@@ -174,8 +174,8 @@ form.addEventListener("submit", async (e) => {
     );
     return;
   }
-  if (!r.ok || !j.ok) {
-    alert(j.detail || window.tSeguro("js.residente.error_crear_visita"));
+  if (!r.ok || !j || !j.ok) {
+    alert((j && j.detail) || window.tSeguro("js.residente.error_crear_visita"));
     return;
   }
   mostrarPase(j, { puedeReenviar: false });
@@ -311,6 +311,8 @@ document.querySelectorAll("[data-confirmar]").forEach((btn) =>
       const j = await r.json();
       alert(j.detail || window.tSeguro("js.comun.error"));
     }
+    if (r.ok) location.reload();
+    else alert(j.detail || window.tSeguro("js.comun.error"));
   }),
 );
 
@@ -326,6 +328,8 @@ document.querySelectorAll("[data-disputar]").forEach((btn) =>
       const j = await r.json();
       alert(j.detail || window.tSeguro("js.comun.error"));
     }
+    if (r.ok) location.reload();
+    else alert(j.detail || window.tSeguro("js.comun.error"));
   }),
 );
 
@@ -359,13 +363,19 @@ document.querySelectorAll("[data-cancel]").forEach((btn) =>
         : "";
     if (!confirm(window.tSeguro("js.residente.confirmar_cancelar", { codigo })))
       return;
-    const r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {
-      method: "POST",
-    });
-    if (r.ok) location.reload();
-    else {
-      const j = await r.json();
-      alert(j.detail || window.tSeguro("js.residente.no_cancelar"));
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {
+        method: "POST",
+      });
+      j = (await leerJson(r)) || {};
+    } catch (error) {
+      console.error("cancelar visita:", error);
+      alert(window.tSeguro("js.residente.no_cancelar"));
+      return;
     }
+    if (r.ok) location.reload();
+    else alert(j.detail || window.tSeguro("js.residente.no_cancelar"));
   }),
 );
