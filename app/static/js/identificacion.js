@@ -527,11 +527,11 @@
         idCamara,
       );
     }
-    const id = usarAutomatica
-      ? ""
-      : idCamara === null || idCamara === undefined
-        ? camaraGuardada()
-        : idCamara;
+    let id = "";
+    if (!usarAutomatica) {
+      if (idCamara === null || idCamara === undefined) id = camaraGuardada();
+      else id = idCamara;
+    }
     if (id) return { ...opciones, deviceId: { exact: String(id) } };
     if (opciones && opciones.facingMode !== undefined) return { ...opciones };
     return { ...opciones, facingMode: { ideal: "environment" } };
@@ -1662,12 +1662,12 @@
     inst.sesionCamara = null;
     inst.camaraAbierta = false;
     if (sesion && sesion.timer) clearTimeout(sesion.timer);
-    const stream =
-      inst.videoDocumento && inst.videoDocumento.srcObject
-        ? inst.videoDocumento.srcObject
-        : sesion
-          ? sesion.stream
-          : null;
+    let stream = null;
+    if (inst.videoDocumento && inst.videoDocumento.srcObject) {
+      stream = inst.videoDocumento.srcObject;
+    } else if (sesion) {
+      stream = sesion.stream;
+    }
     if (stream && typeof stream.getTracks === "function") {
       try {
         stream.getTracks().forEach((track) => track.stop());
@@ -1705,12 +1705,10 @@
 
   function evaluarCoincidencia(inst, esperadoTexto, leido, lugar) {
     const resultado = compararNombres(esperadoTexto, leido);
-    inst.contenedor.dataset.coincide =
-      resultado === "completa"
-        ? "si"
-        : resultado === "parcial"
-          ? "parcial"
-          : "no";
+    let coincide = "no";
+    if (resultado === "completa") coincide = "si";
+    else if (resultado === "parcial") coincide = "parcial";
+    inst.contenedor.dataset.coincide = coincide;
     if (resultado === "completa") {
       marcarCotejo(
         inst,
@@ -2845,15 +2843,17 @@
     return crearInstancia(contenedor, combinadas);
   }
 
+  function buscarContenedor(raiz) {
+    if (!raiz) return null;
+    if (raiz.matches && raiz.matches("[data-identificacion]")) return raiz;
+    if (raiz.querySelector) return raiz.querySelector("[data-identificacion]");
+    return null;
+  }
+
   function instanciaDe(raiz) {
     if (!raiz) return null;
     if (instancias.has(raiz)) return instancias.get(raiz);
-    const contenedor =
-      raiz.matches && raiz.matches("[data-identificacion]")
-        ? raiz
-        : raiz.querySelector
-          ? raiz.querySelector("[data-identificacion]")
-          : null;
+    const contenedor = buscarContenedor(raiz);
     return contenedor ? instancias.get(contenedor) || montar(contenedor) : null;
   }
 
@@ -2948,12 +2948,9 @@
       inst.estado.metodo = inst.estado.numero ? "manual" : "";
     }
     if (inst.estado.numero && !inst.estado.firma) inst.modo = "manual";
-    else
-      inst.modo = inst.estado.firma
-        ? "codigo"
-        : infoTipo.solo_manual
-          ? "manual"
-          : "codigo";
+    else if (inst.estado.firma) inst.modo = "codigo";
+    else if (infoTipo.solo_manual) inst.modo = "manual";
+    else inst.modo = "codigo";
     aplicarTipo(inst);
     actualizarOcultos(inst);
     actualizarFotoUI(inst);
@@ -3103,12 +3100,7 @@
     if (!raiz) return;
     let inst = instancias.get(raiz);
     if (!inst) {
-      const contenedor =
-        raiz.matches && raiz.matches("[data-identificacion]")
-          ? raiz
-          : raiz.querySelector
-            ? raiz.querySelector("[data-identificacion]")
-            : null;
+      const contenedor = buscarContenedor(raiz);
       inst = contenedor ? instancias.get(contenedor) : null;
     }
     if (!inst) return;
