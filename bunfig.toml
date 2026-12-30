@@ -118,6 +118,7 @@ ignorePatterns = [
   "*.graphql",
   "*.gql",
   "*.hbs",
+  "bun.lock",
 ]
 
 [test]

@@ -14,14 +14,13 @@
   },
   // Los JS clásicos de app/static se incluyen solo para validar sintaxis
   // (checkJs=false); los globals compartidos los declara bunfig.toml y los
-  // tipos de las pruebas/e2e vienen de @types/bun y @types/node.
+  // tipos de las pruebas/e2e vienen de @types/bun y @types/node. El glob
+  // cubre app.js, sw.js y los scripts futuros; vendor queda excluido abajo.
   "include": [
     "e2e.config.ts",
     "tests/e2e/**/*.ts",
     "tests/js/**/*.js",
-    "app/static/app.js",
-    "app/static/sw.js",
-    "app/static/js/*.js",
+    "app/static/**/*.js",
     "scripts/restauracion/*.js"
   ],
   "exclude": ["node_modules", "app/static/js/vendor", ".agents"]
