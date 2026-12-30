@@ -67,5 +67,7 @@ jobs:
       # (GHSA-rr9w-vmjp-9cg9). VIE solo acepta JPEG, PNG y WebP y no llama a
       # ImageMath; el fallo exige ImageMath con enteros sobre un TIFF manipulado.
       # Retirar --ignore-vuln cuando Pillow publique una versión corregida.
+      # Exporta runtime y dev del lock (igual que requirements.txt antes); se
+      # auditan las versiones exactas fijadas por uv.lock.
       - run: uv export --frozen --no-hashes --no-emit-project --output-file /tmp/requirements-audit.txt
       - run: uvx pip-audit@2.10.1 --desc -r /tmp/requirements-audit.txt --ignore-vuln CVE-2026-137940
