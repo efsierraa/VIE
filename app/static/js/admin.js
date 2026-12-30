@@ -91,6 +91,7 @@ if (form) {
       return;
     const boton = form.querySelector("button[type=submit]");
     bloquearBoton(boton);
+    let recargando = false;
     try {
       const r = await fetch("/api/users", {
         method: "POST",
@@ -100,7 +101,9 @@ if (form) {
       const j = await leerJson(r);
       if (r.ok && j.ok) {
         if (typeof procesarInvitacion === "function") {
-          procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"));
+          recargando =
+            procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace")) ===
+            true;
         } else {
           const usuario = String(data.username || "")
             .trim()
@@ -112,12 +115,13 @@ if (form) {
               : window.t("js.admin.cuenta_pendiente"),
           );
           location.reload();
+          recargando = true;
         }
       } else alert(j.detail || window.t("js.admin.error_crear_cuenta"));
     } catch (error) {
       alert(window.t("js.admin.error_red_crear_cuenta"));
     } finally {
-      liberarBoton(boton);
+      if (!recargando) liberarBoton(boton);
     }
   });
 }
@@ -140,6 +144,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
     )
       return;
     bloquearBoton(btn);
+    let recargando = false;
     try {
       const r = await fetch(
         "/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion",
@@ -151,19 +156,22 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
         return;
       }
       if (typeof procesarInvitacion === "function") {
-        procesarInvitacion(
-          j,
-          window.t("js.admin.invitacion_regenerada_sin_enlace"),
-        );
+        recargando =
+          procesarInvitacion(
+            j,
+            window.t("js.admin.invitacion_regenerada_sin_enlace"),
+          ) === true;
       } else {
         alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
         location.reload();
+        recargando = true;
       }
     } catch (error) {
       alert(window.t("js.admin.error_red_regenerar"));
       location.reload();
+      recargando = true;
     } finally {
-      liberarBoton(btn);
+      if (!recargando) liberarBoton(btn);
     }
   }),
 );

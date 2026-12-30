@@ -34,6 +34,7 @@ function asegurarApi() {
 }
 
 function perfilInvalido(item) {
+  // estimarGeometrias exige al menos 80 muestras para un perfil válido.
   if (!item || !Array.isArray(item.perfil) || item.perfil.length < 80) {
     return true;
   }
@@ -50,7 +51,6 @@ function decodificarLote(entrada) {
   entrada.items.forEach((item, indice) => {
     const id = item && item.id !== undefined ? item.id : indice;
     try {
-      // estimarGeometrias exige al menos 80 muestras para un perfil válido.
       if (perfilInvalido(item)) {
         resultados.push({
           id,

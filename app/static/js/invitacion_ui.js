@@ -253,7 +253,7 @@ function entregarInvitacion(datos) {
   const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
     alert(window.t("js.invitacion.invalido"));
-    return;
+    return false;
   }
   try {
     sessionStorage.setItem(CLAVE_INVITACION, JSON.stringify(payload));
@@ -261,15 +261,16 @@ function entregarInvitacion(datos) {
     olvidarPendiente();
     if (!mostrarInvitacion(payload)) {
       alert(window.t("js.invitacion.no_mostrar"));
-      return;
+      return false;
     }
     mostrarEstadoInvitacion(window.t("js.invitacion.copia_ahora"), "error");
     irAlResultado(DESTINO_INVITACION, { enfocar: false });
     enfocarBotonCopiar();
-    return;
+    return false;
   }
   recordarDestino(DESTINO_INVITACION);
   location.reload();
+  return true;
 }
 
 function procesarInvitacion(respuesta, mensajeSinEnlace) {
@@ -277,9 +278,9 @@ function procesarInvitacion(respuesta, mensajeSinEnlace) {
   if (!datos) {
     alert(mensajeSinEnlace);
     location.reload();
-    return;
+    return true;
   }
-  entregarInvitacion(datos);
+  return entregarInvitacion(datos);
 }
 
 const pendienteInvitacion = leerPendiente();

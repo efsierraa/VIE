@@ -245,6 +245,14 @@
     return null;
   }
 
+  function almacenLocalSeguro() {
+    try {
+      return almacenLocal();
+    } catch (err) {
+      return null;
+    }
+  }
+
   function enfocar(el) {
     if (!el || typeof el.focus !== "function") return false;
     try {
@@ -328,15 +336,14 @@
   function guardarPreferenciaEstabilizacion(activa) {
     const api = apiEstabilizacion();
     if (!api) return false;
-    let escrito;
     try {
-      escrito = Boolean(api.guardarEstabilizacion(Boolean(activa)));
+      const escrito = Boolean(api.guardarEstabilizacion(Boolean(activa)));
+      if (escrito) actualizarMarcaEstabilizacionStorage();
+      return escrito;
     } catch (err) {
       console.error("guardar preferencia de estabilización:", err);
       return false;
     }
-    if (escrito) actualizarMarcaEstabilizacionStorage();
-    return escrito;
   }
 
   // Cada marca refleja el último estado cuyo efecto ya se aplicó (DOM y carga
@@ -1870,12 +1877,7 @@
 
   function manejarStorage(evento) {
     const e = evento || {};
-    let almacen;
-    try {
-      almacen = almacenLocal();
-    } catch (err) {
-      return;
-    }
+    const almacen = almacenLocalSeguro();
     // Sin almacenamiento local accesible no se puede comparar el origen del
     // evento; se evita aplicar cambios de DOM o cargar/liberar módulos.
     if (!almacen) return;
