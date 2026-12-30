@@ -27,5 +27,6 @@ dev = [
     "pytest>=9.1.1",
 ]
 
+# VIE es una aplicación, no una librería: no se empaqueta ni se instala como distribución.
 [tool.uv]
 package = false
