@@ -100,12 +100,13 @@ if (form) {
       });
       const j = await leerJson(r);
       if (r.ok && j.ok) {
+        exito = true;
         if (typeof procesarInvitacion === "function") {
           const resultado = procesarInvitacion(
             j,
             window.t("js.admin.pendiente_sin_enlace"),
           );
-          exito = resultado === true;
+          if (!resultado) location.reload();
         } else {
           const usuario = String(data.username || "")
             .trim()
@@ -117,7 +118,6 @@ if (form) {
               : window.t("js.admin.cuenta_pendiente"),
           );
           location.reload();
-          exito = true;
         }
       } else alert(j.detail || window.t("js.admin.error_crear_cuenta"));
     } catch (error) {
@@ -157,16 +157,16 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
         alert(j.detail || window.t("js.admin.error_regenerar"));
         return;
       }
+      exito = true;
       if (typeof procesarInvitacion === "function") {
         const resultado = procesarInvitacion(
           j,
           window.t("js.admin.invitacion_regenerada_sin_enlace"),
         );
-        exito = resultado === true;
+        if (!resultado) location.reload();
       } else {
         alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
         location.reload();
-        exito = true;
       }
     } catch (error) {
       alert(window.t("js.admin.error_red_regenerar"));

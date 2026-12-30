@@ -1500,22 +1500,24 @@
       respuesta.enfoque = estado.foco.puntaje;
     }
 
+    function cargaModelosDesdeApi(api) {
+      if (typeof api.cargarModelos === "function") return api.cargarModelos();
+      if (typeof api.cargarModelo === "function") {
+        // La rama legada de un solo modelo también se normaliza a arreglo para
+        // compartir el mismo contrato con el resto del flujo.
+        return api.cargarModelo().then((m) => (m ? [m] : null));
+      }
+      return null;
+    }
+
     function cargarModeloRestauracion() {
       if (restauracion.modelo) return Promise.resolve(restauracion.modelo);
       if (restauracion.promesaModelo) return restauracion.promesaModelo;
       const api =
         typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api) return Promise.resolve(null);
-      let carga;
-      if (typeof api.cargarModelos === "function") {
-        carga = api.cargarModelos();
-      } else if (typeof api.cargarModelo === "function") {
-        // La rama legada de un solo modelo también se normaliza a arreglo para
-        // compartir el mismo contrato con el resto del flujo.
-        carga = api.cargarModelo().then((m) => (m ? [m] : null));
-      } else {
-        return Promise.resolve(null);
-      }
+      const carga = cargaModelosDesdeApi(api);
+      if (!carga) return Promise.resolve(null);
       let promesa;
       // La comparación de identidad evita que una promesa obsoleta, tras
       // desactivar la preferencia o liberar el lector, escriba el modelo.
