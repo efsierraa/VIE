@@ -67,7 +67,10 @@ selección está en
 ```
 
 El entrenamiento usa solo `train` del dataset real; `val`, `test` y los videos
-retenidos nunca se aumentan ni se usan para seleccionar el checkpoint o el umbral.
+retenidos nunca se aumentan ni se usan para seleccionar el checkpoint o el umbral. Las
+copias aumentadas se renorman con los percentiles 2/98 y clip a `[0, 1.3]`, igual que el
+lector JS. `--exportar-json` y `--exportar-bin` permiten exportar el mejor checkpoint
+con el mismo formato del navegador.
 
 ## Dataset público de contraste
 

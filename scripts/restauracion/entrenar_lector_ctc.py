@@ -28,7 +28,6 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 
 AQUI = Path(__file__).resolve().parent
@@ -45,10 +44,11 @@ CLASES = 108
 LARGO_PERFIL = 640
 PASOS_CTC = 320
 MAX_DATOS = 24
-PATRON_APP = set(
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
-)
-ALFABETO_ARBITRARIO = "".join(chr(i) for i in range(32, 127))
+ALFABETO_APP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
+PATRON_APP = set(ALFABETO_APP)
+# El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
+# caracteres que el decodificador desplegado no pueda devolver.
+ALFABETO_ARBITRARIO = ALFABETO_APP
 HELD_OUT_VIDEOS = {
     "2026-12-26 07-28-18.mp4",
     "2026-12-26 07-28-49.mp4",
@@ -122,14 +122,35 @@ def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) ->
     return meta
 
 
+def cargar_checkpoint_pt(ruta: Path) -> LectorCTC1D:
+    try:
+        datos = torch.load(ruta, map_location="cpu", weights_only=True)
+    except Exception as exc:  # noqa: BLE001 - se reporta el contexto de carga
+        raise ValueError(f"No se pudo cargar el checkpoint {ruta}: {exc}") from exc
+    if not isinstance(datos, dict) or "state_dict" not in datos:
+        raise ValueError(f"El checkpoint {ruta} no contiene state_dict")
+    if datos.get("arch") not in (None, "LectorCTC1D"):
+        raise ValueError(f"Checkpoint no CTC: {datos.get('arch')!r}")
+    estado = datos["state_dict"]
+    if not isinstance(estado, dict):
+        raise ValueError(f"state_dict inválido en {ruta}")
+    c = int(datos.get("c", 48))
+    if "stem.0.weight" in estado:
+        c = int(estado["stem.0.weight"].shape[0])
+    aux = bool(datos["aux"]) if "aux" in datos else any(
+        nombre.startswith("aux_head.") for nombre in estado
+    )
+    modelo = LectorCTC1D(c=c, aux=aux)
+    try:
+        modelo.load_state_dict(estado)
+    except Exception as exc:  # noqa: BLE001 - se reporta incompatibilidad
+        raise ValueError(f"Checkpoint incompatible con LectorCTC1D: {ruta}: {exc}") from exc
+    return modelo
+
+
 def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
     if ruta.suffix.lower() == ".pt":
-        datos = torch.load(ruta, map_location="cpu", weights_only=True)
-        if datos.get("arch") != "LectorCTC1D":
-            raise ValueError(f"Checkpoint no CTC: {datos.get('arch')!r}")
-        modelo = LectorCTC1D(c=int(datos.get("c", 48)), aux=bool(datos.get("aux", False)))
-        modelo.load_state_dict(datos["state_dict"])
-        return modelo.eval()
+        return cargar_checkpoint_pt(ruta).eval()
     meta = ruta.with_suffix(".json")
     binario = ruta.with_suffix(".bin")
     if not meta.is_file() and ruta.suffix == ".json":
@@ -184,7 +205,7 @@ def generar_sinteticos(
     total = n_arbitrarios + n_subpixel + n_base
     X = np.zeros((total, LARGO_PERFIL), dtype=np.float32)
     Y = np.zeros((total, LARGO_PERFIL), dtype=np.float32)
-    textos = np.empty(total, dtype="<U24")
+    textos = np.empty(total, dtype="<U32")
     i = 0
     t0 = time.time()
     for _ in range(n_arbitrarios):
@@ -211,6 +232,14 @@ def generar_sinteticos(
     return X, Y, textos
 
 
+def normalizar_perfil(x):
+    """Misma normalización percentil 2/98 y clip que el lector JS."""
+    lo, hi = np.percentile(x, [2, 98])
+    if hi - lo <= 1e-6:
+        return np.clip(x, 0, 1.3).astype(np.float32)
+    return np.clip((x - lo) / (hi - lo), 0, 1.3).astype(np.float32)
+
+
 def aumentar_reales(xs, ys, copias, rng):
     salida_x = np.empty((len(xs) * copias, LARGO_PERFIL), dtype=np.float32)
     salida_y = np.empty_like(salida_x)
@@ -229,27 +258,55 @@ def aumentar_reales(xs, ys, copias, rng):
                     x = np.concatenate([x[abs(sh):], relleno])
                     y = np.concatenate([y[abs(sh):], relleno])
             ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
-            salida_x[k] = np.clip(x + ruido, 0, 1.3).astype(np.float32)
+            salida_x[k] = normalizar_perfil(x + ruido)
             salida_y[k] = y
             k += 1
     return salida_x, salida_y
+
+
+def _cache_coincide(z, argumentos) -> bool:
+    claves = (
+        "seed_datos", "sinteticos_arbitrarios", "sinteticos_subpixel",
+        "sinteticos_base",
+    )
+    return all(
+        clave in z.files
+        and int(z[clave]) == int(getattr(argumentos, clave))
+        for clave in claves
+    )
 
 
 def construir_datos(argumentos, reales):
     cache = Path(argumentos.cache_sinteticos)
     if cache.is_file() and not argumentos.rehacer_datos:
         z = np.load(cache, allow_pickle=True)
-        Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
-        print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
+        if _cache_coincide(z, argumentos):
+            Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
+            print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
+        else:
+            print("cache sintéticos no coincide con los parámetros; se regenera", flush=True)
+            cache = None
     else:
+        cache = None
+    if cache is None:
         Xs, Ys, textos_s = generar_sinteticos(
             argumentos.sinteticos_arbitrarios,
             argumentos.sinteticos_subpixel,
             argumentos.sinteticos_base,
             seed=argumentos.seed_datos,
         )
+        cache = Path(argumentos.cache_sinteticos)
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(cache, X=Xs, Y=Ys, text=textos_s)
+        np.savez_compressed(
+            cache,
+            X=Xs,
+            Y=Ys,
+            text=textos_s,
+            seed_datos=argumentos.seed_datos,
+            sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
+            sinteticos_subpixel=argumentos.sinteticos_subpixel,
+            sinteticos_base=argumentos.sinteticos_base,
+        )
     rng = np.random.default_rng(argumentos.seed_datos + 1)
     Xr, Yr = aumentar_reales(
         reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
@@ -265,6 +322,8 @@ def construir_datos(argumentos, reales):
 
 
 def validacion_sintetica(argumentos):
+    # genera_lote ya aplica la normalización percentil 2/98 y clip a [0, 1.3],
+    # igual que el normalizar() del lector JS; no se vuelve a normalizar.
     X, Y, textos = dataset_sintetico.genera_lote(
         3000, seed=11, fijos=None, fijos_frac=0.0, w_min=1.15, w_max=3.0
     )
@@ -458,7 +517,7 @@ def calibrar_umbral(val_b, val_d, textos, fp_max=5):
 
 
 def evaluar_comparativa(b, d, datos, device, nombre="modelos"):
-    salida = {}
+    salida = {"b_nombre": "B2", "d_nombre": nombre}
     for split in ("val", "test", "heldout"):
         textos = datos[split]["text"]
         lb = evaluar_lecturas(b, datos[split]["x"], textos, device)
@@ -505,7 +564,7 @@ def perdida_lote(modelo, xb, yb, targets, target_lengths):
             F.binary_cross_entropy_with_logits(aux[:, 0, :], yb)
             + 0.3 * torch.abs(p - yb).mean()
         )
-    return ctc + 0.5 * aux_loss, ctc.detach(), aux_loss.detach()
+    return ctc + 0.5 * aux_loss
 
 
 def preparar_targets(textos, device):
@@ -575,15 +634,7 @@ def entrenar(argumentos):
     }
 
     if argumentos.modelo_inicial:
-        ruta = Path(argumentos.modelo_inicial)
-        if ruta.suffix == ".json":
-            meta = ruta.with_suffix(".json")
-            binario = ruta.with_suffix(".bin")
-            modelo, _ = cargar_pesos_exportados(meta, binario)
-        else:
-            datos_pt = torch.load(ruta, map_location="cpu", weights_only=True)
-            modelo = LectorCTC1D(c=int(datos_pt.get("c", 48)), aux=bool(datos_pt.get("aux", True)))
-            modelo.load_state_dict(datos_pt["state_dict"])
+        modelo = cargar_checkpoint_o_exportado(Path(argumentos.modelo_inicial))
     else:
         modelo = LectorCTC1D(c=48, aux=True)
     modelo = modelo.to(device).train()
@@ -605,14 +656,14 @@ def entrenar(argumentos):
         lotes = 0
         for k in range(0, len(orden), argumentos.lote):
             idx = orden[k:k + argumentos.lote]
-            ctc_val, _, _ = perdida_lote(
+            perdida = perdida_lote(
                 modelo, x_t[idx], y_t[idx], targets_all[idx], lengths_all[idx]
             )
             opt.zero_grad()
-            ctc_val.backward()
+            perdida.backward()
             torch.nn.utils.clip_grad_norm_(modelo.parameters(), 2.0)
             opt.step()
-            total += float(ctc_val.item())
+            total += float(perdida.item())
             lotes += 1
         sched.step()
         val_loss = evaluar_perdida_total(modelo, datos_val, device)
@@ -631,7 +682,7 @@ def entrenar(argumentos):
             mejor = (clave, ep + 1, {k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()})
         if argumentos.guardar_epocas:
             torch.save({
-                "arch": "LectorCTC1D", "c": 48, "aux": True,
+                "arch": "LectorCTC1D", "c": modelo.c, "aux": modelo.aux,
                 "state_dict": {k: v.detach().cpu() for k, v in modelo.state_dict().items()},
                 "epoca": ep + 1,
             }, salida.with_name(salida.stem + f"_ep{ep + 1}.pt"))
@@ -639,8 +690,8 @@ def entrenar(argumentos):
         raise RuntimeError("No se produjo ningún checkpoint")
     torch.save({
         "arch": "LectorCTC1D",
-        "c": 48,
-        "aux": True,
+        "c": modelo.c,
+        "aux": modelo.aux,
         "state_dict": mejor[2],
         "epoca": mejor[1],
         "historial": historial,
@@ -650,6 +701,17 @@ def entrenar(argumentos):
         json.dumps({"mejor_epoca": mejor[1], "historial": historial}, indent=2) + "\n",
         encoding="utf-8",
     )
+    if argumentos.exportar_json or argumentos.exportar_bin:
+        if not (argumentos.exportar_json and argumentos.exportar_bin):
+            raise ValueError("--exportar-json y --exportar-bin deben indicarse juntos")
+        mejor_modelo = LectorCTC1D(c=modelo.c, aux=modelo.aux)
+        mejor_modelo.load_state_dict(mejor[2])
+        exportar_modelo_web(
+            mejor_modelo,
+            Path(argumentos.exportar_json),
+            Path(argumentos.exportar_bin),
+        )
+        print("modelo exportado a JSON/bin", flush=True)
     print(f"mejor época {mejor[1]} -> {salida}", flush=True)
 
 
@@ -669,7 +731,8 @@ def solo_evaluar(argumentos):
             ROOT / "app/static/modelo_lector_ctc_d.bin",
         )
     b, d = b.to(device).eval(), d.to(device).eval()
-    comparativa = evaluar_comparativa(b, d, reales, device)
+    nombre = Path(argumentos.modelo_eval).stem if argumentos.modelo_eval else "D2"
+    comparativa = evaluar_comparativa(b, d, reales, device, nombre=nombre)
     print(json.dumps(comparativa, indent=2, ensure_ascii=False))
     if argumentos.salida_eval:
         Path(argumentos.salida_eval).parent.mkdir(parents=True, exist_ok=True)
@@ -700,6 +763,8 @@ def main():
     ap.add_argument("--salida", default=str(ROOT / "ignored/lector-ctc/d3.pt"))
     ap.add_argument("--guardar-epocas", action="store_true")
     ap.add_argument("--salida-eval", default="")
+    ap.add_argument("--exportar-json", default="", help="Manifiesto JSON de salida opcional")
+    ap.add_argument("--exportar-bin", default="", help="Pesos binarios de salida opcional")
     args = ap.parse_args()
     if args.solo_evaluar:
         solo_evaluar(args)
