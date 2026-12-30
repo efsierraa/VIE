@@ -1,0 +1,713 @@
+"""Entrena y evalúa el lector directo CTC 1D de perfiles Code128.
+
+El modelo recibe un perfil de 640 muestras y produce logits CTC sobre 108
+símbolos (107 símbolos Code128 + blank). Esta es la rama de decodificación
+directa: no restaura el perfil para binarizarlo después. Los pesos exportados
+del navegador (`modelo_lector_ctc_{b,d}.json/.bin`) pueden cargarse como punto
+de partida y el checkpoint resultante se exporta con el mismo formato.
+
+Uso mínimo (evaluación de los modelos actuales sobre el dataset vigente):
+
+    .venv/Scripts/python scripts/restauracion/entrenar_lector_ctc.py --solo-evaluar
+
+Entrenamiento del D3 desde D2 sobre `2026-12-30.18`:
+
+    .venv/Scripts/python scripts/restauracion/entrenar_lector_ctc.py \
+        --entrenar --modelo-inicial ignored/.../d2.pt --epocas 12
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+AQUI = Path(__file__).resolve().parent
+ROOT = AQUI.parents[1]
+sys.path.insert(0, str(AQUI))
+
+import dataset as dataset_sintetico  # noqa: E402
+from modelo import LectorCTC1D  # noqa: E402
+
+BLANK = 107
+INICIO_B = 104
+PARADA = 106
+CLASES = 108
+LARGO_PERFIL = 640
+PASOS_CTC = 320
+MAX_DATOS = 24
+PATRON_APP = set(
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
+)
+ALFABETO_ARBITRARIO = "".join(chr(i) for i in range(32, 127))
+HELD_OUT_VIDEOS = {
+    "2026-12-26 07-28-18.mp4",
+    "2026-12-26 07-28-49.mp4",
+    "2026-12-26 07-29-19.mp4",
+    "captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm",
+    "captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm",
+    "captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm",
+}
+
+
+def simbolos_code128b(texto: str) -> np.ndarray:
+    if not texto:
+        raise ValueError("La etiqueta no puede estar vacía")
+    datos = [ord(c) - 32 for c in texto]
+    if any(v < 0 or v > 94 for v in datos):
+        raise ValueError(f"Texto fuera de Code128B: {texto!r}")
+    valores = [INICIO_B] + datos
+    checksum = (valores[0] + sum(i * v for i, v in enumerate(valores) if i > 0)) % 103
+    return np.asarray(valores + [checksum, PARADA], dtype=np.int64)
+
+
+def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1D, dict]:
+    meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+    if meta.get("arch") != "LectorCTC1D":
+        raise ValueError(f"Modelo no CTC: {meta.get('arch')!r}")
+    crudo = np.fromfile(bin_path, dtype="<f4")
+    esperado = meta.get("total")
+    if esperado != sum(int(np.prod(capa["shape"])) for capa in meta["layers"]):
+        raise ValueError("meta.total no coincide con las formas")
+    if crudo.size != esperado:
+        raise ValueError(f"Pesos incompletos: {crudo.size} != {esperado}")
+    modelo = LectorCTC1D(c=int(meta["c"]), aux=bool(meta.get("aux")))
+    estado = {}
+    pos = 0
+    for capa in meta["layers"]:
+        n = int(np.prod(capa["shape"]))
+        arreglo = crudo[pos:pos + n].reshape(capa["shape"])
+        pos += n
+        estado[capa["name"]] = torch.from_numpy(arreglo.copy())
+    faltan = set(modelo.state_dict()) - set(estado)
+    sobran = set(estado) - set(modelo.state_dict())
+    if faltan or sobran:
+        raise ValueError(f"Capas no coinciden; faltan={sorted(faltan)} sobran={sorted(sobran)}")
+    modelo.load_state_dict(estado)
+    return modelo, meta
+
+
+def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) -> dict:
+    capas = []
+    trozos = []
+    total = 0
+    for nombre, parametro in modelo.named_parameters():
+        arreglo = parametro.detach().cpu().numpy().astype("<f4")
+        capas.append({"name": nombre, "shape": list(arreglo.shape)})
+        trozos.append(arreglo.tobytes())
+        total += arreglo.size
+    datos = b"".join(trozos)
+    meta = {
+        "arch": "LectorCTC1D",
+        "c": int(modelo.c),
+        "aux": bool(modelo.aux),
+        "classes": CLASES,
+        "blank": BLANK,
+        "T": PASOS_CTC,
+        "layers": capas,
+        "total": total,
+        "sha256": hashlib.sha256(datos).hexdigest(),
+    }
+    Path(meta_path).write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    Path(bin_path).write_bytes(datos)
+    return meta
+
+
+def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
+    if ruta.suffix.lower() == ".pt":
+        datos = torch.load(ruta, map_location="cpu", weights_only=True)
+        if datos.get("arch") != "LectorCTC1D":
+            raise ValueError(f"Checkpoint no CTC: {datos.get('arch')!r}")
+        modelo = LectorCTC1D(c=int(datos.get("c", 48)), aux=bool(datos.get("aux", False)))
+        modelo.load_state_dict(datos["state_dict"])
+        return modelo.eval()
+    meta = ruta.with_suffix(".json")
+    binario = ruta.with_suffix(".bin")
+    if not meta.is_file() and ruta.suffix == ".json":
+        meta = ruta
+        binario = ruta.with_suffix(".bin")
+    modelo, _ = cargar_pesos_exportados(meta, binario)
+    return modelo.eval()
+
+
+def cargar_reales(dataset_dir: Path) -> dict:
+    z = np.load(dataset_dir / "real" / "perfiles.npz", allow_pickle=True)
+    salida = {
+        "x_norm": z["x_norm"].astype(np.float32),
+        "y": z["y"].astype(np.float32),
+        "text": z["text"].astype(str),
+        "video_id": z["video_id"].astype(str),
+        "split": z["split"].astype(str),
+    }
+    for split in ("train", "val", "test"):
+        indice = salida["split"] == split
+        salida[split] = {
+            "x": salida["x_norm"][indice],
+            "y": salida["y"][indice],
+            "text": salida["text"][indice],
+            "video_id": salida["video_id"][indice],
+        }
+    indice_held = np.isin(salida["video_id"], list(HELD_OUT_VIDEOS)) & np.isin(
+        salida["split"], ["val", "test"]
+    )
+    salida["heldout"] = {
+        "x": salida["x_norm"][indice_held],
+        "y": salida["y"][indice_held],
+        "text": salida["text"][indice_held],
+        "video_id": salida["video_id"][indice_held],
+    }
+    return salida
+
+
+def texto_aleatorio(rng: np.random.Generator, alfabeto: str, minimo=6, maximo=24) -> str:
+    n = int(rng.integers(minimo, maximo + 1))
+    letras = np.array(list(alfabeto))
+    return "".join(rng.choice(letras, size=n).tolist())
+
+
+def generar_sinteticos(
+    n_arbitrarios=26000,
+    n_subpixel=16000,
+    n_base=10000,
+    seed=20261230,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    total = n_arbitrarios + n_subpixel + n_base
+    X = np.zeros((total, LARGO_PERFIL), dtype=np.float32)
+    Y = np.zeros((total, LARGO_PERFIL), dtype=np.float32)
+    textos = np.empty(total, dtype="<U24")
+    i = 0
+    t0 = time.time()
+    for _ in range(n_arbitrarios):
+        texto = texto_aleatorio(rng, ALFABETO_ARBITRARIO)
+        x, y, _ = dataset_sintetico.genera_perfil(
+            rng, texto=texto, L=LARGO_PERFIL, w_min=0.7, w_max=3.0
+        )
+        X[i], Y[i], textos[i] = x, y, texto
+        i += 1
+    for _ in range(n_subpixel):
+        texto = texto_aleatorio(rng, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", 6, 20)
+        x, y, _ = dataset_sintetico.genera_perfil(
+            rng, texto=texto, L=LARGO_PERFIL, w_min=0.7, w_max=1.6
+        )
+        X[i], Y[i], textos[i] = x, y, texto
+        i += 1
+    for _ in range(n_base):
+        x, y, texto = dataset_sintetico.genera_perfil(
+            rng, texto=None, L=LARGO_PERFIL, w_min=1.15, w_max=3.0
+        )
+        X[i], Y[i], textos[i] = x, y, texto
+        i += 1
+    print(f"sintéticos: {total} en {time.time() - t0:.1f}s", flush=True)
+    return X, Y, textos
+
+
+def aumentar_reales(xs, ys, copias, rng):
+    salida_x = np.empty((len(xs) * copias, LARGO_PERFIL), dtype=np.float32)
+    salida_y = np.empty_like(salida_x)
+    k = 0
+    for _ in range(copias):
+        for x0, y0 in zip(xs, ys):
+            x = x0.copy()
+            y = y0.copy()
+            sh = int(rng.integers(-12, 13))
+            if sh:
+                relleno = np.zeros(abs(sh), dtype=np.float32)
+                if sh > 0:
+                    x = np.concatenate([relleno, x[:-sh]])
+                    y = np.concatenate([relleno, y[:-sh]])
+                else:
+                    x = np.concatenate([x[abs(sh):], relleno])
+                    y = np.concatenate([y[abs(sh):], relleno])
+            ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
+            salida_x[k] = np.clip(x + ruido, 0, 1.3).astype(np.float32)
+            salida_y[k] = y
+            k += 1
+    return salida_x, salida_y
+
+
+def construir_datos(argumentos, reales):
+    cache = Path(argumentos.cache_sinteticos)
+    if cache.is_file() and not argumentos.rehacer_datos:
+        z = np.load(cache, allow_pickle=True)
+        Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
+        print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
+    else:
+        Xs, Ys, textos_s = generar_sinteticos(
+            argumentos.sinteticos_arbitrarios,
+            argumentos.sinteticos_subpixel,
+            argumentos.sinteticos_base,
+            seed=argumentos.seed_datos,
+        )
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(cache, X=Xs, Y=Ys, text=textos_s)
+    rng = np.random.default_rng(argumentos.seed_datos + 1)
+    Xr, Yr = aumentar_reales(
+        reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
+    )
+    textos_r = np.tile(reales["train"]["text"], argumentos.copias_reales)
+    X = np.concatenate([Xs, Xr], axis=0)
+    Y = np.concatenate([Ys, Yr], axis=0)
+    textos = np.concatenate([textos_s.astype(str), textos_r])
+    # El orden de las copias es bloque por copia; se mezcla una vez con la
+    # semilla de datos para que cada lote vea dominios mezclados.
+    perm = rng.permutation(len(X))
+    return X[perm], Y[perm], textos[perm]
+
+
+def validacion_sintetica(argumentos):
+    X, Y, textos = dataset_sintetico.genera_lote(
+        3000, seed=11, fijos=None, fijos_frac=0.0, w_min=1.15, w_max=3.0
+    )
+    return X[:, 0].astype(np.float32), Y.astype(np.float32), np.asarray(textos)
+
+
+def log_probs_modelo(modelo, x, device, lote=256):
+    salida = []
+    with torch.no_grad():
+        for i in range(0, len(x), lote):
+            xb = torch.from_numpy(x[i:i + lote]).to(device).unsqueeze(1)
+            logits = modelo(xb)
+            lp = torch.log_softmax(logits, dim=1)
+            salida.append(lp.detach().cpu().numpy())
+    return np.concatenate(salida, axis=0)
+
+
+def greedy_simbolos(logp_muestra):
+    pred = logp_muestra.T.argmax(axis=1)
+    salida = []
+    anterior = -1
+    for v in pred.tolist():
+        if v != anterior:
+            if v != BLANK:
+                salida.append(v)
+            anterior = v
+    return salida
+
+
+def texto_de_simbolos(seq):
+    if len(seq) < 4 or seq[0] != INICIO_B or seq[-1] != PARADA:
+        return None
+    datos = seq[1:-2]
+    if not datos or any(v > 94 for v in datos):
+        return None
+    texto = "".join(chr(v + 32) for v in datos)
+    if not (6 <= len(texto) <= MAX_DATOS):
+        return None
+    if any(c not in PATRON_APP for c in texto):
+        return None
+    acc = INICIO_B % 103
+    for i, v in enumerate(datos, start=1):
+        acc = (acc + i * v) % 103
+    if seq[-2] != acc:
+        return None
+    return texto
+
+
+def lse(a, b):
+    if a == -math.inf:
+        return b
+    if b == -math.inf:
+        return a
+    m = max(a, b)
+    return m + math.log(math.exp(a - m) + math.exp(b - m))
+
+
+def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
+    """Beam CTC con la misma gramática Code128B que app/static/js/lector_ctc.js."""
+    T = logp.shape[0]
+    beams = {(0, ()): (0.0, -math.inf)}
+    for t in range(T):
+        fila = logp[t]
+        top = np.argpartition(fila, -top_k)[-top_k:]
+        top = top[np.argsort(fila[top])]
+        tokens = [int(c) for c in top if int(c) != BLANK]
+        blank_lp = float(fila[BLANK])
+        nuevo = {}
+
+        def acumular(seq, fase, pb=None, pnb=None):
+            clave = (fase, seq)
+            cur = nuevo.get(clave, (-math.inf, -math.inf))
+            if pb is not None:
+                cur = (lse(cur[0], pb), cur[1])
+            if pnb is not None:
+                cur = (cur[0], lse(cur[1], pnb))
+            nuevo[clave] = cur
+
+        def extender(seq, fase, acc, c, prob):
+            if not seq:
+                if c == INICIO_B:
+                    acumular((c,), 0, pnb=prob)
+                return
+            n_datos = len(seq) - 1
+            if fase == 1:
+                if c == PARADA:
+                    acumular(seq + (c,), 2, pnb=prob)
+                return
+            if n_datos >= 1 and c <= 102 and c == acc:
+                acumular(seq + (c,), 1, pnb=prob)
+            if n_datos < max_largo and c <= 94:
+                acumular(seq + (c,), 0, pnb=prob)
+
+        for (fase, seq), (pb, pnb) in beams.items():
+            base_lp = lse(pb, pnb)
+            if base_lp > -math.inf:
+                acumular(seq, fase, pb=base_lp + blank_lp)
+            ultimo = seq[-1] if seq else -1
+            if fase != 2 and seq:
+                acc = INICIO_B % 103
+                for i, v in enumerate(seq[1:], start=1):
+                    acc = (acc + i * v) % 103
+            else:
+                acc = 0
+            for c in tokens:
+                lp = float(fila[c])
+                if fase == 2:
+                    if c == PARADA and pnb > -math.inf:
+                        acumular(seq, fase, pnb=pnb + lp)
+                    continue
+                if c == ultimo:
+                    if pnb > -math.inf:
+                        acumular(seq, fase, pnb=pnb + lp)
+                    if pb > -math.inf:
+                        extender(seq, fase, acc, c, pb + lp)
+                    continue
+                if base_lp > -math.inf:
+                    extender(seq, fase, acc, c, base_lp + lp)
+        if not nuevo:
+            return None
+        lista = sorted(
+            nuevo.items(), key=lambda kv: lse(kv[1][0], kv[1][1]), reverse=True
+        )[:beam]
+        beams = dict(lista)
+    mejor = None
+    for (fase, seq), (pb, pnb) in beams.items():
+        if fase != 2:
+            continue
+        score = lse(pb, pnb)
+        texto = texto_de_simbolos(seq)
+        if texto is None:
+            continue
+        cand = {"texto": texto, "score": score, "puntaje": score / len(texto)}
+        if mejor is None or score > mejor["score"]:
+            mejor = cand
+    return mejor
+
+
+def evaluar_lecturas(modelo, x, textos, device, batch=128):
+    lp = log_probs_modelo(modelo, x, device, lote=batch)
+    lecturas = []
+    for i in range(len(textos)):
+        res = decodificar_beam(lp[i].T)
+        lecturas.append(res)
+    return lecturas
+
+
+def politica(lectura_b, lectura_d, umbral):
+    tb = lectura_b["texto"] if lectura_b else None
+    td = lectura_d["texto"] if lectura_d else None
+    rb = lectura_b["puntaje"] if lectura_b else -math.inf
+    rd = lectura_d["puntaje"] if lectura_d else -math.inf
+    if tb is not None and tb == td:
+        return {"texto": tb, "puntaje": max(rb, rd), "acuerdo": True}
+    if tb is not None and rb >= umbral and rb >= rd:
+        return {"texto": tb, "puntaje": rb, "acuerdo": False}
+    if td is not None and rd >= umbral and rd > rb:
+        return {"texto": td, "puntaje": rd, "acuerdo": False}
+    return None
+
+
+def resumen_lecturas(lecturas, textos):
+    exactos = 0
+    fp = 0
+    for lectura, esperado in zip(lecturas, textos):
+        if lectura is None:
+            continue
+        if lectura["texto"] == esperado:
+            exactos += 1
+        else:
+            fp += 1
+    return {"exactos": exactos, "fp": fp, "n": len(textos)}
+
+
+def calibrar_umbral(val_b, val_d, textos, fp_max=5):
+    candidatos = {-math.inf}
+    for lec in list(val_b) + list(val_d):
+        if lec:
+            candidatos.add(lec["puntaje"])
+    mejor = None
+    for umbral in sorted(candidatos, reverse=True):
+        lecturas = [politica(b, d, umbral) for b, d in zip(val_b, val_d)]
+        res = resumen_lecturas(lecturas, textos)
+        if res["fp"] <= fp_max:
+            clave = (res["exactos"], umbral)
+            if mejor is None or clave > mejor[0]:
+                mejor = (clave, umbral, res)
+    if mejor is None:
+        return -math.inf, {"exactos": 0, "fp": 0, "n": len(textos)}
+    return mejor[1], mejor[2]
+
+
+def evaluar_comparativa(b, d, datos, device, nombre="modelos"):
+    salida = {}
+    for split in ("val", "test", "heldout"):
+        textos = datos[split]["text"]
+        lb = evaluar_lecturas(b, datos[split]["x"], textos, device)
+        ld = evaluar_lecturas(d, datos[split]["x"], textos, device)
+        salida[split] = {
+            "b": resumen_lecturas(lb, textos),
+            "d": resumen_lecturas(ld, textos),
+            "_lb": lb,
+            "_ld": ld,
+        }
+    umbral, cal_val = calibrar_umbral(
+        salida["val"]["_lb"], salida["val"]["_ld"], datos["val"]["text"]
+    )
+    for split in ("val", "test", "heldout"):
+        lecturas = [
+            politica(b, d, umbral)
+            for b, d in zip(salida[split]["_lb"], salida[split]["_ld"])
+        ]
+        salida[split]["acuerdo"] = resumen_lecturas(lecturas, datos[split]["text"])
+    salida["umbral"] = umbral
+    salida["calibracion_val"] = cal_val
+    # Retira las lecturas completas antes de serializar.
+    for split in ("val", "test", "heldout"):
+        salida[split].pop("_lb", None)
+        salida[split].pop("_ld", None)
+    return salida
+
+
+def perdida_lote(modelo, xb, yb, targets, target_lengths):
+    logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
+    lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
+    ctc = F.ctc_loss(
+        lp,
+        targets,
+        torch.full((xb.shape[0],), PASOS_CTC, dtype=torch.long, device=xb.device),
+        target_lengths,
+        blank=BLANK,
+        zero_infinity=True,
+    )
+    aux_loss = torch.tensor(0.0, device=xb.device)
+    if aux is not None and yb is not None:
+        p = torch.sigmoid(aux[:, 0, :])
+        aux_loss = (
+            F.binary_cross_entropy_with_logits(aux[:, 0, :], yb)
+            + 0.3 * torch.abs(p - yb).mean()
+        )
+    return ctc + 0.5 * aux_loss, ctc.detach(), aux_loss.detach()
+
+
+def preparar_targets(textos, device):
+    secuencias = [simbolos_code128b(t) for t in textos]
+    largo = max(len(s) for s in secuencias)
+    matriz = torch.zeros((len(secuencias), largo), dtype=torch.long, device=device)
+    longitudes = torch.tensor([len(s) for s in secuencias], dtype=torch.long, device=device)
+    for i, s in enumerate(secuencias):
+        matriz[i, :len(s)] = torch.from_numpy(s).to(device)
+    return matriz, longitudes
+
+
+def evaluar_greedy(modelo, x, textos, device):
+    lp = log_probs_modelo(modelo, x, device)
+    exactos = 0
+    for i, texto in enumerate(textos):
+        if tuple(greedy_simbolos(lp[i])) == tuple(simbolos_code128b(str(texto))):
+            exactos += 1
+    return exactos
+
+
+def evaluar_perdida_total(modelo, datos, device):
+    total = 0.0
+    n = 0
+    with torch.no_grad():
+        for x, y, textos, lote in [
+            (datos["val"]["x"], datos["val"]["y"], datos["val"]["text"], 128),
+            (datos["val_sint"]["x"], datos["val_sint"]["y"], datos["val_sint"]["text"], 256),
+        ]:
+            targets, lengths = preparar_targets([str(t) for t in textos], device)
+            for i in range(0, len(x), lote):
+                xb = torch.from_numpy(x[i:i + lote]).to(device)
+                yb = torch.from_numpy(y[i:i + lote]).to(device)
+                tb = targets[i:i + lote]
+                lb = lengths[i:i + lote]
+                logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
+                lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
+                ctc = F.ctc_loss(
+                    lp, tb, torch.full((len(xb),), PASOS_CTC, dtype=torch.long, device=device),
+                    lb, blank=BLANK, zero_infinity=True,
+                )
+                if aux is not None:
+                    p = torch.sigmoid(aux[:, 0, :])
+                    aux_loss = (
+                        F.binary_cross_entropy_with_logits(aux[:, 0, :], yb)
+                        + 0.3 * torch.abs(p - yb).mean()
+                    )
+                else:
+                    aux_loss = 0.0
+                total += float((ctc + 0.5 * aux_loss).item()) * len(xb)
+                n += len(xb)
+    return total / max(1, n)
+
+
+def entrenar(argumentos):
+    torch.manual_seed(argumentos.seed)
+    np.random.seed(argumentos.seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print("dispositivo", device, flush=True)
+    dataset_dir = Path(argumentos.dataset)
+    reales = cargar_reales(dataset_dir)
+    X, Y, textos = construir_datos(argumentos, reales)
+    Xv_s, Yv_s, tv_s = validacion_sintetica(argumentos)
+    datos_val = {
+        "val": reales["val"],
+        "val_sint": {"x": Xv_s, "y": Yv_s, "text": tv_s},
+    }
+
+    if argumentos.modelo_inicial:
+        ruta = Path(argumentos.modelo_inicial)
+        if ruta.suffix == ".json":
+            meta = ruta.with_suffix(".json")
+            binario = ruta.with_suffix(".bin")
+            modelo, _ = cargar_pesos_exportados(meta, binario)
+        else:
+            datos_pt = torch.load(ruta, map_location="cpu", weights_only=True)
+            modelo = LectorCTC1D(c=int(datos_pt.get("c", 48)), aux=bool(datos_pt.get("aux", True)))
+            modelo.load_state_dict(datos_pt["state_dict"])
+    else:
+        modelo = LectorCTC1D(c=48, aux=True)
+    modelo = modelo.to(device).train()
+
+    x_t = torch.from_numpy(X).to(device)
+    y_t = torch.from_numpy(Y).to(device)
+    targets_all, lengths_all = preparar_targets(textos.tolist(), device)
+    opt = torch.optim.AdamW(modelo.parameters(), lr=argumentos.lr, weight_decay=1e-3)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=argumentos.epocas)
+    salida = Path(argumentos.salida)
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    historial = []
+    mejor = None
+    t0 = time.time()
+    for ep in range(argumentos.epocas):
+        modelo.train()
+        orden = torch.randperm(len(x_t), device=device)
+        total = 0.0
+        lotes = 0
+        for k in range(0, len(orden), argumentos.lote):
+            idx = orden[k:k + argumentos.lote]
+            ctc_val, _, _ = perdida_lote(
+                modelo, x_t[idx], y_t[idx], targets_all[idx], lengths_all[idx]
+            )
+            opt.zero_grad()
+            ctc_val.backward()
+            torch.nn.utils.clip_grad_norm_(modelo.parameters(), 2.0)
+            opt.step()
+            total += float(ctc_val.item())
+            lotes += 1
+        sched.step()
+        val_loss = evaluar_perdida_total(modelo, datos_val, device)
+        greedy = evaluar_greedy(modelo, reales["val"]["x"], reales["val"]["text"], device)
+        fila = {
+            "epoca": ep + 1,
+            "entrenamiento": total / max(1, lotes),
+            "validacion": val_loss,
+            "greedy_val_exactos": greedy,
+            "segundos": time.time() - t0,
+        }
+        historial.append(fila)
+        print(json.dumps(fila, ensure_ascii=False), flush=True)
+        clave = (greedy, -val_loss)
+        if mejor is None or clave > mejor[0]:
+            mejor = (clave, ep + 1, {k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()})
+        if argumentos.guardar_epocas:
+            torch.save({
+                "arch": "LectorCTC1D", "c": 48, "aux": True,
+                "state_dict": {k: v.detach().cpu() for k, v in modelo.state_dict().items()},
+                "epoca": ep + 1,
+            }, salida.with_name(salida.stem + f"_ep{ep + 1}.pt"))
+    if mejor is None:
+        raise RuntimeError("No se produjo ningún checkpoint")
+    torch.save({
+        "arch": "LectorCTC1D",
+        "c": 48,
+        "aux": True,
+        "state_dict": mejor[2],
+        "epoca": mejor[1],
+        "historial": historial,
+        "argumentos": vars(argumentos),
+    }, salida)
+    Path(str(salida) + ".metricas.json").write_text(
+        json.dumps({"mejor_epoca": mejor[1], "historial": historial}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"mejor época {mejor[1]} -> {salida}", flush=True)
+
+
+def solo_evaluar(argumentos):
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dataset_dir = Path(argumentos.dataset)
+    reales = cargar_reales(dataset_dir)
+    b, _ = cargar_pesos_exportados(
+        ROOT / "app/static/modelo_lector_ctc_b.json",
+        ROOT / "app/static/modelo_lector_ctc_b.bin",
+    )
+    if argumentos.modelo_eval:
+        d = cargar_checkpoint_o_exportado(Path(argumentos.modelo_eval))
+    else:
+        d, _ = cargar_pesos_exportados(
+            ROOT / "app/static/modelo_lector_ctc_d.json",
+            ROOT / "app/static/modelo_lector_ctc_d.bin",
+        )
+    b, d = b.to(device).eval(), d.to(device).eval()
+    comparativa = evaluar_comparativa(b, d, reales, device)
+    print(json.dumps(comparativa, indent=2, ensure_ascii=False))
+    if argumentos.salida_eval:
+        Path(argumentos.salida_eval).parent.mkdir(parents=True, exist_ok=True)
+        Path(argumentos.salida_eval).write_text(
+            json.dumps(comparativa, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dataset", default=str(ROOT / "datasets/escaneo-guias"))
+    ap.add_argument("--solo-evaluar", action="store_true")
+    ap.add_argument("--modelo-eval", default="", help="Checkpoint .pt o .json para evaluar junto a B2")
+    ap.add_argument("--entrenar", action="store_true")
+    ap.add_argument("--modelo-inicial", default="")
+    ap.add_argument("--epocas", type=int, default=12)
+    ap.add_argument("--lote", type=int, default=128)
+    ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--seed", type=int, default=20261231)
+    ap.add_argument("--seed-datos", type=int, default=20261230)
+    ap.add_argument("--copias-reales", type=int, default=24)
+    ap.add_argument("--sinteticos-arbitrarios", type=int, default=26000)
+    ap.add_argument("--sinteticos-subpixel", type=int, default=16000)
+    ap.add_argument("--sinteticos-base", type=int, default=10000)
+    ap.add_argument("--cache-sinteticos", default=str(ROOT / "ignored/lector-ctc/sinteticos_d3.npz"))
+    ap.add_argument("--rehacer-datos", action="store_true")
+    ap.add_argument("--salida", default=str(ROOT / "ignored/lector-ctc/d3.pt"))
+    ap.add_argument("--guardar-epocas", action="store_true")
+    ap.add_argument("--salida-eval", default="")
+    args = ap.parse_args()
+    if args.solo_evaluar:
+        solo_evaluar(args)
+    elif args.entrenar:
+        entrenar(args)
+    else:
+        ap.error("Usa --solo-evaluar o --entrenar")
+
+
+if __name__ == "__main__":
+    main()

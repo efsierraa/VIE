@@ -71,3 +71,74 @@ class TCN1D(nn.Module):
         for b in self.bloques:
             h = b(h)
         return self.sal(h)[:, 0, :]
+
+
+class BloqueResidualCTC(nn.Module):
+    """Bloque residual 1D sin activación después de la segunda convolución.
+
+    Reproduce el grafo de app/static/js/lector_ctc.js: conv1 GELU -> conv2 ->
+    suma con la entrada. El orden de los módulos y sus nombres coinciden con el
+    manifiesto exportado (`bloques.i.conv1`, `bloques.i.conv2`).
+    """
+
+    def __init__(self, ch, dil=1):
+        super().__init__()
+        self.conv1 = nn.Conv1d(ch, ch, 5, padding=2 * dil, dilation=dil)
+        self.act = nn.GELU()
+        self.conv2 = nn.Conv1d(ch, ch, 3, padding=1)
+
+    def forward(self, x):
+        return x + self.conv2(self.act(self.conv1(x)))
+
+
+class LectorCTC1D(nn.Module):
+    """Decodificador directo del perfil 1D a símbolos Code128 con CTC.
+
+    `aux=True` añade una cabeza de perfil limpio usada solo durante el
+    entrenamiento; en inferencia se descarta y se conserva la cabeza CTC.
+    Los nombres de parámetros coinciden con los metadatos de
+    modelo_lector_ctc_{b,d}.json y con app/static/js/lector_ctc.js.
+    """
+
+    def __init__(self, c=48, aux=False, clases=108):
+        super().__init__()
+        self.c = int(c)
+        self.aux = bool(aux)
+        self.clases = int(clases)
+        self.stem = nn.Sequential(
+            nn.Conv1d(1, self.c, 7, padding=3),
+            nn.GELU(),
+            nn.Conv1d(self.c, self.c, 5, padding=2),
+            nn.GELU(),
+        )
+        self.bloques = nn.ModuleList(
+            [BloqueResidualCTC(self.c, dil) for dil in (1, 2, 4, 8)]
+        )
+        self.down = nn.Conv1d(self.c, self.c * 2, 3, padding=1, stride=2)
+        self.bloques2 = nn.ModuleList(
+            [BloqueResidualCTC(self.c * 2, dil) for dil in (1, 2, 4, 8)]
+        )
+        self.head = nn.Conv1d(self.c * 2, self.clases, 1)
+        if self.aux:
+            if self.c % 2 != 0:
+                raise ValueError("La cabeza auxiliar requiere canales pares")
+            self.aux_head = nn.Sequential(
+                nn.Conv1d(self.c, self.c // 2, 3, padding=1),
+                nn.GELU(),
+                nn.Conv1d(self.c // 2, 1, 3, padding=1),
+            )
+        else:
+            self.aux_head = None
+
+    def forward(self, x, devolver_aux=False):
+        h = self.stem(x)
+        aux = self.aux_head(h) if self.aux_head is not None else None
+        for bloque in self.bloques:
+            h = bloque(h)
+        h = self.down(h)
+        for bloque in self.bloques2:
+            h = bloque(h)
+        logits = self.head(h)
+        if devolver_aux:
+            return logits, aux
+        return logits

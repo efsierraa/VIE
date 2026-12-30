@@ -22,7 +22,9 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-29.16`: añade la captura de `/developer` `captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, grabada a 640×480 con la cámara del navegador, guía `3272113006`, 81 perfiles de 84 candidatos); **81 perfiles reales nuevos** y total de **2 254 observaciones reales** (1 767 train / 270 val / 217 test) de veintiún videos. La captura usa el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también el sidecar de la captura. El video principal actual sigue siendo `07-29-19.mp4`.
+`2026-12-30.18`: añade la captura de `/developer` `captura-53737bd7-6a5c-4a33-ab9b-771b1d0941d3.webm` (14,343 s, 640×480, guía `48921117494`, 13 perfiles de 13 candidatos); **13 perfiles reales nuevos** y total de **2 270 observaciones reales** (1 783 train / 270 val / 217 test) de veintitrés videos. La versión anterior `2026-12-30.17` añadió `captura-8765678c-4d7d-4e34-8c8e-c640851c9844.webm` (16,473 s, 640×480, guía `48941956856`, 3 perfiles de 3 candidatos), que dejó 2 257 perfiles reales de veintidós videos. Ambas capturas usan el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también sus sidecars. El video principal actual sigue siendo `07-29-19.mp4`.
+
+La versión anterior `2026-12-29.16` añadió la captura de `/developer` `captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, grabada a 640×480 con la cámara del navegador, guía `3272113006`, 81 perfiles de 84 candidatos); **81 perfiles reales nuevos** y total de **2 254 observaciones reales** (1 767 train / 270 val / 217 test) de veintiún videos. La captura usa el mismo criterio de calidad y bloques de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; `raw-material.json` cataloga también el sidecar de la captura. El video principal actual sigue siendo `07-29-19.mp4`.
 
 La versión anterior `2026-12-27.15` añadió la captura de `/developer` `captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`, 44 perfiles), que dejó 2 173 perfiles reales (1 699 train / 264 val / 210 test) en veinte videos.
 
@@ -38,7 +40,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 2 254 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 2 270 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -52,9 +54,11 @@ ocupa `640×480` en `(618, 319)`. El video principal actual es
 `ignored/test_material/2026-12-26 07-29-19.mp4` (26,03 s) con la guía
 `48886087118` y 116 perfiles; las capturas developer
 `captura-3ffbdc91-bac5-4e41-946c-1c34a34c9ab9.webm` (25,148 s, 640×480, guía `48921117900`),
-`captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`) y
-`captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, 640×480, guía `3272113006`)
-aportan 57, 44 y 81 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
+`captura-bd2c9e06-5225-4ab0-bcb7-488cf7763b81.webm` (16,062 s, 640×480, guía `798861009405001`),
+`captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.webm` (15,331 s, 640×480, guía `3272113006`),
+`captura-53737bd7-6a5c-4a33-ab9b-771b1d0941d3.webm` (14,343 s, 640×480, guía `48921117494`) y
+`captura-8765678c-4d7d-4e34-8c8e-c640851c9844.webm` (16,473 s, 640×480, guía `48941956856`)
+aportan 57, 44, 81, 13 y 3 perfiles; los videos anteriores `07-28-49` (98), `07-28-18` (37),
 `21-45-49` (83), `21-45-11` (90), `21-39-53` (97), `14-22-46` (169), `14-22-14` (45),
 `19-12-39` (151), `22-33-30` (183), `22-07-31` (237), `20-55-16` (284), `17-31-53` (137),
 `17-08-34` (91), `16-38-59` (63), `14-39-59` (81), `11-37-41` (74) y `07-25-38` (36)
@@ -75,6 +79,15 @@ conservan sus perfiles. Las guías son:
 - `48921117900` (captura developer `3ffbdc91-bac5-4e41-946c-1c34a34c9ab9`)
 - `798861009405001` (captura developer `bd2c9e06-5225-4ab0-bcb7-488cf7763b81`)
 - `3272113006` (captura developer `0a4375db-4c16-401e-bb58-b2b73fdd94f4`)
+- `48921117494` (captura developer `53737bd7-6a5c-4a33-ab9b-771b1d0941d3`)
+- `48941956856` (captura developer `8765678c-4d7d-4e34-8c8e-c640851c9844`)
+
+En `2026-12-30.18` se admitió la captura developer `53737bd7-6a5c-4a33-ab9b-771b1d0941d3`:
+13 perfiles de 13 candidatos (13 train / 0 val / 0 test), tres muestras nuevas y el
+sidecar en `raw-material.json`. En `2026-12-30.17` se admitió la captura developer
+`8765678c-4d7d-4e34-8c8e-c640851c9844`: 3 perfiles de 3 candidatos (3 train / 0 val /
+0 test), con tres muestras y sidecar catalogado. Ambas usan el criterio
+(`width >= 100 px`, `filas >= 5`, `corr_hp >= 0.36`, `corr_xy >= 0.30`, `w >= 0.8`).
 
 En `2026-12-29.16` se admitió la captura developer `0a4375db-4c16-401e-bb58-b2b73fdd94f4`:
 84 candidatos extraídos y 81 curados (68 train / 6 val / 7 test) con el mismo criterio

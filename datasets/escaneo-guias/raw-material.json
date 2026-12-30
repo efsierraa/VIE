@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "root": "ignored/test_material",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "note": "Catálogo de material crudo local; los archivos originales no se versionan por tamaño. Los perfiles curados y cuadros de muestra viven en real/.",
   "files": [
     {
@@ -291,6 +291,36 @@
       "path": "captura-0a4375db-4c16-401e-bb58-b2b73fdd94f4.json",
       "size": 8007,
       "sha256": "b9e9177a9132b46cf7e4aa8448d4fffdec0276f44b1b51490ded3c3269bf319f",
+      "type": "sidecar"
+    },
+    {
+      "path": "captura-8765678c-4d7d-4e34-8c8e-c640851c9844.webm",
+      "size": 1511050,
+      "sha256": "8afe226f5b3b8cc45efa1380cc08245ae6fa2160a53952d6a466fb05063ac0ac",
+      "type": "video",
+      "groundtruth": [
+        "48941956856"
+      ]
+    },
+    {
+      "path": "captura-8765678c-4d7d-4e34-8c8e-c640851c9844.json",
+      "size": 9283,
+      "sha256": "2c0e2ab391b1547072669806fa8b5da1462ebf8a29aa7e61606fc114b7410ea1",
+      "type": "sidecar"
+    },
+    {
+      "path": "captura-53737bd7-6a5c-4a33-ab9b-771b1d0941d3.webm",
+      "size": 1320759,
+      "sha256": "ad7f83b6223502ca09983202913cac023e4ac5b7b13594961e1b2c879fed6785",
+      "type": "video",
+      "groundtruth": [
+        "48921117494"
+      ]
+    },
+    {
+      "path": "captura-53737bd7-6a5c-4a33-ab9b-771b1d0941d3.json",
+      "size": 8805,
+      "sha256": "4e8a08fa6b57b776ee11ba3fb9d821ddd2e6a3bf2f28cc86774c32f8b64cc4f2",
       "type": "sidecar"
     }
   ]

@@ -7,8 +7,9 @@ Estos archivos reproducen el modelo que usa el navegador en
 |---|---|
  | `dataset.py` | Genera perfiles 1D Code128 B sintéticos y degradados de forma determinista |
  | `captura_developer.py` | Extrae perfiles del video de una captura `/developer`, asigna splits con guarda y construye la nueva versión del dataset |
- | `modelo.py` | Define `Restaurador1D`, la U-Net 1D de 517 009 parámetros |
+ | `modelo.py` | Define `Restaurador1D`, `TCN1D` y el decodificador directo `LectorCTC1D` |
 | `entrenar.py` | Entrena con la base sintética y, opcionalmente, con pares reales |
+| `entrenar_lector_ctc.py` | Evalúa y reentrena el decodificador directo CTC sobre `datasets/escaneo-guias/` |
 | `exportar_web.py` | Convierte el checkpoint `.pt` a los archivos JSON y bin que carga el navegador |
 | `dataset_publico.py` | Descarga una muestra del dataset público MIT `123metro/barcode-datasets` para contraste |
 
@@ -48,6 +49,25 @@ Sin `--datos-video`, el entrenamiento usa solo la base sintética. La exportaci�
 `app/static/modelo_restauracion.json` y `app/static/modelo_restauracion.bin`; esos dos
 archivos sí se versionan porque los necesita el navegador.
 
+
+## Lector directo CTC 1D
+
+`entrenar_lector_ctc.py` reproduce la rama vigente de decodificación directa: el perfil
+de 640 muestras entra en `LectorCTC1D` y la salida CTC se decodifica con la gramática
+Code128B y el checksum. No entrena un restaurador intermedio. El script puede cargar
+los pesos exportados del navegador (`app/static/modelo_lector_ctc_{b,d}.json/.bin`),
+evaluar B2/D2 sobre el dataset vigente y guardar checkpoints `.pt`; el brief de
+selección está en
+[`outputs/deep-research-restauracion-ctc-2026-12-30.md`](../../outputs/deep-research-restauracion-ctc-2026-12-30.md).
+
+```powershell
+.venv\Scripts\python.exe scripts\restauracion\entrenar_lector_ctc.py --solo-evaluar
+.venv\Scripts\python.exe scripts\restauracion\entrenar_lector_ctc.py --entrenar `
+  --modelo-inicial app\static\modelo_lector_ctc_d.json --epocas 12
+```
+
+El entrenamiento usa solo `train` del dataset real; `val`, `test` y los videos
+retenidos nunca se aumentan ni se usan para seleccionar el checkpoint o el umbral.
 
 ## Dataset público de contraste
 

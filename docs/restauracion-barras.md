@@ -120,12 +120,13 @@ GPU; la primera llamada a `requestAdapter()` no bloquea más de 3 s.
 
 ## Datos y entrenamiento
 
-- **Dataset:** `datasets/escaneo-guias/` versión `2026-12-29.16`, 2 254 perfiles reales
-  de 21 videos (`1 767 train / 270 val / 217 test`), 433 de ellos de los seis videos
-  posteriores a `.12` (tres del 2026-12-26 y tres capturas de `/developer`); 78 son
-  held-out (val/test de esos seis videos). Ver [`datasets/escaneo-guias/README.md`](../datasets/escaneo-guias/README.md).
-  Las métricas y tablas de resultados siguientes se midieron sobre `2026-12-27.15` y
-  quedan provisionales hasta reentrenar con `.16`.
+- **Dataset:** `datasets/escaneo-guias/` versión `2026-12-30.18`, 2 270 perfiles reales
+  de 23 videos (`1 783 train / 270 val / 217 test`), 449 de ellos de los ocho videos
+  posteriores a `.12` (tres del 2026-12-26 y cinco capturas de `/developer`); 78 son
+  held-out (val/test de los seis videos que tienen perfiles de validación o test). Ver
+  [`datasets/escaneo-guias/README.md`](../datasets/escaneo-guias/README.md). Las
+  métricas y tablas de resultados siguientes se midieron sobre `2026-12-27.15` y quedan
+  provisionales hasta reentrenar con `.18`.
 - **Sintéticos:** 52 000 perfiles etiquetados con el generador determinista de
   `scripts/restauracion/dataset.py`: 24 000 con `w` 1,15–3,0, 24 000 subpíxel con `w`
   0,7–1,6 y 4 000 con etiquetas ASCII imprimible aleatorias. Más 40 776 copias
@@ -144,13 +145,16 @@ GPU; la primera llamada a `requestAdapter()` no bloquea más de 3 s.
 
 ## Resultados y controles
 
-Detalle completo en E30–E32 de [`experimentos-restauracion.md`](experimentos-restauracion.md).
-Sobre val (264), test (210) y nuevos held-out (65), la política de acuerdo B2+D2 lee
-179/264 (FP 5), 117/210 (FP 9) y 38/65 (FP 1); la cadena anterior (L0 reentrenada sobre
-`.15`) lee 102/264 (FP 5), 64/210 (FP 8) y 11/65 (FP 2). En los 539 perfiles combinados
-los FP empatan 15/539 y la lectura exacta sube de 32,8 % a 62,0 %.
+Detalle completo en E30–E32 y E36 de
+[`experimentos-restauracion.md`](experimentos-restauracion.md). Sobre el dataset vigente
+`2026-12-30.18`, el par congelado B2+D2 con umbral calibrado en val (`-0,2018`) lee
+169/270 (FP 4), 111/217 (FP 4) y 36/78 held-out (FP 5); B2 lee 172/270, 108/217 y
+35/78, y D2 lee 171/270, 121/217 y 38/78. Los reintentos D3, D3b y D3c no superaron
+validación y se descartaron: no se cambiaron los pesos desplegados. En la medición
+histórica `.15`, la política leía 179/264 (FP 5), 117/210 (FP 9) y 38/65 (FP 1), y la
+cadena anterior leía 102/264, 64/210 y 11/65 (FP 5/8/2).
 
-Controles obligatorios (E32): con etiquetas aleatorias del alfabeto de la app la
+Controles obligatorios históricos (E32): con etiquetas aleatorias del alfabeto de la app la
 política acierta 12/600 (2,0 %) y no produce FP (B2: 16/600 con 60 FP; D2: 16/600 con
 83 FP); con 600 entradas vacías o sin código acepta 1 (0,17 %; B2 34, D2 87); la
 permutación de etiquetas coincide con el azar; y sin verificar checksum los FP de B2 en
@@ -171,6 +175,9 @@ conserva en `tests/test_restauracion_barras.py`.
 
 - Brief de métodos y candidatos: `outputs/deep-research-inferencia-directa-2026-12-27.md`
   con su procedencia en `.provenance.md`.
+- Comparación de familias decodificadoras directas y selección de D2:
+  `outputs/deep-research-restauracion-ctc-2026-12-30.md` con su procedencia en
+  `.provenance.md`.
 - Dataset: `datasets/escaneo-guias/README.md` y `manifest.json`.
 - Textos de guía y lector general: [`escaneo-barras.md`](escaneo-barras.md).
 - Preferencia de cámara y casilla: [`configuracion-camara.md`](configuracion-camara.md).
