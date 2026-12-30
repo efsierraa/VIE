@@ -442,6 +442,12 @@ clásicos y comparten globals entre archivos; los globals compartidos se declara
 pytest del backend invoca `bun -e` (o `bun check` para sintaxis) para ejecutar los módulos
 JavaScript; uvicorn y el resto de Python siguen con uv.
 
+El hook versionado `.githooks/pre-commit` ejecuta `bun run precommit` (`fmt:check`, `lint`,
+`check` y `test`) en cada commit local. Se activa una vez por clon con
+`bun run hooks:install` (`git config core.hooksPath .githooks`); si falta Bun o
+`node_modules`, el hook muestra la instrucción y rechaza el commit. No ejecuta `pytest`
+para no bloquear los commits con la suite completa, que sigue corriendo en CI.
+
 ## Frontend
 
 El Zen de Python es la regla de estilo del frontend. Aplica a todo código nuevo o

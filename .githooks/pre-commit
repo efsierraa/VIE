@@ -1,0 +1,18 @@
+#!/bin/sh
+# Mismas comprobaciones JS/TS que el job `js` de CI. `bun fmt` arregla el
+# formato; este hook falla si hay algo pendiente para que el commit no lo suba.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "pre-commit: falta bun. Instala Bun 1.5+ (ver README) y ejecuta bun install --frozen-lockfile." >&2
+  exit 1
+fi
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: faltan dependencias JS. Ejecuta bun install --frozen-lockfile." >&2
+  exit 1
+fi
+
+bun run precommit

@@ -721,11 +721,18 @@ Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_se
 ```powershell
 .venv\Scripts\python -m pytest
 bun install
+bun run hooks:install
 bun test
 bun lint
 bun check
 bun fmt --check
 ```
+
+`bun run hooks:install` configures `core.hooksPath=.githooks` in the clone. From then on,
+`.githooks/pre-commit` runs `bun run precommit` (`bun fmt --check`, `bun lint`, `bun check`,
+and `bun test`) on every commit, the same checks as the `js` job; it does not run `pytest`
+so the full suite does not block the commit, and that suite still runs in CI. If
+`bun fmt --check` fails, run `bun fmt`, stage the changes, and retry the commit.
 
 Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL, the JavaScript/TypeScript checks with Bun (`js`: `bun fmt --check`, `bun lint`, `bun check`, `bun test`), and `pip-audit` in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. `pip-audit` runs after `tests` and `js` (`needs: [tests, js]`) and, if it finished more than 10 minutes ago or `main` received new commits, CI is re-run on the PR SHA before merging; GitHub does not offer a merge queue for personal-account repositories. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; its workflow auto-approves them unless a person requested changes, and merge waits for those checks.
 
