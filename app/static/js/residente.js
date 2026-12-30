@@ -116,9 +116,9 @@ form.addEventListener("submit", async (e) => {
     data.visitor_email = emailAlta;
   }
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
-  let docVisita;
+  let docVisita = null;
   try {
-    docVisita = window.Identificacion ? Identificacion.leer(form) : null;
+    if (window.Identificacion) docVisita = Identificacion.leer(form);
   } catch (err) {
     console.error("leer identificación:", err);
     alert(window.tSeguro("js.comun.error_leer_id"));

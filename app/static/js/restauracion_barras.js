@@ -3669,7 +3669,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     for (let x = 1; x < r.length; x += 1) {
       const a = r[x - 1];
       const b = r[x];
-      if (a >= 0.5 !== b >= 0.5) {
+      const aActivo = a >= 0.5;
+      const bActivo = b >= 0.5;
+      if (aActivo !== bActivo) {
         const den = b - a;
         const t = Math.abs(den) > 1e-6 ? (0.5 - a) / den : 0.5;
         e.push(x - 1 + t);
@@ -3683,6 +3685,8 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     const L = 11;
     const i0 = Math.max(0, Math.floor(x0 - 2));
     const i1 = Math.min(r.length, Math.ceil(x0 + L * w + 2));
+    // tablaCostesSimbolo calcula sus propias observaciones y energía; aquí solo
+    // se exige que la ventana de inicio tenga al menos 5 muestras.
     const pLen = i1 - i0;
     if (pLen < 5) return Infinity;
     let base;

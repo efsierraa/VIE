@@ -342,7 +342,9 @@
         return null;
       }
       const resumen = j.resumen;
-      // Contrato de /preview y /importar: los cinco contadores siempre son números.
+      // Contrato de /preview y /importar: los cinco contadores siempre son
+      // números y su coherencia (total = creados + por_crear + duplicados +
+      // rechazados) la garantiza el backend en la misma respuesta.
       const numeros = [
         "total",
         "creados",

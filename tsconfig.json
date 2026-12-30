@@ -12,6 +12,9 @@
     "verbatimModuleSyntax": true,
     "types": ["bun", "node"]
   },
+  // Los JS clásicos de app/static se incluyen solo para validar sintaxis
+  // (checkJs=false); los globals compartidos los declara bunfig.toml y los
+  // tipos de las pruebas/e2e vienen de @types/bun y @types/node.
   "include": [
     "e2e.config.ts",
     "tests/e2e/**/*.ts",
