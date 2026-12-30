@@ -249,9 +249,7 @@
   function actualizarEtiquetasZoom(control, digital) {
     control.setAttribute(
       "aria-label",
-      digital
-        ? window.tSeguro("zoom.digital_etiqueta")
-        : window.tSeguro("zoom.etiqueta"),
+      digital ? textoZoom("zoom.digital_etiqueta") : textoZoom("zoom.etiqueta"),
     );
     const menos = control.querySelector('[data-zoom="menos"]');
     const mas = control.querySelector('[data-zoom="mas"]');
@@ -263,9 +261,7 @@
     if (mas)
       mas.setAttribute(
         "aria-label",
-        digital
-          ? window.tSeguro("zoom.digital_acercar")
-          : window.tSeguro("zoom.acercar"),
+        digital ? textoZoom("zoom.digital_acercar") : textoZoom("zoom.acercar"),
       );
   }
 

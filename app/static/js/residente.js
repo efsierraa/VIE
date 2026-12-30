@@ -302,14 +302,17 @@ document.querySelectorAll("[data-confirmar]").forEach((btn) =>
         : "";
     if (!confirm(window.tSeguro("js.residente.confirmar_recibido", { codigo })))
       return;
-    const r = await fetch(
-      "/api/packages/" + btn.dataset.confirmar + "/confirmar",
-      { method: "POST" },
-    );
-    if (r.ok) location.reload();
-    else {
-      const j = await r.json();
-      alert(j.detail || window.tSeguro("js.comun.error"));
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/packages/" + btn.dataset.confirmar + "/confirmar", {
+        method: "POST",
+      });
+      j = (await leerJson(r)) || {};
+    } catch (error) {
+      console.error("confirmar paquete:", error);
+      alert(window.tSeguro("js.comun.error"));
+      return;
     }
     if (r.ok) location.reload();
     else alert(j.detail || window.tSeguro("js.comun.error"));
@@ -319,14 +322,17 @@ document.querySelectorAll("[data-confirmar]").forEach((btn) =>
 document.querySelectorAll("[data-disputar]").forEach((btn) =>
   btn.addEventListener("click", async () => {
     if (!confirm(window.tSeguro("js.residente.confirmar_no_recibido"))) return;
-    const r = await fetch(
-      "/api/packages/" + btn.dataset.disputar + "/disputar",
-      { method: "POST" },
-    );
-    if (r.ok) location.reload();
-    else {
-      const j = await r.json();
-      alert(j.detail || window.tSeguro("js.comun.error"));
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/packages/" + btn.dataset.disputar + "/disputar", {
+        method: "POST",
+      });
+      j = (await leerJson(r)) || {};
+    } catch (error) {
+      console.error("disputar paquete:", error);
+      alert(window.tSeguro("js.comun.error"));
+      return;
     }
     if (r.ok) location.reload();
     else alert(j.detail || window.tSeguro("js.comun.error"));
@@ -336,11 +342,18 @@ document.querySelectorAll("[data-disputar]").forEach((btn) =>
 document.querySelectorAll("[data-resolver]").forEach((btn) =>
   btn.addEventListener("click", async () => {
     if (!confirm(window.tSeguro("js.residente.confirmar_resolver"))) return;
-    const r = await fetch(
-      "/api/packages/" + btn.dataset.resolver + "/resolver",
-      { method: "POST" },
-    );
-    const j = await r.json();
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {
+        method: "POST",
+      });
+      j = (await leerJson(r)) || {};
+    } catch (error) {
+      console.error("resolver disputa:", error);
+      alert(window.tSeguro("js.residente.error_resolver_disputa"));
+      return;
+    }
     if (r.ok && j.ok) {
       alert(
         j.resuelta
