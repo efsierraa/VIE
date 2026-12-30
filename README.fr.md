@@ -852,21 +852,20 @@ démarre pas et l’erreur nomme les codes à corriger.
 
 ## Démarrer localement
 
-> Versions d'outils : le dépôt fixe Python 3.15.3 (`.python-version`) et Node `^22.22.3 || >=24.8` (`package.json`). Si vous utilisez [mise](https://mise.jdx.dev), `mise install` prépare les deux depuis `.mise.toml` et `.python-version` ; sinon, installez Python et Node manuellement (pyenv + nvm sont équivalents).
+> Versions d'outils : le dépôt fixe Python 3.15.3 (`.python-version`), Node `^22.22.3 || >=24.8` (`package.json`) et uv 0.14.0 (`.mise.toml`). Si vous utilisez [mise](https://mise.jdx.dev), `mise install` prépare les trois ; sinon, installez Python, Node et [uv](https://docs.astral.sh/uv/) manuellement (pyenv + nvm sont équivalents pour Python et Node).
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
+uv sync
 
 # secret local (ne pas réutiliser cette valeur en production)
 $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 
 # créer le superadministrateur de plateforme (le mot de passe est lu dans l’environnement)
 $env:VIE_SEED_CLAVE = "una-clave-segura"
-.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+uv run python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
 # démarrer le serveur (sans les en-têtes proxy d’uvicorn : l’IP client vient du socket)
-.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
+uv run python -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Ouvrez `http://127.0.0.1:8000`.
@@ -1019,7 +1018,7 @@ navigateur n’envoie pas les cookies `Secure` sur HTTP et la connexion échoue.
 Railway exécute le service et le Postgres du projet. Le dépôt inclut
 [`railpack.json`](railpack.json), qui fixe la commande de démarrage d’uvicorn avec
 `--no-proxy-headers`, et [`.python-version`](.python-version), qui fixe Python 3.15.3.
-Railpack détecte `requirements.txt` et construit l’image sans `Dockerfile` propre. Le plan
+Railpack détecte `pyproject.toml` et `uv.lock` et construit l’image avec uv sans `Dockerfile` propre. Le plan
 Free de Railway coûte 0 USD par mois, inclut 5 USD d’utilisation mensuelle et suspend les
 services après 5 à 10 minutes sans trafic sortant; la requête suivante les réveille.
 
@@ -1082,7 +1081,7 @@ services après 5 à 10 minutes sans trafic sortant; la requête suivante les r�
 4. Dans **Settings → Deploy → Healthcheck Path**, définissez `/health`. Le point de
    terminaison vérifie l’application, la base de données et le commit, et ne consomme pas
    la limite de débit.
-5. Cliquez sur **Deploy**. Le premier build installe `requirements.txt` (~2 min). HTTPS est
+5. Cliquez sur **Deploy**. Le premier build installe les dépendances fixées dans `uv.lock`. HTTPS est
    inclus, donc la caméra du garde fonctionne. Si le déploiement échoue, consultez les
    journaux de build; si l’application démarre mais `/health` répond 503, vérifiez
    `VIE_DATABASE_URL` et que le service Postgres est actif.

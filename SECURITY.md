@@ -57,7 +57,7 @@ está en [AGENTS.md](AGENTS.md).
 
 ## Dependencias y CI
 
-`pip-audit --desc -r requirements.txt` es un check requerido junto con `tests` y corre
+`pip-audit` audita las dependencias fijadas en `uv.lock` (exportadas con `uv export` antes de la auditoría) y es un check requerido junto con `tests`; corre
 después de `tests` (`needs: tests`) en cada push, PR y `workflow_dispatch`. Así el
 resultado del feed de vulnerabilidades se calcula cerca del momento en que se cumplen los
 checks requeridos.

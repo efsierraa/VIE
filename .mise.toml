@@ -8,3 +8,4 @@ idiomatic_version_file_enable_tools = ["python"]
 
 [tools]
 node = "22.22.3"
+uv = "0.14.0"

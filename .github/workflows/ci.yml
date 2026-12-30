@@ -36,18 +36,18 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.15"
-          cache: pip
-      - run: pip install -r requirements.txt
+          version: "0.14.0"
+          enable-cache: true
+      - run: uv sync --frozen
       - name: Tests contra SQLite
-        run: python -m pytest -q
+        run: uv run --frozen python -m pytest -q
       - name: Tests contra PostgreSQL
         env:
           VIE_TEST_DATABASE_URL: postgresql+psycopg://vie:vie@localhost:5432/vie_test
           VIE_TEST_DB_RESET: "1"
-        run: python -m pytest -q
+        run: uv run --frozen python -m pytest -q
 
   pip-audit:
     needs: tests
@@ -57,15 +57,15 @@ jobs:
     # sea lo más reciente posible cuando se cumplen los checks requeridos.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.15"
-          cache: pip
-      - run: pip install pip-audit
+          version: "0.14.0"
+          enable-cache: true
       # Bloqueante a propósito: una vulnerabilidad conocida detiene el CI.
       # Excepción temporal (seguimiento en el issue #293): Pillow 13.0.0 todavía
       # no tiene versión corregida publicada para CVE-2026-137940
       # (GHSA-rr9w-vmjp-9cg9). VIE solo acepta JPEG, PNG y WebP y no llama a
       # ImageMath; el fallo exige ImageMath con enteros sobre un TIFF manipulado.
       # Retirar --ignore-vuln cuando Pillow publique una versión corregida.
-      - run: pip-audit --desc -r requirements.txt --ignore-vuln CVE-2026-137940
+      - run: uv export --frozen --no-hashes --no-emit-project --output-file /tmp/requirements-audit.txt
+      - run: uvx pip-audit@2.10.1 --desc -r /tmp/requirements-audit.txt --ignore-vuln CVE-2026-137940
