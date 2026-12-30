@@ -10,7 +10,7 @@ El check requerido `tests` corre la suite completa dos veces: contra SQLite y co
 
 Los PRs de Dependabot se autoaprueban: el workflow ejecuta `gh pr review --approve` con `github-actions` cuando el autor es `dependabot[bot]` y ninguna persona solicitó cambios (`reviewDecision` distinto de `CHANGES_REQUESTED`); si el PR ya está `APPROVED`, no vuelve a aprobar. Si una persona solicitó cambios, el workflow no aprueba y el PR sigue bloqueado hasta que esa persona lo apruebe o descarte la solicitud.
 
-Para que la aprobación cuente, el repositorio tiene activada la opción «Allow GitHub Actions to create and approve pull requests» en la configuración de Actions; sin ella, `gh pr review --approve` falla con «GitHub Actions is not permitted to approve pull requests» y el PR no avanza. La opción se verifica y se activa así:
+Para que la aprobación cuente, el repositorio tiene activada la opción «Allow GitHub Actions to create and approve pull requests» en la configuración de Actions; sin ella, `gh pr review --approve` falla con «GitHub Actions is not permitted to approve pull requests». El paso usa `set -euo pipefail`: si falla la consulta del estado del PR o la aprobación, el job falla y no activa auto-merge, y el PR queda bloqueado hasta que una persona lo apruebe. La opción se verifica y se activa así:
 
 ```sh
 gh api repos/mapacho314/VIE/actions/permissions/workflow
