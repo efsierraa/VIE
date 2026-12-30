@@ -9,7 +9,7 @@ const PRIMER_INTENTO_MS = 1000;
 const DEMORA_RECARGA_MS = 800;
 const FETCH_TIMEOUT_MS = 10000;
 
-const mismaOrigen = valor => {
+const mismaOrigen = (valor) => {
   try {
     const destino = new URL(valor, window.location.origin);
     return destino.origin === window.location.origin;
@@ -24,12 +24,12 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
   if (url && mismaOrigen(url)) {
     const listaTerminales = (raizEstado.dataset.estadosTerminales || "")
       .split(",")
-      .map(estado => estado.trim())
+      .map((estado) => estado.trim())
       .filter(Boolean);
     const estadosTerminales = new Set(
       listaTerminales.length
         ? listaTerminales
-        : ["activa", "gracia", "vencida", "cancelada", "cancelada_al_final"]
+        : ["activa", "gracia", "vencida", "cancelada", "cancelada_al_final"],
     );
     const aviso = raizEstado.querySelector("[data-suscripcion-poll]");
     const textoOk = raizEstado.dataset.pollOk || "";
@@ -43,7 +43,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
     let recargando = false;
     let enCurso = false;
 
-    const mostrarAviso = texto => {
+    const mostrarAviso = (texto) => {
       if (!aviso || !texto) return;
       if (!aviso.hidden && aviso.textContent === texto) return;
       aviso.textContent = texto;
@@ -55,13 +55,13 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programado = null;
     };
 
-    const detener = texto => {
+    const detener = (texto) => {
       detenido = true;
       cancelarProgramado();
       mostrarAviso(texto);
     };
 
-    const programar = ms => {
+    const programar = (ms) => {
       cancelarProgramado();
       if (detenido || document.hidden) return;
       if (Date.now() >= limiteEspera) {
@@ -84,13 +84,16 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       let temporizador = null;
       try {
         const opciones = {
-          headers: {"Accept": "application/json"},
-          cache: "no-store"
+          headers: { Accept: "application/json" },
+          cache: "no-store",
         };
         let peticion;
         if (controlador) {
           opciones.signal = controlador.signal;
-          temporizador = setTimeout(() => controlador.abort(), FETCH_TIMEOUT_MS);
+          temporizador = setTimeout(
+            () => controlador.abort(),
+            FETCH_TIMEOUT_MS,
+          );
           peticion = fetch(url, opciones);
         } else {
           // Sin AbortController (navegadores antiguos) el fetch no se cancela
@@ -98,7 +101,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
           const tiempoAgotado = new Promise((_, rechazar) => {
             temporizador = setTimeout(
               () => rechazar(new Error("tiempo agotado")),
-              FETCH_TIMEOUT_MS
+              FETCH_TIMEOUT_MS,
             );
           });
           tiempoAgotado.catch(() => {});
@@ -108,8 +111,9 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
         if (!respuesta.ok) throw new Error("estado no disponible");
         const datos = await respuesta.json();
         const cambio = Boolean(
-          datos && typeof datos.estado === "string" &&
-          estadosTerminales.has(datos.estado)
+          datos &&
+          typeof datos.estado === "string" &&
+          estadosTerminales.has(datos.estado),
         );
         mostrarAviso(textoOk);
         if (cambio) {
@@ -140,7 +144,7 @@ if (raizEstado && raizEstado.dataset.estado === "pendiente") {
       programar(INTERVALO_MS);
     };
 
-    document.querySelectorAll("form[data-suscripcion-form]").forEach(form => {
+    document.querySelectorAll("form[data-suscripcion-form]").forEach((form) => {
       form.addEventListener("submit", () => {
         navegando = true;
         detenido = true;

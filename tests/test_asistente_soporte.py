@@ -2127,8 +2127,8 @@ def test_markdown_y_asistente_sin_html_inseguro():
             assert prohibido not in js, f"{nombre}: {prohibido}"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_markdown_renderizado_seguro_con_node():
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
+def test_markdown_renderizado_seguro_con_bun():
     script = r"""
 const fs = require('fs');
 const vm = require('vm');
@@ -2193,7 +2193,7 @@ console.log(JSON.stringify({
         "```js\nconst x = \"<b>\";\n```\n"
     )
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         input=json.dumps(
             {
                 "modulo": str(ROOT / "app" / "static" / "js" / "asistente_markdown.js"),
@@ -2261,8 +2261,8 @@ console.log(JSON.stringify({
     )
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_handoff_payload_precarga_y_cuota_con_node():
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
+def test_handoff_payload_precarga_y_cuota_con_bun():
     catalogo = json.loads((ROOT / "app" / "i18n" / "en.json").read_text(encoding="utf-8"))
     script = r"""
 const fs = require('fs');
@@ -2314,7 +2314,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
         "fotos": [{"nombre": "captura.png", "data_url": _data_url_foto("PNG")}],
     }
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         input=json.dumps(
             {
                 "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),
@@ -2347,7 +2347,7 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["sinFotos"]["fotos_omitidas"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_handoff_frances_normaliza_codigo_y_usa_catalogo_fr():
     catalogo = json.loads((ROOT / "app" / "i18n" / "fr.json").read_text(encoding="utf-8"))
     script = r"""
@@ -2375,7 +2375,7 @@ const borrador = api.describir(payload, t);
 console.log(JSON.stringify({payload, borrador}));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         input=json.dumps(
             {
                 "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),
@@ -2395,7 +2395,7 @@ console.log(JSON.stringify({payload, borrador}));
     assert "Langue : Français (Canada)" in datos["borrador"]["descripcion"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_handoff_portugues_normaliza_codigo_y_usa_catalogo_pt():
     catalogo = json.loads((ROOT / "app" / "i18n" / "pt.json").read_text(encoding="utf-8"))
     script = r"""
@@ -2423,7 +2423,7 @@ const borrador = api.describir(payload, t);
 console.log(JSON.stringify({payload, borrador}));
 """
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         input=json.dumps(
             {
                 "helper": str(ROOT / "app" / "static" / "js" / "texto.js"),

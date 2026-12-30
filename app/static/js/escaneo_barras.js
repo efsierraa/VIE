@@ -7,7 +7,15 @@
 
   const MAX_LADO = 1920;
   const FORMATOS_BARRAS = Object.freeze([
-    "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
+    "code_128",
+    "code_39",
+    "code_93",
+    "ean_13",
+    "ean_8",
+    "upc_a",
+    "upc_e",
+    "itf",
+    "codabar",
   ]);
   const PATRON_TEXTO_GUIA = /^[A-Za-z0-9-]{6,40}$/;
   // Validador para visores que leen tokens o pases firmados (no solo guías):
@@ -34,7 +42,7 @@
   // Validación geométrica Code128: cada símbolo suma 11 módulos y la parada
   // 13. El centinela de entrada inválida es mayor que el máximo para que la
   // comparación contra el umbral lo rechace.
-  const DESVIO_MODULO_MAXIMO = 0.30;
+  const DESVIO_MODULO_MAXIMO = 0.3;
   const DESVIO_MODULO_INVALIDO = 9;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
@@ -48,7 +56,15 @@
     "4212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141",
     "114131311141411131211412211214211232",
   ].join("");
-  const PATRON_PARADA = [2 / 13, 3 / 13, 3 / 13, 1 / 13, 1 / 13, 1 / 13, 2 / 13];
+  const PATRON_PARADA = [
+    2 / 13,
+    3 / 13,
+    3 / 13,
+    1 / 13,
+    1 / 13,
+    1 / 13,
+    2 / 13,
+  ];
   const PATRONES = new Float32Array(106 * 6);
   for (let i = 0; i < PATRONES.length; i += 1) {
     PATRONES[i] = (PATRONES_TEXTO.charCodeAt(i) - 48) / 11;
@@ -65,21 +81,25 @@
   function calidadCode128(costo, simbolos) {
     if (!Number.isFinite(costo)) return 0;
     const n = Math.max(1, Number.isFinite(simbolos) ? simbolos : 1) + 1;
-    return limitar01(1 - (costo / n) / UMBRAL_SIMBOLO);
+    return limitar01(1 - costo / n / UMBRAL_SIMBOLO);
   }
 
   function umbralesResiduo() {
-    const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+    const api =
+      typeof window !== "undefined" ? window.RestauracionBarras : null;
     const publicados = api && api.umbralesResiduo ? api.umbralesResiduo : null;
-    const fuerte = publicados && Number.isFinite(publicados.fuerte)
-      ? publicados.fuerte
-      : RESIDUO_FUERTE;
-    const aceptable = publicados && Number.isFinite(publicados.aceptable)
-      ? publicados.aceptable
-      : RESIDUO_ACEPTABLE;
-    const objetivoPublicado = publicados && Number.isFinite(publicados.objetivo)
-      ? publicados.objetivo
-      : RESIDUO_OBJETIVO;
+    const fuerte =
+      publicados && Number.isFinite(publicados.fuerte)
+        ? publicados.fuerte
+        : RESIDUO_FUERTE;
+    const aceptable =
+      publicados && Number.isFinite(publicados.aceptable)
+        ? publicados.aceptable
+        : RESIDUO_ACEPTABLE;
+    const objetivoPublicado =
+      publicados && Number.isFinite(publicados.objetivo)
+        ? publicados.objetivo
+        : RESIDUO_OBJETIVO;
     return {
       fuerte,
       aceptable: Math.max(aceptable, fuerte),
@@ -140,7 +160,19 @@
     return hist.length - 1;
   }
 
-  function muestrearRoiFoco(gris, ancho, alto, roi, hist, roiX0, roiY0, anchoRoi, altoRoi, rw, rh) {
+  function muestrearRoiFoco(
+    gris,
+    ancho,
+    alto,
+    roi,
+    hist,
+    roiX0,
+    roiY0,
+    anchoRoi,
+    altoRoi,
+    rw,
+    rh,
+  ) {
     hist.fill(0);
     const pasoX = anchoRoi / rw;
     const pasoY = altoRoi / rh;
@@ -181,7 +213,10 @@
   }
 
   function transicionesFoco(roi, rw, rh, contraste, histTransiciones) {
-    const umbral = Math.max(FOCO.gradienteRacha, FOCO.factorContraste * contraste);
+    const umbral = Math.max(
+      FOCO.gradienteRacha,
+      FOCO.factorContraste * contraste,
+    );
     histTransiciones.fill(0);
     for (let y = 0; y < rh; y += 1) {
       const base = y * rw;
@@ -197,7 +232,8 @@
           signo = -1;
         }
       }
-      histTransiciones[Math.min(transiciones, histTransiciones.length - 1)] += 1;
+      histTransiciones[Math.min(transiciones, histTransiciones.length - 1)] +=
+        1;
     }
     const objetivoFilas = Math.max(1, Math.floor(rh * 0.75) + 1);
     let acumulado = 0;
@@ -254,18 +290,32 @@
       if (maximo >= FOCO.rachaMinima) columnasConRacha += 1;
     }
     salida.cobertura = columnas > 0 ? columnasConRacha / columnas : 0;
-    salida.gradiente = cuentaGradiente > 0 ? sumaGradiente / cuentaGradiente : 0;
+    salida.gradiente =
+      cuentaGradiente > 0 ? sumaGradiente / cuentaGradiente : 0;
   }
 
   function medirFoco(gris, ancho, alto, memoria = null) {
-    if (!gris || !Number.isInteger(ancho) || !Number.isInteger(alto) || ancho < 2 || alto < 2) {
+    if (
+      !gris ||
+      !Number.isInteger(ancho) ||
+      !Number.isInteger(alto) ||
+      ancho < 2 ||
+      alto < 2
+    ) {
       return FOCO_VACIO;
     }
-    if (typeof gris.length !== "number" || gris.length < ancho * alto) return FOCO_VACIO;
+    if (typeof gris.length !== "number" || gris.length < ancho * alto)
+      return FOCO_VACIO;
     const roiX0 = Math.max(0, Math.floor(ancho * ROI_MARCO.x));
     const roiY0 = Math.max(0, Math.floor(alto * ROI_MARCO.y));
-    const roiX1 = Math.min(ancho, Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)));
-    const roiY1 = Math.min(alto, Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)));
+    const roiX1 = Math.min(
+      ancho,
+      Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)),
+    );
+    const roiY1 = Math.min(
+      alto,
+      Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)),
+    );
     const anchoRoi = roiX1 - roiX0;
     const altoRoi = roiY1 - roiY0;
     if (anchoRoi < 2 || altoRoi < 2) return FOCO_VACIO;
@@ -273,7 +323,13 @@
     const rw = Math.max(2, Math.min(anchoRoi, Math.round(anchoRoi * escala)));
     const rh = Math.max(2, Math.min(altoRoi, Math.round(altoRoi * escala)));
     const memo = memoria || {};
-    if (!memo.roi || memo.ancho !== ancho || memo.alto !== alto || memo.rw !== rw || memo.rh !== rh) {
+    if (
+      !memo.roi ||
+      memo.ancho !== ancho ||
+      memo.alto !== alto ||
+      memo.rw !== rw ||
+      memo.rh !== rh
+    ) {
       memo.ancho = ancho;
       memo.alto = alto;
       memo.rw = rw;
@@ -287,24 +343,46 @@
       memo.rachas = { cobertura: 0, gradiente: 0 };
     }
     const roi = memo.roi;
-    muestrearRoiFoco(gris, ancho, alto, roi, memo.hist, roiX0, roiY0, anchoRoi, altoRoi, rw, rh);
+    muestrearRoiFoco(
+      gris,
+      ancho,
+      alto,
+      roi,
+      memo.hist,
+      roiX0,
+      roiY0,
+      anchoRoi,
+      altoRoi,
+      rw,
+      rh,
+    );
     const total = rw * rh;
     const p5 = percentilHistograma(memo.hist, total, 0.05);
     const p95 = percentilHistograma(memo.hist, total, 0.95);
     const contraste = p95 - p5;
-    const transiciones = transicionesFoco(roi, rw, rh, contraste, memo.histTransiciones);
+    const transiciones = transicionesFoco(
+      roi,
+      rw,
+      rh,
+      contraste,
+      memo.histTransiciones,
+    );
     rachasFoco(roi, rw, rh, memo.rachas);
     const cobertura = memo.rachas.cobertura;
     const gradiente = memo.rachas.gradiente;
-    const puerta = contraste >= FOCO.contrasteMinimo && cobertura >= FOCO.coberturaMinima;
-    const puntaje = puerta ? (transiciones * gradiente) / Math.max(contraste, 1) : 0;
+    const puerta =
+      contraste >= FOCO.contrasteMinimo && cobertura >= FOCO.coberturaMinima;
+    const puntaje = puerta
+      ? (transiciones * gradiente) / Math.max(contraste, 1)
+      : 0;
     return { puntaje, puerta, contraste, cobertura, transiciones, gradiente };
   }
 
   function clasificarFoco(puntaje, puerta) {
     // Guarda defensiva para llamadores externos de utilidades: un puntaje no
     // finito o una compuerta cerrada nunca salen del rojo.
-    if (!puerta || !Number.isFinite(puntaje) || puntaje < FOCO.amarillo) return "rojo";
+    if (!puerta || !Number.isFinite(puntaje) || puntaje < FOCO.amarillo)
+      return "rojo";
     if (puntaje >= FOCO.verde) return "verde";
     return "amarillo";
   }
@@ -312,7 +390,11 @@
   function primerCodigo(resultados) {
     if (!Array.isArray(resultados)) return null;
     for (const resultado of resultados) {
-      if (resultado && typeof resultado.rawValue === "string" && resultado.rawValue) {
+      if (
+        resultado &&
+        typeof resultado.rawValue === "string" &&
+        resultado.rawValue
+      ) {
         return resultado.rawValue;
       }
     }
@@ -320,8 +402,13 @@
   }
 
   function errorInicio(anchos, inicio, codigo) {
-    const suma = anchos[inicio] + anchos[inicio + 1] + anchos[inicio + 2]
-      + anchos[inicio + 3] + anchos[inicio + 4] + anchos[inicio + 5];
+    const suma =
+      anchos[inicio] +
+      anchos[inicio + 1] +
+      anchos[inicio + 2] +
+      anchos[inicio + 3] +
+      anchos[inicio + 4] +
+      anchos[inicio + 5];
     if (suma <= 0) return 9;
     const inv = 1 / suma;
     const base = codigo * 6;
@@ -375,9 +462,9 @@
     if (mejorError > UMBRAL_SIMBOLO) return null;
     const lista = [[mejorError, mejorValor]];
     if (
-      segundoValor >= 0
-      && segundoError <= mejorError + DELTA_CANDIDATO
-      && segundoError <= UMBRAL_SIMBOLO
+      segundoValor >= 0 &&
+      segundoError <= mejorError + DELTA_CANDIDATO &&
+      segundoError <= UMBRAL_SIMBOLO
     ) {
       lista.push([segundoError, segundoValor]);
     }
@@ -408,18 +495,23 @@
         if (valor < 64) {
           texto += String.fromCharCode(valor + 32);
         } else if (valor < 96) {
-          return null;  // caracteres de control: no son una guía
+          return null; // caracteres de control: no son una guía
         } else if (valor === 98) {
           desplazado = "B";
         } else if (valor === 99) {
           modo = "C";
         } else if (valor === 100) {
           modo = "B";
-        } else if (valor !== 96 && valor !== 97 && valor !== 101 && valor !== 102) {
+        } else if (
+          valor !== 96 &&
+          valor !== 97 &&
+          valor !== 101 &&
+          valor !== 102
+        ) {
           return null;
         }
       } else if (valor < 96) {
-        if (valor === 95) return null;  // DEL
+        if (valor === 95) return null; // DEL
         texto += String.fromCharCode(valor + 32);
       } else if (valor === 98) {
         desplazado = "A";
@@ -427,18 +519,28 @@
         modo = "C";
       } else if (valor === 101) {
         modo = "A";
-      } else if (valor !== 96 && valor !== 97 && valor !== 100 && valor !== 102) {
+      } else if (
+        valor !== 96 &&
+        valor !== 97 &&
+        valor !== 100 &&
+        valor !== 102
+      ) {
         return null;
       }
     }
-    if (validarTexto ? !validarTexto(texto) : !PATRON_TEXTO_GUIA.test(texto)) return null;
+    if (validarTexto ? !validarTexto(texto) : !PATRON_TEXTO_GUIA.test(texto))
+      return null;
     return texto;
   }
 
   function silencioNecesario(modulo) {
     // 10 módulos con 1,5 px de tolerancia de redondeo y al menos 9,5 módulos
     // reales; un código sin margen de silencio sigue rechazándose.
-    return Math.max(MODULOS_SILENCIO * modulo * 0.95, MODULOS_SILENCIO * modulo - 1.5, 1.5);
+    return Math.max(
+      MODULOS_SILENCIO * modulo * 0.95,
+      MODULOS_SILENCIO * modulo - 1.5,
+      1.5,
+    );
   }
 
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
@@ -473,12 +575,15 @@
   // desviación máxima o `DESVIO_MODULO_INVALIDO` (9): ambos valores se comparan
   // contra `DESVIO_MODULO_MAXIMO` como cualquier desviación alta.
   function desvioModulo(anchos, inicio, parada, modulo) {
-    if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return DESVIO_MODULO_INVALIDO;
-    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return DESVIO_MODULO_INVALIDO;
+    if (!anchos || !Number.isFinite(modulo) || modulo <= 0)
+      return DESVIO_MODULO_INVALIDO;
+    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0)
+      return DESVIO_MODULO_INVALIDO;
     const delta = parada - inicio;
     if (delta <= 0 || delta % 6 !== 0) return DESVIO_MODULO_INVALIDO;
     const simbolos = delta / 6;
-    if (simbolos < 1 || parada + 7 > anchos.length) return DESVIO_MODULO_INVALIDO;
+    if (simbolos < 1 || parada + 7 > anchos.length)
+      return DESVIO_MODULO_INVALIDO;
     let maximo = 0;
     for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
       let suma = 0;
@@ -501,12 +606,23 @@
     return maximo;
   }
 
-  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, validarTexto = null, moduloBase = 0, validarGeometria = false) {
+  function decodificarSegmento(
+    anchos,
+    inicio,
+    parada,
+    codigoInicio,
+    costoInicial,
+    validarTexto = null,
+    moduloBase = 0,
+    validarGeometria = false,
+  ) {
     const simbolos = (parada - inicio) / 6;
-    if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
+    if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS)
+      return null;
     if (validarGeometria) {
       const desvio = desvioModulo(anchos, inicio, parada, moduloBase);
-      if (desvio === DESVIO_MODULO_INVALIDO || desvio > DESVIO_MODULO_MAXIMO) return null;
+      if (desvio === DESVIO_MODULO_INVALIDO || desvio > DESVIO_MODULO_MAXIMO)
+        return null;
     }
     const candidatos = new Array(simbolos - 1);
     for (let i = 1; i < simbolos; i += 1) {
@@ -577,8 +693,13 @@
     return { texto, costo: costoInicial + mejor, simbolos };
   }
 
-
-  function buscarCode128EnFila(anchos, oscuros, total, validarTexto = null, validarGeometria = false) {
+  function buscarCode128EnFila(
+    anchos,
+    oscuros,
+    total,
+    validarTexto = null,
+    validarGeometria = false,
+  ) {
     let mejor = null;
     for (let inicio = 0; inicio + 6 <= total; inicio += 1) {
       if (!oscuros[inicio]) continue;
@@ -612,7 +733,8 @@
           modulo,
           validarGeometria,
         );
-        if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
+        if (resultado && (!mejor || resultado.costo < mejor.costo))
+          mejor = resultado;
       }
     }
     return mejor;
@@ -627,7 +749,15 @@
     }
   }
 
-  function binarizarEnRuns(fila, largo, prefijos, radio, factor, anchos, oscuros) {
+  function binarizarEnRuns(
+    fila,
+    largo,
+    prefijos,
+    radio,
+    factor,
+    anchos,
+    oscuros,
+  ) {
     let total = 0;
     let anterior = false;
     let largoRun = 0;
@@ -662,7 +792,15 @@
   // Conserva los anchos fraccionarios de barras y espacios cuando el módulo
   // mide pocos píxeles (cámara web a distancia), en lugar de redondear cada
   // tramo a píxeles enteros.
-  function binarizarEnRunsSubpixel(fila, largo, prefijos, radio, factor, anchos, oscuros) {
+  function binarizarEnRunsSubpixel(
+    fila,
+    largo,
+    prefijos,
+    radio,
+    factor,
+    anchos,
+    oscuros,
+  ) {
     if (largo <= 0) return 0;
     function margen(x) {
       const desde = x - radio < 0 ? 0 : x - radio;
@@ -736,9 +874,10 @@
       destino[0] = unico < 0 ? 0 : unico > 255 ? 255 : unico;
       return;
     }
-    const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0
-      ? Math.min(1, fuerza)
-      : MEJORA_ZOOM_FUERZA;
+    const fuerzaSegura =
+      Number.isFinite(fuerza) && fuerza >= 0
+        ? Math.min(1, fuerza)
+        : MEJORA_ZOOM_FUERZA;
     for (let x = 0; x < ancho; x += 1) {
       const crudo = origen[x];
       const centro = Number.isFinite(crudo) ? crudo : 0;
@@ -781,9 +920,31 @@
     const anchos = new Float32Array(largoDatos);
     const oscuros = new Uint8Array(largoDatos);
     const total = subpixel
-      ? binarizarEnRunsSubpixel(datos, largoDatos, prefijos, radio, factor, anchos, oscuros)
-      : binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
-    return buscarCode128EnFila(anchos, oscuros, total, validarTexto, validarGeometria);
+      ? binarizarEnRunsSubpixel(
+          datos,
+          largoDatos,
+          prefijos,
+          radio,
+          factor,
+          anchos,
+          oscuros,
+        )
+      : binarizarEnRuns(
+          datos,
+          largoDatos,
+          prefijos,
+          radio,
+          factor,
+          anchos,
+          oscuros,
+        );
+    return buscarCode128EnFila(
+      anchos,
+      oscuros,
+      total,
+      validarTexto,
+      validarGeometria,
+    );
   }
 
   // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
@@ -811,7 +972,9 @@
       }
       cacheNivelesTexto = texto;
     }
-    return Array.isArray(cacheNiveles) && cacheNiveles.includes(valor) ? valor : 1;
+    return Array.isArray(cacheNiveles) && cacheNiveles.includes(valor)
+      ? valor
+      : 1;
   }
 
   function encuadreDigital(video, zoom) {
@@ -826,13 +989,20 @@
 
   // Recorte visible del visor (#reader-guia::after). El lector busca primero
   // ahí y después en el cuadro completo.
-  const ROI_MARCO = Object.freeze({ x: 0.06, y: 0.22, ancho: 0.88, alto: 0.56 });
+  const ROI_MARCO = Object.freeze({
+    x: 0.06,
+    y: 0.22,
+    ancho: 0.88,
+    alto: 0.56,
+  });
   const ROI_COMPLETO = Object.freeze({ x: 0, y: 0, ancho: 1, alto: 1 });
   const MIN_VOTOS_CANDIDATO = 2;
   const MAX_FILAS_PASADA = 32;
   const AMPLIAR_CAIDA = 4;
-  const FACTORES_BINARIZACION = Object.freeze([0.97, 0.94, 0.90, 0.99]);
-  const MULTIPLICADORES_RADIO = Object.freeze([1, 4, 8, 0.5, 2, 1.5, 1.67, 0.75, 0.67, 0.33, 12]);
+  const FACTORES_BINARIZACION = Object.freeze([0.97, 0.94, 0.9, 0.99]);
+  const MULTIPLICADORES_RADIO = Object.freeze([
+    1, 4, 8, 0.5, 2, 1.5, 1.67, 0.75, 0.67, 0.33, 12,
+  ]);
   const ENFOQUE_SUAVE = Object.freeze({ radio: 1, monto: 1.5 });
   const ENFOQUE_MEDIO = Object.freeze({ radio: 2, monto: 1.5 });
   const UMBRAL_GRADIENTE_FILA = 14;
@@ -875,8 +1045,10 @@
   const VIGENCIA_CONSENSO_MS = 14000;
 
   function restauracionExperimentalActiva() {
-    const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-    if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
+    const api =
+      typeof window !== "undefined" ? window.RestauracionBarras : null;
+    if (api && typeof api.restauracionIaActiva === "function")
+      return api.restauracionIaActiva();
     // Mismo valor por defecto que el módulo (desactivada); si el módulo no existe,
     // intentarRestauracion ya retorna antes de llegar aquí.
     return false;
@@ -891,16 +1063,20 @@
   }
 
   function sanearError(err) {
-    return (err && err.message ? err.message : String(err || ""))
-      .replace(/[\u0000-\u001f\u007f]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+    return (
+      (err && err.message ? err.message : String(err || ""))
+        // eslint-disable-next-line no-control-regex -- sustituye controles por espacio
+        .replace(/[\u0000-\u001f\u007f]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+    );
   }
 
   function resumirErrorLog(err) {
     const texto = sanearError(err);
     return texto.length > RESUMIR_ERROR_LOG_MAX
-      ? texto.slice(0, RESUMIR_ERROR_LOG_MAX) + "…" : texto;
+      ? texto.slice(0, RESUMIR_ERROR_LOG_MAX) + "…"
+      : texto;
   }
 
   const TIPOS_EVENTO_IA = Object.freeze({
@@ -911,9 +1087,10 @@
   });
 
   function infoAceleracionSeguro(api) {
-    const actual = api && typeof api.informacionAceleracion === "function"
-      ? api.informacionAceleracion()
-      : {};
+    const actual =
+      api && typeof api.informacionAceleracion === "function"
+        ? api.informacionAceleracion()
+        : {};
     return actual && typeof actual === "object" ? actual : {};
   }
 
@@ -923,21 +1100,23 @@
       // efecto; modo_developer.js inicia RegistroIA antes de cargar modelos.
       const registro = typeof window !== "undefined" ? window.RegistroIA : null;
       if (
-        registro
-        && typeof registro.registrar === "function"
-        && typeof registro.activo === "function"
-        && registro.activo()
+        registro &&
+        typeof registro.registrar === "function" &&
+        typeof registro.activo === "function" &&
+        registro.activo()
       ) {
         registro.registrar(tipo, datos);
       }
     } catch (err) {
       // El registro de developer nunca puede tumbar el lector.
-      if (typeof console !== "undefined" && console.debug) console.debug("RegistroIA error:", err);
+      if (typeof console !== "undefined" && console.debug)
+        console.debug("RegistroIA error:", err);
     }
   }
 
   function apiEstabilizacionImagen() {
-    const api = typeof window !== "undefined" ? window.EstabilizacionImagen : null;
+    const api =
+      typeof window !== "undefined" ? window.EstabilizacionImagen : null;
     if (!api) return null;
     const tieneLectura = typeof api.estabilizacionActiva === "function";
     const tieneRafaga = typeof api.estabilizarRafaga === "function";
@@ -950,23 +1129,125 @@
   // después de las horizontales para no gastar el presupuesto en el caso común.
   function crearPasadas() {
     return [
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: null },
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 2, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 1, enfoque: null },
-      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: null },
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 2, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_MEDIO },
-      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: null },
-      { roi: ROI_MARCO, horizontal: true, direccion: -1, ampliar: 1, enfoque: null },
-      { roi: ROI_COMPLETO, horizontal: true, direccion: -1, ampliar: 1, enfoque: null },
-      { roi: ROI_MARCO, horizontal: false, direccion: 1, ampliar: 1, enfoque: null },
-      { roi: ROI_MARCO, horizontal: false, direccion: -1, ampliar: 1, enfoque: null },
-      { roi: ROI_MARCO, horizontal: false, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
-      { roi: ROI_COMPLETO, horizontal: false, direccion: 1, ampliar: 1, enfoque: null },
-      { roi: ROI_COMPLETO, horizontal: false, direccion: -1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 2,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: AMPLIAR_CAIDA,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: AMPLIAR_CAIDA,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 2,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: ENFOQUE_MEDIO,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: true,
+        direccion: 1,
+        ampliar: AMPLIAR_CAIDA,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: true,
+        direccion: -1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: true,
+        direccion: -1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: false,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: false,
+        direccion: -1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_MARCO,
+        horizontal: false,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: ENFOQUE_SUAVE,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: false,
+        direccion: 1,
+        ampliar: 1,
+        enfoque: null,
+      },
+      {
+        roi: ROI_COMPLETO,
+        horizontal: false,
+        direccion: -1,
+        ampliar: 1,
+        enfoque: ENFOQUE_SUAVE,
+      },
     ];
   }
 
@@ -1071,8 +1352,12 @@
 
     function calidadCandidatoRestauracion(candidato) {
       if (!candidato || !candidato.texto) return 0;
-      if (Number.isFinite(candidato.resid)) return calidadResiduo(candidato.resid);
-      if (Number.isFinite(candidato.costo) && Number.isFinite(candidato.simbolos)) {
+      if (Number.isFinite(candidato.resid))
+        return calidadResiduo(candidato.resid);
+      if (
+        Number.isFinite(candidato.costo) &&
+        Number.isFinite(candidato.simbolos)
+      ) {
         return calidadCode128(candidato.costo, candidato.simbolos);
       }
       return 0;
@@ -1090,11 +1375,12 @@
       // Descarta votos, observaciones y restaurador activo; si se desactiva la
       // preferencia, también suelta el modelo y el caché del módulo.
       const habiaRestaurador = restauracion.restaurador !== null;
-      const habiaEstado = restauracion.cuentas.size > 0
-        || restauracion.observaciones.length > 0
-        || restauracion.indiceLegacy !== 0
-        || restauracion.indiceBanda !== 0
-        || habiaRestaurador;
+      const habiaEstado =
+        restauracion.cuentas.size > 0 ||
+        restauracion.observaciones.length > 0 ||
+        restauracion.indiceLegacy !== 0 ||
+        restauracion.indiceBanda !== 0 ||
+        habiaRestaurador;
       restauracion.enCurso = false;
       if (habiaEstado) {
         restauracion.cuentas.clear();
@@ -1105,16 +1391,17 @@
       }
       const teniaPromesa = restauracion.promesaModelo !== null;
       if (teniaPromesa) restauracion.promesaModelo = null;
-      const habiaModelo = restauracion.modelo
-        || restauracion.modeloPrincipal
-        || habiaRestaurador;
+      const habiaModelo =
+        restauracion.modelo || restauracion.modeloPrincipal || habiaRestaurador;
       if (liberarModelo && (habiaModelo || teniaPromesa)) {
         restauracion.modelo = null;
         restauracion.modeloPrincipal = null;
         restauracion.restaurador = null;
         restauracion.ultimoIntento = Date.now();
-        const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-        if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+        const api =
+          typeof window !== "undefined" ? window.RestauracionBarras : null;
+        if (api && typeof api.liberarModelosCargados === "function")
+          api.liberarModelosCargados();
       }
       restauracion.ctcCargando = null;
       restauracion.ctcListo = false;
@@ -1124,19 +1411,31 @@
       restauracion.ctcInferenciaFallos = 0;
       restauracion.ctcInferenciaFallidoHasta = 0;
       restauracion.ctcInferenciaParciales = 0;
-      if (typeof window !== "undefined" && window.LectorCTC
-        && typeof window.LectorCTC.liberar === "function") {
+      if (
+        typeof window !== "undefined" &&
+        window.LectorCTC &&
+        typeof window.LectorCTC.liberar === "function"
+      ) {
         window.LectorCTC.liberar();
       }
       return resultadoRestauracionVacio();
     }
 
     function esMejorCandidatoRestauracion(candidato, actual) {
-      const calidadCandidato = Number.isFinite(candidato.calidad) ? candidato.calidad : 0;
-      const calidadActual = Number.isFinite(actual.calidad) ? actual.calidad : 0;
-      if (calidadCandidato !== calidadActual) return calidadCandidato > calidadActual;
-      const costoCandidato = Number.isFinite(candidato.costo) ? candidato.costo : Infinity;
-      const costoActual = Number.isFinite(actual.costo) ? actual.costo : Infinity;
+      const calidadCandidato = Number.isFinite(candidato.calidad)
+        ? candidato.calidad
+        : 0;
+      const calidadActual = Number.isFinite(actual.calidad)
+        ? actual.calidad
+        : 0;
+      if (calidadCandidato !== calidadActual)
+        return calidadCandidato > calidadActual;
+      const costoCandidato = Number.isFinite(candidato.costo)
+        ? candidato.costo
+        : Infinity;
+      const costoActual = Number.isFinite(actual.costo)
+        ? actual.costo
+        : Infinity;
       if (costoCandidato !== costoActual) return costoCandidato < costoActual;
       return String(candidato.texto) < String(actual.texto);
     }
@@ -1147,7 +1446,9 @@
       if (base === "rojo") {
         // Una vez amarillo, el código puede seguir a la vista aunque el puntaje
         // baje un poco antes de volver a rojo.
-        return actual === "amarillo" && puerta && puntaje >= FOCO.amarilloSostener
+        return actual === "amarillo" &&
+          puerta &&
+          puntaje >= FOCO.amarilloSostener
           ? "amarillo"
           : "rojo";
       }
@@ -1158,7 +1459,9 @@
 
     function actualizarFoco(medicion) {
       const foco = estado.foco;
-      const puerta = Boolean(medicion && medicion.puerta && Number.isFinite(medicion.puntaje));
+      const puerta = Boolean(
+        medicion && medicion.puerta && Number.isFinite(medicion.puntaje),
+      );
       if (!puerta) {
         // Sin código o sin contraste no hay foco que sostener: apagar en la
         // misma vuelta evita publicar un estado obsoleto.
@@ -1200,9 +1503,10 @@
     function cargarModeloRestauracion() {
       if (restauracion.modelo) return Promise.resolve(restauracion.modelo);
       if (restauracion.promesaModelo) return restauracion.promesaModelo;
-      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+      const api =
+        typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api) return Promise.resolve(null);
-      let carga = null;
+      let carga;
       if (typeof api.cargarModelos === "function") {
         carga = api.cargarModelos();
       } else if (typeof api.cargarModelo === "function") {
@@ -1217,14 +1521,23 @@
       // desactivar la preferencia o liberar el lector, escriba el modelo.
       promesa = carga
         .then((modelos) => {
-          const sinModelos = !modelos
-            || (Array.isArray(modelos) && (!modelos.length || !modelos[0] || !modelos[0].red));
-          if (sinModelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
-            if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+          const sinModelos =
+            !modelos ||
+            (Array.isArray(modelos) &&
+              (!modelos.length || !modelos[0] || !modelos[0].red));
+          if (
+            sinModelos ||
+            !restauracionExperimentalActiva() ||
+            restauracion.promesaModelo !== promesa
+          ) {
+            if (restauracion.promesaModelo === promesa)
+              restauracion.promesaModelo = null;
             return null;
           }
           restauracion.modelo = modelos;
-          restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
+          restauracion.modeloPrincipal = Array.isArray(modelos)
+            ? modelos[1] || modelos[0]
+            : modelos;
           const lista = Array.isArray(modelos) ? modelos : [modelos];
           const info = infoAceleracionSeguro(api);
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
@@ -1236,7 +1549,8 @@
             backend: (info && info.backend) || "js",
             gpu: Boolean(info && info.gpu),
             workers: (info && info.workers) || 0,
-            umbrales: api && api.umbralesResiduo ? { ...api.umbralesResiduo } : {},
+            umbrales:
+              api && api.umbralesResiduo ? { ...api.umbralesResiduo } : {},
           });
           return modelos;
         })
@@ -1245,7 +1559,8 @@
           emitirEventoIA(TIPOS_EVENTO_IA.modeloError, {
             error: err && err.message ? err.message : String(err),
           });
-          if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+          if (restauracion.promesaModelo === promesa)
+            restauracion.promesaModelo = null;
           return null;
         });
       restauracion.promesaModelo = promesa;
@@ -1254,7 +1569,9 @@
 
     function consensoCaracteres(ahora) {
       const vigencia = VIGENCIA_CONSENSO_MS;
-      restauracion.observaciones = restauracion.observaciones.filter((o) => ahora - o.tiempo <= vigencia);
+      restauracion.observaciones = restauracion.observaciones.filter(
+        (o) => ahora - o.tiempo <= vigencia,
+      );
       const porLargo = new Map();
       for (const obs of restauracion.observaciones) {
         const mejores = new Map();
@@ -1262,7 +1579,11 @@
           if (!/^[A-Za-z0-9-]{6,40}$/.test(c.texto)) continue;
           const largo = c.texto.length;
           const prev = mejores.get(largo);
-          if (!prev || c.veces > prev.veces || (c.veces === prev.veces && c.costo < prev.costo)) {
+          if (
+            !prev ||
+            c.veces > prev.veces ||
+            (c.veces === prev.veces && c.costo < prev.costo)
+          ) {
             mejores.set(largo, c);
           }
         }
@@ -1283,9 +1604,17 @@
             const ch = c.texto[pos];
             cuenta.set(ch, (cuenta.get(ch) || 0) + 1);
           }
-          const orden = Array.from(cuenta.entries()).sort((a, b) => b[1] - a[1]);
-          if (orden.length > 1 && orden[0][1] <= orden[1][1]) { valido = false; break; }
-          if (orden[0][1] < 2) { valido = false; break; }
+          const orden = Array.from(cuenta.entries()).sort(
+            (a, b) => b[1] - a[1],
+          );
+          if (orden.length > 1 && orden[0][1] <= orden[1][1]) {
+            valido = false;
+            break;
+          }
+          if (orden[0][1] < 2) {
+            valido = false;
+            break;
+          }
           texto += orden[0][0];
           soporte += orden[0][1];
         }
@@ -1303,7 +1632,11 @@
           n: lista.length,
           calidad: Number.isFinite(calidad) ? calidad : 0,
         };
-        if (!elegido || candidato.ratio > elegido.ratio || (candidato.ratio === elegido.ratio && candidato.n > elegido.n)) {
+        if (
+          !elegido ||
+          candidato.ratio > elegido.ratio ||
+          (candidato.ratio === elegido.ratio && candidato.n > elegido.n)
+        ) {
           elegido = candidato;
         }
       }
@@ -1315,19 +1648,29 @@
     // política de acuerdo/umbral calibrada en validación. La cadena anterior
     // queda como código histórico para el flag de reversión.
     function limpiarCargaCTC(promesa) {
-      if (!promesa || restauracion.ctcCargando === promesa) restauracion.ctcCargando = null;
+      if (!promesa || restauracion.ctcCargando === promesa)
+        restauracion.ctcCargando = null;
     }
 
     function registrarFalloCTC(tipo, promesa) {
       if (tipo === "carga") {
         restauracion.ctcFallos += 1;
-        restauracion.ctcFallidoHasta = Date.now()
-          + Math.min(CTC_BACKOFF_MAX_MS, CTC_BACKOFF_BASE_MS * Math.pow(2, restauracion.ctcFallos - 1));
+        restauracion.ctcFallidoHasta =
+          Date.now() +
+          Math.min(
+            CTC_BACKOFF_MAX_MS,
+            CTC_BACKOFF_BASE_MS * Math.pow(2, restauracion.ctcFallos - 1),
+          );
         limpiarCargaCTC(promesa);
       } else {
         restauracion.ctcInferenciaFallos += 1;
-        restauracion.ctcInferenciaFallidoHasta = Date.now()
-          + Math.min(CTC_BACKOFF_MAX_MS, CTC_BACKOFF_BASE_MS * Math.pow(2, restauracion.ctcInferenciaFallos - 1));
+        restauracion.ctcInferenciaFallidoHasta =
+          Date.now() +
+          Math.min(
+            CTC_BACKOFF_MAX_MS,
+            CTC_BACKOFF_BASE_MS *
+              Math.pow(2, restauracion.ctcInferenciaFallos - 1),
+          );
       }
     }
 
@@ -1340,54 +1683,75 @@
     }
 
     function ordenarCuentasRestauracion() {
-      return Array.from(restauracion.cuentas.values())
-        .sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
+      return Array.from(restauracion.cuentas.values()).sort(
+        (a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo,
+      );
     }
 
     function podarCuentasRestauracion(candidatos) {
       const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
       if (excedente <= 0) return;
-      const ordenPoda = Array.from(restauracion.cuentas.values())
-        .sort((a, b) => {
+      const ordenPoda = Array.from(restauracion.cuentas.values()).sort(
+        (a, b) => {
           const aActual = candidatos.has(a.texto) ? 1 : 0;
           const bActual = candidatos.has(b.texto) ? 1 : 0;
-          return aActual - bActual || a.ultimo - b.ultimo || a.frames - b.frames;
-        });
+          return (
+            aActual - bActual || a.ultimo - b.ultimo || a.frames - b.frames
+          );
+        },
+      );
       for (let i = 0; i < excedente && i < ordenPoda.length; i += 1) {
         restauracion.cuentas.delete(ordenPoda[i].texto);
       }
     }
 
     function normalizarPatronRestauracion(api) {
-      const base = api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
+      const base =
+        api.patronGuia instanceof RegExp ? api.patronGuia : PATRON_TEXTO_GUIA;
       let candidato = base;
       if (typeof api.normalizarPatron === "function") {
         try {
-          candidato = api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA) || base;
+          candidato =
+            api.normalizarPatron(api.patronGuia || PATRON_TEXTO_GUIA) || base;
         } catch (err) {
-          console.warn("normalizarPatron de restauración falló; se usa el patrón base:",
-            sanearError(err));
+          console.warn(
+            "normalizarPatron de restauración falló; se usa el patrón base:",
+            sanearError(err),
+          );
           candidato = base;
         }
       }
       if (!(candidato instanceof RegExp)) candidato = base;
       try {
-        return new RegExp(candidato.source, candidato.flags.replace(/[gy]/g, ""));
+        return new RegExp(
+          candidato.source,
+          candidato.flags.replace(/[gy]/g, ""),
+        );
       } catch (err) {
-        return new RegExp(PATRON_TEXTO_GUIA.source,
-          PATRON_TEXTO_GUIA.flags.replace(/[gy]/g, ""));
+        return new RegExp(
+          PATRON_TEXTO_GUIA.source,
+          PATRON_TEXTO_GUIA.flags.replace(/[gy]/g, ""),
+        );
       }
     }
 
     async function intentarRestauracionCTC(generacion) {
-      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+      const api =
+        typeof window !== "undefined" ? window.RestauracionBarras : null;
       const lector = typeof window !== "undefined" ? window.LectorCTC : null;
-      if (!api || !lector || typeof lector.leerPerfilAsync !== "function") return null;
-      if (restauracion.enCurso || restauracion.ctcReservado
-        || !estado.cuadro || !estado.ancho || !estado.alto) {
+      if (!api || !lector || typeof lector.leerPerfilAsync !== "function")
+        return null;
+      if (
+        restauracion.enCurso ||
+        restauracion.ctcReservado ||
+        !estado.cuadro ||
+        !estado.ancho ||
+        !estado.alto
+      ) {
         return resultadoRestauracionVacio();
       }
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+      if (!restauracionExperimentalActiva())
+        return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) {
         return resultadoRestauracionVacio();
       }
@@ -1403,7 +1767,7 @@
       const ahoraPurga = Date.now();
       purgarCuentasRestauracion(ahoraPurga);
       const inicioIntento = Date.now();
-      let modelos = null;
+      let modelos;
       let promesaUsada = null;
       try {
         if (!restauracion.ctcListo) {
@@ -1413,7 +1777,7 @@
           promesaUsada = restauracion.ctcCargando;
           let temporizador = null;
           promesaUsada.catch(() => {});
-        modelos = await Promise.race([
+          modelos = await Promise.race([
             promesaUsada,
             new Promise((_, rechazar) => {
               temporizador = setTimeout(() => {
@@ -1432,17 +1796,24 @@
           return resultadoRestauracionVacio();
         }
         limpiarCargaCTC(promesaUsada);
-        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+        if (!restauracionExperimentalActiva())
+          return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
         restauracion.ultimoIntento = Date.now() - INTERVALO_RESTAURACION_MS - 1;
-        const motivo = err && err.timeoutCarga ? "tiempo agotado" : sanearError(err);
-        console.warn("No se pudo cargar el lector CTC; se usa la cadena histórica:", motivo);
+        const motivo =
+          err && err.timeoutCarga ? "tiempo agotado" : sanearError(err);
+        console.warn(
+          "No se pudo cargar el lector CTC; se usa la cadena histórica:",
+          motivo,
+        );
         return null;
       }
       if (!modelos) {
         limpiarCargaCTC(promesaUsada);
-        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+        if (estado.generacion !== generacion)
+          return resultadoRestauracionVacio();
+        if (!restauracionExperimentalActiva())
+          return descartarEstadoRestauracion(true);
         registrarFalloCTC("carga", promesaUsada);
         restauracion.ultimoIntento = Date.now() - INTERVALO_RESTAURACION_MS - 1;
         return null;
@@ -1451,17 +1822,22 @@
         limpiarCargaCTC(promesaUsada);
       }
       if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+      if (!restauracionExperimentalActiva())
+        return descartarEstadoRestauracion(true);
       if (!restauracion.ctcListo) {
         limpiarCargaCTC(promesaUsada);
         restauracion.ctcListo = true;
         restauracion.ctcFallos = 0;
         restauracion.ctcFallidoHasta = 0;
-        const lista = modelos && typeof modelos === "object"
-          ? [modelos.b, modelos.d].filter(Boolean)
-          : [];
+        const lista =
+          modelos && typeof modelos === "object"
+            ? [modelos.b, modelos.d].filter(Boolean)
+            : [];
         if (lista.length) {
-          const info = typeof lector.informacion === "function" ? lector.informacion() : {};
+          const info =
+            typeof lector.informacion === "function"
+              ? lector.informacion()
+              : {};
           emitirEventoIA(TIPOS_EVENTO_IA.modelosCargados, {
             modelos: lista.map((m) => ({
               arch: m.meta.arch,
@@ -1475,22 +1851,39 @@
           });
         }
       }
-      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) {
+      if (
+        restauracion.enCurso ||
+        !estado.cuadro ||
+        !estado.ancho ||
+        !estado.alto
+      ) {
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
-      let reducido = null;
-      let bandas = null;
+      let reducido;
+      let bandas;
       try {
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
-        reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, ANCHO_REDUCCION_RESTAURACION);
+        reducido = api.reducirCuadroGris(
+          cuadroFuente,
+          estado.ancho,
+          estado.alto,
+          ANCHO_REDUCCION_RESTAURACION,
+        );
         if (!reducido || !reducido.datos) {
           restauracion.ultimoIntento = Date.now();
           return resultadoRestauracionVacio();
         }
-        bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
+        bandas = api.puntajeFilas(
+          reducido.datos,
+          reducido.ancho,
+          reducido.alto,
+        );
       } catch (err) {
-        console.error("lector CTC: no se pudo preparar el cuadro:", sanearError(err));
+        console.error(
+          "lector CTC: no se pudo preparar el cuadro:",
+          sanearError(err),
+        );
         restauracion.ultimoIntento = Date.now();
         return resultadoRestauracionVacio();
       }
@@ -1513,7 +1906,8 @@
         for (let k = 0; k < maxLote; k += 1) {
           lote.push(bandas[(inicioBanda + k) % bandas.length]);
         }
-        restauracion.indiceBanda = (restauracion.indiceBanda + maxLote) % bandas.length;
+        restauracion.indiceBanda =
+          (restauracion.indiceBanda + maxLote) % bandas.length;
         const patronGuia = normalizarPatronRestauracion(api);
         const validador = (texto) => patronGuia.test(texto);
         const candidatos = new Map();
@@ -1524,14 +1918,24 @@
         for (const yc of lote) {
           let lectura = null;
           try {
-            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, {
-              detX0: 0,
-              detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)),
-            });
+            const perfil = api.perfilDeBanda(
+              reducido.datos,
+              reducido.ancho,
+              reducido.alto,
+              yc,
+              {
+                detX0: 0,
+                detX1: Math.min(
+                  reducido.ancho,
+                  Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION),
+                ),
+              },
+            );
             perfilesResumen += 1;
             lectura = await lector.leerPerfilAsync(perfil, { validador });
           } catch (err) {
-            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (estado.generacion !== generacion)
+              return resultadoRestauracionVacio();
             if (!restauracionExperimentalActiva()) {
               omitirEvento = true;
               return descartarEstadoRestauracion(true);
@@ -1541,12 +1945,26 @@
             console.warn("Lectura CTC de una banda falló:", sanearError(err));
             continue;
           }
-          if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-          if (!lectura || typeof lectura.texto !== "string" || !validador(lectura.texto)) continue;
-          const calidad = lectura.acuerdo ? CALIDAD_CTC_ACUERDO : CALIDAD_CTC_UMBRAL;
-          const previo = candidatos.get(lectura.texto)
-            || { texto: lectura.texto, veces: 0, costo: Infinity, calidad: 0 };
-          const costo = Number.isFinite(lectura.puntaje) ? -lectura.puntaje : Infinity;
+          if (estado.generacion !== generacion)
+            return resultadoRestauracionVacio();
+          if (
+            !lectura ||
+            typeof lectura.texto !== "string" ||
+            !validador(lectura.texto)
+          )
+            continue;
+          const calidad = lectura.acuerdo
+            ? CALIDAD_CTC_ACUERDO
+            : CALIDAD_CTC_UMBRAL;
+          const previo = candidatos.get(lectura.texto) || {
+            texto: lectura.texto,
+            veces: 0,
+            costo: Infinity,
+            calidad: 0,
+          };
+          const costo = Number.isFinite(lectura.puntaje)
+            ? -lectura.puntaje
+            : Infinity;
           previo.veces += VOTOS_RESTAURACION_BLANDA;
           previo.costo = Math.min(previo.costo, costo);
           previo.calidad = Math.max(previo.calidad, calidad);
@@ -1565,7 +1983,9 @@
           restauracion.ctcInferenciaParciales = 0;
         } else {
           restauracion.ctcInferenciaParciales += 1;
-          if (restauracion.ctcInferenciaParciales >= CTC_PARCIALES_PARA_BACKOFF) {
+          if (
+            restauracion.ctcInferenciaParciales >= CTC_PARCIALES_PARA_BACKOFF
+          ) {
             restauracion.ctcInferenciaParciales = 0;
             registrarFalloCTC("inferencia");
           }
@@ -1573,18 +1993,32 @@
         const ahora = Date.now();
         if (candidatos.size) {
           for (const c of candidatos.values()) {
-            const cuenta = restauracion.cuentas.get(c.texto)
-              || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, ultimaCalidad: 0, inicio: ahora, ultimo: ahora };
+            const cuenta = restauracion.cuentas.get(c.texto) || {
+              texto: c.texto,
+              frames: 0,
+              veces: 0,
+              costo: Infinity,
+              ultimaCalidad: 0,
+              inicio: ahora,
+              ultimo: ahora,
+            };
             if (cuenta.frames === 0) cuenta.inicio = ahora;
             cuenta.ultimo = ahora;
             cuenta.frames += 1;
             cuenta.veces += c.veces;
-            if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
+            if (Number.isFinite(c.costo))
+              cuenta.costo = Math.min(cuenta.costo, c.costo);
             cuenta.ultimaCalidad = c.calidad;
             restauracion.cuentas.set(c.texto, cuenta);
           }
-          restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
-          while (restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION) restauracion.observaciones.shift();
+          restauracion.observaciones.push({
+            tiempo: ahora,
+            candidatos: Array.from(candidatos.values()),
+          });
+          while (
+            restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION
+          )
+            restauracion.observaciones.shift();
           podarCuentasRestauracion(candidatos);
           candidatosResumen = ordenarCuentasRestauracion()
             .slice(0, 3)
@@ -1601,11 +2035,19 @@
         purgarCuentasRestauracion(ahoraFinal);
         const orden = ordenarCuentasRestauracion();
         const mejor = orden[0];
-        if (mejor && mejor.frames >= FRAMES_CONSENSO_RESTAURACION
-          && ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS) {
+        if (
+          mejor &&
+          mejor.frames >= FRAMES_CONSENSO_RESTAURACION &&
+          ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
+        ) {
           resumenTexto = mejor.texto;
-          resumenCalidad = Number.isFinite(mejor.ultimaCalidad) ? mejor.ultimaCalidad : 0;
-          return resultadoRestauracion({ texto: mejor.texto, calidad: resumenCalidad });
+          resumenCalidad = Number.isFinite(mejor.ultimaCalidad)
+            ? mejor.ultimaCalidad
+            : 0;
+          return resultadoRestauracion({
+            texto: mejor.texto,
+            calidad: resumenCalidad,
+          });
         }
         return resultadoRestauracionVacio();
       } catch (err) {
@@ -1623,7 +2065,10 @@
         }
         if (estado.generacion === generacion && !omitirEvento) {
           restauracion.ctcEventoEmitido = true;
-          const info = typeof lector.informacion === "function" ? lector.informacion() : {};
+          const info =
+            typeof lector.informacion === "function"
+              ? lector.informacion()
+              : {};
           emitirEventoIA(TIPOS_EVENTO_IA.restauracion, {
             ok: Boolean(resumenTexto) && !errorIntento,
             ms: Date.now() - inicioIntento,
@@ -1640,18 +2085,28 @@
     }
 
     async function intentarRestauracion(generacion) {
-      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-      if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (restauracion.enCurso || restauracion.ctcReservado
-        || !estado.cuadro || !estado.ancho || !estado.alto) {
+      const api =
+        typeof window !== "undefined" ? window.RestauracionBarras : null;
+      if (!api || typeof api.procesarCuadro !== "function")
+        return resultadoRestauracionVacio();
+      if (
+        restauracion.enCurso ||
+        restauracion.ctcReservado ||
+        !estado.cuadro ||
+        !estado.ancho ||
+        !estado.alto
+      ) {
         return resultadoRestauracionVacio();
       }
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+      if (!restauracionExperimentalActiva())
+        return descartarEstadoRestauracion(true);
       const ahora = Date.now();
-      const ctcDisponible = typeof window !== "undefined" && window.LectorCTC
-        && typeof window.LectorCTC.leerPerfilAsync === "function"
-        && ahora >= restauracion.ctcFallidoHasta
-        && ahora >= restauracion.ctcInferenciaFallidoHasta;
+      const ctcDisponible =
+        typeof window !== "undefined" &&
+        window.LectorCTC &&
+        typeof window.LectorCTC.leerPerfilAsync === "function" &&
+        ahora >= restauracion.ctcFallidoHasta &&
+        ahora >= restauracion.ctcInferenciaFallidoHasta;
       let silenciarEventoLegacy = false;
       restauracion.ctcEventoEmitido = false;
       if (ctcDisponible) {
@@ -1671,22 +2126,34 @@
     }
 
     async function intentarRestauracionLegacy(generacion, opciones = {}) {
-      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-      if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (restauracion.enCurso || restauracion.ctcReservado
-        || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
-      if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
+      const api =
+        typeof window !== "undefined" ? window.RestauracionBarras : null;
+      if (!api || typeof api.procesarCuadro !== "function")
+        return resultadoRestauracionVacio();
+      if (
+        restauracion.enCurso ||
+        restauracion.ctcReservado ||
+        !estado.cuadro ||
+        !estado.ancho ||
+        !estado.alto
+      )
+        return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva())
+        return descartarEstadoRestauracion(true);
+      if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS)
+        return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
-        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (estado.generacion !== generacion)
+          return resultadoRestauracionVacio();
         if (!modelo) {
           restauracion.ultimoIntento = Date.now();
           return restauracionExperimentalActiva()
             ? descartarEstadoRestauracion()
             : descartarEstadoRestauracion(true);
         }
-        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
+        if (!restauracionExperimentalActiva())
+          return descartarEstadoRestauracion(true);
       }
       const ahora = Date.now();
       purgarCuentasRestauracion(ahora);
@@ -1701,15 +2168,27 @@
       let actualizarResumen = null;
       try {
         if (!restauracion.restaurador) {
-          if (Array.isArray(restauracion.modelo) && typeof api.crearRestauradorMultiple === "function") {
-            restauracion.restaurador = api.crearRestauradorMultiple(restauracion.modelo);
+          if (
+            Array.isArray(restauracion.modelo) &&
+            typeof api.crearRestauradorMultiple === "function"
+          ) {
+            restauracion.restaurador = api.crearRestauradorMultiple(
+              restauracion.modelo,
+            );
           } else {
-            const unico = Array.isArray(restauracion.modelo) ? restauracion.modelo[0] : restauracion.modelo;
+            const unico = Array.isArray(restauracion.modelo)
+              ? restauracion.modelo[0]
+              : restauracion.modelo;
             restauracion.restaurador = api.crearRestaurador(unico);
           }
         }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
-        const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, ANCHO_REDUCCION_RESTAURACION);
+        const reducido = api.reducirCuadroGris(
+          cuadroFuente,
+          estado.ancho,
+          estado.alto,
+          ANCHO_REDUCCION_RESTAURACION,
+        );
         const candidatos = new Map();
         const sueltos = [];
         const perfiles = [];
@@ -1734,98 +2213,169 @@
             }));
           sueltosResumen = sueltos.length;
         };
-        const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
+        const util =
+          typeof window !== "undefined" && window.EscaneoBarras
+            ? window.EscaneoBarras.utilidades
+            : null;
         const patronGuia = normalizarPatronRestauracion(api);
         const validador = (texto) => patronGuia.test(texto);
         const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
         if (typeof api.mejorarCuadroGris === "function") {
-          cuadrosBandas.push(api.mejorarCuadroGris(reducido.datos, reducido.ancho, reducido.alto));
+          cuadrosBandas.push(
+            api.mejorarCuadroGris(
+              reducido.datos,
+              reducido.ancho,
+              reducido.alto,
+            ),
+          );
         }
         for (const cuadroBandas of cuadrosBandas) {
-          const bandas = api.puntajeFilas(cuadroBandas, reducido.ancho, reducido.alto);
+          const bandas = api.puntajeFilas(
+            cuadroBandas,
+            reducido.ancho,
+            reducido.alto,
+          );
           if (!bandas.length) continue;
           const maxLote = Math.min(bandas.length, BANDAS_POR_RESTAURACION);
-          const inicioBanda = maxLote ? (restauracion.indiceBanda % bandas.length) : 0;
+          const inicioBanda = maxLote
+            ? restauracion.indiceBanda % bandas.length
+            : 0;
           const lote = [];
-          for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
-          restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
+          for (let k = 0; k < maxLote; k += 1)
+            lote.push(bandas[(inicioBanda + k) % bandas.length]);
+          restauracion.indiceBanda =
+            (restauracion.indiceBanda + 2) % bandas.length;
           const inicioPerfiles = perfiles.length;
           for (const yc of lote) {
-            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION)) });
+            const perfil = api.perfilDeBanda(
+              reducido.datos,
+              reducido.ancho,
+              reducido.alto,
+              yc,
+              {
+                detX0: 0,
+                detX1: Math.min(
+                  reducido.ancho,
+                  Math.round(reducido.ancho * FACTOR_RECORTE_RESTAURACION),
+                ),
+              },
+            );
             perfiles.push({ yc, perfil });
           }
-          const modeloPrincipal = restauracion.modeloPrincipal
-            || (Array.isArray(restauracion.modelo)
-              ? (restauracion.modelo[1] || restauracion.modelo[0])
+          const modeloPrincipal =
+            restauracion.modeloPrincipal ||
+            (Array.isArray(restauracion.modelo)
+              ? restauracion.modelo[1] || restauracion.modelo[0]
               : restauracion.modelo);
-          const puedeRestaurar = Boolean(modeloPrincipal)
-            && (typeof api.restaurarPerfil === "function" || typeof api.restaurarPerfilesAsync === "function");
-          const lotePerfiles = puedeRestaurar ? perfiles.slice(inicioPerfiles) : [];
+          const puedeRestaurar =
+            Boolean(modeloPrincipal) &&
+            (typeof api.restaurarPerfil === "function" ||
+              typeof api.restaurarPerfilesAsync === "function");
+          const lotePerfiles = puedeRestaurar
+            ? perfiles.slice(inicioPerfiles)
+            : [];
           if (lotePerfiles.length) {
             let restaurados = null;
             try {
-              restaurados = typeof api.restaurarPerfilesAsync === "function"
-                ? await api.restaurarPerfilesAsync(
-                  modeloPrincipal,
-                  lotePerfiles.map((item) => item.perfil),
-                )
-                : lotePerfiles.map((item) => api.restaurarPerfil(modeloPrincipal, item.perfil));
+              restaurados =
+                typeof api.restaurarPerfilesAsync === "function"
+                  ? await api.restaurarPerfilesAsync(
+                      modeloPrincipal,
+                      lotePerfiles.map((item) => item.perfil),
+                    )
+                  : lotePerfiles.map((item) =>
+                      api.restaurarPerfil(modeloPrincipal, item.perfil),
+                    );
             } catch (err) {
-              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-              console.warn("La restauración async falló; se omite este lote:", err);
+              if (estado.generacion !== generacion)
+                return resultadoRestauracionVacio();
+              console.warn(
+                "La restauración async falló; se omite este lote:",
+                err,
+              );
               continue;
             }
-            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (estado.generacion !== generacion)
+              return resultadoRestauracionVacio();
             if (restaurados === null) {
-              console.debug("La restauración no devolvió lote (cancelación); se omite este cuadro");
+              console.debug(
+                "La restauración no devolvió lote (cancelación); se omite este cuadro",
+              );
               continue;
             }
-            if (!Array.isArray(restaurados) || restaurados.length !== lotePerfiles.length) {
-              console.warn("La restauración devolvió un lote incompleto; se omite este lote");
+            if (
+              !Array.isArray(restaurados) ||
+              restaurados.length !== lotePerfiles.length
+            ) {
+              console.warn(
+                "La restauración devolvió un lote incompleto; se omite este lote",
+              );
               continue;
             }
             let decodificados;
             try {
-              decodificados = await Promise.all(restaurados.map((restaurado) => {
-                if (typeof api.decodificarBlandoAsync === "function") {
-                  return api.decodificarBlandoAsync(restaurado, {
-                    umbral: umbrales.aceptable,
-                    patron: patronGuia.source,
-                    patronFlags: patronGuia.flags,
-                    longitudAutomatica: true,
-                  });
-                }
-                if (typeof api.decodificarPerfilCompleto === "function") {
-                  return Promise.resolve(api.decodificarPerfilCompleto(restaurado, {
-                    umbral: umbrales.aceptable,
-                    api: util,
-                    validador,
-                    patron: patronGuia.source,
-                    patronFlags: patronGuia.flags,
-                    longitudAutomatica: true,
-                  }));
-                }
-                return Promise.resolve(null);
-              }));
+              decodificados = await Promise.all(
+                restaurados.map((restaurado) => {
+                  if (typeof api.decodificarBlandoAsync === "function") {
+                    return api.decodificarBlandoAsync(restaurado, {
+                      umbral: umbrales.aceptable,
+                      patron: patronGuia.source,
+                      patronFlags: patronGuia.flags,
+                      longitudAutomatica: true,
+                    });
+                  }
+                  if (typeof api.decodificarPerfilCompleto === "function") {
+                    return Promise.resolve(
+                      api.decodificarPerfilCompleto(restaurado, {
+                        umbral: umbrales.aceptable,
+                        api: util,
+                        validador,
+                        patron: patronGuia.source,
+                        patronFlags: patronGuia.flags,
+                        longitudAutomatica: true,
+                      }),
+                    );
+                  }
+                  return Promise.resolve(null);
+                }),
+              );
             } catch (err) {
               if (estado.generacion !== generacion || (err && err.liberada)) {
                 return resultadoRestauracionVacio();
               }
-              console.warn("La decodificación de la restauración falló; se omite este lote:", err);
+              console.warn(
+                "La decodificación de la restauración falló; se omite este lote:",
+                err,
+              );
               continue;
             }
-            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-            if (decodificados.length && decodificados.every((item) => item === null)) {
+            if (estado.generacion !== generacion)
+              return resultadoRestauracionVacio();
+            if (
+              decodificados.length &&
+              decodificados.every((item) => item === null)
+            ) {
               console.debug("La restauración no produjo lecturas en este lote");
             }
             for (const blando of decodificados) {
-              if (!blando || typeof blando !== "object" || typeof blando.texto !== "string"
-                || !validador(blando.texto) || !Number.isFinite(blando.resid)) continue;
+              if (
+                !blando ||
+                typeof blando !== "object" ||
+                typeof blando.texto !== "string" ||
+                !validador(blando.texto) ||
+                !Number.isFinite(blando.resid)
+              )
+                continue;
               if (blando.resid <= umbrales.fuerte) {
                 const calidad = calidadResiduo(blando.resid);
-                const previo = candidatos.get(blando.texto)
-                  || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
+                const previo = candidatos.get(blando.texto) || {
+                  texto: blando.texto,
+                  veces: 0,
+                  costo: Infinity,
+                  resid: Infinity,
+                  calidad: 0,
+                };
                 previo.veces += VOTOS_RESTAURACION_BLANDA;
                 if (Number.isFinite(blando.costo)) {
                   previo.costo = Math.min(previo.costo, blando.costo);
@@ -1847,52 +2397,86 @@
           if (candidatos.size || sueltos.length) break;
         }
         if (!perfiles.length) return resultadoRestauracionVacio();
-        if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
+        if (
+          !candidatos.size &&
+          !sueltos.length &&
+          perfiles.length &&
+          restauracion.restaurador
+        ) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;
           let salida;
-          if (typeof api.restaurarCadenaAsync === "function" && restauracion.modelo) {
+          if (
+            typeof api.restaurarCadenaAsync === "function" &&
+            restauracion.modelo
+          ) {
             try {
-              salida = await api.restaurarCadenaAsync(restauracion.modelo, elegido.perfil, {
-                patron: patronGuia.source,
-                patronFlags: patronGuia.flags,
-              });
+              salida = await api.restaurarCadenaAsync(
+                restauracion.modelo,
+                elegido.perfil,
+                {
+                  patron: patronGuia.source,
+                  patronFlags: patronGuia.flags,
+                },
+              );
             } catch (err) {
-              if (estado.generacion !== generacion) return resultadoRestauracionVacio();
-              console.warn("restauración en cadena async falló; se usa el restaurador síncrono:", err);
+              if (estado.generacion !== generacion)
+                return resultadoRestauracionVacio();
+              console.warn(
+                "restauración en cadena async falló; se usa el restaurador síncrono:",
+                err,
+              );
               salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
             }
-            if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+            if (estado.generacion !== generacion)
+              return resultadoRestauracionVacio();
             if (salida === null) return resultadoRestauracionVacio();
           } else {
             salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
           }
           for (const c of (salida && salida.candidatos) || []) {
             if (!c.texto) continue;
-            const previo = candidatos.get(c.texto)
-              || { texto: c.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
+            const previo = candidatos.get(c.texto) || {
+              texto: c.texto,
+              veces: 0,
+              costo: Infinity,
+              resid: Infinity,
+              calidad: 0,
+            };
             const calidad = calidadCandidatoRestauracion(c);
             previo.veces += Number.isFinite(c.veces) ? c.veces : 0;
-            if (Number.isFinite(c.costo)) previo.costo = Math.min(previo.costo, c.costo);
-            if (Number.isFinite(c.resid)) previo.resid = Math.min(previo.resid, c.resid);
+            if (Number.isFinite(c.costo))
+              previo.costo = Math.min(previo.costo, c.costo);
+            if (Number.isFinite(c.resid))
+              previo.resid = Math.min(previo.resid, c.resid);
             previo.calidad = Math.max(previo.calidad, calidad);
             candidatos.set(c.texto, previo);
           }
         }
-        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (estado.generacion !== generacion)
+          return resultadoRestauracionVacio();
         let mejorActual = null;
         for (const c of candidatos.values()) {
-          if (!mejorActual || esMejorCandidatoRestauracion(c, mejorActual)) mejorActual = c;
+          if (!mejorActual || esMejorCandidatoRestauracion(c, mejorActual))
+            mejorActual = c;
         }
         const mejorCalidad = mejorActual ? mejorActual.calidad : 0;
         for (const c of candidatos.values()) {
-          const cuenta = restauracion.cuentas.get(c.texto)
-            || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, ultimaCalidad: 0, inicio: ahora, ultimo: ahora };
+          const cuenta = restauracion.cuentas.get(c.texto) || {
+            texto: c.texto,
+            frames: 0,
+            veces: 0,
+            costo: Infinity,
+            ultimaCalidad: 0,
+            inicio: ahora,
+            ultimo: ahora,
+          };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
           cuenta.ultimo = ahora;
           cuenta.frames += 1;
           cuenta.veces += Number.isFinite(c.veces) ? c.veces : 0;
-          if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
+          if (Number.isFinite(c.costo))
+            cuenta.costo = Math.min(cuenta.costo, c.costo);
           cuenta.ultimaCalidad = c.calidad;
           restauracion.cuentas.set(c.texto, cuenta);
         }
@@ -1901,9 +2485,15 @@
           restauracion.observaciones.push({ tiempo: ahora, candidatos: [s] });
         }
         if (candidatos.size) {
-          restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
+          restauracion.observaciones.push({
+            tiempo: ahora,
+            candidatos: Array.from(candidatos.values()),
+          });
         }
-        while (restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION) restauracion.observaciones.shift();
+        while (
+          restauracion.observaciones.length > MAX_OBSERVACIONES_RESTAURACION
+        )
+          restauracion.observaciones.shift();
         const orden = ordenarCuentasRestauracion();
         const mejor = orden[0];
         const ahoraFinal = Date.now();
@@ -1913,7 +2503,9 @@
           ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
         ) {
           resumenTexto = mejor.texto;
-          resumenCalidad = Number.isFinite(mejor.ultimaCalidad) ? mejor.ultimaCalidad : mejorCalidad;
+          resumenCalidad = Number.isFinite(mejor.ultimaCalidad)
+            ? mejor.ultimaCalidad
+            : mejorCalidad;
           return resultadoRestauracion({
             texto: mejor.texto,
             calidad: resumenCalidad,
@@ -1923,7 +2515,10 @@
         if (consenso) {
           resumenTexto = consenso.texto;
           resumenCalidad = consenso.calidad;
-          return resultadoRestauracion({ texto: consenso.texto, calidad: consenso.calidad });
+          return resultadoRestauracion({
+            texto: consenso.texto,
+            calidad: consenso.calidad,
+          });
         }
         return resultadoRestauracionVacio();
       } catch (err) {
@@ -2004,7 +2599,10 @@
     function registrarError(err) {
       estado.ultimoError = err && err.message ? err.message : String(err);
       const ahora = Date.now();
-      if (estado.ultimaAlertaError !== null && ahora - estado.ultimaAlertaError < 5000) {
+      if (
+        estado.ultimaAlertaError !== null &&
+        ahora - estado.ultimaAlertaError < 5000
+      ) {
         return;
       }
       console.error("escaneo de guías:", err);
@@ -2026,7 +2624,12 @@
     function prepararCuadro() {
       const dimensiones = dimensionesVideo();
       if (!dimensiones) return false;
-      if (estado.canvas && estado.contexto && estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto) {
+      if (
+        estado.canvas &&
+        estado.contexto &&
+        estado.ancho === dimensiones.ancho &&
+        estado.alto === dimensiones.alto
+      ) {
         return true;
       }
       if (!estado.canvas) estado.canvas = document.createElement("canvas");
@@ -2034,7 +2637,9 @@
       estado.canvas.height = dimensiones.alto;
       estado.ancho = dimensiones.ancho;
       estado.alto = dimensiones.alto;
-      estado.contexto = estado.canvas.getContext("2d", { willReadFrequently: true });
+      estado.contexto = estado.canvas.getContext("2d", {
+        willReadFrequently: true,
+      });
       if (!estado.contexto) {
         soltarCuadro();
         registrarError(new Error("No se pudo crear el contexto 2D del canvas"));
@@ -2095,7 +2700,12 @@
       } else {
         estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
       }
-      const imagen = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
+      const imagen = estado.contexto.getImageData(
+        0,
+        0,
+        estado.ancho,
+        estado.alto,
+      );
       const datos = imagen.data;
       const cuadro = destino;
       const total = estado.ancho * estado.alto;
@@ -2109,7 +2719,8 @@
       }
       // Fallback para pruebas del lector que lo cargan sin el módulo.
       for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-        cuadro[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+        cuadro[i] =
+          (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
       }
     }
 
@@ -2127,11 +2738,16 @@
       if (!estado.contexto || !estado.cuadro) return;
       const total = estado.ancho * estado.alto;
       if (estado.cuadro.length !== total) return;
-      if (!estado.rafagaImagenPintar
-        || estado.rafagaImagenPintar.width !== estado.ancho
-        || estado.rafagaImagenPintar.height !== estado.alto) {
+      if (
+        !estado.rafagaImagenPintar ||
+        estado.rafagaImagenPintar.width !== estado.ancho ||
+        estado.rafagaImagenPintar.height !== estado.alto
+      ) {
         if (typeof estado.contexto.createImageData !== "function") return;
-        estado.rafagaImagenPintar = estado.contexto.createImageData(estado.ancho, estado.alto);
+        estado.rafagaImagenPintar = estado.contexto.createImageData(
+          estado.ancho,
+          estado.alto,
+        );
       }
       const imagen = estado.rafagaImagenPintar;
       if (!imagen || !imagen.data || imagen.data.length < total * 4) return;
@@ -2158,8 +2774,8 @@
 
     function necesitaCanvasRafaga() {
       return Boolean(
-        estado.decodificarQr
-        || (estado.detector && typeof estado.detector.detect === "function"),
+        estado.decodificarQr ||
+        (estado.detector && typeof estado.detector.detect === "function"),
       );
     }
 
@@ -2183,14 +2799,14 @@
 
     function resultadoRafagaValido(resultado, total, nVistos) {
       return Boolean(
-        resultado
-        && resultado.cuadro
-        && typeof resultado.cuadro.length === "number"
-        && resultado.cuadro.length === total
-        && Number.isInteger(resultado.indice)
-        && resultado.indice >= 0
-        && resultado.indice < nVistos
-        && typeof resultado.metodo === "string",
+        resultado &&
+        resultado.cuadro &&
+        typeof resultado.cuadro.length === "number" &&
+        resultado.cuadro.length === total &&
+        Number.isInteger(resultado.indice) &&
+        resultado.indice >= 0 &&
+        resultado.indice < nVistos &&
+        typeof resultado.metodo === "string",
       );
     }
 
@@ -2215,15 +2831,27 @@
       }
       let resultado = null;
       try {
-        resultado = estabilizador.estabilizarRafaga(vistos, estado.ancho, estado.alto, {
-          roi: roiRafaga(),
-        });
+        resultado = estabilizador.estabilizarRafaga(
+          vistos,
+          estado.ancho,
+          estado.alto,
+          {
+            roi: roiRafaga(),
+          },
+        );
       } catch (err) {
-        alertarConLimite("ultimaAlertaRafaga", () => console.error("estabilizar ráfaga de guías:", err));
+        alertarConLimite("ultimaAlertaRafaga", () =>
+          console.error("estabilizar ráfaga de guías:", err),
+        );
       }
       const total = estado.ancho * estado.alto;
-      if (resultado && !resultadoRafagaValido(resultado, total, vistos.length)) {
-        alertarConLimite("ultimaAlertaRafaga", () => console.warn("resultado de ráfaga inválido; se usa el cuadro simple"));
+      if (
+        resultado &&
+        !resultadoRafagaValido(resultado, total, vistos.length)
+      ) {
+        alertarConLimite("ultimaAlertaRafaga", () =>
+          console.warn("resultado de ráfaga inválido; se usa el cuadro simple"),
+        );
         resultado = null;
       }
       if (!resultado) {
@@ -2234,7 +2862,10 @@
         registrarRafaga(1, 0, "unico");
         return resultadoRafagaSimple();
       }
-      if (resultado.cuadro !== estado.cuadro && resultado.cuadro.length === estado.cuadro.length) {
+      if (
+        resultado.cuadro !== estado.cuadro &&
+        resultado.cuadro.length === estado.cuadro.length
+      ) {
         estado.cuadro.set(resultado.cuadro);
       }
       const ultimo = vistos.length - 1;
@@ -2242,7 +2873,10 @@
       const metodo = resultado.metodo;
       // `estado.cuadro` ya contiene el elegido o la fusión; el canvas solo se
       // repinta si algún detector/QR lo va a leer y difiere del cuadro analizado.
-      if (necesitaCanvasRafaga() && (metodo === "fusion" || indice !== ultimo)) {
+      if (
+        necesitaCanvasRafaga() &&
+        (metodo === "fusion" || indice !== ultimo)
+      ) {
         pintarCuadroEnCanvas();
       }
       registrarRafaga(vistos.length, indice, metodo);
@@ -2286,7 +2920,8 @@
       let estable = false;
       if (estado.ultimoZoom === zoom && estado.cuadrosPromedio > 0) {
         let diferencia = 0;
-        for (let i = 0; i < n; i += 1) diferencia += Math.abs(bloques[i] - previos[i]);
+        for (let i = 0; i < n; i += 1)
+          diferencia += Math.abs(bloques[i] - previos[i]);
         estable = n > 0 && diferencia / n <= DIFERENCIA_ESTABLE;
       }
       if (estado.ultimoZoom !== zoom) {
@@ -2308,7 +2943,10 @@
         return;
       }
       estado.establePrevio = true;
-      estado.cuadrosPromedio = Math.min(estado.cuadrosPromedio + 1, MAX_CUADROS_PROMEDIO);
+      estado.cuadrosPromedio = Math.min(
+        estado.cuadrosPromedio + 1,
+        MAX_CUADROS_PROMEDIO,
+      );
       const alfa = 1 / estado.cuadrosPromedio;
       const promedio = estado.promedioTemporal;
       const salida = estado.cuadroPromedio;
@@ -2322,16 +2960,19 @@
 
     function puntajeDeLinea(cuadro, inicio, largo, paso) {
       if (largo < 3) return 0;
-      let suma = cuadro[inicio] + cuadro[inicio + paso] + cuadro[inicio + 2 * paso];
+      let suma =
+        cuadro[inicio] + cuadro[inicio + paso] + cuadro[inicio + 2 * paso];
       let anterior = suma / 3;
       let puntos = 0;
       for (let i = 1; i < largo - 2; i += 1) {
-        suma += cuadro[inicio + (i + 2) * paso] - cuadro[inicio + (i - 1) * paso];
+        suma +=
+          cuadro[inicio + (i + 2) * paso] - cuadro[inicio + (i - 1) * paso];
         const actual = suma / 3;
         const diferencia = actual - anterior;
         const absoluta = diferencia < 0 ? -diferencia : diferencia;
         if (absoluta > UMBRAL_GRADIENTE_FILA) {
-          puntos += absoluta > TOPE_GRADIENTE_FILA ? TOPE_GRADIENTE_FILA : absoluta;
+          puntos +=
+            absoluta > TOPE_GRADIENTE_FILA ? TOPE_GRADIENTE_FILA : absoluta;
         }
         anterior = actual;
       }
@@ -2368,8 +3009,12 @@
         const inicio = horizontal ? indice * ancho : indice;
         const puntos = puntajeDeLinea(cuadro, inicio + base, largo, paso);
         if (puntos <= 0) continue;
-        if (cuenta < MAX_FILAS_PASADA || puntos > puntajes[MAX_FILAS_PASADA - 1]) {
-          let posicion = cuenta < MAX_FILAS_PASADA ? cuenta : MAX_FILAS_PASADA - 1;
+        if (
+          cuenta < MAX_FILAS_PASADA ||
+          puntos > puntajes[MAX_FILAS_PASADA - 1]
+        ) {
+          let posicion =
+            cuenta < MAX_FILAS_PASADA ? cuenta : MAX_FILAS_PASADA - 1;
           while (posicion > 0 && puntos > puntajes[posicion - 1]) {
             puntajes[posicion] = puntajes[posicion - 1];
             seleccionadas[posicion] = seleccionadas[posicion - 1];
@@ -2393,14 +3038,17 @@
         if (direccion > 0) {
           for (let x = 0; x < ancho; x += 1) destino[x] = cuadro[base + x];
         } else {
-          for (let x = 0; x < ancho; x += 1) destino[x] = cuadro[base + ancho - 1 - x];
+          for (let x = 0; x < ancho; x += 1)
+            destino[x] = cuadro[base + ancho - 1 - x];
         }
         return ancho;
       }
       if (direccion > 0) {
-        for (let y = 0; y < alto; y += 1) destino[y] = cuadro[y * ancho + indice];
+        for (let y = 0; y < alto; y += 1)
+          destino[y] = cuadro[y * ancho + indice];
       } else {
-        for (let y = 0; y < alto; y += 1) destino[y] = cuadro[(alto - 1 - y) * ancho + indice];
+        for (let y = 0; y < alto; y += 1)
+          destino[y] = cuadro[(alto - 1 - y) * ancho + indice];
       }
       return alto;
     }
@@ -2431,7 +3079,13 @@
         base = estado.lineaRealce;
       }
       if (!enfocar) return { datos: base, largo: largoNativo };
-      enfocarLinea(base, largoNativo, enfocar.radio, enfocar.monto, estado.lineaEnfocada);
+      enfocarLinea(
+        base,
+        largoNativo,
+        enfocar.radio,
+        enfocar.monto,
+        estado.lineaEnfocada,
+      );
       return { datos: estado.lineaEnfocada, largo: largoNativo };
     }
 
@@ -2445,7 +3099,12 @@
         estado.anchos,
         estado.oscuros,
       );
-      return buscarCode128EnFila(estado.anchos, estado.oscuros, total, estado.validarTexto);
+      return buscarCode128EnFila(
+        estado.anchos,
+        estado.oscuros,
+        total,
+        estado.validarTexto,
+      );
     }
 
     function prepararLineaConPrefijos(largoNativo, enfocar, ampliar) {
@@ -2460,8 +3119,18 @@
       return { datos: estado.ampliada, largoDatos };
     }
 
-    function decodificarLineaConfig(largoNativo, enfocar, ampliar, radio, factor) {
-      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, enfocar, ampliar);
+    function decodificarLineaConfig(
+      largoNativo,
+      enfocar,
+      ampliar,
+      radio,
+      factor,
+    ) {
+      const { datos, largoDatos } = prepararLineaConPrefijos(
+        largoNativo,
+        enfocar,
+        ampliar,
+      );
       return binarizarYBuscar(datos, largoDatos, radio, factor);
     }
 
@@ -2492,7 +3161,8 @@
       }
       if (!nuevo) {
         const mejorCalidad = calidad > registro.calidad;
-        const mismaCalidadMenorCosto = calidad === registro.calidad && resultado.costo < registro.costo;
+        const mismaCalidadMenorCosto =
+          calidad === registro.calidad && resultado.costo < registro.costo;
         if (mejorCalidad || mismaCalidadMenorCosto) {
           registro.costo = resultado.costo;
           registro.calidad = calidad;
@@ -2508,7 +3178,11 @@
     }
 
     function escanearFila(largoNativo, pasada, mapa, fila, presupuesto) {
-      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, pasada.enfoque, pasada.ampliar);
+      const { datos, largoDatos } = prepararLineaConPrefijos(
+        largoNativo,
+        pasada.enfoque,
+        pasada.ampliar,
+      );
       // `baseNativo` está en píxeles de la línea sin ampliar. La binarización
       // trabaja sobre `datos` (ya ampliado), así que el radio equivalente se
       // multiplica por la ampliación para conservar la misma ventana física.
@@ -2520,7 +3194,10 @@
       for (const multiplicador of MULTIPLICADORES_RADIO) {
         const radio = Math.max(
           RADIO_MINIMO,
-          Math.min(maximoRadio, Math.round(baseNativo * multiplicador * pasada.ampliar)),
+          Math.min(
+            maximoRadio,
+            Math.round(baseNativo * multiplicador * pasada.ampliar),
+          ),
         );
         if (!radios.includes(radio)) radios.push(radio);
       }
@@ -2541,12 +3218,15 @@
     }
 
     function elegirGanador(mapa) {
-      const lista = Array.from(mapa.values()).sort((a, b) => b.votos - a.votos || a.costo - b.costo);
+      const lista = Array.from(mapa.values()).sort(
+        (a, b) => b.votos - a.votos || a.costo - b.costo,
+      );
       const primero = lista[0];
       if (!primero) return null;
       // Dos o más filas distintas con el mismo texto ya son consenso suficiente;
       // una lectura aislada exige además una configuración vecina independiente.
-      if (primero.votos < MIN_VOTOS_CANDIDATO) return verificarRegistroUnico(primero) ? primero : null;
+      if (primero.votos < MIN_VOTOS_CANDIDATO)
+        return verificarRegistroUnico(primero) ? primero : null;
       const segundo = lista[1];
       if (segundo && primero.votos <= segundo.votos) return null;
       return primero;
@@ -2559,29 +3239,49 @@
     function verificarRegistroUnico(registro) {
       const largoNativo = registro.horizontal ? estado.ancho : estado.alto;
       const totalLineas = registro.horizontal ? estado.alto : estado.ancho;
-      if (!Number.isInteger(registro.fila) || registro.fila < 0 || registro.fila >= totalLineas) return false;
+      if (
+        !Number.isInteger(registro.fila) ||
+        registro.fila < 0 ||
+        registro.fila >= totalLineas
+      )
+        return false;
       extraerLinea(registro.horizontal, registro.fila, registro.direccion);
       // Se repite deliberadamente la misma fila, dirección y enfoque; solo
       // cambia la binarización (radio o factor) para pedir una lectura
       // independiente sin duplicar el costo de otras pasadas.
-      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, registro.enfoque, registro.ampliar);
+      const { datos, largoDatos } = prepararLineaConPrefijos(
+        largoNativo,
+        registro.enfoque,
+        registro.ampliar,
+      );
       const maximo = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 3));
       const alternativas = [];
       const agregar = (radio, factor) => {
-        if (radio < RADIO_MINIMO || radio > maximo || factor < 0.8 || factor > 0.99) return;
+        if (
+          radio < RADIO_MINIMO ||
+          radio > maximo ||
+          factor < 0.8 ||
+          factor > 0.99
+        )
+          return;
         if (radio === registro.radio && factor === registro.factor) return;
         if (alternativas.some(([r, f]) => r === radio && f === factor)) return;
         alternativas.push([radio, factor]);
       };
-      for (const delta of [-2, 2]) agregar(registro.radio + delta, registro.factor);
+      for (const delta of [-2, 2])
+        agregar(registro.radio + delta, registro.factor);
       for (const delta of [-0.01, 0.01]) {
-        agregar(registro.radio, Math.round((registro.factor + delta) * 100) / 100);
+        agregar(
+          registro.radio,
+          Math.round((registro.factor + delta) * 100) / 100,
+        );
       }
       if (!alternativas.length) {
         const factorAlterno = registro.factor === 0.97 ? 0.94 : 0.97;
-        const radioAlterno = registro.radio < maximo
-          ? registro.radio + 1
-          : Math.max(RADIO_MINIMO, registro.radio - 1);
+        const radioAlterno =
+          registro.radio < maximo
+            ? registro.radio + 1
+            : Math.max(RADIO_MINIMO, registro.radio - 1);
         agregar(radioAlterno, registro.factor);
         agregar(registro.radio, factorAlterno);
         agregar(radioAlterno, factorAlterno);
@@ -2600,7 +3300,11 @@
       for (let i = 0; i < total; i += 1) {
         if (presupuesto.restantes <= 0) break;
         const fila = estado.lineasSeleccionadas[i];
-        const largoNativo = extraerLinea(pasada.horizontal, fila, pasada.direccion);
+        const largoNativo = extraerLinea(
+          pasada.horizontal,
+          fila,
+          pasada.direccion,
+        );
         escanearFila(largoNativo, pasada, mapa, fila, presupuesto);
       }
       return elegirGanador(mapa);
@@ -2609,13 +3313,22 @@
     function confirmarCandidato(candidato) {
       const filaCentral = candidato.fila;
       const totalLineas = candidato.horizontal ? estado.alto : estado.ancho;
-      if (!Number.isInteger(filaCentral) || filaCentral < 0 || filaCentral >= totalLineas) return null;
+      if (
+        !Number.isInteger(filaCentral) ||
+        filaCentral < 0 ||
+        filaCentral >= totalLineas
+      )
+        return null;
       const limite = totalLineas - 1;
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(limite, filaCentral + 6);
       let mejor = null;
       for (let fila = desde; fila <= hasta; fila += 1) {
-        const largoNativo = extraerLinea(candidato.horizontal, fila, candidato.direccion);
+        const largoNativo = extraerLinea(
+          candidato.horizontal,
+          fila,
+          candidato.direccion,
+        );
         const resultado = decodificarLineaConfig(
           largoNativo,
           candidato.enfoque,
@@ -2625,7 +3338,8 @@
         );
         if (!resultado || resultado.texto !== candidato.texto) continue;
         const calidad = calidadCode128(resultado.costo, resultado.simbolos);
-        if (!mejor || calidad > mejor.calidad) mejor = { ...resultado, calidad };
+        if (!mejor || calidad > mejor.calidad)
+          mejor = { ...resultado, calidad };
       }
       return mejor;
     }
@@ -2674,7 +3388,11 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
-      emitirEventoIA(TIPOS_EVENTO_IA.lectura, { origen: "directa", texto: resumirTextoLog(crudo), calidad: 0 });
+      emitirEventoIA(TIPOS_EVENTO_IA.lectura, {
+        origen: "directa",
+        texto: resumirTextoLog(crudo),
+        calidad: 0,
+      });
       // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto
       // si el llamador mantiene la cámara abierta para mostrar un error.
       reiniciarFoco();
@@ -2692,18 +3410,33 @@
         estado.recorteCanvas = document.createElement("canvas");
         estado.recorteContexto = null;
       }
-      if (estado.recorteCanvas.width !== sw || estado.recorteCanvas.height !== sh) {
+      if (
+        estado.recorteCanvas.width !== sw ||
+        estado.recorteCanvas.height !== sh
+      ) {
         estado.recorteCanvas.width = sw;
         estado.recorteCanvas.height = sh;
         estado.recorteContexto = null;
       }
       if (!estado.recorteContexto) {
-        estado.recorteContexto = estado.recorteCanvas.getContext("2d", { willReadFrequently: false });
+        estado.recorteContexto = estado.recorteCanvas.getContext("2d", {
+          willReadFrequently: false,
+        });
       }
       if (!estado.recorteContexto) return { cancelado: false, crudo: null };
       estado.recorteContexto.imageSmoothingEnabled = true;
       estado.recorteContexto.imageSmoothingQuality = "high";
-      estado.recorteContexto.drawImage(estado.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      estado.recorteContexto.drawImage(
+        estado.canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        0,
+        0,
+        sw,
+        sh,
+      );
       return detectarEnFuente(estado.recorteCanvas, generacion, respuesta);
     }
 
@@ -2775,11 +3508,14 @@
         estado.intentos += 1;
         estado.ultimoError = null;
         const zoomRecorte = zoomDigitalDeVideo(video);
-        const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
+        const tieneDetector = Boolean(
+          estado.detector && typeof estado.detector.detect === "function",
+        );
         if (tieneDetector && zoomRecorte <= 1) {
           const lectura = await detectarEnFuente(video, generacion, respuesta);
           if (lectura.cancelado) return respuesta;
-          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+          if (lectura.crudo)
+            return entregarLecturaDirecta(lectura.crudo, respuesta);
         }
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
@@ -2788,9 +3524,14 @@
         }
         if (!prepararCuadro()) {
           if (tieneDetector && zoomRecorte > 1) {
-            const lectura = await detectarEnFuente(video, generacion, respuesta);
+            const lectura = await detectarEnFuente(
+              video,
+              generacion,
+              respuesta,
+            );
             if (lectura.cancelado) return respuesta;
-            if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+            if (lectura.crudo)
+              return entregarLecturaDirecta(lectura.crudo, respuesta);
           }
           if (estado.ultimoError) {
             respuesta.error = estado.ultimoError;
@@ -2828,11 +3569,17 @@
           estado.cuadroAnalisis = estado.cuadro;
           estado.ultimoZoom = 0;
           estado.cuadrosPromedio = 0;
-          estado.establePrevio = Boolean(rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2);
+          estado.establePrevio = Boolean(
+            rafaga.metodo !== "unico" && estado.rafagaCuadros >= 2,
+          );
           if (estado.decodificarQr) {
             let textoQr = "";
             try {
-              textoQr = await estado.decodificarQr(estado.canvas, estado.ancho, estado.alto);
+              textoQr = await estado.decodificarQr(
+                estado.canvas,
+                estado.ancho,
+                estado.alto,
+              );
             } catch (err) {
               console.error("lectura QR estabilizada:", err);
             }
@@ -2860,21 +3607,39 @@
           const canvas = estado.canvas;
           const lectura = await detectarEnFuente(canvas, generacion, respuesta);
           if (lectura.cancelado) return respuesta;
-          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
-          const recorte = await detectarEnRecorte(ROI_MARCO, generacion, respuesta);
+          if (lectura.crudo)
+            return entregarLecturaDirecta(lectura.crudo, respuesta);
+          const recorte = await detectarEnRecorte(
+            ROI_MARCO,
+            generacion,
+            respuesta,
+          );
           if (recorte.cancelado) return respuesta;
-          if (recorte.crudo) return entregarLecturaDirecta(recorte.crudo, respuesta);
+          if (recorte.crudo)
+            return entregarLecturaDirecta(recorte.crudo, respuesta);
         }
         // El detector puede entregar la lectura sin pasar por el semáforo; si
         // no lo hizo, esta vuelta mide el foco una sola vez sobre el cuadro
         // crudo: el promedio temporal de cuadros retrasa la caída al desenfocar.
-        const medicion = medirFoco(estado.cuadro, estado.ancho, estado.alto, estado.focoMemo);
+        const medicion = medirFoco(
+          estado.cuadro,
+          estado.ancho,
+          estado.alto,
+          estado.focoMemo,
+        );
         const ahora = Date.now();
         const anterior = estado.candidato;
-        const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
+        const vigente = Boolean(
+          anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS,
+        );
         const confirmadoLectura = vigente ? confirmarCandidato(anterior) : null;
         if (vigente && confirmadoLectura) {
-          const confirmado = crearCandidato(anterior, ahora, anterior, confirmadoLectura.calidad);
+          const confirmado = crearCandidato(
+            anterior,
+            ahora,
+            anterior,
+            confirmadoLectura.calidad,
+          );
           estado.candidato = confirmado;
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
           publicarFoco(respuesta, medicion);
@@ -2888,7 +3653,11 @@
         }
         if (registro) {
           estado.ultimoError = null;
-          const candidato = crearCandidato(registro, ahora, vigente ? anterior : null);
+          const candidato = crearCandidato(
+            registro,
+            ahora,
+            vigente ? anterior : null,
+          );
           estado.candidato = candidato;
           if (intentarLectura(candidato, ahora, respuesta)) return respuesta;
           publicarFoco(respuesta, medicion);
@@ -2940,7 +3709,9 @@
 
     function diagnostico() {
       const apiEst = apiEstabilizacionImagen();
-      const estabilizacionActual = Boolean(apiEst && apiEst.estabilizacionActiva());
+      const estabilizacionActual = Boolean(
+        apiEst && apiEst.estabilizacionActiva(),
+      );
       return Object.freeze({
         ancho: estado.ancho,
         alto: estado.alto,

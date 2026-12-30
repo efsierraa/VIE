@@ -7,6 +7,12 @@ updates:
       interval: "weekly"
     labels:
       - "dependencias"
+  - package-ecosystem: "bun"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencias"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

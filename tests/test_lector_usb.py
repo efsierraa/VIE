@@ -308,10 +308,10 @@ const resultados = {};
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_capturador_usb_detecta_rafaga_y_no_ensucia_otros_campos():
     r = subprocess.run(
-        ["node", "-e", SCRIPT_CAPTURADOR],
+        ["bun", "-e", SCRIPT_CAPTURADOR],
         cwd=RAIZ,
         capture_output=True,
         text=True,

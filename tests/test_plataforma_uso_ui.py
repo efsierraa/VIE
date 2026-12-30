@@ -196,14 +196,14 @@ def test_js_uso_usa_dom_seguro_y_no_guarda_secretos():
         assert ruta in js, ruta
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_sintaxis_js_del_dashboard():
     r = subprocess.run(
-        ["node", "--check", str(JS_USO)],
+        ["bun", "check", "--no-script", "--no-follow-imports", str(JS_USO)],
         capture_output=True,
         text=True,
     )
-    assert r.returncode == 0, f"Error de sintaxis en {JS_USO}:\n{r.stderr}"
+    assert r.returncode == 0, f"Error de sintaxis en {JS_USO}:\n{r.stdout}{r.stderr}"
 
 
 def _indices_eje_serie_uso(totales):
@@ -219,7 +219,7 @@ for (const total of totales) {
 process.stdout.write(JSON.stringify(salida));
 """ % json.dumps(totales)
     r = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=RAIZ,
         capture_output=True,
         text=True,
@@ -228,7 +228,7 @@ process.stdout.write(JSON.stringify(salida));
     return json.loads(r.stdout)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_eje_serie_uso_selecciona_ticks_sin_solape():
     totales = [1, 2, 7, 9, 10, 13, 14, 24, 30, 52, 53, 60, 61, 90, 365]
     datos = _indices_eje_serie_uso(totales)
@@ -296,11 +296,11 @@ def test_campos_alineados_en_plan_y_dialogo_con_regla_acotada(cliente_superadmin
     assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_sintaxis_js_de_suscripciones():
     r = subprocess.run(
-        ["node", "--check", str(JS_SUSCRIPCION)],
+        ["bun", "check", "--no-script", "--no-follow-imports", str(JS_SUSCRIPCION)],
         capture_output=True,
         text=True,
     )
-    assert r.returncode == 0, f"Error de sintaxis en {JS_SUSCRIPCION}:\n{r.stderr}"
+    assert r.returncode == 0, f"Error de sintaxis en {JS_SUSCRIPCION}:\n{r.stdout}{r.stderr}"

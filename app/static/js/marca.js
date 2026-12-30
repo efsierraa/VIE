@@ -14,7 +14,7 @@
   function recordarAvisoMarca(id, texto) {
     if (!texto) return false;
     try {
-      sessionStorage.setItem(CLAVE_AVISO_MARCA, JSON.stringify({id, texto}));
+      sessionStorage.setItem(CLAVE_AVISO_MARCA, JSON.stringify({ id, texto }));
       return true;
     } catch (error) {
       return false;
@@ -22,7 +22,7 @@
   }
 
   function mostrarAvisoMarcaPendiente() {
-    let dato = null;
+    let dato;
     try {
       const crudo = sessionStorage.getItem(CLAVE_AVISO_MARCA);
       if (!crudo) return;
@@ -31,10 +31,12 @@
     } catch (error) {
       return;
     }
-    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string") return;
+    if (!dato || typeof dato.id !== "string" || typeof dato.texto !== "string")
+      return;
     if (!/^marca-[a-z0-9-]+$/.test(dato.id)) return;
     if (!document.getElementById(`${dato.id}-aviso`)) return;
-    if (typeof avisarEnPagina === "function") avisarEnPagina(`${dato.id}-aviso`, dato.texto);
+    if (typeof avisarEnPagina === "function")
+      avisarEnPagina(`${dato.id}-aviso`, dato.texto);
     else mensaje(dato.id, dato.texto);
   }
 
@@ -73,7 +75,7 @@
       const escala = Math.min(
         1,
         MAX_ANCHO_PREVIA / sonda.naturalWidth,
-        MAX_ALTO_PREVIA / sonda.naturalHeight
+        MAX_ALTO_PREVIA / sonda.naturalHeight,
       );
       nueva.width = Math.max(1, Math.round(sonda.naturalWidth * escala));
       nueva.height = Math.max(1, Math.round(sonda.naturalHeight * escala));
@@ -91,7 +93,10 @@
   }
 
   function temaPrevia(previa, select) {
-    const elegido = select && select.value && select.value !== VALOR_HEREDAR ? select.value : "";
+    const elegido =
+      select && select.value && select.value !== VALOR_HEREDAR
+        ? select.value
+        : "";
     previa.dataset.tema = elegido || previa.dataset.temaHeredado || "vie";
   }
 
@@ -267,19 +272,24 @@
           archivoValido = true;
           liberarArchivo();
           if (recordarAvisoMarca(id, texto)) {
-            if (typeof recordarDestino === "function") recordarDestino(`#${id}`);
+            if (typeof recordarDestino === "function")
+              recordarDestino(`#${id}`);
             location.reload();
             return;
           }
-          if (typeof avisarEnPagina === "function") avisarEnPagina(`${id}-aviso`, texto);
+          if (typeof avisarEnPagina === "function")
+            avisarEnPagina(`${id}-aviso`, texto);
           else mensaje(id, texto);
           return;
         }
         const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
         mensaje(
           id,
-          detalle || window.tSeguro(r.ok ? "js.marca.sin_confirmar" : "js.marca.error_guardar"),
-          true
+          detalle ||
+            window.tSeguro(
+              r.ok ? "js.marca.sin_confirmar" : "js.marca.error_guardar",
+            ),
+          true,
         );
       } catch (error) {
         console.error("guardar marca:", error);
@@ -290,7 +300,7 @@
         mensaje(
           id,
           `${window.tSeguro("js.marca.error_guardar")} ${sinConexion}`.trim(),
-          true
+          true,
         );
       } finally {
         enviando = false;
@@ -306,5 +316,6 @@
   });
 
   if (document.readyState === "complete") mostrarAvisoMarcaPendiente();
-  else window.addEventListener("load", mostrarAvisoMarcaPendiente, {once: true});
+  else
+    window.addEventListener("load", mostrarAvisoMarcaPendiente, { once: true });
 })();

@@ -39,7 +39,11 @@
 
   function esCampoEscaneo(elemento) {
     try {
-      return Boolean(elemento && typeof elemento.matches === "function" && elemento.matches("[data-lector-usb]"));
+      return Boolean(
+        elemento &&
+        typeof elemento.matches === "function" &&
+        elemento.matches("[data-lector-usb]"),
+      );
     } catch (err) {
       return false;
     }
@@ -47,7 +51,11 @@
 
   function esCampoEditable(elemento) {
     try {
-      return Boolean(elemento && typeof elemento.matches === "function" && elemento.matches("input, textarea, select"));
+      return Boolean(
+        elemento &&
+        typeof elemento.matches === "function" &&
+        elemento.matches("input, textarea, select"),
+      );
     } catch (err) {
       return false;
     }
@@ -57,7 +65,7 @@
     const controles = [];
     const agregar = (campo) => {
       if (!campo || campo.type === "file") return;
-      if (controles.some(control => control.elemento === campo)) return;
+      if (controles.some((control) => control.elemento === campo)) return;
       controles.push({
         elemento: campo,
         valor: campo.value,
@@ -66,18 +74,30 @@
       });
     };
     try {
-      if (elemento.form && typeof elemento.form.querySelectorAll === "function") {
-        for (const campo of elemento.form.querySelectorAll('input[type="hidden"]')) {
+      if (
+        elemento.form &&
+        typeof elemento.form.querySelectorAll === "function"
+      ) {
+        for (const campo of elemento.form.querySelectorAll(
+          'input[type="hidden"]',
+        )) {
           agregar(campo);
         }
       }
       // El selector de rol controla el campo «Otro»; si el typeahead lo toca,
       // hay que restaurarlo junto con el select activo.
       const otroId = elemento.dataset ? elemento.dataset.rolOtroCampo : "";
-      if (otroId && elemento.ownerDocument && typeof elemento.ownerDocument.getElementById === "function") {
+      if (
+        otroId &&
+        elemento.ownerDocument &&
+        typeof elemento.ownerDocument.getElementById === "function"
+      ) {
         const contenedorOtro = elemento.ownerDocument.getElementById(otroId);
         let campoOtro = contenedorOtro;
-        if (contenedorOtro && typeof contenedorOtro.querySelector === "function") {
+        if (
+          contenedorOtro &&
+          typeof contenedorOtro.querySelector === "function"
+        ) {
           campoOtro = contenedorOtro.querySelector("input");
         }
         agregar(campoOtro && campoOtro.tagName === "INPUT" ? campoOtro : null);
@@ -114,26 +134,36 @@
       for (const control of estado.controles || []) {
         if (!control.elemento || !control.elemento.isConnected) continue;
         control.elemento.value = control.valor;
-        if (control.elemento.type === "checkbox" || control.elemento.type === "radio") {
+        if (
+          control.elemento.type === "checkbox" ||
+          control.elemento.type === "radio"
+        ) {
           control.elemento.checked = control.checked;
         }
         control.elemento.disabled = control.disabled;
       }
       estado.elemento.value = estado.valor;
-      if (estado.inicio !== null && typeof estado.elemento.setSelectionRange === "function") {
+      if (
+        estado.inicio !== null &&
+        typeof estado.elemento.setSelectionRange === "function"
+      ) {
         estado.elemento.setSelectionRange(estado.inicio, estado.fin);
       }
       // El typeahead de un <select> puede disparar change; al restaurar el valor
       // hay que volver a sincronizar los campos que dependen de él.
       if (estado.elemento.tagName === "SELECT") {
-        estado.elemento.dispatchEvent(new Event("change", {bubbles: true}));
+        estado.elemento.dispatchEvent(new Event("change", { bubbles: true }));
       }
     } catch (err) {
       console.error("restaurar campo tras lectura USB:", err);
     }
   }
 
-  function crearCapturador({documento = (typeof document !== "undefined" ? document : null), alEscanear, alActividad = null} = {}) {
+  function crearCapturador({
+    documento = typeof document !== "undefined" ? document : null,
+    alEscanear,
+    alActividad = null,
+  } = {}) {
     if (!documento || typeof documento.addEventListener !== "function") {
       throw new Error("El capturador necesita un documento válido");
     }
@@ -141,7 +171,8 @@
       throw new Error("El capturador necesita alEscanear");
     }
     capturadoresPorDocumento.set(
-      documento, (capturadoresPorDocumento.get(documento) || 0) + 1
+      documento,
+      (capturadoresPorDocumento.get(documento) || 0) + 1,
     );
 
     let pausado = false;
@@ -209,9 +240,12 @@
       const activo = documento.activeElement;
       const dialogoAbierto = hayDialogoAbierto(documento);
       const enDialogo = Boolean(
-        activo && typeof activo.closest === "function" && activo.closest("dialog[open]")
+        activo &&
+        typeof activo.closest === "function" &&
+        activo.closest("dialog[open]"),
       );
-      const dentroCampo = esCampoEscaneo(activo) && (!dialogoAbierto || enDialogo);
+      const dentroCampo =
+        esCampoEscaneo(activo) && (!dialogoAbierto || enDialogo);
       if (dialogoAbierto && !dentroCampo) {
         // La ráfaga se dirigía a un diálogo modal sin un campo de escaneo
         // enfocado: no se entrega ni activa el botón o control enfocado; se
@@ -230,11 +264,11 @@
       ultimoTexto = texto;
       ultimoTextoMs = ahora;
       if (restauracion) restaurarEstadoCampo(restauracion);
-      notificarActividad({texto, tipo: "lectura", terminal});
+      notificarActividad({ texto, tipo: "lectura", terminal });
       try {
-        const retorno = alEscanear(texto, {dentroCampo, terminal});
+        const retorno = alEscanear(texto, { dentroCampo, terminal });
         if (retorno && typeof retorno.catch === "function") {
-          retorno.catch(err => console.error("procesar lectura USB:", err));
+          retorno.catch((err) => console.error("procesar lectura USB:", err));
         }
       } catch (err) {
         console.error("procesar lectura USB:", err);
@@ -260,7 +294,9 @@
 
     function alPulsar(e) {
       if (destruido || pausado) return;
-      const altGraph = typeof e.getModifierState === "function" && e.getModifierState("AltGraph");
+      const altGraph =
+        typeof e.getModifierState === "function" &&
+        e.getModifierState("AltGraph");
       if (e.isComposing || e.ctrlKey || e.metaKey || (e.altKey && !altGraph)) {
         reiniciar();
         return;
@@ -284,7 +320,12 @@
       }
       if (!esImprimible(e)) {
         const tecla = typeof e.key === "string" ? e.key : "";
-        if (tecla === "Backspace" || tecla === "Delete" || tecla === "Escape" || tecla.startsWith("Arrow")) {
+        if (
+          tecla === "Backspace" ||
+          tecla === "Delete" ||
+          tecla === "Escape" ||
+          tecla.startsWith("Arrow")
+        ) {
           reiniciar();
         }
         return;
@@ -303,7 +344,7 @@
         reiniciar();
         ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
         if (restauracion) restaurarEstadoCampo(restauracion);
-        notificarActividad({texto: "", tipo: "overflow"});
+        notificarActividad({ texto: "", tipo: "overflow" });
         return;
       }
       if (hueco > MS_HUECO_MAX) {
@@ -360,9 +401,14 @@
     };
   }
 
-  function tieneCapturador(documento = typeof document !== "undefined" ? document : null) {
-    return Boolean(documento && (capturadoresPorDocumento.get(documento) || 0) > 0);
+  function tieneCapturador(
+    documento = typeof document !== "undefined" ? document : null,
+  ) {
+    return Boolean(
+      documento && (capturadoresPorDocumento.get(documento) || 0) > 0,
+    );
   }
 
-  if (typeof window !== "undefined") window.LectorUSB = {crearCapturador, tieneCapturador};
+  if (typeof window !== "undefined")
+    window.LectorUSB = { crearCapturador, tieneCapturador };
 })();

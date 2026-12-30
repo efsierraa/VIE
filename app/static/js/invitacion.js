@@ -2,7 +2,7 @@
 const formInvitacion = document.getElementById("invitacion-form");
 
 if (formInvitacion) {
-  formInvitacion.addEventListener("submit", evento => {
+  formInvitacion.addEventListener("submit", (evento) => {
     const datos = new FormData(formInvitacion);
     const clave = datos.get("clave");
     const repetir = datos.get("repetir");
@@ -18,7 +18,9 @@ if (formInvitacion) {
     if (boton) {
       boton.disabled = true;
       // Si el navegador no navega (red caída, validador externo), se recupera.
-      setTimeout(() => { boton.disabled = false; }, 4000);
+      setTimeout(() => {
+        boton.disabled = false;
+      }, 4000);
     }
   });
 }

@@ -9,11 +9,14 @@ function recordarDestinoCuenta(usuario) {
 function mostrarAvisoPendiente() {
   const texto = consumirAviso();
   if (!texto) return;
-  const enConfiguracion = Boolean(document.getElementById("configuracion-conjunto"));
+  const enConfiguracion = Boolean(
+    document.getElementById("configuracion-conjunto"),
+  );
   const idsAviso = enConfiguracion
     ? ["configuracion-aviso", "cuentas-aviso"]
     : ["cuentas-aviso", "configuracion-aviso"];
-  const aviso = idsAviso.map(id => document.getElementById(id)).find(Boolean) || null;
+  const aviso =
+    idsAviso.map((id) => document.getElementById(id)).find(Boolean) || null;
   if (!aviso) {
     console.warn("aviso_pendiente_sin_contenedor", texto);
     const contenedor = document.querySelector("main") || document.body;
@@ -70,31 +73,45 @@ function liberarBoton(btn) {
 }
 
 if (form) {
-  form.addEventListener("submit", async e => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form).entries());
-    if (!String(data.email || "").trim() && !String(data.celular || "").trim()) {
+    if (
+      !String(data.email || "").trim() &&
+      !String(data.celular || "").trim()
+    ) {
       alert(window.t("js.admin.contacto_requerido"));
       return;
     }
-    if (typeof hayPendiente === "function" && hayPendiente() && !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))) return;
+    if (
+      typeof hayPendiente === "function" &&
+      hayPendiente() &&
+      !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))
+    )
+      return;
     const boton = form.querySelector("button[type=submit]");
     bloquearBoton(boton);
     let exito = false;
     try {
-      const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+      const r = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
       const j = await leerJson(r);
       if (r.ok && j.ok) {
         exito = true;
         if (typeof procesarInvitacion === "function") {
           procesarInvitacion(j, window.t("js.admin.pendiente_sin_enlace"));
         } else {
-          const usuario = String(data.username || "").trim().toLowerCase();
+          const usuario = String(data.username || "")
+            .trim()
+            .toLowerCase();
           recordarDestinoCuenta(usuario);
           recordarAviso(
             usuario
-              ? window.t("js.admin.cuenta_pendiente_usuario", {usuario})
-              : window.t("js.admin.cuenta_pendiente")
+              ? window.t("js.admin.cuenta_pendiente_usuario", { usuario })
+              : window.t("js.admin.cuenta_pendiente"),
           );
           location.reload();
         }
@@ -107,34 +124,54 @@ if (form) {
   });
 }
 
-document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEventListener("click", async e => {
-  e.preventDefault();
-  if (typeof hayPendiente === "function" && hayPendiente() && !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))) return;
-  if (!confirm(window.t("js.admin.confirmar_reenvio", {nombre: btn.dataset.nombre || window.t("js.admin.esta_cuenta")}))) return;
-  bloquearBoton(btn);
-  let exito = false;
-  try {
-    const r = await fetch("/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion", {method: "POST"});
-    const j = await leerJson(r);
-    if (!r.ok || !j.ok) {
-      alert(j.detail || window.t("js.admin.error_regenerar"));
+document.querySelectorAll("[data-reenviar-invitacion]").forEach((btn) =>
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    if (
+      typeof hayPendiente === "function" &&
+      hayPendiente() &&
+      !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))
+    )
       return;
-    }
-    exito = true;
-    if (typeof procesarInvitacion === "function") {
-      procesarInvitacion(j, window.t("js.admin.invitacion_regenerada_sin_enlace"));
-    } else {
-      alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
+    if (
+      !confirm(
+        window.t("js.admin.confirmar_reenvio", {
+          nombre: btn.dataset.nombre || window.t("js.admin.esta_cuenta"),
+        }),
+      )
+    )
+      return;
+    bloquearBoton(btn);
+    let exito = false;
+    try {
+      const r = await fetch(
+        "/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion",
+        { method: "POST" },
+      );
+      const j = await leerJson(r);
+      if (!r.ok || !j.ok) {
+        alert(j.detail || window.t("js.admin.error_regenerar"));
+        return;
+      }
+      exito = true;
+      if (typeof procesarInvitacion === "function") {
+        procesarInvitacion(
+          j,
+          window.t("js.admin.invitacion_regenerada_sin_enlace"),
+        );
+      } else {
+        alert(window.t("js.admin.invitacion_regenerada_sin_enlace"));
+        location.reload();
+      }
+    } catch (error) {
+      alert(window.t("js.admin.error_red_regenerar"));
+      exito = true;
       location.reload();
+    } finally {
+      if (!exito) liberarBoton(btn);
     }
-  } catch (error) {
-    alert(window.t("js.admin.error_red_regenerar"));
-    exito = true;
-    location.reload();
-  } finally {
-    if (!exito) liberarBoton(btn);
-  }
-}));
+  }),
+);
 
 // Edición de cuentas: nombres, celular, correo, torre y apto (el usuario y el rol no se tocan)
 const editCuentaCard = document.getElementById("edit-cuenta-card");
@@ -142,32 +179,50 @@ const editCuentaForm = document.getElementById("edit-cuenta-form");
 if (editCuentaCard && editCuentaForm) {
   const editCel = document.getElementById("edit-c-cel");
   const placeholderCelularBase = editCel ? editCel.placeholder : "";
-  document.querySelectorAll("[data-editar-cuenta]").forEach(btn => btn.addEventListener("click", () => {
-    editCuentaForm.dataset.id = btn.dataset.editarCuenta;
-    editCuentaForm.dataset.usuario = String(btn.dataset.usuario || "").trim().toLowerCase();
-    document.getElementById("edit-c-usuario").textContent = btn.dataset.usuario;
-    document.getElementById("edit-c-nombres").value = btn.dataset.nombres || "";
-    document.getElementById("edit-c-apellidos").value = btn.dataset.apellidos || "";
-    if (editCel) {
-      editCel.value = btn.dataset.cel || "";
-      editCel.placeholder = btn.dataset.placeholderCelular || placeholderCelularBase;
-    }
-    document.getElementById("edit-c-email").value = btn.dataset.email || "";
-    asignarCampo("edit-c-torre", btn.dataset.torre || "");
-    document.getElementById("edit-c-apto").value = btn.dataset.apto || "";
-    editCuentaCard.classList.remove("hidden");
-    editCuentaCard.scrollIntoView({behavior: "smooth"});
-  }));
-  editCuentaForm.addEventListener("submit", async e => {
+  document.querySelectorAll("[data-editar-cuenta]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      editCuentaForm.dataset.id = btn.dataset.editarCuenta;
+      editCuentaForm.dataset.usuario = String(btn.dataset.usuario || "")
+        .trim()
+        .toLowerCase();
+      document.getElementById("edit-c-usuario").textContent =
+        btn.dataset.usuario;
+      document.getElementById("edit-c-nombres").value =
+        btn.dataset.nombres || "";
+      document.getElementById("edit-c-apellidos").value =
+        btn.dataset.apellidos || "";
+      if (editCel) {
+        editCel.value = btn.dataset.cel || "";
+        editCel.placeholder =
+          btn.dataset.placeholderCelular || placeholderCelularBase;
+      }
+      document.getElementById("edit-c-email").value = btn.dataset.email || "";
+      asignarCampo("edit-c-torre", btn.dataset.torre || "");
+      document.getElementById("edit-c-apto").value = btn.dataset.apto || "";
+      editCuentaCard.classList.remove("hidden");
+      editCuentaCard.scrollIntoView({ behavior: "smooth" });
+    }),
+  );
+  editCuentaForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const datos = conTorreConfigurada({
-      nombres: document.getElementById("edit-c-nombres").value.trim(),
-      apellidos: document.getElementById("edit-c-apellidos").value.trim(),
-      celular: document.getElementById("edit-c-cel").value,
-      email: document.getElementById("edit-c-email").value,
-      apartment: document.getElementById("edit-c-apto").value,
-    }, "edit-c-torre");
-    const r = await fetch("/api/users/" + editCuentaForm.dataset.id + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+    const datos = conTorreConfigurada(
+      {
+        nombres: document.getElementById("edit-c-nombres").value.trim(),
+        apellidos: document.getElementById("edit-c-apellidos").value.trim(),
+        celular: document.getElementById("edit-c-cel").value,
+        email: document.getElementById("edit-c-email").value,
+        apartment: document.getElementById("edit-c-apto").value,
+      },
+      "edit-c-torre",
+    );
+    const r = await fetch(
+      "/api/users/" + editCuentaForm.dataset.id + "/editar",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos),
+      },
+    );
     const j = await leerJson(r);
     if (r.ok && j.ok) {
       recordarDestinoCuenta(editCuentaForm.dataset.usuario);
@@ -176,70 +231,145 @@ if (editCuentaCard && editCuentaForm) {
   });
 }
 
-document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("click", async e => {
-  e.preventDefault();
-  const fila = btn.closest("tr");
-  const nombre = fila && fila.querySelectorAll("td")[1] ? fila.querySelectorAll("td")[1].textContent.trim() : window.t("js.admin.esta_cuenta");
-  const desactivando = btn.dataset.activo === "1" || btn.dataset.activo === "true";
-  if (!confirm(window.t("js.admin.confirmar_cambio_cuenta", {accion: desactivando ? window.t("js.admin.desactivar") : window.t("js.admin.activar"), nombre}))) return;
-  const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
-  if (r.ok) {
-    recordarDestinoCuenta(fila ? fila.dataset.usuario : "");
-    location.reload();
-  } else { const j = await leerJson(r); alert(j.detail || window.t("js.comun.error")); }
-}));
+document.querySelectorAll("[data-toggle]").forEach((btn) =>
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const fila = btn.closest("tr");
+    const nombre =
+      fila && fila.querySelectorAll("td")[1]
+        ? fila.querySelectorAll("td")[1].textContent.trim()
+        : window.t("js.admin.esta_cuenta");
+    const desactivando =
+      btn.dataset.activo === "1" || btn.dataset.activo === "true";
+    if (
+      !confirm(
+        window.t("js.admin.confirmar_cambio_cuenta", {
+          accion: desactivando
+            ? window.t("js.admin.desactivar")
+            : window.t("js.admin.activar"),
+          nombre,
+        }),
+      )
+    )
+      return;
+    const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {
+      method: "POST",
+    });
+    if (r.ok) {
+      recordarDestinoCuenta(fila ? fila.dataset.usuario : "");
+      location.reload();
+    } else {
+      const j = await leerJson(r);
+      alert(j.detail || window.t("js.comun.error"));
+    }
+  }),
+);
 
-document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("click", async e => {
-  e.preventDefault();
-  ocultarAviso("cuentas-aviso");
-  const nueva = prompt(window.t("js.admin.nueva_clave_prompt", {nombre: btn.dataset.nombre}));
-  if (nueva === null) return;
-  if (nueva.length < 8) { alert(window.t("js.admin.minimo_8")); return; }
-  const r = await fetch("/api/users/" + btn.dataset.reset + "/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({nueva})});
-  if (r.ok) avisarEnPagina("cuentas-aviso", window.t("js.admin.clave_asignada", {nombre: btn.dataset.nombre}));
-  else { const j = await leerJson(r); alert(j.detail || window.t("js.comun.error")); }
-}));
+document.querySelectorAll("[data-reset]").forEach((btn) =>
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    ocultarAviso("cuentas-aviso");
+    const nueva = prompt(
+      window.t("js.admin.nueva_clave_prompt", { nombre: btn.dataset.nombre }),
+    );
+    if (nueva === null) return;
+    if (nueva.length < 8) {
+      alert(window.t("js.admin.minimo_8"));
+      return;
+    }
+    const r = await fetch("/api/users/" + btn.dataset.reset + "/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nueva }),
+    });
+    if (r.ok)
+      avisarEnPagina(
+        "cuentas-aviso",
+        window.t("js.admin.clave_asignada", { nombre: btn.dataset.nombre }),
+      );
+    else {
+      const j = await leerJson(r);
+      alert(j.detail || window.t("js.comun.error"));
+    }
+  }),
+);
 
-document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListener("click", async e => {
-  e.preventDefault();
-  ocultarAviso("cuentas-aviso");
-  const motivo = prompt(window.t("js.admin.motivo_2fa_prompt", {nombre: btn.dataset.nombre}));
-  if (motivo === null) return;
-  if (motivo.trim().length < 3) { alert(window.t("error.api.motivo_requerido")); return; }
-  if (!confirm(window.t("js.admin.confirmar_borrar_2fa", {nombre: btn.dataset.nombre}))) return;
-  const r = await fetch("/api/users/" + btn.dataset["2faReset"] + "/2fa/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({motivo: motivo.trim()})});
-  const j = await leerJson(r);
-  if (r.ok) avisarEnPagina("cuentas-aviso", window.t("js.admin.segundo_factor_reiniciado", {nombre: btn.dataset.nombre}));
-  else alert(j.detail || window.t("js.admin.error_reiniciar_2fa"));
-}));
+document.querySelectorAll("[data-2fa-reset]").forEach((btn) =>
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    ocultarAviso("cuentas-aviso");
+    const motivo = prompt(
+      window.t("js.admin.motivo_2fa_prompt", { nombre: btn.dataset.nombre }),
+    );
+    if (motivo === null) return;
+    if (motivo.trim().length < 3) {
+      alert(window.t("error.api.motivo_requerido"));
+      return;
+    }
+    if (
+      !confirm(
+        window.t("js.admin.confirmar_borrar_2fa", {
+          nombre: btn.dataset.nombre,
+        }),
+      )
+    )
+      return;
+    const r = await fetch(
+      "/api/users/" + btn.dataset["2faReset"] + "/2fa/reset",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ motivo: motivo.trim() }),
+      },
+    );
+    const j = await leerJson(r);
+    if (r.ok)
+      avisarEnPagina(
+        "cuentas-aviso",
+        window.t("js.admin.segundo_factor_reiniciado", {
+          nombre: btn.dataset.nombre,
+        }),
+      );
+    else alert(j.detail || window.t("js.admin.error_reiniciar_2fa"));
+  }),
+);
 
-document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener("click", async e => {
-  e.preventDefault();
-  const usuario = btn.dataset.usuario;
-  const escrito = prompt(window.t("js.admin.confirmar_borrar_cuenta", {usuario}));
-  if (escrito === null) return;
-  if (escrito.trim() !== usuario) { alert(window.t("js.admin.no_coincide")); return; }
-  const r = await fetch("/api/users/" + btn.dataset.eliminar, {method: "DELETE"});
-  const j = await leerJson(r);
-  if (r.ok && j.ok) {
-    recordarDestino("#cuentas");
-    recordarAviso(window.t("js.admin.cuenta_eliminada", {usuario}));
-    location.reload();
-  } else alert(j.detail || window.t("js.admin.error_borrar_cuenta"));
-}));
+document.querySelectorAll("[data-eliminar]").forEach((btn) =>
+  btn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const usuario = btn.dataset.usuario;
+    const escrito = prompt(
+      window.t("js.admin.confirmar_borrar_cuenta", { usuario }),
+    );
+    if (escrito === null) return;
+    if (escrito.trim() !== usuario) {
+      alert(window.t("js.admin.no_coincide"));
+      return;
+    }
+    const r = await fetch("/api/users/" + btn.dataset.eliminar, {
+      method: "DELETE",
+    });
+    const j = await leerJson(r);
+    if (r.ok && j.ok) {
+      recordarDestino("#cuentas");
+      recordarAviso(window.t("js.admin.cuenta_eliminada", { usuario }));
+      location.reload();
+    } else alert(j.detail || window.t("js.admin.error_borrar_cuenta"));
+  }),
+);
 
 const MS_AVISO_CSV = 1200;
 let recargaCsv = null;
 const csvForm = document.getElementById("csv-form");
 if (csvForm) {
-  csvForm.addEventListener("submit", async e => {
+  csvForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearTimeout(recargaCsv);
     const archivo = document.getElementById("csv-file").files[0];
     if (!archivo) return;
     const fd = new FormData();
     fd.append("file", archivo);
-    const r = await fetch("/api/users/csv", {method: "POST", body: fd});
+    const r = await fetch("/api/users/csv", { method: "POST", body: fd });
     const j = await leerJson(r);
     const div = document.getElementById("csv-result");
     if (r.ok && j.ok) {
@@ -247,19 +377,34 @@ if (csvForm) {
       const errores = Array.isArray(j.errores) ? j.errores : [];
       if (creados > 0 && !errores.length) {
         recordarDestino("#cuentas");
-        recordarAviso(window.t("js.admin.cuentas_creadas", {n: creados}));
-        div.innerHTML = '<p class="alert ok">' + esc(window.t("js.admin.cuentas_creadas", {n: creados})) + '</p>';
+        recordarAviso(window.t("js.admin.cuentas_creadas", { n: creados }));
+        div.innerHTML =
+          '<p class="alert ok">' +
+          esc(window.t("js.admin.cuentas_creadas", { n: creados })) +
+          "</p>";
         clearTimeout(recargaCsv);
         recargaCsv = setTimeout(() => location.reload(), MS_AVISO_CSV);
         return;
       }
       if (creados > 0) recordarDestino("#cuentas");
-      div.innerHTML = '<p class="alert ok">' + esc(window.t("js.admin.cuentas_creadas", {n: creados})) + '</p>' +
-        (errores.length ? '<p class="alert error">' + errores.map(esc).join("<br>") + '</p>' : '') +
-        (creados > 0 ? '<p class="hint">' + esc(window.t("js.admin.recarga_para_ver")) + '</p>' : '');
+      div.innerHTML =
+        '<p class="alert ok">' +
+        esc(window.t("js.admin.cuentas_creadas", { n: creados })) +
+        "</p>" +
+        (errores.length
+          ? '<p class="alert error">' + errores.map(esc).join("<br>") + "</p>"
+          : "") +
+        (creados > 0
+          ? '<p class="hint">' +
+            esc(window.t("js.admin.recarga_para_ver")) +
+            "</p>"
+          : "");
     } else {
       // Un error se muestra donde está el formulario: sin scroll ni foco.
-      div.innerHTML = '<p class="alert error">' + esc(j.detail || window.t("js.admin.error_importar_csv")) + '</p>';
+      div.innerHTML =
+        '<p class="alert error">' +
+        esc(j.detail || window.t("js.admin.error_importar_csv")) +
+        "</p>";
     }
   });
 }
@@ -273,27 +418,37 @@ function configurarToggleCanal(input, url, nombre) {
     try {
       const r = await fetch(url, {
         method: "PATCH",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({habilitado}),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ habilitado }),
       });
       const j = await leerJson(r);
       if (!r.ok || !j.ok || typeof j.habilitado !== "boolean") {
         input.checked = !habilitado;
-        alert(j.detail || window.t("js.admin.no_guardar_interruptor", {nombre}));
+        alert(
+          j.detail || window.t("js.admin.no_guardar_interruptor", { nombre }),
+        );
         return;
       }
       input.checked = j.habilitado;
     } catch (error) {
       input.checked = !habilitado;
-      alert(window.t("js.admin.error_red_interruptor", {nombre}));
+      alert(window.t("js.admin.error_red_interruptor", { nombre }));
     } finally {
       input.disabled = false;
     }
   });
 }
 
-configurarToggleCanal(document.getElementById("whatsapp-toggle"), "/api/admin/whatsapp", "WhatsApp");
-configurarToggleCanal(document.getElementById("email-toggle"), "/api/admin/email", window.t("js.admin.correo_canal"));
+configurarToggleCanal(
+  document.getElementById("whatsapp-toggle"),
+  "/api/admin/whatsapp",
+  "WhatsApp",
+);
+configurarToggleCanal(
+  document.getElementById("email-toggle"),
+  "/api/admin/email",
+  window.t("js.admin.correo_canal"),
+);
 
 // Zona horaria efectiva del conjunto: el hint cambia al elegir otra zona.
 function actualizarZonaEfectiva() {
@@ -308,9 +463,10 @@ function actualizarZonaEfectiva() {
   let clave = "admin.config_zona_efectiva_pais";
   if (historica) clave = "admin.config_zona_efectiva_historica";
   else if (personalizada) clave = "admin.config_zona_efectiva_personalizada";
-  salida.textContent = typeof window.tSeguro === "function"
-    ? window.tSeguro(clave, {zona})
-    : clave;
+  salida.textContent =
+    typeof window.tSeguro === "function"
+      ? window.tSeguro(clave, { zona })
+      : clave;
 }
 const zonaHorariaSelect = document.getElementById("config-zona-horaria");
 if (zonaHorariaSelect) {
@@ -324,8 +480,9 @@ if (configuracionForm) {
   let configuracionEnviando = false;
   // Mantener en sincronía con ETIQUETA_UBICACION_RE de app/configuracion_conjunto.py
   // y con el pattern de admin.html.
-  const patronEtiqueta = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
-  configuracionForm.addEventListener("submit", async e => {
+  const patronEtiqueta =
+    /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+  configuracionForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (configuracionEnviando) return;
     configuracionEnviando = true;
@@ -336,23 +493,45 @@ if (configuracionForm) {
       ocultarAviso("configuracion-aviso");
       const toggle = document.getElementById("usa-torre-toggle");
       if (!toggle) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.torre_no_encontrada"));
+        mostrarErrorEnPagina(
+          "configuracion-aviso",
+          window.t("js.config.torre_no_encontrada"),
+        );
         return;
       }
       const usaTorre = toggle.checked;
-      const etiquetaTorre = valorCampo("config-etiqueta-torre").trim().replace(/\s+/g, " ");
-      const etiquetaApartamento = valorCampo("config-etiqueta-apartamento").trim().replace(/\s+/g, " ");
+      const etiquetaTorre = valorCampo("config-etiqueta-torre")
+        .trim()
+        .replace(/\s+/g, " ");
+      const etiquetaApartamento = valorCampo("config-etiqueta-apartamento")
+        .trim()
+        .replace(/\s+/g, " ");
       if (!etiquetaTorre || !etiquetaApartamento) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_obligatorias"));
+        mostrarErrorEnPagina(
+          "configuracion-aviso",
+          window.t("js.config.etiquetas_obligatorias"),
+        );
         return;
       }
       const maximo = configuracionConjunto().maxLargoEtiqueta;
-      if (etiquetaTorre.length > maximo || etiquetaApartamento.length > maximo) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_largas", {maximo}));
+      if (
+        etiquetaTorre.length > maximo ||
+        etiquetaApartamento.length > maximo
+      ) {
+        mostrarErrorEnPagina(
+          "configuracion-aviso",
+          window.t("js.config.etiquetas_largas", { maximo }),
+        );
         return;
       }
-      if (!patronEtiqueta.test(etiquetaTorre) || !patronEtiqueta.test(etiquetaApartamento)) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_caracteres"));
+      if (
+        !patronEtiqueta.test(etiquetaTorre) ||
+        !patronEtiqueta.test(etiquetaApartamento)
+      ) {
+        mostrarErrorEnPagina(
+          "configuracion-aviso",
+          window.t("js.config.etiquetas_caracteres"),
+        );
         return;
       }
       boton = configuracionForm.querySelector("button[type=submit]");
@@ -360,14 +539,14 @@ if (configuracionForm) {
       bloqueado = true;
       const r = await fetch("/api/admin/configuracion", {
         method: "PATCH",
-        headers: {"Content-Type": "application/json"},
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           usa_torre: usaTorre,
           etiqueta_torre: etiquetaTorre,
           etiqueta_apartamento: etiquetaApartamento,
           ...(() => {
             const selectZona = document.getElementById("config-zona-horaria");
-            return selectZona ? {zona_horaria: selectZona.value} : {};
+            return selectZona ? { zona_horaria: selectZona.value } : {};
           })(),
         }),
       });
@@ -382,15 +561,20 @@ if (configuracionForm) {
         }
       } else {
         const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
-        const mensajeError = detalle || (r.ok
-          ? window.t("js.config.sin_confirmar")
-          : window.t("js.config.error_guardar"));
+        const mensajeError =
+          detalle ||
+          (r.ok
+            ? window.t("js.config.sin_confirmar")
+            : window.t("js.config.error_guardar"));
         mostrarErrorEnPagina("configuracion-aviso", mensajeError);
       }
     } catch (error) {
       console.error("guardar configuración del conjunto:", error);
       if (!exito) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.error_guardar") + " " + AVISO_SIN_CONEXION);
+        mostrarErrorEnPagina(
+          "configuracion-aviso",
+          window.t("js.config.error_guardar") + " " + AVISO_SIN_CONEXION,
+        );
       }
     } finally {
       configuracionEnviando = false;

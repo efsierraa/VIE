@@ -421,7 +421,7 @@ def test_confirmacion_sin_precio_valido_no_falla_ni_expone_conversion(
         )
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_medicion_js_emite_conversion_google_solo_con_consentimiento():
     script = r"""
 const fs = require('fs');
@@ -606,7 +606,7 @@ const escenarios = {};
 console.log(JSON.stringify(escenarios));
 """
     resultado = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         input=json.dumps({"modulo": str(ROOT / "app" / "static" / "js" / "medicion.js")}),
         capture_output=True,
         text=True,

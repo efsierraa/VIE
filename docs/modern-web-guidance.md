@@ -37,12 +37,12 @@ flowchart LR
 Antes de tocar el frontend, el agente consulta el patrón concreto:
 
 ```txt
-npx -y modern-web-guidance@latest search "<patrón>"
-npx -y modern-web-guidance@latest retrieve "<id>"
+bunx modern-web-guidance@latest search "<patrón>"
+bunx modern-web-guidance@latest retrieve "<id>"
 ```
 
-Las consultas usan el caché local de `npx`; si no hay red, se reintenta con
-`npx --offline`. La telemetría está desactivada en `.mwgrc` y se pasa
+Las consultas usan el caché local de `bunx`; si no hay red, el comando falla hasta
+recuperar conexión. La telemetría está desactivada en `.mwgrc` y se pasa
 `--telemetry=false` en cada comando.
 
 La política de compatibilidad de VIE es:
@@ -57,7 +57,7 @@ La política de compatibilidad de VIE es:
 Para actualizar la skill en una PR:
 
 ```txt
-npx -y modern-web-guidance@latest update --telemetry=false
+bunx modern-web-guidance@latest update --telemetry=false
 ```
 
 El lockfile y los archivos de `.agents/skills/modern-web-guidance/` se actualizan juntos.
@@ -67,7 +67,7 @@ El lockfile y los archivos de `.agents/skills/modern-web-guidance/` se actualiza
 El 2026-12-28 se ejecutó sobre la base de `main` (`39949d2a`):
 
 ```txt
-npx -y modern-web-guidance@latest legacy-scan . --json --telemetry=false
+bunx modern-web-guidance@latest legacy-scan . --json --telemetry=false
 ```
 
 El escaneo revisó 98 archivos y 38 guías con 52 reglas deterministas (alrededor del 20 %

@@ -42,10 +42,10 @@ console.log(JSON.stringify({coarse, sinMatchMedia}));
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_movil_dispara_input_antes_de_detener_y_sin_matchmedia_va_a_nativa():
     r = subprocess.run(
-        ["node", "-e", SCRIPT, str(MODULO)],
+        ["bun", "-e", SCRIPT, str(MODULO)],
         capture_output=True,
         text=True,
         check=True,

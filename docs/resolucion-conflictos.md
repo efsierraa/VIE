@@ -17,7 +17,7 @@ práctica.
 3. Si el conflicto es semánticamente ambiguo y no hay una resolución que preserve ambos
    comportamientos, se elige la solución más segura, se explica en la PR y se escala al
    mantenedor solo si esa resolución no existe.
-4. Verificar la integración: pruebas del código afectado, `node --check` sobre los
+4. Verificar la integración: pruebas del código afectado, `bun check` sobre los
    archivos JavaScript modificados y el ciclo de OpenCodeReview hasta no dejar hilos
    abiertos. El agente responde y resuelve cada hilo.
 5. Actualizar la documentación afectada y el cuerpo de la PR con la base usada, el motivo

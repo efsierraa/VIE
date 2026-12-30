@@ -1,0 +1,126 @@
+# Herramientas de JavaScript/TypeScript con Bun: `bun test`, `bun lint`,
+# `bun check` y `bun fmt`. El backend y su suite siguen en Python con uv/pytest.
+
+[lint]
+# Las habilidades versionadas en .agents/ y el código vendorizado no son código
+# del proyecto.
+ignorePatterns = [".agents/", "app/static/js/vendor/"]
+
+[lint.rules]
+# Los scripts del frontend son clásicos y comparten globals entre archivos que
+# las plantillas cargan en orden: las definiciones de nivel superior se usan en
+# otros archivos. Los errores atrapados sin usar no son código muerto.
+"no-unused-vars" = ["warn", { caughtErrors = "none", varsIgnorePattern = "^(MS_REINTENTO_CAMARA|TEXTOS_LECTOR_USB|TEXTO_ERROR_.*|TEXTO_LECTOR_USB_.*|aplicarFormatoCodigoImg|asignarCampo|avisarEnPagina|camposUbicacion|cerrarEscaner|configurarReenvioPaseCorreo|conTorreConfigurada|consumirAviso|crearCapturadorLectorUsb|crearManejadorErroresEscaneo|datosDocumentoVisita|enviarPaseWhatsapp|esErrorLectorBarras|exigirContactoVisita|hayPendiente|iniciarEscanerAmbos|limpiarReenvioPaseCorreo|mostrarAvisoCamara|mostrarErrorEnPagina|normalizarContextoConfirmacion|ocultarAviso|parrafoAvisos|procesarCodigoPorteria|procesarInvitacion|recordarAviso|recordarDestino|selectorFilaUsuario|textoPaseVisita|validarEmailOpcional|valorCampo)$" }]
+
+[lint.globals]
+# Globals compartidos entre los scripts clásicos de app/static. Se declaran
+# como solo lectura para que no-undef no los marque en los archivos que los
+# consumen.
+"AVISO_SIN_CONEXION" = "readonly"
+"Identificacion" = "readonly"
+"LectorUSB" = "readonly"
+"MS_REINTENTO_CAMARA" = "readonly"
+"TEXTOS_LECTOR_USB" = "readonly"
+"TEXTO_ERROR_ESCANEO_CAMARA" = "readonly"
+"TEXTO_ERROR_ESCANEO_GUIA" = "readonly"
+"TEXTO_ERROR_ESCANEO_MANUAL" = "readonly"
+"TEXTO_ERROR_ESCANEO_PAQUETE" = "readonly"
+"TEXTO_ERROR_LECTOR_GUIA" = "readonly"
+"TEXTO_LECTOR_USB_ENTREGA_REVISAR" = "readonly"
+"TEXTO_LECTOR_USB_GUIA_ACCIONES" = "readonly"
+"TEXTO_LECTOR_USB_GUIA_PREFIJO" = "readonly"
+"TEXTO_LECTOR_USB_LARGO" = "readonly"
+"TEXTO_LECTOR_USB_LISTO" = "readonly"
+"TEXTO_LECTOR_USB_OCUPADO" = "readonly"
+"TEXTO_LECTOR_USB_PROCESANDO" = "readonly"
+"TEXTO_LECTOR_USB_RECHAZADO" = "readonly"
+"activarZoomCamara" = "readonly"
+"actualizarEstadoLectorUsb" = "readonly"
+"aplicarFormatoCodigoImg" = "readonly"
+"asignarCampo" = "readonly"
+"avisarEnPagina" = "readonly"
+"camposUbicacion" = "readonly"
+"cerrarEscaner" = "readonly"
+"configuracionConjunto" = "readonly"
+"configurarReenvioPaseCorreo" = "readonly"
+"conTorreConfigurada" = "readonly"
+"consumirAviso" = "readonly"
+"crearCapturadorLectorUsb" = "readonly"
+"crearManejadorErroresEscaneo" = "readonly"
+"datosDocumentoVisita" = "readonly"
+"detalleServidor" = "readonly"
+"enviarPaseWhatsapp" = "readonly"
+"esc" = "readonly"
+"esCodigoCortoEscaneado" = "readonly"
+"esErrorLectorBarras" = "readonly"
+"exigirContactoVisita" = "readonly"
+"fijarIndicadorCamara" = "readonly"
+"formatearFechaHora" = "readonly"
+"guiarA" = "readonly"
+"hayPendiente" = "readonly"
+"iniciarEscanerAmbos" = "readonly"
+"irAlResultado" = "readonly"
+"leerJson" = "readonly"
+"limpiarReenvioPaseCorreo" = "readonly"
+"lineasAvisos" = "readonly"
+"mensajeError" = "readonly"
+"mensajeSesionReemplazada" = "readonly"
+"mode" = "readonly"
+"mostrarAvisoCamara" = "readonly"
+"mostrarErrorEnPagina" = "readonly"
+"normalizarContextoConfirmacion" = "readonly"
+"ocultarAviso" = "readonly"
+"ocultarAvisoCamara" = "readonly"
+"ocultarIndicadorCamara" = "readonly"
+"ocultarZoomCamara" = "readonly"
+"parrafoAvisos" = "readonly"
+"prepararPaginaPaquetes" = "readonly"
+"procesarCodigoPorteria" = "readonly"
+"procesarInvitacion" = "readonly"
+"recordarAviso" = "readonly"
+"recordarDestino" = "readonly"
+"renderPaquete" = "readonly"
+"renderTercero" = "readonly"
+"resolverElemento" = "readonly"
+"selectorAtributo" = "readonly"
+"selectorFilaUsuario" = "readonly"
+"show" = "readonly"
+"sincronizarRolVisitante" = "readonly"
+"textoDestino" = "readonly"
+"textoDialogo" = "readonly"
+"textoPaseVisita" = "readonly"
+"validarEmailOpcional" = "readonly"
+"valorCampo" = "readonly"
+
+[fmt]
+# Bun también formatea Markdown, HTML, CSS, JSON, YAML y TOML; el repo solo usa
+# bun fmt para JavaScript/TypeScript (las plantillas Jinja y la documentación
+# conservan su formato). Se ignora el código vendorizado y las habilidades.
+# `auto` respeta el fin de línea del archivo: en Windows el checkout usa CRLF y
+# en CI (Linux) LF, sin que `bun fmt --check` falle por eso.
+endOfLine = "auto"
+ignorePatterns = [
+  ".agents/",
+  "app/static/js/vendor/",
+  "*.md",
+  "*.mdx",
+  "*.html",
+  "*.css",
+  "*.scss",
+  "*.less",
+  "*.vue",
+  "*.svelte",
+  "*.json",
+  "*.jsonc",
+  "*.yaml",
+  "*.yml",
+  "*.toml",
+  "*.graphql",
+  "*.gql",
+  "*.hbs",
+]
+
+[test]
+# Solo las pruebas del proyecto; las habilidades versionadas traen sus propias
+# pruebas con node:test y no forman parte de la suite de VIE.
+pathIgnorePatterns = [".agents/**", "ignored/**", "node_modules/**"]

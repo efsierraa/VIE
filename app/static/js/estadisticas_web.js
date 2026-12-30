@@ -11,7 +11,8 @@ const NS_SVG_WEB = "http://www.w3.org/2000/svg";
 const ANCHO_MINIMO_WEB = 280;
 const ANCHO_MAXIMO_WEB = 720;
 const ALTO_SERIE_WEB = 170;
-const SELECTOR_ENLACES_ESTADO_WEB = "#estadisticas-web a[data-suscripcion-estado]";
+const SELECTOR_ENLACES_ESTADO_WEB =
+  "#estadisticas-web a[data-suscripcion-estado]";
 const SELECTOR_ENLACES_TRAFICO_WEB = "#estadisticas-web a[data-web-destino]";
 const ANCLA_PANEL_SUSCRIPCIONES_WEB = "suscripciones-config";
 const ANCLA_FILTRO_SUSCRIPCIONES_WEB = "suscripciones-filtro";
@@ -26,39 +27,71 @@ const errorTextoWeb = document.getElementById("estadisticas-web-error-texto");
 const reintentarWeb = document.getElementById("estadisticas-web-reintentar");
 const totalWeb = document.getElementById("estadisticas-web-total");
 const ciudadesWeb = document.getElementById("estadisticas-web-ciudades");
-const suscripcionesWeb = document.getElementById("estadisticas-web-suscripciones");
+const suscripcionesWeb = document.getElementById(
+  "estadisticas-web-suscripciones",
+);
 const pruebasWeb = document.getElementById("estadisticas-web-pruebas");
-const pruebasPorVencerWeb = document.getElementById("estadisticas-web-pruebas-por-vencer");
+const pruebasPorVencerWeb = document.getElementById(
+  "estadisticas-web-pruebas-por-vencer",
+);
 const graciaWeb = document.getElementById("estadisticas-web-gracia");
-const vencidasWeb = document.getElementById("estadisticas-web-suscripciones-vencidas");
-const canceladasWeb = document.getElementById("estadisticas-web-suscripciones-canceladas");
-const pendientesWeb = document.getElementById("estadisticas-web-suscripciones-pendientes");
-const pruebasVencidasWeb = document.getElementById("estadisticas-web-pruebas-vencidas");
+const vencidasWeb = document.getElementById(
+  "estadisticas-web-suscripciones-vencidas",
+);
+const canceladasWeb = document.getElementById(
+  "estadisticas-web-suscripciones-canceladas",
+);
+const pendientesWeb = document.getElementById(
+  "estadisticas-web-suscripciones-pendientes",
+);
+const pruebasVencidasWeb = document.getElementById(
+  "estadisticas-web-pruebas-vencidas",
+);
 const exentasWeb = document.getElementById("estadisticas-web-exentas");
-const usuariosRegistradosWeb = document.getElementById("estadisticas-web-usuarios-registrados");
-const usuariosHabilitadosWeb = document.getElementById("estadisticas-web-usuarios-habilitados");
-const usuariosInactivosWeb = document.getElementById("estadisticas-web-usuarios-inactivos");
+const usuariosRegistradosWeb = document.getElementById(
+  "estadisticas-web-usuarios-registrados",
+);
+const usuariosHabilitadosWeb = document.getElementById(
+  "estadisticas-web-usuarios-habilitados",
+);
+const usuariosInactivosWeb = document.getElementById(
+  "estadisticas-web-usuarios-inactivos",
+);
 const estadoCorteWeb = document.getElementById("estadisticas-web-estado-corte");
 const promedioWeb = document.getElementById("estadisticas-web-promedio");
-const promedioLabelWeb = document.getElementById("estadisticas-web-promedio-label");
+const promedioLabelWeb = document.getElementById(
+  "estadisticas-web-promedio-label",
+);
 const picoWeb = document.getElementById("estadisticas-web-pico");
 const picoLabelWeb = document.getElementById("estadisticas-web-pico-label");
 const variacionWeb = document.getElementById("estadisticas-web-variacion");
 const ubicacionWeb = document.getElementById("estadisticas-web-ubicacion");
 
-const serieSubtituloWeb = document.getElementById("estadisticas-web-serie-subtitulo");
+const serieSubtituloWeb = document.getElementById(
+  "estadisticas-web-serie-subtitulo",
+);
 const vacioWeb = document.getElementById("estadisticas-web-vacio");
 const serieWeb = document.getElementById("estadisticas-web-serie");
 const serieDatosWeb = document.getElementById("estadisticas-web-serie-datos");
 const serieCuerpoWeb = document.getElementById("estadisticas-web-serie-cuerpo");
-const ciudadesWrapWeb = document.getElementById("estadisticas-web-ciudades-wrap");
-const ciudadesCuerpoWeb = document.getElementById("estadisticas-web-ciudades-cuerpo");
+const ciudadesWrapWeb = document.getElementById(
+  "estadisticas-web-ciudades-wrap",
+);
+const ciudadesCuerpoWeb = document.getElementById(
+  "estadisticas-web-ciudades-cuerpo",
+);
 const sinGeoWeb = document.getElementById("estadisticas-web-sin-geo");
 const formPortadaWeb = document.getElementById("estadisticas-web-portada-form");
 const checkboxPortadaWeb = document.getElementById("estadisticas-web-portada");
-const botonPortadaWeb = document.getElementById("estadisticas-web-portada-guardar");
-const estadoPortadaWeb = document.getElementById("estadisticas-web-portada-estado");
-const errorPortadaWeb = document.getElementById("estadisticas-web-portada-error");
+const botonPortadaWeb = document.getElementById(
+  "estadisticas-web-portada-guardar",
+);
+const estadoPortadaWeb = document.getElementById(
+  "estadisticas-web-portada-estado",
+);
+const errorPortadaWeb = document.getElementById(
+  "estadisticas-web-portada-error",
+);
 
 let solicitudWeb = 0;
 let datosWeb = null;
@@ -68,11 +101,15 @@ let observadorSerieWeb = null;
 let cargaCompletadaWeb = false;
 let cargaEnCursoWeb = false;
 let temporizadorResizeWeb = null;
-let portadaGuardadaWeb = Boolean(checkboxPortadaWeb && checkboxPortadaWeb.checked);
+let portadaGuardadaWeb = Boolean(
+  checkboxPortadaWeb && checkboxPortadaWeb.checked,
+);
 let ultimaUrlEnlacesWeb = null;
 
 function localeWeb() {
-  return typeof window.localeDeIdioma === "function" ? window.localeDeIdioma() : "es-CO";
+  return typeof window.localeDeIdioma === "function"
+    ? window.localeDeIdioma()
+    : "es-CO";
 }
 
 function textoWeb(clave, parametros) {
@@ -84,9 +121,9 @@ function textoWeb(clave, parametros) {
 
 function formatearEnteroWeb(valor) {
   const numero = Number(valor);
-  return new Intl.NumberFormat(localeWeb(), {maximumFractionDigits: 0}).format(
-    Number.isFinite(numero) ? numero : 0,
-  );
+  return new Intl.NumberFormat(localeWeb(), {
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(numero) ? numero : 0);
 }
 
 function formatearPorcentajeWeb(valor) {
@@ -111,16 +148,20 @@ function sinDatoWeb() {
 }
 
 function unidadSerieWeb() {
-  const unidad = datosWeb && typeof datosWeb.granularidad === "string"
-    ? datosWeb.granularidad
-    : "dia";
+  const unidad =
+    datosWeb && typeof datosWeb.granularidad === "string"
+      ? datosWeb.granularidad
+      : "dia";
   return ["hora", "dia", "mes"].includes(unidad) ? unidad : "dia";
 }
 
 function pintarConteoEstadoWeb(nodo, valor) {
   if (!nodo) return;
-  const numero = valor === null || valor === undefined || valor === "" ? NaN : Number(valor);
-  nodo.textContent = Number.isFinite(numero) ? formatearEnteroWeb(numero) : sinDatoWeb();
+  const numero =
+    valor === null || valor === undefined || valor === "" ? NaN : Number(valor);
+  nodo.textContent = Number.isFinite(numero)
+    ? formatearEnteroWeb(numero)
+    : sinDatoWeb();
 }
 
 function limpiarEstadoUsuariosWeb() {
@@ -201,7 +242,7 @@ function formatearPeriodoWeb(clave, corto = false) {
     return new Intl.DateTimeFormat(localeWeb(), {
       day: "2-digit",
       month: "short",
-      ...(corto ? {} : {year: "numeric"}),
+      ...(corto ? {} : { year: "numeric" }),
       timeZone: "UTC",
     }).format(fecha);
   } catch (error) {
@@ -210,11 +251,15 @@ function formatearPeriodoWeb(clave, corto = false) {
 }
 
 function nombrePaisWeb(codigo) {
-  const iso = String(codigo || "").trim().toUpperCase();
+  const iso = String(codigo || "")
+    .trim()
+    .toUpperCase();
   if (!/^[A-Z]{2}$/.test(iso) || iso === "XX") return sinDatoWeb();
   try {
     if (typeof Intl.DisplayNames === "function") {
-      const nombre = new Intl.DisplayNames([localeWeb()], {type: "region"}).of(iso);
+      const nombre = new Intl.DisplayNames([localeWeb()], {
+        type: "region",
+      }).of(iso);
       if (nombre) return nombre;
     }
   } catch (error) {
@@ -227,7 +272,8 @@ function crearElementoWeb(etiqueta, atributos, texto) {
   const elemento = document.createElement(etiqueta);
   if (atributos) {
     Object.entries(atributos).forEach(([clave, valor]) => {
-      if (valor !== undefined && valor !== null) elemento.setAttribute(clave, String(valor));
+      if (valor !== undefined && valor !== null)
+        elemento.setAttribute(clave, String(valor));
     });
   }
   if (texto !== undefined) elemento.textContent = texto;
@@ -238,7 +284,8 @@ function crearSvgWeb(etiqueta, atributos) {
   const elemento = document.createElementNS(NS_SVG_WEB, etiqueta);
   if (atributos) {
     Object.entries(atributos).forEach(([clave, valor]) => {
-      if (valor !== undefined && valor !== null) elemento.setAttribute(clave, String(valor));
+      if (valor !== undefined && valor !== null)
+        elemento.setAttribute(clave, String(valor));
     });
   }
   return elemento;
@@ -246,7 +293,9 @@ function crearSvgWeb(etiqueta, atributos) {
 
 function anchoMedidoWeb() {
   if (!serieWeb) return ANCHO_MINIMO_WEB;
-  const ancho = Math.round(serieWeb.getBoundingClientRect().width || serieWeb.clientWidth || 0);
+  const ancho = Math.round(
+    serieWeb.getBoundingClientRect().width || serieWeb.clientWidth || 0,
+  );
   if (!ancho) return ANCHO_MINIMO_WEB;
   return Math.max(ANCHO_MINIMO_WEB, Math.min(ANCHO_MAXIMO_WEB, ancho));
 }
@@ -259,11 +308,15 @@ function indicesEjeWeb(total, ancho) {
   const util = Math.max(1, ancho - 24);
   const espacio = util / total;
   const paso = Math.max(1, Math.ceil(separacion / espacio));
-  const tramos = Math.max(1, Math.min(total - 1, Math.floor((total - 1) / paso)));
+  const tramos = Math.max(
+    1,
+    Math.min(total - 1, Math.floor((total - 1) / paso)),
+  );
   const indices = [];
   for (let j = 0; j <= tramos; j += 1) {
     const indice = Math.round((j * (total - 1)) / tramos);
-    if (!indices.length || indice > indices[indices.length - 1]) indices.push(indice);
+    if (!indices.length || indice > indices[indices.length - 1])
+      indices.push(indice);
   }
   return indices;
 }
@@ -286,7 +339,10 @@ function pintarSerieWeb() {
     const valor = Number(fila.visitas);
     return Number.isFinite(valor) ? valor : 0;
   };
-  const maximo = serie.reduce((mayor, fila) => Math.max(mayor, visitasDeFila(fila)), 0);
+  const maximo = serie.reduce(
+    (mayor, fila) => Math.max(mayor, visitasDeFila(fila)),
+    0,
+  );
   if (maximo <= 0) return;
   const espacio = (ancho - margen * 2) / serie.length;
   const anchoBarra = Math.max(1, Math.min(22, espacio * 0.72));
@@ -302,14 +358,13 @@ function pintarSerieWeb() {
     "aria-labelledby": idTitulo,
     "aria-describedby": idDesc,
   });
-  const titulo = crearSvgWeb("title", {id: idTitulo});
+  const titulo = crearSvgWeb("title", { id: idTitulo });
   titulo.textContent = textoWeb("plataforma.web_series_subtitulo", {
     unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
   });
-  const descripcion = crearSvgWeb("desc", {id: idDesc});
-  const filaPico = maximo > 0
-    ? serie.find((fila) => visitasDeFila(fila) === maximo)
-    : null;
+  const descripcion = crearSvgWeb("desc", { id: idDesc });
+  const filaPico =
+    maximo > 0 ? serie.find((fila) => visitasDeFila(fila) === maximo) : null;
   descripcion.textContent = textoWeb("plataforma.web_series_desc", {
     total: formatearEnteroWeb(datosWeb.total),
     maximo: formatearEnteroWeb(maximo),
@@ -360,8 +415,12 @@ function pintarTablaSerieWeb() {
   if (!datosWeb || !Array.isArray(datosWeb.serie)) return;
   datosWeb.serie.forEach((fila) => {
     const tr = crearElementoWeb("tr");
-    tr.appendChild(crearElementoWeb("td", null, formatearPeriodoWeb(fila.clave)));
-    tr.appendChild(crearElementoWeb("td", null, formatearEnteroWeb(fila.visitas)));
+    tr.appendChild(
+      crearElementoWeb("td", null, formatearPeriodoWeb(fila.clave)),
+    );
+    tr.appendChild(
+      crearElementoWeb("td", null, formatearEnteroWeb(fila.visitas)),
+    );
     serieCuerpoWeb.appendChild(tr);
   });
 }
@@ -374,10 +433,13 @@ function agregarFilaCiudadWeb(ciudad, pais, visitas, porcentaje, especial) {
     [textoWeb("plataforma.web_col_ciudad"), ciudad],
     [textoWeb("plataforma.web_col_pais"), pais],
     [textoWeb("plataforma.web_col_paginas"), formatearEnteroWeb(visitas)],
-    [textoWeb("plataforma.web_col_porcentaje"), formatearPorcentajeWeb(porcentaje)],
+    [
+      textoWeb("plataforma.web_col_porcentaje"),
+      formatearPorcentajeWeb(porcentaje),
+    ],
   ];
   celdas.forEach(([etiqueta, valor]) => {
-    const td = crearElementoWeb("td", {"data-etiqueta": etiqueta}, valor);
+    const td = crearElementoWeb("td", { "data-etiqueta": etiqueta }, valor);
     tr.appendChild(td);
   });
   ciudadesCuerpoWeb.appendChild(tr);
@@ -387,15 +449,17 @@ function pintarCiudadesWeb() {
   if (!ciudadesCuerpoWeb) return;
   ciudadesCuerpoWeb.replaceChildren();
   if (!datosWeb || !datosWeb.hay_datos) return;
-  (Array.isArray(datosWeb.ciudades) ? datosWeb.ciudades : []).forEach((fila) => {
-    agregarFilaCiudadWeb(
-      fila.ciudad || textoWeb("plataforma.web_sin_ciudad"),
-      nombrePaisWeb(fila.pais),
-      fila.visitas,
-      fila.porcentaje,
-      false,
-    );
-  });
+  (Array.isArray(datosWeb.ciudades) ? datosWeb.ciudades : []).forEach(
+    (fila) => {
+      agregarFilaCiudadWeb(
+        fila.ciudad || textoWeb("plataforma.web_sin_ciudad"),
+        nombrePaisWeb(fila.pais),
+        fila.visitas,
+        fila.porcentaje,
+        false,
+      );
+    },
+  );
   if (datosWeb.otras_ciudades) {
     agregarFilaCiudadWeb(
       textoWeb("plataforma.web_otras_ciudades", {
@@ -435,7 +499,8 @@ function limpiarDatosWeb() {
       unidad: textoWeb("plataforma.web_unidad_dia"),
     });
   }
-  if (picoLabelWeb) picoLabelWeb.textContent = textoWeb("plataforma.web_stat_pico");
+  if (picoLabelWeb)
+    picoLabelWeb.textContent = textoWeb("plataforma.web_stat_pico");
   if (serieWeb) serieWeb.replaceChildren();
   if (serieCuerpoWeb) serieCuerpoWeb.replaceChildren();
   if (ciudadesCuerpoWeb) ciudadesCuerpoWeb.replaceChildren();
@@ -458,21 +523,52 @@ function pintarDatosWeb(datos) {
   const total = Number(datos.total) || 0;
   const hayDatos = Boolean(datos.hay_datos) && total > 0;
   actualizarEnlacesTraficoWeb(hayDatos);
-  const estadoActual = datos.estado_actual && typeof datos.estado_actual === "object"
-    ? datos.estado_actual
-    : null;
-  pintarConteoEstadoWeb(suscripcionesWeb, estadoActual && estadoActual.suscripciones_activas);
+  const estadoActual =
+    datos.estado_actual && typeof datos.estado_actual === "object"
+      ? datos.estado_actual
+      : null;
+  pintarConteoEstadoWeb(
+    suscripcionesWeb,
+    estadoActual && estadoActual.suscripciones_activas,
+  );
   pintarConteoEstadoWeb(graciaWeb, estadoActual && estadoActual.en_gracia);
-  pintarConteoEstadoWeb(pruebasWeb, estadoActual && estadoActual.pruebas_activas);
-  pintarConteoEstadoWeb(pruebasPorVencerWeb, estadoActual && estadoActual.pruebas_por_vencer);
-  pintarConteoEstadoWeb(vencidasWeb, estadoActual && estadoActual.suscripciones_vencidas);
-  pintarConteoEstadoWeb(canceladasWeb, estadoActual && estadoActual.suscripciones_canceladas);
-  pintarConteoEstadoWeb(pendientesWeb, estadoActual && estadoActual.suscripciones_pendientes);
-  pintarConteoEstadoWeb(pruebasVencidasWeb, estadoActual && estadoActual.pruebas_vencidas);
+  pintarConteoEstadoWeb(
+    pruebasWeb,
+    estadoActual && estadoActual.pruebas_activas,
+  );
+  pintarConteoEstadoWeb(
+    pruebasPorVencerWeb,
+    estadoActual && estadoActual.pruebas_por_vencer,
+  );
+  pintarConteoEstadoWeb(
+    vencidasWeb,
+    estadoActual && estadoActual.suscripciones_vencidas,
+  );
+  pintarConteoEstadoWeb(
+    canceladasWeb,
+    estadoActual && estadoActual.suscripciones_canceladas,
+  );
+  pintarConteoEstadoWeb(
+    pendientesWeb,
+    estadoActual && estadoActual.suscripciones_pendientes,
+  );
+  pintarConteoEstadoWeb(
+    pruebasVencidasWeb,
+    estadoActual && estadoActual.pruebas_vencidas,
+  );
   pintarConteoEstadoWeb(exentasWeb, estadoActual && estadoActual.exentas);
-  pintarConteoEstadoWeb(usuariosRegistradosWeb, estadoActual && estadoActual.usuarios_registrados);
-  pintarConteoEstadoWeb(usuariosHabilitadosWeb, estadoActual && estadoActual.usuarios_habilitados);
-  pintarConteoEstadoWeb(usuariosInactivosWeb, estadoActual && estadoActual.usuarios_inactivos);
+  pintarConteoEstadoWeb(
+    usuariosRegistradosWeb,
+    estadoActual && estadoActual.usuarios_registrados,
+  );
+  pintarConteoEstadoWeb(
+    usuariosHabilitadosWeb,
+    estadoActual && estadoActual.usuarios_habilitados,
+  );
+  pintarConteoEstadoWeb(
+    usuariosInactivosWeb,
+    estadoActual && estadoActual.usuarios_inactivos,
+  );
   if (estadoCorteWeb) {
     if (estadoActual && estadoActual.corte_utc) {
       estadoCorteWeb.textContent = textoWeb("plataforma.web_estado_corte", {
@@ -489,7 +585,9 @@ function pintarDatosWeb(datos) {
     ciudadesWeb.textContent = formatearEnteroWeb(datos.ciudades_distintas || 0);
   }
   if (promedioWeb) {
-    promedioWeb.textContent = hayDatos ? formatearPromedioWeb(datos.promedio) : sinDatoWeb();
+    promedioWeb.textContent = hayDatos
+      ? formatearPromedioWeb(datos.promedio)
+      : sinDatoWeb();
   }
   if (promedioLabelWeb) {
     promedioLabelWeb.textContent = textoWeb("plataforma.web_stat_promedio", {
@@ -497,18 +595,20 @@ function pintarDatosWeb(datos) {
     });
   }
   const picoVisitas = Number(datos.pico && datos.pico.visitas);
-  const picoValido = hayDatos && datos.pico && Number.isFinite(picoVisitas) && picoVisitas > 0;
+  const picoValido =
+    hayDatos && datos.pico && Number.isFinite(picoVisitas) && picoVisitas > 0;
   if (picoWeb) {
     picoWeb.textContent = picoValido
       ? formatearEnteroWeb(picoVisitas)
       : sinDatoWeb();
   }
   if (picoLabelWeb) {
-    picoLabelWeb.textContent = picoValido && datos.pico.clave
-      ? textoWeb("plataforma.web_pico_detalle", {
-        periodo: formatearPeriodoWeb(datos.pico.clave, true),
-      })
-      : textoWeb("plataforma.web_stat_pico");
+    picoLabelWeb.textContent =
+      picoValido && datos.pico.clave
+        ? textoWeb("plataforma.web_pico_detalle", {
+            periodo: formatearPeriodoWeb(datos.pico.clave, true),
+          })
+        : textoWeb("plataforma.web_stat_pico");
   }
   if (variacionWeb) {
     if (!hayDatos) {
@@ -537,9 +637,12 @@ function pintarDatosWeb(datos) {
   }
   if (sinGeoWeb) sinGeoWeb.hidden = !hayDatos || Boolean(datos.geo_disponible);
   if (serieSubtituloWeb) {
-    serieSubtituloWeb.textContent = textoWeb("plataforma.web_series_subtitulo", {
-      unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
-    });
+    serieSubtituloWeb.textContent = textoWeb(
+      "plataforma.web_series_subtitulo",
+      {
+        unidad: textoWeb(`plataforma.web_unidad_${unidadSerieWeb()}`),
+      },
+    );
     serieSubtituloWeb.hidden = !hayDatos;
   }
   if (vacioWeb) vacioWeb.hidden = hayDatos;
@@ -560,7 +663,8 @@ function pintarDatosWeb(datos) {
 function actualizarChipWeb() {
   if (!chipWeb || !selectorVentanaWeb) return;
   const opcion = selectorVentanaWeb.options[selectorVentanaWeb.selectedIndex];
-  if (opcion) chipWeb.textContent = opcion.dataset.chip || opcion.textContent || "";
+  if (opcion)
+    chipWeb.textContent = opcion.dataset.chip || opcion.textContent || "";
 }
 
 function mostrarEstadoWeb(texto) {
@@ -618,7 +722,8 @@ function mismaQueryWeb(primera, segunda) {
   const derecha = Array.from(segunda.searchParams.entries()).sort();
   if (izquierda.length !== derecha.length) return false;
   return izquierda.every(
-    ([clave, valor], indice) => clave === derecha[indice][0] && valor === derecha[indice][1],
+    ([clave, valor], indice) =>
+      clave === derecha[indice][0] && valor === derecha[indice][1],
   );
 }
 
@@ -663,7 +768,10 @@ function prepararEnlacesWeb() {
     // Solo es navegación interna si la URL actual ya trae esta misma query:
     // en ese caso el servidor ya renderizó la tabla y el panel de ese filtro.
     // Cualquier cambio de filtro deja navegar para que el servidor lo aplique.
-    if (destinoUrl.pathname === actualUrl.pathname && mismaQueryWeb(destinoUrl, actualUrl)) {
+    if (
+      destinoUrl.pathname === actualUrl.pathname &&
+      mismaQueryWeb(destinoUrl, actualUrl)
+    ) {
       evento.preventDefault();
       const panel = document.getElementById(ANCLA_PANEL_SUSCRIPCIONES_WEB);
       if (panel) panel.open = true;
@@ -732,7 +840,9 @@ function programarResizeWeb() {
 }
 
 async function cargarEstadisticasWeb(ventana) {
-  const elegida = VENTANAS_WEB.includes(ventana) ? ventana : VENTANA_DEFECTO_WEB;
+  const elegida = VENTANAS_WEB.includes(ventana)
+    ? ventana
+    : VENTANA_DEFECTO_WEB;
   const token = (solicitudWeb += 1);
   cargaEnCursoWeb = true;
   ocultarErrorWeb();
@@ -744,11 +854,13 @@ async function cargarEstadisticasWeb(ventana) {
   try {
     const respuesta = await fetch(
       `${API_ESTADISTICAS_WEB}?ventana=${encodeURIComponent(elegida)}`,
-      {cache: "no-store", headers: {"Accept": "application/json"}},
+      { cache: "no-store", headers: { Accept: "application/json" } },
     );
     if (!respuesta.ok) {
       let datosError = {};
-      const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
+      const tipoError = (
+        respuesta.headers.get("content-type") || ""
+      ).toLowerCase();
       if (tipoError.includes("application/json")) {
         datosError = await leerJson(respuesta);
       }
@@ -775,7 +887,9 @@ async function cargarEstadisticasWeb(ventana) {
     // Fallo de red sin respuesta HTTP: mensaje genérico. Los HTTP no-ok ya
     // traen error.textoError con el mapeo de su status.
     mostrarMensajeErrorWeb(
-      error && error.textoError ? error.textoError : textoWeb("plataforma.web_error_carga"),
+      error && error.textoError
+        ? error.textoError
+        : textoWeb("plataforma.web_error_carga"),
     );
   } finally {
     if (token === solicitudWeb) cargaEnCursoWeb = false;
@@ -795,14 +909,22 @@ function iniciarEstadisticasWeb() {
   actualizarEnlacesTraficoWeb(false);
   // Los href se mantienen al día si la URL cambia sin recargar (historial o búsqueda).
   window.addEventListener("popstate", actualizarEnlacesEstadoWeb);
-  const entradaBusquedaPlataforma = document.querySelector("#plataforma-busqueda");
+  const entradaBusquedaPlataforma = document.querySelector(
+    "#plataforma-busqueda",
+  );
   if (entradaBusquedaPlataforma) {
-    entradaBusquedaPlataforma.addEventListener("input", actualizarEnlacesEstadoWeb);
+    entradaBusquedaPlataforma.addEventListener(
+      "input",
+      actualizarEnlacesEstadoWeb,
+    );
   }
   const desdeUrl = ventanaDeUrlWeb();
   if (desdeUrl) {
     ventanaActualWeb = desdeUrl;
-  } else if (selectorVentanaWeb && VENTANAS_WEB.includes(selectorVentanaWeb.value)) {
+  } else if (
+    selectorVentanaWeb &&
+    VENTANAS_WEB.includes(selectorVentanaWeb.value)
+  ) {
     ventanaActualWeb = selectorVentanaWeb.value;
   }
   if (selectorVentanaWeb) selectorVentanaWeb.value = ventanaActualWeb;
@@ -861,10 +983,10 @@ function iniciarEstadisticasWeb() {
           observadorSerieWeb = null;
         }
       },
-      {once: true},
+      { once: true },
     );
   } else {
-    window.addEventListener("resize", programarResizeWeb, {passive: true});
+    window.addEventListener("resize", programarResizeWeb, { passive: true });
     window.addEventListener(
       "pagehide",
       () => {
@@ -874,14 +996,15 @@ function iniciarEstadisticasWeb() {
           temporizadorResizeWeb = null;
         }
       },
-      {once: true},
+      { once: true },
     );
   }
 }
 
 function mostrarPortadaErrorWeb(mensaje) {
   if (!errorPortadaWeb) return;
-  errorPortadaWeb.textContent = mensaje || textoWeb("plataforma.web_portada_error");
+  errorPortadaWeb.textContent =
+    mensaje || textoWeb("plataforma.web_portada_error");
   errorPortadaWeb.hidden = false;
 }
 
@@ -904,8 +1027,11 @@ async function guardarPortadaWeb(evento) {
     const respuesta = await fetch(API_ESTADISTICAS_WEB_CONFIG, {
       method: "PATCH",
       cache: "no-store",
-      headers: {"Content-Type": "application/json", "Accept": "application/json"},
-      body: JSON.stringify({mostrar_en_landing: deseado}),
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ mostrar_en_landing: deseado }),
     });
     let datos = {};
     try {
@@ -917,7 +1043,11 @@ async function guardarPortadaWeb(evento) {
       const detalle = detalleServidor(datos);
       if (respuesta.status === 401 || respuesta.status === 403) {
         throw new Error(
-          mensajeSesionReemplazada(respuesta, datos, claveErrorHttpWeb(respuesta.status)),
+          mensajeSesionReemplazada(
+            respuesta,
+            datos,
+            claveErrorHttpWeb(respuesta.status),
+          ),
         );
       }
       throw new Error(detalle || textoWeb("plataforma.web_portada_error"));
@@ -930,13 +1060,16 @@ async function guardarPortadaWeb(evento) {
     checkboxPortadaWeb.checked = nuevoEstado;
     portadaGuardadaWeb = nuevoEstado;
     if (estadoPortadaWeb) {
-      estadoPortadaWeb.textContent = textoWeb("plataforma.web_portada_guardado");
+      estadoPortadaWeb.textContent = textoWeb(
+        "plataforma.web_portada_guardado",
+      );
     }
   } catch (error) {
     checkboxPortadaWeb.checked = anterior;
-    const mensaje = error && error.name !== "TypeError" && error.message
-      ? error.message
-      : textoWeb("plataforma.web_portada_error");
+    const mensaje =
+      error && error.name !== "TypeError" && error.message
+        ? error.message
+        : textoWeb("plataforma.web_portada_error");
     mostrarPortadaErrorWeb(mensaje);
   } finally {
     if (botonPortadaWeb) botonPortadaWeb.disabled = false;

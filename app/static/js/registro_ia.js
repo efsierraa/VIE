@@ -8,13 +8,38 @@
 
   const MAX_EVENTOS = 2000;
   const CLAVES_PERMITIDAS = new Set([
-    "t", "tipo", "session_id", "backend", "gpu", "workers", "umbrales", "modelos",
-    "arch", "c", "total", "ms", "perfiles", "candidatos", "sueltos",
-    "texto", "calidad", "error", "ok", "veces", "resid",
-    "origen", "fila", "ampliar", "enfoque", "abortado",
+    "t",
+    "tipo",
+    "session_id",
+    "backend",
+    "gpu",
+    "workers",
+    "umbrales",
+    "modelos",
+    "arch",
+    "c",
+    "total",
+    "ms",
+    "perfiles",
+    "candidatos",
+    "sueltos",
+    "texto",
+    "calidad",
+    "error",
+    "ok",
+    "veces",
+    "resid",
+    "origen",
+    "fila",
+    "ampliar",
+    "enfoque",
+    "abortado",
   ]);
   const TIPOS_PERMITIDOS = new Set([
-    "lectura", "restauracion", "modelos_cargados", "modelo_error",
+    "lectura",
+    "restauracion",
+    "modelos_cargados",
+    "modelo_error",
   ]);
   let eventos = [];
   let totalEmitidos = 0;
@@ -40,11 +65,15 @@
     if (typeof valor === "boolean") return valor;
     if (profundidad >= 3) return "[objeto]";
     if (Array.isArray(valor)) {
-      return valor.slice(0, 10).map((item) => sanear(
-        item,
-        profundidad + 1,
-        item !== null && typeof item === "object" ? "" : clave,
-      ));
+      return valor
+        .slice(0, 10)
+        .map((item) =>
+          sanear(
+            item,
+            profundidad + 1,
+            item !== null && typeof item === "object" ? "" : clave,
+          ),
+        );
     }
     if (typeof valor === "object") {
       const salida = {};
@@ -64,17 +93,32 @@
       if (window.crypto && typeof window.crypto.randomUUID === "function") {
         return window.crypto.randomUUID();
       }
-      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      if (
+        window.crypto &&
+        typeof window.crypto.getRandomValues === "function"
+      ) {
         const bytes = new Uint8Array(8);
         window.crypto.getRandomValues(bytes);
-        return "sesion-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        return (
+          "sesion-" +
+          Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+        );
       }
-    } catch (err) { /* sin crypto se usa marca de tiempo */ }
+    } catch (err) {
+      /* sin crypto se usa marca de tiempo */
+    }
     // Respaldo sin Web Crypto: entropía no criptográfica, solo para
     // correlación local; no se usa como identificador de auditoría.
     secuenciaSesion += 1;
     const azar = Math.random().toString(36).slice(2, 10);
-    return "sesion-" + Date.now().toString(36) + "-" + secuenciaSesion.toString(36) + "-" + azar;
+    return (
+      "sesion-" +
+      Date.now().toString(36) +
+      "-" +
+      secuenciaSesion.toString(36) +
+      "-" +
+      azar
+    );
   }
 
   function notificar(evento) {
@@ -136,7 +180,9 @@
   function exportar(desde = 0) {
     const lista = eventosEnOrden();
     const primerIndice = Math.max(0, totalEmitidos - lista.length);
-    const desdeSolicitado = Number.isFinite(Number(desde)) ? Math.max(0, Number(desde)) : 0;
+    const desdeSolicitado = Number.isFinite(Number(desde))
+      ? Math.max(0, Number(desde))
+      : 0;
     const offset = Math.max(0, desdeSolicitado - primerIndice);
     return {
       schema_version: "1.0",

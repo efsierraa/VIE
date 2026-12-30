@@ -1669,14 +1669,16 @@ def test_logs_respuestas_html_export_y_auditoria_sin_clave_ni_token(client, monk
         assert secreto not in html
 
 
-def test_js_sintaxis_y_claves_usadas_si_node_disponible():
-    if shutil.which("node") is None:
-        pytest.skip("node no está instalado")
+def test_js_sintaxis_y_claves_usadas_si_bun_disponible():
+    if shutil.which("bun") is None:
+        pytest.skip("bun no está instalado")
     archivo = RAIZ / "app" / "static" / "js" / "admin_asistente.js"
     r = subprocess.run(
-        ["node", "--check", str(archivo)], capture_output=True, text=True
+        ["bun", "check", "--no-script", "--no-follow-imports", str(archivo)],
+        capture_output=True,
+        text=True,
     )
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
     js = archivo.read_text(encoding="utf-8")
     claves = set(re.findall(r"(?<![A-Za-z0-9_.])t\(\s*\"([^\"]+)\"", js))
     assert claves

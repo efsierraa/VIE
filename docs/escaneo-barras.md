@@ -504,7 +504,7 @@ lector.liberar();
 
 ```powershell
 .venv\Scripts\python -m pytest tests/test_lector_usb.py tests/test_escaneo_barras.py tests/test_restauracion_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
-node --check app/static/js/lector_usb.js app/static/js/escaneo_barras.js app/static/js/restauracion_barras.js
+bun check
 ```
 
 `tests/test_escaneo_barras.py` decodifica una fila Code128 sintética, rechaza un código

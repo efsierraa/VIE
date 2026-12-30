@@ -31,12 +31,17 @@ function rellenarContactoResidente(v) {
   }
 }
 
-function mostrarPase(j, {puedeReenviar = false} = {}) {
+function mostrarPase(j, { puedeReenviar = false } = {}) {
   if (!result) {
     alert(window.tSeguro("js.residente.no_mostrar_pase_actualiza"));
     return;
   }
-  if (!j || !j.visit || typeof j.qr_data_uri !== "string" || typeof j.token !== "string") {
+  if (
+    !j ||
+    !j.visit ||
+    typeof j.qr_data_uri !== "string" ||
+    typeof j.token !== "string"
+  ) {
     alert(window.tSeguro("js.residente.no_mostrar_pase"));
     return;
   }
@@ -53,7 +58,9 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
   result.classList.remove("hidden");
   if (aviso) {
     aviso.textContent = codigoBase
-      ? window.tSeguro("js.residente.pase_generado_codigo", {codigo: codigoBase})
+      ? window.tSeguro("js.residente.pase_generado_codigo", {
+          codigo: codigoBase,
+        })
       : window.tSeguro("js.residente.pase_generado");
     aviso.hidden = false;
   }
@@ -82,7 +89,12 @@ function mostrarPase(j, {puedeReenviar = false} = {}) {
   });
   const wa = document.getElementById("btn-wa");
   if (wa) {
-    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + archivoCodigo + ".png");
+    wa.onclick = () =>
+      enviarPaseWhatsapp(
+        j.qr_data_uri,
+        text,
+        "pase-vie-" + archivoCodigo + ".png",
+      );
   }
   const dl = document.getElementById("btn-download");
   if (dl) {
@@ -104,7 +116,7 @@ form.addEventListener("submit", async (e) => {
     data.visitor_email = emailAlta;
   }
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
-  let docVisita = null;
+  let docVisita;
   try {
     docVisita = window.Identificacion ? Identificacion.leer(form) : null;
   } catch (err) {
@@ -114,10 +126,16 @@ form.addEventListener("submit", async (e) => {
   }
   if (docVisita) {
     const usaDocumento = Boolean(
-      docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido
+      docVisita.numero ||
+      docVisita.foto ||
+      docVisita.firma ||
+      docVisita.contenido,
     );
     if (usaDocumento && !docVisita.numero) {
-      Identificacion.marcarError(form, window.tSeguro("error.doc.numero_requerido"));
+      Identificacion.marcarError(
+        form,
+        window.tSeguro("error.doc.numero_requerido"),
+      );
       return;
     }
     data.id_tipo = docVisita.tipo;
@@ -133,34 +151,57 @@ form.addEventListener("submit", async (e) => {
   let r;
   let j;
   try {
-    r = await fetch("/api/visits", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    r = await fetch("/api/visits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
     j = await leerJson(r);
   } catch (error) {
     console.error("crear visita:", error);
-    alert(window.tSeguro("js.residente.no_crear_visita", {conexion: AVISO_SIN_CONEXION}));
+    alert(
+      window.tSeguro("js.residente.no_crear_visita", {
+        conexion: AVISO_SIN_CONEXION,
+      }),
+    );
     return;
   }
-  if (!r.ok || !j.ok) { alert(j.detail || window.tSeguro("js.residente.error_crear_visita")); return; }
-  mostrarPase(j, {puedeReenviar: false});
+  if (!r.ok || !j.ok) {
+    alert(j.detail || window.tSeguro("js.residente.error_crear_visita"));
+    return;
+  }
+  mostrarPase(j, { puedeReenviar: false });
   form.reset();
   if (window.Identificacion) Identificacion.reiniciar(form);
-  sincronizarRolVisitante(document.getElementById("rol-visita"), document.getElementById("rol-visita-otro-campo"));
+  sincronizarRolVisitante(
+    document.getElementById("rol-visita"),
+    document.getElementById("rol-visita-otro-campo"),
+  );
 });
 
-document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
-  let r;
-  let j;
-  try {
-    r = await fetch("/api/visits/" + encodeURIComponent(btn.dataset.verqr) + "/pass");
-    j = await leerJson(r);
-  } catch (error) {
-    console.error("abrir pase:", error);
-    alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
-    return;
-  }
-  if (r.ok && j.ok) mostrarPase(j, {puedeReenviar: true});
-  else alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
-}));
+document.querySelectorAll("[data-verqr]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    let r;
+    let j;
+    try {
+      r = await fetch(
+        "/api/visits/" + encodeURIComponent(btn.dataset.verqr) + "/pass",
+      );
+      j = await leerJson(r);
+    } catch (error) {
+      console.error("abrir pase:", error);
+      alert(
+        window.tSeguro("js.residente.no_abrir_pase", {
+          conexion: AVISO_SIN_CONEXION,
+        }),
+      );
+      return;
+    }
+    if (r.ok && j.ok) mostrarPase(j, { puedeReenviar: true });
+    else
+      alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
+  }),
+);
 
 const contactoForm = document.getElementById("visit-contacto-form");
 if (contactoForm) {
@@ -178,7 +219,10 @@ if (contactoForm) {
     const celular = celularInput ? celularInput.value.trim() : "";
     if (!exigirContactoVisita(celular, email)) return;
     const datos = {};
-    if (emailInput && email.toLowerCase() !== (emailInput.dataset.original || "")) {
+    if (
+      emailInput &&
+      email.toLowerCase() !== (emailInput.dataset.original || "")
+    ) {
       datos.visitor_email = email;
     }
     if (celularInput && celular !== (celularInput.dataset.original || "")) {
@@ -193,13 +237,17 @@ if (contactoForm) {
     try {
       r = await fetch("/api/visits/" + encodeURIComponent(uuid) + "/contacto", {
         method: "PATCH",
-        headers: {"Content-Type": "application/json"},
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datos),
       });
       j = await leerJson(r);
     } catch (error) {
       console.error("guardar contacto:", error);
-      alert(window.tSeguro("js.comun.error_guardar_contacto") + " " + AVISO_SIN_CONEXION);
+      alert(
+        window.tSeguro("js.comun.error_guardar_contacto") +
+          " " +
+          AVISO_SIN_CONEXION,
+      );
       return;
     }
     if (!(r.ok && j.ok)) {
@@ -213,55 +261,98 @@ if (contactoForm) {
     pintarCorreoResidente(
       j.aviso,
       j.tiene_email,
-      j.tiene_email === true && result.dataset.puedeReenviar === "1"
+      j.tiene_email === true && result.dataset.puedeReenviar === "1",
     );
     const aviso = document.getElementById("result-aviso");
     if (aviso) {
-      aviso.textContent = j.message || window.tSeguro("js.comun.contacto_actualizado");
+      aviso.textContent =
+        j.message || window.tSeguro("js.comun.contacto_actualizado");
       aviso.hidden = false;
       if (typeof enfocarResultado === "function") enfocarResultado(aviso);
     }
   });
 }
 
-document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("click", () => {
-  const img = document.getElementById("pkgqr-" + btn.dataset.pkgqr);
-  if (img) img.classList.toggle("hidden");
-}));
+document.querySelectorAll("[data-pkgqr]").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    const img = document.getElementById("pkgqr-" + btn.dataset.pkgqr);
+    if (img) img.classList.toggle("hidden");
+  }),
+);
 
-document.querySelectorAll("[data-confirmar]").forEach(btn => btn.addEventListener("click", async () => {
-  const fila = btn.closest("tr");
-  const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
-  if (!confirm(window.tSeguro("js.residente.confirmar_recibido", {codigo}))) return;
-  const r = await fetch("/api/packages/" + btn.dataset.confirmar + "/confirmar", {method: "POST"});
-  if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.comun.error")); }
-}));
+document.querySelectorAll("[data-confirmar]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    const fila = btn.closest("tr");
+    const codigo =
+      fila && fila.querySelector("strong")
+        ? fila.querySelector("strong").textContent.trim()
+        : "";
+    if (!confirm(window.tSeguro("js.residente.confirmar_recibido", { codigo })))
+      return;
+    const r = await fetch(
+      "/api/packages/" + btn.dataset.confirmar + "/confirmar",
+      { method: "POST" },
+    );
+    if (r.ok) location.reload();
+    else {
+      const j = await r.json();
+      alert(j.detail || window.tSeguro("js.comun.error"));
+    }
+  }),
+);
 
-document.querySelectorAll("[data-disputar]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm(window.tSeguro("js.residente.confirmar_no_recibido"))) return;
-  const r = await fetch("/api/packages/" + btn.dataset.disputar + "/disputar", {method: "POST"});
-  if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.comun.error")); }
-}));
+document.querySelectorAll("[data-disputar]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    if (!confirm(window.tSeguro("js.residente.confirmar_no_recibido"))) return;
+    const r = await fetch(
+      "/api/packages/" + btn.dataset.disputar + "/disputar",
+      { method: "POST" },
+    );
+    if (r.ok) location.reload();
+    else {
+      const j = await r.json();
+      alert(j.detail || window.tSeguro("js.comun.error"));
+    }
+  }),
+);
 
-document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm(window.tSeguro("js.residente.confirmar_resolver"))) return;
-  const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
-  const j = await r.json();
-  if (r.ok && j.ok) {
-    alert(j.resuelta ? window.tSeguro("js.residente.disputa_resuelta") : window.tSeguro("js.residente.acuerdo_registrado_porteria"));
-    location.reload();
-  } else {
-    alert(j.detail || window.tSeguro("js.residente.error_resolver_disputa"));
-  }
-}));
+document.querySelectorAll("[data-resolver]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    if (!confirm(window.tSeguro("js.residente.confirmar_resolver"))) return;
+    const r = await fetch(
+      "/api/packages/" + btn.dataset.resolver + "/resolver",
+      { method: "POST" },
+    );
+    const j = await r.json();
+    if (r.ok && j.ok) {
+      alert(
+        j.resuelta
+          ? window.tSeguro("js.residente.disputa_resuelta")
+          : window.tSeguro("js.residente.acuerdo_registrado_porteria"),
+      );
+      location.reload();
+    } else {
+      alert(j.detail || window.tSeguro("js.residente.error_resolver_disputa"));
+    }
+  }),
+);
 
-document.querySelectorAll("[data-cancel]").forEach(btn => btn.addEventListener("click", async () => {
-  const fila = btn.closest("tr");
-  const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
-  if (!confirm(window.tSeguro("js.residente.confirmar_cancelar", {codigo}))) return;
-  const r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {method: "POST"});
-  if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.residente.no_cancelar")); }
-}));
+document.querySelectorAll("[data-cancel]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    const fila = btn.closest("tr");
+    const codigo =
+      fila && fila.querySelector("strong")
+        ? fila.querySelector("strong").textContent.trim()
+        : "";
+    if (!confirm(window.tSeguro("js.residente.confirmar_cancelar", { codigo })))
+      return;
+    const r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {
+      method: "POST",
+    });
+    if (r.ok) location.reload();
+    else {
+      const j = await r.json();
+      alert(j.detail || window.tSeguro("js.residente.no_cancelar"));
+    }
+  }),
+);

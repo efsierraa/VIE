@@ -197,7 +197,7 @@ desbordamiento horizontal.
    método en `app/documentos.py` y en `app/static/js/identificacion.js`. El perfil indica
    qué tipos tienen lector; los que no lo tienen mantienen número manual y foto.
 5. **Pruebas:** agrega casos de normalización de celular, documentos, etiquetas, zona
-   horaria y render del selector. Mantén `python -m pytest -q` y `node --check` en verde.
+   horaria y render del selector. Mantén `python -m pytest -q` y `bun check` en verde.
    Si añades un tipo de documento, agrégalo a `REGISTRO_DOCUMENTOS`, a `_CLAVES_TIPO_UI` y
    a los cuatro catálogos (`doc.tipo.*`, `doc.etiqueta.*`, `error.doc.*_formato` y
    `js.id.*`).
@@ -224,7 +224,7 @@ no muestra países incompletos.
   conjunto dueño (regresión de Colombia y caso Canadá).
 - `tests/test_idiomas.py`: paridad de los cuatro catálogos y claves nuevas de Canadá, `PID`
   y zonas.
-- `tests/test_sintaxis_js.py`: `node --check` de todos los JS.
+- `tests/test_sintaxis_js.py`: `bun check` de todos los JS.
 - `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil`:
-  ejecuta `identificacion.js` en Node con un DOM mínimo y comprueba las opciones y el tipo
+  ejecuta `identificacion.js` en Bun con un DOM mínimo y comprueba las opciones y el tipo
   por defecto cuando falta el perfil o `tipos`.

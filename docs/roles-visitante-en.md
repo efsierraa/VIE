@@ -65,11 +65,7 @@ The tables in `/guarda`, `/residente`, and `/admin/historial` show the readable 
 
 ```powershell
 .venv\Scripts\python -m pytest tests/test_roles_visitante.py tests/test_sintaxis_js.py -q
-node --check app/static/app.js
-node --check app/static/js/guarda_ingresos.js
-node --check app/static/js/residente.js
-node --check app/static/js/admin_historial.js
-node --check app/static/js/porteria.js
+bun check
 ```
 
 `tests/test_roles_visitante.py` covers options in the forms, creating with each category, normalized "Other" detail, validation of empty/long/invalid role, edit clearing the detail when changing category, and the role column in Excel export.

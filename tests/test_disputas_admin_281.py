@@ -675,11 +675,11 @@ def test_insignia_disputas_en_todas_las_paginas_de_admin(client, esc):
 
 
 def test_sintaxis_js_del_centro():
-    if shutil.which("node") is None:
-        pytest.skip("node no está instalado")
+    if shutil.which("bun") is None:
+        pytest.skip("bun no está instalado")
     r = subprocess.run(
-        ["node", "--check", "app/static/js/admin_disputas.js"],
+        ["bun", "check", "--no-script", "--no-follow-imports", "app/static/js/admin_disputas.js"],
         capture_output=True,
         text=True,
     )
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr

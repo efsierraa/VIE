@@ -140,10 +140,10 @@ def test_resumen_de_guia_en_registrar_paquete(client):
 
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "function refrescarResumenGuia" in js
-    assert "refrescarResumenGuia({anunciar: false});" in js
+    assert "refrescarResumenGuia({ anunciar: false });" in js
     assert "Sin guía capturada" not in js  # el copy se edita solo en la plantilla
     assert "Guía capturada:" not in js
-    assert "refrescarResumenGuia({anunciar: false})" in js  # el tecleo no satura la región viva
+    assert "refrescarResumenGuia({ anunciar: false })" in js  # el tecleo no satura la región viva
     assert '"#guia-form"' not in js  # el destino sale de formGuia.id
 
 

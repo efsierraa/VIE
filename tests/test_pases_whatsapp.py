@@ -203,7 +203,7 @@ def test_whatsapp_sin_condicionar_al_celular(client):
 
     app = open("app/static/app.js", encoding="utf-8").read()
     catalogo = open("app/i18n/es.json", encoding="utf-8").read()
-    assert "navigator.share({files: [archivo], text: texto})" in app  # imagen + texto juntos
+    assert "navigator.share({ files: [archivo], text: texto })" in app  # imagen + texto juntos
     assert "wa.me" not in app  # sin enlaces sospechosos ni solo-texto
     assert "ClipboardItem" not in app  # ya no depende de que el usuario pegue
     # el respaldo también es completo: descarga + texto copiado

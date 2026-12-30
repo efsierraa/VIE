@@ -1,12 +1,11 @@
 # Versiones de herramientas del proyecto.
-# Uso: `mise install` (o `mise use`) deja disponibles Python y Node.
-# Python se lee de `.python-version`; Node se fija aquí en 22.22.3, un valor
-# concreto dentro del rango de `engines.node` en package.json (^22.22.3 || >=24.8).
-# Alternativa equivalente: pyenv + nvm leyendo `.python-version` y package.json.
-# Mantener la versión de uv alineada con `version:` de setup-uv en .github/workflows/.
+# Uso: `mise install` (o `mise use`) deja disponibles Python y Bun.
+# Python se lee de `.python-version`; Bun se fija aquí en 1.5.0, igual que
+# `packageManager` y `engines.bun` en package.json.
+# Alternativa equivalente: pyenv + instalación de Bun desde https://bun.sh
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
 
 [tools]
-node = "22.22.3"
+bun = "1.5.0"
 uv = "0.14.0"

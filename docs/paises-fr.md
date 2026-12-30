@@ -81,7 +81,7 @@ Les tests de `tests/test_paises.py` vérifient le sélecteur, la puce et la rech
 2. **Profil :** créez son `PerfilPais` dans `PERFILES` avec préfixe (un à trois chiffres), longueurs de cellulaire, `movil_nacional_empieza` (vide si le pays ne sépare pas de préfixe mobile), `ambiguo_nacional` (vrai seulement si un numéro national commençant par l’indicatif doit rester ambigu), zone horaire, placeholder et textes d’aide dans les quatre catalogues de langue.
 3. **Catalogue :** ajoutez le code à `PAISES_HABILITADOS` dans l’ordre où il doit apparaître dans le sélecteur.
 4. **Lecteur :** si le pays a besoin d’un format de code que VIE ne lit pas encore, ajoutez la méthode dans `app/documentos.py` et `app/static/js/identificacion.js`. Le profil indique quels types ont un lecteur; ceux qui n’en ont pas gardent le numéro manuel et la photo.
-5. **Tests :** ajoutez des cas pour la normalisation des cellulaires, les pièces, les étiquettes, la zone horaire et le rendu du sélecteur. Gardez `python -m pytest -q` et `node --check` en vert.
+5. **Tests :** ajoutez des cas pour la normalisation des cellulaires, les pièces, les étiquettes, la zone horaire et le rendu du sélecteur. Gardez `python -m pytest -q` et `bun check` en vert.
 6. **Documentation :** mettez à jour ce fichier, `docs/documentos-identidad.md`, `docs/whatsapp-twilio.md`, `README.md` et `/acerca`, en espagnol, anglais, portugais et français.
 
 Ne faites pas entrer un pays dans le catalogue sans profil, validations, tests et documentation : l’application n’affiche pas de pays incomplets.
@@ -92,5 +92,5 @@ Ne faites pas entrer un pays dans le catalogue sans profil, validations, tests e
 - `tests/test_zona_horaria.py` : zone par défaut et zones sélectionnées du Canada, validation, options traduites et changement de pays.
 - `tests/test_paquetes_csv_244.py` : l’importation CSV valide le cellulaire avec le profil de l’immeuble propriétaire (régression de la Colombie et cas Canada).
 - `tests/test_idiomas.py` : parité des quatre catalogues et nouvelles clés pour le Canada, `PID` et les zones.
-- `tests/test_sintaxis_js.py` : `node --check` pour chaque fichier JS.
-- `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil` : exécute `identificacion.js` dans Node avec un DOM minimal et vérifie les options et le type par défaut quand le profil ou `tipos` manque.
+- `tests/test_sintaxis_js.py` : `bun check` pour chaque fichier JS.
+- `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil` : exécute `identificacion.js` dans Bun avec un DOM minimal et vérifie les options et le type par défaut quand le profil ou `tipos` manque.

@@ -205,7 +205,7 @@ automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener l
 
 Todo conflicto de merge o rebase se resuelve automáticamente en la rama de trabajo. El
 agente o worker rebasa o integra la base vigente, resuelve cada conflicto conservando la
-intención de ambos cambios, ejecuta las pruebas, `node --check` sobre los JavaScript
+intención de ambos cambios, ejecuta las pruebas, `bun check` sobre los JavaScript
 modificados y el ciclo de OpenCodeReview, y continúa sin pedir al mantenedor que resuelva
 conflictos.
 
@@ -419,6 +419,29 @@ documentación bilingüe (español e inglés) y el plan o resultados del piloto 
 [`docs/modo-asamblea.md`](docs/modo-asamblea.md); no se presenta como mejora de
 exactitud sin medición a igual presupuesto.
 
+## Herramientas JS/TS con Bun
+
+El código JavaScript/TypeScript del repo —frontend estático, `scripts/restauracion/`,
+`tests/js/`, `tests/e2e/` y `e2e.config.ts`— usa Bun 1.5.0. Node y npm no forman parte del
+flujo: `package.json` declara los scripts y `bunfig.toml` configura lint, formato y
+descubrimiento de pruebas; `bun.lock` se versiona.
+
+```txt
+bun install --frozen-lockfile   # instala dependencias desde bun.lock
+bun test                        # pruebas unitarias de tests/js/*.test.js
+bun lint                        # lint de JS/TS del proyecto
+bun check                       # sintaxis de los JS de tsconfig.json y tipos de los TS
+bun fmt                         # formatea JS/TS
+bun fmt --check                 # verifica el formato (comando de CI)
+```
+
+`bun lint` ignora `.agents/` y `app/static/js/vendor/`. Los scripts del navegador son
+clásicos y comparten globals entre archivos; los globals compartidos se declaran en
+`[lint.globals]` de `bunfig.toml`. `bun check` incluye los JS con `allowJs` y
+`checkJs = false` (valida sintaxis) y los archivos TypeScript con `strict`. La suite de
+pytest del backend invoca `bun -e` (o `bun check` para sintaxis) para ejecutar los módulos
+JavaScript; uvicorn y el resto de Python siguen con uv.
+
 ## Frontend
 
 El Zen de Python es la regla de estilo del frontend. Aplica a todo código nuevo o
@@ -486,8 +509,8 @@ concreto. No escribe una solución ad hoc ni añade una dependencia sin revisar 
 guía aplicable. La skill no aplica a backend, infraestructura, scripts de CI ni pruebas.
 
 ```txt
-npx -y modern-web-guidance@latest search "<patrón>"
-npx -y modern-web-guidance@latest retrieve "<id>"
+bunx modern-web-guidance@latest search "<patrón>"
+bunx modern-web-guidance@latest retrieve "<id>"
 ```
 
 Política de compatibilidad del navegador:
@@ -507,7 +530,7 @@ fallbacks deliberados. No se edita código seguro ni se fuerza un resultado vac�
 Para actualizar la skill:
 
 ```txt
-npx -y modern-web-guidance@latest update --telemetry=false
+bunx modern-web-guidance@latest update --telemetry=false
 ```
 
 El lockfile, `.agents/skills/modern-web-guidance/` y `.mwgrc` se versionan en la misma PR.
@@ -522,9 +545,10 @@ fijada en `skills-lock.json`. La guía operativa y el ejemplo de VIE están en
 
 Antes de crear, migrar o depurar una prueba end-to-end, el agente carga `skill://e2e` y
 lee la documentación versionada en `node_modules/e2e/docs/` para la versión instalada.
-Las pruebas viven en `tests/e2e/*.e2e.ts` y se ejecutan con `npm run test:e2e` (o
-`npx e2e run`). Las pruebas de CI no usan pasos de agente ni modelos: solo localizadores y
-aserciones deterministas; la telemetría se desactiva con `E2E_TELEMETRY_DISABLED=1`.
+Las pruebas viven en `tests/e2e/*.e2e.ts` y se ejecutan con `bun run test:e2e` (o
+`bunx --no-install e2e run`). Las pruebas de CI no usan pasos de agente ni modelos: solo
+localizadores y aserciones deterministas; la telemetría se desactiva con
+`E2E_TELEMETRY_DISABLED=1`.
 
 La configuración `e2e.config.ts` levanta `tests/e2e/fixture_server.py` con SQLite aislada
 en `ignored/`, un administrador de prueba y las variables de notificaciones vacías. No se

@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM"],
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "types": ["bun", "node"]
+  },
+  "include": [
+    "e2e.config.ts",
+    "tests/e2e/**/*.ts",
+    "tests/js/**/*.js",
+    "app/static/app.js",
+    "app/static/sw.js",
+    "app/static/js/*.js",
+    "scripts/restauracion/*.js"
+  ],
+  "exclude": ["node_modules", "app/static/js/vendor", ".agents"]
+}

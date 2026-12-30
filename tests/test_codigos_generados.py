@@ -89,7 +89,7 @@ def _payload_de_imagen(data_uri):
     imagen = Image.open(io.BytesIO(base64.b64decode(data_uri.split(",", 1)[1]))).convert("L")
     # La barra central ocupa desde y=14 hasta y=14+96 en el generador.
     fila = list(imagen.crop((0, 62, imagen.width, 63)).tobytes())
-    r = subprocess.run(["node", "-e", SCRIPT_BARCODE], input=json.dumps(fila), capture_output=True, text=True)
+    r = subprocess.run(["bun", "-e", SCRIPT_BARCODE], input=json.dumps(fila), capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)["contenido"]
 
@@ -438,7 +438,7 @@ def test_qr_de_visita_y_paquete_se_escanean_y_el_qr_de_residente_es_entrega_segu
         _fijar_formato("barras")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_pase_de_visita_en_codigo_de_barras_se_escanea(client):
     login(client, "residente1")
     j = _crear_visita(client)
@@ -473,7 +473,7 @@ def test_pase_de_visita_en_codigo_de_barras_se_escanea(client):
         _borrar_visita(uuid)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_lectura_acepta_barras_y_qr_aunque_cambie_la_configuracion(client):
     login(client, "residente1")
     visita_barras = _crear_visita(client, "Visita Barras")
@@ -501,7 +501,7 @@ def test_lectura_acepta_barras_y_qr_aunque_cambie_la_configuracion(client):
         _fijar_formato("barras")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_qr_de_paquete_en_codigo_de_barras_es_alternativa(client):
     paquete = _crear_paquete(client, "paquete código")
     try:

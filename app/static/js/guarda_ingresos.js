@@ -8,7 +8,9 @@ let procesandoLectorUsb = false;
 let capturadorLectorUsb = null;
 
 function textoLectorUsb() {
-  return mode === "entrada" ? TEXTOS_LECTOR_USB.entrada : TEXTOS_LECTOR_USB.salida;
+  return mode === "entrada"
+    ? TEXTOS_LECTOR_USB.entrada
+    : TEXTOS_LECTOR_USB.salida;
 }
 
 function reiniciarEstadoCamara() {
@@ -47,7 +49,11 @@ async function detenerCamaraVisitante(aviso = "") {
   scanner = null;
   reiniciarEstadoCamara();
   try {
-    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+    await cerrarEscaner(detector, {
+      btnDetener: "#btn-detener-camara",
+      btnAbrir: "#btn-cam",
+      contenedor: "#reader",
+    });
   } catch (err) {
     console.error("cerrar escáner:", err);
   }
@@ -69,7 +75,10 @@ async function procesarLecturaLectorUsb(texto) {
       if (input) input.value = "";
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
     } else if (resultado === "ocupado") {
-      if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
+      if (
+        capturadorLectorUsb &&
+        typeof capturadorLectorUsb.reiniciarDedupe === "function"
+      ) {
         capturadorLectorUsb.reiniciarDedupe();
       }
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
@@ -86,7 +95,7 @@ async function procesarLecturaLectorUsb(texto) {
   }
 }
 
-document.getElementById("token-form").addEventListener("submit", async e => {
+document.getElementById("token-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (procesandoLectorUsb) {
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
@@ -103,7 +112,11 @@ document.getElementById("token-form").addEventListener("submit", async e => {
     resultado = await procesarCodigoPorteria(raw);
   } catch (err) {
     console.error("procesar código de pase:", err);
-    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_procesar_codigo")) + '</p>');
+    show(
+      '<p class="alert error">' +
+        esc(window.tSeguro("js.guarda.error_procesar_codigo")) +
+        "</p>",
+    );
   } finally {
     procesandoLectorUsb = false;
   }
@@ -111,7 +124,10 @@ document.getElementById("token-form").addEventListener("submit", async e => {
     input.value = "";
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
   } else if (resultado === "ocupado") {
-    if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
+    if (
+      capturadorLectorUsb &&
+      typeof capturadorLectorUsb.reiniciarDedupe === "function"
+    ) {
       capturadorLectorUsb.reiniciarDedupe();
     }
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
@@ -124,18 +140,25 @@ document.getElementById("token-form").addEventListener("submit", async e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
-  if (typeof iniciarEscanerAmbos !== "function"
-    || typeof crearManejadorErroresEscaneo !== "function"
-    || typeof TEXTO_ERROR_ESCANEO_MANUAL !== "string") {
-    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.lector_camara_no_cargar")) + '</p>');
+  if (
+    typeof iniciarEscanerAmbos !== "function" ||
+    typeof crearManejadorErroresEscaneo !== "function" ||
+    typeof TEXTO_ERROR_ESCANEO_MANUAL !== "string"
+  ) {
+    show(
+      '<p class="alert error">' +
+        esc(window.tSeguro("js.guarda.lector_camara_no_cargar")) +
+        "</p>",
+    );
     return;
   }
   reiniciarEstadoCamara();
   ocultarAvisoCamara();
   try {
-    const alEscanear = async text => {
+    const alEscanear = async (text) => {
       const token = text.trim();
-      if (!scanner || !token || procesandoCamara || token === tokenFallido) return;
+      if (!scanner || !token || procesandoCamara || token === tokenFallido)
+        return;
       const lector = scanner;
       procesandoCamara = true;
       try {
@@ -153,14 +176,22 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         resultado = await procesarCodigoPorteria(token);
       } catch (err) {
         console.error("procesar QR:", err);
-        show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_procesar_codigo")) + '</p>');
+        show(
+          '<p class="alert error">' +
+            esc(window.tSeguro("js.guarda.error_procesar_codigo")) +
+            "</p>",
+        );
       }
-      if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
+      if (scanner !== lector) return; // el operador cerró el visor mientras esperaba
       if (resultado === true) {
         // El acierto cierra el visor.
         scanner = null;
         reiniciarEstadoCamara();
-        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        await cerrarEscaner(lector, {
+          btnDetener: "#btn-detener-camara",
+          btnAbrir: "#btn-cam",
+          contenedor: "#reader",
+        });
         return;
       }
       if (resultado === "terminal") {
@@ -168,7 +199,11 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         // el código. El error no mueve el foco ni la vista.
         scanner = null;
         reiniciarEstadoCamara();
-        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        await cerrarEscaner(lector, {
+          btnDetener: "#btn-detener-camara",
+          btnAbrir: "#btn-cam",
+          contenedor: "#reader",
+        });
         return;
       }
       // Un fallo transitorio no cierra el visor: el mismo QR se ignora hasta retirarlo.
@@ -177,8 +212,13 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       reintentoCamara = setTimeout(async () => {
         reintentoCamara = null;
         if (scanner !== lector) return;
-        try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
-        finally { if (scanner === lector) procesandoCamara = false; }
+        try {
+          await lector.resume();
+        } catch (err) {
+          console.error("reanudar cámara:", err);
+        } finally {
+          if (scanner === lector) procesandoCamara = false;
+        }
       }, MS_REINTENTO_CAMARA);
     };
     // Depende de porteria.js (cargado antes en guarda.html): TEXTO_ERROR_* y
@@ -193,22 +233,34 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     });
     const inicio = await iniciarEscanerAmbos(
       "reader",
-      {fps: 10, qrbox: 250},
+      { fps: 10, qrbox: 250 },
       alEscanear,
-      (nuevo) => { scanner = nuevo; },
+      (nuevo) => {
+        scanner = nuevo;
+      },
       {
         alResultado: reporteErrores.alResultado,
         alError: reporteErrores.alError,
-      }
+      },
     );
     if (!inicio || !inicio.escaner || !scanner) {
       const fallido = scanner;
       scanner = null;
       reiniciarEstadoCamara();
       try {
-        await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
-      } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_iniciar_camara")) + '</p>');
+        await cerrarEscaner(fallido, {
+          btnDetener: "#btn-detener-camara",
+          btnAbrir: "#btn-cam",
+          contenedor: "#reader",
+        });
+      } catch (cerrarErr) {
+        console.error("cerrar escáner:", cerrarErr);
+      }
+      show(
+        '<p class="alert error">' +
+          esc(window.tSeguro("js.guarda.error_iniciar_camara")) +
+          "</p>",
+      );
       return;
     }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
@@ -220,18 +272,30 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     scanner = null;
     reiniciarEstadoCamara();
     try {
-      await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
-    } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_iniciar_camara")) + '</p>');
+      await cerrarEscaner(fallido, {
+        btnDetener: "#btn-detener-camara",
+        btnAbrir: "#btn-cam",
+        contenedor: "#reader",
+      });
+    } catch (cerrarErr) {
+      console.error("cerrar escáner:", cerrarErr);
+    }
+    show(
+      '<p class="alert error">' +
+        esc(window.tSeguro("js.guarda.error_iniciar_camara")) +
+        "</p>",
+    );
   }
 });
 
 // Detener la cámara con la ✕ de la esquina
-document.getElementById("btn-detener-camara").addEventListener("click", async () => {
-  await detenerCamaraVisitante();
-});
+document
+  .getElementById("btn-detener-camara")
+  .addEventListener("click", async () => {
+    await detenerCamaraVisitante();
+  });
 
-document.getElementById("manual-form").addEventListener("submit", async e => {
+document.getElementById("manual-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
   const emailInputManual = e.target.querySelector('[name="visitor_email"]');
@@ -241,27 +305,45 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     data.visitor_email = emailManual;
   }
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
-  let docManual = null;
+  let docManual;
   try {
     docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
   } catch (err) {
     console.error("leer identificación:", err);
-    show('<p class="alert error">' + esc(window.tSeguro("js.comun.error_leer_id")) + '</p>');
+    show(
+      '<p class="alert error">' +
+        esc(window.tSeguro("js.comun.error_leer_id")) +
+        "</p>",
+    );
     return;
   }
   if (!docManual || !docManual.numero) {
     if (window.Identificacion) {
-      Identificacion.marcarError(e.target, window.tSeguro("error.doc.numero_requerido"));
+      Identificacion.marcarError(
+        e.target,
+        window.tSeguro("error.doc.numero_requerido"),
+      );
     } else {
-      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.falta_numero_documento")) + '</p>');
+      show(
+        '<p class="alert error">' +
+          esc(window.tSeguro("js.guarda.falta_numero_documento")) +
+          "</p>",
+      );
     }
     return;
   }
   if (!window.Identificacion || !Identificacion.evidenciaPresente(docManual)) {
     if (window.Identificacion) {
-      Identificacion.marcarError(e.target, window.tSeguro("js.guarda.falta_evidencia"));
+      Identificacion.marcarError(
+        e.target,
+        window.tSeguro("js.guarda.falta_evidencia"),
+      );
     } else {
-      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.falta_evidencia")) + '</p>');
+      show(
+        '<p class="alert error">' +
+          esc(window.tSeguro("js.guarda.falta_evidencia")) +
+          "</p>",
+      );
     }
     return;
   }
@@ -276,11 +358,23 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
   let r;
   let j;
   try {
-    r = await fetch("/api/visits/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    r = await fetch("/api/visits/manual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
     j = await leerJson(r);
   } catch (error) {
     console.error("entrada manual:", error);
-    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.no_registrar_entrada_red", {conexion: AVISO_SIN_CONEXION})) + '</p>');
+    show(
+      '<p class="alert error">' +
+        esc(
+          window.tSeguro("js.guarda.no_registrar_entrada_red", {
+            conexion: AVISO_SIN_CONEXION,
+          }),
+        ) +
+        "</p>",
+    );
     return;
   }
   if (r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string") {
@@ -289,27 +383,77 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
       codigo: v.short_code,
       pie: window.tSeguro("guarda.pase_vigente_1h"),
     });
-    const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
-    const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
-    const avisos = parrafoAvisos(lineasAvisos(j.aviso, {
-      correoIndicado: Boolean(String(data.visitor_email || "").trim()),
-    }));
-    const correoVisitante = j.tiene_email === true && v.visitor_email
-      ? '<p class="hint">' + esc(window.tSeguro("comun.correo_visitante")) + ': ' + esc(v.visitor_email) + '</p>'
-      : "";
-    show('<p class="alert ok">' + esc(j.message) + '. ' + esc(window.tSeguro("js.guarda.entrega_el_pase")) + '</p>' +
-      avisos + correoVisitante +
-      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.tSeguro("js.guarda.codigo_pase_alt")) + '"' + claseFormato + '></div>' +
-      '<p class="short-code">' + esc(window.tSeguro("comun.codigo_porteria")) + ' <strong>' + esc(v.short_code) + '</strong></p>' +
-      '<p class="hint">' + esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) + '</p>' +
-      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">' + esc(window.tSeguro("comun.descargar_codigo")) + '</a></div>');
+    const btnWa =
+      '<button type="button" class="button" id="btn-wa-manual">' +
+      esc(window.tSeguro("comun.enviar_whatsapp")) +
+      "</button>";
+    const claseFormato =
+      j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
+    const avisos = parrafoAvisos(
+      lineasAvisos(j.aviso, {
+        correoIndicado: Boolean(String(data.visitor_email || "").trim()),
+      }),
+    );
+    const correoVisitante =
+      j.tiene_email === true && v.visitor_email
+        ? '<p class="hint">' +
+          esc(window.tSeguro("comun.correo_visitante")) +
+          ": " +
+          esc(v.visitor_email) +
+          "</p>"
+        : "";
+    show(
+      '<p class="alert ok">' +
+        esc(j.message) +
+        ". " +
+        esc(window.tSeguro("js.guarda.entrega_el_pase")) +
+        "</p>" +
+        avisos +
+        correoVisitante +
+        '<div class="qr-box"><img src="' +
+        j.qr_data_uri +
+        '" alt="' +
+        esc(window.tSeguro("js.guarda.codigo_pase_alt")) +
+        '"' +
+        claseFormato +
+        "></div>" +
+        '<p class="short-code">' +
+        esc(window.tSeguro("comun.codigo_porteria")) +
+        " <strong>" +
+        esc(v.short_code) +
+        "</strong></p>" +
+        '<p class="hint">' +
+        esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) +
+        "</p>" +
+        '<div class="row">' +
+        btnWa +
+        '<a class="button" download="pase-vie-' +
+        esc(v.short_code) +
+        '.png" href="' +
+        j.qr_data_uri +
+        '">' +
+        esc(window.tSeguro("comun.descargar_codigo")) +
+        "</a></div>",
+    );
     e.target.reset();
     if (window.Identificacion) Identificacion.reiniciar(e.target);
-    sincronizarRolVisitante(document.getElementById("rol-manual"), document.getElementById("rol-manual-otro-campo"));
-    document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
+    sincronizarRolVisitante(
+      document.getElementById("rol-manual"),
+      document.getElementById("rol-manual-otro-campo"),
+    );
+    document
+      .getElementById("btn-wa-manual")
+      .addEventListener("click", () =>
+        enviarPaseWhatsapp(
+          j.qr_data_uri,
+          texto,
+          "pase-vie-" + v.short_code + ".png",
+        ),
+      );
   } else {
-    const mensaje = j.detail || window.tSeguro("js.guarda.no_registrar_entrada");
-    show('<p class="alert error">' + esc(mensaje) + '</p>');
+    const mensaje =
+      j.detail || window.tSeguro("js.guarda.no_registrar_entrada");
+    show('<p class="alert error">' + esc(mensaje) + "</p>");
   }
 });
 
@@ -330,100 +474,138 @@ if (paseCard) {
     });
   }
 
-  document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
-    let r;
-    let j;
-    try {
-      r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
-      j = await leerJson(r);
-    } catch (error) {
-      console.error("abrir pase:", error);
-      alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
-      return;
-    }
-    if (!(r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string")) {
-      alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
-      return;
-    }
-    const v = j.visit;
-    const paseImg = document.getElementById("pase-img");
-    paseImg.src = j.qr_data_uri;
-    aplicarFormatoCodigoImg(paseImg, j.formato_codigo);
-    document.getElementById("pase-codigo").textContent = v.short_code;
-    document.getElementById("pase-descargar").href = j.qr_data_uri;
-    document.getElementById("pase-descargar").download = "pase-vie-" + v.short_code + ".png";
-    const texto = textoPaseVisita(v, {
-      codigo: v.short_code,
-      pie: window.tSeguro("guarda.pase_un_solo_uso"),
-    });
-    const wa = document.getElementById("pase-wa");
-    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
-    pintarCorreoPaseVisita(j.aviso, j.tiene_email, v.uuid || btn.dataset.verqr);
-    paseCard.classList.remove("hidden");
-    irAlResultado(paseCard);
-  }));
+  document.querySelectorAll("[data-verqr]").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      let r;
+      let j;
+      try {
+        r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+        j = await leerJson(r);
+      } catch (error) {
+        console.error("abrir pase:", error);
+        alert(
+          window.tSeguro("js.residente.no_abrir_pase", {
+            conexion: AVISO_SIN_CONEXION,
+          }),
+        );
+        return;
+      }
+      if (!(r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string")) {
+        alert(
+          j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"),
+        );
+        return;
+      }
+      const v = j.visit;
+      const paseImg = document.getElementById("pase-img");
+      paseImg.src = j.qr_data_uri;
+      aplicarFormatoCodigoImg(paseImg, j.formato_codigo);
+      document.getElementById("pase-codigo").textContent = v.short_code;
+      document.getElementById("pase-descargar").href = j.qr_data_uri;
+      document.getElementById("pase-descargar").download =
+        "pase-vie-" + v.short_code + ".png";
+      const texto = textoPaseVisita(v, {
+        codigo: v.short_code,
+        pie: window.tSeguro("guarda.pase_un_solo_uso"),
+      });
+      const wa = document.getElementById("pase-wa");
+      wa.onclick = () =>
+        enviarPaseWhatsapp(
+          j.qr_data_uri,
+          texto,
+          "pase-vie-" + v.short_code + ".png",
+        );
+      pintarCorreoPaseVisita(
+        j.aviso,
+        j.tiene_email,
+        v.uuid || btn.dataset.verqr,
+      );
+      paseCard.classList.remove("hidden");
+      irAlResultado(paseCard);
+    }),
+  );
 }
 
 // Edición de ingresos manuales (gracia de 1 hora)
 const editCard = document.getElementById("edit-visita-card");
 const editForm = document.getElementById("edit-visita-form");
 if (editCard && editForm) {
-  document.querySelectorAll("[data-editar-visita]").forEach(btn => btn.addEventListener("click", () => {
-    editForm.dataset.uuid = btn.dataset.editarVisita;
-    document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
-    document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
-    document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
-    const tipoGuardado = String(btn.dataset.idtipo || "").trim().toUpperCase();
-    const tipoOriginal = tipoGuardado
-      || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "")
-      || "CC";
-    editForm.dataset.tipoOriginal = tipoOriginal;
-    if (window.Identificacion) {
-      Identificacion.establecer(editForm, {
-        tipo: tipoOriginal,
-        numero: btn.dataset.idnum || "",
-        evidenciaPrevia: btn.dataset.idmetodo || "",
-        fotoUrl: btn.dataset.fotoUrl || "",
-      });
-    } else {
-      const idInput = typeof window.campoNumeroEdicion === "function"
-        ? window.campoNumeroEdicion(editForm)
-        : editForm.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
-      if (!idInput) {
-        alert(window.tSeguro("js.comun.error_leer_id"));
-        return;
-      }
-      idInput.value = btn.dataset.idnum || "";
-      if (typeof window.aplicarTipoEdicion === "function") {
-        window.aplicarTipoEdicion(editForm, tipoOriginal);
+  document.querySelectorAll("[data-editar-visita]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      editForm.dataset.uuid = btn.dataset.editarVisita;
+      document.getElementById("edit-v-nombres").value =
+        btn.dataset.nombres || "";
+      document.getElementById("edit-v-apellidos").value =
+        btn.dataset.apellidos || "";
+      document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
+      const tipoGuardado = String(btn.dataset.idtipo || "")
+        .trim()
+        .toUpperCase();
+      const tipoOriginal =
+        tipoGuardado ||
+        (typeof window.tipoPorDefectoDocumento === "function"
+          ? window.tipoPorDefectoDocumento()
+          : "") ||
+        "CC";
+      editForm.dataset.tipoOriginal = tipoOriginal;
+      if (window.Identificacion) {
+        Identificacion.establecer(editForm, {
+          tipo: tipoOriginal,
+          numero: btn.dataset.idnum || "",
+          evidenciaPrevia: btn.dataset.idmetodo || "",
+          fotoUrl: btn.dataset.fotoUrl || "",
+        });
       } else {
-        const tipoSel = editForm.querySelector("[data-id-tipo], select[name=id_tipo]");
-        if (tipoSel && tipoOriginal) tipoSel.value = tipoOriginal;
+        const idInput =
+          typeof window.campoNumeroEdicion === "function"
+            ? window.campoNumeroEdicion(editForm)
+            : editForm.querySelector(
+                "[data-id-numero], input[name=id_number], #edit-v-id",
+              );
+        if (!idInput) {
+          alert(window.tSeguro("js.comun.error_leer_id"));
+          return;
+        }
+        idInput.value = btn.dataset.idnum || "";
+        if (typeof window.aplicarTipoEdicion === "function") {
+          window.aplicarTipoEdicion(editForm, tipoOriginal);
+        } else {
+          const tipoSel = editForm.querySelector(
+            "[data-id-tipo], select[name=id_tipo]",
+          );
+          if (tipoSel && tipoOriginal) tipoSel.value = tipoOriginal;
+        }
       }
-    }
-    const editCel = document.getElementById("edit-v-cel");
-    editCel.value = btn.dataset.cel || "";
-    const editEmail = document.getElementById("edit-v-email");
-    if (editEmail) editEmail.value = btn.dataset.email || "";
-    editForm.dataset.emailOriginal = btn.dataset.email || "";
-    const rol = document.getElementById("edit-v-rol");
-    const rolOtro = document.getElementById("edit-v-rol-otro");
-    rol.value = btn.dataset.rol || "visitante";
-    rolOtro.value = btn.dataset.rolOtro || "";
-    sincronizarRolVisitante(rol, document.getElementById("edit-v-rol-otro-campo"));
-    asignarCampo("edit-v-torre", btn.dataset.torre || "");
-    document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
-    editCard.classList.remove("hidden");
-    editCard.scrollIntoView({behavior: "smooth"});
-  }));
-  editForm.addEventListener("submit", async e => {
+      const editCel = document.getElementById("edit-v-cel");
+      editCel.value = btn.dataset.cel || "";
+      const editEmail = document.getElementById("edit-v-email");
+      if (editEmail) editEmail.value = btn.dataset.email || "";
+      editForm.dataset.emailOriginal = btn.dataset.email || "";
+      const rol = document.getElementById("edit-v-rol");
+      const rolOtro = document.getElementById("edit-v-rol-otro");
+      rol.value = btn.dataset.rol || "visitante";
+      rolOtro.value = btn.dataset.rolOtro || "";
+      sincronizarRolVisitante(
+        rol,
+        document.getElementById("edit-v-rol-otro-campo"),
+      );
+      asignarCampo("edit-v-torre", btn.dataset.torre || "");
+      document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
+      editCard.classList.remove("hidden");
+      editCard.scrollIntoView({ behavior: "smooth" });
+    }),
+  );
+  editForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     let docEdit = null;
     let errorLectura = false;
     try {
       if (typeof window.documentoEdicionVisita === "function") {
         docEdit = window.documentoEdicionVisita(editForm);
-      } else if (window.Identificacion && typeof window.Identificacion.leer === "function") {
+      } else if (
+        window.Identificacion &&
+        typeof window.Identificacion.leer === "function"
+      ) {
         docEdit = window.Identificacion.leer(editForm);
       }
     } catch (err) {
@@ -440,31 +622,57 @@ if (editCard && editForm) {
     }
     const celularEdit = document.getElementById("edit-v-cel").value.trim();
     const emailInputEdit = document.getElementById("edit-v-email");
-    const emailEdit = emailInputEdit ? validarEmailOpcional(emailInputEdit) : "";
+    const emailEdit = emailInputEdit
+      ? validarEmailOpcional(emailInputEdit)
+      : "";
     if (emailEdit === null) return;
     if (!exigirContactoVisita(celularEdit, emailEdit)) return;
     const emailOriginal = (editForm.dataset.emailOriginal || "").toLowerCase();
     let r;
     let j;
     try {
-      const datos = conTorreConfigurada({
-        visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
-        visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
-        subject: document.getElementById("edit-v-asunto").value,
-        ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
-          ? datosDocumentoVisita(docEdit)
-          : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
-        visitor_celular: celularEdit,
-        ...(emailEdit.toLowerCase() !== emailOriginal ? {visitor_email: emailEdit} : {}),
-        visitor_role: document.getElementById("edit-v-rol").value,
-        visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
-        apartment: document.getElementById("edit-v-apto").value,
-      }, "edit-v-torre");
-      r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+      const datos = conTorreConfigurada(
+        {
+          visitor_nombres: document
+            .getElementById("edit-v-nombres")
+            .value.trim(),
+          visitor_apellidos: document
+            .getElementById("edit-v-apellidos")
+            .value.trim(),
+          subject: document.getElementById("edit-v-asunto").value,
+          ...(docEdit.sinDocumento
+            ? {}
+            : typeof datosDocumentoVisita === "function"
+              ? datosDocumentoVisita(docEdit)
+              : {
+                  id_number: docEdit.numero,
+                  id_tipo: docEdit.tipo,
+                  id_metodo: docEdit.metodo,
+                  id_firma: docEdit.firma,
+                }),
+          visitor_celular: celularEdit,
+          ...(emailEdit.toLowerCase() !== emailOriginal
+            ? { visitor_email: emailEdit }
+            : {}),
+          visitor_role: document.getElementById("edit-v-rol").value,
+          visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
+          apartment: document.getElementById("edit-v-apto").value,
+        },
+        "edit-v-torre",
+      );
+      r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos),
+      });
       j = await leerJson(r);
     } catch (error) {
       console.error("editar visita:", error);
-      alert(window.tSeguro("js.guarda.no_editar_visita_red", {conexion: AVISO_SIN_CONEXION}));
+      alert(
+        window.tSeguro("js.guarda.no_editar_visita_red", {
+          conexion: AVISO_SIN_CONEXION,
+        }),
+      );
       return;
     }
     if (r.ok && j.ok) location.reload();
@@ -479,8 +687,12 @@ try {
     if (capturadorLectorUsb) capturadorLectorUsb.destruir();
     capturadorLectorUsb = capturador;
     const tokenInput = document.getElementById("token-input");
-    if (tokenInput && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches) {
-      tokenInput.focus({preventScroll: true});
+    if (
+      tokenInput &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: fine)").matches
+    ) {
+      tokenInput.focus({ preventScroll: true });
     }
   }
 } catch (err) {

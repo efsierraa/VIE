@@ -537,7 +537,7 @@ idioma y se traducen en la API. Los textos visibles de la página están en `es`
   alterado, `--registrar`, captura solo-logs, estado en `/developer` y
   `AdaptadorEmail.enviar_con_adjuntos`.
 - `tests/test_idiomas.py`: paridad de los cuatro catálogos.
-- `tests/test_sintaxis_js.py`: `node --check`.
+- `tests/test_sintaxis_js.py`: `bun check`.
 - QA visual en [`docs/qa/modo-developer-ia/README.md`](qa/modo-developer-ia/README.md).
 - `tests/test_dataset_escaneo.py` y `datasets/escaneo-guias/validar.py` deben seguir
   en verde sobre la versión curada vigente.

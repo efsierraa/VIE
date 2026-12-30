@@ -4,7 +4,7 @@
 // Salida por configuración: `ok` es el número de ráfagas con lectura exacta por
 // consenso de >=2 filas; el TOTAL final añade `falso` (Code128 válido con otro
 // texto) y `fallo`. El denominador común se imprime en la línea TOTAL.
-// Uso: node scripts/restauracion/bench_estabilizacion.js
+// Uso: bun scripts/restauracion/bench_estabilizacion.js
 "use strict";
 
 const path = require("path");
@@ -14,12 +14,19 @@ if (!global.window || !global.window.EscaneoBarras) {
   require(path.join(RAIZ, "app/static/js/escaneo_barras.js"));
 }
 const util = window.EscaneoBarras && window.EscaneoBarras.utilidades;
-if (!util || typeof util.decodificarCode128 !== "function" || typeof util.calidadCode128 !== "function") {
-  throw new Error("bench_estabilizacion: EscaneoBarras.utilidades no expone decodificarCode128/calidadCode128");
+if (
+  !util ||
+  typeof util.decodificarCode128 !== "function" ||
+  typeof util.calidadCode128 !== "function"
+) {
+  throw new Error(
+    "bench_estabilizacion: EscaneoBarras.utilidades no expone decodificarCode128/calidadCode128",
+  );
 }
 // Patrón Code128 de la guía JTC000282490061 (200 módulos, usado en los
 // cuadros sintéticos). Es el mismo que usan las pruebas del lector.
-const PATRON = "11010000100101101110001101110001010001000110100111011001001110110010011101100110011100101110100110011001110010110010011101110010110010011101100100111011001100111010010011100110110001010001100011101011";
+const PATRON =
+  "11010000100101101110001101110001010001000110100111011001001110110010011101100110011100101110100110011001110010110010011101110010110010011101100100111011001100111010010011100110110001010001100011101011";
 const TEXTO = "JTC000282490061";
 const W = 640;
 const H = 360;
@@ -72,7 +79,8 @@ function crearFondo(rng, texturado) {
     for (let x = 0; x < W; x += 1) {
       let v = 168 + 9 * Math.sin(x / 90 + faseA) + 7 * Math.cos(y / 70 + faseB);
       if (texturado) {
-        v += 22 * Math.sin(x / 17 + y / 23 + faseA * 2) * Math.cos(y / 29 - faseB);
+        v +=
+          22 * Math.sin(x / 17 + y / 23 + faseA * 2) * Math.cos(y / 29 - faseB);
         v += 14 * Math.sin(x / 7 - y / 11 + faseB * 3);
         const tileX = (x * 7 + y * 3) % 97;
         const tileY = (x * 3 + y * 5) % 83;
@@ -95,7 +103,11 @@ function crearCuadroLimpio(modulo, fase, texturado = true) {
   const x0 = Math.round((W - anchoCodigo) / 2);
   const margenX = 22;
   const margenY = 34;
-  for (let y = BANDA_Y0 - margenY; y < BANDA_Y0 + BANDA_ALTO + margenY; y += 1) {
+  for (
+    let y = BANDA_Y0 - margenY;
+    y < BANDA_Y0 + BANDA_ALTO + margenY;
+    y += 1
+  ) {
     if (y < 0 || y >= H) continue;
     const desde = Math.max(0, x0 - margenX - 20);
     const hasta = Math.min(W, x0 + Math.ceil(anchoCodigo) + margenX + 20);
@@ -136,12 +148,15 @@ function muestrearBilineal(base, x, y) {
 // 0.45 Hz y un componente vertical menor. Las amplitudes son fracciones de
 // `amplitud` (px) para que la rejilla de configuraciones se lea como severidad.
 function posicion(t, amplitud, fase) {
-  const tremor = 0.72 * Math.sin(2 * Math.PI * 9.4 * t + fase)
-    + 0.28 * Math.sin(2 * Math.PI * 11.3 * t + fase * 1.7 + 0.8);
+  const tremor =
+    0.72 * Math.sin(2 * Math.PI * 9.4 * t + fase) +
+    0.28 * Math.sin(2 * Math.PI * 11.3 * t + fase * 1.7 + 0.8);
   const lento = 0.35 * Math.sin(2 * Math.PI * 0.45 * t + fase * 0.6);
   const dx = amplitud * (tremor + lento);
-  const dy = amplitud * (0.55 * Math.sin(2 * Math.PI * 10.1 * t + fase * 2.1)
-    + 0.25 * Math.sin(2 * Math.PI * 0.8 * t + fase * 0.4));
+  const dy =
+    amplitud *
+    (0.55 * Math.sin(2 * Math.PI * 10.1 * t + fase * 2.1) +
+      0.25 * Math.sin(2 * Math.PI * 0.8 * t + fase * 0.4));
   return { dx, dy };
 }
 
@@ -177,8 +192,9 @@ function nitidez(cuadro, roi = ROI) {
   for (let y = roi.y0; y < roi.y1; y += 3) {
     const base = y * W;
     for (let x = roi.x0 + 2; x < roi.x1 - 2; x += 3) {
-      suma += Math.abs(cuadro[base + x + 1] - cuadro[base + x - 1])
-        + Math.abs(cuadro[base + x + W] - cuadro[base + x - W]);
+      suma +=
+        Math.abs(cuadro[base + x + 1] - cuadro[base + x - 1]) +
+        Math.abs(cuadro[base + x + W] - cuadro[base + x - W]);
       n += 1;
     }
   }
@@ -232,7 +248,10 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla) {
   const h = refRed.h;
   const ref = refRed.datos;
   const obj = objRed.datos;
-  const radio = Math.max(1, Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)));
+  const radio = Math.max(
+    1,
+    Math.min(radioNivel, Math.floor(Math.min(w, h) / 2)),
+  );
   let mejor = Infinity;
   let bx = 0;
   let by = 0;
@@ -253,7 +272,11 @@ function bloquesGruesos(refRed, objRed, radioNivel, rejilla) {
       }
       if (!n) continue;
       const costo = suma / n;
-      if (costo < mejor) { mejor = costo; bx = dx; by = dy; }
+      if (costo < mejor) {
+        mejor = costo;
+        bx = dx;
+        by = dy;
+      }
     }
   }
   const encontrado = Number.isFinite(mejor);
@@ -277,7 +300,14 @@ function gradientesReducidos(red, factor = 1) {
   return { gx, gy };
 }
 
-function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5) {
+function refinarLK(
+  refRed,
+  objRed,
+  objGrad,
+  inicialX,
+  inicialY,
+  iteraciones = 5,
+) {
   const w = refRed.w;
   const h = refRed.h;
   const ref = refRed.datos;
@@ -290,25 +320,40 @@ function refinarLK(refRed, objRed, objGrad, inicialX, inicialY, iteraciones = 5)
   let sy = inicialY;
   const paso = 2;
   for (let iter = 0; iter < iteraciones; iter += 1) {
-    let gxx = 0; let gxy = 0; let gyy = 0; let gxt = 0; let gyt = 0; let n = 0;
+    let gxx = 0;
+    let gxy = 0;
+    let gyy = 0;
+    let gxt = 0;
+    let gyt = 0;
+    let n = 0;
     for (let y = my; y < h - my; y += paso) {
       for (let x = mx; x < w - mx; x += paso) {
         const ox = x + sx;
         const oy = y + sy;
         if (ox < 1 || oy < 1 || ox > w - 2 || oy > h - 2) continue;
-        const x0 = Math.floor(ox); const y0 = Math.floor(oy);
-        const x1 = x0 + 1; const y1 = y0 + 1;
-        const fx = ox - x0; const fy = oy - y0;
+        const x0 = Math.floor(ox);
+        const y0 = Math.floor(oy);
+        const fx = ox - x0;
+        const fy = oy - y0;
         const base = y0 * w + x0;
-        const a = obj[base]; const b = obj[base + 1];
-        const c = obj[base + w]; const e = obj[base + w + 1];
-        const valor = a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
-        const ga = gxMap[base]; const gb = gxMap[base + 1];
-        const gc = gxMap[base + w]; const ge = gxMap[base + w + 1];
-        const gx = ga + (gb - ga) * fx + (gc - ga) * fy + (ga - gb - gc + ge) * fx * fy;
-        const ha = gyMap[base]; const hb = gyMap[base + 1];
-        const hc = gyMap[base + w]; const he = gyMap[base + w + 1];
-        const gy = ha + (hb - ha) * fx + (hc - ha) * fy + (ha - hb - hc + he) * fx * fy;
+        const a = obj[base];
+        const b = obj[base + 1];
+        const c = obj[base + w];
+        const e = obj[base + w + 1];
+        const valor =
+          a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+        const ga = gxMap[base];
+        const gb = gxMap[base + 1];
+        const gc = gxMap[base + w];
+        const ge = gxMap[base + w + 1];
+        const gx =
+          ga + (gb - ga) * fx + (gc - ga) * fy + (ga - gb - gc + ge) * fx * fy;
+        const ha = gyMap[base];
+        const hb = gyMap[base + 1];
+        const hc = gyMap[base + w];
+        const he = gyMap[base + w + 1];
+        const gy =
+          ha + (hb - ha) * fx + (hc - ha) * fy + (ha - hb - hc + he) * fx * fy;
         if (gx * gx + gy * gy < 9) continue;
         const error = ref[y * w + x] - valor;
         gxx += gx * gx;
@@ -365,10 +410,18 @@ function estimarDesplazamiento(refRed, objRed, radioPx) {
     radioGrueso,
     REJILLA_GRUESA.valor,
   );
-  if (!grueso.encontrado) return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
+  if (!grueso.encontrado)
+    return { dx: 0, dy: 0, costo: Infinity, encontrado: false };
   const inicialX = (grueso.x * PIRAMIDE.grueso) / PIRAMIDE.fino;
   const inicialY = (grueso.y * PIRAMIDE.grueso) / PIRAMIDE.fino;
-  const fino = refinarLK(refRed.fino, objRed.fino, objRed.grad, inicialX, inicialY, 5);
+  const fino = refinarLK(
+    refRed.fino,
+    objRed.fino,
+    objRed.grad,
+    inicialX,
+    inicialY,
+    5,
+  );
   return {
     dx: fino.x * PIRAMIDE.fino,
     dy: fino.y * PIRAMIDE.fino,
@@ -377,7 +430,13 @@ function estimarDesplazamiento(refRed, objRed, radioPx) {
   };
 }
 
-function promediar(cuadros, referencia, desplazamientos, pesos, subpixel = false) {
+function promediar(
+  cuadros,
+  referencia,
+  desplazamientos,
+  pesos,
+  subpixel = false,
+) {
   const n = cuadros.length;
   const acum = new Float32Array(W * H);
   const pesosAcum = new Float32Array(W * H);
@@ -409,13 +468,18 @@ function promediar(cuadros, referencia, desplazamientos, pesos, subpixel = false
       for (let x = ROI.x0; x < ROI.x1; x += 1) {
         const px = x + sx;
         const py = y + sy;
-        let valor = 0;
+        let valor;
         if (px >= 0 && py >= 0 && px <= W - 1 && py <= H - 1) {
-          const x0 = Math.floor(px); const y0 = Math.floor(py);
-          const x1 = Math.min(W - 1, x0 + 1); const y1 = Math.min(H - 1, y0 + 1);
-          const fx = px - x0; const fy = py - y0;
-          const a = cuadro[y0 * W + x0]; const b = cuadro[y0 * W + x1];
-          const c = cuadro[y1 * W + x0]; const d = cuadro[y1 * W + x1];
+          const x0 = Math.floor(px);
+          const y0 = Math.floor(py);
+          const x1 = Math.min(W - 1, x0 + 1);
+          const y1 = Math.min(H - 1, y0 + 1);
+          const fx = px - x0;
+          const fy = py - y0;
+          const a = cuadro[y0 * W + x0];
+          const b = cuadro[y0 * W + x1];
+          const c = cuadro[y1 * W + x0];
+          const d = cuadro[y1 * W + x1];
           valor = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
         } else {
           valor = referencia[y * W + x];
@@ -430,7 +494,8 @@ function promediar(cuadros, referencia, desplazamientos, pesos, subpixel = false
   for (let y = ROI.y0; y < ROI.y1; y += 1) {
     for (let x = ROI.x0; x < ROI.x1; x += 1) {
       const p = y * W + x;
-      if (pesosAcum[p] > 0) salida[p] = Math.round(limitar(acum[p] / pesosAcum[p], 0, 255));
+      if (pesosAcum[p] > 0)
+        salida[p] = Math.round(limitar(acum[p] / pesosAcum[p], 0, 255));
     }
   }
   return salida;
@@ -439,11 +504,16 @@ function promediar(cuadros, referencia, desplazamientos, pesos, subpixel = false
 function pesosDe(puntajes, modo) {
   const max = Math.max(...puntajes);
   if (modo === "igual") return puntajes.map(() => 1);
-  if (modo === "cuadratico") return puntajes.map((s) => Math.pow(Math.max(0.01, s / max), 2));
+  if (modo === "cuadratico")
+    return puntajes.map((s) => Math.pow(Math.max(0.01, s / max), 2));
   const nombreModo = typeof modo === "string" ? modo : "";
   if (nombreModo.startsWith("top")) {
     const k = Number(nombreModo.slice(3)) || 1;
-    const orden = puntajes.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0]).slice(0, k).map(([, i]) => i);
+    const orden = puntajes
+      .map((s, i) => [s, i])
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, k)
+      .map(([, i]) => i);
     return puntajes.map((_, i) => (orden.includes(i) ? 1 : 0));
   }
   return puntajes.map(() => 1);
@@ -465,7 +535,9 @@ function crearCandidatos(cuadros, opciones = {}) {
   if (!Array.isArray(cuadros) || cuadros.length === 0) {
     throw new Error("crearCandidatos: sin cuadros");
   }
-  const puntajes = medir("evaluar_nitidez", () => cuadros.map((c) => nitidez(c)));
+  const puntajes = medir("evaluar_nitidez", () =>
+    cuadros.map((c) => nitidez(c)),
+  );
   const refIdx = puntajes.indexOf(Math.max(...puntajes));
   const ref = cuadros[refIdx];
   const radio = Number.isFinite(opciones.radio)
@@ -478,16 +550,25 @@ function crearCandidatos(cuadros, opciones = {}) {
       desplazamientos.push([0, 0]);
       continue;
     }
-    const est = medir("registro_par", () => estimarDesplazamiento(reducidos[refIdx], reducidos[k], radio));
+    const est = medir("registro_par", () =>
+      estimarDesplazamiento(reducidos[refIdx], reducidos[k], radio),
+    );
     desplazamientos.push(est.encontrado ? [est.dx, est.dy] : [0, 0]);
   }
   // Los desplazamientos se miden respecto de la referencia y se aplican tal
   // cual: `cuadro(x + dx, y + dy)` se muestrea en las coordenadas de la referencia.
-  const armar = (pesos, subpixel = false) => promediar(cuadros, ref, desplazamientos, pesos, subpixel);
-  const igual = medir("alineado_medio", () => armar(pesosDe(puntajes, "igual")));
-  const cuadratico = medir("alineado_ponderado", () => armar(pesosDe(puntajes, "cuadratico")));
+  const armar = (pesos, subpixel = false) =>
+    promediar(cuadros, ref, desplazamientos, pesos, subpixel);
+  const igual = medir("alineado_medio", () =>
+    armar(pesosDe(puntajes, "igual")),
+  );
+  const cuadratico = medir("alineado_ponderado", () =>
+    armar(pesosDe(puntajes, "cuadratico")),
+  );
   const top2 = medir("alineado_top2", () => armar(pesosDe(puntajes, "top2")));
-  const alineadoSubpixel = medir("alineado_subpixel", () => armar(pesosDe(puntajes, "cuadratico"), true));
+  const alineadoSubpixel = medir("alineado_subpixel", () =>
+    armar(pesosDe(puntajes, "cuadratico"), true),
+  );
   // Se compara la nitidez en el interior del ROI, lejos de la costura entre la
   // fusión y la referencia, igual que hace el módulo de producción.
   let margen = 1;
@@ -507,9 +588,11 @@ function crearCandidatos(cuadros, opciones = {}) {
       y1: ROI.y1 - margen,
     };
   }
-  const elegido = medir("alineado_selector", () => (
-    nitidez(cuadratico, roiNitidez) >= nitidez(ref, roiNitidez) * 1.02 ? cuadratico : ref
-  ));
+  const elegido = medir("alineado_selector", () =>
+    nitidez(cuadratico, roiNitidez) >= nitidez(ref, roiNitidez) * 1.02
+      ? cuadratico
+      : ref,
+  );
   return {
     crudo: cuadros[cuadros.length - 1],
     promedio: medir("promedio", () => promedioSimple(cuadros)),
@@ -534,8 +617,12 @@ function fft(re, im, inverso) {
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) {
-      let t = re[i]; re[i] = re[j]; re[j] = t;
-      t = im[i]; im[i] = im[j]; im[j] = t;
+      let t = re[i];
+      re[i] = re[j];
+      re[j] = t;
+      t = im[i];
+      im[i] = im[j];
+      im[j] = t;
     }
   }
   for (let len = 2; len <= n; len <<= 1) {
@@ -669,7 +756,9 @@ function decodificarCuadro(cuadro) {
 }
 
 function decodificarCuadroFba(cuadros, potencia = 2) {
-  const textos = posicionesFilas().map((y) => leerMejorFila(filaFba(cuadros, y, potencia)));
+  const textos = posicionesFilas().map((y) =>
+    leerMejorFila(filaFba(cuadros, y, potencia)),
+  );
   return evaluarConsenso(textos);
 }
 
@@ -680,22 +769,52 @@ function simular(cfg, opciones = {}) {
     }
   }
   const rng = azar32(cfg.semilla || 12345);
-  const base = crearCuadroLimpio(cfg.modulo, cfg.fase || 0.3, cfg.texturado !== false);
-  const intentos = Math.max(1, Math.floor(Number.isFinite(opciones.intentos) ? opciones.intentos : 25));
-  const ventana = Math.max(1, Math.min(intentos, Math.floor(Number.isFinite(opciones.ventana) ? opciones.ventana : 3)));
-  if (intentos <= ventana) throw new Error("simular: intentos debe ser mayor que ventana");
-  const fps = Math.max(1, Math.floor(Number.isFinite(opciones.fps) ? opciones.fps : 30));
-  const inicial = Math.max(ventana, Math.min(intentos - 1, Math.floor(Number.isFinite(opciones.inicial) ? opciones.inicial : 4)));
+  const base = crearCuadroLimpio(
+    cfg.modulo,
+    cfg.fase || 0.3,
+    cfg.texturado !== false,
+  );
+  const intentos = Math.max(
+    1,
+    Math.floor(Number.isFinite(opciones.intentos) ? opciones.intentos : 25),
+  );
+  const ventana = Math.max(
+    1,
+    Math.min(
+      intentos,
+      Math.floor(Number.isFinite(opciones.ventana) ? opciones.ventana : 3),
+    ),
+  );
+  if (intentos <= ventana)
+    throw new Error("simular: intentos debe ser mayor que ventana");
+  const fps = Math.max(
+    1,
+    Math.floor(Number.isFinite(opciones.fps) ? opciones.fps : 30),
+  );
+  const inicial = Math.max(
+    ventana,
+    Math.min(
+      intentos - 1,
+      Math.floor(Number.isFinite(opciones.inicial) ? opciones.inicial : 4),
+    ),
+  );
   const intervaloIntento = 0.15;
-  const cuadrosTotales = Math.ceil((intentos * intervaloIntento * fps)) + ventana + 1;
+  const cuadrosTotales =
+    Math.ceil(intentos * intervaloIntento * fps) + ventana + 1;
   const fotogramas = [];
   for (let i = 0; i < cuadrosTotales; i += 1) {
     fotogramas.push(capturar(base, i / fps, cfg, rng));
   }
   const conteo = {};
   const nombres = opciones.nombres || [
-    "crudo", "promedio", "nitido", "alineado_medio", "alineado_ponderado",
-    "alineado_top2", "alineado_subpixel", "alineado_selector",
+    "crudo",
+    "promedio",
+    "nitido",
+    "alineado_medio",
+    "alineado_ponderado",
+    "alineado_top2",
+    "alineado_subpixel",
+    "alineado_selector",
   ];
   if (nombres.includes("fba") && !opciones.conFba) {
     throw new Error('simular: "fba" en nombres requiere conFba: true');
@@ -714,7 +833,8 @@ function simular(cfg, opciones = {}) {
     );
     const ring = fotogramas.slice(indice - ventana + 1, indice + 1);
     const salidas = crearCandidatos(ring, { radio: opciones.radio });
-    for (const nombre of nombresCandidatos) anotar(nombre, decodificarCuadro(salidas[nombre]));
+    for (const nombre of nombresCandidatos)
+      anotar(nombre, decodificarCuadro(salidas[nombre]));
     if (opciones.conFba) anotar("fba", decodificarCuadroFba(ring, 2));
   }
   return conteo;
@@ -734,43 +854,72 @@ if (require.main === module) {
     for (const modulo of [1.6, 2.0, 2.4]) {
       for (const amplitud of [2, 4, 6]) {
         for (const exposicionMs of [8, 24]) {
-          configuraciones.push({ modulo, amplitud, exposicionMs, ruido: 4, fase: 0.3, texturado });
+          configuraciones.push({
+            modulo,
+            amplitud,
+            exposicionMs,
+            ruido: 4,
+            fase: 0.3,
+            texturado,
+          });
         }
       }
     }
   }
   const total = {};
   const nombres = [
-    "crudo", "promedio", "nitido", "alineado_medio", "alineado_ponderado",
-    "alineado_top2", "alineado_subpixel", "alineado_selector", "fba",
+    "crudo",
+    "promedio",
+    "nitido",
+    "alineado_medio",
+    "alineado_ponderado",
+    "alineado_top2",
+    "alineado_subpixel",
+    "alineado_selector",
+    "fba",
   ];
   const t0 = Date.now();
   for (const cfg of configuraciones) {
-    const r = simular(cfg, { intentos: 25, inicial: 4, ventana: 3, fps: 30, conFba: true, nombres });
+    const r = simular(cfg, {
+      intentos: 25,
+      inicial: 4,
+      ventana: 3,
+      fps: 30,
+      conFba: true,
+      nombres,
+    });
     for (const nombre of Object.keys(r)) {
       if (!total[nombre]) total[nombre] = { ok: 0, falso: 0, fallo: 0 };
-      for (const k of ["ok", "falso", "fallo"]) total[nombre][k] += r[nombre][k];
+      for (const k of ["ok", "falso", "fallo"])
+        total[nombre][k] += r[nombre][k];
     }
     const resumen = Object.fromEntries(Object.keys(r).map((n) => [n, r[n].ok]));
-    console.log(JSON.stringify({
-      modulo: cfg.modulo,
-      amplitud: cfg.amplitud,
-      exposicion_ms: cfg.exposicionMs,
-      texturado: cfg.texturado,
-      ok: resumen,
-    }));
+    console.log(
+      JSON.stringify({
+        modulo: cfg.modulo,
+        amplitud: cfg.amplitud,
+        exposicion_ms: cfg.exposicionMs,
+        texturado: cfg.texturado,
+        ok: resumen,
+      }),
+    );
   }
   const totales = Object.values(total).map((t) => t.ok + t.falso + t.fallo);
-  if (new Set(totales).size > 1) throw new Error("bench_estabilizacion: candidatos con distinto número de casos");
+  if (new Set(totales).size > 1)
+    throw new Error(
+      "bench_estabilizacion: candidatos con distinto número de casos",
+    );
   const nTotal = Object.values(total)[0] || { ok: 0, falso: 0, fallo: 0 };
   // Cada línea de salida es un objeto JSON: las de configuración por candidato
   // y esta final con el total (ok/falso/fallo), los tiempos orientativos y `ms`.
-  console.log(JSON.stringify({
-    total,
-    casos_por_candidato: nTotal.ok + nTotal.falso + nTotal.fallo,
-    tiempos_ms_por_rafaga: tiemposPorRafaga(),
-    ms: Date.now() - t0,
-  }));
+  console.log(
+    JSON.stringify({
+      total,
+      casos_por_candidato: nTotal.ok + nTotal.falso + nTotal.fallo,
+      tiempos_ms_por_rafaga: tiemposPorRafaga(),
+      ms: Date.now() - t0,
+    }),
+  );
 }
 
 module.exports = {

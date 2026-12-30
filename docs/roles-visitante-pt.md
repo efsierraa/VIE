@@ -87,11 +87,7 @@ o mesmo rótulo. `GET /api/visits/mine`, `/api/visits` e as respostas de leitura
 
 ```powershell
 .venv\Scripts\python -m pytest tests/test_roles_visitante.py tests/test_sintaxis_js.py -q
-node --check app/static/app.js
-node --check app/static/js/guarda_ingresos.js
-node --check app/static/js/residente.js
-node --check app/static/js/admin_historial.js
-node --check app/static/js/porteria.js
+bun check
 ```
 
 As provas de `tests/test_roles_visitante.py` cobrem as opções nos formulários, a criação

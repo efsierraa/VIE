@@ -95,7 +95,7 @@ def test_paginas_declaran_restaurador_diferido_antes_del_lector():
         assert 0 <= pos_rest < pos_lector
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
     manifest = json.loads((FIXTURES / "perfiles.json").read_text(encoding="utf-8"))
     nuevo = json.loads((FIXTURES / "perfil_v3.json").read_text(encoding="utf-8"))
@@ -107,7 +107,7 @@ def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
                   | {caso["texto"] for caso in v7})
     assert esperados == {"48751783997", "JTC000272949224", "JTC000282490061"}
     resultado = subprocess.run(
-        ["node", "-e", SCRIPT_NODE],
+        ["bun", "-e", SCRIPT_NODE],
         cwd=RAIZ,
         capture_output=True,
         text=True,
@@ -121,10 +121,10 @@ def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
 
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_perfiles_nuevos_v9_con_longitud_automatica():
     resultado = subprocess.run(
-        ["node", "-e", r"""
+        ["bun", "-e", r"""
 const fs = require("fs");
 global.window = {}; global.document = {};
 require("./app/static/js/escaneo_barras.js");
@@ -158,7 +158,7 @@ if (salidas.some((s) => !s.ok)) process.exit(1);
     assert len(salidas) == 3 and all(salida["ok"] for salida in salidas)
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_preferencia_restauracion_ia_desactivada_por_defecto_y_bloqueo_de_modelos():
     script = r"""
 global.window = {}; global.document = {};
@@ -191,7 +191,7 @@ const api = require("./app/static/js/restauracion_barras.js");
 })();
 """
     resultado = subprocess.run(
-        ["node", "-e", script], cwd=RAIZ, capture_output=True, text=True, timeout=60
+        ["bun", "-e", script], cwd=RAIZ, capture_output=True, text=True, timeout=60
     )
     assert resultado.returncode == 0, resultado.stderr
     datos = json.loads(resultado.stdout.strip().splitlines()[-1])
@@ -208,7 +208,7 @@ const api = require("./app/static/js/restauracion_barras.js");
     assert datos["mejorarOk"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_aceleracion_sin_gpu_ni_workers_conserva_el_resultado_sincrono():
     script = r"""
 const fs = require("fs");
@@ -247,7 +247,7 @@ const perfil = datos.slice(0, 640);
 })();
 """
     resultado = subprocess.run(
-        ["node", "-e", script],
+        ["bun", "-e", script],
         cwd=RAIZ,
         capture_output=True,
         text=True,
@@ -267,7 +267,7 @@ const perfil = datos.slice(0, 640);
     assert datos["sincronoTexto"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+@pytest.mark.skipif(shutil.which("bun") is None, reason="bun no está instalado")
 def test_reducir_cuadro_gris_conserva_dimensiones_proporcionales():
     script = r"""
 const fs = require("fs");
@@ -279,7 +279,7 @@ const r = api.reducirCuadroGris(gris, 1920, 1080, 640);
 console.log(JSON.stringify({ ancho: r.ancho, alto: r.alto, largo: r.datos.length }));
 """
     resultado = subprocess.run(
-        ["node", "-e", script], cwd=RAIZ, capture_output=True, text=True, timeout=60
+        ["bun", "-e", script], cwd=RAIZ, capture_output=True, text=True, timeout=60
     )
     assert resultado.returncode == 0, resultado.stderr
     datos = json.loads(resultado.stdout.strip().splitlines()[-1])

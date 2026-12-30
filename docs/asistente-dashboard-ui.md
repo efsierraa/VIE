@@ -66,7 +66,7 @@ Base: `/api/plataforma/asistente`.
 ## Verificación
 
 ```sh
-node --check app/static/js/asistente_uso.js
+bun check
 python -m pytest tests/test_plataforma_uso_ui.py tests/test_asistente_conjunto_282.py tests/test_asistente_presupuesto_265.py tests/test_grafica_serie_admin.py tests/test_idiomas.py tests/test_sintaxis_js.py tests/test_estaticos.py -q
 ```
 

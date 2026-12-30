@@ -1,15 +1,23 @@
 {
-  "name": "vie-e2e",
+  "name": "vie",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "node": "^22.22.3 || >=24.8"
+    "bun": ">=1.5.0"
   },
   "devDependencies": {
-    "e2e": "^0.26.1",
+    "@e2e-dev/core": "^0.26.1",
     "@e2e-dev/web": "^0.17.2",
-    "@e2e-dev/core": "^0.26.1"
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "e2e": "^0.26.1"
   },
   "scripts": {
-    "test:e2e": "e2e run"
+    "test": "bun test",
+    "test:e2e": "e2e run",
+    "lint": "bun lint",
+    "check": "bun check",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check"
   }
 }

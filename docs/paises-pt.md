@@ -180,7 +180,7 @@ horizontal.
    o método em `app/documentos.py` e em `app/static/js/identificacion.js`. O perfil indica
    quais tipos têm leitor; os que não têm mantêm número manual e foto.
 5. **Testes:** adicione casos de normalização de celular, documentos, rótulos, fuso
-   horário e renderização do seletor. Mantenha `python -m pytest -q` e `node --check` em
+   horário e renderização do seletor. Mantenha `python -m pytest -q` e `bun check` em
    verde.
 6. **Documentação:** atualize este arquivo, `docs/documentos-identidad.md`,
    `docs/whatsapp-twilio.md`, `README.md` e `/acerca`.
@@ -204,7 +204,7 @@ não mostra países incompletos.
   condomínio dono (regressão da Colômbia e caso Canadá).
 - `tests/test_idiomas.py`: paridade dos quatro catálogos e chaves novas do Canadá, `PID`
   e fusos.
-- `tests/test_sintaxis_js.py`: `node --check` de todos os JS.
+- `tests/test_sintaxis_js.py`: `bun check` de todos os JS.
 - `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil`:
-  executa `identificacion.js` no Node com um DOM mínimo e verifica as opções e o tipo
+  executa `identificacion.js` no Bun com um DOM mínimo e verifica as opções e o tipo
   padrão quando falta o perfil ou `tipos`.

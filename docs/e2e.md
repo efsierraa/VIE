@@ -13,7 +13,7 @@ carga con `skill://e2e`. La documentación completa de la versión instalada est
 | `tests/e2e/fixture_server.py` | Prepara un SQLite temporal `ignored/e2e-vie-*.db` por ejecución, crea un administrador de prueba con modo developer y levanta uvicorn. |
 | `tests/e2e/vie.e2e.ts` | Flujo de inicio de sesión de administración con localizadores y aserciones. |
 | `tests/e2e/developer.e2e.ts` | Ayuda de carpeta local en `/developer` y error tras un `showDirectoryPicker` rechazado con `AbortError`. |
-| `package.json` y `package-lock.json` | Dependencias `e2e`, `@e2e-dev/web` y `@e2e-dev/core`, y script `test:e2e`. |
+| `package.json`, `bun.lock` y `bunfig.toml` | Dependencias `e2e`, `@e2e-dev/web` y `@e2e-dev/core`, scripts de Bun (`test`, `test:e2e`, `lint`, `check`, `fmt`) y configuración de lint, formato y pruebas. |
 
 `node_modules/` y `.e2e/` están ignorados. Las pruebas no usan pasos de agente ni
 llamadas a un modelo: son localizadores y aserciones que pueden ejecutarse en CI. La
@@ -22,9 +22,11 @@ telemetría se desactiva con `E2E_TELEMETRY_DISABLED=1`.
 ## Ejecutar
 
 ```txt
-npm install
-E2E_TELEMETRY_DISABLED=1 npm run test:e2e
+bun install
+E2E_TELEMETRY_DISABLED=1 bun run test:e2e
 ```
+
+El runner se ejecuta con Bun (`bunx --no-install e2e run` equivale a `bun run test:e2e`).
 
 `e2e.config.ts` arranca el servidor en un puerto libre con
 `python tests/e2e/fixture_server.py --port {port}` y espera a que responda. El fixture
@@ -64,4 +66,4 @@ El 2026-12-28 se ejecutó `E2E_TELEMETRY_DISABLED=1 npx e2e run`:
 3. Usa localizadores estables (`getByRole`, `getByLabel`) y assertions al final del flujo.
 4. Si la prueba necesita un usuario o datos nuevos, amplía `tests/e2e/fixture_server.py`
    con datos sintéticos y limpieza en la base aislada, nunca con datos reales.
-5. Ejecuta `npm run test:e2e` y registra el resultado en la PR.
+5. Ejecuta `bun run test:e2e` y registra el resultado en la PR.
