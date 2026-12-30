@@ -410,7 +410,12 @@
     area.focus();
     area.select();
     try {
-      if (!document.execCommand("copy")) throw new Error("copy");
+      if (
+        typeof document.execCommand !== "function" ||
+        !document.execCommand("copy")
+      ) {
+        throw new Error("copy");
+      }
     } finally {
       area.remove();
     }

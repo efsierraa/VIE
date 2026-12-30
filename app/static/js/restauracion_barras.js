@@ -3689,11 +3689,9 @@ fn concat_up(@builtin(global_invocation_id) gid: vec3<u32>) {
     // se exige que la ventana de inicio tenga al menos 5 muestras.
     const pLen = i1 - i0;
     if (pLen < 5) return Infinity;
-    let base;
+    const base = tablaCostesSimbolo(r, x0, w, L, null);
+    if (!base) return Infinity;
     for (const v of [103, 104, 105]) {
-      const t = tablaCostesSimbolo(r, x0, w, L, null);
-      if (!t) return Infinity;
-      base = t;
       // evaluar solo este patrón con la base ya calculada
       let lineal = 0,
         cuadratico = 0;
