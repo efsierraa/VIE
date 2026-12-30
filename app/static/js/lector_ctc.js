@@ -1062,6 +1062,7 @@ fn conv(@builtin(global_invocation_id) gid: vec3<u32>) {
       for (const buffer of Array.from(estadoGpu.buffers)) {
         if (!buffersAntes.has(buffer)) destruirBufferGpu(buffer);
       }
+      estadoGpu.pesos.delete(modelo);
       throw err;
     }
   }

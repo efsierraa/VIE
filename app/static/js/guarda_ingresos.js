@@ -307,7 +307,9 @@ document.getElementById("manual-form").addEventListener("submit", async (e) => {
   if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
   let docManual = null;
   try {
-    if (window.Identificacion) docManual = Identificacion.leer(e.target);
+    if (window.Identificacion && typeof Identificacion.leer === "function") {
+      docManual = Identificacion.leer(e.target);
+    }
   } catch (err) {
     console.error("leer identificación:", err);
     show(

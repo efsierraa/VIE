@@ -170,5 +170,6 @@ pathIgnorePatterns = [
   ".agents/**",
   "ignored/**",
   "node_modules/**",
+  "app/static/js/vendor/**",
   "tests/e2e/**",
 ]

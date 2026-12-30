@@ -1,7 +1,7 @@
 # Versiones de herramientas del proyecto.
 # Uso: `mise install` (o `mise use`) deja disponibles Python y Bun.
-# Python se lee de `.python-version`; Bun se fija aquí en 1.5.0, igual que
-# `packageManager` y `engines.bun` en package.json.
+# Python se lee de `.python-version`; Bun se fija aquí en 1.5.0, el mínimo
+# del rango `engines.bun` y la versión exacta de `packageManager` en package.json.
 # Alternativa equivalente: pyenv + instalación de Bun desde https://bun.sh
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
