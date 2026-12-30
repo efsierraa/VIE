@@ -883,6 +883,8 @@ que hay que corregir.
 ## Empezar en local
 
 > Versiones de herramientas: el repo fija Python 3.15.3 (`.python-version`) y Node `^22.22.3 || >=24.8` (`package.json`). Si usas [mise](https://mise.jdx.dev), `mise install` deja ambas listas a partir de `.mise.toml` y `.python-version`; si no, instala Python y Node manualmente (pyenv + nvm son equivalentes).
+>
+> Con [uv](https://docs.astral.sh/uv/) como reemplazo directo de pip: `uv venv` y `uv pip install -r requirements.txt` crean el mismo `.venv` del bloque siguiente. El flujo con `pip` sigue funcionando.
 
 ```powershell
 python -m venv .venv

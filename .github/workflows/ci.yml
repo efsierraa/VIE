@@ -39,8 +39,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
-          cache: pip
-      - run: pip install -r requirements.txt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv pip install --system -r requirements.txt
       - name: Tests contra SQLite
         run: python -m pytest -q
       - name: Tests contra PostgreSQL
@@ -60,12 +60,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
-          cache: pip
-      - run: pip install pip-audit
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Bloqueante a propósito: una vulnerabilidad conocida detiene el CI.
       # Excepción temporal (seguimiento en el issue #293): Pillow 13.0.0 todavía
       # no tiene versión corregida publicada para CVE-2026-137940
       # (GHSA-rr9w-vmjp-9cg9). VIE solo acepta JPEG, PNG y WebP y no llama a
       # ImageMath; el fallo exige ImageMath con enteros sobre un TIFF manipulado.
       # Retirar --ignore-vuln cuando Pillow publique una versión corregida.
-      - run: pip-audit --desc -r requirements.txt --ignore-vuln CVE-2026-137940
+      - run: uvx pip-audit --desc -r requirements.txt --ignore-vuln CVE-2026-137940

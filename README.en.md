@@ -424,6 +424,8 @@ Existing data migrates automatically on startup to "Main organization / Main com
 ## Run locally
 
 > Tool versions: the repo pins Python 3.15.3 (`.python-version`) and Node `^22.22.3 || >=24.8` (`package.json`). If you use [mise](https://mise.jdx.dev), `mise install` sets up both from `.mise.toml` and `.python-version`; otherwise install Python and Node manually (pyenv + nvm are equivalent).
+>
+> With [uv](https://docs.astral.sh/uv/) as a drop-in for pip: `uv venv` and `uv pip install -r requirements.txt` create the same `.venv` as the block below. The `pip` flow still works.
 
 ```powershell
 python -m venv .venv
