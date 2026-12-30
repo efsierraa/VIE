@@ -61,6 +61,7 @@ jobs:
         with:
           version: "0.14.0"
           enable-cache: true
+      - run: uv sync --frozen
       # Bloqueante a propósito: una vulnerabilidad conocida detiene el CI.
       # Excepción temporal (seguimiento en el issue #293): Pillow 13.0.0 todavía
       # no tiene versión corregida publicada para CVE-2026-137940
@@ -70,4 +71,4 @@ jobs:
       # Exporta runtime y dev del lock (igual que requirements.txt antes); se
       # auditan las versiones exactas fijadas por uv.lock.
       - run: uv export --frozen --no-hashes --no-emit-project --output-file /tmp/requirements-audit.txt
-      - run: uvx pip-audit@2.10.1 --desc -r /tmp/requirements-audit.txt --ignore-vuln CVE-2026-137940
+      - run: uv run --frozen pip-audit --desc -r /tmp/requirements-audit.txt --ignore-vuln CVE-2026-137940
