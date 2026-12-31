@@ -8,7 +8,13 @@ import pytest
 from conftest import login
 
 from app.database import SessionLocal
-from app.models import DocumentEvidencePhoto, User, Visit, estado_efectivo_visita
+from app.models import (
+    DocumentEvidencePhoto,
+    User,
+    Visit,
+    estado_efectivo_visita,
+    filtro_estado_visita,
+)
 from app.routers import api as api_module
 from app.utils import utcnow
 
@@ -90,6 +96,27 @@ def test_estado_efectivo_respeta_el_limite_exacto():
     assert estado_efectivo_visita("dentro", ahora - timedelta(hours=1), ahora) == "dentro"
     assert estado_efectivo_visita("finalizada", ahora - timedelta(hours=1), ahora) == "finalizada"
     assert estado_efectivo_visita("cancelada", ahora - timedelta(hours=1), ahora) == "cancelada"
+
+
+def test_filtro_sql_respeta_limite_exacto():
+    ahora = utcnow()
+    uuid_exacta = _crear_visita_db(
+        nombre=f"{MARCA} Filtro Exacta",
+        expires_delta=timedelta(hours=4),
+    )
+    uuid_futura = _crear_visita_db(
+        nombre=f"{MARCA} Filtro Futura",
+        expires_delta=timedelta(hours=8),
+    )
+    with SessionLocal() as db:
+        exacta = db.query(Visit).filter(Visit.uuid == uuid_exacta).one()
+        exacta.expires_at = ahora
+        db.commit()
+        base = db.query(Visit).filter(Visit.uuid.in_([uuid_exacta, uuid_futura]))
+        vencidas = [v.uuid for v in filtro_estado_visita(base, "vencida", ahora=ahora).all()]
+        pendientes = [v.uuid for v in filtro_estado_visita(base, "pendiente", ahora=ahora).all()]
+    assert vencidas == [uuid_exacta]
+    assert pendientes == [uuid_futura]
 
 
 def _fila(page: str, marca: str) -> str:

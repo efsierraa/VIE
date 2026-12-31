@@ -120,17 +120,17 @@
     <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('comun.asunto') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.salida') }}</th><th scope="col">{{ t('piscina.duracion') }}</th><th scope="col">{{ t('piscina.registro') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
-    {% set estado_v = estado_efectivo_visita(v.status, v.expires_at) %}
+    {% set estado_visita = estado_efectivo_visita(v.status, v.expires_at) %}
     <tr>
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo, perfil) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
-      <td><span class="chip status-{{ estado_v }}">{{ estado_label(estado_v) }}</span></td>
+      <td><span class="chip status-{{ estado_visita }}">{{ estado_label(estado_visita) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">{{ t('guarda.salida_automatica') }}</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if estado_v in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or '' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-email="{{ v.visitor_email or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
+      <td>{% if estado_visita in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or '' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-email="{{ v.visitor_email or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ estado_visita }}">{{ t('comun.editar') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

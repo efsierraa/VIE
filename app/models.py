@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, or_, text
 from sqlalchemy.orm import deferred, relationship
 
 from app import i18n, pii
@@ -426,9 +426,16 @@ def filtro_estado_visita(query, estado, ahora=None):
     """Aplica un estado efectivo de visita a una consulta SQLAlchemy."""
     ahora = ahora or utcnow()
     if estado == "vencida":
-        return query.filter(Visit.status == "pendiente", Visit.expires_at <= ahora)
+        return query.filter(
+            Visit.status == "pendiente",
+            Visit.expires_at.isnot(None),
+            Visit.expires_at <= ahora,
+        )
     if estado == "pendiente":
-        return query.filter(Visit.status == "pendiente", Visit.expires_at > ahora)
+        return query.filter(
+            Visit.status == "pendiente",
+            or_(Visit.expires_at.is_(None), Visit.expires_at > ahora),
+        )
     return query.filter(Visit.status == estado)
 
 
