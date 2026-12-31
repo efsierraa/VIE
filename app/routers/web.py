@@ -835,6 +835,7 @@ def _disputas_candidatos(
     candidatos ya acotados por conjunto/estado/fecha y se filtran en memoria
     con la misma normalización que el historial.
     """
+    q = (q or "").strip()[:60]
     query = _query_base_disputas(
         db, user, desde=desde, hasta=hasta, zona=zona
     ).filter(
@@ -870,7 +871,7 @@ def _disputas_candidatos(
     )
     tokens, usar_etiqueta = preparar_consulta(cfg, q) if q else ([], True)
     if q:
-        if len(q.strip()) < MIN_LARGO_BUSQUEDA or not tokens:
+        if len(q) < MIN_LARGO_BUSQUEDA or not tokens:
             candidatos = []
         else:
             residentes = _usuarios_por_ids(
@@ -5051,11 +5052,11 @@ def admin_historial_page(
             query = query.filter(Visit.status == estado)
         filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
         if filtrar:
-            candidatas = query.all()
-            if q:
-                if q_corta or not tokens_q:
-                    candidatas = []
-                else:
+            if q and (q_corta or not tokens_q):
+                candidatas = []
+            else:
+                candidatas = query.all()
+                if q:
                     candidatas = [
                         v
                         for v in candidatas
@@ -5105,11 +5106,11 @@ def admin_historial_page(
             query = query.filter(Package.tercero.is_(True))
         filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
         if filtrar:
-            candidatos = query.all()
-            if q:
-                if q_corta or not tokens_q:
-                    candidatos = []
-                else:
+            if q and (q_corta or not tokens_q):
+                candidatos = []
+            else:
+                candidatos = query.all()
+                if q:
                     candidatos = [
                         p
                         for p in candidatos
@@ -5168,23 +5169,23 @@ def admin_historial_page(
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
         filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
         if filtrar:
-            candidatas = query.all()
-            ids_res = {f.resident_id for f in candidatas if f.resident_id}
-            residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
-            if cfg["usa_torre"] and torre.strip():
-                candidatas = [
-                    f for f in candidatas if (f.tower or "").strip().upper() == torre.strip().upper()
-                ]
-            if apto:
-                candidatas = [
-                    f
-                    for f in candidatas
-                    if (f.apartment or "").upper() == apto.upper()
-                ]
-            if q:
-                if q_corta or not tokens_q:
-                    candidatas = []
-                else:
+            if q and (q_corta or not tokens_q):
+                candidatas = []
+            else:
+                candidatas = query.all()
+                ids_res = {f.resident_id for f in candidatas if f.resident_id}
+                residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
+                if cfg["usa_torre"] and torre.strip():
+                    candidatas = [
+                        f for f in candidatas if (f.tower or "").strip().upper() == torre.strip().upper()
+                    ]
+                if apto:
+                    candidatas = [
+                        f
+                        for f in candidatas
+                        if (f.apartment or "").upper() == apto.upper()
+                    ]
+                if q:
                     def _fila_coincide(f):
                         residente = residentes.get(f.resident_id)
                         extra = [f.menor_nombre, f.invitado_nombre]

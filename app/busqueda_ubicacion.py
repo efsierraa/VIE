@@ -72,7 +72,7 @@ def campos_busqueda(
                 campos.append(f"{etiqueta} {torre} {apto}")
         if torre and apto:
             campos.append(f"T{torre} {apto}")
-    return campos
+    return list(dict.fromkeys(campos))
 
 
 def normalizar_campos(campos: list[str | None]) -> list[str]:
