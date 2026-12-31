@@ -157,9 +157,9 @@ def test_busqueda_de_residentes(client):
     assert len(buscar("1-101")) == 1
     assert len(buscar("t1.101")) == 1
 
-    # torre sola o apto solo: no sirven, cero resultados
+    # un carácter solo no busca; el apto por términos clave sí
     assert buscar("1") == []
-    assert buscar("101") == []
+    assert "residente1" in [r["username"] for r in buscar("101")]
 
     # por nombre: apellido solo, o nombres y apellidos juntos
     assert len(buscar("Uno")) == 1

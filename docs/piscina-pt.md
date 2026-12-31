@@ -100,10 +100,12 @@ grupo completo (o cabeçalho e todas as suas crianças abertas) com seu botão d
 Buscar o nome de uma criança devolve o cartão de seu acompanhante e permite sair com ela.
 Uma criança órfã também é encontrada pelo nome e aparece em seu cartão de aviso.
 
-- **Destino exato:** torre e apartamento juntos, com as etiquetas configuradas do
-  condomínio (`T4 1005`, `4-1005`, `T4.1005` ou a etiqueta vigente). Torre sozinha ou
-  apartamento sem torre não buscam; números soltos também não. Se o condomínio não usa
-  torre, busca-se por apartamento (por exemplo `101` ou `101-A`) ou por nome.
+- **Termos-chave:** cada palavra deve coincidir no nome (adulto morador, criança, convidado
+  ou padrinho), usuário, torre, apartamento ou destino composto com o rótulo configurado.
+  Aceita o rótulo com a torre (`Bloco 4`), a torre ou o apartamento (`1005`, `101-A`) e os
+  destinos `T4 1005`, `4-1005`, `T4.1005` ou `Bloco 4 1005`; são exigidos pelo menos 2
+  caracteres. O rótulo sozinho não lista todos os moradores; se o condomínio não usa torre,
+  busca-se por apartamento (por exemplo `101` ou `101-A`) ou por nome.
 - **Nome:** cada palavra com letras deve aparecer no nome do adulto morador, da criança,
   do convidado ou do padrinho.
 - A paginação conserva o texto buscado (`q`) e numera grupos.

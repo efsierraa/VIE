@@ -54,6 +54,7 @@ from app.models import Conjunto, Organization, Suscripcion, User
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
+PASSWORD_GUARDA = os.environ.get("VIE_E2E_GUARDA_PASSWORD") or PASSWORD
 
 
 def preparar_datos() -> None:
@@ -68,6 +69,9 @@ def preparar_datos() -> None:
             code="e2e",
             pais="CO",
             active=True,
+            usa_torre=True,
+            etiqueta_torre="Bloque",
+            etiqueta_apartamento="Departamento",
         )
         db.add(conjunto)
         db.flush()
@@ -81,7 +85,27 @@ def preparar_datos() -> None:
             active=True,
             developer_mode=True,
         )
-        db.add(admin)
+        guarda = User(
+            username="e2e_guarda",
+            password_hash=hash_password(PASSWORD_GUARDA),
+            nombres="Guarda",
+            apellidos="E2E",
+            role="guarda",
+            conjunto_id=conjunto.id,
+            active=True,
+        )
+        residente = User(
+            username="e2e_residente",
+            password_hash=hash_password(PASSWORD),
+            nombres="Residente",
+            apellidos="E2E",
+            role="residente",
+            conjunto_id=conjunto.id,
+            tower="4",
+            apartment="1005",
+            active=True,
+        )
+        db.add_all([admin, guarda, residente])
         db.flush()
         ahora = utcnow()
         db.add(

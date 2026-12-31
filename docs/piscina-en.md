@@ -73,11 +73,12 @@ header and all its open children) is shown with its exit button. Searching for a
 name returns their companion's card and allows leaving with them. An orphan child is also
 found by name and shown in their warning card.
 
-- **Exact destination:** tower and apartment together, using the building's configured
-  labels (`T4 1005`, `4-1005`, `T4.1005`, or the current label). A tower alone or an
-  apartment without its tower does not search; standalone digits do not search either. If
-  the building does not use towers, search by apartment (for example `101` or `101-A`) or
-  by name.
+- **Keyterms:** every word must match the name (adult resident, child, guest, or sponsor),
+  username, tower, apartment, or destination composed with the configured label. It
+  accepts the label with the tower (`Bloque 4`), the tower or apartment (`1005`, `101-A`),
+  and destinations such as `T4 1005`, `4-1005`, `T4.1005`, or `Bloque 4 1005`; at least 2
+  characters are required. The label alone does not list every resident; if the building
+  does not use towers, search by apartment (for example `101` or `101-A`) or by name.
 - **Name:** every word with letters must appear in the adult resident's, child's, guest's,
   or sponsor's name.
 - Pagination keeps the search text (`q`) and numbers groups.

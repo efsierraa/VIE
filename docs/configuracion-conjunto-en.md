@@ -103,6 +103,14 @@ a record with `tower = "4"` and `apartment = "1005"` still shows as `T4 · 1005`
 exact label «Torre»; if the tower is renamed to «Bloque», it shows as `Bloque 4 · 1005`.
 With compound labels («Torre Central»), the format is `Torre Central 4 · 1005`.
 
+Resident, pool, third-party package, account, history, and dispute searches use keyterms:
+every word must match some field, including tower, apartment, and the destination composed
+with the effective label. The configured label is accepted with the tower or apartment
+(for example `Bloque 4`, `Bloque 4 1005`, `1005`, `101-A`, or `T4 1005`), requires at least
+2 characters, and does not list every resident when typed alone. Labels can be any valid
+word, for example `A`, `B`, `Torre`, or `Bloque`; there is no fixed list. Separate tower
+and apartment filters are kept where they exist.
+
 ## Alphanumeric values
 
 `tower` and `apartment` are strings (`String(10)` in `app/models.py`), not numbers. Forms,

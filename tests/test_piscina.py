@@ -431,9 +431,9 @@ def test_busqueda_pool_por_destino_y_nombres(client):
     page = client.get("/piscina", params={"q": "Residente Dos"}).text  # acompañante residente
     assert "Busca Mucho" in page
 
-    page = client.get("/piscina", params={"q": "202"}).text  # apto sin torre: nada
+    page = client.get("/piscina", params={"q": "202"}).text  # apto como término clave
+    assert "Busca Mucho" in page
     assert "Piscina vacía" not in page
-    assert "Sin coincidencias" in page
 
     page = client.get("/piscina").text
     assert "Busca Mucho" in page
@@ -476,6 +476,34 @@ def test_busqueda_por_nombre_exige_todos_los_tokens_en_torre(client):
     page = client.get("/piscina", params={"q": "T4 102"}).text
     assert "piscina-grupo-nombre\">Beta Dos" in page
     assert "piscina-grupo-nombre\">Alfa Uno" not in page
+
+
+def test_busqueda_pool_con_etiqueta_configurada_y_terminos_clave(client):
+    entorno = _entorno_piscina_aislado()
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, entorno["cid"])
+        conjunto.etiqueta_torre = "Bloque"
+        conjunto.etiqueta_apartamento = "Departamento"
+        db.commit()
+    login(client, entorno["piscina"], conjunto=entorno["code"])
+    r = client.post("/api/piscina/ingreso", json={"resident_id": entorno["rid"]})
+    assert r.status_code == 200, r.text
+    for consulta in (
+        "Bloque 4",
+        "Bloque 4 1005",
+        "4 1005",
+        "1005",
+        "T4 1005",
+        "4-1005",
+        "T4.1005",
+        "Mariana",
+    ):
+        page = client.get("/piscina", params={"q": consulta}).text
+        assert "Mariana Gómez" in page, consulta
+    page = client.get("/piscina", params={"q": "Bloque"}).text
+    assert "Sin coincidencias" in page
+    page = client.get("/piscina", params={"q": "1"}).text
+    assert "Sin coincidencias" in page
 
 
 def test_busqueda_residentes_disponible_para_piscina(client):
@@ -1134,8 +1162,12 @@ def test_grupos_adulto_invitado_busqueda_y_resumen(client):
     assert "Salir con 1 niño" in tarjetas[0]
     assert "Lucía Ruiz" not in tarjetas[0]
 
-    # Dígitos sueltos no buscan; el estado vacío ofrece limpiar la búsqueda.
+    # El apartamento solo se busca como término clave; un carácter no busca
+    # y el estado vacío ofrece limpiar la búsqueda.
     filtrado = client.get("/piscina", params={"q": "1005"}).text
+    assert '<h3 class="piscina-grupo-nombre">Mariana Gómez</h3>' in filtrado
+    assert "Sin coincidencias" not in filtrado
+    filtrado = client.get("/piscina", params={"q": "1"}).text
     assert "Piscina vacía" not in filtrado
     assert "Sin coincidencias" in filtrado
     assert 'href="/piscina"' in filtrado

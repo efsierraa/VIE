@@ -106,6 +106,14 @@ um registro com `tower = "4"` e `apartment = "1005"` continua sendo mostrado com
 como `Bloco 4 · 1005`. Com rótulos compostos («Torre Central») o formato é
 `Torre Central 4 · 1005`.
 
+As buscas de moradores, piscina, encomendas de terceiros, contas, histórico e disputas usam
+termos-chave: cada palavra deve coincidir em algum campo, incluindo torre, apartamento e o
+destino composto com o rótulo efetivo. O rótulo configurado é aceito junto à torre ou ao
+apartamento (por exemplo `Bloco 4`, `Bloco 4 1005`, `1005`, `101-A` ou `T4 1005`), exige
+pelo menos 2 caracteres e não lista todos os moradores quando digitado sozinho. Os rótulos
+podem ser qualquer palavra válida, por exemplo `A`, `B`, `Torre` ou `Bloco`; não há lista
+fechada. Os filtros separados de torre e apartamento são mantidos onde existem.
+
 ## Valores alfanuméricos
 
 `tower` e `apartment` são cadeias (`String(10)` em `app/models.py`), não números. Os

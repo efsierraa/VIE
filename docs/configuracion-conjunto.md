@@ -107,6 +107,15 @@ con la etiqueta exacta «Torre»; si la torre se renombra a «Bloque» se muestr
 `Bloque 4 · 1005`. Con etiquetas compuestas («Torre Central») el formato es
 `Torre Central 4 · 1005`.
 
+Las búsquedas de residentes, piscina, paquetes de terceros, cuentas, historial y disputas
+usan términos clave: cada palabra debe coincidir en algún campo, incluidos torre,
+apartamento y el destino compuesto con la etiqueta efectiva. La etiqueta configurada se
+acepta junto a la torre o el apartamento (por ejemplo `Bloque 4`, `Bloque 4 1005`, `1005`,
+`101-A` o `T4 1005`), exige al menos 2 caracteres y no lista a todos los residentes cuando
+se escribe sola. Las etiquetas pueden ser cualquier palabra válida, por ejemplo `A`, `B`,
+`Torre` o `Bloque`; no hay una lista cerrada. Los filtros separados de torre y apartamento
+se conservan donde existen.
+
 ## Valores alfanuméricos
 
 `tower` y `apartment` son cadenas (`String(10)` en `app/models.py`), no números. Los

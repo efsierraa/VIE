@@ -3,6 +3,7 @@ import { web } from "@e2e-dev/web";
 
 // Credencial sintética solo para el fixture aislado; nunca es un secreto real.
 const e2ePassword = process.env.VIE_E2E_ADMIN_PASSWORD ?? "clave-e2e-123";
+const e2eGuardaPassword = process.env.VIE_E2E_GUARDA_PASSWORD ?? e2ePassword;
 
 export default {
   projectId: "vie",
@@ -15,7 +16,10 @@ export default {
         command: {
           executable: process.env.PYTHON ?? "python",
           args: ["tests/e2e/fixture_server.py", "--port", "{port}"],
-          env: { VIE_E2E_ADMIN_PASSWORD: e2ePassword },
+          env: {
+            VIE_E2E_ADMIN_PASSWORD: e2ePassword,
+            VIE_E2E_GUARDA_PASSWORD: e2eGuardaPassword,
+          },
           startupTimeout: 30_000,
           log: ".e2e/logs/app.log",
         },
@@ -26,6 +30,10 @@ export default {
     admin: {
       username: "e2e_admin",
       password: e2ePassword,
+    },
+    guarda: {
+      username: "e2e_guarda",
+      password: e2eGuardaPassword,
     },
   },
   workers: 1,
