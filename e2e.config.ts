@@ -35,6 +35,10 @@ export default {
       username: "e2e_guarda",
       password: e2eGuardaPassword,
     },
+    residente: {
+      username: "e2e_residente",
+      password: e2ePassword,
+    },
   },
   workers: 1,
 } satisfies E2EConfig;
