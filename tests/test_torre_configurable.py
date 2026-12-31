@@ -776,6 +776,49 @@ def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
         client.post(f"/api/packages/{uuid_pkg}/cancelar")
 
 
+def test_busqueda_con_etiquetas_de_una_letra(client):
+    """Las etiquetas son arbitrarias: A/B también funcionan como torre/apartamento."""
+    sufijo = uuid_mod.uuid4().hex[:8]
+    resid_b = crear_cuenta_activa(
+        _username("etq_b"),
+        nombres="Lucía",
+        apellidos=f"Este{sufijo}",
+        tower="B",
+        apartment="101-A",
+    )
+    resid_a = crear_cuenta_activa(
+        _username("etq_a"),
+        nombres="Mateo",
+        apellidos=f"Norte{sufijo}",
+        tower="A",
+        apartment="1005",
+    )
+    login(client, "admin1")
+    r = client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": True, "etiqueta_torre": "A", "etiqueta_apartamento": "B"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["etiqueta_torre"] == "A"
+    assert r.json()["etiqueta_apartamento"] == "B"
+
+    login(client, "guarda1")
+
+    def ids(consulta):
+        r = client.get("/api/residentes", params={"q": consulta})
+        assert r.status_code == 200, r.text
+        return {res["id"] for res in r.json()["residentes"]}
+
+    assert resid_b in ids("A B 101-A")
+    assert resid_a not in ids("A B 101-A")
+    assert resid_a in ids("A A 1005")
+    assert resid_b not in ids("A A 1005")
+    assert resid_b in ids("B 101-A")
+    assert resid_a in ids("A 1005")
+    assert resid_b not in ids("A 1005")
+    assert ids("A") == set()  # etiqueta sola y mínimo 2 caracteres
+
+
 def test_busqueda_api_respeta_limite_por_ruta(client, monkeypatch):
     from collections import deque
     from time import monotonic

@@ -107,8 +107,9 @@ Resident, pool, third-party package, account, history, and dispute searches use 
 every word must match some field, including tower, apartment, and the destination composed
 with the effective label. The configured label is accepted with the tower or apartment
 (for example `Bloque 4`, `Bloque 4 1005`, `1005`, `101-A`, or `T4 1005`), requires at least
-2 characters, and does not list every resident when typed alone. Separate tower and
-apartment filters are kept where they exist.
+2 characters, and does not list every resident when typed alone. Labels can be any valid
+word, for example `A`, `B`, `Torre`, or `Bloque`; there is no fixed list. Separate tower
+and apartment filters are kept where they exist.
 
 ## Alphanumeric values
 

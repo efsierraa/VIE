@@ -112,7 +112,9 @@ usan términos clave: cada palabra debe coincidir en algún campo, incluidos tor
 apartamento y el destino compuesto con la etiqueta efectiva. La etiqueta configurada se
 acepta junto a la torre o el apartamento (por ejemplo `Bloque 4`, `Bloque 4 1005`, `1005`,
 `101-A` o `T4 1005`), exige al menos 2 caracteres y no lista a todos los residentes cuando
-se escribe sola. Los filtros separados de torre y apartamento se conservan donde existen.
+se escribe sola. Las etiquetas pueden ser cualquier palabra válida, por ejemplo `A`, `B`,
+`Torre` o `Bloque`; no hay una lista cerrada. Los filtros separados de torre y apartamento
+se conservan donde existen.
 
 ## Valores alfanuméricos
 

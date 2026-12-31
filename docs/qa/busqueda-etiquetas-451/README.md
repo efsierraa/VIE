@@ -38,6 +38,10 @@ como guarda (`e2e_guarda`) y se abre `/guarda/paquetes`.
   CSV, contactos, protección DDoS y sintaxis JS: **243 passed**.
 - `pytest tests/test_wiki.py tests/test_idiomas.py`: **106 passed**.
 - `bun run fmt:check`, `bun run lint`, `bun run check` y `bun test`: sin errores.
+- Cobertura explícita de etiquetas arbitrarias de una letra (`A` y `B`) en
+  `tests/test_torre_configurable.py::test_busqueda_con_etiquetas_de_una_letra`:
+  búsqueda por `A B 101-A`, `A A 1005`, `B 101-A` y `A 1005`, además de validar el
+  `PATCH /api/admin/configuracion`.
 - Tras los ajustes de OpenCodeReview (mínimo 2 también en admin, inicialización de
   variables en piscina, `coincide` sin tokens vacíos, palabras por límite de puntuación,
   credenciales E2E separadas por rol, cookies limpias por prueba y aserciones E2E más
