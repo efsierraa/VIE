@@ -2282,7 +2282,7 @@
   "guarda.entrada_manual_summary": "Entrada manual (gera um passe de 1 hora para o visitante)",
   "guarda.identificacion": "Identificação",
   "guarda.pase_asunto": "Assunto",
-  "guarda.pase_ayuda": "A imagem traz código, destino e validade. Mostre-a, baixe-a, compartilhe ou reenvie por e-mail enquanto a visita estiver ativa: o código também serve para registrar a saída.",
+  "guarda.pase_ayuda": "A imagem traz código, destino e validade. Mostre-a, baixe-a, compartilhe, copie o código ou reenvie por e-mail enquanto a visita estiver ativa: o código também serve para registrar a saída.",
   "guarda.pase_visita_archivo": "Passe da visita",
   "guarda.salida": "Saída",
   "guarda.sin_coincidencias": "Nenhuma correspondência para \"{texto}\".",

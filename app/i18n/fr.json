@@ -1214,7 +1214,7 @@
   "guarda.editar_ingreso_manual": "Modifier l’entrée manuelle",
   "guarda.ayuda_editar": "Vous pouvez modifier pendant 1 heure après l’entrée. Chaque modification est consignée.",
   "guarda.pase_visita": "Laissez-passer de visite",
-  "guarda.pase_ayuda": "L’image affiche le code, la destination et la validité. Montrez-la, téléchargez-la, partagez-la ou renvoyez-la par courriel pendant que la visite est active : le code sert aussi à marquer la sortie.",
+  "guarda.pase_ayuda": "L’image affiche le code, la destination et la validité. Montrez-la, téléchargez-la, partagez-la, copiez le code ou renvoyez-la par courriel pendant que la visite est active : le code sert aussi à marquer la sortie.",
   "guarda.foto_documento_alt": "Photo justificative de la pièce d’identité du visiteur",
   "guarda.identificacion": "Pièce d’identité",
   "guarda.celular_visita_ayuda": "Facultatif si vous indiquez un courriel pour la visite; s’il est utilisé, {ayuda}.",

@@ -172,14 +172,21 @@ test("configurarAccionesPase oculta y limpia el enlace si no hay fuente descarga
       atributosEliminados.push(nombre);
     },
   };
+  const botonCompartir = {
+    hidden: false,
+    onclick: () => {},
+  };
   configurar({
     botonDescargar: boton,
+    botonCompartir,
     estadoEl: estado,
     urlDescarga: "",
     dataUri: "",
   });
   expect(boton.hidden).toBe(true);
   expect(boton.onclick).toBeNull();
+  expect(botonCompartir.hidden).toBe(true);
+  expect(botonCompartir.onclick).toBeNull();
   expect(atributosEliminados).toEqual(["href", "download"]);
 });
 

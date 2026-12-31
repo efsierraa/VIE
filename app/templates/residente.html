@@ -132,7 +132,7 @@
           {% if v.status in ("pendiente", "dentro") %}
           <div class="acciones-visita">
             <button type="button" class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>
-            <a class="small" href="/api/visits/{{ v.uuid }}/pass/imagen" download="pase-vie-{{ v.short_code or 'pase' }}.png" data-descargar-pase data-archivo="pase-vie-{{ v.short_code or 'pase' }}.png" data-estado="mis-visitas-estado" aria-label="{{ t('residente.descargar_visita_pase', nombre=v.visitor_name, codigo=(v.short_code or '—')) }}">{{ t('comun.descargar_codigo') }}</a>
+            <a class="small" href="/api/visits/{{ v.uuid|urlencode }}/pass/imagen" download="pase-vie-{{ v.short_code or 'pase' }}.png" data-descargar-pase data-archivo="pase-vie-{{ v.short_code or 'pase' }}.png" data-estado="mis-visitas-estado" aria-label="{{ t('residente.descargar_visita_pase', nombre=v.visitor_name, codigo=(v.short_code or '—')) }}">{{ t('comun.descargar_codigo') }}</a>
             {% if v.status == "pendiente" %}
             <button type="button" class="small danger" data-cancel="{{ v.uuid }}">{{ t('comun.cancelar') }}</button>
             {% endif %}

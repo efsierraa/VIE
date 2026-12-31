@@ -1212,7 +1212,7 @@
   "guarda.editar_ingreso_manual": "Editar ingreso manual",
   "guarda.ayuda_editar": "Puedes editar durante 1 hora desde el ingreso. Toda edición queda registrada.",
   "guarda.pase_visita": "Pase de la visita",
-  "guarda.pase_ayuda": "La imagen incluye código, destino y vigencia. Muéstrala, descárgala, compártela o reenvíala por correo mientras la visita esté activa: el código también sirve para marcar la salida.",
+  "guarda.pase_ayuda": "La imagen incluye código, destino y vigencia. Muéstrala, descárgala, compártela, copia el código o reenvíala por correo mientras la visita esté activa: el código también sirve para marcar la salida.",
   "guarda.foto_documento_alt": "Foto de soporte del documento del visitante",
   "guarda.identificacion": "Identificación",
   "guarda.celular_visita_ayuda": "Opcional si indicas un correo en la visita; si lo usas, {ayuda}.",

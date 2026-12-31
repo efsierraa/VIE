@@ -1022,7 +1022,9 @@ def test_aislamiento_por_conjunto_y_admin_de_otro_conjunto(client):
 
         login(client, "admin1")
         pagina = client.get("/admin/historial?tipo=paquetes&q=CSV244+tercero+otro+conjunto").text
-        seccion_paquetes = pagina.split("<h2>Paquetes</h2>", 1)[1].split("<h2>Control de ediciones</h2>", 1)[0]
+        seccion_paquetes = pagina.split(
+            'id="historial-paquetes-titulo">Paquetes</h2>', 1
+        )[1].split('id="historial-ediciones-titulo">Control de ediciones</h2>', 1)[0]
         assert "CSV244 tercero otro conjunto" not in seccion_paquetes
         assert "Sin paquetes que coincidan" in seccion_paquetes
     finally:

@@ -1212,7 +1212,7 @@
   "guarda.editar_ingreso_manual": "Edit manual entry",
   "guarda.ayuda_editar": "You can edit for 1 hour after entry. Every edit is recorded.",
   "guarda.pase_visita": "Visit pass",
-  "guarda.pase_ayuda": "The image includes code, destination, and validity. Show it, download it, share it, or resend it by email while the visit is active: the code also marks the exit.",
+  "guarda.pase_ayuda": "The image includes code, destination, and validity. Show it, download it, share it, copy the code, or resend it by email while the visit is active: the code also marks the exit.",
   "guarda.foto_documento_alt": "Supporting photo of the visitor's document",
   "guarda.identificacion": "Identification",
   "guarda.celular_visita_ayuda": "Optional if you provide an email on the visit; if used, it {ayuda}.",

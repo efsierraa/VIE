@@ -13,7 +13,9 @@ let vigenciaModificada = false;
 
 function vigenciaPorDefecto() {
   if (!vigenciaSelect) return "12";
-  const opcion = vigenciaSelect.querySelector("option[selected]");
+  const opcion = Array.from(vigenciaSelect.options).find(
+    (o) => o.defaultSelected,
+  );
   return opcion ? opcion.value : "12";
 }
 

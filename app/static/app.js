@@ -1447,6 +1447,15 @@ function esDispositivoIOS() {
   if (typeof navigator === "undefined") return false;
   const ua = String(navigator.userAgent || "");
   if (/iPad|iPhone|iPod/.test(ua)) return true;
+  if (
+    "userAgentData" in navigator &&
+    navigator.userAgentData &&
+    typeof navigator.userAgentData === "object" &&
+    "platform" in navigator.userAgentData &&
+    String(navigator.userAgentData.platform || "") === "iOS"
+  ) {
+    return true;
+  }
   return (
     navigator.platform === "MacIntel" &&
     typeof navigator.maxTouchPoints === "number" &&
@@ -1491,9 +1500,11 @@ function copiarTextoRespaldo(texto) {
   const campo = document.createElement("textarea");
   campo.value = texto;
   campo.setAttribute("readonly", "");
+  campo.setAttribute("aria-hidden", "true");
   campo.style.position = "fixed";
   campo.style.top = "0";
   campo.style.opacity = "0";
+  campo.style.pointerEvents = "none";
   document.body.appendChild(campo);
   campo.select();
   try {
@@ -1622,6 +1633,10 @@ async function descargarImagenPase({
         if (err && err.name === "AbortError") return false;
       }
     }
+    if (archivo && dispararDescargaBlob(archivo, nombreArchivo)) {
+      anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+      return true;
+    }
   }
   if (urlDescarga) {
     dispararDescargaUrl(urlDescarga, nombreArchivo);
@@ -1743,8 +1758,8 @@ function configurarAccionesPase({
   nombreArchivo = NOMBRE_ARCHIVO_PASE,
 } = {}) {
   if (estadoEl) anunciarEstadoPase(estadoEl, "");
+  const tieneFuente = Boolean(urlDescarga || dataUri);
   if (botonDescargar) {
-    const tieneFuente = Boolean(urlDescarga || dataUri);
     botonDescargar.hidden = !tieneFuente;
     if (!tieneFuente) {
       botonDescargar.removeAttribute("href");
@@ -1769,11 +1784,14 @@ function configurarAccionesPase({
     }
   }
   if (botonCompartir) {
-    botonCompartir.onclick = () =>
-      void enviarPaseWhatsapp(dataUri, texto, nombreArchivo, {
-        estadoEl,
-        urlDescarga,
-      });
+    botonCompartir.hidden = !tieneFuente;
+    botonCompartir.onclick = tieneFuente
+      ? () =>
+          void enviarPaseWhatsapp(dataUri, texto, nombreArchivo, {
+            estadoEl,
+            urlDescarga,
+          })
+      : null;
   }
   if (botonCopiar) {
     const codigoLimpio = String(codigo || "").trim();

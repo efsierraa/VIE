@@ -355,8 +355,8 @@ if (paseHistorialCard) {
   }
 
   function mostrarPaseHistorial(pase, pedido) {
-    // El contenido va primero y la tarjeta se muestra al final, para que aria-live
-    // anuncie el pase completo.
+    // El contenido va primero y luego se muestra y enfoca la tarjeta (irAlResultado);
+    // los avisos de descarga/copiado viven en #pase-historial-accion-estado (aria-live).
     configurarReenvioPaseCorreo({
       aviso: pase.aviso,
       tieneEmail: pase.tieneEmail === true,
