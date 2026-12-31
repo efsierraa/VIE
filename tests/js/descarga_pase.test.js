@@ -1,0 +1,202 @@
+// Pruebas unitarias JS de descarga, copiado y compartido de pases de visita (#456).
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { expect, test } = require("bun:test");
+
+const RAIZ = path.resolve(__dirname, "..", "..");
+const TEXTO_JS = path.join(RAIZ, "app", "static", "js", "texto.js");
+const APP_JS = path.join(RAIZ, "app", "static", "app.js");
+
+function crearContextoApp({
+  userAgent = "Mozilla/5.0 (Linux; Android 14)",
+  platform = "Linux",
+  maxTouchPoints = 0,
+  canShare = null,
+  share = null,
+  clipboardWrite = null,
+  fetchFn = null,
+} = {}) {
+  const clics = [];
+  const alertas = [];
+  const revocados = [];
+  const document = {
+    readyState: "complete",
+    body: {
+      dataset: {},
+      appendChild(nodo) {
+        return nodo;
+      },
+    },
+    activeElement: null,
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+    createElement(tag) {
+      return {
+        tag,
+        style: {},
+        dataset: {},
+        href: "",
+        download: "",
+        value: "",
+        setAttribute() {},
+        addEventListener() {},
+        appendChild() {},
+        append() {},
+        select() {},
+        click() {
+          clics.push({ href: this.href, download: this.download });
+        },
+        remove() {},
+      };
+    },
+    dispatchEvent() {},
+    execCommand: () => false,
+  };
+  const window = {
+    t: (clave) => clave,
+    tSeguro: (clave) => clave,
+    addEventListener() {},
+    matchMedia: () => ({ matches: false }),
+  };
+  const navigator = {
+    userAgent,
+    platform,
+    maxTouchPoints,
+    ...(canShare ? { canShare } : {}),
+    ...(share ? { share } : {}),
+    ...(clipboardWrite ? { clipboard: { writeText: clipboardWrite } } : {}),
+  };
+  class Archivo {
+    constructor(partes, nombre, opciones) {
+      this.partes = partes;
+      this.name = nombre;
+      this.type = opciones && opciones.type ? opciones.type : "";
+    }
+  }
+  const almacen = { getItem: () => null, setItem() {}, removeItem() {} };
+  const ctx = vm.createContext({
+    window,
+    document,
+    navigator,
+    alert: (msg) => alertas.push(msg),
+    fetch: fetchFn,
+    File: Archivo,
+    URL: {
+      createObjectURL: () => "blob:pase-test",
+      revokeObjectURL: (u) => revocados.push(u),
+    },
+    atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
+    location: { reload() {}, pathname: "/", search: "", hash: "" },
+    history: { replaceState() {}, pushState() {} },
+    localStorage: almacen,
+    sessionStorage: almacen,
+    setTimeout: (fn) => {
+      void fn;
+      return 1;
+    },
+    clearTimeout() {},
+    requestAnimationFrame: (fn) => fn(),
+    CustomEvent: class {},
+    console,
+  });
+  vm.runInContext(fs.readFileSync(TEXTO_JS, "utf8"), ctx);
+  vm.runInContext(fs.readFileSync(APP_JS, "utf8"), ctx);
+  return { ctx, clics, alertas, revocados };
+}
+
+test("urlDescargaPaseVisita valida UUID estricto", () => {
+  const { ctx } = crearContextoApp();
+  const fn = vm.runInContext("urlDescargaPaseVisita", ctx);
+  expect(fn("123e4567-e89b-12d3-a456-426614174000")).toBe(
+    "/api/visits/123e4567-e89b-12d3-a456-426614174000/pass/imagen",
+  );
+  expect(fn("../escape")).toBe("");
+  expect(fn("")).toBe("");
+});
+
+test("exigirContactoVisita permite domiciliario sin contacto solo con permiso", () => {
+  const { ctx, alertas } = crearContextoApp();
+  const fn = vm.runInContext("exigirContactoVisita", ctx);
+  expect(
+    fn("", "", {
+      rol: "domiciliario",
+      permitirDomiciliarioSinContacto: true,
+    }),
+  ).toBe(true);
+  expect(alertas.length).toBe(0);
+
+  expect(
+    fn("", "", {
+      rol: "domiciliario",
+      permitirDomiciliarioSinContacto: false,
+    }),
+  ).toBe(false);
+  expect(alertas.length).toBe(1);
+
+  expect(
+    fn("", "", {
+      rol: "visitante",
+      permitirDomiciliarioSinContacto: true,
+    }),
+  ).toBe(false);
+  expect(alertas.length).toBe(2);
+});
+
+test("anunciarEstadoPase evita anuncios repetidos silenciosos en VoiceOver", () => {
+  const { ctx } = crearContextoApp();
+  const anunciar = vm.runInContext("anunciarEstadoPase", ctx);
+  const estado = { textContent: "" };
+  anunciar(estado, "Código copiado.");
+  expect(estado.textContent).toBe("Código copiado.");
+  anunciar(estado, "Código copiado.");
+  expect(estado.textContent).toBe("Código copiado.\u00A0");
+});
+
+test("copiarCodigoPase usa Clipboard API y anuncia sin alert", async () => {
+  const escritos = [];
+  const { ctx, alertas } = crearContextoApp({
+    clipboardWrite: async (texto) => {
+      escritos.push(texto);
+    },
+  });
+  const copiar = vm.runInContext("copiarCodigoPase", ctx);
+  const estado = { textContent: "" };
+  const ok = await copiar("K7M2PA", estado);
+  expect(ok).toBe(true);
+  expect(escritos).toEqual(["K7M2PA"]);
+  expect(estado.textContent).toBe("app.codigo_copiado");
+  expect(alertas.length).toBe(0);
+});
+
+test("descargarImagenPase en iPhone comparte solo archivo sin texto para guardar en Fotos", async () => {
+  const llamadasShare = [];
+  const { ctx } = crearContextoApp({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+    platform: "iPhone",
+    maxTouchPoints: 5,
+    canShare: ({ files }) => Array.isArray(files) && files.length === 1,
+    share: async (payload) => {
+      llamadasShare.push(payload);
+    },
+    fetchFn: async () => ({
+      ok: true,
+      blob: async () => ({ type: "image/png" }),
+    }),
+  });
+  const descargar = vm.runInContext("descargarImagenPase", ctx);
+  const estado = { textContent: "" };
+  const ok = await descargar({
+    urlDescarga: "/api/visits/123e4567-e89b-12d3-a456-426614174000/pass/imagen",
+    nombreArchivo: "pase-vie-K7M2PA.png",
+    estadoEl: estado,
+  });
+  expect(ok).toBe(true);
+  expect(llamadasShare.length).toBe(1);
+  expect(llamadasShare[0].files.length).toBe(1);
+  expect(llamadasShare[0].files[0].name).toBe("pase-vie-K7M2PA.png");
+  expect("text" in llamadasShare[0]).toBe(false);
+  expect(estado.textContent).toBe("app.imagen_compartida");
+});

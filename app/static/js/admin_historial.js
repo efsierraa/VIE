@@ -304,8 +304,12 @@ if (paseHistorialCard) {
     "pase-historial-tercero",
   );
   const paseHistorialWa = document.getElementById("pase-historial-wa");
+  const paseHistorialCopiar = document.getElementById("pase-historial-copiar");
   const paseHistorialDescargar = document.getElementById(
     "pase-historial-descargar",
+  );
+  const paseHistorialAccionEstado = document.getElementById(
+    "pase-historial-accion-estado",
   );
   const paseHistorialCorreoEstado = document.getElementById(
     "pase-historial-correo-estado",
@@ -317,8 +321,14 @@ if (paseHistorialCard) {
   function ocultarPaseHistorial() {
     paseHistorialCard.classList.add("hidden");
     paseHistorialWa.onclick = null;
+    if (paseHistorialCopiar) {
+      paseHistorialCopiar.onclick = null;
+      paseHistorialCopiar.hidden = true;
+    }
+    paseHistorialDescargar.onclick = null;
     paseHistorialDescargar.removeAttribute("href");
     paseHistorialDescargar.removeAttribute("download");
+    anunciarEstadoPase(paseHistorialAccionEstado, "");
     paseHistorialImg.removeAttribute("src");
     paseHistorialImg.alt = "";
     paseHistorialTitulo.textContent = "";
@@ -362,10 +372,18 @@ if (paseHistorialCard) {
       pase.codigo || window.t("js.residente.sin_codigo");
     paseHistorialNota.textContent = pase.nota;
     paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
-    paseHistorialDescargar.href = pase.qr;
-    paseHistorialDescargar.download = pase.nombreArchivo;
-    paseHistorialWa.onclick = () =>
-      enviarPaseWhatsapp(pase.qr, pase.texto, pase.nombreArchivo);
+    configurarAccionesPase({
+      botonDescargar: paseHistorialDescargar,
+      botonCompartir: paseHistorialWa,
+      botonCopiar: paseHistorialCopiar,
+      estadoEl: paseHistorialAccionEstado,
+      urlDescarga:
+        pase.tipo === "visita" ? urlDescargaPaseVisita(pase.uuid) : "",
+      dataUri: pase.qr,
+      texto: pase.texto,
+      codigo: pase.codigo,
+      nombreArchivo: pase.nombreArchivo,
+    });
     paseHistorialCard.classList.remove("hidden");
     // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño,
     // solo si sigue siendo el mismo pase y la tarjeta está abierta.

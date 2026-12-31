@@ -4,6 +4,32 @@ if (typeof esc !== "function" || typeof textoPaseVisita !== "function") {
 }
 const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
+const rolSelect = document.getElementById("rol-visita");
+const ayudaDomiciliario = document.getElementById(
+  "residente-domiciliario-ayuda",
+);
+const vigenciaSelect = form ? form.querySelector('[name="hours"]') : null;
+let vigenciaModificada = false;
+
+if (vigenciaSelect) {
+  vigenciaSelect.addEventListener("change", () => {
+    vigenciaModificada = true;
+  });
+}
+
+function actualizarAyudaDomiciliario() {
+  if (!rolSelect) return;
+  const esDomiciliario = rolSelect.value === "domiciliario";
+  if (ayudaDomiciliario) ayudaDomiciliario.hidden = !esDomiciliario;
+  if (vigenciaSelect && !vigenciaModificada) {
+    vigenciaSelect.value = esDomiciliario ? "2" : "12";
+  }
+}
+
+if (rolSelect) {
+  rolSelect.addEventListener("change", actualizarAyudaDomiciliario);
+  actualizarAyudaDomiciliario();
+}
 
 function pintarCorreoResidente(aviso, tieneEmail, puedeReenviar) {
   configurarReenvioPaseCorreo({
@@ -47,6 +73,7 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
   }
   const v = j.visit;
   result.dataset.visitUuid = v.uuid || "";
+  result.dataset.visitRole = v.visitor_role || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
   if (contactoForm) contactoForm.hidden = !v.uuid;
   if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
@@ -87,20 +114,17 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
     codigo: codigoBase,
     pie: window.tSeguro("guarda.pase_un_solo_uso"),
   });
-  const wa = document.getElementById("btn-wa");
-  if (wa) {
-    wa.onclick = () =>
-      enviarPaseWhatsapp(
-        j.qr_data_uri,
-        text,
-        "pase-vie-" + archivoCodigo + ".png",
-      );
-  }
-  const dl = document.getElementById("btn-download");
-  if (dl) {
-    dl.href = j.qr_data_uri;
-    dl.download = "pase-vie-" + archivoCodigo + ".png";
-  }
+  configurarAccionesPase({
+    botonDescargar: document.getElementById("btn-download"),
+    botonCompartir: document.getElementById("btn-wa"),
+    botonCopiar: document.getElementById("btn-copiar-codigo"),
+    estadoEl: document.getElementById("result-accion-estado"),
+    urlDescarga: urlDescargaPaseVisita(v.uuid),
+    dataUri: j.qr_data_uri,
+    texto: text,
+    codigo: codigoBase,
+    nombreArchivo: "pase-vie-" + archivoCodigo + ".png",
+  });
   pintarCorreoResidente(j.aviso, j.tiene_email, puedeReenviar);
   rellenarContactoResidente(v);
   irAlResultado(result);
@@ -115,7 +139,14 @@ form.addEventListener("submit", async (e) => {
     if (emailAlta === null) return;
     data.visitor_email = emailAlta;
   }
-  if (!exigirContactoVisita(data.visitor_celular, data.visitor_email)) return;
+  if (
+    !exigirContactoVisita(data.visitor_celular, data.visitor_email, {
+      rol: data.visitor_role || "",
+      permitirDomiciliarioSinContacto: true,
+    })
+  ) {
+    return;
+  }
   let docVisita = null;
   try {
     if (window.Identificacion) {
@@ -183,11 +214,13 @@ form.addEventListener("submit", async (e) => {
   }
   mostrarPase(j, { puedeReenviar: false });
   form.reset();
+  vigenciaModificada = false;
   if (window.Identificacion) Identificacion.reiniciar(form);
   sincronizarRolVisitante(
     document.getElementById("rol-visita"),
     document.getElementById("rol-visita-otro-campo"),
   );
+  actualizarAyudaDomiciliario();
 });
 
 document.querySelectorAll("[data-verqr]").forEach((btn) =>
@@ -231,7 +264,14 @@ if (contactoForm) {
     const email = emailInput ? validarEmailOpcional(emailInput) : "";
     if (email === null) return;
     const celular = celularInput ? celularInput.value.trim() : "";
-    if (!exigirContactoVisita(celular, email)) return;
+    if (
+      !exigirContactoVisita(celular, email, {
+        rol: (result && result.dataset && result.dataset.visitRole) || "",
+        permitirDomiciliarioSinContacto: true,
+      })
+    ) {
+      return;
+    }
     const datos = {};
     if (
       emailInput &&

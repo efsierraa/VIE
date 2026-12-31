@@ -386,9 +386,14 @@ document.getElementById("manual-form").addEventListener("submit", async (e) => {
       pie: window.tSeguro("guarda.pase_vigente_1h"),
     });
     const btnWa =
-      '<button type="button" class="button" id="btn-wa-manual">' +
+      '<button type="button" class="secundario" id="btn-wa-manual">' +
       esc(window.tSeguro("comun.enviar_whatsapp")) +
       "</button>";
+    const btnCopiar =
+      '<button type="button" class="secundario" id="btn-copiar-manual">' +
+      esc(window.tSeguro("comun.copiar_codigo")) +
+      "</button>";
+    const urlDescarga = urlDescargaPaseVisita(v.uuid);
     const claseFormato =
       j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
     const avisos = parrafoAvisos(
@@ -427,15 +432,17 @@ document.getElementById("manual-form").addEventListener("submit", async (e) => {
         '<p class="hint">' +
         esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) +
         "</p>" +
-        '<div class="row">' +
-        btnWa +
-        '<a class="button" download="pase-vie-' +
+        '<div class="row pase-acciones">' +
+        '<a id="btn-descargar-manual" class="button" download="pase-vie-' +
         esc(v.short_code) +
         '.png" href="' +
-        j.qr_data_uri +
+        esc(urlDescarga || j.qr_data_uri) +
         '">' +
         esc(window.tSeguro("comun.descargar_codigo")) +
-        "</a></div>",
+        "</a>" +
+        btnWa +
+        btnCopiar +
+        '</div><p id="manual-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>',
     );
     e.target.reset();
     if (window.Identificacion) Identificacion.reiniciar(e.target);
@@ -443,15 +450,17 @@ document.getElementById("manual-form").addEventListener("submit", async (e) => {
       document.getElementById("rol-manual"),
       document.getElementById("rol-manual-otro-campo"),
     );
-    document
-      .getElementById("btn-wa-manual")
-      .addEventListener("click", () =>
-        enviarPaseWhatsapp(
-          j.qr_data_uri,
-          texto,
-          "pase-vie-" + v.short_code + ".png",
-        ),
-      );
+    configurarAccionesPase({
+      botonDescargar: document.getElementById("btn-descargar-manual"),
+      botonCompartir: document.getElementById("btn-wa-manual"),
+      botonCopiar: document.getElementById("btn-copiar-manual"),
+      estadoEl: document.getElementById("manual-accion-estado"),
+      urlDescarga,
+      dataUri: j.qr_data_uri,
+      texto,
+      codigo: v.short_code,
+      nombreArchivo: "pase-vie-" + v.short_code + ".png",
+    });
   } else {
     const mensaje =
       j.detail || window.tSeguro("js.guarda.no_registrar_entrada");
@@ -503,25 +512,23 @@ if (paseCard) {
       paseImg.src = j.qr_data_uri;
       aplicarFormatoCodigoImg(paseImg, j.formato_codigo);
       document.getElementById("pase-codigo").textContent = v.short_code;
-      document.getElementById("pase-descargar").href = j.qr_data_uri;
-      document.getElementById("pase-descargar").download =
-        "pase-vie-" + v.short_code + ".png";
       const texto = textoPaseVisita(v, {
         codigo: v.short_code,
         pie: window.tSeguro("guarda.pase_un_solo_uso"),
       });
-      const wa = document.getElementById("pase-wa");
-      wa.onclick = () =>
-        enviarPaseWhatsapp(
-          j.qr_data_uri,
-          texto,
-          "pase-vie-" + v.short_code + ".png",
-        );
-      pintarCorreoPaseVisita(
-        j.aviso,
-        j.tiene_email,
-        v.uuid || btn.dataset.verqr,
-      );
+      const visitUuid = v.uuid || btn.dataset.verqr;
+      configurarAccionesPase({
+        botonDescargar: document.getElementById("pase-descargar"),
+        botonCompartir: document.getElementById("pase-wa"),
+        botonCopiar: document.getElementById("pase-copiar-codigo"),
+        estadoEl: document.getElementById("pase-accion-estado"),
+        urlDescarga: urlDescargaPaseVisita(visitUuid),
+        dataUri: j.qr_data_uri,
+        texto,
+        codigo: v.short_code,
+        nombreArchivo: "pase-vie-" + v.short_code + ".png",
+      });
+      pintarCorreoPaseVisita(j.aviso, j.tiene_email, visitUuid);
       paseCard.classList.remove("hidden");
       irAlResultado(paseCard);
     }),

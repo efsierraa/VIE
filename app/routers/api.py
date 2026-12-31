@@ -597,13 +597,20 @@ def _exigir_contacto_visita(
     *,
     conservar_celular: bool = False,
     pais: str | None = None,
+    visitor_role: str | None = None,
+    permitir_sin_contacto_domiciliario: bool = False,
 ) -> None:
     """Exige al menos un contacto válido: móvil con WhatsApp o correo.
 
     Un celular histórico que no cambia se conserva aunque no sea móvil
     (`conservar_celular=True`); en creación o si se modifica, un celular sin
-    WhatsApp solo se acepta si hay un correo válido.
+    WhatsApp solo se acepta si hay un correo válido. Cuando
+    `permitir_sin_contacto_domiciliario=True` y el rol es `domiciliario`,
+    ambos campos pueden quedar vacíos para compartir el pase por apps de
+    domicilios.
     """
+    if permitir_sin_contacto_domiciliario and visitor_role == "domiciliario":
+        return
     try:
         movil = celular_para_whatsapp(celular, pais) if celular else None
     except ContactoInvalido:
@@ -956,7 +963,13 @@ def create_visit(
     pais = _pais_de_usuario(user)
     visitor_celular = _celular_visitante(data.visitor_celular, pais=pais)
     visitor_email = normalizar_email(data.visitor_email)
-    _exigir_contacto_visita(visitor_celular, visitor_email, pais=pais)
+    _exigir_contacto_visita(
+        visitor_celular,
+        visitor_email,
+        pais=pais,
+        visitor_role=visitor_role,
+        permitir_sin_contacto_domiciliario=True,
+    )
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         # El residente normalmente solo conoce el número del visitante, no tiene
@@ -1191,6 +1204,8 @@ def actualizar_contacto_visita(
         email,
         conservar_celular=celular_conservado,
         pais=pais,
+        visitor_role=visit.visitor_role,
+        permitir_sin_contacto_domiciliario=True,
     )
     visit.visitor_celular = celular
     visit.visitor_email = email
