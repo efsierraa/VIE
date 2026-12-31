@@ -77,7 +77,11 @@ def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1
     meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
     if meta.get("arch") != "LectorCTC1D":
         raise ValueError(f"Modelo no CTC: {meta.get('arch')!r}")
-    crudo = np.fromfile(bin_path, dtype="<f4")
+    datos_bin = Path(bin_path).read_bytes()
+    sha_esperado = meta.get("sha256")
+    if sha_esperado and hashlib.sha256(datos_bin).hexdigest() != sha_esperado:
+        raise ValueError(f"SHA-256 no coincide para {bin_path}")
+    crudo = np.frombuffer(datos_bin, dtype="<f4")
     esperado = meta.get("total")
     if esperado != sum(int(np.prod(capa["shape"])) for capa in meta["layers"]):
         raise ValueError("meta.total no coincide con las formas")
@@ -135,6 +139,8 @@ def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) ->
 
 
 def cargar_checkpoint_pt(ruta: Path) -> LectorCTC1D:
+    if not ruta.is_file():
+        raise FileNotFoundError(f"No existe el checkpoint: {ruta}")
     try:
         try:
             datos = torch.load(ruta, map_location="cpu", weights_only=True)
@@ -165,6 +171,9 @@ def cargar_checkpoint_pt(ruta: Path) -> LectorCTC1D:
 
 
 def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
+    ruta = Path(ruta)
+    if not ruta.is_file():
+        raise FileNotFoundError(f"No existe el modelo: {ruta}")
     if ruta.suffix.lower() == ".pt":
         return cargar_checkpoint_pt(ruta).eval()
     meta = ruta.with_suffix(".json")
@@ -172,6 +181,8 @@ def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
     if not meta.is_file() and ruta.suffix == ".json":
         meta = ruta
         binario = ruta.with_suffix(".bin")
+    if not meta.is_file() or not binario.is_file():
+        raise FileNotFoundError(f"Faltan manifiesto o pesos para el modelo {ruta}")
     modelo, _ = cargar_pesos_exportados(meta, binario)
     return modelo.eval()
 
@@ -256,7 +267,11 @@ def generar_sinteticos(
 
 
 def normalizar_perfil(x):
-    """Misma normalización percentil 2/98 y clip que el lector JS."""
+    """Misma normalización percentil 2/98 y clip que el lector JS.
+
+    Si la señal es plana, el lector JS se abstiene; aquí se devuelve el perfil
+    recortado para que el entrenamiento no reciba NaN.
+    """
     lo, hi = np.percentile(x, [2, 98])
     if hi - lo <= 1e-6:
         return np.clip(x, 0, 1.3).astype(np.float32)
@@ -606,6 +621,7 @@ def evaluar_comparativa(b, d, datos, device, nombre="D2"):
     umbral, cal_val = calibrar_umbral(
         salida["val"]["_lb"], salida["val"]["_ld"], datos["val"]["text"]
     )
+    salida["umbral_calibrado"] = umbral is not None
     for split in ("val", "test", "heldout"):
         lecturas = [
             politica(b, d, umbral)
@@ -699,6 +715,8 @@ def entrenar(argumentos):
     print("dispositivo", device, flush=True)
     dataset_dir = Path(argumentos.dataset)
     reales = cargar_reales(dataset_dir)
+    if len(reales["val"]["text"]) == 0:
+        raise ValueError("El split val está vacío; no se puede seleccionar checkpoint")
     X, Y, textos = construir_datos(argumentos, reales)
     Xv_s, Yv_s, tv_s = validacion_sintetica()
     datos_val = {

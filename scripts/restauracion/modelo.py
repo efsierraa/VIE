@@ -1,6 +1,9 @@
 import torch
 import torch.nn as nn
 
+LARGO_PERFIL = 640
+PASOS_CTC = 320
+
 class Bloque(nn.Module):
     def __init__(self, ent, sal, k=5, dil=1):
         super().__init__()
@@ -101,7 +104,8 @@ class LectorCTC1D(nn.Module):
     modelo_lector_ctc_{b,d}.json y con app/static/js/lector_ctc.js.
 
     Formas de salida: `logits` es `(B, clases, T)` (canal primero, como
-    Conv1d) y `aux` es `(B, 1, L)` con la longitud del perfil de entrada.
+    Conv1d) y `aux` es `(B, 1, L)` con la longitud del perfil de entrada;
+    con `aux=False`, `aux` es `None`.
     """
 
     def __init__(self, c=48, aux=False, clases=108):
@@ -137,8 +141,10 @@ class LectorCTC1D(nn.Module):
             self.aux_head = None
 
     def forward(self, x, devolver_aux=False):
-        if x.shape[-1] != 640:
-            raise ValueError(f"LectorCTC1D espera 640 muestras, recibió {x.shape[-1]}")
+        if x.shape[-1] != LARGO_PERFIL:
+            raise ValueError(
+                f"LectorCTC1D espera {LARGO_PERFIL} muestras, recibió {x.shape[-1]}"
+            )
         h = self.stem(x)
         aux = self.aux_head(h) if self.aux_head is not None else None
         if aux is not None and aux.shape[-1] != x.shape[-1]:
@@ -152,8 +158,10 @@ class LectorCTC1D(nn.Module):
         for bloque in self.bloques2:
             h = bloque(h)
         logits = self.head(h)
-        if logits.shape[-1] != 320:
-            raise ValueError(f"LectorCTC1D debe producir T=320, produjo {logits.shape[-1]}")
+        if logits.shape[-1] != PASOS_CTC:
+            raise ValueError(
+                f"LectorCTC1D debe producir T={PASOS_CTC}, produjo {logits.shape[-1]}"
+            )
         if devolver_aux:
             return logits, aux
         return logits
