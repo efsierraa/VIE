@@ -7,8 +7,8 @@ LARGO_PERFIL = 640
 PASOS_CTC = 320
 MAX_DATOS = 24
 UMBRAL_CONFIANZA = -0.316
-if PASOS_CTC * 2 != LARGO_PERFIL:
-    raise RuntimeError("Contrato CTC roto: PASOS_CTC debe ser LARGO_PERFIL/2")
+CLASES = 108
+BLANK = 107
 
 class Bloque(nn.Module):
     def __init__(self, ent, sal, k=5, dil=1):
@@ -118,10 +118,16 @@ class LectorCTC1D(nn.Module):
     claves `aux_head.*`, igual que el manifiesto exportado.
     """
 
-    def __init__(self, c=48, aux=False, clases=108):
+    def __init__(self, c=48, aux=False, clases=CLASES):
         super().__init__()
-        if int(clases) != 108:
-            raise ValueError("LectorCTC1D fija 108 clases por el contrato de lector_ctc.js")
+        if PASOS_CTC * 2 != LARGO_PERFIL:
+            raise RuntimeError("Contrato CTC roto: PASOS_CTC debe ser LARGO_PERFIL/2")
+        if int(clases) != CLASES:
+            raise ValueError(
+                f"LectorCTC1D fija {CLASES} clases por el contrato de lector_ctc.js"
+            )
+        if int(c) <= 0:
+            raise ValueError(f"LectorCTC1D requiere c > 0, recibió {c!r}")
         self.c = int(c)
         self.aux = bool(aux)
         self.clases = int(clases)

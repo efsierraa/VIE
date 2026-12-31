@@ -36,6 +36,8 @@ sys.path.insert(0, str(AQUI))
 
 import dataset as dataset_sintetico  # noqa: E402
 from modelo import (  # noqa: E402
+    BLANK,
+    CLASES,
     LARGO_PERFIL,
     LectorCTC1D,
     MAX_DATOS,
@@ -43,10 +45,8 @@ from modelo import (  # noqa: E402
     UMBRAL_CONFIANZA,
 )
 
-BLANK = 107
 INICIO_B = 104
 PARADA = 106
-CLASES = 108
 ALFABETO_APP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
@@ -99,6 +99,12 @@ def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1
     meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
     if meta.get("arch") != "LectorCTC1D":
         raise ValueError(f"Modelo no CTC: {meta.get('arch')!r}")
+    if (
+        meta.get("classes") != CLASES
+        or meta.get("T") != PASOS_CTC
+        or meta.get("blank") != BLANK
+    ):
+        raise ValueError(f"Metadatos CTC incoherentes en {meta_path}")
     datos_bin = Path(bin_path).read_bytes()
     sha_esperado = meta.get("sha256")
     if not sha_esperado:
@@ -157,8 +163,14 @@ def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) ->
         "total": total,
         "sha256": hashlib.sha256(datos).hexdigest(),
     }
-    Path(meta_path).write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
-    Path(bin_path).write_bytes(datos)
+    bin_path = Path(bin_path)
+    meta_path = Path(meta_path)
+    tmp_bin = bin_path.with_name(bin_path.name + ".tmp")
+    tmp_meta = meta_path.with_name(meta_path.name + ".tmp")
+    tmp_bin.write_bytes(datos)
+    tmp_bin.replace(bin_path)
+    tmp_meta.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+    tmp_meta.replace(meta_path)
     return meta
 
 
@@ -224,6 +236,7 @@ def cargar_reales(dataset_dir: Path) -> dict:
     # x_norm ya viene normalizado con percentiles 2/98 y clip [0, 1.3] por
     # captura_developer.py; no se vuelve a normalizar para no alterar val/test.
     salida = {
+        "x_raw": z["x_raw"].astype(np.float32),
         "x_norm": z["x_norm"].astype(np.float32),
         "y": z["y"].astype(np.float32),
         "text": z["text"].astype(str),
@@ -240,6 +253,7 @@ def cargar_reales(dataset_dir: Path) -> dict:
         indice = salida["split"] == split
         salida[split] = {
             "x": salida["x_norm"][indice],
+            "x_raw": salida["x_raw"][indice],
             "y": salida["y"][indice],
             "text": salida["text"][indice],
             "video_id": salida["video_id"][indice],
@@ -249,6 +263,7 @@ def cargar_reales(dataset_dir: Path) -> dict:
     )
     salida["heldout"] = {
         "x": salida["x_norm"][indice_held],
+        "x_raw": salida["x_raw"][indice_held],
         "y": salida["y"][indice_held],
         "text": salida["text"][indice_held],
         "video_id": salida["video_id"][indice_held],
@@ -287,6 +302,8 @@ def generar_sinteticos(
             except ValueError:
                 if intento == 2 or len(texto) <= 6:
                     raise
+                # Se acorta en lugar de remuestrear para conservar la semilla y
+                # converger rápido; el texto resultante sigue en [6, 24].
                 texto = texto[:max(6, len(texto) - 4)]
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
@@ -322,11 +339,11 @@ def normalizar_perfil(x):
 
 
 def aumentar_reales(xs, ys, copias, rng):
-    """Desplaza y añade ruido; renormaliza la copia igual que el lector JS.
+    """Desplaza y añade ruido a `x_raw`; normaliza después como el lector JS.
 
-    La renormalización posterior es deliberada para que las copias de train
-    mantengan la distribución de entrada de `normalizar()`; `y` conserva la
-    geometría desplazada para la pérdida auxiliar.
+    Recibe perfiles crudos para que `normalizar_perfil` reproduzca el mismo
+    pipeline percentiles 2/98 + clip que `normalizar()` del lector; `y`
+    conserva la geometría desplazada para la pérdida auxiliar.
     """
     salida_x = np.empty((len(xs) * copias, LARGO_PERFIL), dtype=np.float32)
     salida_y = np.empty_like(salida_x)
@@ -343,7 +360,10 @@ def aumentar_reales(xs, ys, copias, rng):
                 else:
                     x = np.pad(x, (0, abs(sh)), mode="reflect")[-LARGO_PERFIL:]
                     y = np.pad(y, (0, abs(sh)), mode="reflect")[-LARGO_PERFIL:]
-            ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
+            escala = max(1.0, float(np.percentile(x, 98) - np.percentile(x, 2)))
+            ruido = rng.normal(
+                0, rng.uniform(0, 0.03) * escala, LARGO_PERFIL
+            ).astype(np.float32)
             salida_x[k] = normalizar_perfil(x + ruido)
             salida_y[k] = y
             k += 1
@@ -408,7 +428,7 @@ def construir_datos(argumentos, reales):
         raise ValueError("El split train está vacío; no hay perfiles reales para entrenar")
     rng = np.random.default_rng(argumentos.seed_datos + 1)
     Xr, Yr = aumentar_reales(
-        reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
+        reales["train"]["x_raw"], reales["train"]["y"], argumentos.copias_reales, rng
     )
     textos_r = np.tile(reales["train"]["text"], argumentos.copias_reales)
     if len(textos_r) != len(Xr) or len(textos_s) != len(Xs):
@@ -466,7 +486,7 @@ def texto_de_simbolos(seq):
     if not (0 <= seq[-2] <= 102):
         return None
     datos = seq[1:-2]
-    if not datos or any(v > 94 for v in datos):
+    if not datos or any(v < 0 or v > 94 for v in datos):
         return None
     texto = "".join(chr(v + 32) for v in datos)
     if not (6 <= len(texto) <= MAX_DATOS):
@@ -721,6 +741,11 @@ def perdida_lote(modelo, xb, yb, targets, target_lengths):
 
 def preparar_targets(textos, device):
     secuencias = [simbolos_code128b(t) for t in textos]
+    if not secuencias:
+        return (
+            torch.zeros((0, 0), dtype=torch.long, device=device),
+            torch.zeros((0,), dtype=torch.long, device=device),
+        )
     largo = max(len(s) for s in secuencias)
     matriz = torch.zeros((len(secuencias), largo), dtype=torch.long, device=device)
     longitudes = torch.tensor([len(s) for s in secuencias], dtype=torch.long, device=device)
@@ -763,12 +788,16 @@ def evaluar_perdida_total(modelo, datos, device):
                 perdida = perdida_ctc_aux(logits, aux, yb, tb, lb)
                 total += float(perdida.item()) * len(xb)
                 n += len(xb)
-    return total / max(1, n)
+    if n == 0:
+        raise ValueError("No hay perfiles de validación para calcular la pérdida")
+    return total / n
 
 
 def entrenar(argumentos):
     if argumentos.epocas < 1:
         raise ValueError("--epocas debe ser al menos 1")
+    if Path(argumentos.salida).suffix != ".pt":
+        raise ValueError("--salida debe terminar en .pt")
     if bool(argumentos.exportar_json) != bool(argumentos.exportar_bin):
         raise ValueError("--exportar-json y --exportar-bin deben indicarse juntos")
     torch.manual_seed(argumentos.seed)
@@ -864,10 +893,7 @@ def entrenar(argumentos):
         "state_dict": mejor[2],
         "epoca": mejor[1],
         "historial": historial,
-        "argumentos": {
-            k: str(v) if isinstance(v, Path) else v
-            for k, v in vars(argumentos).items()
-        },
+        "argumentos": json.loads(json.dumps(vars(argumentos), default=str)),
     }, salida)
     Path(str(salida) + ".metricas.json").write_text(
         json.dumps({"mejor_epoca": mejor[1], "historial": historial}, indent=2) + "\n",
@@ -895,26 +921,35 @@ def _json_limpio(valor):
     return valor
 
 
+def _sha256_archivo(ruta: Path) -> str:
+    return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()
+
+
 def solo_evaluar(argumentos):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dataset_dir = Path(argumentos.dataset)
     reales = cargar_reales(dataset_dir)
-    b, _ = cargar_pesos_exportados(
-        ROOT / "app/static/modelo_lector_ctc_b.json",
-        ROOT / "app/static/modelo_lector_ctc_b.bin",
-    )
+    b_meta = ROOT / "app/static/modelo_lector_ctc_b.json"
+    b_bin = ROOT / "app/static/modelo_lector_ctc_b.bin"
+    b, _ = cargar_pesos_exportados(b_meta, b_bin)
     if argumentos.modelo_eval:
-        d = cargar_checkpoint_o_exportado(Path(argumentos.modelo_eval))
+        d_ruta = Path(argumentos.modelo_eval)
+        d = cargar_checkpoint_o_exportado(d_ruta)
+        d_fuente = {"ruta": str(d_ruta), "sha256": _sha256_archivo(d_ruta)}
     else:
-        d, _ = cargar_pesos_exportados(
-            ROOT / "app/static/modelo_lector_ctc_d.json",
-            ROOT / "app/static/modelo_lector_ctc_d.bin",
-        )
+        d_meta = ROOT / "app/static/modelo_lector_ctc_d.json"
+        d_bin = ROOT / "app/static/modelo_lector_ctc_d.bin"
+        d, _ = cargar_pesos_exportados(d_meta, d_bin)
+        d_fuente = {"ruta": str(d_bin), "sha256": _sha256_archivo(d_bin)}
     b, d = b.to(device).eval(), d.to(device).eval()
     nombre = Path(argumentos.modelo_eval).stem if argumentos.modelo_eval else "D2"
     comparativa = _json_limpio(
         evaluar_comparativa(b, d, reales, device, nombre=nombre)
     )
+    comparativa["modelos"] = {
+        "b": {"ruta": str(b_bin), "sha256": _sha256_archivo(b_bin)},
+        "d": d_fuente,
+    }
     print(json.dumps(comparativa, indent=2, ensure_ascii=False, allow_nan=False))
     if argumentos.salida_eval:
         Path(argumentos.salida_eval).parent.mkdir(parents=True, exist_ok=True)
