@@ -50,7 +50,7 @@ import uvicorn
 from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import Conjunto, Organization, Suscripcion, User
+from app.models import Conjunto, Organization, Suscripcion, User, Visit
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
@@ -109,6 +109,42 @@ def preparar_datos() -> None:
         db.add_all([admin, guarda, residente])
         db.flush()
         ahora = utcnow()
+        db.add(
+            Visit(
+                conjunto_id=conjunto.id,
+                uuid="00000000-0000-4000-8000-000000000463",
+                short_code="VENC01",
+                visitor_name="Visita Vencida E2E",
+                visitor_nombres="Visita",
+                visitor_apellidos="Vencida",
+                subject="pase vencido de prueba",
+                visitor_role="visitante",
+                resident_id=residente.id,
+                tower="4",
+                apartment="1005",
+                status="pendiente",
+                created_at=ahora - timedelta(hours=3),
+                expires_at=ahora - timedelta(hours=1),
+            )
+        )
+        db.add(
+            Visit(
+                conjunto_id=conjunto.id,
+                uuid="00000000-0000-4000-8000-000000000464",
+                short_code="VIGE01",
+                visitor_name="Visita Vigente E2E",
+                visitor_nombres="Visita",
+                visitor_apellidos="Vigente",
+                subject="pase vigente de prueba",
+                visitor_role="visitante",
+                resident_id=residente.id,
+                tower="4",
+                apartment="1005",
+                status="pendiente",
+                created_at=ahora - timedelta(minutes=30),
+                expires_at=ahora + timedelta(hours=4),
+            )
+        )
         db.add(
             Suscripcion(
                 conjunto_id=conjunto.id,

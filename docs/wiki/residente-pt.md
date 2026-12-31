@@ -12,7 +12,7 @@ A conta de morador entra por `/login` com o código do condomínio e seu usuári
 2. Escolha a vigência: de 1 a 24 horas (ao escolher **Entregador ou mensageiro** sem alterar a vigência, a tela sugere `2` horas), ou uma visita estendida de 2 a 30 dias para família de visita ou reformas.
 3. Ao salvar você recebe o passe com um QR ou código de barras (a imagem PNG inclui código curto, destino e validade local, sem dados pessoais), um código curto de 6 caracteres e as ações de envio. Se informou e-mail e o canal de e-mail do condomínio está ativo, o aplicativo enfileira o envio por SMTP em segundo plano; você verá o estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, se o cupo foi atingido ao criar, `limitado`). **Programado** significa enfileirado, não entrega confirmada.
 4. Você pode **Baixar imagem** (baixa o PNG do servidor no Android e desktop; no iPhone abre o menu nativo do arquivo para escolher «Salvar imagem» em Fotos e anexar em apps de entrega), **Compartilhar passe** (abre o menu do sistema com imagem e texto para qualquer app; faz o navegador, não o servidor), **Copiar código** ou **Reenviar por e-mail** ao e-mail guardado enquanto estiver `programado`. O envio por e-mail é do servidor e não aceita outro endereço além do guardado.
-5. Enquanto a visita estiver `pendiente` você pode cancelá-la. Em **Minhas visitas** (em cartões no celular) você pode usar **Ver código** ou **Baixar imagem** diretamente enquanto continuar `pendiente` ou `dentro`. Com **Corrigir contato** na ficha do passe você altera o e-mail ou o celular de uma visita ativa sem cancelá-la; a ajuda visível e a marca **Opcional** seguem o papel guardado da visita. A correção não envia o passe automaticamente e você deve usar depois **Reenviar por e-mail**.
+5. Enquanto a visita estiver `pendiente` você pode cancelá-la. Em **Minhas visitas** (em cartões no celular) você pode usar **Ver código** ou **Baixar imagem** diretamente enquanto continuar `pendiente` ou `dentro`; uma visita `pendiente` cujo passe já venceu aparece como `vencida` e não oferece ações de passe nem cancelar. Com **Corrigir contato** na ficha do passe você altera o e-mail ou o celular de uma visita ativa sem cancelá-la; a ajuda visível e a marca **Opcional** seguem o papel guardado da visita. A correção não envia o passe automaticamente e você deve usar depois **Reenviar por e-mail**.
 6. O passe é de uso único para a entrada. Uma segunda leitura marca a saída; se ninguém a marcar, o aplicativo fecha a visita automaticamente quando a vigência vence.
 
 O papel do visitante é escolhido entre Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais e **Outro** (com um detalhe de até 60 caracteres). O papel só classifica a visita; não muda permissões nem o fluxo do passe. Detalhes em [Visitas](visitas-pt).
@@ -29,9 +29,9 @@ Na nova visita o número do documento é opcional e, se você o escrever, fica c
 
 *Exemplo do app: Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.*
 
-![Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.](residente-visitas-pt.webp)
+![Lista Minhas visitas com uma visita pendente vigente e uma visita vencida; a vencida não oferece ações.](residente-visitas-pt.webp)
 
-*Exemplo do app: Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.*
+*Exemplo do app: Lista Minhas visitas com uma visita pendente vigente e uma visita vencida; a vencida não oferece ações.*
 
 ## Encomendas
 

@@ -127,24 +127,19 @@
     <thead><tr><th scope="col">{{ t('residente.visitante') }}</th><th scope="col">{{ t('residente.asunto') }}</th><th scope="col">{{ t('residente.codigo') }}</th><th scope="col">{{ t('residente.estado') }}</th><th scope="col">{{ t('residente.creada') }}</th><th scope="col">{{ t('residente.vence') }}</th><th scope="col">{{ t('comun.acciones') }}</th></tr></thead>
     <tbody>
     {% for v in visits %}
+      {% set estado_v = estado_efectivo_visita(v.status, v.expires_at) %}
       <tr>
         <td data-etiqueta="{{ t('residente.visitante') }}">{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.visitor_email %}<br><small class="contacto-email">{{ v.visitor_email }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
         <td data-etiqueta="{{ t('residente.asunto') }}"><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
         <td data-etiqueta="{{ t('residente.codigo') }}"><strong>{{ v.short_code or "—" }}</strong></td>
-        <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
+        <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ estado_v }}">{{ estado_label(estado_v) }}</span></td>
         <td data-etiqueta="{{ t('residente.creada') }}">{{ v.created_at|dt }}</td>
         <td data-etiqueta="{{ t('residente.vence') }}">{{ v.expires_at|dt }}</td>
-        <td data-etiqueta="{{ t('comun.acciones') }}">
-          {% if v.status in ("pendiente", "dentro") %}
-          <div class="acciones-visita">
+        <td{% if estado_v in ("pendiente", "dentro") %} data-etiqueta="{{ t('comun.acciones') }}"{% endif %}>{% if estado_v in ("pendiente", "dentro") %}<div class="acciones-visita">
             <button type="button" class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>
             <a class="small" href="/api/visits/{{ v.uuid|urlencode }}/pass/imagen" download="pase-vie-{{ v.short_code or 'pase' }}.png" data-descargar-pase data-archivo="pase-vie-{{ v.short_code or 'pase' }}.png" data-estado="mis-visitas-estado" aria-label="{{ t('residente.descargar_visita_pase', nombre=v.visitor_name, codigo=(v.short_code or '—')) }}">{{ t('comun.descargar_codigo') }}</a>
-            {% if v.status == "pendiente" %}
-            <button type="button" class="small danger" data-cancel="{{ v.uuid }}">{{ t('comun.cancelar') }}</button>
-            {% endif %}
-          </div>
-          {% endif %}
-        </td>
+            {% if estado_v == "pendiente" %}<button type="button" class="small danger" data-cancel="{{ v.uuid }}">{{ t('comun.cancelar') }}</button>{% endif %}
+          </div>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

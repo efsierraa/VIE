@@ -132,6 +132,7 @@ from app.models import (
     DeveloperAccessAudit,
     DeveloperCapture,
     DocumentEvidencePhoto,
+    estado_efectivo_visita,
     etiqueta_rol_visitante,
     EditLog,
     Feedback,
@@ -522,6 +523,7 @@ def visit_dict(v: Visit, *, incluir_email: bool = False) -> dict:
         "tower": v.tower,
         "apartment": v.apartment,
         "status": v.status,
+        "estado_efectivo": estado_efectivo_visita(v.status, v.expires_at),
         "manual": v.manual,
         "created_at": v.created_at.isoformat() if v.created_at else None,
         "expires_at": v.expires_at.isoformat() if v.expires_at else None,
@@ -1063,6 +1065,8 @@ def cancel_visit(
         raise HTTPException(404, "Visita no encontrada")
     if visit.status != "pendiente":
         raise HTTPException(400, "Solo se puede cancelar una visita pendiente")
+    if estado_efectivo_visita(visit.status, visit.expires_at) == "vencida":
+        raise HTTPException(400, "error.api.qr_expirado")
     visit.status = "cancelada"
     db.commit()
     return {"ok": True, "visit": visit_dict(visit, incluir_email=True)}
@@ -1079,10 +1083,11 @@ def _obtener_visita_pase_activo(
         raise HTTPException(404, "Visita no encontrada")
     if user.role == "residente" and visit.resident_id != user.id:
         raise HTTPException(404, "Visita no encontrada")
-    if visit.status not in ("pendiente", "dentro"):
-        raise HTTPException(400, "Este pase ya fue usado o cancelado")
-    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+    estado = estado_efectivo_visita(visit.status, visit.expires_at)
+    if estado == "vencida":
         raise HTTPException(400, "error.api.qr_expirado")
+    if estado not in ("pendiente", "dentro"):
+        raise HTTPException(400, "Este pase ya fue usado o cancelado")
     asignado = asegurar_codigo_visita(db, visit)
     if asignado:
         db.commit()
@@ -1177,10 +1182,11 @@ def actualizar_contacto_visita(
         or visit.resident_id != user.id
     ):
         raise HTTPException(404, "Visita no encontrada")
-    if visit.status not in ("pendiente", "dentro"):
-        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
-    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+    estado = estado_efectivo_visita(visit.status, visit.expires_at)
+    if estado == "vencida":
         raise HTTPException(400, "error.api.qr_expirado")
+    if estado not in ("pendiente", "dentro"):
+        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
     pais = _pais_de_usuario(user)
     cambios: list[str] = []
     celular = visit.visitor_celular
@@ -1238,10 +1244,11 @@ def enviar_correo_visita(
         raise HTTPException(404, "Visita no encontrada")
     if user.role == "residente" and visit.resident_id != user.id:
         raise HTTPException(404, "Visita no encontrada")
-    if visit.status not in ("pendiente", "dentro"):
-        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
-    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+    estado = estado_efectivo_visita(visit.status, visit.expires_at)
+    if estado == "vencida":
         raise HTTPException(400, "error.api.qr_expirado")
+    if estado not in ("pendiente", "dentro"):
+        raise HTTPException(400, "error.api.pase_usado_o_cancelado")
     try:
         correo = normalizar_email(visit.visitor_email)
     except ContactoInvalido:
@@ -1697,7 +1704,7 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
     """Transiciones de estado de la visita: entrada y salida opcional."""
     now = utcnow()
     if visit.status == "pendiente":
-        if now > visit.expires_at:
+        if now >= visit.expires_at:
             raise HTTPException(400, "error.api.qr_expirado")
         if action != "entrada":
             raise HTTPException(400, "El visitante aún no ha ingresado")
@@ -3118,10 +3125,11 @@ def _borrar_fotos_documento_por_registros(db: Session, tipo: str, registros: lis
 
 
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
-    """SOC2/CC + habeas data: purga visitas finalizadas/canceladas con más de N meses.
+    """SOC2/CC + habeas data: purga visitas terminales y pendientes vencidas antiguas.
 
-    Solo estados terminales (finalizada/cancelada) y corte por created_at.
-    Los estados pendiente/dentro nunca se purgan (siguen vigentes/operativos).
+    Incluye finalizadas/canceladas por `created_at` y pendientes que nunca
+    entraron (`entry_at IS NULL`) con el pase vencido hace más de N meses.
+    Las visitas vigentes y las que están `dentro` no se purgan.
     Los EditLog se conservan como evidencia de auditoría.
     Con `conjunto_id` purga solo ese conjunto; sin él, todos (arranque).
     Retorna el número de visitas eliminadas.
@@ -3134,7 +3142,16 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
         except ValueError:
             meses = 12
     corte = utcnow() - timedelta(days=30 * meses)
-    query = db.query(Visit).filter(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte)
+    query = db.query(Visit).filter(
+        or_(
+            and_(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte),
+            and_(
+                Visit.status == "pendiente",
+                Visit.entry_at.is_(None),
+                Visit.expires_at < corte,
+            ),
+        )
+    )
     if conjunto_id is not None:
         query = query.filter(Visit.conjunto_id == conjunto_id)
     viejas = query.all()
@@ -3739,7 +3756,10 @@ def editar_visita(
     visit = objeto_conjunto(db, Visit, user, uuid=visit_uuid)
     if visit is None or not visit.manual:
         raise HTTPException(404, "Visita no encontrada o no editable (solo ingresos manuales)")
-    if visit.status not in ("pendiente", "dentro") or visit.exit_at is not None:
+    estado = estado_efectivo_visita(visit.status, visit.expires_at)
+    if estado == "vencida":
+        raise HTTPException(400, "error.api.qr_expirado")
+    if estado not in ("pendiente", "dentro") or visit.exit_at is not None:
         raise HTTPException(
             400,
             "La visita ya salió o fue cancelada: su información queda congelada y no se puede editar",

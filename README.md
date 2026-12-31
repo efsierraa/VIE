@@ -461,7 +461,9 @@ en los metadatos de la captura. Detalle en [docs/modo-developer.md](docs/modo-de
    inspecciona los pendientes desde el dashboard y el historial.
 6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las
    de paquetes pendientes se conservan hasta entregarse. Los **registros de paquetes
-   entregados, confirmados o cancelados se purgan a los 12 meses**, igual que las visitas.
+   entregados, confirmados o cancelados se purgan a los 12 meses**, igual que las visitas
+   terminales y las visitas `pendiente` vencidas que nunca entraron. Una visita `pendiente`
+   con el pase vencido se muestra como `vencida` y no ofrece acciones de pase ni cancelar.
 
 **Fotos dentro de la app.** La miniatura de Mi residencia, «Ver imagen» en portería y en el
 historial, la foto del reclamo y la vista previa antes de registrar se amplían en el mismo
@@ -920,7 +922,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_PII_KEY` | Clave dedicada para cifrar en reposo la PII ([política](docs/pii.md)); si falta se deriva de `VIE_SECRET` con aviso | vacío |
 | `VIE_PII_KEY_PREVIA` | Clave anterior solo durante una rotación de `VIE_PII_KEY`; se retira al terminar | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
-| `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
+| `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas terminales o `pendiente` vencidas y paquetes terminales | `12` |
 | `VIE_RETENCION_VENCIDA_MESES` | Meses antes de purgar datos operativos de un conjunto con suscripción pagada vencida o cancelada (no aplica a la baja de prueba) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Precio inicial del plan mensual por conjunto (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Límite inicial de cuentas por conjunto | `10000` |

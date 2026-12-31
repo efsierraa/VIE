@@ -220,16 +220,16 @@ reversible existente, **Excepción** documentada abajo.
 ## Retención
 
 Se mantiene lo documentado en [`docs/soc2/06-retencion-privacidad.md`](soc2/06-retencion-privacidad.md):
-fotos de paquetes 30 días después de la entrega, visitas y paquetes terminales 12
-meses, fotos de soporte de documento 12 meses, y `edit_logs`/conteos como evidencia
+fotos de paquetes 30 días después de la entrega, visitas terminales y visitas `pendiente`
+vencidas 12 meses, paquetes terminales 12 meses, fotos de soporte de documento 12 meses, y `edit_logs`/conteos como evidencia
 de auditoría mientras el Conjunto opera. En un Conjunto con suscripción vencida o
 cancelada, sus datos operativos y PII (incluidos los `edit_logs`) se purgan
 automáticamente a los 6 meses calendario del fin efectivo del acceso; los conteos y el
 uso/auditoría del asistente se conservan.
 El correo opcional de un no registrado (`packages.tercero_email`) se borra con el paquete a
 los 12 meses. El correo del visitante (`visits.visitor_email`) se borra con la visita
-cuando la purga de terminales a los 12 meses elimina la fila; las visitas activas y los
-datos de la visita conservan la retención existente.
+cuando la purga a los 12 meses elimina la fila (también en visitas `pendiente` vencidas que
+nunca entraron); las visitas activas y los datos de la visita conservan la retención existente.
 El cifrado no cambia los plazos ni el borrado; al borrar una fila se borran sus tokens
 y hashes.
 

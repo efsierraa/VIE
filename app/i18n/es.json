@@ -707,6 +707,7 @@
   "piscina.tipo.nino": "Niño",
   "piscina.tipo.invitado": "Invitado",
   "estado.pendiente": "pendiente",
+  "estado.vencida": "vencida",
   "estado.dentro": "dentro",
   "estado.finalizada": "finalizada",
   "estado.cancelada": "cancelada",

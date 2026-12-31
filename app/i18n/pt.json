@@ -2281,6 +2281,7 @@
   "estado.confirmado": "confirmado",
   "estado.dentro": "dentro",
   "estado.pendiente": "pendente",
+  "estado.vencida": "vencida",
   "export.cedula": "Documento",
   "export.celular": "Celular",
   "export.confirmado": "Confirmado",

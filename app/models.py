@@ -83,12 +83,13 @@ def etiqueta_rol_visitante(rol: str | None, otro: str | None = None) -> str:
         return i18n.t(f"visitante.rol.{rol}")
     return rol or ""
 VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
+ESTADOS_VISITA_FILTRO = VISIT_STATUS + ("vencida",)
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
 PACKAGE_STATUS = ("en_porteria", "entregado", "confirmado", "disputa", "cancelado")
 DIAS_FOTO_ENTREGADA = 30
 DIAS_FOTO_DOCUMENTO = 365  # 12 meses de retención para fotos de soporte de identidad
 DIAS_AUTOCONFIRMACION = 30  # entregado sin confirmar tras 30 días se confirma solo (y dispara recordatorios)
-MESES_RETENCION_VISITAS = 12  # SOC2/CC + habeas data: visitas finalizadas/canceladas se purgan tras 12 meses
+MESES_RETENCION_VISITAS = 12  # SOC2/CC + habeas data: terminales y pendientes vencidas se purgan tras 12 meses
 MINUTOS_GRACIA_EDICION = 60  # el guarda puede editar lo suyo durante 1 hora
 HORAS_VISITA_MANUAL = 1  # el pase del ingreso manual vale 1 hora; más tiempo = registro del residente
 
@@ -407,6 +408,28 @@ class Visit(Base):
     salida_auto = Column(Boolean, default=False, nullable=False)  # salida marcada al expirar el QR
     entry_guard_id = Column(Integer, ForeignKey("users.id"))
     exit_guard_id = Column(Integer, ForeignKey("users.id"))
+
+
+def estado_efectivo_visita(status, expires_at, ahora=None):
+    """Estado visible de una visita: una `pendiente` con el pase vencido es `vencida`.
+
+    `vencida` no se guarda en `visits.status`; se deriva de `expires_at` con el
+    mismo límite `<=` que usan el pase y el escaneo.
+    """
+    if status == "pendiente" and expires_at is not None:
+        if expires_at <= (ahora or utcnow()):
+            return "vencida"
+    return status
+
+
+def filtro_estado_visita(query, estado, ahora=None):
+    """Aplica un estado efectivo de visita a una consulta SQLAlchemy."""
+    ahora = ahora or utcnow()
+    if estado == "vencida":
+        return query.filter(Visit.status == "pendiente", Visit.expires_at <= ahora)
+    if estado == "pendiente":
+        return query.filter(Visit.status == "pendiente", Visit.expires_at > ahora)
+    return query.filter(Visit.status == estado)
 
 
 class Package(Base):

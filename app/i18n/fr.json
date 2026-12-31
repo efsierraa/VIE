@@ -709,6 +709,7 @@
   "piscina.tipo.nino": "Enfant",
   "piscina.tipo.invitado": "Invité",
   "estado.pendiente": "en attente",
+  "estado.vencida": "expirée",
   "estado.dentro": "à l’intérieur",
   "estado.finalizada": "terminée",
   "estado.cancelada": "annulée",

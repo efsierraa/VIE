@@ -707,6 +707,7 @@
   "piscina.tipo.nino": "Child",
   "piscina.tipo.invitado": "Guest",
   "estado.pendiente": "pending",
+  "estado.vencida": "expired",
   "estado.dentro": "inside",
   "estado.finalizada": "finished",
   "estado.cancelada": "cancelled",

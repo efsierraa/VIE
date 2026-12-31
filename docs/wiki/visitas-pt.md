@@ -31,15 +31,16 @@ sequenceDiagram
 | Estado | Significado | Como chega | O que se pode fazer |
 |---|---|---|---|
 | `pendiente` | Passe emitido, ainda sem entrada. | Ao criar a visita. | Entrar antes de `expires_at`; cancelar; reemitir ou mostrar de novo o passe; editar se for manual e tiver menos de 1 hora. |
+| `vencida` (efetivo) | Passe emitido que venceu sem que o visitante entrasse. | Derivado quando `status` é `pendiente` e `expires_at <= agora`; não é guardado no banco. | Apenas consultar; não se pode usar o passe, cancelar, reenviar, corrigir contato nem editar. |
 | `dentro` | O visitante entrou. | Entrada registrada. | Marcar saída; mostrar de novo ou reemitir o passe; editar se for manual e tiver menos de 1 hora. |
 | `finalizada` | A visita terminou. | Saída marcada ou saída automática ao vencer. | Apenas consultar; fica congelada. |
 | `cancelada` | A visita não foi usada. | Cancelamento de uma visita `pendiente`. | Apenas consultar; fica congelada. |
 
-Uma visita `dentro` cujo passe vence passa para `finalizada` automaticamente, com hora de saída igual à expiração e a observação «salida automática». Os estados terminais (`finalizada` e `cancelada`) são purgados aos 12 meses; `pendiente` e `dentro` não são purgados.
+Uma visita `dentro` cujo passe vence passa para `finalizada` automaticamente, com hora de saída igual à expiração e a observação «salida automática». Os estados terminais (`finalizada` e `cancelada`) e as visitas `pendiente` vencidas que nunca entraram (`entry_at` vazio, 12 meses após o vencimento) são purgados aos 12 meses; as `pendiente` vigentes e `dentro` não são purgadas. Uma visita `pendiente` vencida mostra o estado efetivo `vencida` no morador e no histórico, e a administração pode filtrar por `vencida`; a leitura na portaria responde «Pase expirado».
 
-![Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.](residente-visitas-pt.webp)
+![Lista Minhas visitas com uma visita pendente vigente e uma visita vencida; a vencida não oferece ações.](residente-visitas-pt.webp)
 
-*Exemplo do app: Lista Minhas visitas com status, vigência e ações para ver o código ou cancelar uma visita pendente.*
+*Exemplo do app: Lista Minhas visitas com uma visita pendente vigente e uma visita vencida; a vencida não oferece ações.*
 
 ![Resultado da leitura de um passe: o app confirma a entrada do visitante e o destino.](guarda-visita-resultado-pt.webp)
 
@@ -55,7 +56,7 @@ O morador cria a visita em `/residente` com estes requisitos:
 - Vigência: 1, 2, 4, 8, 12 ou 24 horas (ao escolher **Entregador ou mensageiro** sem alterar o seletor, a tela sugere `2` horas); visitas estendidas de 2, 7, 15 ou 30 dias para família de visita ou reformas.
 - E-mail do visitante: opcional, guardado **cifrado como PII** junto com seu hash. O morador dono o vê e o corrige em suas visitas ativas; o vigilante ou a administração conforme as regras de edição de entradas manuais.
 
-O passe inclui um **código curto de 6 caracteres**, um QR ou código de barras conforme o formato do condomínio e uma imagem PNG com legenda mínima sem PII (`Código`, `Destino` e `Válido até` no fuso horário do condomínio). Pode ser visto ou baixado enquanto a visita estiver `pendiente` (vigente) ou `dentro`; uma visita `pendiente` vencida responde «Pase expirado».
+O passe inclui um **código curto de 6 caracteres**, um QR ou código de barras conforme o formato do condomínio e uma imagem PNG com legenda mínima sem PII (`Código`, `Destino` e `Válido até` no fuso horário do condomínio). Pode ser visto ou baixado enquanto a visita estiver `pendiente` (vigente) ou `dentro`; uma visita `pendiente` vencida aparece como `vencida` e responde «Pase expirado».
 
 **Download, compartilhamento e e-mail são canais distintos.** O botão principal **Baixar imagem** baixa o PNG de `GET /api/visits/{uuid}/pass/imagen` (sem cache e com limite de taxa); no iPhone abre o menu nativo do arquivo sem texto para escolher «Salvar imagem» direto em Fotos e anexar em apps de entrega. **Compartilhar passe** abre o menu de compartilhamento do navegador com imagem e texto para qualquer app; **Copiar código** copia o código curto para a área de transferência. O e-mail é enviado pelo servidor via SMTP: ao criar a visita ou a entrada manual, se houver e-mail guardado e o canal de e-mail estiver ativo, o passe é enfileirado em segundo plano após guardar a visita; uma falha SMTP não bloqueia nem reverte o registro. **Reenviar por e-mail** na ficha repete o envio apenas ao e-mail guardado.
 

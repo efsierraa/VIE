@@ -1,0 +1,45 @@
+# QA visual: pase de visita vencido en estado efectivo `vencida` (#463)
+
+Comprobación en Chromium headless sobre el servidor de fixture de E2E
+(`tests/e2e/fixture_server.py`, puerto local 8765) con SQLite aislada y los datos
+sintéticos `e2e_residente` / `e2e_admin` del conjunto `e2e`. No se usaron datos
+reales ni secretos de `.env`.
+
+## Entorno y recorrido
+
+- Visitas sembradas: una `pendiente` vigente (**Visita Vigente E2E**, vence en 4 h)
+  y una `pendiente` vencida (**Visita Vencida E2E**, venció hace 1 h).
+- Sesión de residente en `/residente`, ancho 1280 × 900 CSS en escritorio y
+  390 × 844 CSS en móvil, con los cuatro idiomas del selector (ES, EN, PT, FR).
+- Sesión de administración en `/admin/historial?tipo=ingresos&estado=vencida`,
+  escritorio y móvil.
+- Capturas de la tabla de **Mis visitas** por idioma actualizadas en
+  `docs/wiki/residente-visitas-{es,en,pt,fr}.webp` desde las capturas reales de este
+  recorrido.
+
+## Capturas
+
+| Captura | Qué muestra |
+|---|---|
+| `residente-1280.png` | `/residente` completo en escritorio: **Mis visitas** con la vigente con acciones y la vencida como `vencida` sin acciones. |
+| `residente-390.png` | `/residente` completo en móvil: tarjetas; la vencida termina en `VENCE` y no muestra `ACCIONES`. |
+| `admin-historial-vencida-1280.png` | `/admin/historial` filtrado por `vencida`, con la opción `vencida` en el selector y la fila sin «Ver código» ni «Editar». |
+| `admin-historial-vencida-390.png` | La misma vista en móvil; la tabla conserva su desplazamiento horizontal accesible. |
+
+## Comprobaciones y resultados
+
+| Comprobación | Resultado |
+|---|---|
+| Residente escritorio | La fila `vencida` muestra chip gris con texto `vencida`; la celda de acciones queda vacía y sin botones `Ver código`, `Descargar imagen` ni `Cancelar`. |
+| Residente móvil | La etiqueta huérfana `ACCIONES` quedó corregida: la tarjeta vencida no muestra esa etiqueta ni acciones; la vigente conserva `Ver código`, `Descargar imagen` y `Cancelar`. |
+| Idiomas | Capturas y cadenas en es (`vencida`), en (`expired`), pt (`vencida`) y fr (`expirée`); los chips no se cortan en la tabla de escritorio. |
+| Administración | El filtro `vencida` devuelve la visita vencida y `pendiente` la excluye; la fila no ofrece acciones de pase. |
+| Contraste del chip | `#5f6a6d` sobre `#eceff1` = 4,82:1 (AA para texto normal), revisado en la inspección UI/UX. |
+| Revisión UI/UX | Sin bloqueantes tras corregir la etiqueta `ACCIONES` móvil y alinear la wiki (el guarda responde «Pase expirado» al escanear; el chip `vencida` se muestra en residente e historial). |
+| E2E | `tests/e2e/vie.e2e.ts` cubre la visita vencida residente y el flujo vigente de creación y descarga; 5/5 pruebas E2E en verde. |
+
+## Límites
+
+- La tabla de administración en móvil conserva el patrón global de desplazamiento
+  horizontal con contenedor accesible; no se cambió el layout de esa pantalla.
+- El fixture usa invitados y cuentas sintéticas; no se ejercitó la base de producción.

@@ -31,15 +31,16 @@ sequenceDiagram
 | Statut | Signification | Comment il est atteint | Ce qui peut être fait |
 |---|---|---|---|
 | `pendiente` | Laissez-passer émis, pas encore utilisé pour l’entrée. | À la création de la visite. | Entrer avant `expires_at`; annuler; réémettre ou montrer le laissez-passer de nouveau; modifier s’il est manuel et a moins d’1 heure. |
+| `vencida` (effectif) | Laissez-passer émis qui a expiré avant l’entrée du visiteur. | Dérivé lorsque `status` est `pendiente` et `expires_at <= maintenant`; il n’est pas enregistré en base. | Consultation seulement; le laissez-passer ne peut être utilisé, annulé, renvoyé, corrigé ni modifié. |
 | `dentro` | Le visiteur est entré. | Entrée enregistrée. | Marquer la sortie; montrer ou réémettre le laissez-passer; modifier s’il est manuel et a moins d’1 heure. |
 | `finalizada` | La visite est terminée. | Sortie marquée ou sortie automatique à l’expiration. | Consultation seulement; figée. |
 | `cancelada` | La visite n’a pas été utilisée. | Annulation d’une visite `pendiente`. | Consultation seulement; figée. |
 
-Une visite qui est `dentro` quand son laissez-passer expire passe automatiquement à `finalizada`, avec heure de sortie égale à l’expiration et la note « sortie automatique ». Les statuts terminaux (`finalizada` et `cancelada`) sont purgés après 12 mois; `pendiente` et `dentro` ne sont pas purgés.
+Une visite qui est `dentro` quand son laissez-passer expire passe automatiquement à `finalizada`, avec heure de sortie égale à l’expiration et la note « sortie automatique ». Les statuts terminaux (`finalizada` et `cancelada`) et les visites `pendiente` expirées qui ne sont jamais entrées (`entry_at` vide, 12 mois après l’expiration) sont purgés après 12 mois; les `pendiente` actives et `dentro` ne sont pas purgées. Une visite `pendiente` expirée affiche l’état effectif `vencida` pour le résident et l’historique, et l’administration peut filtrer par `vencida`; le scan à la guérite répond « Laissez-passer expiré ».
 
-![Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.](residente-visitas-fr.webp)
+![Liste Mes visites avec une visite en attente valide et une visite expirée ; l’expirée ne propose aucune action.](residente-visitas-fr.webp)
 
-*Exemple de l’application : Liste Mes visites avec état, validité et actions pour voir le code ou annuler une visite en attente.*
+*Exemple de l’application : Liste Mes visites avec une visite en attente valide et une visite expirée ; l’expirée ne propose aucune action.*
 
 ![Résultat de la lecture d’un laissez-passer : l’application confirme l’entrée du visiteur et sa destination.](guarda-visita-resultado-fr.webp)
 
@@ -55,7 +56,7 @@ Le résident crée la visite dans `/residente` avec ces exigences :
 - Validité : 1, 2, 4, 8, 12 ou 24 heures (le choix **Livreur ou messager** présélectionne `2` heures si le sélecteur n’a pas été modifié); visites prolongées de 2, 7, 15 ou 30 jours pour de la famille en visite ou des rénovations.
 - Courriel du visiteur : facultatif, enregistré **chiffré comme PII** avec son hachage. Le résident propriétaire le voit et le corrige sur ses visites actives; le garde ou l’administration selon les règles de modification des entrées manuelles.
 
-Le laissez-passer inclut un **code court de 6 caractères**, un code QR ou un code à barres selon le format de l’immeuble et une image PNG avec une légende minimale sans PII (`Code`, `Destination` et `Valide jusqu’à` dans le fuseau horaire de l’immeuble). Il peut être affiché ou téléchargé tant que la visite est `pendiente` (valide) ou `dentro`; une visite `pendiente` expirée répond « Laissez-passer expiré ».
+Le laissez-passer inclut un **code court de 6 caractères**, un code QR ou un code à barres selon le format de l’immeuble et une image PNG avec une légende minimale sans PII (`Code`, `Destination` et `Valide jusqu’à` dans le fuseau horaire de l’immeuble). Il peut être affiché ou téléchargé tant que la visite est `pendiente` (valide) ou `dentro`; une visite `pendiente` expirée s’affiche comme `vencida` et répond « Laissez-passer expiré ».
 
 **Téléchargement, partage et courriel sont des canaux distincts.** Le bouton principal **Télécharger l’image** télécharge le PNG depuis `GET /api/visits/{uuid}/pass/imagen` (sans cache et avec limite de taux); sur iPhone, il ouvre la feuille de fichier native sans texte pour choisir « Enregistrer l’image » directement dans Photos et la joindre dans les applis de livraison. **Partager le laissez-passer** ouvre la feuille de partage du navigateur avec image et texte pour toute appli; **Copier le code** copie le code court dans le presse-papiers. Le courriel est envoyé par le serveur via SMTP : à la création de la visite ou de l’entrée manuelle, s’il y a un courriel enregistré et que le canal courriel est actif, le laissez-passer est mis en file en arrière-plan après l’enregistrement de la visite ; un échec SMTP ni ne bloque ni n’annule l’enregistrement. **Renvoyer par courriel** sur la carte répète l’envoi uniquement au courriel enregistré.
 

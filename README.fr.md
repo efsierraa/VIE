@@ -403,7 +403,8 @@ un sous-dossier comme Téléchargements/VIE. La capture reste en attente de conf
 6. Les photos des colis livrés sont **supprimées automatiquement 30 jours après** la
    livraison; les photos des colis en attente sont conservées jusqu’à la livraison. Les
    **registres de colis livrés, confirmés ou annulés sont purgés après 12 mois**, comme les
-   visites.
+   visites terminales et les visites `pendiente` expirées sans entrée. Une visite `pendiente`
+   dont le laissez-passer a expiré s’affiche comme `vencida` et ne propose ni action sur le laissez-passer ni annulation.
 
 **Méthode de livraison.** Le QR signé d’un colis **d’un résident enregistré** est une
 **livraison sécurisée** : il est enregistré comme `qr` et, dans un litige, dégage le garde
@@ -890,7 +891,7 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_PII_KEY` | Clé dédiée pour chiffrer la PII au repos ([politique](docs/pii-fr.md)) ; si elle manque, elle est dérivée de `VIE_SECRET` avec avertissement | vide |
 | `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
-| `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
+| `VIE_RETENTION_MONTHS` | Mois avant purge des visites terminales ou `pendiente` expirées et des colis terminaux | `12` |
 | `VIE_RETENCION_VENCIDA_MESES` | Mois avant purge des données opérationnelles d’un immeuble dont l’abonnement payant a expiré ou été annulé (ne s’applique pas à la purge de l’essai) | `6` |
 | `VIE_SUSCRIPCION_PRECIO_COP` | Prix initial du forfait mensuel par immeuble (COP) | `50000` |
 | `VIE_SUSCRIPCION_LIMITE_USUARIOS` | Limite initiale de comptes par immeuble | `10000` |
