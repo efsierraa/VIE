@@ -258,7 +258,9 @@ def test_suscripcion_vencida_conserva_menu_en_admin_y_bloqueo(client):
         bloqueo = client.get("/guarda")
         assert bloqueo.status_code == 402
         assert 'class="fab"' in bloqueo.text
-        assert 'href="/guarda/paquetes"' in bloqueo.text
+        assert 'id="menu-panel"' in bloqueo.text
+        menu = bloqueo.text.split('id="menu-panel"', 1)[1].split("</nav>", 1)[0]
+        assert 'href="/guarda/paquetes"' not in menu
     finally:
         _limpiar_por_codigo(datos["codigo"])
 

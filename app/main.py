@@ -3409,7 +3409,9 @@ def suscripcion_vencida_handler(request: Request, exc: SuscripcionVencida):
     return web.templates.TemplateResponse(
         request,
         "suscripcion_vencida.html",
-        {"user": exc.user, "tabs": web.nav_de(exc.user.role)},
+        # El menú se conserva por la sesión; no se publican las pestañas de
+        # secciones que volverían a responder 402.
+        {"user": exc.user, "tabs": []},
         status_code=402,
     )
 
