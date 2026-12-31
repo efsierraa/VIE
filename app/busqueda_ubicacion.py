@@ -29,9 +29,11 @@ def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
     tokens = [token for token in tokens if token]
     if not cfg.get("usa_torre") or not tokens:
         return tokens, True
-    partes_etiqueta = set(
-        pii.normalizar_busqueda(cfg.get("etiqueta_torre") or "").split()
-    )
+    partes_etiqueta = {
+        parte
+        for parte in pii.normalizar_busqueda(cfg.get("etiqueta_torre") or "").split()
+        if parte
+    }
     if partes_etiqueta and all(token in partes_etiqueta for token in tokens):
         return tokens, False
     return tokens, True

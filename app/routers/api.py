@@ -3324,13 +3324,19 @@ def parse_destino(cfg: dict, texto: str) -> tuple[str, str] | None:
         return None
     etiqueta = (cfg["etiqueta_torre"] or "").strip()
     if etiqueta:
-        etiqueta_partes = etiqueta.split()
-        if len(palabras) > len(etiqueta_partes):
+        etiqueta_partes = [
+            parte
+            for parte in (
+                pii.normalizar_busqueda(p) for p in etiqueta.split()
+            )
+            if parte
+        ]
+        if etiqueta_partes and len(palabras) > len(etiqueta_partes):
             prefijo = [
                 pii.normalizar_busqueda(parte)
                 for parte in palabras[: len(etiqueta_partes)]
             ]
-            if prefijo == [pii.normalizar_busqueda(p) for p in etiqueta_partes]:
+            if prefijo == etiqueta_partes:
                 palabras = palabras[len(etiqueta_partes):]
     return parse_torre_apto(" ".join(palabras))
 
@@ -4029,6 +4035,9 @@ def buscar_paquetes_terceros(
 ):
     """Paquetes sin residente en portería: búsqueda por código, nombre, destino,
     guía, celular o descripción. Un código exacto queda primero."""
+    q = q.strip()
+    if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
+        raise HTTPException(400, "La búsqueda es demasiado larga")
     # Límite por ruta y por usuario+IP; incluye la consulta vacía porque esta
     # ruta devuelve los últimos paquetes aunque no haya búsqueda.
     verificar_limite(request, f"buscar-terceros:{guard.id}", 120, 600)
@@ -4038,9 +4047,6 @@ def buscar_paquetes_terceros(
         Package.tercero.is_(True),
         Package.status == "en_porteria",
     )
-    q = q.strip()
-    if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
-        raise HTTPException(400, "La búsqueda es demasiado larga")
     cfg = configuracion_ubicacion(guard)
     q_upper = q.upper()
     if q:

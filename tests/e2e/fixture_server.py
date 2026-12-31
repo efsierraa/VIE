@@ -96,7 +96,7 @@ def preparar_datos() -> None:
         )
         residente = User(
             username="e2e_residente",
-            password_hash=hash_password(PASSWORD_GUARDA),
+            password_hash=hash_password(PASSWORD),
             nombres="Residente",
             apellidos="E2E",
             role="residente",

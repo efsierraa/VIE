@@ -37,7 +37,8 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   await screen.getByLabel(/^Clave/).fill(guarda.password);
   await screen.getByRole("button", "Entrar").tap();
 
-  await expect(browser).toHaveURL(/\/guarda/);
+  await browser.goto("/guarda/paquetes");
+  await expect(browser).toHaveURL("/guarda/paquetes");
   const campo = screen.getByLabel("Residente");
   await expect(campo).toBeVisible();
 
