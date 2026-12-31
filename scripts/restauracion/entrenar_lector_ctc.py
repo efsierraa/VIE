@@ -44,6 +44,7 @@ CLASES = 108
 LARGO_PERFIL = 640
 PASOS_CTC = 320
 MAX_DATOS = 24
+UMBRAL_CONFIANZA = -0.316
 ALFABETO_APP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
@@ -62,6 +63,14 @@ HELD_OUT_VIDEOS = {
 }
 
 
+def checksum_code128b(datos) -> int:
+    """Checksum Code128B con inicio de peso 0 y datos con pesos 1..n."""
+    acc = INICIO_B % 103
+    for i, valor in enumerate(datos, start=1):
+        acc = (acc + i * valor) % 103
+    return acc
+
+
 def simbolos_code128b(texto: str) -> np.ndarray:
     if not texto:
         raise ValueError("La etiqueta no puede estar vacía")
@@ -69,7 +78,7 @@ def simbolos_code128b(texto: str) -> np.ndarray:
     if any(v < 0 or v > 94 for v in datos):
         raise ValueError(f"Texto fuera de Code128B: {texto!r}")
     valores = [INICIO_B] + datos
-    checksum = (valores[0] + sum(i * v for i, v in enumerate(valores) if i > 0)) % 103
+    checksum = checksum_code128b(datos)
     return np.asarray(valores + [checksum, PARADA], dtype=np.int64)
 
 
@@ -194,6 +203,8 @@ def cargar_reales(dataset_dir: Path) -> dict:
             "El dataset real no contiene la columna 'split'; "
             "regenera el dataset versionado con el esquema esperado"
         )
+    # x_norm ya viene normalizado con percentiles 2/98 y clip [0, 1.3] por
+    # captura_developer.py; no se vuelve a normalizar para no alterar val/test.
     salida = {
         "x_norm": z["x_norm"].astype(np.float32),
         "y": z["y"].astype(np.float32),
@@ -423,10 +434,9 @@ def texto_de_simbolos(seq):
         return None
     if any(c not in PATRON_APP for c in texto):
         return None
-    acc = INICIO_B % 103
-    for i, v in enumerate(datos, start=1):
-        acc = (acc + i * v) % 103
-    if seq[-2] != acc:
+    # La gramática del beam ya solo acepta el checksum calculado; se vuelve a
+    # validar aquí como última barrera antes de aceptar una lectura.
+    if seq[-2] != checksum_code128b(datos):
         return None
     return texto
 
@@ -454,11 +464,7 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
         valor = acc_cache.get(seq)
         if valor is not None:
             return valor
-        # Misma convención que simbolos_code128b y texto_de_simbolos:
-        # inicio con peso 0 (módulo 103) y datos con pesos 1..n.
-        acc = INICIO_B % 103
-        for i, v in enumerate(seq[1:], start=1):
-            acc = (acc + i * v) % 103
+        acc = checksum_code128b(seq[1:])
         if len(acc_cache) > 4096:
             acc_cache.clear()
         acc_cache[seq] = acc
@@ -555,8 +561,8 @@ def politica(lectura_b, lectura_d, umbral):
     rd = lectura_d["puntaje"] if lectura_d else -math.inf
     if tb is not None and tb == td:
         return {"texto": tb, "puntaje": max(rb, rd), "acuerdo": True}
-    if umbral is None:
-        return None
+    if umbral is None or not math.isfinite(umbral):
+        umbral = UMBRAL_CONFIANZA
     if tb is not None and rb >= umbral and rb >= rd:
         return {"texto": tb, "puntaje": rb, "acuerdo": False}
     if td is not None and rd >= umbral and rd > rb:
@@ -677,6 +683,7 @@ def preparar_targets(textos, device):
 
 
 def evaluar_greedy(modelo, x, textos, device):
+    """Exactitud greedy de la secuencia completa, incluido checksum y parada."""
     lp = log_probs_modelo(modelo, x, device)
     exactos = 0
     for i, texto in enumerate(textos):
@@ -686,6 +693,7 @@ def evaluar_greedy(modelo, x, textos, device):
 
 
 def evaluar_perdida_total(modelo, datos, device):
+    """Pérdida de validación; incluye aux solo si el modelo tiene esa cabeza."""
     total = 0.0
     n = 0
     with torch.no_grad():

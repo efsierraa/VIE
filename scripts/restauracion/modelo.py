@@ -141,17 +141,23 @@ class LectorCTC1D(nn.Module):
             self.aux_head = None
 
     def forward(self, x, devolver_aux=False):
+        if x.ndim != 3 or x.shape[1] != 1:
+            raise ValueError(
+                f"LectorCTC1D espera (B, 1, {LARGO_PERFIL}), recibió {tuple(x.shape)}"
+            )
         if x.shape[-1] != LARGO_PERFIL:
             raise ValueError(
                 f"LectorCTC1D espera {LARGO_PERFIL} muestras, recibió {x.shape[-1]}"
             )
         h = self.stem(x)
-        aux = self.aux_head(h) if self.aux_head is not None else None
-        if aux is not None and aux.shape[-1] != x.shape[-1]:
-            raise ValueError(
-                f"La cabeza auxiliar produjo longitud {aux.shape[-1]} "
-                f"para una entrada de longitud {x.shape[-1]}"
-            )
+        aux = None
+        if devolver_aux and self.aux_head is not None:
+            aux = self.aux_head(h)
+            if aux.shape[-1] != x.shape[-1]:
+                raise ValueError(
+                    f"La cabeza auxiliar produjo longitud {aux.shape[-1]} "
+                    f"para una entrada de longitud {x.shape[-1]}"
+                )
         for bloque in self.bloques:
             h = bloque(h)
         h = self.down(h)
