@@ -329,7 +329,7 @@ if (paseHistorialCard) {
     paseHistorialDescargar.onclick = null;
     paseHistorialDescargar.removeAttribute("href");
     paseHistorialDescargar.removeAttribute("download");
-    anunciarEstadoPase(paseHistorialAccionEstado, "");
+    if (paseHistorialAccionEstado) paseHistorialAccionEstado.textContent = "";
     paseHistorialImg.removeAttribute("src");
     paseHistorialImg.alt = "";
     paseHistorialTitulo.textContent = "";

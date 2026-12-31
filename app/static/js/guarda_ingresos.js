@@ -433,11 +433,7 @@ document.getElementById("manual-form").addEventListener("submit", async (e) => {
         esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) +
         "</p>" +
         '<div class="row pase-acciones">' +
-        '<a id="btn-descargar-manual" class="button" download="pase-vie-' +
-        esc(v.short_code) +
-        '.png" href="' +
-        esc(urlDescarga || j.qr_data_uri) +
-        '">' +
+        '<a id="btn-descargar-manual" class="button">' +
         esc(window.tSeguro("comun.descargar_codigo")) +
         "</a>" +
         btnWa +

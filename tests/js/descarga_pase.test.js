@@ -228,3 +228,39 @@ test("descargarImagenPase en iPhone comparte solo archivo sin texto para guardar
   expect("text" in llamadasShare[0]).toBe(false);
   expect(estado.textContent).toBe("app.imagen_compartida");
 });
+
+test("descargarImagenPase no entrega dataUri vieja si el servidor rechaza el pase con 400", async () => {
+  const advertencias = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => advertencias.push(args.join(" "));
+  try {
+    const { ctx, clics } = crearContextoApp({
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+      platform: "iPhone",
+      maxTouchPoints: 5,
+      canShare: () => true,
+      share: async () => {
+        throw new Error("no debe compartir un pase rechazado");
+      },
+      fetchFn: async () => ({
+        ok: false,
+        status: 400,
+      }),
+    });
+    const descargar = vm.runInContext("descargarImagenPase", ctx);
+    const estado = { textContent: "" };
+    const ok = await descargar({
+      urlDescarga:
+        "/api/visits/123e4567-e89b-12d3-a456-426614174000/pass/imagen",
+      dataUri: "data:image/png;base64,iVBORw0KGgo=",
+      nombreArchivo: "pase-vie-K7M2PA.png",
+      estadoEl: estado,
+    });
+    expect(ok).toBe(false);
+    expect(clics.length).toBe(0);
+    expect(estado.textContent).toBe("app.error_descargar_imagen");
+    expect(advertencias.some((m) => m.includes("400"))).toBe(true);
+  } finally {
+    console.warn = origWarn;
+  }
+});

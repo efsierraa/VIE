@@ -9,8 +9,13 @@ const ayudaDomiciliario = document.getElementById(
   "residente-domiciliario-ayuda",
 );
 const vigenciaSelect = form ? form.querySelector('[name="hours"]') : null;
-const vigenciaInicial = vigenciaSelect ? vigenciaSelect.value : "12";
 let vigenciaModificada = false;
+
+function vigenciaPorDefecto() {
+  if (!vigenciaSelect) return "12";
+  const opcion = vigenciaSelect.querySelector("option[selected]");
+  return opcion ? opcion.value : "12";
+}
 
 if (vigenciaSelect) {
   vigenciaSelect.addEventListener("change", () => {
@@ -23,7 +28,7 @@ function actualizarAyudaDomiciliario() {
   const esDomiciliario = rolSelect.value === "domiciliario";
   if (ayudaDomiciliario) ayudaDomiciliario.hidden = !esDomiciliario;
   if (vigenciaSelect && !vigenciaModificada) {
-    vigenciaSelect.value = esDomiciliario ? "2" : vigenciaInicial;
+    vigenciaSelect.value = esDomiciliario ? "2" : vigenciaPorDefecto();
   }
 }
 

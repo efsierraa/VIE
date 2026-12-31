@@ -1544,10 +1544,12 @@ async function copiarCodigoPase(codigo, estadoEl) {
   return copiado;
 }
 
+const NOMBRE_ARCHIVO_PASE = "pase-vie.png";
+
 function dispararDescargaUrl(url, nombreArchivo) {
   const enlace = document.createElement("a");
   enlace.href = url;
-  enlace.download = nombreArchivo || "pase-vie.png";
+  enlace.download = nombreArchivo || NOMBRE_ARCHIVO_PASE;
   enlace.style.display = "none";
   document.body.appendChild(enlace);
   enlace.click();
@@ -1565,36 +1567,51 @@ function dispararDescargaBlob(blob, nombreArchivo) {
 }
 
 async function obtenerArchivoPase({ urlDescarga, dataUri, nombreArchivo }) {
-  const nombre = nombreArchivo || "pase-vie.png";
+  const nombre = nombreArchivo || NOMBRE_ARCHIVO_PASE;
   if (urlDescarga && typeof fetch === "function") {
     try {
       const r = await fetch(urlDescarga, { credentials: "same-origin" });
       if (r.ok) {
         const blob = await r.blob();
-        return new File([blob], nombre, { type: blob.type || "image/png" });
+        return {
+          archivo: new File([blob], nombre, { type: blob.type || "image/png" }),
+          rechazado: false,
+        };
+      }
+      console.warn("descarga fresca del pase rechazada:", r.status);
+      if (r.status >= 400 && r.status < 500) {
+        return { archivo: null, rechazado: true };
       }
     } catch (err) {
       console.warn("descarga fresca del pase no disponible:", err);
     }
   }
-  if (dataUri) return dataUriToFile(dataUri, nombre);
-  return null;
+  if (dataUri) {
+    return { archivo: dataUriToFile(dataUri, nombre), rechazado: false };
+  }
+  return { archivo: null, rechazado: false };
 }
 
 async function descargarImagenPase({
   urlDescarga = "",
   dataUri = "",
-  nombreArchivo = "pase-vie.png",
+  nombreArchivo = NOMBRE_ARCHIVO_PASE,
   estadoEl = null,
 } = {}) {
   // En iPhone/iPad, compartir solo el archivo (sin text) habilita «Guardar imagen»
   // directo en Fotos, que es desde donde apps de domicilios como Rappi adjuntan.
   if (puedeCompartirArchivoEnIOS()) {
-    const archivo = await obtenerArchivoPase({
+    const { archivo, rechazado } = await obtenerArchivoPase({
       urlDescarga,
       dataUri,
       nombreArchivo,
     });
+    if (rechazado) {
+      const errorMsg = traducirAviso("app.error_descargar_imagen");
+      if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+      else alert(errorMsg);
+      return false;
+    }
     if (archivo && navigator.canShare({ files: [archivo] })) {
       try {
         await navigator.share({ files: [archivo] });
@@ -1665,11 +1682,17 @@ async function enviarPaseWhatsapp(
   nombreArchivo,
   { estadoEl = null, urlDescarga = "" } = {},
 ) {
-  const archivo = await obtenerArchivoPase({
+  const { archivo, rechazado } = await obtenerArchivoPase({
     urlDescarga,
     dataUri: qrDataUri,
     nombreArchivo,
   });
+  if (rechazado) {
+    const errorMsg = traducirAviso("app.error_descargar_imagen");
+    if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+    else alert(errorMsg);
+    return;
+  }
   if (
     archivo &&
     typeof navigator !== "undefined" &&
@@ -1717,7 +1740,7 @@ function configurarAccionesPase({
   dataUri = "",
   texto = "",
   codigo = "",
-  nombreArchivo = "pase-vie.png",
+  nombreArchivo = NOMBRE_ARCHIVO_PASE,
 } = {}) {
   if (estadoEl) anunciarEstadoPase(estadoEl, "");
   if (botonDescargar) {
@@ -1784,7 +1807,7 @@ document.addEventListener("click", (e) => {
     nombreArchivo:
       enlace.dataset.archivo ||
       enlace.getAttribute("download") ||
-      "pase-vie.png",
+      NOMBRE_ARCHIVO_PASE,
     estadoEl,
   });
 });

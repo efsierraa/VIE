@@ -446,9 +446,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 /* En móvil todo botón es un objetivo táctil; en escritorio conserva su densidad.
    Las tablas ya tienen su propia regla móvil. */
 button, .button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   padding: 0.6rem 1.1rem;
   font-size: 1rem;
   border: none;
@@ -911,6 +909,7 @@ td small { color: var(--gris-texto); }
   background: #fff;
   border: 1px solid var(--gris-borde);
   border-radius: 8px;
+  /* Evita que el modo Alto Contraste de Windows invierta el fondo blanco y rompa el escaneo. */
   forced-color-adjust: none;
 }
 .qr-box img.formato-barras { width: 100%; max-width: 340px; }
@@ -923,6 +922,9 @@ td small { color: var(--gris-texto); }
 }
 .pase-acciones > button,
 .pase-acciones > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
 }
 .pase-accion-estado {

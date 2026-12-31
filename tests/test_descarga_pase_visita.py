@@ -330,3 +330,39 @@ def test_residente_html_muestra_descarga_directa_y_tabla_cartas(client):
     assert 'id="result-accion-estado"' in page
     assert page.index('id="rol-visita"') < page.index('name="visitor_celular"')
 
+
+def test_guarda_y_historial_exponen_regiones_accesibles_y_acciones_pase(client):
+    login(client, "residente1")
+    r_crea = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Mario",
+            "visitor_apellidos": "Repartidor",
+            "subject": "Domicilio",
+            "visitor_role": "domiciliario",
+            "hours": 2,
+        },
+    )
+    assert r_crea.status_code == 200
+    token = r_crea.json()["token"]
+
+    login(client, "guarda1")
+    r_in = client.post("/api/scan", json={"token": token, "action": "entrada"})
+    assert r_in.status_code == 200
+
+    guarda_html = client.get("/guarda").text
+    assert 'role="region" aria-labelledby="guarda-activas-titulo"' in guarda_html
+    assert 'role="region" aria-labelledby="guarda-ingresos-titulo"' in guarda_html
+    assert '<th scope="col">' in guarda_html
+    assert 'id="pase-descargar"' in guarda_html
+    assert 'id="pase-copiar-codigo"' in guarda_html
+    assert 'id="pase-accion-estado"' in guarda_html
+
+    login(client, "admin1")
+    hist_html = client.get("/admin/historial?tipo=ambos").text
+    assert 'role="region" aria-labelledby="historial-ingresos-titulo"' in hist_html
+    assert 'role="region" aria-labelledby="historial-paquetes-titulo"' in hist_html
+    assert 'id="pase-historial-descargar"' in hist_html
+    assert 'id="pase-historial-copiar"' in hist_html
+    assert 'id="pase-historial-accion-estado"' in hist_html
+

@@ -55,7 +55,7 @@
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="guarda-activas-titulo">
   {% if activas %}
   <table>
-    <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.vence') }}</th><th>{{ t('guarda.estado') }}</th><th><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.vence') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in activas %}
     <tr>
@@ -117,7 +117,7 @@
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="guarda-ingresos-titulo">
   {% if visits %}
   <table>
-    <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('comun.asunto') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('guarda.estado') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.salida') }}</th><th>{{ t('piscina.duracion') }}</th><th>{{ t('piscina.registro') }}</th><th><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('comun.asunto') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.salida') }}</th><th scope="col">{{ t('piscina.duracion') }}</th><th scope="col">{{ t('piscina.registro') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
@@ -185,7 +185,7 @@
   <p class="hint" id="pase-correo-estado" hidden></p>
   <p class="hint">{{ t('guarda.pase_ayuda') }}</p>
   <div class="row pase-acciones">
-    <a id="pase-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
+    <a id="pase-descargar" class="button">{{ t('comun.descargar_codigo') }}</a>
     <button id="pase-wa" type="button" class="secundario">{{ t('comun.enviar_whatsapp') }}</button>
     <button id="pase-copiar-codigo" type="button" class="secundario">{{ t('comun.copiar_codigo') }}</button>
     <button id="pase-correo" type="button" class="secundario" hidden>{{ t('comun.reenviar_correo') }}</button>
