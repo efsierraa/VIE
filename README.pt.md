@@ -168,9 +168,11 @@ textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
 ### Visitas
 
 1. **Morador**: cria uma visita com nomes e sobrenomes separados, assunto, identificação
-   opcional (documento de identidade do país do condomínio), **papel** e **ao menos um
-   contato válido: celular móvel com WhatsApp ou e-mail**. O e-mail é opcional se houver
-   celular e o celular é opcional se houver e-mail. O papel é
+   opcional (documento de identidade do país do condomínio), **papel** e, exceto com papel
+   **Entregador ou mensageiro**, **ao menos um contato válido: celular móvel com WhatsApp
+   ou e-mail**. O e-mail é opcional se houver celular e o celular é opcional se houver
+   e-mail; com **Entregador ou mensageiro** os dois são opcionais e a tela os marca como
+   **Opcional** e muda as ajudas. O papel é
    escolhido entre Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou
    técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou
    **Outro** (com um campo de texto editável); detalhes em
@@ -326,7 +328,10 @@ em [docs/escaneo-barras.md](docs/escaneo-barras.md) e
 [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
 **Celular e e-mail**: em uma visita ativa exige-se ao menos um contato válido, celular
-móvel com WhatsApp ou e-mail. O celular é opcional se houver e-mail e o e-mail é opcional
+móvel com WhatsApp ou e-mail, exceto no cadastro do morador com papel **Entregador ou
+mensageiro**, onde os dois são opcionais e a tela os marca como **Opcional**; **Corrigir
+contato** respeita o papel guardado da visita. O celular é opcional se houver e-mail e o
+e-mail é opcional
 se houver móvel com WhatsApp; um celular legado que não mude é mantido ao editar. As
 visitas históricas sem celular continuam consultáveis e uma visita legada ativa pode ser
 completada ao editá-la. Uma visita

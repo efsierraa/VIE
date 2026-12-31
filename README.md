@@ -171,9 +171,11 @@ están en [docs/idiomas.md](docs/idiomas.md).
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional (documento de identidad del país del conjunto), **rol** y **al menos un
-   contacto válido: celular móvil con WhatsApp o correo electrónico**. El correo es
-   opcional si hay celular y el celular es opcional si hay correo. El rol se
+   opcional (documento de identidad del país del conjunto), **rol** y, salvo con rol
+   **Domiciliario o mensajero**, **al menos un contacto válido: celular móvil con
+   WhatsApp o correo electrónico**. El correo es opcional si hay celular y el celular es
+   opcional si hay correo; con **Domiciliario o mensajero** ambos son opcionales y la
+   pantalla los marca como **Opcional** y cambia sus ayudas. El rol se
    elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
    técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
    **Otro** (con un campo de texto editable); detalle en
@@ -330,7 +332,10 @@ en [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
 **Celular y correo**: en una visita activa se exige al menos un contacto válido, celular
-móvil con WhatsApp o correo electrónico. El celular es opcional si hay correo y el correo es
+móvil con WhatsApp o correo electrónico, salvo en el alta de residente con rol
+**Domiciliario o mensajero**, donde ambos son opcionales y la pantalla los marca como
+**Opcional**; **Corregir contacto** respeta el rol guardado de la visita. El celular es
+opcional si hay correo y el correo es
 opcional si hay móvil con WhatsApp; un celular legado que no cambie se conserva al editar.
 Las visitas históricas sin celular siguen consultables y una visita legada activa se puede
 completar al editarla. Una visita

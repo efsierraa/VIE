@@ -8,11 +8,11 @@ The resident account signs in through `/login` with the community code and its u
 
 ## Visits
 
-1. In **New visit**, enter the visitor's first and last names separately, the subject, the **visitor role**, identification if you have it, and contact details: a WhatsApp-enabled mobile phone or an **email address**. When you choose **Delivery or courier**, both phone and email are optional so you can download the pass image and send it in your delivery app chat (such as Rappi). Other roles still require at least a WhatsApp mobile phone or an email.
+1. In **New visit**, enter the visitor's first and last names separately, the subject, the **visitor role**, identification if you have it, and contact details: a WhatsApp-enabled mobile phone or an **email address**. When you choose **Delivery or courier**, the screen marks **Mobile (WhatsApp)** and **Visitor email** as **Optional** and changes each field's help; both can be left empty so you can download the pass image and send it in your delivery app chat (such as Rappi). Other roles still require at least a WhatsApp mobile phone or an email.
 2. Choose the validity period: from 1 to 24 hours (selecting **Delivery or courier** preselects `2` hours if you have not changed it), or an extended visit of 2 to 30 days for visiting family or renovations.
 3. On save, you receive the pass with a QR code or barcode (the PNG image includes short code, destination, and local validity, with no PII), a 6-character short code, and sharing actions. If you entered an email and the building's email channel is active, the app queues the SMTP email in the background; you will see the status (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` or, if the quota was reached on creation, `limitado`). **Programado** means queued, not confirmed delivery.
 4. You can **Download image** (downloads the PNG from the server on Android and desktop; on iPhone opens the native file share sheet so you can choose "Save Image" to Photos and attach it in delivery apps), **Share pass** (opens the system share sheet with image and text for any app; done by the browser, not the server), **Copy code**, or **Resend by email** to the saved email while it is `programado`. Email is sent by the server and does not accept another address than the saved one.
-5. While the visit is `pendiente`, you can cancel it. In **My visits** (stacked cards on mobile), you can tap **View code** or **Download image** directly while the visit is `pendiente` or `dentro`. With **Correct contact** on the pass card you change the email or phone of an active visit without cancelling it; the correction does not send the pass automatically, and you must use **Resend by email** afterwards.
+5. While the visit is `pendiente`, you can cancel it. In **My visits** (stacked cards on mobile), you can tap **View code** or **Download image** directly while the visit is `pendiente` or `dentro`. With **Correct contact** on the pass card you change the email or phone of an active visit without cancelling it; the visible help and the **Optional** mark follow the visit's saved role. The correction does not send the pass automatically, and you must use **Resend by email** afterwards.
 6. The pass is single-use for entry. A second scan marks the exit; if no one marks it, the app closes the visit automatically when the validity period ends.
 
 The visitor role is chosen from Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, and **Other** (with a detail of up to 60 characters). The role only classifies the visit; it does not change permissions or the pass flow. Details in [Visits](visitas-en).
@@ -21,9 +21,9 @@ The visitor email is stored encrypted as PII with its hash. Only you see and cor
 
 In a new visit, the document number is optional and, if typed, is stored as a manual reference: residents usually do not have the visitor's physical document. If you have a camera, you can also scan the document code. See [Identity documents](documentos-de-identidad-en).
 
-![Resident screen /residente with packages at the gate, the New visit form and My visits.](residente-en.webp)
+![Resident screen /residente with the New visit form and the Courier or messenger role selected; phone and email are marked Optional.](residente-en.webp)
 
-*App example: Resident screen /residente with packages at the gate, the New visit form and My visits.*
+*App example: Resident screen /residente with the New visit form and the Courier or messenger role selected; phone and email are marked Optional.*
 
 ![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
 

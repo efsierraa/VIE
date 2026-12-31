@@ -49,8 +49,8 @@ Uma visita `dentro` cujo passe vence passa para `finalizada` automaticamente, co
 
 O morador cria a visita em `/residente` com estes requisitos:
 
-- Nomes e sobrenomes do visitante separados, assunto, papel do visitante e contato: celular móvel com WhatsApp ou **e-mail válido**. Quando o morador escolhe **Entregador ou mensageiro**, tanto o celular quanto o e-mail são opcionais para baixar a imagem e enviar pelo chat do app de entrega (como Rappi). Nos demais papéis e nas entradas manuais presenciais da portaria continua obrigatório ao menos um celular com WhatsApp ou um e-mail.
-- Papel do visitante: Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou **Outro**. Com «Outro» o campo **Especifique o papel** é obrigatório, aceita até 60 caracteres e é guardado como detalhe.
+- Nomes e sobrenomes do visitante separados, assunto, papel do visitante e contato: celular móvel com WhatsApp ou **e-mail válido**. Quando o morador escolhe **Entregador ou mensageiro**, a tela marca os dois campos como **Opcional** e ajusta as ajudas; os dois podem ficar vazios para baixar a imagem e enviar pelo chat do app de entrega (como Rappi). Nos demais papéis e nas entradas manuais presenciais da portaria continua obrigatório ao menos um celular com WhatsApp ou um e-mail.
+- Papel do visitante: Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais ou **Outro**. Com «Outro» o campo **Especifique o papel** é obrigatório, aceita até 60 caracteres e é guardado como detalhe. **Corrigir contato** segue a mesma regra e mostra a ajuda e a marca **Opcional** conforme o papel guardado da visita.
 - Identificação opcional: tipo de documento e número. Na nova visita do morador o número pode ficar como referência manual (`manual`) sem pedir código nem foto. Ver [Documentos de identidade](documentos-de-identidad-pt).
 - Vigência: 1, 2, 4, 8, 12 ou 24 horas (ao escolher **Entregador ou mensageiro** sem alterar o seletor, a tela sugere `2` horas); visitas estendidas de 2, 7, 15 ou 30 dias para família de visita ou reformas.
 - E-mail do visitante: opcional, guardado **cifrado como PII** junto com seu hash. O morador dono o vê e o corrige em suas visitas ativas; o vigilante ou a administração conforme as regras de edição de entradas manuais.
@@ -101,9 +101,9 @@ O e-mail do passe leva texto simples e HTML com a imagem PNG inline do QR ou có
 
 *Exemplo do app: Tela Meu perfil com dados, contatos, formato dos códigos do condomínio, 2FA e troca de senha.*
 
-![Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.](residente-pt.webp)
+![Tela /residente com o formulário Nova visita e o papel Entregador ou mensageiro selecionado; Celular e E-mail aparecem marcados como Opcional.](residente-pt.webp)
 
-*Exemplo do app: Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.*
+*Exemplo do app: Tela /residente com o formulário Nova visita e o papel Entregador ou mensageiro selecionado; Celular e E-mail aparecem marcados como Opcional.*
 
 ![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
 

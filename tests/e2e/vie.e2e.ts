@@ -77,8 +77,20 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(
     screen.getByText(
       /Para domiciliarios el celular y el correo son opcionales/,
+      { visible: true },
     ),
   ).toBeVisible();
+  await expect(
+    screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(2);
+  await expect(
+    screen.getByText(/Puedes dejarlo vacío/, { visible: true }),
+  ).toHaveCount(2);
+  await expect(
+    screen.getByText(
+      "Domiciliario o mensajero: el celular y el correo son opcionales.",
+    ),
+  ).toBeAttached();
   await expect(screen.getByLabel(/^Vigencia/)).toHaveValue("2");
 
   await screen.getByRole("button", "Generar código").tap();
@@ -110,4 +122,68 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(
     screen.getByRole("link", { name: /Descargar imagen del pase de Mateo/ }),
   ).toBeVisible();
+
+  await screen.getByRole("button", "Ver código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+  await screen.getByText("Corregir contacto").tap();
+  await expect(
+    screen.getByText(
+      /Para domiciliarios el celular y el correo son opcionales/,
+      { visible: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(2);
+});
+
+test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+
+  const rol = screen.getByLabel("Rol del visitante");
+  await rol.selectOption({ value: "domiciliario" });
+  await expect(
+    screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(2);
+  await expect(
+    screen.getByText(/Puedes dejarlo vacío/, { visible: true }),
+  ).toHaveCount(2);
+  await expect(
+    screen.getByText(
+      /Para domiciliarios el celular y el correo son opcionales/,
+      {
+        visible: true,
+      },
+    ),
+  ).toHaveCount(1);
+  await expect(
+    screen.getByText(
+      "Domiciliario o mensajero: el celular y el correo son opcionales.",
+    ),
+  ).toBeAttached();
+
+  await rol.selectOption({ value: "visitante" });
+  await expect(
+    screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(0);
+  await expect(
+    screen.getByText(/Indica al menos un contacto/, { visible: true }),
+  ).toHaveCount(2);
+  await expect(
+    screen.getByText(
+      /Para domiciliarios el celular y el correo son opcionales/,
+      {
+        visible: true,
+      },
+    ),
+  ).toHaveCount(0);
+  await expect(
+    screen.getByText("Se necesita al menos un contacto: celular o correo."),
+  ).toBeAttached();
 });

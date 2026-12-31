@@ -945,7 +945,7 @@ def test_render_muestra_pais_y_oculta_selector_en_paginas_operativas(client):
     login(client, "residente1")
     residente = client.get("/residente").text
     assert 'name="pais"' not in residente
-    assert "Opcional si indicas un correo" in residente
+    assert "Indica al menos un contacto: celular con WhatsApp o correo" in residente
 
     login(client, "admin1")
     cuentas = client.get("/admin/cuentas").text

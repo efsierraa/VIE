@@ -8,11 +8,11 @@ La cuenta de residente entra por `/login` con el código del conjunto y su usuar
 
 ## Visitas
 
-1. En **Nueva visita** escribe nombres y apellidos del visitante por separado, el asunto, el **rol del visitante**, la identificación (opcional) y el contacto: celular móvil con WhatsApp o **correo electrónico**. Cuando eliges el rol **Domiciliario o mensajero**, tanto el celular como el correo son opcionales para que puedas descargar la imagen del pase y enviarla por el chat de la app de domicilios (como Rappi). En el resto de roles se exige al menos un celular móvil con WhatsApp o un correo.
+1. En **Nueva visita** escribe nombres y apellidos del visitante por separado, el asunto, el **rol del visitante**, la identificación (opcional) y el contacto: celular móvil con WhatsApp o **correo electrónico**. Cuando eliges el rol **Domiciliario o mensajero**, la pantalla marca **Celular (WhatsApp)** y **Correo del visitante** como **Opcional** y cambia la ayuda de cada campo; ambos pueden quedar vacíos para que descargues la imagen del pase y la envíes por el chat de la app de domicilios (como Rappi). En el resto de roles se exige al menos un celular móvil con WhatsApp o un correo.
 2. Elige la vigencia: de 1 a 24 horas (si eliges **Domiciliario o mensajero** sin haber cambiado la vigencia, la pantalla sugiere `2` horas), o una visita extendida de 2 a 30 días para familia de visita o remodelaciones.
 3. Al guardar recibes el pase con un QR o código de barras (la imagen PNG incluye código corto, destino y vigencia local, sin datos personales), un código corto de 6 caracteres y las acciones de envío. Si indicaste correo y el canal de correo del conjunto está activo, la app encola el envío por correo SMTP en segundo plano; verás el estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` o, si se alcanzó el cupo al crear, `limitado`). **Programado** significa encolado, no entrega confirmada.
 4. Puedes **Descargar imagen** (descarga el PNG desde el servidor en Android y escritorio; en iPhone abre la hoja nativa de archivo para elegir «Guardar imagen» en Fotos y adjuntarla en apps de domicilios), **Compartir pase** (abre la hoja del sistema con imagen y texto para cualquier app; lo hace el navegador, no el servidor), **Copiar código** o **Reenviar por correo** al correo guardado mientras esté `programado`. El envío por correo es del servidor y no acepta otra dirección distinta de la guardada.
-5. Mientras la visita esté `pendiente` puedes cancelarla. En **Mis visitas** (en formato tarjetas en móvil) puedes usar **Ver código** o **Descargar imagen** directamente mientras siga `pendiente` o `dentro`. Con **Corregir contacto** en la tarjeta del pase cambias el correo o el celular de una visita activa sin cancelarla; la corrección no envía el pase automáticamente y debes usar después **Reenviar por correo**.
+5. Mientras la visita esté `pendiente` puedes cancelarla. En **Mis visitas** (en formato tarjetas en móvil) puedes usar **Ver código** o **Descargar imagen** directamente mientras siga `pendiente` o `dentro`. Con **Corregir contacto** en la tarjeta del pase cambias el correo o el celular de una visita activa sin cancelarla; la ayuda visible y la marca **Opcional** siguen el rol guardado de la visita. La corrección no envía el pase automáticamente y debes usar después **Reenviar por correo**.
 6. El pase es de un solo uso para la entrada. Un segundo escaneo marca la salida; si nadie la marca, la app cierra la visita automáticamente al vencer la vigencia.
 
 El rol del visitante se elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas y **Otro** (con un detalle de hasta 60 caracteres). El rol solo clasifica la visita; no cambia permisos ni el flujo del pase. Detalle en [Visitas](visitas).
@@ -21,9 +21,9 @@ El correo del visitante se guarda cifrado como PII junto con su hash. Solo tú l
 
 En la nueva visita el número de documento es opcional y, si lo escribes, queda como referencia manual: el residente no suele tener el documento físico del visitante. Si tienes cámara, también puedes escanear el código del documento. Ver [Documentos de identidad](documentos-de-identidad).
 
-![Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.](residente-es.webp)
+![Pantalla /residente con el formulario Nueva visita y el rol Domiciliario o mensajero seleccionado; Celular y Correo aparecen marcados como Opcional.](residente-es.webp)
 
-*Ejemplo de la app: Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.*
+*Ejemplo de la app: Pantalla /residente con el formulario Nueva visita y el rol Domiciliario o mensajero seleccionado; Celular y Correo aparecen marcados como Opcional.*
 
 ![Pase de visita listo con código QR o de barras, código corto, vigencia y acciones para compartir o reenviar.](residente-pase-es.webp)
 

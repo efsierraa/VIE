@@ -8,6 +8,8 @@ const rolSelect = document.getElementById("rol-visita");
 const ayudaDomiciliario = document.getElementById(
   "residente-domiciliario-ayuda",
 );
+const estadoRol = document.getElementById("residente-rol-estado");
+const contactoForm = document.getElementById("visit-contacto-form");
 const vigenciaSelect = form ? form.querySelector('[name="hours"]') : null;
 let vigenciaModificada = false;
 
@@ -25,17 +27,40 @@ if (vigenciaSelect) {
   });
 }
 
-function actualizarAyudaDomiciliario() {
+function aplicarContactoPorRol(formulario, rol) {
+  if (!formulario) return;
+  const esDomiciliario = rol === "domiciliario";
+  formulario.querySelectorAll("[data-marca-opcional]").forEach((marca) => {
+    marca.hidden = !esDomiciliario;
+  });
+  formulario.querySelectorAll("[data-ayuda-rol]").forEach((ayuda) => {
+    ayuda.hidden =
+      ayuda.dataset.ayudaRol !== (esDomiciliario ? "domiciliario" : "otro");
+  });
+}
+
+function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   if (!rolSelect) return;
   const esDomiciliario = rolSelect.value === "domiciliario";
   if (ayudaDomiciliario) ayudaDomiciliario.hidden = !esDomiciliario;
+  aplicarContactoPorRol(form, rolSelect.value);
   if (vigenciaSelect && !vigenciaModificada) {
     vigenciaSelect.value = esDomiciliario ? "2" : vigenciaPorDefecto();
   }
+  if (!estadoRol) return;
+  if (!anunciar) {
+    estadoRol.textContent = "";
+    return;
+  }
+  estadoRol.textContent = esDomiciliario
+    ? window.tSeguro("js.residente.rol_domiciliario_anuncio")
+    : window.tSeguro("js.residente.rol_contacto_obligatorio_anuncio");
 }
 
 if (rolSelect) {
-  rolSelect.addEventListener("change", actualizarAyudaDomiciliario);
+  rolSelect.addEventListener("change", () =>
+    actualizarAyudaDomiciliario({ anunciar: true }),
+  );
   actualizarAyudaDomiciliario();
 }
 
@@ -83,6 +108,7 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
   result.dataset.visitUuid = v.uuid || "";
   result.dataset.visitRole = v.visitor_role || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
+  aplicarContactoPorRol(contactoForm, v.visitor_role || "");
   if (contactoForm) contactoForm.hidden = !v.uuid;
   if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
@@ -258,7 +284,6 @@ document.querySelectorAll("[data-verqr]").forEach((btn) =>
   }),
 );
 
-const contactoForm = document.getElementById("visit-contacto-form");
 if (contactoForm) {
   contactoForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -320,6 +345,13 @@ if (contactoForm) {
     }
     if (j.visit) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
+      if (j.visit.visitor_role) {
+        result.dataset.visitRole = j.visit.visitor_role;
+      }
+      aplicarContactoPorRol(
+        contactoForm,
+        (result && result.dataset && result.dataset.visitRole) || "",
+      );
       rellenarContactoResidente(j.visit);
     }
     pintarCorreoResidente(

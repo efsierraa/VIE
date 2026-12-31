@@ -684,6 +684,36 @@ button.small.danger:hover { background: none; color: #a91e1e; }
   font-weight: 400;
   color: var(--gris-texto);
 }
+/* Campos con etiqueta, control y ayuda fuera del label para que el nombre
+   accesible no incluya la ayuda dinámica. */
+.form .campo { margin-bottom: 0.7rem; }
+.form .campo label { margin-bottom: 0; }
+.form .campo input { margin-top: 0.4rem; }
+.form .campo .campo-ayuda { margin-top: 0.2rem; }
+/* Marca junto a una etiqueta cuando el rol vuelve opcionales sus campos. */
+.marca-opcional {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--verde);
+  border-radius: 999px;
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: baseline;
+}
+/* Pista visible de un estado de contacto opcional; no es una región viva. */
+.aviso-opcional {
+  margin: 0 0 0.8rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--verde-suave);
+  border-left: 3px solid var(--verde);
+  border-radius: 6px;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
 /* El campo condicional de rol queda fuera de la etiqueta para que la ayuda
    no forme parte de su nombre accesible. */
 .campo-rol-otro { margin-bottom: 0.7rem; }

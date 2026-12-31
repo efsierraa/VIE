@@ -12,10 +12,11 @@ detalhe editável para os casos que não se encaixam.
 
 A função **não** concede permissões nem muda a validação na portaria: classifica a
 visita. Como única exceção operacional no cadastro do morador (`/residente`), escolher
-**Entregador ou mensageiro** (`domiciliario`) torna o celular e o e-mail opcionais para
-baixar a imagem PNG e enviar pelo chat de apps de entrega (como Rappi), e sugere
-vigência de `2` horas se ela não foi alterada manualmente; os demais papéis e as
-entradas manuais presenciais na portaria mantêm o contato obrigatório.
+**Entregador ou mensageiro** (`domiciliario`) torna o celular e o e-mail opcionais, marca
+os dois campos como **Opcional** e muda as ajudas para baixar a imagem PNG e enviar pelo
+chat de apps de entrega (como Rappi), e sugere vigência de `2` horas se ela não foi
+alterada manualmente; **Corrigir contato** reflete o papel guardado da visita. Os demais
+papéis e as entradas manuais presenciais na portaria mantêm o contato obrigatório.
 
 ## Categorias padrão
 

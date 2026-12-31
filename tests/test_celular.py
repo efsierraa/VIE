@@ -120,7 +120,7 @@ def test_formulario_residente_tiene_campo_celular(client):
     assert 'name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required' not in page.text
     assert 'name="visitor_email"' in page.text
     assert 'name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120"' in page.text
-    assert "Opcional si indicas un correo" in page.text
+    assert "Indica al menos un contacto: celular con WhatsApp o correo" in page.text
 
 
 def test_entrada_manual_con_celular_de_contacto(client):

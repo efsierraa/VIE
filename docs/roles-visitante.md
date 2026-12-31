@@ -12,10 +12,12 @@ editable para los casos que no encajan.
 
 El rol **no** concede permisos ni cambia la validación del pase en portería: clasifica la
 visita. Como única excepción operativa en el alta de residente (`/residente`), elegir
-**Domiciliario o mensajero** (`domiciliario`) hace opcionales el celular y el correo para
-descargar la imagen PNG y enviarla por el chat de apps de domicilios (como Rappi), y
-sugiere una vigencia de `2` horas si no se cambió manualmente; los demás roles y los
-ingresos manuales presenciales en portería conservan el contacto obligatorio.
+**Domiciliario o mensajero** (`domiciliario`) hace opcionales el celular y el correo, marca
+ambos campos como **Opcional** y cambia sus ayudas para descargar la imagen PNG y enviarla
+por el chat de apps de domicilios (como Rappi), y sugiere una vigencia de `2` horas si no
+se cambió manualmente; **Corregir contacto** refleja el rol guardado de la visita. Los
+demás roles y los ingresos manuales presenciales en portería conservan el contacto
+obligatorio.
 
 ## Categorías predeterminadas
 
