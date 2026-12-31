@@ -383,9 +383,14 @@ def greedy_simbolos(logp_muestra):
 
 
 def texto_de_simbolos(seq):
-    if len(seq) < 4 or seq[0] != INICIO_B or seq[-1] != PARADA:
+    if (
+        len(seq) < 4
+        or len(seq) > MAX_DATOS + 3
+        or seq[0] != INICIO_B
+        or seq[-1] != PARADA
+    ):
         return None
-    if len(seq) < 4 or not (0 <= seq[-2] <= 102):
+    if not (0 <= seq[-2] <= 102):
         return None
     datos = seq[1:-2]
     if not datos or any(v > 94 for v in datos):
@@ -718,24 +723,31 @@ def entrenar(argumentos):
         sched.step()
         val_loss = evaluar_perdida_total(modelo, datos_val, device)
         greedy = evaluar_greedy(modelo, reales["val"]["x"], reales["val"]["text"], device)
+        val_n = len(reales["val"]["text"])
+        greedy_tasa = greedy / max(1, val_n)
+        ruta_epoca = None
+        if argumentos.guardar_epocas:
+            ruta_epoca = salida.with_name(salida.stem + f"_ep{ep + 1}.pt")
+            torch.save({
+                "arch": "LectorCTC1D", "c": modelo.c, "aux": modelo.aux,
+                "state_dict": {k: v.detach().cpu() for k, v in modelo.state_dict().items()},
+                "epoca": ep + 1,
+            }, ruta_epoca)
         fila = {
             "epoca": ep + 1,
             "entrenamiento": total / max(1, lotes),
             "validacion": val_loss,
             "greedy_val_exactos": greedy,
+            "greedy_val_tasa": greedy_tasa,
+            "val_n": val_n,
+            "checkpoint_epoca": str(ruta_epoca) if ruta_epoca else None,
             "segundos": time.time() - t0,
         }
         historial.append(fila)
         print(json.dumps(fila, ensure_ascii=False), flush=True)
-        clave = (greedy, -val_loss)
+        clave = (greedy_tasa, -val_loss)
         if mejor is None or clave > mejor[0]:
             mejor = (clave, ep + 1, {k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()})
-        if argumentos.guardar_epocas:
-            torch.save({
-                "arch": "LectorCTC1D", "c": modelo.c, "aux": modelo.aux,
-                "state_dict": {k: v.detach().cpu() for k, v in modelo.state_dict().items()},
-                "epoca": ep + 1,
-            }, salida.with_name(salida.stem + f"_ep{ep + 1}.pt"))
     if mejor is None:
         raise RuntimeError("No se produjo ningún checkpoint")
     torch.save({
