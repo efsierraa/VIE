@@ -51,7 +51,7 @@ ALFABETO_APP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
 # caracteres que el decodificador desplegado no pueda devolver.
-ALFABETO_ARBITRARIO = ALFABETO_APP
+ALFABETO_ARBITRARIO = ALFABETO_APP  # el beam desplegado solo acepta este alfabeto
 ALFABETO_SUBPIXEL = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
 W_ARBITRARIO = (0.7, 3.0)
 W_SUBPIXEL = (0.7, 1.6)
@@ -62,6 +62,7 @@ FIRMA_GENERADOR = "lector-ctc-v3:" + hashlib.sha256(
     "|".join(str(x) for x in (
         ALFABETO_APP, ALFABETO_ARBITRARIO, ALFABETO_SUBPIXEL,
         W_ARBITRARIO, W_SUBPIXEL, W_BASE, LONG_ARBITRARIO, LONG_SUBPIXEL,
+        LARGO_PERFIL,
     )).encode("utf-8")
 ).hexdigest()[:16]
 HELD_OUT_VIDEOS = {
@@ -879,6 +880,16 @@ def entrenar(argumentos):
     print(f"mejor época {mejor[1]} -> {salida}", flush=True)
 
 
+def _json_limpio(valor):
+    if isinstance(valor, float) and not math.isfinite(valor):
+        return None
+    if isinstance(valor, dict):
+        return {k: _json_limpio(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_json_limpio(v) for v in valor]
+    return valor
+
+
 def solo_evaluar(argumentos):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dataset_dir = Path(argumentos.dataset)
@@ -896,7 +907,9 @@ def solo_evaluar(argumentos):
         )
     b, d = b.to(device).eval(), d.to(device).eval()
     nombre = Path(argumentos.modelo_eval).stem if argumentos.modelo_eval else "D2"
-    comparativa = evaluar_comparativa(b, d, reales, device, nombre=nombre)
+    comparativa = _json_limpio(
+        evaluar_comparativa(b, d, reales, device, nombre=nombre)
+    )
     print(json.dumps(comparativa, indent=2, ensure_ascii=False, allow_nan=False))
     if argumentos.salida_eval:
         Path(argumentos.salida_eval).parent.mkdir(parents=True, exist_ok=True)

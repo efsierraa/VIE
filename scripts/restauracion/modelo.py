@@ -113,6 +113,7 @@ class LectorCTC1D(nn.Module):
     Conv1d) y `aux` es `(B, 1, L)` con la longitud del perfil de entrada;
     con `aux=False`, `aux` es `None`. `aux_head` se exporta con nombres
     posicionales `aux_head.0`/`aux_head.2` que `leerPesos` del JS espera.
+    El despliegue actual usa `c=48`; `leerPesos` deriva `c` de `meta.c`.
     """
 
     def __init__(self, c=48, aux=False, clases=108):
