@@ -418,6 +418,18 @@ def marca_actual(context):
 templates.env.globals["marca_actual"] = marca_actual
 
 
+def _usuario_con_acceso(user: User | None) -> bool:
+    """La cuenta tiene acceso vigente al conjunto o es superadministración."""
+    if user is None:
+        return False
+    if user.role == ROLE_SUPERADMIN:
+        return True
+    return suscripciones.acceso_permitido(getattr(user, "conjunto", None))
+
+
+templates.env.globals["usuario_con_acceso"] = _usuario_con_acceso
+
+
 @pass_context
 def fmt_dt(context, dt) -> str:
     """Hora UTC guardada → hora local del conjunto para mostrar.
@@ -1351,7 +1363,9 @@ def login_2fa_setup(
     # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
     # El commit del helper confirma también la activación del 2FA y el respaldo.
     response = templates.TemplateResponse(
-        request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
+        request,
+        "login_2fa_respaldo.html",
+        {"user": user, "codigos": respaldo, "ocultar_menu_flotante": True},
     )
     _crear_sesion_o_revertir(response, user, db)
     log.info("setup_2fa_ok usuario=%s", username)
@@ -4858,7 +4872,11 @@ def soporte_page(
     return templates.TemplateResponse(
         request,
         "soporte.html",
-        {"user": user, "tabs": _nav_con_disputas(db, user)},
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user),
+            "ocultar_menu_flotante": True,
+        },
     )
 
 
@@ -4875,7 +4893,11 @@ def admin_soporte_page(
     return templates.TemplateResponse(
         request,
         "admin_soporte.html",
-        {"user": user, "tabs": _nav_con_disputas(db, user, activa)},
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user, activa),
+            "ocultar_asistente": True,
+        },
     )
 
 

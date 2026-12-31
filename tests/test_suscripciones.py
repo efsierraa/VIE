@@ -239,7 +239,7 @@ def test_estado_suscripcion_con_sesion_conserva_menu(client):
         _limpiar_por_codigo(datos["codigo"])
 
 
-def test_suscripcion_vencida_conserva_menu_en_admin_y_bloqueo(client):
+def test_suscripcion_vencida_oculta_menu_sin_acceso(client):
     sufijo = uuid4().hex[:6]
     datos = _entorno_con_suscripcion(
         sufijo,
@@ -248,19 +248,21 @@ def test_suscripcion_vencida_conserva_menu_en_admin_y_bloqueo(client):
     )
     try:
         login(client, datos["admin_user"], conjunto=datos["codigo"])
-        r = client.get("/suscripcion")
-        assert r.status_code == 200
-        assert 'class="fab"' in r.text
-        assert 'id="menu-panel"' in r.text
+        for ruta in ("/suscripcion", "/cuenta", "/condiciones"):
+            r = client.get(ruta)
+            assert r.status_code == 200, ruta
+            assert 'class="fab"' not in r.text, ruta
+            assert 'id="menu-panel"' not in r.text, ruta
 
         client.cookies.clear()
         login(client, datos["guard_user"], conjunto=datos["codigo"])
         bloqueo = client.get("/guarda")
         assert bloqueo.status_code == 402
-        assert 'class="fab"' in bloqueo.text
-        assert 'id="menu-panel"' in bloqueo.text
-        menu = bloqueo.text.split('id="menu-panel"', 1)[1].split("</nav>", 1)[0]
-        assert 'href="/guarda/paquetes"' not in menu
+        assert 'class="fab"' not in bloqueo.text
+        assert 'id="menu-panel"' not in bloqueo.text
+        cuenta = client.get("/cuenta")
+        assert cuenta.status_code == 200
+        assert 'class="fab"' not in cuenta.text
     finally:
         _limpiar_por_codigo(datos["codigo"])
 

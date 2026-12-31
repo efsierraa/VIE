@@ -58,6 +58,9 @@ def test_flujo_setup_y_login_con_2fa(client, monkeypatch):
     assert r3.status_code == 200  # renderiza página de respaldo
     assert "códigos de respaldo" in r3.text.lower() or "respaldo" in r3.text.lower()
     assert "vie_session" in r3.headers.get("set-cookie", "")  # queda autenticado
+    # La pantalla de códigos de respaldo no ofrece menú flotante ni asistente.
+    assert 'class="fab"' not in r3.text
+    assert 'id="dialogo-asistente"' not in r3.text
     with SessionLocal() as db:
         u = db.query(User).filter(User.username == "admin1").first()
         assert u.totp_enabled is True

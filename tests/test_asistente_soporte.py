@@ -1294,6 +1294,7 @@ def test_base_oculta_menu_en_codigos_de_respaldo_2fa():
         contexto = {
             "request": request,
             "user": user,
+            "ocultar_menu_flotante": True,
             **i18n.contexto_plantilla(request),
         }
         html = templates.env.get_template("base.html").render(contexto)

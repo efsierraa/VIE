@@ -4,7 +4,7 @@
 
 **Ejemplos de la app:** cada funcionalidad descrita incluye capturas reales de la app en este idioma; el asistente de soporte puede devolverlas en sus respuestas.
 
-El botón flotante de la app incluye **Asistente de soporte**, disponible para cualquier cuenta con sesión en las pantallas que muestran el menú flotante (no aparece en login, invitación, `/soporte` ni `/admin/soporte`). Abre un diálogo para resolver dudas de uso sin salir de la app. El menú flotante aparece en toda pantalla con sesión salvo `/soporte` y los códigos de respaldo del segundo factor; en `/admin/soporte` el menú sigue disponible sin el asistente.
+El botón flotante de la app incluye **Asistente de soporte**, disponible para cualquier cuenta con sesión en las pantallas que muestran el menú flotante (no aparece en login, invitación, `/soporte` ni `/admin/soporte`). Abre un diálogo para resolver dudas de uso sin salir de la app. El menú flotante aparece en toda pantalla con sesión y acceso vigente (o superadministración), salvo `/soporte`, los códigos de respaldo del segundo factor y las pantallas bloqueadas por suscripción vencida; en `/admin/soporte` el menú sigue disponible sin el asistente.
 
 ![Diálogo Asistente de soporte con respuesta, referencias a la wiki y una imagen de ejemplo de la app.](asistente-dialogo-es.webp)
 

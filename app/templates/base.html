@@ -31,12 +31,12 @@
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}
 <body data-tema="{{ marca_vie.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}" data-rutas-developer="/developer /developer/">
-{# El menú flotante acompaña a toda cuenta autenticada; /soporte lo omite
-   porque el FAB tapaba los controles del formulario (#148) y /login/2fa-setup
-   todavía muestra los códigos de respaldo. El asistente conserva su exclusión
-   propia en /admin/soporte. #}
-{% set muestra_menu = user is defined and user and ruta_actual not in ('/soporte', '/login/2fa-setup') %}
-{% set muestra_asistente = muestra_menu and ruta_actual != '/admin/soporte' %}
+{# El menú flotante acompaña a la cuenta con sesión y acceso vigente. Las
+   vistas lo apagan explícitamente: /soporte (el FAB tapaba el formulario, #148)
+   y los códigos de respaldo. El asistente se apaga aparte en /admin/soporte y
+   en el aviso de suscripción vencida. #}
+{% set muestra_menu = user is defined and user and usuario_con_acceso(user) and not ocultar_menu_flotante|default(false) %}
+{% set muestra_asistente = muestra_menu and not ocultar_asistente|default(false) %}
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
   <a class="brand{% if marca_vie.logo_url %} con-logo{% endif %}" href="/">
