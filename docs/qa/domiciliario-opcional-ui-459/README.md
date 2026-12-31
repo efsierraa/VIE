@@ -68,7 +68,11 @@ Las capturas de wiki se actualizaron en `docs/wiki/residente-{es,en,pt,fr}.webp`
 - `ariaSnapshot` de Chromium en el formulario: los campos se anuncian como
   `Celular (WhatsApp)` y `Correo del visitante`; la marca visual Opcional queda con
   `aria-hidden="true"` y la ayuda vive fuera del `<label>` referenciada por
-  `aria-describedby`. La ayuda dinámica no contamina el nombre accesible.
+  `aria-describedby`. La ayuda dinámica no contamina el nombre accesible. En
+  **Corregir contacto**, dos párrafos independientes guardan la ayuda por rol y el
+  `aria-describedby` de ambos campos apunta al visible
+  (`visit-contacto-ayuda-domiciliario` o `visit-contacto-ayuda-otro`), sin referenciar
+  el texto oculto.
 - La región `#residente-rol-estado` tiene `role="status"`, `aria-live="polite"` y
   `aria-atomic="true"`; se anuncia solo en el evento `change` del usuario y se limpia
   en la carga inicial y al reiniciar el formulario tras crear el pase.
@@ -105,20 +109,21 @@ E2E_TELEMETRY_DISABLED=1 PYTHON=.venv/Scripts/python.exe bun run test:e2e
 .venv\Scripts\python.exe -m pytest -q --durations=20 --durations-min=0.5
 ```
 
-- **Bun:** `bun run precommit` pasó (`fmt:check`, `lint`, `check` y `bun test` 15/15 en el
-  árbol local, que incluye archivos ajenos; los archivos de esta PR quedan formateados y
-  sin errores de lint/tipos). `tests/e2e/vie.e2e.ts` añade la cobertura de los campos
-  opcionales, la alternancia de rol y la reapertura del pase en **Corregir contacto**.
-- **Pytest focalizado:** 130 passed, 1 deselected en
+- **Bun:** en el worktree limpio de la PR, `bun run precommit` pasó (`fmt:check` 55
+  archivos, `lint`, `check` y `bun test` 13/13). `tests/e2e/vie.e2e.ts` añade la
+  cobertura de los campos opcionales, la alternancia de rol, la limpieza del anuncio
+  tras crear el pase y la reapertura del pase en **Corregir contacto**.
+- **Pytest focalizado:** en el worktree limpio,
   `test_descarga_pase_visita.py`, `test_roles_visitante.py`, `test_sintaxis_js.py`,
-  `test_wiki.py` y `test_idiomas.py`; 52 passed en `test_celular.py` y `test_paises.py`
-  (actualizadas las dos aserciones que exigían el texto anterior de la ayuda del celular).
-- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **5/5 pruebas en verde**
-  (`11.78 s`), incluidas las 4 de `tests/e2e/vie.e2e.ts` y el test de developer.
-- **Idiomas:** la paridad y los marcadores de los cuatro catálogos pasan; la prueba
-  `test_claves_usadas_existen_en_todos_los_catalogos` falla **solo** en este árbol local
-  por `error.busqueda_larga`, introducido en los cambios ajenos sin confirmar de
-  `app/routers/api.py` (no forma parte de esta PR).
+  `test_wiki.py`, `test_idiomas.py`, `test_celular.py` y `test_paises.py` → **183 passed**
+  (incluye la actualización de las dos aserciones que exigían el texto anterior de la
+  ayuda del celular).
+- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **5/5 pruebas en verde**,
+  incluidas las 4 de `tests/e2e/vie.e2e.ts` y el test de developer.
+- **Idiomas:** la paridad, los marcadores y las claves usadas de los cuatro catálogos
+  pasan en el worktree limpio; en el árbol compartido con cambios ajenos sin confirmar
+  (`error.busqueda_larga` en `app/routers/api.py`) esa prueba falla por esos cambios,
+  que no forman parte de esta PR.
 - **Suite completa (línea base y final):** 1560 passed y 9 failed en 186.44 s (`9`
   incluía 2 aserciones propias ya corregidas) → **1562 passed y 7 failed en 190.71 s**.
   Los 7 fallos restantes son ajenos a esta PR: 2 de `test_estadisticas_click_373.py` y 4

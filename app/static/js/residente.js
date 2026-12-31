@@ -37,6 +37,14 @@ function aplicarContactoPorRol(formulario, rol) {
     ayuda.hidden =
       ayuda.dataset.ayudaRol !== (esDomiciliario ? "domiciliario" : "otro");
   });
+  const ayudaActiva = formulario.querySelector(
+    `[data-ayuda-contacto][data-ayuda-rol="${esDomiciliario ? "domiciliario" : "otro"}"]`,
+  );
+  if (ayudaActiva) {
+    formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
+      campo.setAttribute("aria-describedby", ayudaActiva.id);
+    });
+  }
 }
 
 function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
@@ -108,8 +116,10 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
   result.dataset.visitUuid = v.uuid || "";
   result.dataset.visitRole = v.visitor_role || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
-  aplicarContactoPorRol(contactoForm, v.visitor_role || "");
-  if (contactoForm) contactoForm.hidden = !v.uuid;
+  if (contactoForm) {
+    aplicarContactoPorRol(contactoForm, v.visitor_role || "");
+    contactoForm.hidden = !v.uuid;
+  }
   if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");

@@ -103,13 +103,16 @@
   <details>
     <summary>{{ t('residente.corregir_contacto') }}</summary>
     <form id="visit-contacto-form" class="form">
-      <p id="visit-contacto-ayuda" class="hint"><span data-ayuda-rol="otro">{{ t('residente.contacto_ayuda') }}</span><span data-ayuda-rol="domiciliario" hidden>{{ t('residente.domiciliario_contacto_correccion_ayuda') }}</span></p>
-      <label>{{ t('comun.correo_visitante') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span>
-        <input id="visit-contacto-email" name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="visit-contacto-ayuda">
-      </label>
-      <label>{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span>
-        <input id="visit-contacto-celular" name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="visit-contacto-ayuda">
-      </label>
+      <p id="visit-contacto-ayuda-otro" class="hint" data-ayuda-contacto data-ayuda-rol="otro">{{ t('residente.contacto_ayuda') }}</p>
+      <p id="visit-contacto-ayuda-domiciliario" class="hint" data-ayuda-contacto data-ayuda-rol="domiciliario" hidden>{{ t('residente.domiciliario_contacto_correccion_ayuda') }}</p>
+      <div class="campo">
+        <label for="visit-contacto-email">{{ t('comun.correo_visitante') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+        <input id="visit-contacto-email" data-campo-contacto name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="visit-contacto-ayuda-otro">
+      </div>
+      <div class="campo">
+        <label for="visit-contacto-celular">{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+        <input id="visit-contacto-celular" data-campo-contacto name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="visit-contacto-ayuda-otro">
+      </div>
       <button type="submit">{{ t('comun.guardar_cambios') }}</button>
     </form>
   </details>

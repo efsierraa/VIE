@@ -98,6 +98,15 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(
     screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
   ).toBeVisible();
+  await expect(screen.getByLabel("Rol del visitante")).toHaveValue("visitante");
+  await expect(
+    screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(0);
+  await expect(
+    screen.getByText(
+      "Domiciliario o mensajero: el celular y el correo son opcionales.",
+    ),
+  ).toHaveCount(0);
   const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
   await expect(enlaceDescargar).toBeVisible();
   await expect(enlaceDescargar).toHaveAttribute(
@@ -171,6 +180,11 @@ test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
   await rol.selectOption({ value: "visitante" });
   await expect(
     screen.getByText("Opcional", { exact: true, visible: true }),
+  ).toHaveCount(0);
+  await expect(
+    screen.getByText(
+      "Domiciliario o mensajero: el celular y el correo son opcionales.",
+    ),
   ).toHaveCount(0);
   await expect(
     screen.getByText(/Indica al menos un contacto/, { visible: true }),
