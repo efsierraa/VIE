@@ -5,6 +5,8 @@ import torch.nn as nn
 # PASOS_CTC = LARGO_PERFIL / 2 por el único down con stride=2 de LectorCTC1D.
 LARGO_PERFIL = 640
 PASOS_CTC = 320
+MAX_DATOS = 24
+UMBRAL_CONFIANZA = -0.316
 if PASOS_CTC * 2 != LARGO_PERFIL:
     raise RuntimeError("Contrato CTC roto: PASOS_CTC debe ser LARGO_PERFIL/2")
 

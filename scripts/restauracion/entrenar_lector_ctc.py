@@ -35,16 +35,18 @@ ROOT = AQUI.parents[1]
 sys.path.insert(0, str(AQUI))
 
 import dataset as dataset_sintetico  # noqa: E402
-from modelo import LectorCTC1D  # noqa: E402
+from modelo import (  # noqa: E402
+    LARGO_PERFIL,
+    LectorCTC1D,
+    MAX_DATOS,
+    PASOS_CTC,
+    UMBRAL_CONFIANZA,
+)
 
 BLANK = 107
 INICIO_B = 104
 PARADA = 106
 CLASES = 108
-LARGO_PERFIL = 640
-PASOS_CTC = 320
-MAX_DATOS = 24
-UMBRAL_CONFIANZA = -0.316
 ALFABETO_APP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
@@ -308,16 +310,22 @@ def generar_sinteticos(
 def normalizar_perfil(x):
     """Misma normalización percentil 2/98 y clip que el lector JS.
 
-    Si la señal es plana, el lector JS se abstiene; aquí se devuelve el perfil
-    recortado para que el entrenamiento no reciba NaN.
+    Si la señal es plana, el lector JS se abstiene; en entrenamiento se
+    devuelven ceros para no dar al modelo una entrada con otra escala.
     """
     lo, hi = np.percentile(x, [2, 98])
     if hi - lo <= 1e-6:
-        return np.clip(x, 0, 1.3).astype(np.float32)
+        return np.zeros_like(x, dtype=np.float32)
     return np.clip((x - lo) / (hi - lo), 0, 1.3).astype(np.float32)
 
 
 def aumentar_reales(xs, ys, copias, rng):
+    """Desplaza y añade ruido; renormaliza la copia igual que el lector JS.
+
+    La renormalización posterior es deliberada para que las copias de train
+    mantengan la distribución de entrada de `normalizar()`; `y` conserva la
+    geometría desplazada para la pérdida auxiliar.
+    """
     salida_x = np.empty((len(xs) * copias, LARGO_PERFIL), dtype=np.float32)
     salida_y = np.empty_like(salida_x)
     k = 0
@@ -775,6 +783,11 @@ def entrenar(argumentos):
 
     if argumentos.modelo_inicial:
         modelo = cargar_checkpoint_o_exportado(Path(argumentos.modelo_inicial))
+        if not modelo.aux:
+            print(
+                "aviso: modelo inicial sin cabeza auxiliar; la pérdida auxiliar queda desactivada",
+                flush=True,
+            )
     else:
         modelo = LectorCTC1D(c=48, aux=True)
     modelo = modelo.to(device).train()
@@ -927,7 +940,11 @@ def main():
     ap.add_argument("--sinteticos-subpixel", type=int, default=16000)
     ap.add_argument("--sinteticos-base", type=int, default=10000)
     ap.add_argument("--cache-sinteticos", default=str(ROOT / "ignored/lector-ctc/sinteticos_d3.npz"))
-    ap.add_argument("--rehacer-datos", action="store_true")
+    ap.add_argument(
+        "--rehacer-datos",
+        action="store_true",
+        help="Ignora la caché existente y regenera/sobrescribe los sintéticos",
+    )
     ap.add_argument("--salida", default=str(ROOT / "ignored/lector-ctc/d3.pt"))
     ap.add_argument(
         "--guardar-epocas",
