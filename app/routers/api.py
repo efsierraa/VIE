@@ -1113,14 +1113,23 @@ def visit_pass_imagen(
     user: User = Depends(require_api("residente", "guarda", "admin")),
     db: Session = Depends(get_db),
 ):
-    """Descarga el PNG del pase de visita como adjunto autenticado sin caché."""
-    origen.exigir_origen(request, db)
+    """Descarga el PNG del pase de visita como adjunto autenticado sin caché.
+
+    La leyenda usa el idioma activo de la petición (`i18n.idioma_contexto()`,
+    cookie `vie_idioma`), igual que `POST /api/visits` y `/pass`.
+    """
+    origen.exigir_origen(request, db, clave_error="error.origen_no_permitido")
     verificar_limite(request, "pase-visita-imagen", 40, 60)
     registrar_intento(request, "pase-visita-imagen")
     visit = _obtener_visita_pase_activo(db, visit_uuid, user)
     token = sign_visit(visit.uuid)
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
-    lineas = lineas_leyenda_visita(visit, user, destino=destino)
+    lineas = lineas_leyenda_visita(
+        visit,
+        user,
+        destino=destino,
+        idioma=i18n.idioma_contexto(),
+    )
     png_bytes, _formato = imagen_codigo_pase_bytes(user, token, visit.short_code, lineas)
     nombre = nombre_archivo_pase(visit.short_code)
     return Response(
