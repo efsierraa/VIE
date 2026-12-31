@@ -58,6 +58,7 @@ W_SUBPIXEL = (0.7, 1.6)
 W_BASE = (1.15, 3.0)
 LONG_ARBITRARIO = (6, 24)
 LONG_SUBPIXEL = (6, 20)
+# Cualquier parámetro nuevo de generar_sinteticos debe añadirse a esta firma.
 FIRMA_GENERADOR = "lector-ctc-v3:" + hashlib.sha256(
     "|".join(str(x) for x in (
         ALFABETO_APP, ALFABETO_ARBITRARIO, ALFABETO_SUBPIXEL,
@@ -677,6 +678,9 @@ def evaluar_comparativa(b, d, datos, device, nombre="D2"):
         lecturas_por_split["val"][0], lecturas_por_split["val"][1], datos["val"]["text"]
     )
     salida["umbral_calibrado"] = umbral is not None
+    salida["umbral_efectivo"] = (
+        umbral if umbral is not None else UMBRAL_CONFIANZA
+    )
     for split in splits:
         lb, ld = lecturas_por_split[split]
         lecturas = [politica(b, d, umbral) for b, d in zip(lb, ld)]
@@ -786,7 +790,7 @@ def entrenar(argumentos):
         modelo = cargar_checkpoint_o_exportado(Path(argumentos.modelo_inicial))
         if not modelo.aux:
             print(
-                "aviso: modelo inicial sin cabeza auxiliar; la pérdida auxiliar queda desactivada",
+                "aviso: modelo inicial sin cabeza auxiliar; se entrena solo con pérdida CTC",
                 flush=True,
             )
     else:
@@ -837,6 +841,7 @@ def entrenar(argumentos):
             "epoca": ep + 1,
             "entrenamiento": total / max(1, lotes),
             "validacion": val_loss,
+            "validacion_incluye_aux": bool(modelo.aux),
             "greedy_val_exactos": greedy,
             "greedy_val_tasa": greedy_tasa,
             "val_n": val_n,

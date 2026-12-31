@@ -114,6 +114,8 @@ class LectorCTC1D(nn.Module):
     con `aux=False`, `aux` es `None`. `aux_head` se exporta con nombres
     posicionales `aux_head.0`/`aux_head.2` que `leerPesos` del JS espera.
     El despliegue actual usa `c=48`; `leerPesos` deriva `c` de `meta.c`.
+    Si `aux=False`, `self.aux_head` es `None` y `state_dict()` no contiene
+    claves `aux_head.*`, igual que el manifiesto exportado.
     """
 
     def __init__(self, c=48, aux=False, clases=108):
