@@ -39,10 +39,11 @@ como guarda (`e2e_guarda`) y se abre `/guarda/paquetes`.
 - `pytest tests/test_wiki.py tests/test_idiomas.py`: **106 passed**.
 - `bun run fmt:check`, `bun run lint`, `bun run check` y `bun test`: sin errores.
 - Tras los ajustes de OpenCodeReview (mínimo 2 también en admin, inicialización de
-  variables en piscina, `coincide` sin tokens vacíos y aserciones E2E más estrictas):
-  **124 passed** en `test_paquetes`, `test_piscina`, `test_torre_configurable`,
-  `test_disputas_admin_281`, `test_historial`, `test_cuentas_editar` y
-  `test_filtro_destino`; E2E **3 passed**.
+  variables en piscina, `coincide` sin tokens vacíos, palabras por límite de puntuación,
+  credenciales E2E separadas por rol, cookies limpias por prueba y aserciones E2E más
+  estrictas): **200 passed** en `test_paquetes`, `test_piscina`,
+  `test_torre_configurable`, `test_disputas_admin_281`, `test_historial`,
+  `test_cuentas_editar`, `test_filtro_destino` y `test_idiomas`; E2E **3 passed**.
 
 ## Límites
 

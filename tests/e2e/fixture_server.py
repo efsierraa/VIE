@@ -54,6 +54,7 @@ from app.models import Conjunto, Organization, Suscripcion, User
 from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
+PASSWORD_GUARDA = os.environ.get("VIE_E2E_GUARDA_PASSWORD") or PASSWORD
 
 
 def preparar_datos() -> None:
@@ -86,7 +87,7 @@ def preparar_datos() -> None:
         )
         guarda = User(
             username="e2e_guarda",
-            password_hash=hash_password(PASSWORD),
+            password_hash=hash_password(PASSWORD_GUARDA),
             nombres="Guarda",
             apellidos="E2E",
             role="guarda",
@@ -95,7 +96,7 @@ def preparar_datos() -> None:
         )
         residente = User(
             username="e2e_residente",
-            password_hash=hash_password(PASSWORD),
+            password_hash=hash_password(PASSWORD_GUARDA),
             nombres="Residente",
             apellidos="E2E",
             role="residente",

@@ -2279,7 +2279,7 @@
   "paquetes.residente_placeholder_destino": "Ej: \"Pérez\" o \"{destino}\"",
   "paquetes.buscar_tercero_placeholder_destino": "Ej: U5ZHKW, Tercero, {destino}, guía o celular",
   "paquetes.entregar_ayuda_campos": "Para un residente registrado, escanea o digita el código del paquete en «Código de entrega» de la sección de escaneo. Si el destinatario no está registrado, búscalo aquí por código, nombre, {campos}, guía, celular o descripción, y confirma con su {documento}:",
-  "paquetes.tercero_ayuda_destino": "El código del paquete es la búsqueda principal; también puedes usar el código de la guía, el nombre, el destino ({destino}), el celular o parte de la descripción. Selecciona el resultado, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.",
+  "paquetes.tercero_ayuda_destino": "Escribe al menos 2 caracteres. El código del paquete es la búsqueda principal; también puedes usar el código de la guía, el nombre, el destino ({destino}), el celular o parte de la descripción. Selecciona el resultado, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.",
   "asistente.menu_boton": "Asistente de soporte",
   "asistente.titulo": "Asistente de soporte",
   "asistente.ayuda": "Responde dudas de uso usando solo la wiki de VIE. No consulta datos privados de residentes, visitas ni paquetes.",

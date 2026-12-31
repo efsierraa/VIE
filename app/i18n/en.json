@@ -2279,7 +2279,7 @@
   "paquetes.residente_placeholder_destino": "e.g. \"Pérez\" or \"{destino}\"",
   "paquetes.buscar_tercero_placeholder_destino": "e.g. U5ZHKW, Tercero, {destino}, tracking or mobile",
   "paquetes.entregar_ayuda_campos": "For a registered resident, scan or type the package code in «Delivery code» in the scan section. If the recipient is not registered, search for it here by code, name, {campos}, tracking number, mobile or description, and confirm with their {documento}:",
-  "paquetes.tercero_ayuda_destino": "The package code is the main search; you can also use the tracking number, name, destination ({destino}), mobile or part of the description. Select the result, compare the name with the document the person presents and receive it by its code (QR, PDF417 or MRZ) or, if it has no readable code, take a supporting photo and type the number. With a code, the photo is optional.",
+  "paquetes.tercero_ayuda_destino": "Type at least 2 characters. The package code is the main search; you can also use the tracking number, name, destination ({destino}), mobile or part of the description. Select the result, compare the name with the document the person presents and receive it by its code (QR, PDF417 or MRZ) or, if it has no readable code, take a supporting photo and type the number. With a code, the photo is optional.",
   "asistente.menu_boton": "Support assistant",
   "asistente.titulo": "Support assistant",
   "asistente.ayuda": "Answers usage questions using only the VIE wiki. It does not access private resident, visit, or package data.",

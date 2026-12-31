@@ -6,10 +6,13 @@ valores guardados y la etiqueta efectiva, sin reescribir datos ni construir
 expresiones regulares con la etiqueta del conjunto.
 """
 
+import re
+
 from app import pii
 
 MIN_LARGO_BUSQUEDA = 2
 MAX_TOKENS_BUSQUEDA = 10
+_PALABRA_RE = re.compile(r"[^\W_]+")
 
 
 def preparar_consulta(cfg: dict, q: str) -> tuple[list[str], bool]:
@@ -93,7 +96,8 @@ def coincide(campos_norm: list[str], tokens: list[str]) -> bool:
             continue
         if len(token) == 1:
             if not any(
-                token == campo or token in campo.split() for campo in campos_norm
+                token == campo or token in _PALABRA_RE.findall(campo)
+                for campo in campos_norm
             ):
                 return False
         elif not any(token in campo for campo in campos_norm):

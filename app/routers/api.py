@@ -3348,6 +3348,8 @@ def buscar_residentes(
         raise HTTPException(400, "La búsqueda es demasiado larga")
     users = []
     if len(q) >= MIN_LARGO_BUSQUEDA:
+        # Las consultas de menos de 2 caracteres no tocan la base y devuelven
+        # vacío; por eso no consumen cupo del limitador.
         # Límite por ruta y por usuario+IP: acota la enumeración sin compartir
         # cupo entre guardas distintos de la misma portería.
         verificar_limite(request, f"buscar-residentes:{user.id}", 120, 600)

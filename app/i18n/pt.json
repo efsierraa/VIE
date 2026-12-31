@@ -1434,7 +1434,7 @@
   "paquetes.sin_disputas": "Sem disputas abertas.",
   "paquetes.sin_entregados": "Sem encomendas entregues hoje.",
   "paquetes.sin_entregados_guia": "Sem encomendas entregues hoje com esse rastreio.",
-  "paquetes.tercero_ayuda_destino": "O código da encomenda é a busca principal; você também pode usar o código de rastreio, o nome, o destino ({destino}), o celular ou parte da descrição. Selecione o resultado, compare o nome com o documento que a pessoa apresenta e receba-a pelo seu código (QR, PDF417 ou MRZ) ou, se não tiver código legível, tire uma foto de comprovação e digite o número. Com código, a foto é opcional.",
+  "paquetes.tercero_ayuda_destino": "Digite pelo menos 2 caracteres. O código da encomenda é a busca principal; você também pode usar o código de rastreio, o nome, o destino ({destino}), o celular ou parte da descrição. Selecione o resultado, compare o nome com o documento que a pessoa apresenta e receba-a pelo seu código (QR, PDF417 ou MRZ) ou, se não tiver código legível, tire uma foto de comprovação e digite o número. Com código, a foto é opcional.",
   "paquetes.tercero_check": "O destinatário NÃO está cadastrado (pode receber um código de retirada por WhatsApp ou e-mail; a entrega é feita com {documento})",
   "paquetes.titulo": "Encomendas",
   "paquetes.titulo_pagina": "Encomendas — Portaria — VIE",
