@@ -2,12 +2,20 @@
 // /plataforma sin volcar cientos o miles de <option> en el HTML (#460).
 (function () {
   const DEBOUNCE_MS = 250;
+  let secuenciaLista = 0;
+  const instancias = [];
+  let clickGlobalRegistrado = false;
 
   function textoI18n(clave, vars) {
     if (typeof window.tSeguro === "function")
       return window.tSeguro(clave, vars);
     if (typeof window.t === "function") return window.t(clave, vars);
     return clave;
+  }
+
+  function idPositivo(valor) {
+    const numero = Number(valor);
+    return Number.isInteger(numero) && numero > 0 ? numero : null;
   }
 
   function etiquetaOpcion(item, tipo) {
@@ -21,6 +29,19 @@
     return String(item.name || "").trim();
   }
 
+  function registrarClickGlobal() {
+    if (clickGlobalRegistrado) return;
+    clickGlobalRegistrado = true;
+    document.addEventListener("click", (ev) => {
+      const objetivo = ev.target instanceof Node ? ev.target : null;
+      instancias.forEach((inst) => {
+        if (!objetivo || !inst.contenedor.contains(objetivo)) {
+          inst.alSalir();
+        }
+      });
+    });
+  }
+
   function configurarCombobox(contenedor) {
     if (!contenedor || contenedor.dataset.comboboxListo === "1") return;
     const urlBase = contenedor.dataset.comboboxUrl || "";
@@ -29,6 +50,7 @@
     const valorInput = contenedor.querySelector("[data-combobox-valor]");
     const entrada = contenedor.querySelector("[data-combobox-entrada]");
     const lista = contenedor.querySelector("[data-combobox-lista]");
+    const vacioNodo = contenedor.querySelector("[data-combobox-vacio]");
     const estado = contenedor.querySelector("[data-combobox-estado]");
     const btnLimpiar = contenedor.querySelector("[data-combobox-limpiar]");
     if (
@@ -40,6 +62,11 @@
       return;
     }
     contenedor.dataset.comboboxListo = "1";
+    if (!lista.id) {
+      secuenciaLista += 1;
+      lista.id = `combobox-lista-${secuenciaLista}`;
+      entrada.setAttribute("aria-controls", lista.id);
+    }
 
     let opciones = [];
     let indiceActivo = -1;
@@ -58,6 +85,7 @@
 
     function cerrarLista() {
       lista.hidden = true;
+      if (vacioNodo) vacioNodo.hidden = true;
       entrada.setAttribute("aria-expanded", "false");
       entrada.setAttribute("aria-activedescendant", "");
       indiceActivo = -1;
@@ -68,8 +96,10 @@
     }
 
     function seleccionar(item) {
+      const id = item ? idPositivo(item.id) : null;
+      if (!id) return;
       const etiqueta = etiquetaOpcion(item, tipo);
-      valorInput.value = String(item.id);
+      valorInput.value = String(id);
       entrada.value = etiqueta;
       entrada.dataset.etiquetaSeleccionada = etiqueta;
       actualizarLimpiar();
@@ -110,21 +140,26 @@
     }
 
     function pintarOpciones(items) {
-      opciones = Array.isArray(items) ? items : [];
+      opciones = Array.isArray(items)
+        ? items.filter((it) => it && idPositivo(it.id) !== null)
+        : [];
       lista.textContent = "";
       indiceActivo = -1;
       entrada.setAttribute("aria-activedescendant", "");
       if (!opciones.length) {
-        const vacio = document.createElement("li");
-        vacio.className = "combobox-vacio";
-        vacio.textContent = textoI18n("plataforma.combobox_sin_resultados");
-        lista.appendChild(vacio);
-        lista.hidden = false;
-        entrada.setAttribute("aria-expanded", "true");
+        lista.hidden = true;
+        if (vacioNodo) {
+          vacioNodo.textContent = textoI18n(
+            "plataforma.combobox_sin_resultados",
+          );
+          vacioNodo.hidden = false;
+        }
+        entrada.setAttribute("aria-expanded", "false");
         anunciar(textoI18n("plataforma.combobox_sin_resultados"));
         return;
       }
-      const baseId = lista.id || "combobox-lista";
+      if (vacioNodo) vacioNodo.hidden = true;
+      const baseId = lista.id;
       opciones.forEach((item, idx) => {
         const li = document.createElement("li");
         li.setAttribute("role", "option");
@@ -181,6 +216,14 @@
       }, DEBOUNCE_MS);
     }
 
+    function alSalir() {
+      cerrarLista();
+      if (opcional && !valorInput.value && entrada.value.trim()) {
+        entrada.value = "";
+        actualizarLimpiar();
+      }
+    }
+
     entrada.addEventListener("focus", () => {
       const texto =
         entrada.value === (entrada.dataset.etiquetaSeleccionada || "")
@@ -230,9 +273,20 @@
         }
         return;
       }
-      if (ev.key === "Escape" && !lista.hidden) {
+      if (
+        ev.key === "Escape" &&
+        (!lista.hidden || (vacioNodo && !vacioNodo.hidden))
+      ) {
         ev.preventDefault();
         cerrarLista();
+      }
+    });
+
+    contenedor.addEventListener("focusout", (ev) => {
+      const siguiente =
+        ev.relatedTarget instanceof Node ? ev.relatedTarget : null;
+      if (siguiente && !contenedor.contains(siguiente)) {
+        alSalir();
       }
     });
 
@@ -243,16 +297,8 @@
       });
     }
 
-    document.addEventListener("click", (ev) => {
-      if (!(ev.target instanceof Node) || !contenedor.contains(ev.target)) {
-        cerrarLista();
-        if (opcional && !valorInput.value && entrada.value.trim()) {
-          entrada.value = "";
-          actualizarLimpiar();
-        }
-      }
-    });
-
+    instancias.push({ contenedor, alSalir });
+    registrarClickGlobal();
     actualizarLimpiar();
   }
 

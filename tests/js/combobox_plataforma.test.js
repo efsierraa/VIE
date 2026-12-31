@@ -90,6 +90,8 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
   const lista = new NodoFalso("ul");
   lista.id = "cb-lista";
   lista.hidden = true;
+  const vacioNodo = new NodoFalso("p");
+  vacioNodo.hidden = true;
   const estado = new NodoFalso("span");
   const limpiar = opcional ? new NodoFalso("button") : null;
   const contenedor = new NodoFalso("div");
@@ -102,6 +104,7 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
     if (sel === "[data-combobox-valor]") return valorInput;
     if (sel === "[data-combobox-entrada]") return entrada;
     if (sel === "[data-combobox-lista]") return lista;
+    if (sel === "[data-combobox-vacio]") return vacioNodo;
     if (sel === "[data-combobox-estado]") return estado;
     if (sel === "[data-combobox-limpiar]") return limpiar;
     return null;
@@ -158,6 +161,7 @@ function crearEntorno({ fetchFn, tipo = "organizacion", opcional = false }) {
     valorInput,
     entrada,
     lista,
+    vacioNodo,
     estado,
     limpiar,
     cambiosValor,
@@ -251,4 +255,26 @@ test("combobox de conjunto muestra código y organización y permite limpiar", a
   limpiar.dispatchEvent({ type: "click" });
   expect(valorInput.value).toBe("");
   expect(entrada.value).toBe("");
+});
+
+test("combobox descarta items sin id válido y muestra estado vacío fuera del listbox", async () => {
+  const { entrada, lista, vacioNodo, estado } = crearEntorno({
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        items: [{ name: "Sin id" }, { id: -1, name: "Negativo" }],
+      }),
+    }),
+  });
+
+  entrada.value = "Nada";
+  entrada.dispatchEvent({ type: "input" });
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(lista.hidden).toBe(true);
+  expect(lista.children.length).toBe(0);
+  expect(vacioNodo.hidden).toBe(false);
+  expect(vacioNodo.textContent).toBe("plataforma.combobox_sin_resultados");
+  expect(estado.textContent).toBe("plataforma.combobox_sin_resultados");
 });

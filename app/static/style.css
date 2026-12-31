@@ -1467,6 +1467,17 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   background: #fff;
   color: #263238;
 }
+.campo-combobox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: min(14rem, 100%);
+  flex: 1 1 14rem;
+}
+.campo-combobox > label {
+  font-size: 0.9rem;
+  color: var(--gris-texto);
+}
 .combobox-plataforma {
   position: relative;
   min-width: 0;
@@ -1481,6 +1492,11 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   flex: 1 1 auto;
   min-width: 0;
   width: 100%;
+}
+.combobox-control input[role="combobox"]:focus-visible,
+.combobox-limpiar:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
 }
 .combobox-limpiar {
   flex: none;
@@ -1504,13 +1520,10 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
-.combobox-opcion,
-.combobox-vacio {
+.combobox-opcion {
   padding: 0.5rem 0.7rem;
   font-size: 0.92rem;
   line-height: 1.35;
-}
-.combobox-opcion {
   cursor: pointer;
   color: #263238;
 }
@@ -1520,7 +1533,19 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   color: var(--verde-oscuro);
 }
 .combobox-vacio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  z-index: 40;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.92rem;
   color: var(--gris-texto);
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 .plataforma-barra .check { font-size: 0.9rem; }
 .plataforma-contadores {

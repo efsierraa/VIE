@@ -148,9 +148,7 @@
     if (!selectOrg) return;
     if (selectOrg instanceof HTMLInputElement && selectOrg.type === "hidden") {
       const entrada = form
-        ? form.querySelector(
-            "[data-combobox-tipo='organizacion'] [data-combobox-entrada]",
-          )
+        ? form.querySelector("[data-combobox-entrada]")
         : null;
       if (entrada instanceof HTMLElement) {
         entrada.focus();

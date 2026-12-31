@@ -17,9 +17,9 @@ from app.models import Conjunto, Invitation, Organization, User
 from app.utils import utcnow
 
 ORGS_POR_PAGINA = 25
-CONJUNTOS_POR_PAGINA = 20
 MAX_BUSQUEDA_REMOTA = 20
 MAX_LARGO_CONSULTA = 120
+MAX_TOKENS_CONSULTA = 12
 LOTE_IN = 500
 ORDENES_VALIDOS = ("nombre", "pendientes", "conjuntos")
 
@@ -127,7 +127,7 @@ def _paises_coincidentes(consulta_norm: str) -> list[str]:
 
 
 def _tokens_consulta(consulta_norm: str) -> list[str]:
-    return [t for t in consulta_norm.split(" ") if t][:6]
+    return [t for t in consulta_norm.split(" ") if t][:MAX_TOKENS_CONSULTA]
 
 
 def _coincide_todos_tokens(expr, tokens: list[str]):
@@ -135,11 +135,16 @@ def _coincide_todos_tokens(expr, tokens: list[str]):
 
 
 def _invitaciones_por_usuarios(db: Session, ids_admin: list[int]) -> dict[int, Invitation]:
-    """Carga invitaciones en lotes <= 500 para no superar el límite de SQLite."""
+    """Carga invitaciones en lotes <= 500; si existen varias, conserva la más reciente por id."""
     resultado: dict[int, Invitation] = {}
     for inicio in range(0, len(ids_admin), LOTE_IN):
         lote = ids_admin[inicio : inicio + LOTE_IN]
-        for inv in db.query(Invitation).filter(Invitation.user_id.in_(lote)).all():
+        for inv in (
+            db.query(Invitation)
+            .filter(Invitation.user_id.in_(lote))
+            .order_by(Invitation.id.asc())
+            .all()
+        ):
             resultado[inv.user_id] = inv
     return resultado
 

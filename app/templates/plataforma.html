@@ -11,12 +11,13 @@
 <div class="combobox-plataforma" data-combobox-url="{{ url }}" data-combobox-tipo="{{ tipo }}" data-combobox-opcional="{{ '1' if opcional else '0' }}">
   <input type="hidden" name="{{ nombre_campo }}" value="{{ valor_id }}" data-combobox-valor>
   <div class="combobox-control">
-    <input type="search" id="{{ id_campo }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id_campo }}-lista" aria-activedescendant="" autocomplete="off" spellcheck="false" value="{{ valor_etiqueta }}" placeholder="{{ placeholder }}" data-combobox-entrada data-etiqueta-seleccionada="{{ valor_etiqueta }}"{% if requerido %} required{% endif %}>
+    <input type="search" id="{{ id_campo }}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ id_campo }}-lista" aria-activedescendant="" autocomplete="off" spellcheck="false" value="{{ valor_etiqueta|e }}" placeholder="{{ placeholder|e }}" data-combobox-entrada data-etiqueta-seleccionada="{{ valor_etiqueta|e }}"{% if requerido %} required{% endif %}>
     {% if opcional %}
     <button type="button" class="small combobox-limpiar" data-combobox-limpiar aria-label="{{ t('comun.limpiar') }}" hidden>✕</button>
     {% endif %}
   </div>
   <ul id="{{ id_campo }}-lista" role="listbox" class="combobox-lista" data-combobox-lista hidden></ul>
+  <p class="combobox-vacio" data-combobox-vacio hidden></p>
   <span class="solo-lector" role="status" aria-live="polite" data-combobox-estado></span>
 </div>
 {% endmacro %}
@@ -64,7 +65,8 @@
   <h2>{{ t('plataforma.nuevo_conjunto') }}</h2>
   {% if hay_organizaciones %}
   <form class="form inline form-conjunto" data-accion="conjunto">
-    <label for="nuevo-conjunto-org-busqueda">{{ t('plataforma.organizacion') }}
+    <div class="campo-combobox">
+      <label for="nuevo-conjunto-org-busqueda">{{ t('plataforma.organizacion') }}</label>
       {{ combobox_remoto(
         "nuevo-conjunto-org-busqueda",
         "organization_id",
@@ -75,7 +77,7 @@
         valor_etiqueta=(org_seleccionada_defecto.name if org_seleccionada_defecto else ''),
         requerido=True
       ) }}
-    </label>
+    </div>
     <label>{{ t('plataforma.conjunto') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_conjunto') }}"></label>
     <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_codigo') }}"></label>
     <label>{{ t('pais.etiqueta') }}
@@ -573,7 +575,8 @@
             <option value="superadmin">{{ t('rol.superadmin') }}</option>
           </select>
         </label>
-        <label for="asistente-uso-exportar-conjunto">{{ t('plataforma.uso_exportar_conjunto') }}
+        <div class="campo-combobox">
+          <label for="asistente-uso-exportar-conjunto">{{ t('plataforma.uso_exportar_conjunto') }}</label>
           {{ combobox_remoto(
             "asistente-uso-exportar-conjunto",
             "conjunto_id",
@@ -582,7 +585,7 @@
             t('plataforma.combobox_buscar_conjunto'),
             opcional=True
           ) }}
-        </label>
+        </div>
       </div>
       <p class="hint">{{ t('plataforma.uso_exportar_ayuda') }}</p>
       <p id="asistente-uso-exportar-error" class="alert error" role="alert" hidden></p>
@@ -958,7 +961,8 @@
   <p class="hint">{{ t('plataforma.suscripciones_csv_ayuda')|html_catalogo }}</p>
   {% if hay_organizaciones %}
   <form id="suscripciones-csv-form" class="form" action="/plataforma" method="get" novalidate>
-    <label for="suscripciones-csv-org-busqueda">{{ t('plataforma.suscripciones_csv_organizacion') }}
+    <div class="campo-combobox">
+      <label for="suscripciones-csv-org-busqueda">{{ t('plataforma.suscripciones_csv_organizacion') }}</label>
       {{ combobox_remoto(
         "suscripciones-csv-org-busqueda",
         "organization_id",
@@ -969,7 +973,7 @@
         valor_etiqueta=(org_seleccionada_defecto.name if org_seleccionada_defecto else ''),
         requerido=True
       ) }}
-    </label>
+    </div>
     {% if plantilla_suscripciones_csv_url %}
     <p><a href="{{ plantilla_suscripciones_csv_url|e }}" download>{{ t('plataforma.suscripciones_csv_plantilla') }}</a></p>
     {% endif %}

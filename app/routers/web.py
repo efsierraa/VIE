@@ -3019,9 +3019,11 @@ def plataforma_page(
             con_cookie_obj = db.get(Conjunto, conjunto_cookie)
             if con_cookie_obj is not None:
                 if org_recomendada is None:
-                    org_recomendada = con_cookie_obj.organization_id
-                    org_recomendada_obj = db.get(Organization, org_recomendada)
-                    conjunto_recomendado = con_cookie_obj.id
+                    org_de_con = db.get(Organization, con_cookie_obj.organization_id)
+                    if org_de_con is not None:
+                        org_recomendada = org_de_con.id
+                        org_recomendada_obj = org_de_con
+                        conjunto_recomendado = con_cookie_obj.id
                 elif con_cookie_obj.organization_id == org_recomendada:
                     conjunto_recomendado = con_cookie_obj.id
 
