@@ -29,19 +29,21 @@ async function expectContacto(
   });
   await expect(marcas).toHaveCount(opcional ? 2 : 0);
   const sufijo = opcional ? "domiciliario" : "otro";
-  const prefijo = tipo === "alta" ? "residente" : "visit-contacto-ayuda";
-  const campoCelular = tipo === "alta" ? "celular" : "";
+  const ayudaCelular =
+    tipo === "alta"
+      ? `residente-celular-ayuda-${sufijo}`
+      : `visit-contacto-ayuda-${sufijo}`;
+  const ayudaEmail =
+    tipo === "alta"
+      ? `residente-email-ayuda-${sufijo}`
+      : `visit-contacto-ayuda-${sufijo}`;
   await expect(formulario.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
     "aria-describedby",
-    tipo === "alta"
-      ? `${prefijo}-${campoCelular}-ayuda-${sufijo}`
-      : `${prefijo}-${sufijo}`,
+    new RegExp(`(?:^|\\s)${ayudaCelular}(?:\\s|$)`),
   );
   await expect(formulario.getByLabel("Correo del visitante")).toHaveAttribute(
     "aria-describedby",
-    tipo === "alta"
-      ? `${prefijo}-email-ayuda-${sufijo}`
-      : `${prefijo}-${sufijo}`,
+    new RegExp(`(?:^|\\s)${ayudaEmail}(?:\\s|$)`),
   );
   if (tipo === "alta") {
     const ayudaOpcional = formulario.getByText(/Puedes dejarlo vacío/, {

@@ -716,9 +716,6 @@ button.small.danger:hover { background: none; color: #a91e1e; }
   font-size: 0.88rem;
   line-height: 1.35;
 }
-/* El campo condicional de rol queda fuera de la etiqueta para que la ayuda
-   no forme parte de su nombre accesible. */
-
 /* Filtros del historial: la ayuda de Buscar estira su etiqueta; alinear arriba
    mantiene el select de Estado y el textbox en la misma línea. */
 .filtros-historial .row { align-items: flex-start; }

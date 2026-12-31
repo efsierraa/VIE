@@ -76,7 +76,7 @@ function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   }
   if (!estadoRol) return;
   if (!anunciar) {
-    estadoRol.textContent = "";
+    if (estadoRol.textContent) estadoRol.textContent = "";
     return;
   }
   const clave = esDomiciliario
@@ -137,6 +137,7 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
   result.dataset.visitUuid = v.uuid || "";
   result.dataset.visitRole = v.visitor_role || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
+  if (estadoRol) estadoRol.textContent = "";
   if (contactoForm) {
     aplicarContactoPorRol(contactoForm, v.visitor_role || "");
     contactoForm.hidden = !v.uuid;
