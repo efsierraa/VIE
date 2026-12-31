@@ -143,9 +143,22 @@
   };
 
   const form = document.getElementById("suscripciones-csv-form");
-  const selectOrg = form
-    ? form.querySelector("select[name=organization_id]")
-    : null;
+  const selectOrg = form ? form.querySelector("[name=organization_id]") : null;
+  const enfocarOrg = () => {
+    if (!selectOrg) return;
+    if (selectOrg instanceof HTMLInputElement && selectOrg.type === "hidden") {
+      const entrada = form
+        ? form.querySelector(
+            "[data-combobox-tipo='organizacion'] [data-combobox-entrada]",
+          )
+        : null;
+      if (entrada instanceof HTMLElement) {
+        entrada.focus();
+        return;
+      }
+    }
+    selectOrg.focus();
+  };
   const inputFile = form ? form.querySelector("input[name=file]") : null;
   const checkExentos = form
     ? form.querySelector("input[name=convertir_exentos]")
@@ -620,7 +633,7 @@
         inputFile.files && inputFile.files[0] ? inputFile.files[0] : null;
       if (!Number.isInteger(orgId) || orgId <= 0) {
         mostrarError(texto("plataforma.suscripciones_csv_elige_organizacion"));
-        selectOrg.focus();
+        enfocarOrg();
         return;
       }
       if (!archivo) {

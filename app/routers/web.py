@@ -33,6 +33,7 @@ from app import (
     mercadopago,
     modo_developer,
     pii,
+    plataforma_catalogo,
     prueba_correo,
     pruebas_gratuitas,
     reclamo_paquete,
@@ -2955,125 +2956,147 @@ def plataforma_page(
     request: Request,
     org: str | None = None,
     conjunto: str | None = None,
+    q: str | None = None,
+    solo_pendientes: str | None = None,
+    orden: str | None = None,
+    pagina: str = "1",
     web_ventana: str | None = None,
     suscripcion_estado: str | None = None,
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Organizaciones, conjuntos y sus administradores. Sin datos operativos.
+    """Organizaciones, conjuntos y sus administradores (paginado en servidor, #460).
 
     `?org=` y `?conjunto=` dejan la recomendación para la próxima visita; solo
     se guardan ids que existan. Sin query manda la cookie, y un id borrado se
     ignora sin romper la página."""
-    organizaciones = db.query(Organization).order_by(Organization.name).all()
-    cuentas_admin = (
-        db.query(User)
-        .filter(User.role == "admin", User.conjunto_id.isnot(None))
-        .all()
-    )
-    cuentas_admin.sort(key=lambda u: pii.normalizar_busqueda(u.username))
-    admins_por_conjunto: dict[int, list[User]] = {}
-    for cuenta in cuentas_admin:
-        admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
-    ids_admin = [cuenta.id for cuenta in cuentas_admin]
-    invitaciones = (
-        {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids_admin)).all()}
-        if ids_admin
-        else {}
-    )
     ahora = utcnow()
-    conjuntos_por_org: dict[int, list[dict]] = {}
-    org_por_conjunto: dict[int, int] = {}
-    for fila_conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
-        org_por_conjunto[fila_conjunto.id] = fila_conjunto.organization_id
-        pendientes = []
-        for cuenta in admins_por_conjunto.get(fila_conjunto.id, []):
-            inv = invitaciones.get(cuenta.id)
-            viva = inv is not None and inv.used_at is None and inv.revoked_at is None
-            pendientes.append(
-                {
-                    "u": cuenta,
-                    "invitacion": inv,
-                    "pendiente": viva and inv.expires_at > ahora,
-                    "vencida": viva and inv.expires_at <= ahora,
-                    "revocada": bool(
-                        inv is not None and inv.used_at is None and inv.revoked_at is not None
-                    ),
-                }
-            )
-        perfil_conjunto = perfil_traducido_seguro(fila_conjunto.pais)
-        conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
-            {"c": fila_conjunto, "admins": pendientes, "perfil": perfil_conjunto}
-        )
-    vista = []
-    totales = {"organizaciones": 0, "conjuntos": 0, "pendientes": 0}
-    for fila_org in organizaciones:
-        conjuntos = conjuntos_por_org.get(fila_org.id, [])
-        admins_org = pendientes_org = 0
-        for fila_conjunto in conjuntos:
-            fila_conjunto["n_admins"] = len(fila_conjunto["admins"])
-            fila_conjunto["n_pendientes"] = sum(
-                1 for fila_admin in fila_conjunto["admins"] if fila_admin["pendiente"]
-            )
-            # Los textos de búsqueda se normalizan una vez aquí: el filtro del
-            # cliente solo compara, no recorre ni normaliza cada fila por tecla.
-            fila_conjunto["buscar"] = _texto_busqueda(
-                fila_conjunto["c"].name,
-                fila_conjunto["c"].code,
-                fila_conjunto["perfil"].nombre,
-                fila_conjunto["perfil"].codigo,
-                *(fila_admin["u"].username for fila_admin in fila_conjunto["admins"]),
-            )
-            admins_org += fila_conjunto["n_admins"]
-            pendientes_org += fila_conjunto["n_pendientes"]
-        vista.append(
-            {
-                "o": fila_org,
-                "conjuntos": conjuntos,
-                "n_conjuntos": len(conjuntos),
-                "n_admins": admins_org,
-                "n_pendientes": pendientes_org,
-                "buscar": _texto_busqueda(fila_org.name),
-                "marca": marca.estado_organizacion(fila_org),
-            }
-        )
-        totales["organizaciones"] += 1
-        totales["conjuntos"] += len(conjuntos)
-        totales["pendientes"] += pendientes_org
-    orgs_por_id = {fila_org.id: fila_org for fila_org in organizaciones}
+    pagina_num = _pagina(pagina)
+    solo_pendientes_activo = plataforma_catalogo.es_verdadero_query(solo_pendientes)
+    catalogo = plataforma_catalogo.listar_organizaciones_paginadas(
+        db,
+        q=q,
+        solo_pendientes=solo_pendientes_activo,
+        orden=orden,
+        pagina=pagina_num,
+        por_pagina=plataforma_catalogo.ORGS_POR_PAGINA,
+        ahora=ahora,
+    )
+    totales = catalogo["totales"]
+
+    # Validación O(1) por PK de ?org=, ?conjunto= y cookies sin cargar todo el catálogo.
     org_consulta = _id_consulta(org)
     conjunto_consulta = _id_consulta(conjunto)
-    org_valida_query = org_consulta if org_consulta in orgs_por_id else None
-    conjunto_valido_query = (
-        conjunto_consulta if conjunto_consulta in org_por_conjunto else None
-    )
+    org_q_obj = db.get(Organization, org_consulta) if org_consulta is not None else None
+    con_q_obj = db.get(Conjunto, conjunto_consulta) if conjunto_consulta is not None else None
+    org_valida_query = org_q_obj.id if org_q_obj is not None else None
+    conjunto_valido_query = con_q_obj.id if con_q_obj is not None else None
     if (
         org_valida_query is not None
         and conjunto_valido_query is not None
-        and org_por_conjunto[conjunto_valido_query] != org_valida_query
+        and con_q_obj.organization_id != org_valida_query
     ):
         # Un conjunto de otra organización no se guarda junto a esta.
         conjunto_valido_query = None
+        con_q_obj = None
 
     org_recomendada = org_valida_query
+    org_recomendada_obj = org_q_obj
     conjunto_recomendado = conjunto_valido_query
-    if org_recomendada is None and conjunto_recomendado is not None:
-        org_recomendada = org_por_conjunto[conjunto_recomendado]
+    if org_recomendada is None and con_q_obj is not None:
+        org_recomendada = con_q_obj.organization_id
+        org_recomendada_obj = db.get(Organization, org_recomendada)
     if org_recomendada is None:
         org_cookie = leer_id_plataforma(request, PLATAFORMA_ORG_COOKIE)
-        org_recomendada = org_cookie if org_cookie in orgs_por_id else None
+        if org_cookie is not None:
+            org_cookie_obj = db.get(Organization, org_cookie)
+            if org_cookie_obj is not None:
+                org_recomendada = org_cookie_obj.id
+                org_recomendada_obj = org_cookie_obj
     if conjunto_recomendado is None:
         conjunto_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
-        if conjunto_cookie in org_por_conjunto:
-            conjunto_recomendado = conjunto_cookie
-            if org_recomendada is None:
-                org_recomendada = org_por_conjunto[conjunto_cookie]
+        if conjunto_cookie is not None:
+            con_cookie_obj = db.get(Conjunto, conjunto_cookie)
+            if con_cookie_obj is not None:
+                if org_recomendada is None:
+                    org_recomendada = con_cookie_obj.organization_id
+                    org_recomendada_obj = db.get(Organization, org_recomendada)
+                    conjunto_recomendado = con_cookie_obj.id
+                elif con_cookie_obj.organization_id == org_recomendada:
+                    conjunto_recomendado = con_cookie_obj.id
+
+    items_pagina = list(catalogo["items"])
+    ids_pagina = [item["o"].id for item in items_pagina]
     if (
-        conjunto_recomendado is not None
-        and org_por_conjunto[conjunto_recomendado] != org_recomendada
+        org_recomendada is not None
+        and not catalogo["hay_filtro"]
+        and catalogo["pagina"] == 1
+        and org_recomendada not in ids_pagina
     ):
-        # El conjunto recomendado siempre pertenece a la organización abierta.
-        conjunto_recomendado = None
+        resumen_rec = plataforma_catalogo.resumen_organizacion(
+            db, org_recomendada, ahora=ahora
+        )
+        if resumen_rec is not None:
+            items_pagina.insert(0, resumen_rec)
+            ids_pagina.insert(0, org_recomendada)
+
+    conjuntos_por_org = plataforma_catalogo.cargar_conjuntos_con_admins(
+        db,
+        ids_pagina,
+        ahora=ahora,
+        perfil_traducido_fn=perfil_traducido_seguro,
+        texto_busqueda_fn=_texto_busqueda,
+    )
+    vista = []
+    for item in items_pagina:
+        fila_org = item["o"]
+        conjuntos_org = conjuntos_por_org.get(fila_org.id, [])
+        vista.append(
+            {
+                "o": fila_org,
+                "conjuntos": conjuntos_org,
+                "n_conjuntos": item["n_conjuntos"],
+                "n_admins": item["n_admins"],
+                "n_pendientes": item["n_pendientes"],
+                "buscar": item["buscar"],
+                "marca": marca.estado_organizacion(fila_org),
+            }
+        )
+
+    org_seleccionada_defecto = None
+    if org_recomendada_obj is not None:
+        org_seleccionada_defecto = {
+            "id": org_recomendada_obj.id,
+            "name": org_recomendada_obj.name,
+        }
+    elif items_pagina:
+        primera_org = items_pagina[0]["o"]
+        org_seleccionada_defecto = {"id": primera_org.id, "name": primera_org.name}
+    elif totales["organizaciones"] > 0:
+        primera_db = (
+            db.query(Organization.id, Organization.name)
+            .order_by(func.lower(Organization.name), Organization.id)
+            .first()
+        )
+        if primera_db is not None:
+            org_seleccionada_defecto = {
+                "id": int(primera_db[0]),
+                "name": primera_db[1],
+            }
+
+    filtros_pager_orgs = {
+        "q": catalogo["q"],
+        "solo_pendientes": "1" if catalogo["solo_pendientes"] else "",
+        "orden": catalogo["orden"] if catalogo["orden"] != "nombre" else "",
+    }
+    pager_orgs = pager(
+        catalogo["pagina"],
+        catalogo["hay_anterior"],
+        catalogo["hay_siguiente"],
+        "/plataforma",
+        filtros_pager_orgs,
+        "pagina",
+    )
 
     filtro_suscripcion = suscripciones.normalizar_filtro_suscripcion(
         suscripcion_estado
@@ -3150,6 +3173,14 @@ def plataforma_page(
         {
             "user": user,
             "organizaciones": vista,
+            "hay_organizaciones": totales["organizaciones"] > 0,
+            "org_seleccionada_defecto": org_seleccionada_defecto,
+            "pager_orgs": pager_orgs,
+            "f_q": catalogo["q"],
+            "f_solo_pendientes": catalogo["solo_pendientes"],
+            "f_orden": catalogo["orden"],
+            "hay_filtro_orgs": catalogo["hay_filtro"],
+            "total_filtradas": catalogo["total_filtradas"],
             "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
             "org_recomendada_id": org_recomendada,
             "conjunto_recomendado_id": conjunto_recomendado,
@@ -3211,7 +3242,7 @@ def plataforma_page(
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
         # Solo el query escribe cookies: una visita sin parámetros solo lee.
-        org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
+        org_guardada = org_recomendada if org_recomendada_obj is not None else None
         recordar_plataforma(response, org_guardada, conjunto_valido_query)
     return response
 

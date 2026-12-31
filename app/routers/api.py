@@ -23,7 +23,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, recordatorios, suscripciones
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, plataforma_catalogo, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
 from app.busqueda_ubicacion import (
     MIN_LARGO_BUSQUEDA,
@@ -5024,6 +5024,50 @@ def _conjunto_o_404(db: Session, conjunto_id: int) -> Conjunto:
     if conjunto is None:
         raise HTTPException(404, "Conjunto no encontrado")
     return conjunto
+
+
+@router.get("/plataforma/organizaciones/buscar")
+def buscar_organizaciones_plataforma(
+    request: Request,
+    q: str = "",
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Búsqueda acotada (LIMIT 20) de organizaciones para combobox remoto (#460)."""
+    consulta = (q or "").strip()
+    if len(consulta) > plataforma_catalogo.MAX_LARGO_CONSULTA:
+        raise HTTPException(400, i18n.t("error.api.busqueda_larga"))
+    verificar_limite(request, f"plataforma-buscar-orgs:{admin.id}", 120, 60)
+    registrar_intento(request, f"plataforma-buscar-orgs:{admin.id}")
+    items = plataforma_catalogo.buscar_organizaciones_remoto(
+        db, consulta, limite=plataforma_catalogo.MAX_BUSQUEDA_REMOTA
+    )
+    return JSONResponse(
+        {"ok": True, "items": items},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.get("/plataforma/conjuntos/buscar")
+def buscar_conjuntos_plataforma(
+    request: Request,
+    q: str = "",
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Búsqueda acotada (LIMIT 20) de conjuntos para combobox remoto (#460)."""
+    consulta = (q or "").strip()
+    if len(consulta) > plataforma_catalogo.MAX_LARGO_CONSULTA:
+        raise HTTPException(400, i18n.t("error.api.busqueda_larga"))
+    verificar_limite(request, f"plataforma-buscar-conjuntos:{admin.id}", 120, 60)
+    registrar_intento(request, f"plataforma-buscar-conjuntos:{admin.id}")
+    items = plataforma_catalogo.buscar_conjuntos_remoto(
+        db, consulta, limite=plataforma_catalogo.MAX_BUSQUEDA_REMOTA
+    )
+    return JSONResponse(
+        {"ok": True, "items": items},
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @router.post("/plataforma/organizaciones")

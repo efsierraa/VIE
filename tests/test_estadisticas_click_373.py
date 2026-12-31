@@ -219,9 +219,9 @@ def _conteo_filtros(db, ahora: datetime) -> dict[str, int]:
 
 
 def _bloque_suscripciones(html: str) -> str:
-    return html[
-        html.index('id="suscripciones-config"') : html.index('<details class="card org"')
-    ]
+    inicio = html.index('id="suscripciones-config"')
+    fin = html.index("</details>", inicio)
+    return html[inicio:fin]
 
 
 def test_filtros_cubren_los_mismos_conteos_que_resumen_usuarios(crear_entorno):

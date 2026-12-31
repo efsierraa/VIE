@@ -144,7 +144,8 @@ function entregarRespuestaInvitacion(respuesta, mensajeSinEnlace) {
 
 // Guarda y recarga con el resultado a la vista. `destino` puede ser un selector
 // fijo o una función que lo calcule con la respuesta (los ids nuevos).
-async function guardar(url, metodo, cuerpo, destino) {
+// `navegarA` permite redirigir a una URL explícita (p. ej. abrir la org recién creada).
+async function guardar(url, metodo, cuerpo, destino, navegarA = null) {
   const datos = await pedir(url, metodo, cuerpo);
   if (!datos) return null;
   let valor;
@@ -158,20 +159,27 @@ async function guardar(url, metodo, cuerpo, destino) {
     valor = destino;
   }
   if (valor) recordarDestino(valor);
-  // Un filtro de búsqueda activo podría ocultar el resultado: se limpia.
-  const actual = new URL(location.href);
-  if (actual.searchParams.has("q")) {
-    actual.searchParams.delete("q");
-    history.replaceState(null, "", actual);
+  let urlDestino = "";
+  if (typeof navegarA === "function") {
+    try {
+      urlDestino = String(navegarA(datos) || "");
+    } catch {
+      urlDestino = "";
+    }
+  } else if (typeof navegarA === "string") {
+    urlDestino = navegarA;
+  }
+  if (urlDestino && urlDestino.startsWith("/")) {
+    location.assign(urlDestino);
+    return datos;
   }
   location.reload();
   return datos;
 }
 
-// El catálogo se filtra en el cliente, sin paginación en el servidor. El techo
-// previsto son ~200 conjuntos; por encima de eso habrá que paginar (otro issue).
-// Los textos ya vienen normalizados del servidor: aquí solo se compara.
-// Misma normalización que _texto_busqueda() en web.py: NFKD y minúsculas.
+// Búsqueda y paginación corren en servidor (#460). En el cliente solo se
+// resaltan los conjuntos coincidentes de la página actual y se envía el
+// formulario al cambiar filtros rápidos (solo pendientes / orden).
 function normalizarBusqueda(texto) {
   return texto
     .normalize("NFKD")
@@ -181,130 +189,43 @@ function normalizarBusqueda(texto) {
     .trim();
 }
 
-function plural(cantidad, singular, plural) {
-  return `${cantidad} ${cantidad === 1 ? singular : plural}`;
-}
-
+const formFiltrosPlataforma = document.getElementById(
+  "plataforma-filtros-form",
+);
 const entradaBusqueda = document.getElementById("plataforma-busqueda");
 const filtroPendientes = document.getElementById("plataforma-solo-pendientes");
-const contadores = document.getElementById("plataforma-contadores");
-const vacio = document.getElementById("plataforma-vacio");
-const vacioTexto = document.getElementById("plataforma-vacio-texto");
+const selectorOrden = document.getElementById("plataforma-orden");
 
-function aplicarFiltroPlataforma() {
+function resaltarCoincidenciasPagina() {
   if (!entradaBusqueda) return;
   const consulta = normalizarBusqueda(entradaBusqueda.value);
-  const soloPendientes = Boolean(filtroPendientes && filtroPendientes.checked);
-  let nOrgs = 0;
-  let nConjuntos = 0;
-  let nPendientes = 0;
-
-  document.querySelectorAll("details.org").forEach((org) => {
-    const coincideOrg =
-      consulta !== "" && (org.dataset.buscar || "").includes(consulta);
-    const mostrarTodos = consulta === "" || coincideOrg;
-    let conjuntosVisibles = 0;
-    let pendientesOrg = 0;
-
+  if (!consulta) return;
+  const orgs = document.querySelectorAll("details.org");
+  orgs.forEach((org) => {
     org.querySelectorAll(".conjunto").forEach((conjunto) => {
-      const coincideConjunto =
-        consulta !== "" && (conjunto.dataset.buscar || "").includes(consulta);
-      const pendientesConjunto = Number(conjunto.dataset.pendientes || "0");
-      const visible =
-        (mostrarTodos || coincideConjunto) &&
-        (!soloPendientes || pendientesConjunto > 0);
-      conjunto.hidden = !visible;
-      // El resaltado solo marca conjuntos que coinciden por nombre, código o
-      // admin; una organización encontrada por su nombre muestra todo sin ruido.
-      conjunto.dataset.coincide =
-        consulta !== "" && coincideConjunto ? "1" : "";
-      if (!visible) return;
-      conjuntosVisibles += 1;
-      nConjuntos += 1;
-      pendientesOrg += pendientesConjunto;
-      nPendientes += pendientesConjunto;
+      const coincide = (conjunto.dataset.buscar || "").includes(consulta);
+      conjunto.dataset.coincide = coincide ? "1" : "";
     });
-
-    // Con el filtro de pendientes, una organización sin conjuntos nunca tiene
-    // pendientes y queda fuera aunque su nombre coincida.
-    const visible = soloPendientes
-      ? pendientesOrg > 0
-      : mostrarTodos || conjuntosVisibles > 0;
-    org.hidden = !visible;
-    if (visible) nOrgs += 1;
   });
-
-  // Buscar abre lo encontrado, pero solo cuando el resultado es corto: abrir
-  // cincuenta organizaciones porque todas comparten el prefijo sería un muro.
-  // Un código exacto produce una sola organización y siempre la abre.
-  if (consulta !== "" && nOrgs > 0 && nOrgs <= 3) {
-    document.querySelectorAll("details.org:not([hidden])").forEach((org) => {
+  if (orgs.length > 0 && orgs.length <= 3) {
+    orgs.forEach((org) => {
       org.open = true;
     });
   }
+}
 
-  if (contadores) {
-    contadores.textContent = [
-      plural(
-        nOrgs,
-        window.t("plataforma.org_singular"),
-        window.t("plataforma.org_plural"),
-      ),
-      plural(
-        nConjuntos,
-        window.t("plataforma.conjunto_singular"),
-        window.t("plataforma.conjunto_plural"),
-      ),
-      plural(
-        nPendientes,
-        window.t("plataforma.invitacion_singular"),
-        window.t("plataforma.invitacion_plural"),
-      ),
-    ].join(" · ");
-  }
-
-  if (vacio && vacioTexto) {
-    vacio.hidden = !((consulta !== "" || soloPendientes) && nOrgs === 0);
-    if (vacio.hidden) return;
-    const texto = entradaBusqueda.value.trim();
-    if (consulta === "") {
-      vacioTexto.textContent = window.t("js.plataforma.sin_pendientes_orgs");
-    } else if (soloPendientes) {
-      vacioTexto.textContent = window.t(
-        "js.plataforma.sin_coincidencias_pendientes",
-        { texto },
-      );
+if (formFiltrosPlataforma) {
+  const enviarFiltros = () => {
+    if (typeof formFiltrosPlataforma.requestSubmit === "function") {
+      formFiltrosPlataforma.requestSubmit();
     } else {
-      vacioTexto.textContent = window.t("js.plataforma.sin_coincidencias", {
-        texto,
-      });
+      formFiltrosPlataforma.submit();
     }
-  }
-}
-
-function sincronizarBusquedaEnUrl() {
-  if (!entradaBusqueda) return;
-  const url = new URL(location.href);
-  const texto = entradaBusqueda.value.trim();
-  if (texto) url.searchParams.set("q", texto);
-  else url.searchParams.delete("q");
-  history.replaceState(null, "", url);
-}
-
-if (entradaBusqueda) {
-  const consultaInicial = new URLSearchParams(location.search).get("q");
-  if (consultaInicial) entradaBusqueda.value = consultaInicial;
-  aplicarFiltroPlataforma();
-  entradaBusqueda.addEventListener("input", () => {
-    aplicarFiltroPlataforma();
-    sincronizarBusquedaEnUrl();
-  });
+  };
   if (filtroPendientes)
-    filtroPendientes.addEventListener("change", aplicarFiltroPlataforma);
-  window.addEventListener("popstate", () => {
-    entradaBusqueda.value = new URLSearchParams(location.search).get("q") || "";
-    aplicarFiltroPlataforma();
-  });
+    filtroPendientes.addEventListener("change", enviarFiltros);
+  if (selectorOrden) selectorOrden.addEventListener("change", enviarFiltros);
+  resaltarCoincidenciasPagina();
 }
 
 // Solo se envía la clave si la persona la escribió: un autocompletado del
@@ -370,6 +291,10 @@ document.addEventListener("submit", async (evento) => {
             ? "details.org" +
               selectorAtributo("data-org", respuesta.organization.id)
             : null,
+        (respuesta) =>
+          respuesta.organization
+            ? `/plataforma?org=${encodeURIComponent(String(respuesta.organization.id))}`
+            : "",
       );
       return;
     }
@@ -391,8 +316,13 @@ document.addEventListener("submit", async (evento) => {
     }
 
     if (form.dataset.accion === "conjunto") {
-      const orgId = idObligatorio(datos.organization_id);
-      if (!orgId) return;
+      const orgId = idValido(datos.organization_id);
+      if (!orgId) {
+        alert(window.t("plataforma.combobox_elegir_valida"));
+        const entradaOrg = form.querySelector("[data-combobox-entrada]");
+        if (entradaOrg instanceof HTMLElement) entradaOrg.focus();
+        return;
+      }
       if (
         !datos.nombre ||
         !datos.nombre.trim() ||
@@ -424,6 +354,10 @@ document.addEventListener("submit", async (evento) => {
             ? ".conjunto" +
               selectorAtributo("data-conjunto", respuesta.conjunto.id)
             : null,
+        (respuesta) =>
+          respuesta.conjunto
+            ? `/plataforma?org=${encodeURIComponent(String(orgId))}&conjunto=${encodeURIComponent(String(respuesta.conjunto.id))}`
+            : "",
       );
       return;
     }
