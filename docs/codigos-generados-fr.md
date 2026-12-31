@@ -19,9 +19,9 @@ Le format choisi par l’administration s’applique aux codes générés n’im
 
 | Écran / action | Rôle qui génère | Format effectif | Point de génération |
 |---|---|---|---|
-| Le résident crée ou montre un laissez-passer de visite | Résident | Format de l’immeuble | `POST /api/visits`, `GET /api/visits/{uuid}/pass` |
-| Le garde enregistre une entrée manuelle ou renvoie un laissez-passer | Garde | Format de l’immeuble | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass` |
-| L’administration réémet un laissez-passer de visite | Admin | Format de l’immeuble | `GET /api/visits/{uuid}/pass` |
+| Le résident crée, montre ou télécharge un laissez-passer de visite | Résident | Format de l’immeuble | `POST /api/visits`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| Le garde enregistre une entrée manuelle, renvoie ou télécharge un laissez-passer | Garde | Format de l’immeuble | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| L’administration réémet ou télécharge un laissez-passer de visite | Admin | Format de l’immeuble | `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
 | Le résident consulte un code de colis à la guérite | Résident | Format de l’immeuble | `GET /api/packages/mine` et `/residente` |
 | Le résident, le garde ou l’administration montre une réclamation de colis | Résident, garde ou admin | Format de l’immeuble | `GET /api/packages/{uuid}/pass` |
 | Le garde enregistre un colis de non-enregistré | Garde | Format de l’immeuble | `POST /api/packages/manual` |
@@ -51,7 +51,18 @@ flowchart TD
 - **QR** : le contenu est le même jeton signé que toujours (`uuid.timestamp.firma`), que le serveur valide par signature, validité et statut.
 - **Code à barres** : Code128B encode le texte `CODIGO-TIMESTAMP`, par exemple `K7M2PA-1A2B3C`. `CODIGO` est le code court de six caractères du laissez-passer ou du colis; `TIMESTAMP` est l’heure d’émission UTC en base36 de millisecondes en majuscules. L’horodatage rend chaque émission unique et limite son usage à la durée de vie du registre.
 - **Validation au scan** : quand le lecteur reçoit du texte sans points (un code court ou `CODIGO-TIMESTAMP`), le serveur sépare le code de l’horodatage, cherche la visite ou le colis dans l’immeuble du garde et exige que l’horodatage se situe entre la création du registre (marge de `5` minutes) et le moment du scan (même marge). Un code court saisi à la main sans horodatage fonctionne comme avant. La lecture de l’un ou l’autre format ne dépend pas de la valeur courante de `conjuntos.formato_codigo` : un QR déjà émis reste validé après le passage de l’immeuble au code à barres, et inversement.
-- **Image** : le PNG du code à barres mesure environ `404` à `448` px de large selon la longueur du code et porte les mêmes lignes de légende que le QR (code et destination avec les étiquettes configurées de l’immeuble). La légende est dessinée avec la police `DejaVuSans-Bold.ttf` embarquée dans `app/static/fonts/` (couverture latine complète, licence dans `LICENSE-DejaVu.txt`), afin que les lettres accentuées ne s’affichent pas comme des carrés quand le serveur n’a pas de polices système; le libellé de la première ligne vient du catalogue (`comun.codigo`) : « Code » en anglais et français, « Código » en espagnol et portugais. Dans l’interface, il s’affiche à pleine largeur de carte (`formato-barras`) et les boutons disent « Voir le code » ou « Télécharger le code ».
+- **Image et téléchargement PNG** : le code à barres utilise un module de `3` px et une
+  hauteur de `120` px (environ `606` à `672` px de large), et le QR utilise `box_size=8`
+  avec une zone calme de `4` modules pour rester lisible après la recompression JPEG des
+  applications de livraison et de messagerie. La légende des visites affiche uniquement le
+  code court, la destination avec les étiquettes configurées et l’expiration locale
+  (`Valide jusqu’à`), sans PII (nom, pièce d’identité, contact, objet ni rôle libre); celle
+  des colis conserve code et destination. La légende utilise `DejaVuSans-Bold.ttf`
+  embarquée dans `app/static/fonts/` (couverture latine complète, licence dans
+  `LICENSE-DejaVu.txt`). `GET /api/visits/{uuid}/pass/imagen` renvoie le PNG authentifié
+  avec `Content-Disposition: attachment` (nom assaini), `Cache-Control: private, no-store`,
+  `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, rejet des
+  requêtes `cross-site` et limite de `40` téléchargements par minute par IP.
 - **Code court manquant** : si le format est `barras` et qu’un registre n’a pas de code court, le générateur ne se rabat pas sur le QR : il lève une erreur. Les colis historiques reçoivent un code court au nettoyage du démarrage (`asignar_codigos_faltantes`).
 
 ## Sécurité et effet de livraison

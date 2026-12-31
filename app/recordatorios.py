@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import binascii
 import html
 import inspect
 import json
@@ -1018,42 +1017,36 @@ def construir_aviso_visita(
     bloque_imagen = ""
     if incluir_imagenes:
         token = sign_visit(visit.uuid)
-        lineas_img = (
-            [f"{i18n.traducir(codigo, 'comun.codigo')}: {visit.short_code}"]
-            if visit.short_code
-            else []
+        lineas_img = codigos.lineas_leyenda_visita(
+            visit,
+            conjunto,
+            destino=destino,
+            idioma=codigo,
         )
-        if destino:
-            lineas_img.append(destino)
         try:
-            data_uri, _formato = codigos.codigo_pase_data_uri(
+            datos, _formato = codigos.codigo_pase_png_bytes(
                 conjunto,
                 token,
                 visit.short_code,
                 lineas_img,
             )
         except codigos.CodigoCortoRequerido:
-            data_uri = ""
-        if data_uri and "," in data_uri:
-            try:
-                datos = base64.b64decode(data_uri.split(",", 1)[1])
-            except (ValueError, binascii.Error):
-                datos = b""
-            if datos:
-                alt = i18n.traducir(codigo, "guarda.pase_visita_archivo")
-                imagen = {
-                    "bytes": datos,
-                    "mime": "image/png",
-                    "cid": "pase-visita@vie",
-                    "filename": "pase-visita.png",
-                    "alt": alt,
-                }
-                imagenes.append(imagen)
-                cid = html.escape(imagen["cid"], quote=True)
-                bloque_imagen = (
-                    '<p><img src="cid:' + cid + '" alt="'
-                    + html.escape(alt, quote=True) + '"></p>'
-                )
+            datos = b""
+        if datos:
+            alt = i18n.traducir(codigo, "guarda.pase_visita_archivo")
+            imagen = {
+                "bytes": datos,
+                "mime": "image/png",
+                "cid": "pase-visita@vie",
+                "filename": codigos.nombre_archivo_pase(visit.short_code),
+                "alt": alt,
+            }
+            imagenes.append(imagen)
+            cid = html.escape(imagen["cid"], quote=True)
+            bloque_imagen = (
+                '<p><img src="cid:' + cid + '" alt="'
+                + html.escape(alt, quote=True) + '"></p>'
+            )
 
     def esc(valor) -> str:
         return html.escape(str(valor if valor is not None else ""), quote=True)

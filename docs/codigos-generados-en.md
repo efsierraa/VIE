@@ -33,9 +33,9 @@ regardless of the role that creates, reissues, shares, or downloads them:
 
 | Screen / action | Role that generates | Effective format | Generation point |
 |---|---|---|---|
-| Resident creates or shows a visit pass | Resident | Building format | `POST /api/visits`, `GET /api/visits/{uuid}/pass` |
-| Guard records a manual entry or resends a pass | Guard | Building format | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass` |
-| Administration reissues a visit pass | Admin | Building format | `GET /api/visits/{uuid}/pass` |
+| Resident creates, shows, or downloads a visit pass | Resident | Building format | `POST /api/visits`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| Guard records a manual entry, resends, or downloads a pass | Guard | Building format | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
+| Administration reissues or downloads a visit pass | Admin | Building format | `GET /api/visits/{uuid}/pass`, `GET /api/visits/{uuid}/pass/imagen` |
 | Resident views a package code at the gate | Resident | Building format | `GET /api/packages/mine` and `/residente` |
 | Resident, guard, or administration shows a package claim | Resident, guard, or admin | Building format | `GET /api/packages/{uuid}/pass` |
 | Guard registers an unregistered package | Guard | Building format | `POST /api/packages/manual` |
@@ -81,15 +81,17 @@ flowchart TD
   format does not depend on the current value of `conjuntos.formato_codigo`: an already
   issued QR code is still validated after the building switches to barcode, and vice
   versa.
-- **Image**: the barcode PNG is approximately `404`–`448` px wide depending on code
-  length and carries the same caption lines as QR (code and destination using the
-  building's configured labels). The caption is drawn with the
-  `DejaVuSans-Bold.ttf` font bundled in `app/static/fonts/` (full Latin coverage,
-  license in `LICENSE-DejaVu.txt`), so accented letters do not render as boxes when the
-  server lacks system fonts; the first line label comes from the catalog
-  (`comun.codigo`), so it reads "Code" in English and French and "Código" in Spanish and
-  Portuguese. In the interface it is shown at full card width (`formato-barras`) and
-  the buttons say "Ver código" or "Descargar código".
+- **Image and PNG download**: barcodes use a `3` px module and `120` px bar height
+  (roughly `606`–`672` px wide), and QR codes use `box_size=8` with a `4`-module quiet
+  zone so passes stay scannable after JPEG recompression in delivery and messaging apps.
+  Visit captions include only the short code, destination with the community's configured
+  labels, and local expiration (`Valid until`), with no PII (no name, ID, contact, subject,
+  or free-text role); package captions keep code and destination. Captions are drawn with
+  `DejaVuSans-Bold.ttf` bundled in `app/static/fonts/` (full Latin coverage, license in
+  `LICENSE-DejaVu.txt`). `GET /api/visits/{uuid}/pass/imagen` returns the authenticated PNG
+  with `Content-Disposition: attachment` (sanitized filename), `Cache-Control: private,
+  no-store`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`,
+  `cross-site` request rejection, and a rate limit of `40` downloads per minute per IP.
 - **Missing short code**: if the format is `barras` and a record has no short code, the
   generator does not fall back to QR: it raises an error. Historical packages receive a
   short code during startup cleanup (`asignar_codigos_faltantes`).
