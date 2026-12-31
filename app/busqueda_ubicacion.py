@@ -80,10 +80,14 @@ def normalizar_campos(campos: list[str | None]) -> list[str]:
 def coincide(campos_norm: list[str], tokens: list[str]) -> bool:
     """True si cada término aparece en al menos un campo (AND entre términos).
 
-    Los términos de una letra exigen coincidencia por palabra o exacta para que
-    un dígito o letra suelto no coincida con casi cualquier nombre, etiqueta o
-    destino compuesto; los demás conservan la coincidencia parcial.
+    Sin términos no hay coincidencia: los llamadores ya validan la longitud
+    mínima de la consulta. Los términos de una letra exigen coincidencia por
+    palabra o exacta para que un dígito o letra suelto no coincida con casi
+    cualquier nombre, etiqueta o destino compuesto; los demás conservan la
+    coincidencia parcial.
     """
+    if not tokens:
+        return False
     for token in tokens:
         if not token:
             continue

@@ -734,6 +734,9 @@ def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
     tbody = page.split("<tbody>")[1].split("</tbody>")[0]
     assert username_4 in tbody
     assert username_b not in tbody
+    page = client.get("/admin/cuentas", params={"q": "B"}).text
+    assert username_b not in page
+    assert username_4 not in page
 
     login(client, "guarda1")
     r = client.post(
@@ -763,6 +766,11 @@ def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
             params={"tipo": "paquetes", "q": "Bloque 4"},
         ).text
         assert f"Tercero {sufijo}" in page
+        page = client.get(
+            "/admin/historial",
+            params={"tipo": "paquetes", "q": "B"},
+        ).text
+        assert f"Tercero {sufijo}" not in page
     finally:
         login(client, "guarda1")
         client.post(f"/api/packages/{uuid_pkg}/cancelar")

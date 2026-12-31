@@ -3342,14 +3342,16 @@ def buscar_residentes(
     user: User = Depends(require_api("guarda", "piscina", "admin")),
     db: Session = Depends(get_db),
 ):
-    verificar_limite(request, f"buscar-residentes:{user.id}", 120, 600)
-    registrar_intento(request, f"buscar-residentes:{user.id}")
     cfg = configuracion_ubicacion(user)
     q = q.strip()
     if len(q) > MAX_LARGO_BUSQUEDA:
         raise HTTPException(400, "La búsqueda es demasiado larga")
     users = []
     if len(q) >= MIN_LARGO_BUSQUEDA:
+        # Límite por ruta y por usuario+IP: acota la enumeración sin compartir
+        # cupo entre guardas distintos de la misma portería.
+        verificar_limite(request, f"buscar-residentes:{user.id}", 120, 600)
+        registrar_intento(request, f"buscar-residentes:{user.id}")
         # Los campos PII viven cifrados: se filtra y ordena en memoria sobre los
         # residentes activos del conjunto (acotado al tenant). Cada término de
         # la consulta debe coincidir en algún campo: usuario, nombres, apellidos,
@@ -4025,6 +4027,8 @@ def buscar_paquetes_terceros(
 ):
     """Paquetes sin residente en portería: búsqueda por código, nombre, destino,
     guía, celular o descripción. Un código exacto queda primero."""
+    # Límite por ruta y por usuario+IP; incluye la consulta vacía porque esta
+    # ruta devuelve los últimos paquetes aunque no haya búsqueda.
     verificar_limite(request, f"buscar-terceros:{guard.id}", 120, 600)
     registrar_intento(request, f"buscar-terceros:{guard.id}")
     query = db.query(Package).filter(

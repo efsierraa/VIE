@@ -38,11 +38,12 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   await expect(browser).toHaveURL("/guarda/paquetes");
   const campo = screen.getByLabel("Residente");
   await expect(campo).toBeVisible();
-  await expect(screen.getByText(/al menos 2 caracteres/)).toBeVisible();
 
   await campo.fill("Bloque 4");
-  const resultado = screen.getByRole("button", { name: /Residente E2E/ });
-  await expect(resultado).toContainText("Bloque 4 · Departamento 1005");
+  const resultado = screen.getByRole("button", {
+    name: "Residente E2E (e2e_residente) · Bloque 4 · Departamento 1005",
+  });
+  await expect(resultado).toBeVisible();
   await resultado.tap();
   await expect(campo).toHaveValue(
     "Residente E2E · Bloque 4 · Departamento 1005",

@@ -868,34 +868,37 @@ def _disputas_candidatos(
         )
         .all()
     )
+    tokens, usar_etiqueta = preparar_consulta(cfg, q) if q else ([], True)
     if q:
-        residentes = _usuarios_por_ids(
-            db,
-            {p.resident_id for p in candidatos},
-            user.conjunto_id,
-            solo_residentes=False,
-        )
-        tokens, usar_etiqueta = preparar_consulta(cfg, q)
-
-        def _coincide(p: Package) -> bool:
-            residente = residentes.get(p.resident_id) if not p.tercero else None
-            campos = campos_busqueda(
-                cfg,
-                p.tower,
-                p.apartment,
-                extra=[
-                    p.short_code,
-                    p.nombre_tercero,
-                    p.numero_guia,
-                    p.description,
-                    residente.nombres if residente is not None else None,
-                    residente.apellidos if residente is not None else None,
-                ],
-                usar_etiqueta=usar_etiqueta,
+        if len(q.strip()) < MIN_LARGO_BUSQUEDA or not tokens:
+            candidatos = []
+        else:
+            residentes = _usuarios_por_ids(
+                db,
+                {p.resident_id for p in candidatos},
+                user.conjunto_id,
+                solo_residentes=False,
             )
-            return coincide(normalizar_campos(campos), tokens)
 
-        candidatos = [p for p in candidatos if _coincide(p)]
+            def _coincide(p: Package) -> bool:
+                residente = residentes.get(p.resident_id) if not p.tercero else None
+                campos = campos_busqueda(
+                    cfg,
+                    p.tower,
+                    p.apartment,
+                    extra=[
+                        p.short_code,
+                        p.nombre_tercero,
+                        p.numero_guia,
+                        p.description,
+                        residente.nombres if residente is not None else None,
+                        residente.apellidos if residente is not None else None,
+                    ],
+                    usar_etiqueta=usar_etiqueta,
+                )
+                return coincide(normalizar_campos(campos), tokens)
+
+            candidatos = [p for p in candidatos if _coincide(p)]
     if cfg["usa_torre"] and torre:
         buscada = torre.upper()
         candidatos = [
@@ -4028,6 +4031,8 @@ def piscina_page(
             )
             tokens, usar_etiqueta = preparar_consulta(cfg, texto)
             destino = parse_destino(cfg, texto)
+            torre = None
+            apto_norm = None
             if destino:
                 torre, apto = destino
                 apto_norm = pii.normalizar_para_hmac("apartment", apto)
@@ -4923,30 +4928,34 @@ def admin_cuentas_page(
     elif estado == "inactiva":
         query = query.filter(User.active.is_(False))
     todos = query.all()
-    tokens, usar_etiqueta = preparar_consulta(cfg, q.strip()[:60])
-    if tokens:
-        todos = [
-            u
-            for u in todos
-            if coincide(
-                normalizar_campos(
-                    campos_busqueda(
-                        cfg,
-                        u.tower,
-                        u.apartment,
-                        extra=[
-                            u.username,
-                            u.nombres,
-                            u.apellidos,
-                            u.celular,
-                            u.email,
-                        ],
-                        usar_etiqueta=usar_etiqueta,
-                    )
-                ),
-                tokens,
-            )
-        ]
+    texto = q.strip()[:60]
+    tokens, usar_etiqueta = preparar_consulta(cfg, texto)
+    if texto:
+        if len(texto) < MIN_LARGO_BUSQUEDA or not tokens:
+            todos = []
+        else:
+            todos = [
+                u
+                for u in todos
+                if coincide(
+                    normalizar_campos(
+                        campos_busqueda(
+                            cfg,
+                            u.tower,
+                            u.apartment,
+                            extra=[
+                                u.username,
+                                u.nombres,
+                                u.apellidos,
+                                u.celular,
+                                u.email,
+                            ],
+                            usar_etiqueta=usar_etiqueta,
+                        )
+                    ),
+                    tokens,
+                )
+            ]
     todos.sort(
         key=lambda u: (u.role or "", pii.normalizar_busqueda(u.username))
     )
@@ -5003,7 +5012,10 @@ def admin_historial_page(
         tipo = "ambos"
     cfg = configuracion_ubicacion(user)
     q = q.strip()[:60]
-    tokens_q, usar_etiqueta_q = preparar_consulta(cfg, q) if q else ([], True)
+    q_corta = bool(q) and len(q) < MIN_LARGO_BUSQUEDA
+    tokens_q, usar_etiqueta_q = (
+        preparar_consulta(cfg, q) if q and not q_corta else ([], True)
+    )
     torre = torre.strip()[:10]
     apto = apto.strip()[:10]
     if not cfg["usa_torre"]:
@@ -5041,22 +5053,25 @@ def admin_historial_page(
         if filtrar:
             candidatas = query.all()
             if q:
-                candidatas = [
-                    v
-                    for v in candidatas
-                    if coincide(
-                        normalizar_campos(
-                            campos_busqueda(
-                                cfg,
-                                v.tower,
-                                v.apartment,
-                                extra=[v.visitor_name, v.subject],
-                                usar_etiqueta=usar_etiqueta_q,
-                            )
-                        ),
-                        tokens_q,
-                    )
-                ]
+                if q_corta or not tokens_q:
+                    candidatas = []
+                else:
+                    candidatas = [
+                        v
+                        for v in candidatas
+                        if coincide(
+                            normalizar_campos(
+                                campos_busqueda(
+                                    cfg,
+                                    v.tower,
+                                    v.apartment,
+                                    extra=[v.visitor_name, v.subject],
+                                    usar_etiqueta=usar_etiqueta_q,
+                                )
+                            ),
+                            tokens_q,
+                        )
+                    ]
             if cfg["usa_torre"] and torre.strip():
                 candidatas = [
                     v for v in candidatas if (v.tower or "").strip().upper() == torre.strip().upper()
@@ -5092,27 +5107,30 @@ def admin_historial_page(
         if filtrar:
             candidatos = query.all()
             if q:
-                candidatos = [
-                    p
-                    for p in candidatos
-                    if coincide(
-                        normalizar_campos(
-                            campos_busqueda(
-                                cfg,
-                                p.tower,
-                                p.apartment,
-                                extra=[
-                                    p.nombre_tercero,
-                                    p.description,
-                                    p.short_code,
-                                    p.numero_guia,
-                                ],
-                                usar_etiqueta=usar_etiqueta_q,
-                            )
-                        ),
-                        tokens_q,
-                    )
-                ]
+                if q_corta or not tokens_q:
+                    candidatos = []
+                else:
+                    candidatos = [
+                        p
+                        for p in candidatos
+                        if coincide(
+                            normalizar_campos(
+                                campos_busqueda(
+                                    cfg,
+                                    p.tower,
+                                    p.apartment,
+                                    extra=[
+                                        p.nombre_tercero,
+                                        p.description,
+                                        p.short_code,
+                                        p.numero_guia,
+                                    ],
+                                    usar_etiqueta=usar_etiqueta_q,
+                                )
+                            ),
+                            tokens_q,
+                        )
+                    ]
             if cfg["usa_torre"] and torre.strip():
                 candidatos = [
                     p for p in candidatos if (p.tower or "").strip().upper() == torre.strip().upper()
@@ -5164,27 +5182,30 @@ def admin_historial_page(
                     if (f.apartment or "").upper() == apto.upper()
                 ]
             if q:
-                def _fila_coincide(f):
-                    residente = residentes.get(f.resident_id)
-                    extra = [f.menor_nombre, f.invitado_nombre]
-                    if residente is not None:
-                        extra.extend(
-                            [
-                                residente.nombres,
-                                residente.apellidos,
-                                residente.username,
-                            ]
+                if q_corta or not tokens_q:
+                    candidatas = []
+                else:
+                    def _fila_coincide(f):
+                        residente = residentes.get(f.resident_id)
+                        extra = [f.menor_nombre, f.invitado_nombre]
+                        if residente is not None:
+                            extra.extend(
+                                [
+                                    residente.nombres,
+                                    residente.apellidos,
+                                    residente.username,
+                                ]
+                            )
+                        campos = campos_busqueda(
+                            cfg,
+                            f.tower,
+                            f.apartment,
+                            extra=extra,
+                            usar_etiqueta=usar_etiqueta_q,
                         )
-                    campos = campos_busqueda(
-                        cfg,
-                        f.tower,
-                        f.apartment,
-                        extra=extra,
-                        usar_etiqueta=usar_etiqueta_q,
-                    )
-                    return coincide(normalizar_campos(campos), tokens_q)
+                        return coincide(normalizar_campos(campos), tokens_q)
 
-                candidatas = [f for f in candidatas if _fila_coincide(f)]
+                    candidatas = [f for f in candidatas if _fila_coincide(f)]
             filas_piscina, s_ant, s_sig = paginar_lista(
                 candidatas, _pagina(pagina_s), 50
             )
