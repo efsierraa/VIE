@@ -51,16 +51,16 @@
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
     <p id="residente-domiciliario-ayuda" class="aviso-opcional" hidden>{{ t('residente.domiciliario_contacto_ayuda') }}</p>
-    <p id="residente-rol-estado" class="solo-lector" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+    <p id="residente-rol-estado" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="campo">
       <label for="visit-celular">{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
       <input id="visit-celular" data-campo-contacto name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda-otro">
-      <span class="campo-ayuda" id="residente-celular-ayuda"><span id="residente-celular-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span><span id="residente-celular-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.celular_ayuda_domiciliario', ayuda=perfil.ayuda_whatsapp) }}</span></span>
+      <span class="campo-ayuda"><span id="residente-celular-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span><span id="residente-celular-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.celular_ayuda_domiciliario', ayuda=perfil.ayuda_whatsapp) }}</span></span>
     </div>
     <div class="campo">
       <label for="visit-email">{{ t('comun.correo_visitante') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
       <input id="visit-email" data-campo-contacto name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="residente-email-ayuda-otro">
-      <span class="campo-ayuda" id="residente-email-ayuda"><span id="residente-email-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.correo_ayuda') }}</span><span id="residente-email-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.correo_ayuda_domiciliario') }}</span></span>
+      <span class="campo-ayuda"><span id="residente-email-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.correo_ayuda') }}</span><span id="residente-email-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.correo_ayuda_domiciliario') }}</span></span>
     </div>
     <label>{{ t('residente.vigencia') }}
       <select name="hours">

@@ -20,6 +20,9 @@ async function expectContacto(
   opcional: boolean,
   tipo: "alta" | "correccion",
 ) {
+  // Ids asumidos del template: en alta cada campo tiene su ayuda por rol
+  // (residente-celular-ayuda-{rol} / residente-email-ayuda-{rol}); en
+  // corrección ambos comparten visit-contacto-ayuda-{rol}.
   const marcas = formulario.getByText("Opcional", {
     exact: true,
     visible: true,
@@ -63,14 +66,11 @@ async function expectContacto(
   await expect(ayudaRequerida).toHaveCount(opcional ? 0 : 1);
 }
 
-async function expectAnuncioRol(
-  browser: ContextoWeb["browser"],
-  texto: string,
-) {
+async function expectEstadoRol(browser: ContextoWeb["browser"], texto: string) {
   await expect(browser.locator("#residente-rol-estado")).toHaveText(texto);
 }
 
-async function expectSinAnuncioRol(
+async function expectSinEstadoRol(
   browser: ContextoWeb["browser"],
   texto: string,
 ) {
@@ -157,7 +157,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
     ),
   ).toBeVisible();
   await expectContacto(alta, true, "alta");
-  await expectAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectEstadoRol(browser, ANUNCIO_DOMICILIARIO);
   await expect(screen.getByLabel(/^Vigencia/)).toHaveValue("2");
 
   await screen.getByRole("button", "Generar código").tap();
@@ -167,7 +167,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   ).toBeVisible();
   await expect(screen.getByLabel("Rol del visitante")).toHaveValue("visitante");
   await expectContacto(alta, false, "alta");
-  await expectSinAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectSinEstadoRol(browser, ANUNCIO_DOMICILIARIO);
   const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
   await expect(enlaceDescargar).toBeVisible();
   await expect(enlaceDescargar).toHaveAttribute(
@@ -245,7 +245,10 @@ test("Corregir contacto sigue el rol guardado al reabrir pases distintos", async
     .filter({ hasText: "Visitante Sincronizado" });
   await filaVisitante.getByRole("button", "Ver código").tap();
   await screen.getByText("Corregir contacto").tap();
-  await expectContacto(contacto, false, "correccion");
+  const contactoVisitante = screen.getByRole("form", {
+    name: "Corregir contacto",
+  });
+  await expectContacto(contactoVisitante, false, "correccion");
 });
 
 test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
@@ -267,18 +270,18 @@ test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
       },
     ),
   ).toHaveCount(1);
-  await expectAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectEstadoRol(browser, ANUNCIO_DOMICILIARIO);
 
   await rol.selectOption({ value: "visitante" });
   await expectContacto(alta, false, "alta");
   await expect(
     alta.getByText(
-      /^Para domiciliarios el celular y el correo son opcionales/,
+      /^Para domiciliarios el celular y el correo son opcionales: al guardar/,
       {
         visible: true,
       },
     ),
   ).toHaveCount(0);
-  await expectSinAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
-  await expectAnuncioRol(browser, ANUNCIO_REQUERIDO);
+  await expectSinEstadoRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectEstadoRol(browser, ANUNCIO_REQUERIDO);
 });

@@ -37,14 +37,11 @@ function aplicarContactoPorRol(formulario, rol) {
   formulario.querySelectorAll("[data-marca-opcional]").forEach((marca) => {
     marca.hidden = rolActivo !== "domiciliario";
   });
+  const ayudasRol = new Set();
   formulario.querySelectorAll("[data-ayuda-rol]").forEach((ayuda) => {
     ayuda.hidden = ayuda.dataset.ayudaRol !== rolActivo;
+    if (ayuda.id) ayudasRol.add(ayuda.id);
   });
-  const ayudasRol = new Set(
-    [...formulario.querySelectorAll("[data-ayuda-rol]")]
-      .map((ayuda) => ayuda.id)
-      .filter(Boolean),
-  );
   formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
     const ayudaActiva =
       campo
@@ -80,7 +77,6 @@ function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   if (!estadoRol) return;
   if (!anunciar) {
     estadoRol.textContent = "";
-    estadoRol.hidden = true;
     return;
   }
   const clave = esDomiciliario
@@ -88,7 +84,6 @@ function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
     : "js.residente.rol_contacto_obligatorio_anuncio";
   estadoRol.textContent =
     typeof window.tSeguro === "function" ? window.tSeguro(clave) : clave;
-  estadoRol.hidden = false;
 }
 
 if (rolSelect) {
@@ -381,8 +376,8 @@ if (contactoForm) {
     }
     if (j.visit) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
-      if (j.visit.visitor_role) {
-        result.dataset.visitRole = j.visit.visitor_role;
+      if ("visitor_role" in j.visit) {
+        result.dataset.visitRole = String(j.visit.visitor_role || "");
       }
       aplicarContactoPorRol(
         contactoForm,

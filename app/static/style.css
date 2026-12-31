@@ -690,7 +690,6 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 .campo-rol-otro { margin-bottom: 0.7rem; }
 .form .campo label,
 .campo-rol-otro label { margin-bottom: 0; }
-.form .campo input { margin-top: 0.4rem; }
 .form .campo .campo-ayuda,
 .campo-rol-otro .campo-ayuda { margin-top: 0.2rem; margin-bottom: 0; }
 /* Marca junto a una etiqueta cuando el rol vuelve opcionales sus campos. */
