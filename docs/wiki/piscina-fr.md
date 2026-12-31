@@ -69,7 +69,7 @@ Dans `/piscina` :
 
 La recherche de **À la piscine maintenant** travaille par groupe : si un membre correspond, le groupe complet s’affiche avec son bouton de sortie, et rechercher le nom d’un enfant renvoie la carte de son accompagnateur. Elle accepte :
 
-- **Destination exacte :** tour et appartement ensemble (`T4 1005`, `4-1005`, `T4.1005`, ou l’étiquette configurée). La tour seule ou un appartement sans tour ne recherchent pas; les nombres isolés non plus. Si l’immeuble n’utilise pas de tours, on recherche par appartement (`101`, `101-A`) ou par nom.
+- **Termes clés :** chaque mot doit correspondre au nom (adulte résident, enfant, invité ou hôte), à l’utilisateur, à la tour, à l’appartement ou à la destination composée avec l’étiquette configurée. Accepte l’étiquette avec la tour (`Bloc 4`), la tour ou l’appartement (`1005`, `101-A`) et les destinations `T4 1005`, `4-1005`, `T4.1005` ou `Bloc 4 1005`; au moins 2 caractères sont requis. L’étiquette seule (`Bloc`) ne liste pas tous les résidents; combinez-la avec la tour ou l’appartement. Si l’immeuble n’utilise pas de tours, on recherche par appartement (`101`, `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident, de l’enfant, de l’invité ou de l’hôte.
 - La pagination conserve le texte recherché.
 
@@ -110,7 +110,7 @@ Le rôle `piscina` se crée depuis **Administration → Comptes** ou par CSV. Il
 
 ## Tour et étiquettes configurables
 
-L’administration décide dans `/admin` si l’immeuble utilise une tour et comment s’appellent les champs. Avec la tour active, un résident exige une tour et un appartement et la recherche de destination les combine (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette configurée). Avec la tour désactivée, le résident exige seulement un appartement, la recherche accepte l’appartement (`101`, `101-A`) ou le nom, et le champ tour disparaît des formulaires et filtres. Les destinations historiques conservent leur tour et s’affichent avec les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
+L’administration décide dans `/admin` si l’immeuble utilise une tour et comment s’appellent les champs. Avec la tour active, un résident exige une tour et un appartement et la recherche par termes clés accepte l’étiquette configurée, la tour, l’appartement et les destinations combinées (`Bloc 4`, `1005`, `T4 1005`, `4-1005`, `T4.1005` ou l’étiquette configurée). Avec la tour désactivée, le résident exige seulement un appartement, la recherche accepte l’appartement (`101`, `101-A`) ou le nom, et le champ tour disparaît des formulaires et filtres. Les destinations historiques conservent leur tour et s’affichent avec les étiquettes configurées. Voir [`docs/configuracion-conjunto-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/configuracion-conjunto-fr.md).
 
 Détail technique : [`docs/piscina-fr.md`](https://github.com/mapacho314/VIE/blob/main/docs/piscina-fr.md).
 

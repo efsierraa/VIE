@@ -128,6 +128,13 @@ from app.routers.api import (
     qr_data_uri,
     texto_recordatorio_paquetes,
 )
+from app.busqueda_ubicacion import (
+    MIN_LARGO_BUSQUEDA,
+    campos_busqueda,
+    coincide,
+    normalizar_campos,
+    preparar_consulta,
+)
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
 from app.disputas import enriquecer_item
@@ -868,19 +875,25 @@ def _disputas_candidatos(
             user.conjunto_id,
             solo_residentes=False,
         )
-        tokens = q.split()[:10]
+        tokens, usar_etiqueta = preparar_consulta(cfg, q)
 
         def _coincide(p: Package) -> bool:
             residente = residentes.get(p.resident_id) if not p.tercero else None
-            valores = [
-                p.short_code,
-                p.nombre_tercero,
-                p.numero_guia,
-                p.description,
-                residente.nombres if residente is not None else None,
-                residente.apellidos if residente is not None else None,
-            ]
-            return pii.coincide_tokens(valores, tokens)
+            campos = campos_busqueda(
+                cfg,
+                p.tower,
+                p.apartment,
+                extra=[
+                    p.short_code,
+                    p.nombre_tercero,
+                    p.numero_guia,
+                    p.description,
+                    residente.nombres if residente is not None else None,
+                    residente.apellidos if residente is not None else None,
+                ],
+                usar_etiqueta=usar_etiqueta,
+            )
+            return coincide(normalizar_campos(campos), tokens)
 
         candidatos = [p for p in candidatos if _coincide(p)]
     if cfg["usa_torre"] and torre:
@@ -4006,61 +4019,44 @@ def piscina_page(
 
     if q.strip():
         texto = q.strip()[:60]
-        ids_res = {f.resident_id for f in abiertos if f.resident_id}
-        residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
-        condiciones = []
-        condicion_destino = None
-        if cfg["usa_torre"]:
+        if len(texto) < MIN_LARGO_BUSQUEDA:
+            filtrados = []
+        else:
+            ids_res = {f.resident_id for f in abiertos if f.resident_id}
+            residentes = (
+                _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
+            )
+            tokens, usar_etiqueta = preparar_consulta(cfg, texto)
             destino = parse_destino(cfg, texto)
             if destino:
                 torre, apto = destino
                 apto_norm = pii.normalizar_para_hmac("apartment", apto)
 
-                def condicion_destino(f):
-                    return (f.tower or "").strip().upper() == torre and (
-                        pii.normalizar_para_hmac("apartment", f.apartment)
-                        == apto_norm
-                    )
-
-            tokens = [t for t in texto.split() if not t.isdigit()][:10]
-        else:
-            tokens = texto.split()[:10]
-
-        def _por_token(token):
-            def _coincide(f):
+            def _fila_coincide(f):
+                if destino and (f.tower or "").strip().upper() == torre and (
+                    pii.normalizar_para_hmac("apartment", f.apartment) == apto_norm
+                ):
+                    return True
                 residente = residentes.get(f.resident_id)
-                valores = [f.menor_nombre, f.invitado_nombre]
-                if not cfg["usa_torre"]:
-                    valores.append(f.apartment)
+                extra = [f.menor_nombre, f.invitado_nombre]
                 if residente is not None:
-                    valores.extend(
+                    extra.extend(
                         [residente.nombres, residente.apellidos, residente.username]
                     )
-                return any(pii.contiene_token(v, token) for v in valores)
+                campos = campos_busqueda(
+                    cfg,
+                    f.tower,
+                    f.apartment,
+                    extra=extra,
+                    usar_etiqueta=usar_etiqueta,
+                )
+                return coincide(normalizar_campos(campos), tokens)
 
-            return _coincide
-
-        condiciones.extend(_por_token(token) for token in tokens)
-        if condiciones or condicion_destino is not None:
-            if cfg["usa_torre"]:
-                def _coincide_fila(f):
-                    if condicion_destino is not None and condicion_destino(f):
-                        return True
-                    return bool(condiciones) and all(c(f) for c in condiciones)
-
-                filtrados = [
-                    g
-                    for g in grupos_abiertos
-                    if any(_coincide_fila(f) for f in g["filas"])
-                ]
-            else:
-                filtrados = [
-                    g
-                    for g in grupos_abiertos
-                    if any(all(c(f) for c in condiciones) for f in g["filas"])
-                ]
-        else:
-            filtrados = []
+            filtrados = [
+                g
+                for g in grupos_abiertos
+                if any(_fila_coincide(f) for f in g["filas"])
+            ]
     else:
         filtrados = grupos_abiertos
 
@@ -4927,15 +4923,29 @@ def admin_cuentas_page(
     elif estado == "inactiva":
         query = query.filter(User.active.is_(False))
     todos = query.all()
-    tokens = q.strip()[:60].split()[:10]
+    tokens, usar_etiqueta = preparar_consulta(cfg, q.strip()[:60])
     if tokens:
-        campos = ["username", "nombres", "apellidos", "celular", "email", "apartment"]
-        if cfg["usa_torre"]:
-            campos.append("tower")
         todos = [
             u
             for u in todos
-            if pii.coincide_tokens([getattr(u, campo) for campo in campos], tokens)
+            if coincide(
+                normalizar_campos(
+                    campos_busqueda(
+                        cfg,
+                        u.tower,
+                        u.apartment,
+                        extra=[
+                            u.username,
+                            u.nombres,
+                            u.apellidos,
+                            u.celular,
+                            u.email,
+                        ],
+                        usar_etiqueta=usar_etiqueta,
+                    )
+                ),
+                tokens,
+            )
         ]
     todos.sort(
         key=lambda u: (u.role or "", pii.normalizar_busqueda(u.username))
@@ -4993,6 +5003,7 @@ def admin_historial_page(
         tipo = "ambos"
     cfg = configuracion_ubicacion(user)
     q = q.strip()[:60]
+    tokens_q, usar_etiqueta_q = preparar_consulta(cfg, q) if q else ([], True)
     torre = torre.strip()[:10]
     apto = apto.strip()[:10]
     if not cfg["usa_torre"]:
@@ -5030,11 +5041,21 @@ def admin_historial_page(
         if filtrar:
             candidatas = query.all()
             if q:
-                tokens = q.split()[:10]
                 candidatas = [
                     v
                     for v in candidatas
-                    if pii.coincide_tokens([v.visitor_name, v.subject], tokens)
+                    if coincide(
+                        normalizar_campos(
+                            campos_busqueda(
+                                cfg,
+                                v.tower,
+                                v.apartment,
+                                extra=[v.visitor_name, v.subject],
+                                usar_etiqueta=usar_etiqueta_q,
+                            )
+                        ),
+                        tokens_q,
+                    )
                 ]
             if cfg["usa_torre"] and torre.strip():
                 candidatas = [
@@ -5071,18 +5092,25 @@ def admin_historial_page(
         if filtrar:
             candidatos = query.all()
             if q:
-                tokens = q.split()[:10]
                 candidatos = [
                     p
                     for p in candidatos
-                    if pii.coincide_tokens(
-                        [
-                            p.nombre_tercero,
-                            p.description,
-                            p.short_code,
-                            p.numero_guia,
-                        ],
-                        tokens,
+                    if coincide(
+                        normalizar_campos(
+                            campos_busqueda(
+                                cfg,
+                                p.tower,
+                                p.apartment,
+                                extra=[
+                                    p.nombre_tercero,
+                                    p.description,
+                                    p.short_code,
+                                    p.numero_guia,
+                                ],
+                                usar_etiqueta=usar_etiqueta_q,
+                            )
+                        ),
+                        tokens_q,
                     )
                 ]
             if cfg["usa_torre"] and torre.strip():
@@ -5136,28 +5164,27 @@ def admin_historial_page(
                     if (f.apartment or "").upper() == apto.upper()
                 ]
             if q:
-                tokens = q.split()[:10]
-
-                def _fila_coincide(f, token):
+                def _fila_coincide(f):
                     residente = residentes.get(f.resident_id)
-                    valores = [f.menor_nombre, f.invitado_nombre]
-                    if not cfg["usa_torre"]:
-                        valores.append(f.apartment)
+                    extra = [f.menor_nombre, f.invitado_nombre]
                     if residente is not None:
-                        valores.extend(
+                        extra.extend(
                             [
                                 residente.nombres,
                                 residente.apellidos,
                                 residente.username,
                             ]
                         )
-                    return any(pii.contiene_token(v, token) for v in valores)
+                    campos = campos_busqueda(
+                        cfg,
+                        f.tower,
+                        f.apartment,
+                        extra=extra,
+                        usar_etiqueta=usar_etiqueta_q,
+                    )
+                    return coincide(normalizar_campos(campos), tokens_q)
 
-                candidatas = [
-                    f
-                    for f in candidatas
-                    if all(_fila_coincide(f, token) for token in tokens)
-                ]
+                candidatas = [f for f in candidatas if _fila_coincide(f)]
             filas_piscina, s_ant, s_sig = paginar_lista(
                 candidatas, _pagina(pagina_s), 50
             )

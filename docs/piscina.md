@@ -100,10 +100,13 @@ el grupo completo (la cabecera y todos sus niños abiertos) con su botón de sal
 el nombre de un niño devuelve la tarjeta de su acompañante y permite salir con él. Un
 niño huérfano también se encuentra por su nombre y se muestra en su tarjeta de aviso.
 
-- **Destino exacto:** torre y apartamento juntos, con las etiquetas configuradas del
-  conjunto (`T4 1005`, `4-1005`, `T4.1005` o la etiqueta vigente). Torre sola o
-  apartamento sin torre no buscan; los dígitos sueltos tampoco. Si el conjunto no usa
-  torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por nombre.
+- **Términos clave:** cada palabra debe coincidir en el nombre (adulto residente, niño,
+  invitado o padrino), usuario, torre, apartamento o destino compuesto con la etiqueta
+  configurada. Acepta la etiqueta con la torre (`Bloque 4`), la torre o el apartamento
+  (`1005`, `101-A`) y los destinos `T4 1005`, `4-1005`, `T4.1005` o `Bloque 4 1005`; se
+  requieren al menos 2 caracteres. La etiqueta sola no lista a todos los residentes; si el
+  conjunto no usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por
+  nombre.
 - **Nombre:** cada palabra con letras debe aparecer en el nombre del adulto residente,
   del niño, del invitado o del padrino.
 - La paginación conserva el texto buscado (`q`) y numera grupos.

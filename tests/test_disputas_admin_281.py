@@ -339,6 +339,10 @@ def test_centro_filtros_estados_y_orden(client, esc):
     page_q = client.get("/admin/disputas", params={"q": "Beta"}).text
     assert p_res_pend["short_code"] in page_q
     assert p_ambas["short_code"] not in page_q
+    page_q = client.get("/admin/disputas", params={"q": "4 1005"}).text
+    assert p_ambas["short_code"] in page_q
+    assert p_por_pend["short_code"] in page_q
+    assert p_res_pend["short_code"] not in page_q
 
     # torre y apartamento (etiquetas del conjunto)
     page_torre = client.get("/admin/disputas", params={"torre": "9"}).text

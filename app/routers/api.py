@@ -25,6 +25,14 @@ from starlette.concurrency import run_in_threadpool
 
 from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, estadisticas_web, i18n, integraciones, invitaciones, marca, modo_developer, origen, pii, recordatorios, suscripciones
 from app.auditoria import registrar_edicion as _registrar_edicion
+from app.busqueda_ubicacion import (
+    MIN_LARGO_BUSQUEDA,
+    campos_busqueda,
+    coincide,
+    normalizar_campos,
+    preparar_consulta,
+    puntaje_exacto,
+)
 from app.auth import (
     cerrar_sesion_vigente,
     current_user_or_none,
@@ -3304,33 +3312,48 @@ def parse_destino(cfg: dict, texto: str) -> tuple[str, str] | None:
     """Interpreta un destino usando la etiqueta configurada de torre.
 
     Acepta el prefijo «T» de siempre y la etiqueta del conjunto (por ejemplo
-    «Bloque 4 1005» o «Bloque 4-1005»). Sin torre no hay destino compuesto.
+    «Bloque 4 1005», «Bloque 4-1005» o «Torre Principal PH 101-A»). Compara
+    palabras normalizadas (sin distinguir mayúsculas, tildes ni espacios
+    repetidos); no construye regex con la etiqueta. Sin torre no hay destino
+    compuesto.
     """
     if not cfg["usa_torre"]:
         return None
+    palabras = (texto or "").strip().split()
+    if not palabras:
+        return None
     etiqueta = (cfg["etiqueta_torre"] or "").strip()
     if etiqueta:
-        prefijo = etiqueta.lower() + " "
-        if texto.lower().startswith(prefijo):
-            texto = texto[len(prefijo):]
-    return parse_torre_apto(texto)
+        etiqueta_partes = etiqueta.split()
+        if len(palabras) > len(etiqueta_partes):
+            prefijo = [
+                pii.normalizar_busqueda(parte)
+                for parte in palabras[: len(etiqueta_partes)]
+            ]
+            if prefijo == [pii.normalizar_busqueda(p) for p in etiqueta_partes]:
+                palabras = palabras[len(etiqueta_partes):]
+    return parse_torre_apto(" ".join(palabras))
 
 
 @router.get("/residentes")
 def buscar_residentes(
+    request: Request,
     q: str = "",
     user: User = Depends(require_api("guarda", "piscina", "admin")),
     db: Session = Depends(get_db),
 ):
+    verificar_limite(request, f"buscar-residentes:{user.id}", 120, 600)
+    registrar_intento(request, f"buscar-residentes:{user.id}")
     cfg = configuracion_ubicacion(user)
     q = q.strip()
     if len(q) > MAX_LARGO_BUSQUEDA:
         raise HTTPException(400, "La búsqueda es demasiado larga")
     users = []
-    if q:
+    if len(q) >= MIN_LARGO_BUSQUEDA:
         # Los campos PII viven cifrados: se filtra y ordena en memoria sobre los
-        # residentes activos del conjunto (acotado al tenant) para conservar la
-        # misma búsqueda parcial y el mismo orden que la interfaz.
+        # residentes activos del conjunto (acotado al tenant). Cada término de
+        # la consulta debe coincidir en algún campo: usuario, nombres, apellidos,
+        # torre, apartamento o destino compuesto con la etiqueta configurada.
         candidatos = (
             db.query(User)
             .filter(
@@ -3340,16 +3363,6 @@ def buscar_residentes(
             )
             .all()
         )
-        preparados = [
-            (
-                u,
-                pii.normalizar_busqueda(u.username),
-                pii.normalizar_busqueda(u.nombres),
-                pii.normalizar_busqueda(u.apellidos),
-                pii.normalizar_busqueda(u.apartment),
-            )
-            for u in candidatos
-        ]
         destino = parse_destino(cfg, q)
         if destino:
             torre, apto = destino
@@ -3367,34 +3380,36 @@ def buscar_residentes(
                 )
             )
         else:
-            if cfg["usa_torre"]:
-                tokens = [t for t in q.split() if not t.isdigit()][:10]
-                indices = (1, 2, 3)
-            else:
-                tokens = q.split()[:10]
-                indices = (4, 1, 2, 3)
+            tokens, usar_etiqueta = preparar_consulta(cfg, q)
             if tokens:
-                buscados = [pii.normalizar_busqueda(t) for t in tokens]
-                users = [
-                    u
-                    for u, *campos in preparados
-                    if all(
-                        any(
-                            buscado in campos[indice - 1]
-                            for indice in indices
-                            if campos[indice - 1]
-                        )
-                        for buscado in buscados
-                        if buscado
+                preparados = []
+                for u in candidatos:
+                    campos = campos_busqueda(
+                        cfg,
+                        u.tower,
+                        u.apartment,
+                        extra=[u.username, u.nombres, u.apellidos],
+                        usar_etiqueta=usar_etiqueta,
                     )
+                    score = puntaje_exacto(
+                        [u.username, u.nombres, u.apellidos, u.tower, u.apartment],
+                        tokens,
+                    )
+                    preparados.append((u, normalizar_campos(campos), score))
+                coincidentes = [
+                    (u, score)
+                    for u, campos_norm, score in preparados
+                    if coincide(campos_norm, tokens)
                 ]
-                users.sort(
-                    key=lambda u: (
-                        pii.normalizar_busqueda(u.tower),
-                        pii.normalizar_busqueda(u.apartment),
-                        pii.normalizar_busqueda(u.username),
+                coincidentes.sort(
+                    key=lambda par: (
+                        -par[1],
+                        pii.normalizar_busqueda(par[0].tower),
+                        pii.normalizar_busqueda(par[0].apartment),
+                        pii.normalizar_busqueda(par[0].username),
                     )
                 )
+                users = [u for u, _ in coincidentes]
         users = users[:10]
     residentes = []
     for u in users:
@@ -4003,12 +4018,15 @@ MAX_LARGO_BUSQUEDA_PAQUETES = 80
 
 @router.get("/packages/terceros")
 def buscar_paquetes_terceros(
+    request: Request,
     q: str = "",
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
     """Paquetes sin residente en portería: búsqueda por código, nombre, destino,
     guía, celular o descripción. Un código exacto queda primero."""
+    verificar_limite(request, f"buscar-terceros:{guard.id}", 120, 600)
+    registrar_intento(request, f"buscar-terceros:{guard.id}")
     query = db.query(Package).filter(
         Package.conjunto_id == exigir_conjunto(guard),
         Package.tercero.is_(True),
@@ -4020,57 +4038,39 @@ def buscar_paquetes_terceros(
     cfg = configuracion_ubicacion(guard)
     q_upper = q.upper()
     if q:
-        candidatos = query.all()
-        destino = parse_destino(cfg, q)
-        etiqueta = (cfg["etiqueta_torre"] or "").strip()
-
-        def _campos(p: Package) -> list[str | None]:
-            valores: list[str | None] = [
-                p.short_code,
-                p.numero_guia,
-                p.nombre_tercero,
-                p.tercero_nombres,
-                p.tercero_apellidos,
-                p.tercero_celular,
-                p.description,
-                p.apartment,
-            ]
-            if cfg["usa_torre"]:
-                valores.extend(
-                    [
-                        f"{etiqueta} {p.tower or ''} {p.apartment or ''}",
-                        f"T{p.tower or ''} {p.apartment or ''}",
-                    ]
-                )
-            return valores
-
-        if destino:
-            torre, apto = destino
-            buscado = pii.normalizar_busqueda(q)
-            encontrados = [
-                p
-                for p in candidatos
-                if (
-                    (p.tower or "").strip().upper() == torre
-                    and pii.normalizar_para_hmac("apartment", p.apartment)
-                    == pii.normalizar_para_hmac("apartment", apto)
-                )
-                or any(buscado in pii.normalizar_busqueda(v) for v in _campos(p))
-            ]
+        if len(q) < MIN_LARGO_BUSQUEDA:
+            encontrados = []
         else:
-            terminos = q.split()[:10]
-            terminos_norm = [pii.normalizar_busqueda(t) for t in terminos]
-            encontrados = [
-                p
-                for p in candidatos
-                if all(
-                    any(
-                        t in pii.normalizar_busqueda(v)
-                        for v in _campos(p)
+            candidatos = query.all()
+            destino = parse_destino(cfg, q)
+            tokens, usar_etiqueta = preparar_consulta(cfg, q)
+            encontrados = []
+            for p in candidatos:
+                coincide_destino = False
+                if destino:
+                    torre, apto = destino
+                    coincide_destino = (
+                        (p.tower or "").strip().upper() == torre
+                        and pii.normalizar_para_hmac("apartment", p.apartment)
+                        == pii.normalizar_para_hmac("apartment", apto)
                     )
-                    for t in terminos_norm
+                campos = campos_busqueda(
+                    cfg,
+                    p.tower,
+                    p.apartment,
+                    extra=[
+                        p.short_code,
+                        p.numero_guia,
+                        p.nombre_tercero,
+                        p.tercero_nombres,
+                        p.tercero_apellidos,
+                        p.tercero_celular,
+                        p.description,
+                    ],
+                    usar_etiqueta=usar_etiqueta,
                 )
-            ]
+                if coincide_destino or coincide(normalizar_campos(campos), tokens):
+                    encontrados.append(p)
         encontrados.sort(
             key=lambda p: (
                 0

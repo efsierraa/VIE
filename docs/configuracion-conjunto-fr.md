@@ -114,6 +114,14 @@ s’affiche toujours comme `T4 · 1005` avec l’étiquette exacte « Torre »; 
 renommée en « Bloc », il s’affiche comme `Bloc 4 · 1005`. Avec des étiquettes composées
 (« Tour Centrale »), le format est `Tour Centrale 4 · 1005`.
 
+Les recherches de résidents, piscine, colis de tiers, comptes, historique et litiges
+utilisent des termes clés : chaque mot doit correspondre à un champ, y compris la tour,
+l’appartement et la destination composée avec l’étiquette effective. L’étiquette configurée
+est acceptée avec la tour ou l’appartement (par exemple `Bloc 4`, `Bloc 4 1005`, `1005`,
+`101-A` ou `T4 1005`), exige au moins 2 caractères et ne liste pas tous les résidents
+lorsqu’elle est saisie seule. Les filtres séparés de tour et d’appartement sont conservés
+là où ils existent.
+
 ## Valeurs alphanumériques
 
 `tower` et `apartment` sont des chaînes (`String(10)` dans `app/models.py`), pas des

@@ -75,11 +75,13 @@ Rechercher le nom d’un enfant renvoie la carte de son accompagnateur et permet
 avec lui. Un enfant orphelin se trouve aussi par son nom et s’affiche dans sa carte
 d’avis.
 
-- **Destination exacte :** tour et appartement ensemble, avec les étiquettes configurées
-  de l’immeuble (`T4 1005`, `4-1005`, `T4.1005` ou l’étiquette en vigueur). La tour seule
-  ou un appartement sans tour ne recherchent pas; les nombres isolés non plus. Si
-  l’immeuble n’utilise pas de tours, on recherche par appartement (par exemple `101` ou
-  `101-A`) ou par nom.
+- **Termes clés :** chaque mot doit correspondre au nom (adulte résident, enfant, invité ou
+  hôte), à l’utilisateur, à la tour, à l’appartement ou à la destination composée avec
+  l’étiquette configurée. Accepte l’étiquette avec la tour (`Bloc 4`), la tour ou
+  l’appartement (`1005`, `101-A`) et les destinations `T4 1005`, `4-1005`, `T4.1005` ou
+  `Bloc 4 1005`; au moins 2 caractères sont requis. L’étiquette seule ne liste pas tous les
+  résidents; si l’immeuble n’utilise pas de tours, on recherche par appartement (par
+  exemple `101` ou `101-A`) ou par nom.
 - **Nom :** chaque mot avec des lettres doit apparaître dans le nom de l’adulte résident,
   de l’enfant, de l’invité ou de l’hôte.
 - La pagination conserve le texte recherché (`q`) et numérote les groupes.

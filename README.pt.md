@@ -413,9 +413,10 @@ especificações da câmera gravada são salvas nos metadados da captura. Detalh
    escolher um arquivo; é comprimida no navegador), atribua ao morador e
    envie o formulário; o rastreio fica no registro. Sem rastreio, o vigilante vai direto para
    **Cadastrar pacote**.
-   Para encontrar o morador busque por nome ou sobrenome; se for por destino, **torre e
-   apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` ou `T4.1005`. Torre sozinha ou apto
-   sozinho não retorna resultados.
+   Para encontrar o morador digite pelo menos dois caracteres do nome, sobrenome, usuário,
+   **torre**, **apartamento** ou termos do destino (por exemplo `Bloco 4`, `1005`,
+   `T4 1005`, `4-1005` ou `T4.1005`); o rótulo configurado de torre é aceito junto ao
+   destino. O rótulo sozinho não lista todos os moradores.
 2. O morador vê o aviso no app: foto, descrição, código curto e **QR ou código de
    barras para retirá-lo**, conforme o formato configurado. Se sua conta tiver e-mail,
    também recebe o aviso por SMTP, e se o WhatsApp estiver ativo e tiver celular, por

@@ -687,6 +687,115 @@ def test_busqueda_residentes_sin_torre_por_varias_palabras_y_apartamento(client)
     assert ana_gomez not in ids
 
 
+def test_busqueda_por_terminos_clave_con_etiqueta_configurada(client):
+    _configurar(True, "Bloque", "Departamento")
+    sufijo = uuid_mod.uuid4().hex[:8]
+    username_b = _username("busq_b")
+    username_4 = _username("busq_4")
+    resid_b = crear_cuenta_activa(
+        username_b,
+        nombres="Lucía",
+        apellidos=f"Este{sufijo}",
+        tower="B",
+        apartment="101-A",
+    )
+    resid_4 = crear_cuenta_activa(
+        username_4,
+        nombres="Mateo",
+        apellidos=f"Norte{sufijo}",
+        tower="4",
+        apartment="1005",
+    )
+    login(client, "guarda1")
+
+    def ids(consulta):
+        r = client.get("/api/residentes", params={"q": consulta})
+        assert r.status_code == 200, r.text
+        return {res["id"] for res in r.json()["residentes"]}
+
+    assert resid_b in ids("Bloque B")
+    assert resid_4 not in ids("Bloque B")
+    assert resid_4 in ids("Bloque 4")
+    assert resid_b not in ids("Bloque 4")
+    assert resid_b in ids("Bloque B 101-A")
+    assert resid_4 in ids("Bloque 4 1005")
+    assert resid_4 in ids("4 1005")
+    assert resid_4 in ids("T4.1005")
+    assert resid_4 in ids("1005")
+    assert resid_b in ids("101-A")
+    assert resid_b not in ids("Bloque")  # la etiqueta sola no lista a todos
+    assert resid_4 not in ids("Bloque")
+    assert ids("B") == set()  # mínimo 2 caracteres en servidor
+    r = client.get("/api/residentes", params={"q": "%"})
+    assert r.status_code == 200 and r.json()["residentes"] == []
+
+    login(client, "admin1")
+    page = client.get("/admin/cuentas", params={"q": "Bloque 4"}).text
+    tbody = page.split("<tbody>")[1].split("</tbody>")[0]
+    assert username_4 in tbody
+    assert username_b not in tbody
+
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombre": f"Tercero {sufijo}",
+            "tower": "4",
+            "apartment": "1005",
+            "celular": "311 222 3344",
+            "description": "busqueda etiqueta",
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.text
+    uuid_pkg = r.json()["package"]["uuid"]
+    try:
+        for consulta in ("Bloque 4", "Bloque 4 1005", "1005"):
+            r = client.get("/api/packages/terceros", params={"q": consulta})
+            assert r.status_code == 200
+            assert uuid_pkg in {p["uuid"] for p in r.json()["paquetes"]}, consulta
+        r = client.get("/api/packages/terceros", params={"q": "B"})
+        assert r.status_code == 200 and r.json()["paquetes"] == []
+
+        login(client, "admin1")
+        page = client.get(
+            "/admin/historial",
+            params={"tipo": "paquetes", "q": "Bloque 4"},
+        ).text
+        assert f"Tercero {sufijo}" in page
+    finally:
+        login(client, "guarda1")
+        client.post(f"/api/packages/{uuid_pkg}/cancelar")
+
+
+def test_busqueda_api_respeta_limite_por_ruta(client, monkeypatch):
+    from collections import deque
+    from time import monotonic
+
+    from app import limitador
+
+    login(client, "guarda1")
+    with SessionLocal() as db:
+        guarda_id = db.query(User).filter(User.username == "guarda1").one().id
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    monkeypatch.setattr(limitador, "LIMITE_GLOBAL_MAX", 0)
+    limitador.reiniciar()
+    try:
+        ahora = monotonic()
+        limitador._intentos[f"buscar-residentes:{guarda_id}:peer:testclient"] = deque(
+            [ahora] * 120
+        )
+        limitador._intentos[f"buscar-terceros:{guarda_id}:peer:testclient"] = deque(
+            [ahora] * 120
+        )
+        for url in ("/api/residentes?q=Residenta", "/api/packages/terceros?q=GUIA"):
+            r = client.get(url)
+            assert r.status_code == 429, url
+            assert int(r.headers["retry-after"]) >= 1
+    finally:
+        limitador.reiniciar()
+
+
 def test_exportacion_paquetes_usa_etiquetas_y_exige_contexto(client):
     from app.routers.web import _hoja_paquetes
 

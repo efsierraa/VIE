@@ -22,3 +22,29 @@ test("un administrador inicia sesión y llega al inicio de administración", asy
     screen.getByRole("heading", "Administración", { level: 1 }),
   ).toBeVisible();
 });
+
+test("un guarda busca un residente por la etiqueta configurada de bloque", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await app.open("/login");
+  const guarda = credentials.user("guarda");
+  await screen.getByLabel("Código del conjunto").fill("e2e");
+  await screen.getByLabel("Usuario").fill(guarda.username);
+  await screen.getByLabel(/^Clave/).fill(guarda.password);
+  await screen.getByRole("button", "Entrar").tap();
+
+  await expect(browser).toHaveURL("/guarda/paquetes");
+  const campo = screen.getByLabel("Residente");
+  await expect(campo).toBeVisible();
+  await expect(screen.getByText(/al menos 2 caracteres/)).toBeVisible();
+
+  await campo.fill("Bloque 4");
+  const resultado = screen.getByRole("button", { name: /Residente E2E/ });
+  await expect(resultado).toContainText("Bloque 4 · Departamento 1005");
+  await resultado.tap();
+  await expect(campo).toHaveValue(
+    "Residente E2E · Bloque 4 · Departamento 1005",
+  );
+});

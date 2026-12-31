@@ -27,6 +27,10 @@ export default {
       username: "e2e_admin",
       password: e2ePassword,
     },
+    guarda: {
+      username: "e2e_guarda",
+      password: e2ePassword,
+    },
   },
   workers: 1,
 } satisfies E2EConfig;
