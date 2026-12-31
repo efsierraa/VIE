@@ -31,7 +31,12 @@
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined and user else (conjunto if conjunto is defined and conjunto.usa_torre is defined else none)) %}
 <body data-tema="{{ marca_vie.tema|e }}" data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}" data-rutas-developer="/developer /developer/">
-{% set muestra_asistente = user is defined and user and (tabs|default([], true) or user.role == 'residente') and ruta_actual not in ('/soporte', '/admin/soporte') %}
+{# El menú flotante acompaña a toda cuenta autenticada; /soporte lo omite
+   porque el FAB tapaba los controles del formulario (#148) y /login/2fa-setup
+   todavía muestra los códigos de respaldo. El asistente conserva su exclusión
+   propia en /admin/soporte. #}
+{% set muestra_menu = user is defined and user and ruta_actual not in ('/soporte', '/login/2fa-setup') %}
+{% set muestra_asistente = muestra_menu and ruta_actual != '/admin/soporte' %}
 {% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
   <a class="brand{% if marca_vie.logo_url %} con-logo{% endif %}" href="/">
@@ -89,7 +94,7 @@
 </main>
 <footer class="foot">{% if medicion %}<button type="button" class="link-como-boton" data-medicion-preferencias hidden>{{ t('medicion.preferencias') }}</button> · {% endif %}{{ t('base.pie_software_libre') }} · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }} <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"><span class="solo-lector"> {{ t('base.colombia') }}</span></a> · <a href="/condiciones">{{ t('base.condiciones') }}</a></footer>
 {% if medicion %}{% include "_aviso_medicion.html" %}{% endif %}
-{% if muestra_asistente %}
+{% if muestra_menu %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">
     <span class="fab-abrir" aria-hidden="true">☰</span><span class="fab-cerrar" aria-hidden="true">✕</span>
@@ -99,10 +104,13 @@
     <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}{% if tab.contador and tab.contador_aria %} aria-label="{{ tab.nombre|e }}: {{ tab.contador_aria|e }}"{% endif %}>{{ tab.nombre }}{% if tab.contador %}<span class="menu-contador" aria-hidden="true">{{ tab.contador|e }}</span>{% endif %}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
+    {% if muestra_asistente %}
     <button type="button" class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">{{ t('asistente.menu_boton') }}</button>
+    {% endif %}
     <a href="/acerca">{{ t('base.acerca_de') }}</a>
   </nav>
 </div>
+{% if muestra_asistente %}
 <dialog id="dialogo-asistente" class="dialogo-asistente" closedby="closerequest" aria-labelledby="asistente-titulo" aria-describedby="asistente-ayuda">
   <div class="dialogo-asistente-cabecera">
     <h2 id="asistente-titulo">{{ t('asistente.titulo') }}</h2>
@@ -152,6 +160,7 @@
 </dialog>
 <script src="{{ estatico('/static/js/asistente_markdown.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
 <script src="{{ estatico('/static/js/asistente.js') }}"{% if medicion %} nonce="{{ csp_nonce|e }}"{% endif %} defer></script>
+{% endif %}
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" closedby="any" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">

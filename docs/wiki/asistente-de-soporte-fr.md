@@ -4,7 +4,7 @@
 
 **Exemples de l’application :** chaque fonctionnalité décrite inclut de vraies captures de l’application dans cette langue ; l’assistant de soutien peut les renvoyer dans ses réponses.
 
-Le bouton flottant de l’application inclut **Assistant de soutien**, disponible sur les écrans qui affichent le menu flottant (il n’apparaît pas dans `/soporte` ni dans `/admin/soporte`). Il ouvre un dialogue pour répondre aux questions d’utilisation sans quitter l’application.
+Le bouton flottant de l’application inclut **Assistant de soutien**, disponible sur les écrans qui affichent le menu flottant (il n’apparaît pas dans `/soporte` ni dans `/admin/soporte`). Il ouvre un dialogue pour répondre aux questions d’utilisation sans quitter l’application. Le menu flottant apparaît sur chaque écran avec session, sauf `/soporte` et les codes de secours du second facteur ; dans `/admin/soporte`, le menu reste disponible sans l’assistant.
 
 ![Boîte de dialogue Assistant de soutien avec réponse, références de la wiki et une image d’exemple de l’application.](asistente-dialogo-fr.webp)
 
