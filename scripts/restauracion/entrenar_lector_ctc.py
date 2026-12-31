@@ -50,8 +50,16 @@ PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
 # caracteres que el decodificador desplegado no pueda devolver.
 ALFABETO_ARBITRARIO = ALFABETO_APP
-FIRMA_GENERADOR = "lector-ctc-v2:" + hashlib.sha256(
-    (ALFABETO_APP + "|" + ALFABETO_ARBITRARIO).encode("utf-8")
+W_ARBITRARIO = (0.7, 3.0)
+W_SUBPIXEL = (0.7, 1.6)
+W_BASE = (1.15, 3.0)
+LONG_ARBITRARIO = (6, 24)
+LONG_SUBPIXEL = (6, 20)
+FIRMA_GENERADOR = "lector-ctc-v3:" + hashlib.sha256(
+    "|".join(str(x) for x in (
+        ALFABETO_APP, ALFABETO_ARBITRARIO, W_ARBITRARIO, W_SUBPIXEL,
+        W_BASE, LONG_ARBITRARIO, LONG_SUBPIXEL,
+    )).encode("utf-8")
 ).hexdigest()[:16]
 HELD_OUT_VIDEOS = {
     "2026-12-26 07-28-18.mp4",
@@ -88,7 +96,9 @@ def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1
         raise ValueError(f"Modelo no CTC: {meta.get('arch')!r}")
     datos_bin = Path(bin_path).read_bytes()
     sha_esperado = meta.get("sha256")
-    if sha_esperado and hashlib.sha256(datos_bin).hexdigest() != sha_esperado:
+    if not sha_esperado:
+        raise ValueError(f"El manifiesto {meta_path} no declara sha256")
+    if hashlib.sha256(datos_bin).hexdigest() != sha_esperado:
         raise ValueError(f"SHA-256 no coincide para {bin_path}")
     crudo = np.frombuffer(datos_bin, dtype="<f4")
     esperado = meta.get("total")
@@ -185,11 +195,14 @@ def cargar_checkpoint_o_exportado(ruta: Path) -> LectorCTC1D:
         raise FileNotFoundError(f"No existe el modelo: {ruta}")
     if ruta.suffix.lower() == ".pt":
         return cargar_checkpoint_pt(ruta).eval()
-    meta = ruta.with_suffix(".json")
-    binario = ruta.with_suffix(".bin")
-    if not meta.is_file() and ruta.suffix == ".json":
+    if ruta.suffix.lower() == ".json":
         meta = ruta
         binario = ruta.with_suffix(".bin")
+    elif ruta.suffix.lower() == ".bin":
+        binario = ruta
+        meta = ruta.with_suffix(".json")
+    else:
+        raise ValueError(f"Modelo debe ser .pt, .json o .bin: {ruta}")
     if not meta.is_file() or not binario.is_file():
         raise FileNotFoundError(f"Faltan manifiesto o pesos para el modelo {ruta}")
     modelo, _ = cargar_pesos_exportados(meta, binario)
@@ -252,24 +265,26 @@ def generar_sinteticos(
     i = 0
     t0 = time.time()
     for _ in range(n_arbitrarios):
-        texto = texto_aleatorio(rng, ALFABETO_ARBITRARIO)
+        texto = texto_aleatorio(rng, ALFABETO_ARBITRARIO, *LONG_ARBITRARIO)
         x, y, _ = dataset_sintetico.genera_perfil(
-            rng, texto=texto, L=LARGO_PERFIL, w_min=0.7, w_max=3.0
+            rng, texto=texto, L=LARGO_PERFIL, w_min=W_ARBITRARIO[0], w_max=W_ARBITRARIO[1]
         )
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
     # La distribución subpíxel conserva longitudes 6-20 de la receta original;
     # el cubo arbitrario cubre longitudes 6-24.
     for _ in range(n_subpixel):
-        texto = texto_aleatorio(rng, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", 6, 20)
+        texto = texto_aleatorio(
+            rng, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", *LONG_SUBPIXEL
+        )
         x, y, _ = dataset_sintetico.genera_perfil(
-            rng, texto=texto, L=LARGO_PERFIL, w_min=0.7, w_max=1.6
+            rng, texto=texto, L=LARGO_PERFIL, w_min=W_SUBPIXEL[0], w_max=W_SUBPIXEL[1]
         )
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
     for _ in range(n_base):
         x, y, texto = dataset_sintetico.genera_perfil(
-            rng, texto=None, L=LARGO_PERFIL, w_min=1.15, w_max=3.0
+            rng, texto=None, L=LARGO_PERFIL, w_min=W_BASE[0], w_max=W_BASE[1]
         )
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
@@ -299,13 +314,12 @@ def aumentar_reales(xs, ys, copias, rng):
             y = y0.copy()
             sh = int(rng.integers(-12, 13))
             if sh:
-                relleno_y = np.zeros(abs(sh), dtype=np.float32)
                 if sh > 0:
                     x = np.pad(x, (sh, 0), mode="reflect")[:LARGO_PERFIL]
-                    y = np.concatenate([relleno_y, y[:-sh]])
+                    y = np.pad(y, (sh, 0), mode="reflect")[:LARGO_PERFIL]
                 else:
                     x = np.pad(x, (0, abs(sh)), mode="reflect")[-LARGO_PERFIL:]
-                    y = np.concatenate([y[abs(sh):], relleno_y])
+                    y = np.pad(y, (0, abs(sh)), mode="reflect")[-LARGO_PERFIL:]
             ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
             salida_x[k] = normalizar_perfil(x + ruido)
             salida_y[k] = y
@@ -374,6 +388,8 @@ def construir_datos(argumentos, reales):
         reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
     )
     textos_r = np.tile(reales["train"]["text"], argumentos.copias_reales)
+    if len(textos_r) != len(Xr) or len(textos_s) != len(Xs):
+        raise ValueError("Las longitudes de perfiles y textos no coinciden")
     X = np.concatenate([Xs, Xr], axis=0)
     Y = np.concatenate([Ys, Yr], axis=0)
     textos = np.concatenate([textos_s.astype(str), textos_r])
@@ -545,8 +561,8 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
     return mejor
 
 
-def evaluar_lecturas(modelo, x, device, batch=128):
-    lp = log_probs_modelo(modelo, x, device, lote=batch)
+def evaluar_lecturas(modelo, x, device):
+    lp = log_probs_modelo(modelo, x, device)
     lecturas = []
     for i in range(len(x)):
         res = decodificar_beam(lp[i].T)
@@ -561,6 +577,9 @@ def politica(lectura_b, lectura_d, umbral):
     rd = lectura_d["puntaje"] if lectura_d else -math.inf
     if tb is not None and tb == td:
         return {"texto": tb, "puntaje": max(rb, rd), "acuerdo": True}
+    # Misma asimetría >= (B) / > (D) y mismo respaldo que el lector JS: si no
+    # hay umbral finito se usa UMBRAL_CONFIANZA. En GPU/CPU los puntajes pueden
+    # diferir por redondeo, pero solo se elige entre lecturas que ya pasan.
     if umbral is None or not math.isfinite(umbral):
         umbral = UMBRAL_CONFIANZA
     if tb is not None and rb >= umbral and rb >= rd:
@@ -607,6 +626,8 @@ def calibrar_umbral(val_b, val_d, textos, fp_max=5):
             if mejor is None or clave > mejor[0]:
                 mejor = (clave, umbral, res)
     if mejor is None:
+        # Sin umbral calibrado se aplica el respaldo UMBRAL_CONFIANZA del JS y
+        # se marca umbral_calibrado=False en la salida.
         lecturas = [politica(b, d, None) for b, d in zip(val_b, val_d)]
         return None, resumen_lecturas(lecturas, textos)
     return mejor[1], mejor[2]
@@ -614,32 +635,26 @@ def calibrar_umbral(val_b, val_d, textos, fp_max=5):
 
 def evaluar_comparativa(b, d, datos, device, nombre="D2"):
     salida = {"b_nombre": "B2", "d_nombre": nombre}
+    lecturas_por_split = {}
     for split in ("val", "test", "heldout"):
         textos = datos[split]["text"]
         lb = evaluar_lecturas(b, datos[split]["x"], device)
         ld = evaluar_lecturas(d, datos[split]["x"], device)
+        lecturas_por_split[split] = (lb, ld)
         salida[split] = {
             "b": resumen_lecturas(lb, textos),
             "d": resumen_lecturas(ld, textos),
-            "_lb": lb,
-            "_ld": ld,
         }
     umbral, cal_val = calibrar_umbral(
-        salida["val"]["_lb"], salida["val"]["_ld"], datos["val"]["text"]
+        lecturas_por_split["val"][0], lecturas_por_split["val"][1], datos["val"]["text"]
     )
     salida["umbral_calibrado"] = umbral is not None
     for split in ("val", "test", "heldout"):
-        lecturas = [
-            politica(b, d, umbral)
-            for b, d in zip(salida[split]["_lb"], salida[split]["_ld"])
-        ]
+        lb, ld = lecturas_por_split[split]
+        lecturas = [politica(b, d, umbral) for b, d in zip(lb, ld)]
         salida[split]["acuerdo"] = resumen_lecturas(lecturas, datos[split]["text"])
     salida["umbral"] = umbral
     salida["calibracion_val"] = cal_val
-    # Retira las lecturas completas antes de serializar.
-    for split in ("val", "test", "heldout"):
-        salida[split].pop("_lb", None)
-        salida[split].pop("_ld", None)
     return salida
 
 

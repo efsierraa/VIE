@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 
+# Contrato compartido con LARGO_PERFIL/PASOS_CTC de app/static/js/lector_ctc.js.
 LARGO_PERFIL = 640
 PASOS_CTC = 320
 
