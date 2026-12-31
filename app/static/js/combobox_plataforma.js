@@ -85,7 +85,10 @@
 
     function cerrarLista() {
       lista.hidden = true;
-      if (vacioNodo) vacioNodo.hidden = true;
+      if (vacioNodo) {
+        vacioNodo.hidden = true;
+        vacioNodo.textContent = "";
+      }
       entrada.setAttribute("aria-expanded", "false");
       entrada.setAttribute("aria-activedescendant", "");
       indiceActivo = -1;
@@ -158,7 +161,10 @@
         anunciar(textoI18n("plataforma.combobox_sin_resultados"));
         return;
       }
-      if (vacioNodo) vacioNodo.hidden = true;
+      if (vacioNodo) {
+        vacioNodo.hidden = true;
+        vacioNodo.textContent = "";
+      }
       const baseId = lista.id;
       opciones.forEach((item, idx) => {
         const li = document.createElement("li");
@@ -285,7 +291,7 @@
     contenedor.addEventListener("focusout", (ev) => {
       const siguiente =
         ev.relatedTarget instanceof Node ? ev.relatedTarget : null;
-      if (siguiente && !contenedor.contains(siguiente)) {
+      if (!siguiente || !contenedor.contains(siguiente)) {
         alSalir();
       }
     });

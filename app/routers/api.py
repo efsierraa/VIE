@@ -5038,7 +5038,7 @@ def _respuesta_busqueda_plataforma(
     if len(consulta) > plataforma_catalogo.MAX_LARGO_CONSULTA:
         raise HTTPException(400, i18n.t("error.api.busqueda_larga"))
     clave = f"{clave_limite}:{admin_id}"
-    verificar_limite(request, clave, 120, 60)
+    verificar_limite(request, clave, 240, 60)
     registrar_intento(request, clave)
     items = buscar_fn(consulta, limite=plataforma_catalogo.MAX_BUSQUEDA_REMOTA)
     return JSONResponse(

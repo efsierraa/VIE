@@ -1493,6 +1493,9 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   min-width: 0;
   width: 100%;
 }
+.combobox-control input[role="combobox"][aria-expanded="true"] {
+  border-color: var(--verde);
+}
 .combobox-control input[role="combobox"]:focus-visible,
 .combobox-limpiar:focus-visible {
   outline: 2px solid var(--verde);
@@ -1500,6 +1503,9 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
 }
 .combobox-limpiar {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 36px;
   min-height: 36px;
   text-decoration: none;
@@ -1509,7 +1515,7 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   left: 0;
   right: 0;
   top: calc(100% + 2px);
-  z-index: 40;
+  z-index: 60;
   margin: 0;
   padding: 0.25rem 0;
   list-style: none;
@@ -1537,7 +1543,7 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   left: 0;
   right: 0;
   top: calc(100% + 2px);
-  z-index: 40;
+  z-index: 60;
   margin: 0;
   padding: 0.5rem 0.7rem;
   font-size: 0.92rem;

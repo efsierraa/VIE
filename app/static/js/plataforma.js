@@ -169,9 +169,18 @@ async function guardar(url, metodo, cuerpo, destino, navegarA = null) {
   } else if (typeof navegarA === "string") {
     urlDestino = navegarA;
   }
-  if (urlDestino && urlDestino.startsWith("/")) {
-    location.assign(urlDestino);
-    return datos;
+  if (urlDestino) {
+    try {
+      const destinoSeguro = new URL(urlDestino, location.origin);
+      if (destinoSeguro.origin === location.origin) {
+        location.assign(
+          destinoSeguro.pathname + destinoSeguro.search + destinoSeguro.hash,
+        );
+        return datos;
+      }
+    } catch {
+      /* URL malformada: cae a reload */
+    }
   }
   location.reload();
   return datos;

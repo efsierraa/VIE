@@ -311,16 +311,15 @@ def listar_organizaciones_paginadas(
                 or_(*condiciones_conjunto),
             )
         )
-        # Búsqueda de administrador únicamente por igualdad exacta en username_hash:
-        # evita descifrar PiiUsername masivamente en Python.
-        hash_admin = pii.hmac_campo("username", q_limpio)
-        if hash_admin:
+        # Búsqueda de administrador únicamente por igualdad exacta vía PiiUsername
+        # (consulta User.username_hash para clave vigente y previa en rotación sin descifrar PII).
+        if q_limpio:
             condiciones_org.append(
                 exists().where(
                     Conjunto.organization_id == Organization.id,
                     User.conjunto_id == Conjunto.id,
                     User.role == "admin",
-                    User.username_hash == hash_admin,
+                    User.username == q_limpio,
                 )
             )
         consulta = consulta.filter(or_(*condiciones_org))
