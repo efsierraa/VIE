@@ -157,6 +157,12 @@ test("un residente ve vencida una visita con el pase expirado y sin acciones", a
     .filter({ hasText: "Visita Vigente E2E" });
   await expect(vigente).toBeVisible();
   await expect(vigente).toContainText(/pendiente|pending|en attente/);
+  await expect(vigente.getByRole("button", { name: "Ver código" })).toHaveCount(
+    1,
+  );
+  await expect(vigente.getByRole("button", { name: "Cancelar" })).toHaveCount(
+    1,
+  );
   await expect(
     vigente.getByRole("link", { name: /Descargar imagen del pase/ }),
   ).toHaveCount(1);
