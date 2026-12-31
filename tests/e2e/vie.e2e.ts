@@ -6,8 +6,6 @@ type ContextoWeb = Pick<
   "app" | "screen" | "browser"
 >;
 
-type Pantalla = ContextoWeb["screen"];
-
 const ANUNCIO_DOMICILIARIO =
   "Domiciliario o mensajero: el celular y el correo son opcionales.";
 const ANUNCIO_REQUERIDO = "Se necesita al menos un contacto: celular o correo.";
@@ -45,16 +43,20 @@ async function expectContacto(
   await expect(ayudaRequerida).toHaveCount(opcional ? 0 : 1);
 }
 
-async function expectAnuncioRol(screen: Pantalla, texto: string) {
-  await expect(
-    screen.getByRole("status").filter({ hasText: texto }),
-  ).toHaveText(texto);
+async function expectAnuncioRol(
+  browser: ContextoWeb["browser"],
+  texto: string,
+) {
+  await expect(browser.locator("#residente-rol-estado")).toHaveText(texto);
 }
 
-async function expectSinAnuncioRol(screen: Pantalla, texto: string) {
-  await expect(
-    screen.getByRole("status").filter({ hasText: texto }),
-  ).toHaveCount(0);
+async function expectSinAnuncioRol(
+  browser: ContextoWeb["browser"],
+  texto: string,
+) {
+  await expect(browser.locator("#residente-rol-estado")).not.toContainText(
+    texto,
+  );
 }
 
 async function iniciarSesion(
@@ -135,7 +137,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
     ),
   ).toBeVisible();
   await expectContacto(alta, true, "alta");
-  await expectAnuncioRol(screen, ANUNCIO_DOMICILIARIO);
+  await expectAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
   await expect(screen.getByLabel(/^Vigencia/)).toHaveValue("2");
 
   await screen.getByRole("button", "Generar código").tap();
@@ -145,7 +147,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   ).toBeVisible();
   await expect(screen.getByLabel("Rol del visitante")).toHaveValue("visitante");
   await expectContacto(alta, false, "alta");
-  await expectSinAnuncioRol(screen, ANUNCIO_DOMICILIARIO);
+  await expectSinAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
   const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
   await expect(enlaceDescargar).toBeVisible();
   await expect(enlaceDescargar).toHaveAttribute(
@@ -180,6 +182,68 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expectContacto(contacto, true, "correccion");
 });
 
+test("Corregir contacto sigue el rol guardado al reabrir pases distintos", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+  const alta = screen.getByRole("form", { name: "Nueva visita" });
+
+  await alta.getByLabel("Nombres").fill("Domicilio");
+  await alta.getByLabel("Apellidos").fill("Sincronizado");
+  await alta.getByLabel("Asunto").fill("Pedido a domicilio");
+  await alta.getByLabel("Rol del visitante").selectOption({
+    value: "domiciliario",
+  });
+  await screen.getByRole("button", "Generar código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+
+  await alta.getByLabel("Nombres").fill("Visitante");
+  await alta.getByLabel("Apellidos").fill("Sincronizado");
+  await alta.getByLabel("Asunto").fill("Visita familiar");
+  await alta.getByLabel("Correo del visitante").fill("visita@example.com");
+  await screen.getByRole("button", "Generar código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+
+  await browser.goto("/residente");
+  const filaDomicilio = screen
+    .getByRole("row")
+    .filter({ hasText: "Domicilio Sincronizado" });
+  await filaDomicilio.getByRole("button", "Ver código").tap();
+  await screen.getByText("Corregir contacto").tap();
+  const contacto = screen.getByRole("form", { name: "Corregir contacto" });
+  await expect(contacto.getByLabel("Correo del visitante")).toHaveAttribute(
+    "aria-describedby",
+    "visit-contacto-ayuda-domiciliario",
+  );
+  await expect(contacto.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
+    "aria-describedby",
+    "visit-contacto-ayuda-domiciliario",
+  );
+  await expectContacto(contacto, true, "correccion");
+
+  await browser.goto("/residente");
+  const filaVisitante = screen
+    .getByRole("row")
+    .filter({ hasText: "Visitante Sincronizado" });
+  await filaVisitante.getByRole("button", "Ver código").tap();
+  await screen.getByText("Corregir contacto").tap();
+  await expect(contacto.getByLabel("Correo del visitante")).toHaveAttribute(
+    "aria-describedby",
+    "visit-contacto-ayuda-otro",
+  );
+  await expect(contacto.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
+    "aria-describedby",
+    "visit-contacto-ayuda-otro",
+  );
+  await expectContacto(contacto, false, "correccion");
+});
+
 test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
   app,
   screen,
@@ -199,7 +263,7 @@ test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
       },
     ),
   ).toHaveCount(1);
-  await expectAnuncioRol(screen, ANUNCIO_DOMICILIARIO);
+  await expectAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
 
   await rol.selectOption({ value: "visitante" });
   await expectContacto(alta, false, "alta");
@@ -211,6 +275,6 @@ test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
       },
     ),
   ).toHaveCount(0);
-  await expectSinAnuncioRol(screen, ANUNCIO_DOMICILIARIO);
-  await expectAnuncioRol(screen, ANUNCIO_REQUERIDO);
+  await expectSinAnuncioRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectAnuncioRol(browser, ANUNCIO_REQUERIDO);
 });

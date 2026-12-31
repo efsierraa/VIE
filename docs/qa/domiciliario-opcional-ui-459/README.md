@@ -118,8 +118,9 @@ E2E_TELEMETRY_DISABLED=1 PYTHON=.venv/Scripts/python.exe bun run test:e2e
   `test_wiki.py`, `test_idiomas.py`, `test_celular.py` y `test_paises.py` → **183 passed**
   (incluye la actualización de las dos aserciones que exigían el texto anterior de la
   ayuda del celular).
-- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **5/5 pruebas en verde**,
-  incluidas las 4 de `tests/e2e/vie.e2e.ts` y el test de developer.
+-- **E2E:** `E2E_TELEMETRY_DISABLED=1 bun run test:e2e` → **6/6 pruebas en verde**,
+  incluidas las 5 de `tests/e2e/vie.e2e.ts` (alta, alternancia, corrección y reapertura
+  de pases de distinto rol) y el test de developer.
 - **Idiomas:** la paridad, los marcadores y las claves usadas de los cuatro catálogos
   pasan en el worktree limpio; en el árbol compartido con cambios ajenos sin confirmar
   (`error.busqueda_larga` en `app/routers/api.py`) esa prueba falla por esos cambios,

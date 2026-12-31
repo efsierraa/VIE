@@ -41,8 +41,26 @@ function aplicarContactoPorRol(formulario, rol) {
     `[data-ayuda-contacto][data-ayuda-rol="${esDomiciliario ? "domiciliario" : "otro"}"]`,
   );
   if (ayudaActiva) {
+    const ayudasRol = new Set(
+      [...formulario.querySelectorAll("[data-ayuda-contacto]")].map(
+        (ayuda) => ayuda.id,
+      ),
+    );
     formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
-      campo.setAttribute("aria-describedby", ayudaActiva.id);
+      // Conserva descripciones ajenas a la ayuda de rol si el campo las añade
+      // en data-descripcion-base; las ayudas de rol se sustituyen por la activa.
+      const base = (
+        campo.dataset.descripcionBase ??
+        campo.getAttribute("aria-describedby") ??
+        ""
+      )
+        .split(/\s+/)
+        .filter((id) => id && !ayudasRol.has(id));
+      campo.dataset.descripcionBase = base.join(" ");
+      campo.setAttribute(
+        "aria-describedby",
+        [...base, ayudaActiva.id].join(" "),
+      );
     });
   }
 }
@@ -58,11 +76,15 @@ function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   if (!estadoRol) return;
   if (!anunciar) {
     estadoRol.textContent = "";
+    estadoRol.hidden = true;
     return;
   }
-  estadoRol.textContent = esDomiciliario
-    ? window.tSeguro("js.residente.rol_domiciliario_anuncio")
-    : window.tSeguro("js.residente.rol_contacto_obligatorio_anuncio");
+  const clave = esDomiciliario
+    ? "js.residente.rol_domiciliario_anuncio"
+    : "js.residente.rol_contacto_obligatorio_anuncio";
+  estadoRol.textContent =
+    typeof window.tSeguro === "function" ? window.tSeguro(clave) : clave;
+  estadoRol.hidden = false;
 }
 
 if (rolSelect) {

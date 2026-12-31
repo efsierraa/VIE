@@ -51,7 +51,7 @@
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
     <p id="residente-domiciliario-ayuda" class="aviso-opcional" hidden>{{ t('residente.domiciliario_contacto_ayuda') }}</p>
-    <p id="residente-rol-estado" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></p>
+    <p id="residente-rol-estado" class="solo-lector" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <div class="campo">
       <label for="visit-celular">{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
       <input id="visit-celular" name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda">
