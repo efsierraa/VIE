@@ -423,7 +423,12 @@ def estado_efectivo_visita(status, expires_at, ahora=None):
 
 
 def filtro_estado_visita(query, estado, ahora=None):
-    """Aplica un estado efectivo de visita a una consulta SQLAlchemy."""
+    """Aplica un estado efectivo de visita a una consulta SQLAlchemy.
+
+    `estado` debe ser uno de `ESTADOS_VISITA_FILTRO`.
+    """
+    if estado not in ESTADOS_VISITA_FILTRO:
+        raise ValueError(f"Estado de visita no válido: {estado!r}")
     ahora = ahora or utcnow()
     if estado == "vencida":
         return query.filter(

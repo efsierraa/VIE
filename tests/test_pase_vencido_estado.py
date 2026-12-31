@@ -117,6 +117,9 @@ def test_filtro_sql_respeta_limite_exacto():
         pendientes = [v.uuid for v in filtro_estado_visita(base, "pendiente", ahora=ahora).all()]
     assert vencidas == [uuid_exacta]
     assert pendientes == [uuid_futura]
+    with SessionLocal() as db:
+        with pytest.raises(ValueError):
+            filtro_estado_visita(db.query(Visit), "en_porteria", ahora=ahora)
 
 
 def _fila(page: str, marca: str) -> str:

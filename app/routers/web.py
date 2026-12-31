@@ -5087,6 +5087,7 @@ def admin_historial_page(
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             if estado == "vencida":
                 query = query.filter(
+                    Visit.status == "pendiente",
                     Visit.entry_at.is_(None),
                     Visit.expires_at >= start_utc,
                     Visit.expires_at <= end_utc,
@@ -5469,6 +5470,7 @@ def exportar_visitas(
                 i18n.t("export.metodo_identificacion"),
             ]
         )
+        ahora_export = utcnow()
         for v in visits:
             entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(zona)
             salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(zona) if v.exit_at else None
@@ -5486,7 +5488,10 @@ def exportar_visitas(
                     v.tower,
                     v.apartment,
                     names.get(v.resident_id, ""),
-                    etiqueta_estado(estado_efectivo_visita(v.status, v.expires_at), vacio=""),
+                    etiqueta_estado(
+                        estado_efectivo_visita(v.status, v.expires_at, ahora_export),
+                        vacio="",
+                    ),
                     salida.strftime("%H:%M") if salida else "",
                     dur,
                     names.get(v.entry_guard_id, ""),
