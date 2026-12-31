@@ -49,6 +49,9 @@ PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
 # caracteres que el decodificador desplegado no pueda devolver.
 ALFABETO_ARBITRARIO = ALFABETO_APP
+FIRMA_GENERADOR = "lector-ctc-v2:" + hashlib.sha256(
+    (ALFABETO_APP + "|" + ALFABETO_ARBITRARIO).encode("utf-8")
+).hexdigest()[:16]
 HELD_OUT_VIDEOS = {
     "2026-12-26 07-28-18.mp4",
     "2026-12-26 07-28-49.mp4",
@@ -119,7 +122,7 @@ def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) ->
         "arch": "LectorCTC1D",
         "c": int(modelo.c),
         "aux": bool(modelo.aux),
-        "classes": CLASES,
+        "classes": int(modelo.clases),
         "blank": BLANK,
         "T": PASOS_CTC,
         "layers": capas,
@@ -289,11 +292,13 @@ def _cache_coincide(z, argumentos) -> bool:
         "seed_datos", "sinteticos_arbitrarios", "sinteticos_subpixel",
         "sinteticos_base",
     )
-    return all(
+    if not all(
         clave in z.files
         and int(z[clave]) == int(getattr(argumentos, clave))
         for clave in claves
-    )
+    ):
+        return False
+    return "firma_generador" in z.files and str(z["firma_generador"]) == FIRMA_GENERADOR
 
 
 def construir_datos(argumentos, reales):
@@ -330,11 +335,14 @@ def construir_datos(argumentos, reales):
                     sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
                     sinteticos_subpixel=argumentos.sinteticos_subpixel,
                     sinteticos_base=argumentos.sinteticos_base,
+                    firma_generador=FIRMA_GENERADOR,
                 )
             temporal.replace(cache)
         finally:
             if temporal.exists():
                 temporal.unlink()
+    if len(reales["train"]["text"]) == 0:
+        raise ValueError("El split train está vacío; no hay perfiles reales para entrenar")
     rng = np.random.default_rng(argumentos.seed_datos + 1)
     Xr, Yr = aumentar_reales(
         reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
@@ -532,6 +540,8 @@ def politica(lectura_b, lectura_d, umbral):
     rd = lectura_d["puntaje"] if lectura_d else -math.inf
     if tb is not None and tb == td:
         return {"texto": tb, "puntaje": max(rb, rd), "acuerdo": True}
+    if umbral is None:
+        return None
     if tb is not None and rb >= umbral and rb >= rd:
         return {"texto": tb, "puntaje": rb, "acuerdo": False}
     if td is not None and rd >= umbral and rd > rb:
@@ -560,20 +570,24 @@ def resumen_lecturas(lecturas, textos):
 
 
 def calibrar_umbral(val_b, val_d, textos, fp_max=5):
-    candidatos = {-math.inf}
-    for lec in list(val_b) + list(val_d):
-        if lec:
-            candidatos.add(lec["puntaje"])
+    candidatos = sorted({
+        lec["puntaje"]
+        for lec in list(val_b) + list(val_d)
+        if lec is not None
+    }, reverse=True)
     mejor = None
-    for umbral in sorted(candidatos, reverse=True):
+    for umbral in candidatos:
         lecturas = [politica(b, d, umbral) for b, d in zip(val_b, val_d)]
         res = resumen_lecturas(lecturas, textos)
         if res["fp"] <= fp_max:
+            # A igualdad de exactos se conserva el umbral mayor (política más
+            # conservadora), igual que la calibración registrada en E36.
             clave = (res["exactos"], umbral)
             if mejor is None or clave > mejor[0]:
                 mejor = (clave, umbral, res)
     if mejor is None:
-        return -math.inf, {"exactos": 0, "fp": 0, "n": len(textos)}
+        lecturas = [politica(b, d, None) for b, d in zip(val_b, val_d)]
+        return None, resumen_lecturas(lecturas, textos)
     return mejor[1], mejor[2]
 
 
@@ -608,11 +622,15 @@ def evaluar_comparativa(b, d, datos, device, nombre="D2"):
 
 
 def perdida_ctc_aux(logits, aux, yb, targets, lengths):
+    if logits.ndim != 3 or logits.shape[1] != CLASES:
+        raise ValueError(
+            f"Logits CTC inválidos: se esperaba (B, {CLASES}, T), recibido {tuple(logits.shape)}"
+        )
     lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
     ctc = F.ctc_loss(
         lp,
         targets,
-        torch.full((logits.shape[0],), lp.shape[0], dtype=torch.long, device=logits.device),
+        torch.full((logits.shape[0],), logits.shape[2], dtype=torch.long, device=logits.device),
         lengths,
         blank=BLANK,
         zero_infinity=True,
@@ -727,7 +745,8 @@ def entrenar(argumentos):
         greedy_tasa = greedy / max(1, val_n)
         ruta_epoca = None
         if argumentos.guardar_epocas:
-            ruta_epoca = salida.with_name(salida.stem + f"_ep{ep + 1}.pt")
+            base = salida.name.rsplit(".", 1)[0]
+            ruta_epoca = salida.with_name(f"{base}_ep{ep + 1}.pt")
             torch.save({
                 "arch": "LectorCTC1D", "c": modelo.c, "aux": modelo.aux,
                 "state_dict": {k: v.detach().cpu() for k, v in modelo.state_dict().items()},
@@ -796,11 +815,11 @@ def solo_evaluar(argumentos):
     b, d = b.to(device).eval(), d.to(device).eval()
     nombre = Path(argumentos.modelo_eval).stem if argumentos.modelo_eval else "D2"
     comparativa = evaluar_comparativa(b, d, reales, device, nombre=nombre)
-    print(json.dumps(comparativa, indent=2, ensure_ascii=False))
+    print(json.dumps(comparativa, indent=2, ensure_ascii=False, allow_nan=False))
     if argumentos.salida_eval:
         Path(argumentos.salida_eval).parent.mkdir(parents=True, exist_ok=True)
         Path(argumentos.salida_eval).write_text(
-            json.dumps(comparativa, indent=2, ensure_ascii=False) + "\n",
+            json.dumps(comparativa, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8",
         )
 
@@ -809,7 +828,8 @@ def autoverificar_gramatica():
     """Comprueba encoder, beam y validador con un logp sintético."""
     texto = "ABC123"
     secuencia = simbolos_code128b(texto)
-    assert texto_de_simbolos(tuple(secuencia)) == texto
+    if texto_de_simbolos(tuple(secuencia)) != texto:
+        raise AssertionError("texto_de_simbolos rechazó una secuencia válida")
     logp = np.full((len(secuencia) * 2, CLASES), -20.0, dtype=np.float32)
     for i, simbolo in enumerate(secuencia):
         logp[2 * i, simbolo] = 0.0

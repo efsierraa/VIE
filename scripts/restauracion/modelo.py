@@ -106,6 +106,8 @@ class LectorCTC1D(nn.Module):
 
     def __init__(self, c=48, aux=False, clases=108):
         super().__init__()
+        if int(clases) != 108:
+            raise ValueError("LectorCTC1D fija 108 clases por el contrato de lector_ctc.js")
         self.c = int(c)
         self.aux = bool(aux)
         self.clases = int(clases)
@@ -135,6 +137,8 @@ class LectorCTC1D(nn.Module):
             self.aux_head = None
 
     def forward(self, x, devolver_aux=False):
+        if x.shape[-1] != 640:
+            raise ValueError(f"LectorCTC1D espera 640 muestras, recibió {x.shape[-1]}")
         h = self.stem(x)
         aux = self.aux_head(h) if self.aux_head is not None else None
         if aux is not None and aux.shape[-1] != x.shape[-1]:
@@ -148,6 +152,8 @@ class LectorCTC1D(nn.Module):
         for bloque in self.bloques2:
             h = bloque(h)
         logits = self.head(h)
+        if logits.shape[-1] != 320:
+            raise ValueError(f"LectorCTC1D debe producir T=320, produjo {logits.shape[-1]}")
         if devolver_aux:
             return logits, aux
         return logits
