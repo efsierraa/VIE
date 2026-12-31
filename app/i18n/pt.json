@@ -3641,7 +3641,7 @@
   "developer.sin_script": "Ative o JavaScript para usar o laboratório de capturas.",
   "plataforma.developer_habilitar_cuenta": "Ativar modo desenvolvedor",
   "comun.copiar_codigo": "Copiar código",
-  "residente.descargar_visita_aria": "Baixar imagem do passe de {nombre} ({codigo})",
+  "residente.descargar_visita_pase": "Baixar imagem do passe de {nombre} ({codigo})",
   "residente.domiciliario_contacto_ayuda": "Para entregadores o celular e o e-mail são opcionais: ao salvar, baixe a imagem do passe e envie pelo chat do app de entrega.",
   "app.imagen_descargada": "Imagem baixada. Você pode anexá-la no seu app de entrega ou mensagens.",
   "app.imagen_compartida": "Menu para salvar ou enviar a imagem aberto.",

@@ -1454,7 +1454,7 @@ function esDispositivoIOS() {
   );
 }
 
-let ultimoAnuncioPase = "";
+const ultimoAnuncioPorElemento = new WeakMap();
 const temporizadoresEstadoPase = new WeakMap();
 
 function anunciarEstadoPase(estadoEl, mensaje, { limpiarEnMs = 4000 } = {}) {
@@ -1466,8 +1466,8 @@ function anunciarEstadoPase(estadoEl, mensaje, { limpiarEnMs = 4000 } = {}) {
     return;
   }
   // VoiceOver omite anuncios idénticos consecutivos aunque la región se vacíe.
-  if (texto === ultimoAnuncioPase) texto += "\u00A0";
-  ultimoAnuncioPase = texto;
+  if (texto === ultimoAnuncioPorElemento.get(estadoEl)) texto += "\u00A0";
+  ultimoAnuncioPorElemento.set(estadoEl, texto);
   estadoEl.textContent = "";
   const escribir = () => {
     estadoEl.textContent = texto;
@@ -1678,16 +1678,20 @@ async function enviarPaseWhatsapp(
   if (urlDescarga) dispararDescargaUrl(urlDescarga, nombreArchivo);
   else if (archivo && !dispararDescargaBlob(archivo, nombreArchivo))
     dispararDescargaUrl(qrDataUri, nombreArchivo);
+  let copiado;
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(texto);
+      copiado = true;
     } else {
-      copiarTextoRespaldo(texto);
+      copiado = copiarTextoRespaldo(texto);
     }
   } catch {
-    copiarTextoRespaldo(texto);
+    copiado = copiarTextoRespaldo(texto);
   }
-  const aviso = traducirAviso("app.compartir_respaldo");
+  const aviso = traducirAviso(
+    copiado ? "app.compartir_respaldo" : "app.imagen_descargada",
+  );
   if (estadoEl) anunciarEstadoPase(estadoEl, aviso, { limpiarEnMs: 6000 });
   else alert(aviso);
 }
@@ -1708,6 +1712,14 @@ function configurarAccionesPase({
     botonDescargar.href = urlDescarga || dataUri || "#";
     botonDescargar.download = nombreArchivo;
     botonDescargar.onclick = (e) => {
+      if (!urlDescarga && !dataUri) {
+        e.preventDefault();
+        anunciarEstadoPase(
+          estadoEl,
+          traducirAviso("app.error_descargar_imagen"),
+        );
+        return;
+      }
       if (
         esDispositivoIOS() &&
         typeof navigator !== "undefined" &&

@@ -3641,7 +3641,7 @@
   "developer.sin_script": "Enable JavaScript to use the capture lab.",
   "plataforma.developer_habilitar_cuenta": "Enable developer mode",
   "comun.copiar_codigo": "Copy code",
-  "residente.descargar_visita_aria": "Download pass image for {nombre} ({codigo})",
+  "residente.descargar_visita_pase": "Download pass image for {nombre} ({codigo})",
   "residente.domiciliario_contacto_ayuda": "Phone and email are optional for delivery couriers: after saving, download the pass image and send it in the delivery app chat.",
   "app.imagen_descargada": "Image downloaded. You can attach it in your delivery or messaging app.",
   "app.imagen_compartida": "Share sheet opened to save or send the image.",

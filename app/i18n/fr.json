@@ -3641,7 +3641,7 @@
   "developer.sin_script": "Activez JavaScript pour utiliser le laboratoire de captures.",
   "plataforma.developer_habilitar_cuenta": "Activer le mode développeur",
   "comun.copiar_codigo": "Copier le code",
-  "residente.descargar_visita_aria": "Télécharger l’image du laissez-passer de {nombre} ({codigo})",
+  "residente.descargar_visita_pase": "Télécharger l’image du laissez-passer de {nombre} ({codigo})",
   "residente.domiciliario_contacto_ayuda": "Pour les livreurs, le téléphone et le courriel sont facultatifs : après l’enregistrement, téléchargez l’image du laissez-passer et envoyez-la dans le clavardage de l’appli de livraison.",
   "app.imagen_descargada": "Image téléchargée. Vous pouvez la joindre dans votre appli de livraison ou de messagerie.",
   "app.imagen_compartida": "Menu ouvert pour enregistrer ou envoyer l’image.",

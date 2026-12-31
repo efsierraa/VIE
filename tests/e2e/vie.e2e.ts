@@ -89,13 +89,17 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   ).toBeVisible();
   const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
   await expect(enlaceDescargar).toBeVisible();
-  await expect(enlaceDescargar).toHaveAttribute(
-    "href",
-    /^\/api\/visits\/[0-9a-f-]{36}\/pass\/imagen$/,
-  );
-  await expect(screen.getByRole("button", "Compartir pase")).toBeVisible();
+  await expect(enlaceDescargar).toHaveAttribute("href", /\/pass\/imagen$/);
+  await enlaceDescargar.tap();
+  await expect(screen.getByText(/Imagen descargada\./)).toBeVisible();
+
   await screen.getByRole("button", "Copiar código").tap();
   await expect(screen.getByText(/Código copiado\./)).toBeVisible();
+
+  await screen.getByRole("button", "Compartir pase").tap();
+  await expect(
+    screen.getByText(/Descargamos la imagen del pase|Imagen descargada\./),
+  ).toBeVisible();
 
   await browser.goto("/residente");
   await expect(

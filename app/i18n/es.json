@@ -3641,7 +3641,7 @@
   "developer.sin_script": "Activa JavaScript para usar el laboratorio de capturas.",
   "plataforma.developer_habilitar_cuenta": "Activar modo developer",
   "comun.copiar_codigo": "Copiar código",
-  "residente.descargar_visita_aria": "Descargar imagen del pase de {nombre} ({codigo})",
+  "residente.descargar_visita_pase": "Descargar imagen del pase de {nombre} ({codigo})",
   "residente.domiciliario_contacto_ayuda": "Para domiciliarios el celular y el correo son opcionales: al guardar puedes descargar la imagen del pase y enviarla por el chat de la app de domicilios.",
   "app.imagen_descargada": "Imagen descargada. Puedes adjuntarla en tu app de domicilios o mensajería.",
   "app.imagen_compartida": "Hoja para guardar o enviar la imagen abierta.",

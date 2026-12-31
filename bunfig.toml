@@ -11,8 +11,8 @@ ignorePatterns = [".agents/", "app/static/js/vendor/"]
 # las plantillas cargan en orden: las definiciones de nivel superior se usan en
 # otros archivos. Los errores atrapados sin usar no son código muerto.
 # varsIgnorePattern lista las definiciones de nivel superior que bun lint marca
-# como no usadas porque su consumidor vive en otro script; los globals que solo
-# consumen archivos concretos se declaran en [[lint.overrides]].
+# como no usadas porque su consumidor vive en otro script; mantener sincronizado
+# con [lint.globals] (los globals de archivos puntuales van en [[lint.overrides]]).
 "no-unused-vars" = ["warn", { caughtErrors = "none", varsIgnorePattern = "^(MS_REINTENTO_CAMARA|TEXTOS_LECTOR_USB|TEXTO_ERROR_.*|TEXTO_LECTOR_USB_.*|anunciarEstadoPase|aplicarFormatoCodigoImg|asignarCampo|avisarEnPagina|camposUbicacion|cerrarEscaner|configurarAccionesPase|configurarReenvioPaseCorreo|conTorreConfigurada|consumirAviso|copiarCodigoPase|crearCapturadorLectorUsb|crearManejadorErroresEscaneo|datosDocumentoVisita|descargarImagenPase|enviarPaseWhatsapp|esErrorLectorBarras|exigirContactoVisita|hayPendiente|iniciarEscanerAmbos|limpiarReenvioPaseCorreo|mostrarAvisoCamara|mostrarErrorEnPagina|normalizarContextoConfirmacion|ocultarAviso|parrafoAvisos|procesarCodigoPorteria|procesarInvitacion|recordarAviso|recordarDestino|selectorFilaUsuario|textoPaseVisita|urlDescargaPaseVisita|validarEmailOpcional|valorCampo)$" }]
 
 [lint.globals]

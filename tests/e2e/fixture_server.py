@@ -55,6 +55,7 @@ from app.utils import utcnow
 
 PASSWORD = os.environ.get("VIE_E2E_ADMIN_PASSWORD") or "clave-e2e-123"
 PASSWORD_GUARDA = os.environ.get("VIE_E2E_GUARDA_PASSWORD") or PASSWORD
+PASSWORD_RESIDENTE = os.environ.get("VIE_E2E_RESIDENTE_PASSWORD") or PASSWORD
 
 
 def preparar_datos() -> None:
@@ -96,7 +97,7 @@ def preparar_datos() -> None:
         )
         residente = User(
             username="e2e_residente",
-            password_hash=hash_password(PASSWORD),
+            password_hash=hash_password(PASSWORD_RESIDENTE),
             nombres="Residente",
             apellidos="E2E",
             role="residente",

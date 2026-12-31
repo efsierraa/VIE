@@ -145,14 +145,38 @@ test("exigirContactoVisita permite domiciliario sin contacto solo con permiso", 
   expect(alertas.length).toBe(2);
 });
 
-test("anunciarEstadoPase evita anuncios repetidos silenciosos en VoiceOver", () => {
+test("anunciarEstadoPase evita anuncios repetidos silenciosos por elemento en VoiceOver", () => {
   const { ctx } = crearContextoApp();
   const anunciar = vm.runInContext("anunciarEstadoPase", ctx);
+  const estadoA = { textContent: "" };
+  const estadoB = { textContent: "" };
+  anunciar(estadoA, "Código copiado.");
+  anunciar(estadoB, "Código copiado.");
+  expect(estadoA.textContent).toBe("Código copiado.");
+  expect(estadoB.textContent).toBe("Código copiado.");
+  anunciar(estadoA, "Código copiado.");
+  expect(estadoA.textContent).toBe("Código copiado.\u00A0");
+});
+
+test("configurarAccionesPase anuncia error si no hay fuente descargable", () => {
+  const { ctx } = crearContextoApp();
+  const configurar = vm.runInContext("configurarAccionesPase", ctx);
   const estado = { textContent: "" };
-  anunciar(estado, "Código copiado.");
-  expect(estado.textContent).toBe("Código copiado.");
-  anunciar(estado, "Código copiado.");
-  expect(estado.textContent).toBe("Código copiado.\u00A0");
+  const boton = { href: "", download: "", onclick: null };
+  configurar({
+    botonDescargar: boton,
+    estadoEl: estado,
+    urlDescarga: "",
+    dataUri: "",
+  });
+  let prevenido = false;
+  boton.onclick({
+    preventDefault() {
+      prevenido = true;
+    },
+  });
+  expect(prevenido).toBe(true);
+  expect(estado.textContent).toBe("app.error_descargar_imagen");
 });
 
 test("copiarCodigoPase usa Clipboard API y anuncia sin alert", async () => {
