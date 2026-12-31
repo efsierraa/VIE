@@ -5,6 +5,8 @@ import torch.nn as nn
 # PASOS_CTC = LARGO_PERFIL / 2 por el único down con stride=2 de LectorCTC1D.
 LARGO_PERFIL = 640
 PASOS_CTC = 320
+if PASOS_CTC * 2 != LARGO_PERFIL:
+    raise RuntimeError("Contrato CTC roto: PASOS_CTC debe ser LARGO_PERFIL/2")
 
 class Bloque(nn.Module):
     def __init__(self, ent, sal, k=5, dil=1):
@@ -107,7 +109,8 @@ class LectorCTC1D(nn.Module):
 
     Formas de salida: `logits` es `(B, clases, T)` (canal primero, como
     Conv1d) y `aux` es `(B, 1, L)` con la longitud del perfil de entrada;
-    con `aux=False`, `aux` es `None`.
+    con `aux=False`, `aux` es `None`. `aux_head` se exporta con nombres
+    posicionales `aux_head.0`/`aux_head.2` que `leerPesos` del JS espera.
     """
 
     def __init__(self, c=48, aux=False, clases=108):
@@ -168,7 +171,8 @@ class LectorCTC1D(nn.Module):
         logits = self.head(h)
         if logits.shape[-1] != PASOS_CTC:
             raise ValueError(
-                f"LectorCTC1D debe producir T={PASOS_CTC}, produjo {logits.shape[-1]}"
+                f"LectorCTC1D debe producir T={PASOS_CTC} (down stride=2 sobre "
+                f"{LARGO_PERFIL}), produjo {logits.shape[-1]}"
             )
         if devolver_aux:
             return logits, aux

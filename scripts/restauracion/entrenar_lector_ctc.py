@@ -50,6 +50,7 @@ PATRON_APP = set(ALFABETO_APP)
 # El beam del lector solo acepta PATRON_APP; no se generan etiquetas con
 # caracteres que el decodificador desplegado no pueda devolver.
 ALFABETO_ARBITRARIO = ALFABETO_APP
+ALFABETO_SUBPIXEL = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
 W_ARBITRARIO = (0.7, 3.0)
 W_SUBPIXEL = (0.7, 1.6)
 W_BASE = (1.15, 3.0)
@@ -57,8 +58,8 @@ LONG_ARBITRARIO = (6, 24)
 LONG_SUBPIXEL = (6, 20)
 FIRMA_GENERADOR = "lector-ctc-v3:" + hashlib.sha256(
     "|".join(str(x) for x in (
-        ALFABETO_APP, ALFABETO_ARBITRARIO, W_ARBITRARIO, W_SUBPIXEL,
-        W_BASE, LONG_ARBITRARIO, LONG_SUBPIXEL,
+        ALFABETO_APP, ALFABETO_ARBITRARIO, ALFABETO_SUBPIXEL,
+        W_ARBITRARIO, W_SUBPIXEL, W_BASE, LONG_ARBITRARIO, LONG_SUBPIXEL,
     )).encode("utf-8")
 ).hexdigest()[:16]
 HELD_OUT_VIDEOS = {
@@ -225,6 +226,12 @@ def cargar_reales(dataset_dir: Path) -> dict:
         "video_id": z["video_id"].astype(str),
         "split": z["split"].astype(str),
     }
+    for texto in salida["text"]:
+        if (
+            not (6 <= len(texto) <= MAX_DATOS)
+            or any(c not in PATRON_APP for c in texto)
+        ):
+            raise ValueError(f"Etiqueta real fuera del contrato del lector: {texto!r}")
     for split in ("train", "val", "test"):
         indice = salida["split"] == split
         salida[split] = {
@@ -266,17 +273,23 @@ def generar_sinteticos(
     t0 = time.time()
     for _ in range(n_arbitrarios):
         texto = texto_aleatorio(rng, ALFABETO_ARBITRARIO, *LONG_ARBITRARIO)
-        x, y, _ = dataset_sintetico.genera_perfil(
-            rng, texto=texto, L=LARGO_PERFIL, w_min=W_ARBITRARIO[0], w_max=W_ARBITRARIO[1]
-        )
+        for intento in range(3):
+            try:
+                x, y, texto = dataset_sintetico.genera_perfil(
+                    rng, texto=texto, L=LARGO_PERFIL,
+                    w_min=W_ARBITRARIO[0], w_max=W_ARBITRARIO[1]
+                )
+                break
+            except ValueError:
+                if intento == 2 or len(texto) <= 6:
+                    raise
+                texto = texto[:max(6, len(texto) - 4)]
         X[i], Y[i], textos[i] = x, y, texto
         i += 1
     # La distribución subpíxel conserva longitudes 6-20 de la receta original;
     # el cubo arbitrario cubre longitudes 6-24.
     for _ in range(n_subpixel):
-        texto = texto_aleatorio(
-            rng, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-", *LONG_SUBPIXEL
-        )
+        texto = texto_aleatorio(rng, ALFABETO_SUBPIXEL, *LONG_SUBPIXEL)
         x, y, _ = dataset_sintetico.genera_perfil(
             rng, texto=texto, L=LARGO_PERFIL, w_min=W_SUBPIXEL[0], w_max=W_SUBPIXEL[1]
         )
@@ -718,10 +731,15 @@ def evaluar_perdida_total(modelo, datos, device):
     total = 0.0
     n = 0
     with torch.no_grad():
-        for x, y, textos, lote in [
-            (datos["val"]["x"], datos["val"]["y"], datos["val"]["text"], 128),
-            (datos["val_sint"]["x"], datos["val_sint"]["y"], datos["val_sint"]["text"], 256),
-        ]:
+        conjuntos = [
+            (datos["val"]["x"], datos["val"]["y"], datos["val"]["text"], 128)
+        ]
+        if "val_sint" in datos:
+            conjuntos.append((
+                datos["val_sint"]["x"], datos["val_sint"]["y"],
+                datos["val_sint"]["text"], 256,
+            ))
+        for x, y, textos, lote in conjuntos:
             targets, lengths = preparar_targets([str(t) for t in textos], device)
             for i in range(0, len(x), lote):
                 xb = torch.from_numpy(x[i:i + lote]).to(device)
@@ -736,6 +754,8 @@ def evaluar_perdida_total(modelo, datos, device):
 
 
 def entrenar(argumentos):
+    if argumentos.epocas < 1:
+        raise ValueError("--epocas debe ser al menos 1")
     if bool(argumentos.exportar_json) != bool(argumentos.exportar_bin):
         raise ValueError("--exportar-json y --exportar-bin deben indicarse juntos")
     torch.manual_seed(argumentos.seed)
@@ -811,6 +831,8 @@ def entrenar(argumentos):
         }
         historial.append(fila)
         print(json.dumps(fila, ensure_ascii=False), flush=True)
+        # Se selecciona por greedy en val para no fijar el umbral durante la
+        # selección; el beam con umbral se mide después con solo_evaluar.
         clave = (greedy_tasa, -val_loss)
         if mejor is None or clave > mejor[0]:
             mejor = (clave, ep + 1, {k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()})
