@@ -930,14 +930,10 @@ td small { color: var(--gris-texto); }
   margin: 0.25rem 0 0.5rem;
 }
 .pase-accion-estado:empty { margin: 0; min-height: 0; }
-#result details,
-#pase-card details,
-#pase-historial-card details {
+.pase-card details {
   margin-top: 0.6rem;
 }
-#result details > summary,
-#pase-card details > summary,
-#pase-historial-card details > summary {
+.pase-card details > summary {
   min-height: 44px;
   padding: 0.65rem 0;
   box-sizing: border-box;

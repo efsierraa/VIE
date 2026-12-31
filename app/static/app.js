@@ -1512,20 +1512,31 @@ function copiarTextoRespaldo(texto) {
   }
 }
 
+function puedeCompartirArchivoEnIOS() {
+  return (
+    esDispositivoIOS() &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.canShare === "function" &&
+    typeof navigator.share === "function"
+  );
+}
+
+async function copiarAlPortapapeles(texto) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* intenta respaldo */
+  }
+  return copiarTextoRespaldo(texto);
+}
+
 async function copiarCodigoPase(codigo, estadoEl) {
   const limpio = String(codigo || "").trim();
   if (!limpio) return false;
-  let copiado;
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(limpio);
-      copiado = true;
-    } else {
-      copiado = copiarTextoRespaldo(limpio);
-    }
-  } catch {
-    copiado = copiarTextoRespaldo(limpio);
-  }
+  const copiado = await copiarAlPortapapeles(limpio);
   anunciarEstadoPase(
     estadoEl,
     traducirAviso(copiado ? "app.codigo_copiado" : "app.error_copiar_codigo"),
@@ -1578,12 +1589,7 @@ async function descargarImagenPase({
 } = {}) {
   // En iPhone/iPad, compartir solo el archivo (sin text) habilita «Guardar imagen»
   // directo en Fotos, que es desde donde apps de domicilios como Rappi adjuntan.
-  if (
-    esDispositivoIOS() &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.canShare === "function" &&
-    typeof navigator.share === "function"
-  ) {
+  if (puedeCompartirArchivoEnIOS()) {
     const archivo = await obtenerArchivoPase({
       urlDescarga,
       dataUri,
@@ -1595,6 +1601,7 @@ async function descargarImagenPase({
         anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_compartida"));
         return true;
       } catch (err) {
+        // Cancelación intencional del usuario: no emitir aviso huérfano en aria-live.
         if (err && err.name === "AbortError") return false;
       }
     }
@@ -1612,7 +1619,9 @@ async function descargarImagenPase({
     anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
     return true;
   }
-  anunciarEstadoPase(estadoEl, traducirAviso("app.error_descargar_imagen"));
+  const errorMsg = traducirAviso("app.error_descargar_imagen");
+  if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+  else alert(errorMsg);
   return false;
 }
 
@@ -1675,20 +1684,23 @@ async function enviarPaseWhatsapp(
     }
   }
   // Respaldo: descargar la imagen + copiar el texto; sin alert si hay región de estado.
-  if (urlDescarga) dispararDescargaUrl(urlDescarga, nombreArchivo);
-  else if (archivo && !dispararDescargaBlob(archivo, nombreArchivo))
-    dispararDescargaUrl(qrDataUri, nombreArchivo);
-  let copiado;
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(texto);
-      copiado = true;
-    } else {
-      copiado = copiarTextoRespaldo(texto);
+  let descargado = false;
+  if (urlDescarga) {
+    dispararDescargaUrl(urlDescarga, nombreArchivo);
+    descargado = true;
+  } else if (archivo) {
+    if (!dispararDescargaBlob(archivo, nombreArchivo)) {
+      dispararDescargaUrl(qrDataUri, nombreArchivo);
     }
-  } catch {
-    copiado = copiarTextoRespaldo(texto);
+    descargado = true;
   }
+  if (!descargado) {
+    const errorMsg = traducirAviso("app.error_descargar_imagen");
+    if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+    else alert(errorMsg);
+    return;
+  }
+  const copiado = await copiarAlPortapapeles(texto);
   const aviso = traducirAviso(
     copiado ? "app.compartir_respaldo" : "app.imagen_descargada",
   );
@@ -1709,43 +1721,29 @@ function configurarAccionesPase({
 } = {}) {
   if (estadoEl) anunciarEstadoPase(estadoEl, "");
   if (botonDescargar) {
-    botonDescargar.href = urlDescarga || dataUri || "#";
-    botonDescargar.download = nombreArchivo;
-    botonDescargar.onclick = (e) => {
-      if (!urlDescarga && !dataUri) {
-        e.preventDefault();
-        anunciarEstadoPase(
-          estadoEl,
-          traducirAviso("app.error_descargar_imagen"),
-        );
-        return;
-      }
-      if (
-        esDispositivoIOS() &&
-        typeof navigator !== "undefined" &&
-        typeof navigator.canShare === "function"
-      ) {
-        e.preventDefault();
-        void descargarImagenPase({
-          urlDescarga,
-          dataUri,
-          nombreArchivo,
-          estadoEl,
-        });
-        return;
-      }
-      if (!urlDescarga && dataUri) {
-        e.preventDefault();
-        void descargarImagenPase({
-          urlDescarga: "",
-          dataUri,
-          nombreArchivo,
-          estadoEl,
-        });
-        return;
-      }
-      anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
-    };
+    const tieneFuente = Boolean(urlDescarga || dataUri);
+    botonDescargar.hidden = !tieneFuente;
+    if (!tieneFuente) {
+      botonDescargar.removeAttribute("href");
+      botonDescargar.removeAttribute("download");
+      botonDescargar.onclick = null;
+    } else {
+      botonDescargar.href = urlDescarga || dataUri;
+      botonDescargar.download = nombreArchivo;
+      botonDescargar.onclick = (e) => {
+        if (puedeCompartirArchivoEnIOS() || !urlDescarga) {
+          e.preventDefault();
+          void descargarImagenPase({
+            urlDescarga,
+            dataUri,
+            nombreArchivo,
+            estadoEl,
+          });
+          return;
+        }
+        anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+      };
+    }
   }
   if (botonCompartir) {
     botonCompartir.onclick = () =>
@@ -1769,11 +1767,13 @@ document.addEventListener("click", (e) => {
       ? e.target.closest("[data-descargar-pase]")
       : null;
   if (!enlace) return;
-  if (
-    !esDispositivoIOS() ||
-    typeof navigator === "undefined" ||
-    typeof navigator.canShare !== "function"
-  ) {
+  const estadoEl = enlace.dataset.estado
+    ? document.getElementById(enlace.dataset.estado)
+    : null;
+  if (!puedeCompartirArchivoEnIOS()) {
+    if (estadoEl) {
+      anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+    }
     return;
   }
   const href = enlace.getAttribute("href") || "";
@@ -1785,6 +1785,7 @@ document.addEventListener("click", (e) => {
       enlace.dataset.archivo ||
       enlace.getAttribute("download") ||
       "pase-vie.png",
+    estadoEl,
   });
 });
 

@@ -77,7 +77,7 @@
   </form>
 </section>
 
-<section id="result" class="card hidden">
+<section id="result" class="card pase-card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h3>{{ t('residente.pase_listo') }}</h3>
   <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
@@ -114,6 +114,7 @@
 
 <h2 id="mis-visitas-titulo">{{ t('residente.mis_visitas') }}</h2>
 <section class="card">
+  <p id="mis-visitas-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
   <div class="table-wrap tabla-wrap-cartas">
   {% if visits %}
   <table class="tabla-cartas">
@@ -131,7 +132,7 @@
           {% if v.status in ("pendiente", "dentro") %}
           <div class="acciones-visita">
             <button type="button" class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>
-            <a class="small" href="/api/visits/{{ v.uuid }}/pass/imagen" download="pase-vie-{{ v.short_code or 'pase' }}.png" data-descargar-pase data-archivo="pase-vie-{{ v.short_code or 'pase' }}.png" aria-label="{{ t('residente.descargar_visita_pase', nombre=v.visitor_name, codigo=(v.short_code or '—')) }}">{{ t('comun.descargar_codigo') }}</a>
+            <a class="small" href="/api/visits/{{ v.uuid }}/pass/imagen" download="pase-vie-{{ v.short_code or 'pase' }}.png" data-descargar-pase data-archivo="pase-vie-{{ v.short_code or 'pase' }}.png" data-estado="mis-visitas-estado" aria-label="{{ t('residente.descargar_visita_pase', nombre=v.visitor_name, codigo=(v.short_code or '—')) }}">{{ t('comun.descargar_codigo') }}</a>
             {% if v.status == "pendiente" %}
             <button type="button" class="small danger" data-cancel="{{ v.uuid }}">{{ t('comun.cancelar') }}</button>
             {% endif %}

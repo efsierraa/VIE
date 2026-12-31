@@ -318,6 +318,7 @@ if (paseHistorialCard) {
   let paseHistorialPedido = 0;
 
   // La tarjeta nunca comparte un pase viejo: se oculta y se limpia antes de pedir otro.
+  // El botón de copiar nace oculto y lo reactiva configurarAccionesPase solo si hay código.
   function ocultarPaseHistorial() {
     paseHistorialCard.classList.add("hidden");
     paseHistorialWa.onclick = null;

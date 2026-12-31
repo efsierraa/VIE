@@ -91,6 +91,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(enlaceDescargar).toBeVisible();
   await expect(enlaceDescargar).toHaveAttribute("href", /\/pass\/imagen$/);
   await enlaceDescargar.tap();
+  await expect(browser).toHaveURL("/residente");
   await expect(screen.getByText(/Imagen descargada\./)).toBeVisible();
 
   await screen.getByRole("button", "Copiar código").tap();

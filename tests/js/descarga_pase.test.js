@@ -158,25 +158,29 @@ test("anunciarEstadoPase evita anuncios repetidos silenciosos por elemento en Vo
   expect(estadoA.textContent).toBe("Código copiado.\u00A0");
 });
 
-test("configurarAccionesPase anuncia error si no hay fuente descargable", () => {
+test("configurarAccionesPase oculta y limpia el enlace si no hay fuente descargable", () => {
   const { ctx } = crearContextoApp();
   const configurar = vm.runInContext("configurarAccionesPase", ctx);
   const estado = { textContent: "" };
-  const boton = { href: "", download: "", onclick: null };
+  const atributosEliminados = [];
+  const boton = {
+    href: "viejo",
+    download: "viejo.png",
+    hidden: false,
+    onclick: () => {},
+    removeAttribute(nombre) {
+      atributosEliminados.push(nombre);
+    },
+  };
   configurar({
     botonDescargar: boton,
     estadoEl: estado,
     urlDescarga: "",
     dataUri: "",
   });
-  let prevenido = false;
-  boton.onclick({
-    preventDefault() {
-      prevenido = true;
-    },
-  });
-  expect(prevenido).toBe(true);
-  expect(estado.textContent).toBe("app.error_descargar_imagen");
+  expect(boton.hidden).toBe(true);
+  expect(boton.onclick).toBeNull();
+  expect(atributosEliminados).toEqual(["href", "download"]);
 });
 
 test("copiarCodigoPase usa Clipboard API y anuncia sin alert", async () => {

@@ -224,7 +224,7 @@
   {% endif %}
 </section>
 
-<section id="pase-historial-card" class="card hidden">
+<section id="pase-historial-card" class="card pase-card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h2 id="pase-historial-titulo"></h2>
   <div class="qr-box"><img id="pase-historial-img" alt=""></div>
@@ -235,7 +235,7 @@
   <div class="row pase-acciones">
     <a id="pase-historial-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
     <button id="pase-historial-wa" type="button" class="secundario">{{ t('comun.enviar_whatsapp') }}</button>
-    <button id="pase-historial-copiar" type="button" class="secundario">{{ t('comun.copiar_codigo') }}</button>
+    <button id="pase-historial-copiar" type="button" class="secundario" hidden>{{ t('comun.copiar_codigo') }}</button>
     <button id="pase-historial-correo" type="button" class="secundario" hidden>{{ t('comun.reenviar_correo') }}</button>
   </div>
   <p id="pase-historial-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
