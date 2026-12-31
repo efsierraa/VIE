@@ -5,15 +5,54 @@ códigos. Sirve para saber qué se probó, qué commit y modelo se usaron, qué 
 métricas salieron y por qué se conservó o descartó un cambio. También registra los
 fracasos: un experimento descartado es información útil y no se borra.
 
+## Enfoque vigente: decodificación directa del perfil a texto (2026-12-30)
+
+La forma vigente de modelar el lector de guías es la **decodificación directa**: un modelo
+recibe el perfil 1D de 640 muestras extraído de la cámara y devuelve directamente la
+secuencia Code128 y el texto. La salida se juzga por la lectura y por sus falsos
+positivos, no por parecerse a un perfil restaurado. Restaurar el perfil y después
+decodificarlo pertenece a la cadena histórica y no es el criterio para seleccionar
+modelos nuevos.
+
+```mermaid
+flowchart LR
+  P[Perfil 1D de 640 muestras] --> D[Modelo decodificador directo]
+  D --> G[Beam con gramática Code128B y checksum]
+  G --> T[Texto y puntaje]
+  B[Red B] --> A[Acuerdo o umbral calibrado]
+  D --> A
+```
+
+Criterios de selección:
+
+- Los candidatos comparados deben producir texto desde el perfil de cámara; un modelo que
+  solo restaura píxeles no entra en la comparación.
+- La métrica primaria es la lectura exacta. También se miden falsos positivos válidos por
+  checksum pero con texto incorrecto, desempeño en validación, test y videos retenidos,
+  tamaño del modelo y costo de inferencia en el navegador.
+- La política de acuerdo y umbral se calibra en validación; el test y los videos retenidos
+  no se usan para elegir el checkpoint ni el umbral.
+- La cadena U-Net anterior se conserva solo como respaldo de reversión y como control
+  histórico; no define la arquitectura de los modelos nuevos.
+
+El punto de partida es el lector directo CTC 1D: las redes B2 y D2 procesan el perfil
+normalizado y el beam restringido por Code128B, checksum y parada produce el texto. D2
+(CNN-CTC con cabeza auxiliar de perfil) es el mejor modelo individual en test y videos
+retenidos, y el acuerdo B2+D2 es la política que controla los falsos positivos. El
+dataset vigente es `2026-12-30.18` (2 270 perfiles reales de 23 videos; 1 783 train /
+270 val / 217 test). El reentrenamiento de D2 sobre `.18` se documenta en E36: los
+reintentos D3, D3b y D3c no superaron la línea base en validación y B2+D2 sigue
+desplegado.
+
 <!-- HEADLINE-COMPARATIVA-INICIO -->
-## Headline: comparativa del lector (2026-12-27)
+## Headline: comparativa del lector (actualizado 2026-12-30)
 
 La comparativa vigente se midió sobre el dataset `2026-12-27.15` (2 173 perfiles
 reales de 20 videos; 1 699 train / 264 val / 210 test; E29) y compara la cadena
-anterior con la rama directa CTC 1D. El dataset vigente es `2026-12-29.16` (2 254
-perfiles reales de 21 videos; 1 767 train / 270 val / 217 test; E33), que añade 81
-perfiles de una captura de `/developer`; las métricas de esta tabla siguen medidas
-sobre `.15` y quedan provisionales hasta el próximo reentrenamiento. **L0 app** es la
+anterior con la rama directa CTC 1D. El dataset vigente es `2026-12-30.18` (2 270
+perfiles reales de 23 videos; 1 783 train / 270 val / 217 test; E34–E35), que añade
+dos capturas de `/developer`; las métricas de la tabla histórica siguen medidas sobre
+`.15` y la línea base vigente sobre `.18` está en E36. **L0 app** es la
 U-Net 32 con receta v22 reentrenada sobre `.15`
 (E30) y evaluada con el lector completo de la app (candidatos duros y blandos), que
 lee 102/264 en val, 64/210 en test y 11/65 en los nuevos held-out. **B** y **D** son
@@ -36,19 +75,38 @@ pero con texto incorrecto.
 | **Acuerdo B2+D2 (umbral -0,316)** | 815 833 | 3,26 | **179 (67,8 %) / 5** | **117 (55,7 %) / 9** | **38 (58,5 %) / 1** | **0,507 / 0,532** |
 
 **Modelo vigente: acuerdo B2+D2** (dos modelos CTC 1D de 406 140 y 409 693
-parámetros; 3,26 MB frente a 3,67 MB de L0 y a la cadena anterior). Sobre
-val+test+held-out (539 perfiles) lee 334 exactos (62,0 %) frente a 177 (32,8 %) de
-L0; los FP totales empatan 15/539 (2,78 %) con L0 app (val 5 vs 5, test 9 vs 8,
-held-out 1 vs 2). Bajo el umbral calibrado solo en validación, el conjunto gana y la
-diferencia de test es de un perfil. La corrida JS pura desde `x_raw` (E32) mueve test
-a 119/210 con FP 10 y deja val y held-out iguales; el total de FP queda 16/539 frente
-a 15/539 de L0.
+parámetros; 3,26 MB frente a 3,67 MB de L0 y a la cadena anterior). En la medición
+histórica `.15`, sobre val+test+held-out (539 perfiles) lee 334 exactos (62,0 %) frente
+a 177 (32,8 %) de L0; los FP totales empatan 15/539 (2,78 %) con L0 app (val 5 vs 5,
+test 9 vs 8, held-out 1 vs 2). Bajo el umbral calibrado solo en validación, el conjunto
+gana y la diferencia de test es de un perfil. La corrida JS pura desde `x_raw` (E32)
+mueve test a 119/210 con FP 10 y deja val y held-out iguales; el total de FP queda
+16/539 frente a 15/539 de L0.
 
-Límites: `07-28-18` sigue con lectura baja (1/5 en held-out) y el logro es sobre el
-perfil crudo; las capturas `3ffbdc91` (2/9) y `07-28-49` (8/20) aún quedan detrás de
-`07-29-19` (21/25) y `bd2c9e06` (6/6). **C3** (clasificador 107 símbolos) no se
-implementó porque B/D funcionan; **C4** (Transformer) queda diferido; el oráculo de
-geometría (E30) descartó la rama A/C2.
+**Línea base reevaluada sobre `2026-12-30.18` (E36):** el par B2+D2 se mantiene como
+modelo vigente. Los reintentos D3 con más datos y tres mezclas de entrenamiento no
+superaron la línea base en validación y quedaron descartados; no se cambiaron los pesos
+desplegados.
+
+| Modelo | Params | Val 270: exactos / FP | Test 217: exactos / FP | Held-out 78: exactos / FP |
+|---|---:|---:|---:|---:|
+| B2 | 406 140 | 172 / 26 | 108 / 27 | 35 / 12 |
+| D2 | 409 693 | 171 / 30 | 121 / 24 | 38 / 10 |
+| **Acuerdo B2+D2 (umbral -0,2018)** | 815 833 | **169 / 4** | **111 / 4** | **36 / 5** |
+| D3 (mezcla arbitraria, acuerdo) | 815 833 | 167 / 4 | 119 / 8 | 36 / 3 |
+| D3b (mezcla original, acuerdo) | 815 833 | 164 / 4 | 116 / 5 | 37 / 3 |
+| D3c (4 épocas, lr 1e-4, acuerdo) | 815 833 | 168 / 5 | 120 / 9 | 35 / 4 |
+
+![Línea base y reintentos del lector CTC directo](evidencia/lector-ctc-linea-base-reintentos-2026-12-30.png)
+
+
+Límites de la comparativa `.18`: los perfiles nuevos son solo de entrenamiento, la
+lectura se midió en Python con el beam equivalente al lector JS y los reintentos no
+se exportaron porque no superaron validación. En la tabla histórica `.15`, `07-28-18`
+sigue con lectura baja (1/5 en held-out); las capturas `3ffbdc91` (2/9) y `07-28-49`
+(8/20) quedan detrás de `07-29-19` (21/25) y `bd2c9e06` (6/6). **C3** (clasificador 107
+símbolos) no se implementó porque B/D funcionan; **C4** (Transformer) queda diferido; el
+oráculo de geometría (E30) descartó la rama A/C2.
 
 ![Comparativa del lector directo CTC 1D frente a L0](evidencia/lector-ctc-comparativa-2026-12-27.png)
 
@@ -91,11 +149,11 @@ con Compuesta 0.7440, mCA 0.7855, Peor corrupción
 0.7998. DSR limpio en el
 subconjunto: 0.521 (FP 0.021; F1 0.676).
 
-> **Datos vigentes:** el dataset `2026-12-29.16` incorpora 81 perfiles reales
-> de una captura de `/developer` (total 2 254 reales; 1 767 train / 270 val /
-> 217 test; E33). La tabla y la gráfica siguen medidas sobre `2026-12-26.13`
-> (208 test y 251 perfiles nuevos); no se reentrenó ningún modelo en este cambio,
-> así que las métricas de modelos para los splits `.14`, `.15` y `.16` quedan
+> **Datos vigentes:** el dataset `2026-12-30.18` incorpora dos capturas de
+> `/developer` con 16 perfiles reales nuevos (total 2 270 reales; 1 783 train /
+> 270 val / 217 test; E34–E35). La tabla y la gráfica siguen medidas sobre
+> `2026-12-26.13` (208 test y 251 perfiles nuevos); no se reentrenó ningún modelo en
+> este cambio, así que las métricas de modelos para los splits `.14` a `.18` quedan
 > provisionales hasta el próximo entrenamiento.
 
 ![Comparativa de robustez y generalización de los modelos de restauración](evidencia/restauracion-robustez-2026-12-26.png)
@@ -177,6 +235,8 @@ flowchart LR
   D13[Dataset .14 · 2129 perfiles · captura developer 48921117900] --> DATOS
   D14[Dataset .15 · 2173 perfiles · captura developer 798861009405001] --> DATOS
   D15[Dataset .16 · 2254 perfiles · captura developer 3272113006] --> DATOS
+  D16[Dataset .17 · 2257 perfiles · captura developer 48941956856] --> DATOS
+  D17[Dataset .18 · 2270 perfiles · captura developer 48921117494] --> DATOS
 ```
 
 La ruta rápida de producción usa v22 y candidatos soft de umbral ampliado para el
@@ -954,6 +1014,80 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión:** `keep` del dataset `.16`; las métricas de la tabla principal siguen
   siendo las medidas sobre `.15` y quedan pendientes de actualizar con un
   reentrenamiento posterior.
+
+### E34. Dataset `2026-12-30.17`: captura de `/developer` con etiqueta `48941956856`
+
+- **Commit:** el commit que añade el dataset `.17`, la documentación y la prueba del
+  dataset actualizado.
+- **Datos:** captura `8765678c-4d7d-4e34-8c8e-c640851c9844`
+  (`captura-8765678c-4d7d-4e34-8c8e-c640851c9844.webm`, 16,473 s, 640×480,
+  1 511 050 bytes, SHA-256
+  `8afe226f5b3b8cc45efa1380cc08245ae6fa2160a53952d6a466fb05063ac0ac`), etiqueta
+  `48941956856` confirmada explícitamente por el mantenedor antes de la curación. La
+  extracción encontró 3 perfiles y los 3 quedaron curados (3 train / 0 val / 0 test),
+  con tres muestras de cámara y el sidecar catalogado en `raw-material.json`. Total:
+  **2 257 perfiles reales** de veintidós videos (`1 770 train / 270 val / 217 test`).
+- **Métricas:** `datasets/escaneo-guias/validar.py` en verde (2 257 perfiles, muestra
+  sintética reproducible); dry-run previo sin escritura; fila de `developer_captures`
+  actualizada a `label_status = confirmada`, `dataset_version = 2026-12-30.17`. No se
+  entrenó ni evaluó ningún modelo.
+- **Decisión:** `keep` del dataset `.17`; el reentrenamiento queda pendiente para el
+  siguiente intento sobre `.18`.
+
+### E35. Dataset `2026-12-30.18`: captura de `/developer` con etiqueta `48921117494`
+
+- **Commit:** el commit que añade el dataset `.18`, la documentación y la prueba del
+  dataset actualizado.
+- **Datos:** captura `53737bd7-6a5c-4a33-ab9b-771b1d0941d3`
+  (`captura-53737bd7-6a5c-4a33-ab9b-771b1d0941d3.webm`, 14,343 s, 640×480,
+  1 320 759 bytes, SHA-256
+  `ad7f83b6223502ca09983202913cac023e4ac5b7b13594961e1b2c879fed6785`), etiqueta
+  `48921117494` confirmada explícitamente por el mantenedor antes de la curación. La
+  extracción encontró 13 perfiles y los 13 quedaron curados (13 train / 0 val / 0 test),
+  con tres muestras de cámara y el sidecar catalogado en `raw-material.json`. Total:
+  **2 270 perfiles reales** de veintitrés videos (`1 783 train / 270 val / 217 test`).
+- **Métricas:** `datasets/escaneo-guias/validar.py` en verde (2 270 perfiles, 74
+  archivos verificados, muestra sintética reproducible); dry-run previo sin escritura;
+  fila de `developer_captures` actualizada a `label_status = confirmada`,
+  `dataset_version = 2026-12-30.18`. No se entrenó ni evaluó ningún modelo.
+- **Decisión:** `keep` del dataset `.18`; la línea base CTC se volvió a evaluar en E36.
+
+### E36. Línea base CTC sobre `.18` y reintentos D3
+
+- **Commit:** el commit que añade `scripts/restauracion/entrenar_lector_ctc.py`,
+  `LectorCTC1D` en `modelo.py`, este documento y el brief
+  `outputs/deep-research-restauracion-ctc-2026-12-30.md`.
+- **Datos:** `2026-12-30.18` (2 270 reales; 1 783 train / 270 val / 217 test). Held-out
+  son los 78 perfiles val/test de los seis videos con perfiles retenidos. La evaluación
+  se hizo en Python con el mismo beam, gramática Code128B, checksum y política de
+  acuerdo del lector JS; el fixture de regresión coincide con B2 y D2.
+- **Línea base congelada:** B2 172/270 val (FP 26), 108/217 test (FP 27), 35/78
+  held-out (FP 12); D2 171/270 val (FP 30), 121/217 test (FP 24), 38/78 held-out
+  (FP 10). El acuerdo B2+D2, con umbral recalculado en val (`-0,2018`) para FP ≤ 5/270,
+  da 169/270 (FP 4), 111/217 (FP 4) y 36/78 (FP 5).
+- **Reintentos desde D2:** se entrenó D3 con 26 000 sintéticos arbitrarios, 16 000 de
+  baja resolución y 10 000 base (12 épocas, lr 2e-4), y D3b con la mezcla original de
+  4 000 arbitrarios, 24 000 subpíxel y 24 000 base (12 épocas, lr 2e-4). D3c repitió la
+  mezcla original solo 4 épocas con lr 1e-4. Los tres usaron 24 copias aumentadas de
+  los 1 783 perfiles de train, semilla fija y evaluación solo en val/test/held-out.
+- **Resultados (beam; exactos/FP):**
+
+| Modelo | Val 270 | Test 217 | Held-out 78 | Umbral val |
+|---|---:|---:|---:|---:|
+| B2+D2 congelado (línea base) | 169 / 4 | 111 / 4 | 36 / 5 | -0,2018 |
+| D3 (mezcla arbitraria) | 167 / 4 | 119 / 8 | 36 / 3 | -0,2510 |
+| D3b (mezcla original) | 164 / 4 | 116 / 5 | 37 / 3 | -0,1664 |
+| D3c (4 épocas, lr 1e-4) | 168 / 5 | 120 / 9 | 35 / 4 | -0,2549 |
+
+  La lectura greedy en val fue D2 107/270, D3 113/270, D3b 119/270 y D3c 104/270;
+  la mejora greedy no se tradujo en una mejora del beam con gramática. Los checkpoints
+  y las métricas completas quedaron en `ignored/lector-ctc/` y no se exportaron.
+  El proceso de entrenamiento terminó con una violación de acceso después de guardar
+  el checkpoint; al cargarlo de nuevo se verificaron `arch`, `c`, `aux`, época y
+  métricas completas.
+- **Decisión:** `descartado` D3, D3b y D3c; `keep` de B2+D2 como modelo vigente. Ninguna
+  variante superó la línea base en validación, así que no se cambiaron los pesos de
+  `app/static/modelo_lector_ctc_{b,d}.*` ni el umbral del lector.
 
 ## Headline: estabilización de imagen (2026-12-26)
 

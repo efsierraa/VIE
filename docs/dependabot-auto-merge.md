@@ -50,7 +50,7 @@ Pillow 13.0.0 no tiene versión corregida publicada (`fixed_in: []`; la última 
 
 ## Qué no cubre
 
-OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Como en cualquier PR, solo se ejecuta si un mantenedor la invoca comentando `/open-code-review` o `@open-code-review`; abrir el PR de Dependabot no la dispara. El mecanismo está en [`docs/revision-opencode-review.md`](revision-opencode-review.md).
+OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Como en cualquier PR, solo se ejecuta si un mantenedor la invoca comentando `@open-code-review` (o `/open-code-review` si el shell no convierte la barra en una ruta); abrir el PR de Dependabot no la dispara. El mecanismo está en [`docs/revision-opencode-review.md`](revision-opencode-review.md).
 
 El CI no levanta un despliegue de vista previa ni ejecuta pruebas de navegador. Las versiones quedan fijadas en `uv.lock`: el CI instala con `uv sync --frozen` y Railpack construye desde `pyproject.toml` y `uv.lock`, así que Railway instala las mismas versiones probadas en la PR.
 

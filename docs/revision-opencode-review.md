@@ -6,16 +6,24 @@
 
 Cada ejecución manda el diff al proveedor del modelo y consume presupuesto. Si el workflow se disparara al abrir o actualizar cada PR, cualquier cambio —incluidos PRs de forks y de Dependabot— gastaría presupuesto sin que nadie lo haya pedido, y un participante sin permisos de mantenimiento podría provocar ejecuciones comentando en la PR. Por eso la revisión solo arranca con un comentario explícito de una cuenta con permiso de mantenedor.
 
-La revisión sigue siendo parte obligatoria y automática del flujo de cada PR: el mantenedor autoriza explícitamente a sus agentes y orquestador a invocarla en su nombre usando su cuenta (`mapacho314`). Tras abrir o actualizar una PR, y tras cada push, el agente comenta `/open-code-review` o `@open-code-review`; el workflow lo acepta porque la cuenta tiene permiso de mantenedor. El mantenedor no tiene que intervenir en cada ronda. El guardrail es únicamente que solo una cuenta de mantenedor (`admin`, `maintain` o `write`) puede invocarlo: no se permite que terceros ni PRs no autorizadas lo disparen automáticamente.
+La revisión sigue siendo parte obligatoria y automática del flujo de cada PR: el mantenedor autoriza explícitamente a sus agentes y orquestador a invocarla en su nombre usando su cuenta (`mapacho314`). Tras abrir o actualizar una PR, y tras cada push, el agente comenta `@open-code-review`; el workflow lo acepta porque la cuenta tiene permiso de mantenedor. El mantenedor no tiene que intervenir en cada ronda. El guardrail es únicamente que solo una cuenta de mantenedor (`admin`, `maintain` o `write`) puede invocarlo: no se permite que terceros ni PRs no autorizadas lo disparen automáticamente.
 
 ## Cómo se invoca
 
 Un mantenedor, o un agente u orquestador autorizado que comenta con la cuenta del mantenedor, escribe en la PR un comentario que empiece por una de estas dos formas:
 
-- `/open-code-review`
-- `@open-code-review`
+- `@open-code-review` (recomendada, también en Windows)
+- `/open-code-review` (solo si el shell no convierte la barra inicial en una ruta)
 
 Puede llevar texto después del comando. El comentario debe estar en una PR; un comentario en un issue común no dispara nada.
+
+En Git Bash/MSYS de Windows, pasar `/open-code-review` como argumento de `gh pr comment --body` puede convertirse en `C:/Program Files/Git/open-code-review`; el workflow no lo reconoce y la revisión queda omitida. Para evitarlo usa:
+
+```powershell
+gh pr comment <N> --body "@open-code-review"
+```
+
+Si necesitas el comando con barra, usa `MSYS_NO_PATHCONV=1 gh pr comment <N> --body "/open-code-review"` o la API de GitHub.
 
 ```mermaid
 flowchart TD
@@ -23,7 +31,7 @@ flowchart TD
     B -- No --> Z[Ignorar]
     B -- Sí --> C{¿Autor es bot?}
     C -- Sí --> Z
-    C -- No --> D{¿Empieza por /open-code-review<br/>o @open-code-review?}
+    C -- No --> D{¿Empieza por @open-code-review<br/>o /open-code-review?}
     D -- No --> Z
     D -- Sí --> E[Job permisos:<br/>getCollaboratorPermissionLevel]
     E --> F{¿admin, maintain o write?}
@@ -71,7 +79,7 @@ El workflow no hace `actions/checkout` ni lee archivos locales del PR: el paso p
 ## Ciclo de revisión por ronda
 
 1. El agente abre o actualiza la PR.
-2. El agente comenta `/open-code-review` o `@open-code-review` en la PR con la cuenta del mantenedor.
+2. El agente comenta `@open-code-review` en la PR con la cuenta del mantenedor (en Windows evita `/open-code-review` por la conversión de rutas de Git Bash).
 3. OpenCodeReview publica los hallazgos; el agente los corrige, responde cada hilo y lo resuelve.
 4. El agente sube los cambios y repite desde el paso 2 hasta que no queden hallazgos abiertos.
 
