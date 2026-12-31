@@ -458,6 +458,10 @@ button, .button {
   text-align: center;
 }
 button:hover, .button:hover { background: var(--verde-oscuro); }
+button:focus-visible, .button:focus-visible {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 2px;
+}
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Acción secundaria: contorno sobre fondo claro, para no competir con la primaria */
 button.secundario,
@@ -895,9 +899,81 @@ td small { color: var(--gris-texto); }
   .camara-vista .reader:not(:empty)::after { transition: none; }
   .camara-contenedor[data-zoom-modo="digital"] video { transition: none; }
 }
-.qr-box { text-align: center; margin: 0.5rem 0; }
-.qr-box img { width: 220px; height: auto; border: 1px solid var(--gris-borde); border-radius: 8px; }
+.qr-box { text-align: center; margin: 0.65rem 0; }
+.qr-box img {
+  display: block;
+  margin: 0 auto;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  /* Evita que el modo Alto Contraste de Windows invierta el fondo blanco y rompa el escaneo. */
+  forced-color-adjust: none;
+}
 .qr-box img.formato-barras { width: 100%; max-width: 340px; }
+.pase-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.85rem 0 0.5rem;
+}
+.pase-acciones > button,
+.pase-acciones > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.pase-accion-estado {
+  min-height: 1.25rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.pase-accion-estado:empty { margin: 0; min-height: 0; }
+.pase-card details {
+  margin-top: 0.6rem;
+}
+.pase-card details > summary {
+  min-height: 44px;
+  padding: 0.65rem 0;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.acciones-visita {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+.acciones-visita .small { margin-right: 0; }
+.acciones-visita .danger { margin-left: auto; }
+@media (max-width: 640px) {
+  .pase-acciones {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+  .pase-acciones > button,
+  .pase-acciones > .button {
+    width: 100%;
+  }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .cerrar-tarjeta {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    top: 0.25rem;
+    right: 0.25rem;
+  }
+  .card:has(> .cerrar-tarjeta) > h2,
+  .card:has(> .cerrar-tarjeta) > h3 {
+    padding-right: 2.75rem;
+  }
+}
 .token {
   display: block;
   word-break: break-all;
@@ -1144,7 +1220,10 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-qr {
   display: block;
   width: 200px;
+  max-width: 100%;
   margin: 0.5rem auto;
+  background: #fff;
+  forced-color-adjust: none;
 }
 .pkg-qr.formato-barras { width: 100%; max-width: 340px; height: auto; }
 .pkg-preview-boton {

@@ -10,7 +10,12 @@ encanador, um familiar ou um fornecedor. Antes, o formulário só oferecia «Vis
 «Entregador»; agora há uma lista de categorias frequentes e a opção **Outro** com um
 detalhe editável para os casos que não se encaixam.
 
-A função **não** concede permissões nem muda o fluxo do QR: somente classifica a visita.
+A função **não** concede permissões nem muda a validação na portaria: classifica a
+visita. Como única exceção operacional no cadastro do morador (`/residente`), escolher
+**Entregador ou mensageiro** (`domiciliario`) torna o celular e o e-mail opcionais para
+baixar a imagem PNG e enviar pelo chat de apps de entrega (como Rappi), e sugere
+vigência de `2` horas se ela não foi alterada manualmente; os demais papéis e as
+entradas manuais presenciais na portaria mantêm o contato obrigatório.
 
 ## Categorias padrão
 

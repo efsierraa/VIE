@@ -44,7 +44,7 @@
   <div id="result-body" aria-live="polite"></div>
 </section>
 
-<h2>{{ t('guarda.visitas_activas') }}</h2>
+<h2 id="guarda-activas-titulo">{{ t('guarda.visitas_activas') }}</h2>
 <section class="card">
   <p class="hint">{{ t('guarda.ayuda_activas') }}</p>
   <form method="get" action="/guarda" class="form inline">
@@ -52,10 +52,10 @@
     <input id="q-activas" name="q_activas" value="{{ f_q_activas }}" placeholder="{{ t('guarda.buscar_visitante_placeholder') }}" autocomplete="off">
     <button type="submit">{{ t('comun.buscar') }}</button>
   </form>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="guarda-activas-titulo">
   {% if activas %}
   <table>
-    <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.vence') }}</th><th>{{ t('guarda.estado') }}</th><th></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.vence') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in activas %}
     <tr>
@@ -112,12 +112,12 @@
   </form>
 </details>
 
-<h2>{{ t('guarda.ingresos_hoy') }}</h2>
+<h2 id="guarda-ingresos-titulo">{{ t('guarda.ingresos_hoy') }}</h2>
 <section class="card">
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="guarda-ingresos-titulo">
   {% if visits %}
   <table>
-    <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('comun.asunto') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('guarda.estado') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.salida') }}</th><th>{{ t('piscina.duracion') }}</th><th>{{ t('piscina.registro') }}</th><th></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('comun.visitante') }}</th><th scope="col">{{ t('comun.asunto') }}</th><th scope="col">{{ t('guarda.destino') }}</th><th scope="col">{{ t('guarda.estado') }}</th><th scope="col">{{ t('guarda.entrada') }}</th><th scope="col">{{ t('guarda.salida') }}</th><th scope="col">{{ t('piscina.duracion') }}</th><th scope="col">{{ t('piscina.registro') }}</th><th scope="col"><span class="solo-lector">{{ t('comun.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
@@ -177,18 +177,20 @@
   </form>
 </section>
 
-<section id="pase-card" class="card hidden" role="status" aria-live="polite">
+<section id="pase-card" class="card pase-card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pase-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h2>{{ t('guarda.pase_visita') }}</h2>
   <div class="qr-box"><img id="pase-img" alt="{{ t('comun.codigo_visita') }}"></div>
   <p class="short-code">{{ t('comun.codigo_porteria') }} <strong id="pase-codigo"></strong></p>
   <p class="hint" id="pase-correo-estado" hidden></p>
   <p class="hint">{{ t('guarda.pase_ayuda') }}</p>
-  <div class="row">
-    <button id="pase-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
-    <button id="pase-correo" type="button" hidden>{{ t('comun.reenviar_correo') }}</button>
-    <a id="pase-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
+  <div class="row pase-acciones">
+    <a id="pase-descargar" class="button">{{ t('comun.descargar_codigo') }}</a>
+    <button id="pase-wa" type="button" class="secundario">{{ t('comun.enviar_whatsapp') }}</button>
+    <button id="pase-copiar-codigo" type="button" class="secundario">{{ t('comun.copiar_codigo') }}</button>
+    <button id="pase-correo" type="button" class="secundario" hidden>{{ t('comun.reenviar_correo') }}</button>
   </div>
+  <p id="pase-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
 </section>
 {% include "_configuracion_camara.html" %}
 {% endblock %}

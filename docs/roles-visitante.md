@@ -10,7 +10,12 @@ familiar o un proveedor. Antes el formulario solo ofrecía «Visitante» y «Dom
 ahora hay una lista de categorías frecuentes y la opción **Otro** con un detalle
 editable para los casos que no encajan.
 
-El rol **no** concede permisos ni cambia el flujo del QR: solo clasifica la visita.
+El rol **no** concede permisos ni cambia la validación del pase en portería: clasifica la
+visita. Como única excepción operativa en el alta de residente (`/residente`), elegir
+**Domiciliario o mensajero** (`domiciliario`) hace opcionales el celular y el correo para
+descargar la imagen PNG y enviarla por el chat de apps de domicilios (como Rappi), y
+sugiere una vigencia de `2` horas si no se cambió manualmente; los demás roles y los
+ingresos manuales presenciales en portería conservan el contacto obligatorio.
 
 ## Categorías predeterminadas
 

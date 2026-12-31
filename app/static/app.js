@@ -1299,8 +1299,14 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Valida que quede al menos un contacto de visita y avisa con el texto del
-// backend; devuelve true si el formulario puede enviarse.
-function exigirContactoVisita(celular, email) {
+// backend; devuelve true si el formulario puede enviarse. Para domiciliarios
+// en alta o edición de residente, celular y correo son opcionales.
+function exigirContactoVisita(
+  celular,
+  email,
+  { rol = "", permitirDomiciliarioSinContacto = false } = {},
+) {
+  if (permitirDomiciliarioSinContacto && rol === "domiciliario") return true;
   if (String(celular || "").trim() || String(email || "").trim()) return true;
   alert(traducirAviso("error.api.contacto_visita_obligatorio"));
   return false;
@@ -1419,9 +1425,9 @@ function configurarReenvioPaseCorreo({
   };
 }
 
-// --- Envío del pase por WhatsApp: imagen (pase con leyenda) y texto juntos ---
-// Usa la hoja de compartir del celular: imagen + texto van en un solo envío y
-// el usuario elige el chat. Sin soporte: descarga + texto copiado, jamás a medias.
+// --- Descarga, copiado y envío del pase (apps de domicilios y mensajería) ---
+// Un solo helper gobierna las cuatro superficies de pase: residente, guarda
+// (tarjeta e ingreso manual) e historial de administración.
 function dataUriToFile(dataUri, filename) {
   const [meta, b64] = dataUri.split(",");
   const mime = meta.match(/data:(.*?);/)[1];
@@ -1431,7 +1437,227 @@ function dataUriToFile(dataUri, filename) {
   return new File([bytes], filename, { type: mime });
 }
 
-// Texto del pase de visita para WhatsApp. Los separadores viven aquí, no en
+function urlDescargaPaseVisita(uuid) {
+  const valor = String(uuid || "");
+  if (!UUID_RE.test(valor)) return "";
+  return "/api/visits/" + encodeURIComponent(valor) + "/pass/imagen";
+}
+
+function esDispositivoIOS() {
+  if (typeof navigator === "undefined") return false;
+  const ua = String(navigator.userAgent || "");
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  if (
+    "userAgentData" in navigator &&
+    navigator.userAgentData &&
+    typeof navigator.userAgentData === "object" &&
+    "platform" in navigator.userAgentData &&
+    String(navigator.userAgentData.platform || "") === "iOS"
+  ) {
+    return true;
+  }
+  return (
+    navigator.platform === "MacIntel" &&
+    typeof navigator.maxTouchPoints === "number" &&
+    navigator.maxTouchPoints > 1
+  );
+}
+
+const ultimoAnuncioPorElemento = new WeakMap();
+const temporizadoresEstadoPase = new WeakMap();
+
+function anunciarEstadoPase(estadoEl, mensaje, { limpiarEnMs = 4000 } = {}) {
+  if (!estadoEl) return;
+  clearTimeout(temporizadoresEstadoPase.get(estadoEl));
+  let texto = String(mensaje || "").trim();
+  if (!texto) {
+    estadoEl.textContent = "";
+    return;
+  }
+  // VoiceOver omite anuncios idénticos consecutivos aunque la región se vacíe.
+  if (texto === ultimoAnuncioPorElemento.get(estadoEl)) texto += "\u00A0";
+  ultimoAnuncioPorElemento.set(estadoEl, texto);
+  estadoEl.textContent = "";
+  const escribir = () => {
+    estadoEl.textContent = texto;
+  };
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(escribir);
+  else escribir();
+  if (limpiarEnMs > 0) {
+    temporizadoresEstadoPase.set(
+      estadoEl,
+      setTimeout(() => {
+        estadoEl.textContent = "";
+      }, limpiarEnMs),
+    );
+  }
+}
+
+function copiarTextoRespaldo(texto) {
+  if (typeof document === "undefined" || !document.body) return false;
+  const focoPrevio = document.activeElement;
+  const campo = document.createElement("textarea");
+  campo.value = texto;
+  campo.setAttribute("readonly", "");
+  campo.setAttribute("aria-hidden", "true");
+  campo.style.position = "fixed";
+  campo.style.top = "0";
+  campo.style.opacity = "0";
+  campo.style.pointerEvents = "none";
+  document.body.appendChild(campo);
+  campo.select();
+  try {
+    return typeof document.execCommand === "function"
+      ? Boolean(document.execCommand("copy"))
+      : false;
+  } finally {
+    campo.remove();
+    if (focoPrevio && typeof focoPrevio.focus === "function") {
+      try {
+        focoPrevio.focus({ preventScroll: true });
+      } catch {
+        /* sin foco restaurable */
+      }
+    }
+  }
+}
+
+function puedeCompartirArchivoEnIOS() {
+  return (
+    esDispositivoIOS() &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.canShare === "function" &&
+    typeof navigator.share === "function"
+  );
+}
+
+async function copiarAlPortapapeles(texto) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* intenta respaldo */
+  }
+  return copiarTextoRespaldo(texto);
+}
+
+async function copiarCodigoPase(codigo, estadoEl) {
+  const limpio = String(codigo || "").trim();
+  if (!limpio) return false;
+  const copiado = await copiarAlPortapapeles(limpio);
+  anunciarEstadoPase(
+    estadoEl,
+    traducirAviso(copiado ? "app.codigo_copiado" : "app.error_copiar_codigo"),
+  );
+  return copiado;
+}
+
+const NOMBRE_ARCHIVO_PASE = "pase-vie.png";
+
+function dispararDescargaUrl(url, nombreArchivo) {
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombreArchivo || NOMBRE_ARCHIVO_PASE;
+  enlace.style.display = "none";
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+}
+
+function dispararDescargaBlob(blob, nombreArchivo) {
+  if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    return false;
+  }
+  const objUrl = URL.createObjectURL(blob);
+  dispararDescargaUrl(objUrl, nombreArchivo);
+  setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+  return true;
+}
+
+async function obtenerArchivoPase({ urlDescarga, dataUri, nombreArchivo }) {
+  const nombre = nombreArchivo || NOMBRE_ARCHIVO_PASE;
+  if (urlDescarga && typeof fetch === "function") {
+    try {
+      const r = await fetch(urlDescarga, { credentials: "same-origin" });
+      if (r.ok) {
+        const blob = await r.blob();
+        return {
+          archivo: new File([blob], nombre, { type: blob.type || "image/png" }),
+          rechazado: false,
+        };
+      }
+      console.warn("descarga fresca del pase rechazada:", r.status);
+      if (r.status >= 400 && r.status < 500) {
+        return { archivo: null, rechazado: true };
+      }
+    } catch (err) {
+      console.warn("descarga fresca del pase no disponible:", err);
+    }
+  }
+  if (dataUri) {
+    return { archivo: dataUriToFile(dataUri, nombre), rechazado: false };
+  }
+  return { archivo: null, rechazado: false };
+}
+
+async function descargarImagenPase({
+  urlDescarga = "",
+  dataUri = "",
+  nombreArchivo = NOMBRE_ARCHIVO_PASE,
+  estadoEl = null,
+} = {}) {
+  // En iPhone/iPad, compartir solo el archivo (sin text) habilita «Guardar imagen»
+  // directo en Fotos, que es desde donde apps de domicilios como Rappi adjuntan.
+  if (puedeCompartirArchivoEnIOS()) {
+    const { archivo, rechazado } = await obtenerArchivoPase({
+      urlDescarga,
+      dataUri,
+      nombreArchivo,
+    });
+    if (rechazado) {
+      const errorMsg = traducirAviso("app.error_descargar_imagen");
+      if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+      else alert(errorMsg);
+      return false;
+    }
+    if (archivo && navigator.canShare({ files: [archivo] })) {
+      try {
+        await navigator.share({ files: [archivo] });
+        anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_compartida"));
+        return true;
+      } catch (err) {
+        // Cancelación intencional del usuario: no emitir aviso huérfano en aria-live.
+        if (err && err.name === "AbortError") return false;
+      }
+    }
+    if (archivo && dispararDescargaBlob(archivo, nombreArchivo)) {
+      anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+      return true;
+    }
+  }
+  if (urlDescarga) {
+    dispararDescargaUrl(urlDescarga, nombreArchivo);
+    anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+    return true;
+  }
+  if (dataUri) {
+    const archivo = dataUriToFile(dataUri, nombreArchivo);
+    if (!dispararDescargaBlob(archivo, nombreArchivo)) {
+      dispararDescargaUrl(dataUri, nombreArchivo);
+    }
+    anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+    return true;
+  }
+  const errorMsg = traducirAviso("app.error_descargar_imagen");
+  if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+  else alert(errorMsg);
+  return false;
+}
+
+// Texto del pase de visita para compartir. Los separadores viven aquí, no en
 // las traducciones, para que cambiar el copy no rompa el formato.
 function lineaPase(valor) {
   return String(valor || "")
@@ -1465,9 +1691,29 @@ function textoPaseVisita(v, { codigo = "", pie = "" } = {}) {
   return lineas.join("\n");
 }
 
-async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
-  const archivo = dataUriToFile(qrDataUri, nombreArchivo);
-  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+async function enviarPaseWhatsapp(
+  qrDataUri,
+  texto,
+  nombreArchivo,
+  { estadoEl = null, urlDescarga = "" } = {},
+) {
+  const { archivo, rechazado } = await obtenerArchivoPase({
+    urlDescarga,
+    dataUri: qrDataUri,
+    nombreArchivo,
+  });
+  if (rechazado) {
+    const errorMsg = traducirAviso("app.error_descargar_imagen");
+    if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+    else alert(errorMsg);
+    return;
+  }
+  if (
+    archivo &&
+    typeof navigator !== "undefined" &&
+    navigator.canShare &&
+    navigator.canShare({ files: [archivo] })
+  ) {
     try {
       await navigator.share({ files: [archivo], text: texto });
       return;
@@ -1475,18 +1721,114 @@ async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
       if (err && err.name === "AbortError") return;
     }
   }
-  // Respaldo: descargar el QR (con leyenda impresa) + texto copiado; nunca a medias
-  const enlace = document.createElement("a");
-  enlace.href = qrDataUri;
-  enlace.download = nombreArchivo;
-  enlace.click();
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch {
-    /* sin portapapeles no hay alternativa */
+  // Respaldo: descargar la imagen + copiar el texto; sin alert si hay región de estado.
+  let descargado = false;
+  if (urlDescarga) {
+    dispararDescargaUrl(urlDescarga, nombreArchivo);
+    descargado = true;
+  } else if (archivo) {
+    if (!dispararDescargaBlob(archivo, nombreArchivo)) {
+      dispararDescargaUrl(qrDataUri, nombreArchivo);
+    }
+    descargado = true;
   }
-  alert(window.t("app.compartir_respaldo"));
+  if (!descargado) {
+    const errorMsg = traducirAviso("app.error_descargar_imagen");
+    if (estadoEl) anunciarEstadoPase(estadoEl, errorMsg);
+    else alert(errorMsg);
+    return;
+  }
+  const copiado = await copiarAlPortapapeles(texto);
+  const aviso = traducirAviso(
+    copiado ? "app.compartir_respaldo" : "app.imagen_descargada",
+  );
+  if (estadoEl) anunciarEstadoPase(estadoEl, aviso, { limpiarEnMs: 6000 });
+  else alert(aviso);
 }
+
+function configurarAccionesPase({
+  botonDescargar = null,
+  botonCompartir = null,
+  botonCopiar = null,
+  estadoEl = null,
+  urlDescarga = "",
+  dataUri = "",
+  texto = "",
+  codigo = "",
+  nombreArchivo = NOMBRE_ARCHIVO_PASE,
+} = {}) {
+  if (estadoEl) anunciarEstadoPase(estadoEl, "");
+  const tieneFuente = Boolean(urlDescarga || dataUri);
+  if (botonDescargar) {
+    botonDescargar.hidden = !tieneFuente;
+    if (!tieneFuente) {
+      botonDescargar.removeAttribute("href");
+      botonDescargar.removeAttribute("download");
+      botonDescargar.onclick = null;
+    } else {
+      botonDescargar.href = urlDescarga || dataUri;
+      botonDescargar.download = nombreArchivo;
+      botonDescargar.onclick = (e) => {
+        if (puedeCompartirArchivoEnIOS() || !urlDescarga) {
+          e.preventDefault();
+          void descargarImagenPase({
+            urlDescarga,
+            dataUri,
+            nombreArchivo,
+            estadoEl,
+          });
+          return;
+        }
+        anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+      };
+    }
+  }
+  if (botonCompartir) {
+    botonCompartir.hidden = !tieneFuente;
+    botonCompartir.onclick = tieneFuente
+      ? () =>
+          void enviarPaseWhatsapp(dataUri, texto, nombreArchivo, {
+            estadoEl,
+            urlDescarga,
+          })
+      : null;
+  }
+  if (botonCopiar) {
+    const codigoLimpio = String(codigo || "").trim();
+    botonCopiar.hidden = !codigoLimpio;
+    botonCopiar.onclick = codigoLimpio
+      ? () => void copiarCodigoPase(codigoLimpio, estadoEl)
+      : null;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const enlace =
+    e.target instanceof Element
+      ? e.target.closest("[data-descargar-pase]")
+      : null;
+  if (!enlace) return;
+  const estadoEl = enlace.dataset.estado
+    ? document.getElementById(enlace.dataset.estado)
+    : null;
+  if (!puedeCompartirArchivoEnIOS()) {
+    if (estadoEl) {
+      anunciarEstadoPase(estadoEl, traducirAviso("app.imagen_descargada"));
+    }
+    return;
+  }
+  const href = enlace.getAttribute("href") || "";
+  if (!href) return;
+  e.preventDefault();
+  void descargarImagenPase({
+    urlDescarga: href,
+    nombreArchivo:
+      enlace.dataset.archivo ||
+      enlace.getAttribute("download") ||
+      NOMBRE_ARCHIVO_PASE,
+    estadoEl,
+  });
+});
 
 document.querySelectorAll("input[type=password]").forEach((inp) => {
   const campo = document.createElement("span");

@@ -397,8 +397,11 @@ def test_botones_whatsapp_sin_celular(client):
     """El celular no decide la visibilidad: ambos JS arman el botón siempre."""
     js = open("app/static/js/guarda_ingresos.js", encoding="utf-8").read()
     assert "if (v.visitor_celular)" not in js
-    assert "enviarPaseWhatsapp(" in js
+    assert "configurarAccionesPase(" in js
 
     js = open("app/static/js/residente.js", encoding="utf-8").read()
     assert "if (v.visitor_celular)" not in js
-    assert "enviarPaseWhatsapp(" in js
+    assert "configurarAccionesPase(" in js
+
+    app_js = open("app/static/app.js", encoding="utf-8").read()
+    assert "enviarPaseWhatsapp(" in app_js

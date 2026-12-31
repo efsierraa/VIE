@@ -79,9 +79,9 @@
 </section>
 
 {% if ver_ingresos %}
-<h2>{{ t('historial.tab_ingresos') }}</h2>
+<h2 id="historial-ingresos-titulo">{{ t('historial.tab_ingresos') }}</h2>
 <section class="card">
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="historial-ingresos-titulo">
   {% if visits %}
   <table>
     <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('comun.asunto') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('historial.autorizo') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.salida') }}</th><th>{{ t('piscina.duracion') }}</th><th>{{ t('piscina.registro') }}</th><th><span class="solo-lector">{{ t('historial.acciones') }}</span></th></tr></thead>
@@ -117,11 +117,11 @@
 {% endif %}
 
 {% if ver_paquetes %}
-<h2>{{ t('historial.tab_paquetes') }}</h2>
+<h2 id="historial-paquetes-titulo">{{ t('historial.tab_paquetes') }}</h2>
 <section class="card">
   <p class="hint">{{ t('historial.paquetes_ayuda', documento=perfil.documento_principal, autoridad=perfil.autoridad_documento) }}</p>
   {# El correo del tercero alimenta el modal de edición (guarda/admin del conjunto); el correo de cuenta de un residente nunca se incluye en el DOM. #}
-  <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}">
+  <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}" tabindex="0" role="region" aria-labelledby="historial-paquetes-titulo">
   {% if paquetes_hist %}
   <table class="tabla-cartas tabla-acciones-fija">
     <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.recibido') }}</th><th>{{ t('paquetes.entregado') }}</th><th>{{ t('historial.confirmado') }}</th><th>{{ t('paquetes.entrego') }}</th><th><span class="solo-lector">{{ t('historial.acciones') }}</span></th></tr></thead>
@@ -159,9 +159,9 @@
 {% endif %}
 
 {% if ver_piscina %}
-<h2>{{ t('historial.tab_piscina') }}</h2>
+<h2 id="historial-piscina-titulo">{{ t('historial.tab_piscina') }}</h2>
 <section class="card">
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="historial-piscina-titulo">
   {% if filas_piscina %}
   <table>
     <thead><tr><th>{{ t('piscina.persona') }}</th><th>{{ t('piscina.tipo') }}</th><th>{{ t('piscina.vinculo') }}</th><th>{{ t('piscina.destino') }}</th><th>{{ t('piscina.entrada') }}</th><th>{{ t('piscina.salida') }}</th><th>{{ t('piscina.duracion') }}</th></tr></thead>
@@ -194,10 +194,10 @@
 </section>
 {% endif %}
 
-<h2>{{ t('historial.control_ediciones') }}</h2>
+<h2 id="historial-ediciones-titulo">{{ t('historial.control_ediciones') }}</h2>
 <section class="card">
   {% if logs %}
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="historial-ediciones-titulo">
   <table>
     <thead><tr><th>{{ t('historial.fecha') }}</th><th>{{ t('historial.edito') }}</th><th>{{ t('historial.registro') }}</th><th>{{ t('historial.cambios') }}</th></tr></thead>
     <tbody>
@@ -224,7 +224,7 @@
   {% endif %}
 </section>
 
-<section id="pase-historial-card" class="card hidden" role="status" aria-live="polite">
+<section id="pase-historial-card" class="card pase-card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h2 id="pase-historial-titulo"></h2>
   <div class="qr-box"><img id="pase-historial-img" alt=""></div>
@@ -232,11 +232,13 @@
   <p class="hint" id="pase-historial-nota"></p>
   <p class="hint" id="pase-historial-correo-estado" hidden></p>
   <p class="alert alerta hidden" id="pase-historial-tercero">{{ t('historial.pase_tercero') }}</p>
-  <div class="row">
-    <button id="pase-historial-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
-    <button id="pase-historial-correo" type="button" hidden>{{ t('comun.reenviar_correo') }}</button>
-    <a id="pase-historial-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
+  <div class="row pase-acciones">
+    <a id="pase-historial-descargar" class="button">{{ t('comun.descargar_codigo') }}</a>
+    <button id="pase-historial-wa" type="button" class="secundario">{{ t('comun.enviar_whatsapp') }}</button>
+    <button id="pase-historial-copiar" type="button" class="secundario" hidden>{{ t('comun.copiar_codigo') }}</button>
+    <button id="pase-historial-correo" type="button" class="secundario" hidden>{{ t('comun.reenviar_correo') }}</button>
   </div>
+  <p id="pase-historial-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
 </section>
 
 <section id="edit-visita-card" class="card hidden">

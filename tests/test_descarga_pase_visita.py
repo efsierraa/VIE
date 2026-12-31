@@ -227,3 +227,142 @@ def test_leyenda_visita_sin_pii():
         "Detalle Privado",
     ):
         assert dato_sensible not in texto
+
+
+def test_domiciliario_residente_permite_sin_contacto_y_otros_roles_exigen(client):
+    login(client, "residente1")
+    # Domiciliario sin celular ni correo -> permitido
+    r_ok = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Mateo",
+            "visitor_apellidos": "Rappi",
+            "subject": "Pedido cena",
+            "visitor_role": "domiciliario",
+            "hours": 2,
+        },
+    )
+    assert r_ok.status_code == 200, r_ok.text
+    datos = r_ok.json()
+    assert datos["tiene_email"] is False
+    assert datos["aviso"]["email"] == "sin_contacto"
+    uuid_dom = datos["visit"]["uuid"]
+
+    # Descargable inmediatamente como PNG
+    r_png = client.get(f"/api/visits/{uuid_dom}/pass/imagen")
+    assert r_png.status_code == 200
+    assert r_png.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    # Corregir contacto de domiciliario dejando ambos vacíos sigue permitido
+    r_patch = client.patch(
+        f"/api/visits/{uuid_dom}/contacto",
+        json={"visitor_celular": "", "visitor_email": ""},
+    )
+    assert r_patch.status_code == 200, r_patch.text
+
+    # Si sí escribe un correo inválido en domiciliario, la validación de formato se mantiene
+    r_bad_email = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Mateo",
+            "visitor_apellidos": "Rappi",
+            "subject": "Pedido",
+            "visitor_role": "domiciliario",
+            "hours": 2,
+            "visitor_email": "correo-invalido",
+        },
+    )
+    assert r_bad_email.status_code == 400
+
+    # Otros roles siguen exigiendo contacto
+    r_otro = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Ana",
+            "visitor_apellidos": "Invitada",
+            "subject": "Visita",
+            "visitor_role": "visitante",
+            "hours": 4,
+        },
+    )
+    assert r_otro.status_code == 400
+
+    # Ingreso manual presencial en portería conserva contacto obligatorio incluso en domiciliario
+    login(client, "guarda1")
+    foto = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    r_manual = client.post(
+        "/api/visits/manual",
+        json={
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+            "id_foto_b64": foto,
+            "visitor_nombres": "Carlos",
+            "visitor_apellidos": "Entrega",
+            "subject": "Domicilio",
+            "visitor_role": "domiciliario",
+            "tower": "2",
+            "apartment": "201",
+        },
+    )
+    assert r_manual.status_code == 400
+
+
+def test_residente_html_muestra_descarga_directa_y_tabla_cartas(client):
+    login(client, "residente1")
+    r_crea = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Laura",
+            "visitor_apellidos": "Mensajera",
+            "subject": "Entrega farmacia",
+            "visitor_role": "domiciliario",
+            "hours": 2,
+        },
+    )
+    assert r_crea.status_code == 200
+    visita = r_crea.json()["visit"]
+
+    page = client.get("/residente").text
+    assert 'class="tabla-cartas"' in page
+    assert f'/api/visits/{visita["uuid"]}/pass/imagen' in page
+    assert "data-descargar-pase" in page
+    assert 'id="btn-copiar-codigo"' in page
+    assert 'id="result-accion-estado"' in page
+    assert page.index('id="rol-visita"') < page.index('name="visitor_celular"')
+
+
+def test_guarda_y_historial_exponen_regiones_accesibles_y_acciones_pase(client):
+    login(client, "residente1")
+    r_crea = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Mario",
+            "visitor_apellidos": "Repartidor",
+            "subject": "Domicilio",
+            "visitor_role": "domiciliario",
+            "hours": 2,
+        },
+    )
+    assert r_crea.status_code == 200
+    token = r_crea.json()["token"]
+
+    login(client, "guarda1")
+    r_in = client.post("/api/scan", json={"token": token, "action": "entrada"})
+    assert r_in.status_code == 200
+
+    guarda_html = client.get("/guarda").text
+    assert 'role="region" aria-labelledby="guarda-activas-titulo"' in guarda_html
+    assert 'role="region" aria-labelledby="guarda-ingresos-titulo"' in guarda_html
+    assert '<th scope="col">' in guarda_html
+    assert 'id="pase-descargar"' in guarda_html
+    assert 'id="pase-copiar-codigo"' in guarda_html
+    assert 'id="pase-accion-estado"' in guarda_html
+
+    login(client, "admin1")
+    hist_html = client.get("/admin/historial?tipo=ambos").text
+    assert 'role="region" aria-labelledby="historial-ingresos-titulo"' in hist_html
+    assert 'role="region" aria-labelledby="historial-paquetes-titulo"' in hist_html
+    assert 'id="pase-historial-descargar"' in hist_html
+    assert 'id="pase-historial-copiar"' in hist_html
+    assert 'id="pase-historial-accion-estado"' in hist_html
+

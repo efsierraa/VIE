@@ -6,7 +6,7 @@
 
 Une visite est enregistrée avec un **rôle du visiteur** pour que la guérite, les résidents et l’administration sachent à qui ils ont affaire : un livreur n’est pas la même chose qu’un plombier, un membre de la famille ou un fournisseur. Le formulaire n’offrait avant que « Visiteur » et « Livreur »; il propose maintenant une liste de catégories courantes et l’option **Autre** avec un détail modifiable pour les cas qui ne cadrent pas.
 
-Le rôle **n’accorde pas** de permissions et ne change pas le flux du QR : il ne fait que classer la visite.
+Le rôle **n’accorde pas** de permissions et ne change pas la validation à la guérite : il classe la visite. Seule exception opérationnelle lors de la création par un résident (`/residente`) : choisir **Livreur ou messager** (`domiciliario`) rend le cellulaire et le courriel facultatifs pour télécharger l’image PNG et l’envoyer dans le clavardage d’une appli de livraison (comme Rappi), et présélectionne `2` heures si la durée n’a pas été modifiée manuellement; les autres rôles et les entrées manuelles en personne à la guérite exigent toujours un contact.
 
 ## Catégories par défaut
 

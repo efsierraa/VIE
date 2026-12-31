@@ -88,6 +88,7 @@ def test_placeholder_y_botones_limpios(client):
     assert "entrega de domo" not in page
     assert 'id="btn-wa"' in page
     assert 'id="btn-download"' in page
+    assert 'id="btn-copiar-codigo"' in page
     assert 'id="btn-share"' not in page
     assert 'id="btn-copy"' not in page
 
@@ -196,10 +197,12 @@ def test_whatsapp_sin_condicionar_al_celular(client):
     assert js.count("enviarPaseWhatsapp(") >= 2  # registro y tarjeta de pase
     js = open("app/static/js/residente.js", encoding="utf-8").read()
     assert "if (v.visitor_celular)" not in js
-    assert "enviarPaseWhatsapp(" in js
+    assert "configurarAccionesPase(" in js
+    app_js = open("app/static/app.js", encoding="utf-8").read()
+    assert "enviarPaseWhatsapp(" in app_js
     js = open("app/static/js/guarda_ingresos.js", encoding="utf-8").read()
     assert "if (v.visitor_celular)" not in js
-    assert js.count("enviarPaseWhatsapp(") >= 2  # entrada manual y tarjeta de pase
+    assert js.count("configurarAccionesPase(") >= 2  # entrada manual y tarjeta de pase
 
     app = open("app/static/app.js", encoding="utf-8").read()
     catalogo = open("app/i18n/es.json", encoding="utf-8").read()
@@ -207,8 +210,8 @@ def test_whatsapp_sin_condicionar_al_celular(client):
     assert "wa.me" not in app  # sin enlaces sospechosos ni solo-texto
     assert "ClipboardItem" not in app  # ya no depende de que el usuario pegue
     # el respaldo también es completo: descarga + texto copiado
-    assert 'window.t("app.compartir_respaldo")' in app
-    assert "Descargamos la imagen del código" in catalogo
+    assert '"app.compartir_respaldo"' in app
+    assert "Descargamos la imagen del pase" in catalogo
     assert "clipboard.writeText(texto)" in app
 def test_ver_qr_en_pendientes_con_tarjeta_de_pase(client):
     login(client, "guarda1")

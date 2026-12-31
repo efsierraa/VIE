@@ -1,22 +1,33 @@
-import { test } from "@e2e-dev/web";
-import { credentials, expect } from "e2e";
+import { test, type WebFixtures } from "@e2e-dev/web";
+import { credentials, expect, type TestFixtures } from "e2e";
+
+type ContextoWeb = Pick<
+  TestFixtures & WebFixtures,
+  "app" | "screen" | "browser"
+>;
+
+async function iniciarSesion(
+  { app, screen, browser }: ContextoWeb,
+  rol: "admin" | "guarda" | "residente",
+) {
+  await browser.clearCookies();
+  await app.open("/login");
+  await expect(
+    screen.getByRole("heading", "Ingresar", { level: 1 }),
+  ).toBeVisible();
+  const cuenta = credentials.user(rol);
+  await screen.getByLabel("Código del conjunto").fill("e2e");
+  await screen.getByLabel("Usuario").fill(cuenta.username);
+  await screen.getByLabel(/^Clave/).fill(cuenta.password);
+  await screen.getByRole("button", "Entrar").tap();
+}
 
 test("un administrador inicia sesión y llega al inicio de administración", async ({
   app,
   screen,
   browser,
 }) => {
-  await browser.clearCookies();
-  await app.open("/login");
-  await expect(
-    screen.getByRole("heading", "Ingresar", { level: 1 }),
-  ).toBeVisible();
-
-  const admin = credentials.user("admin");
-  await screen.getByLabel("Código del conjunto").fill("e2e");
-  await screen.getByLabel("Usuario").fill(admin.username);
-  await screen.getByLabel(/^Clave/).fill(admin.password);
-  await screen.getByRole("button", "Entrar").tap();
+  await iniciarSesion({ app, screen, browser }, "admin");
 
   await expect(browser).toHaveURL("/admin");
   await expect(
@@ -29,13 +40,7 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   screen,
   browser,
 }) => {
-  await browser.clearCookies();
-  await app.open("/login");
-  const guarda = credentials.user("guarda");
-  await screen.getByLabel("Código del conjunto").fill("e2e");
-  await screen.getByLabel("Usuario").fill(guarda.username);
-  await screen.getByLabel(/^Clave/).fill(guarda.password);
-  await screen.getByRole("button", "Entrar").tap();
+  await iniciarSesion({ app, screen, browser }, "guarda");
 
   await browser.goto("/guarda/paquetes");
   await expect(browser).toHaveURL("/guarda/paquetes");
@@ -52,4 +57,57 @@ test("un guarda busca un residente por la etiqueta configurada de bloque", async
   await expect(campo).toHaveValue(
     "Residente E2E · Bloque 4 · Departamento 1005",
   );
+});
+
+test("un residente crea un pase de domiciliario sin contacto y descarga la imagen", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+
+  await expect(browser).toHaveURL("/residente");
+  await screen.getByLabel("Nombres").fill("Mateo");
+  await screen.getByLabel("Apellidos").fill("Domicilios");
+  await screen.getByLabel("Asunto").fill("Pedido supermercado");
+  await screen
+    .getByLabel("Rol del visitante")
+    .selectOption({ value: "domiciliario" });
+
+  await expect(
+    screen.getByText(
+      /Para domiciliarios el celular y el correo son opcionales/,
+    ),
+  ).toBeVisible();
+  await expect(screen.getByLabel(/^Vigencia/)).toHaveValue("2");
+
+  await screen.getByRole("button", "Generar código").tap();
+
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+  const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
+  await expect(enlaceDescargar).toBeVisible();
+  await expect(enlaceDescargar).toHaveAttribute(
+    "href",
+    /\/api\/visits\/[0-9a-f-]{36}\/pass\/imagen$/i,
+  );
+  await enlaceDescargar.tap();
+  await expect(browser).toHaveURL("/residente");
+  await expect(screen.getByText(/Imagen descargada\./)).toBeVisible();
+
+  await screen.getByRole("button", "Copiar código").tap();
+  await expect(
+    screen.getByText(/Código copiado\.|No se pudo copiar el código\./),
+  ).toBeVisible();
+
+  await screen.getByRole("button", "Compartir pase").tap();
+  await expect(
+    screen.getByText(/Descargamos la imagen del pase|Imagen descargada\./),
+  ).toBeVisible();
+
+  await browser.goto("/residente");
+  await expect(
+    screen.getByRole("link", { name: /Descargar imagen del pase de Mateo/ }),
+  ).toBeVisible();
 });
