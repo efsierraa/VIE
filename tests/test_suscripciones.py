@@ -216,6 +216,57 @@ def test_landing_publica_y_redireccion_con_sesion(client):
     assert r.headers["location"] == "/admin"
 
 
+def test_estado_suscripcion_con_sesion_conserva_menu(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(sufijo)
+    try:
+        with SessionLocal() as db:
+            token = db.get(Suscripcion, datos["suscripcion_id"]).checkout_token
+        login(client, datos["admin_user"], conjunto=datos["codigo"])
+        r = client.get(f"/suscripcion/estado/{token}")
+        assert r.status_code == 200
+        assert 'class="fab"' in r.text
+        assert 'id="menu-panel"' in r.text
+        assert 'href="/admin/cuentas"' in r.text
+        assert 'id="dialogo-asistente"' in r.text
+
+        anonimo = TestClient(app)
+        r_anon = anonimo.get(f"/suscripcion/estado/{token}")
+        assert r_anon.status_code == 200
+        assert 'class="fab"' not in r_anon.text
+        assert 'id="menu-panel"' not in r_anon.text
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
+def test_suscripcion_vencida_oculta_menu_sin_acceso(client):
+    sufijo = uuid4().hex[:6]
+    datos = _entorno_con_suscripcion(
+        sufijo,
+        estado="activa",
+        periodo_fin=utcnow() - timedelta(days=1),
+    )
+    try:
+        login(client, datos["admin_user"], conjunto=datos["codigo"])
+        for ruta in ("/suscripcion", "/cuenta", "/condiciones"):
+            r = client.get(ruta)
+            assert r.status_code == 200, ruta
+            assert 'class="fab"' not in r.text, ruta
+            assert 'id="menu-panel"' not in r.text, ruta
+
+        client.cookies.clear()
+        login(client, datos["guard_user"], conjunto=datos["codigo"])
+        bloqueo = client.get("/guarda")
+        assert bloqueo.status_code == 402
+        assert 'class="fab"' not in bloqueo.text
+        assert 'id="menu-panel"' not in bloqueo.text
+        cuenta = client.get("/cuenta")
+        assert cuenta.status_code == 200
+        assert 'class="fab"' not in cuenta.text
+    finally:
+        _limpiar_por_codigo(datos["codigo"])
+
+
 def test_compra_manual_activa_cuenta_y_permite_entrar(client):
     sufijo = uuid4().hex[:6]
     datos = _datos_alta(sufijo)

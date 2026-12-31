@@ -418,6 +418,18 @@ def marca_actual(context):
 templates.env.globals["marca_actual"] = marca_actual
 
 
+def _usuario_con_acceso(user: User | None) -> bool:
+    """La cuenta tiene acceso vigente al conjunto o es superadministración."""
+    if user is None:
+        return False
+    if user.role == ROLE_SUPERADMIN:
+        return True
+    return suscripciones.acceso_permitido(getattr(user, "conjunto", None))
+
+
+templates.env.globals["usuario_con_acceso"] = _usuario_con_acceso
+
+
 @pass_context
 def fmt_dt(context, dt) -> str:
     """Hora UTC guardada → hora local del conjunto para mostrar.
@@ -1351,7 +1363,9 @@ def login_2fa_setup(
     # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
     # El commit del helper confirma también la activación del 2FA y el respaldo.
     response = templates.TemplateResponse(
-        request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
+        request,
+        "login_2fa_respaldo.html",
+        {"user": user, "codigos": respaldo, "ocultar_menu_flotante": True},
     )
     _crear_sesion_o_revertir(response, user, db)
     log.info("setup_2fa_ok usuario=%s", username)
@@ -1891,9 +1905,10 @@ def _render_verificacion_prueba(
     status_code: int = 200,
 ):
     config = suscripciones.config_lectura(db)
+    user = current_user_or_none(request, db)
     contexto = {
-        "user": current_user_or_none(request, db),
-        "tabs": [],
+        "user": user,
+        "tabs": _nav_con_disputas(db, user) if user else [],
         "config": config,
         "estado": estado,
         "datos": datos or {},
@@ -2058,7 +2073,7 @@ def _render_estado_suscripcion(
         "suscripcion_estado.html",
         {
             "user": user_actual,
-            "tabs": [],
+            "tabs": _nav_con_disputas(db, user_actual) if user_actual else [],
             "token": suscripcion.checkout_token,
             "suscripcion": suscripcion if mostrar_detalle else None,
             "resumen": resumen_vista,
@@ -2091,12 +2106,13 @@ def _render_estado_suscripcion(
 
 def _render_estado_no_encontrada(request: Request, db: Session):
     config = suscripciones.config_lectura(db)
+    user = current_user_or_none(request, db)
     return templates.TemplateResponse(
         request,
         "suscripcion_estado.html",
         {
-            "user": current_user_or_none(request, db),
-            "tabs": [],
+            "user": user,
+            "tabs": _nav_con_disputas(db, user) if user else [],
             "no_encontrada": True,
             "idioma": i18n.idioma_contexto(),
             "estados_validos": suscripciones.ESTADOS_VISIBLES,
@@ -2353,7 +2369,7 @@ def condiciones_page(request: Request, db: Session = Depends(get_db)):
         "condiciones.html",
         {
             "user": user,
-            "tabs": [],
+            "tabs": _nav_con_disputas(db, user) if user else [],
             "config": suscripciones.config_lectura(db),
             "email_ventas": suscripciones.email_ventas(),
         },
@@ -4856,7 +4872,11 @@ def soporte_page(
     return templates.TemplateResponse(
         request,
         "soporte.html",
-        {"user": user, "tabs": _nav_con_disputas(db, user)},
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user),
+            "ocultar_menu_flotante": True,
+        },
     )
 
 
@@ -4867,13 +4887,17 @@ def admin_soporte_page(
     db: Session = Depends(get_db),
 ):
     """Reportes del conjunto y estado de su publicación en GitHub."""
-    # La entrada del panel solo existe para administración; el superadministrador
-    # no tiene una pestaña propia para /admin/soporte y no debe marcar /soporte.
-    activa = "soporte-admin" if user.role == "admin" else ""
+    # Administración y superadministración tienen una pestaña que apunta aquí:
+    # "soporte-admin" para admin y "soporte" para superadmin.
+    activa = "soporte-admin" if user.role == "admin" else "soporte"
     return templates.TemplateResponse(
         request,
         "admin_soporte.html",
-        {"user": user, "tabs": _nav_con_disputas(db, user, activa)},
+        {
+            "user": user,
+            "tabs": _nav_con_disputas(db, user, activa),
+            "ocultar_asistente": True,
+        },
     )
 
 

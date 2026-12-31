@@ -1268,6 +1268,41 @@ def test_base_residente_sin_tabs_en_contexto_no_falla():
     assert 'aria-controls="dialogo-asistente"' in html
 
 
+def test_base_oculta_menu_en_codigos_de_respaldo_2fa():
+    from starlette.requests import Request
+
+    from app import i18n
+    from app.database import SessionLocal
+    from app.models import User
+    from app.routers.web import templates
+
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == "admin1").first()
+        assert user is not None
+        request = Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/login/2fa-setup",
+                "headers": [],
+                "query_string": b"",
+                "server": ("testserver", 80),
+                "scheme": "http",
+                "root_path": "",
+            }
+        )
+        contexto = {
+            "request": request,
+            "user": user,
+            "ocultar_menu_flotante": True,
+            **i18n.contexto_plantilla(request),
+        }
+        html = templates.env.get_template("base.html").render(contexto)
+
+    assert 'class="fab"' not in html
+    assert 'id="dialogo-asistente"' not in html
+
+
 def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmin):
     login(client, "guarda1")
     guarda = client.get("/guarda").text
@@ -1281,8 +1316,13 @@ def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmi
     assert 'id="dialogo-asistente"' in admin
     assert 'aria-controls="dialogo-asistente"' in admin
     assert 'href="/admin/cuentas"' in admin
+    # /admin/soporte conserva el menú flotante (tiene una pestaña propia) pero
+    # no ofrece el asistente.
     admin_soporte = client.get("/admin/soporte").text
-    assert 'class="fab"' not in admin_soporte
+    assert 'class="fab"' in admin_soporte
+    assert 'id="menu-panel"' in admin_soporte
+    assert 'href="/admin/soporte" class="activa" aria-current="page"' in admin_soporte
+    assert 'href="/admin/cuentas"' in admin_soporte
     assert 'id="dialogo-asistente"' not in admin_soporte
     assert "asistente.js" not in admin_soporte
 
@@ -1291,6 +1331,10 @@ def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmi
     assert 'href="/plataforma"' in plataforma
     soporte = cliente_superadmin.get("/soporte").text
     assert 'id="dialogo-asistente"' not in soporte
+    admin_soporte_super = cliente_superadmin.get("/admin/soporte").text
+    assert 'class="fab"' in admin_soporte_super
+    assert 'href="/admin/soporte" class="activa" aria-current="page"' in admin_soporte_super
+    assert 'id="dialogo-asistente"' not in admin_soporte_super
 
     anonimo = TestClient(app)
     for ruta in ("/login", "/acerca"):
@@ -1303,6 +1347,34 @@ def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmi
     acerca = anonimo.get("/acerca").text
     assert 'id="dialogo-asistente"' in acerca
     assert 'aria-controls="dialogo-asistente"' in acerca
+
+
+def test_menu_flotante_en_paginas_autenticadas_sin_navegacion_propia(
+    client, cliente_superadmin
+):
+    """Toda cuenta con sesión conserva el menú aunque la ruta no traiga tabs.
+
+    `/condiciones` es pública; con sesión debe mostrar la navegación del rol en
+    lugar de hacer desaparecer el menú. `/admin/soporte` conserva el menú sin el
+    asistente, y el superadministrador ve activa su pestaña Soporte.
+    """
+    login(client, "guarda1")
+    condiciones = client.get("/condiciones").text
+    assert 'class="fab"' in condiciones
+    assert 'id="menu-panel"' in condiciones
+    assert 'href="/guarda/paquetes"' in condiciones
+    assert 'id="dialogo-asistente"' in condiciones
+
+    condiciones_super = cliente_superadmin.get("/condiciones").text
+    assert 'class="fab"' in condiciones_super
+    assert 'href="/plataforma"' in condiciones_super
+    assert 'id="dialogo-asistente"' in condiciones_super
+
+    # En /soporte se mantiene la excepción documentada: el FAB tapaba el formulario.
+    soporte = client.get("/soporte").text
+    assert 'class="fab"' not in soporte
+    assert 'id="menu-panel"' not in soporte
+    assert 'id="dialogo-asistente"' not in soporte
 
 
 def test_error_inesperado_libera_cupo(monkeypatch):

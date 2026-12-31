@@ -4,7 +4,7 @@
 
 **App examples:** every described feature includes real app screenshots in this language; the support assistant can return them in its answers.
 
-The app's floating button includes **Support assistant**, available to any signed-in account on screens that show the floating menu (it does not appear on login, invitation, `/soporte`, or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
+The app's floating button includes **Support assistant**, available to any signed-in account on screens that show the floating menu (it does not appear on login, invitation, `/soporte`, or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app. The floating menu appears on every signed-in screen with active access (or platform superadministration), except `/soporte`, the two-factor backup codes, and screens blocked by an expired subscription; on `/admin/soporte` the menu remains available without the assistant.
 
 ![Support assistant dialog with an answer, wiki references and an example app image.](asistente-dialogo-en.webp)
 
