@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 
 # Contrato compartido con LARGO_PERFIL/PASOS_CTC de app/static/js/lector_ctc.js.
+# PASOS_CTC = LARGO_PERFIL / 2 por el único down con stride=2 de LectorCTC1D.
 LARGO_PERFIL = 640
 PASOS_CTC = 320
 

@@ -634,9 +634,15 @@ def calibrar_umbral(val_b, val_d, textos, fp_max=5):
 
 
 def evaluar_comparativa(b, d, datos, device, nombre="D2"):
+    if "val" not in datos or len(datos["val"]["text"]) == 0:
+        raise ValueError("evaluar_comparativa requiere un split val no vacío")
+    splits = [
+        s for s in ("val", "test", "heldout")
+        if s in datos and len(datos[s]["text"]) > 0
+    ]
     salida = {"b_nombre": "B2", "d_nombre": nombre}
     lecturas_por_split = {}
-    for split in ("val", "test", "heldout"):
+    for split in splits:
         textos = datos[split]["text"]
         lb = evaluar_lecturas(b, datos[split]["x"], device)
         ld = evaluar_lecturas(d, datos[split]["x"], device)
@@ -649,7 +655,7 @@ def evaluar_comparativa(b, d, datos, device, nombre="D2"):
         lecturas_por_split["val"][0], lecturas_por_split["val"][1], datos["val"]["text"]
     )
     salida["umbral_calibrado"] = umbral is not None
-    for split in ("val", "test", "heldout"):
+    for split in splits:
         lb, ld = lecturas_por_split[split]
         lecturas = [politica(b, d, umbral) for b, d in zip(lb, ld)]
         salida[split]["acuerdo"] = resumen_lecturas(lecturas, datos[split]["text"])
@@ -708,7 +714,7 @@ def evaluar_greedy(modelo, x, textos, device):
 
 
 def evaluar_perdida_total(modelo, datos, device):
-    """Pérdida de validación; incluye aux solo si el modelo tiene esa cabeza."""
+    """Pérdida de validación CTC + 0,5·auxiliar cuando el modelo tiene cabeza auxiliar."""
     total = 0.0
     n = 0
     with torch.no_grad():
@@ -901,7 +907,11 @@ def main():
     ap.add_argument("--cache-sinteticos", default=str(ROOT / "ignored/lector-ctc/sinteticos_d3.npz"))
     ap.add_argument("--rehacer-datos", action="store_true")
     ap.add_argument("--salida", default=str(ROOT / "ignored/lector-ctc/d3.pt"))
-    ap.add_argument("--guardar-epocas", action="store_true")
+    ap.add_argument(
+        "--guardar-epocas",
+        action="store_true",
+        help="Guarda checkpoints por época junto a --salida; las rutas quedan en el historial",
+    )
     ap.add_argument("--salida-eval", default="")
     ap.add_argument("--exportar-json", default="", help="Manifiesto JSON de salida opcional")
     ap.add_argument("--exportar-bin", default="", help="Pesos binarios de salida opcional")
