@@ -8,6 +8,8 @@ const rolSelect = document.getElementById("rol-visita");
 const ayudaDomiciliario = document.getElementById(
   "residente-domiciliario-ayuda",
 );
+const estadoRol = document.getElementById("residente-rol-estado");
+const contactoForm = document.getElementById("visit-contacto-form");
 const vigenciaSelect = form ? form.querySelector('[name="hours"]') : null;
 let vigenciaModificada = false;
 
@@ -25,17 +27,69 @@ if (vigenciaSelect) {
   });
 }
 
-function actualizarAyudaDomiciliario() {
+function esRolDomiciliario(rol) {
+  return rol === "domiciliario";
+}
+
+function aplicarContactoPorRol(formulario, rol) {
+  if (!formulario) return;
+  const rolActivo = esRolDomiciliario(rol) ? "domiciliario" : "otro";
+  formulario.querySelectorAll("[data-marca-opcional]").forEach((marca) => {
+    marca.hidden = rolActivo !== "domiciliario";
+  });
+  const ayudasRol = new Set();
+  formulario.querySelectorAll("[data-ayuda-rol]").forEach((ayuda) => {
+    ayuda.hidden = ayuda.dataset.ayudaRol !== rolActivo;
+    if (ayuda.id) ayudasRol.add(ayuda.id);
+  });
+  formulario.querySelectorAll("[data-campo-contacto]").forEach((campo) => {
+    const ayudaActiva =
+      campo
+        .closest(".campo")
+        ?.querySelector(`[data-ayuda-rol="${rolActivo}"]`) ||
+      formulario.querySelector(
+        `[data-ayuda-contacto][data-ayuda-rol="${rolActivo}"]`,
+      );
+    if (!ayudaActiva || !ayudaActiva.id) return;
+    // Conserva descripciones ajenas a la ayuda de rol si el campo las añade
+    // en data-descripcion-base; las ayudas de rol se sustituyen por la activa.
+    const base = (
+      campo.dataset.descripcionBase ??
+      campo.getAttribute("aria-describedby") ??
+      ""
+    )
+      .split(/\s+/)
+      .filter((id) => id && !ayudasRol.has(id));
+    if (base.length) campo.dataset.descripcionBase = base.join(" ");
+    else delete campo.dataset.descripcionBase;
+    campo.setAttribute("aria-describedby", [...base, ayudaActiva.id].join(" "));
+  });
+}
+
+function actualizarAyudaDomiciliario({ anunciar = false } = {}) {
   if (!rolSelect) return;
-  const esDomiciliario = rolSelect.value === "domiciliario";
+  const esDomiciliario = esRolDomiciliario(rolSelect.value);
   if (ayudaDomiciliario) ayudaDomiciliario.hidden = !esDomiciliario;
+  aplicarContactoPorRol(form, rolSelect.value);
   if (vigenciaSelect && !vigenciaModificada) {
     vigenciaSelect.value = esDomiciliario ? "2" : vigenciaPorDefecto();
   }
+  if (!estadoRol) return;
+  if (!anunciar) {
+    if (estadoRol.textContent) estadoRol.textContent = "";
+    return;
+  }
+  const clave = esDomiciliario
+    ? "js.residente.rol_domiciliario_anuncio"
+    : "js.residente.rol_contacto_obligatorio_anuncio";
+  estadoRol.textContent =
+    typeof window.tSeguro === "function" ? window.tSeguro(clave) : clave;
 }
 
 if (rolSelect) {
-  rolSelect.addEventListener("change", actualizarAyudaDomiciliario);
+  rolSelect.addEventListener("change", () =>
+    actualizarAyudaDomiciliario({ anunciar: true }),
+  );
   actualizarAyudaDomiciliario();
 }
 
@@ -83,7 +137,11 @@ function mostrarPase(j, { puedeReenviar = false } = {}) {
   result.dataset.visitUuid = v.uuid || "";
   result.dataset.visitRole = v.visitor_role || "";
   result.dataset.puedeReenviar = puedeReenviar ? "1" : "0";
-  if (contactoForm) contactoForm.hidden = !v.uuid;
+  if (estadoRol) estadoRol.textContent = "";
+  if (contactoForm) {
+    aplicarContactoPorRol(contactoForm, v.visitor_role || "");
+    contactoForm.hidden = !v.uuid;
+  }
   if (!v.uuid) console.warn("pase sin uuid; no se puede reenviar");
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
@@ -258,7 +316,6 @@ document.querySelectorAll("[data-verqr]").forEach((btn) =>
   }),
 );
 
-const contactoForm = document.getElementById("visit-contacto-form");
 if (contactoForm) {
   contactoForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -320,6 +377,13 @@ if (contactoForm) {
     }
     if (j.visit) {
       if (j.visit.uuid) result.dataset.visitUuid = j.visit.uuid;
+      if ("visitor_role" in j.visit) {
+        result.dataset.visitRole = String(j.visit.visitor_role || "");
+      }
+      aplicarContactoPorRol(
+        contactoForm,
+        (result && result.dataset && result.dataset.visitRole) || "",
+      );
       rellenarContactoResidente(j.visit);
     }
     pintarCorreoResidente(

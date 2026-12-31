@@ -8,11 +8,11 @@ A conta de morador entra por `/login` com o código do condomínio e seu usuári
 
 ## Visitas
 
-1. Em **Nova visita** escreva nomes e sobrenomes do visitante separados, o assunto, o **papel do visitante**, a identificação (opcional) e o contato: celular móvel com WhatsApp ou **e-mail**. Quando escolher **Entregador ou mensageiro**, tanto o celular quanto o e-mail são opcionais para que você baixe a imagem do passe e envie pelo chat do app de entrega (como Rappi). Nos demais papéis continua obrigatório ao menos um celular com WhatsApp ou um e-mail.
+1. Em **Nova visita** escreva nomes e sobrenomes do visitante separados, o assunto, o **papel do visitante**, a identificação (opcional) e o contato: celular móvel com WhatsApp ou **e-mail**. Quando escolher **Entregador ou mensageiro**, a tela marca **Celular (WhatsApp)** e **E-mail do visitante** como **Opcional** e muda a ajuda de cada campo; os dois podem ficar vazios para você baixar a imagem do passe e enviá-la pelo chat do app de entrega (como Rappi). Nos demais papéis continua obrigatório ao menos um celular com WhatsApp ou um e-mail.
 2. Escolha a vigência: de 1 a 24 horas (ao escolher **Entregador ou mensageiro** sem alterar a vigência, a tela sugere `2` horas), ou uma visita estendida de 2 a 30 dias para família de visita ou reformas.
 3. Ao salvar você recebe o passe com um QR ou código de barras (a imagem PNG inclui código curto, destino e validade local, sem dados pessoais), um código curto de 6 caracteres e as ações de envio. Se informou e-mail e o canal de e-mail do condomínio está ativo, o aplicativo enfileira o envio por SMTP em segundo plano; você verá o estado (`programado`, `desactivado`, `sin_configurar`, `sin_contacto` ou, se o cupo foi atingido ao criar, `limitado`). **Programado** significa enfileirado, não entrega confirmada.
 4. Você pode **Baixar imagem** (baixa o PNG do servidor no Android e desktop; no iPhone abre o menu nativo do arquivo para escolher «Salvar imagem» em Fotos e anexar em apps de entrega), **Compartilhar passe** (abre o menu do sistema com imagem e texto para qualquer app; faz o navegador, não o servidor), **Copiar código** ou **Reenviar por e-mail** ao e-mail guardado enquanto estiver `programado`. O envio por e-mail é do servidor e não aceita outro endereço além do guardado.
-5. Enquanto a visita estiver `pendiente` você pode cancelá-la. Em **Minhas visitas** (em cartões no celular) você pode usar **Ver código** ou **Baixar imagem** diretamente enquanto continuar `pendiente` ou `dentro`. Com **Corrigir contato** na ficha do passe você altera o e-mail ou o celular de uma visita ativa sem cancelá-la; a correção não envia o passe automaticamente e você deve usar depois **Reenviar por e-mail**.
+5. Enquanto a visita estiver `pendiente` você pode cancelá-la. Em **Minhas visitas** (em cartões no celular) você pode usar **Ver código** ou **Baixar imagem** diretamente enquanto continuar `pendiente` ou `dentro`. Com **Corrigir contato** na ficha do passe você altera o e-mail ou o celular de uma visita ativa sem cancelá-la; a ajuda visível e a marca **Opcional** seguem o papel guardado da visita. A correção não envia o passe automaticamente e você deve usar depois **Reenviar por e-mail**.
 6. O passe é de uso único para a entrada. Uma segunda leitura marca a saída; se ninguém a marcar, o aplicativo fecha a visita automaticamente quando a vigência vence.
 
 O papel do visitante é escolhido entre Visitante, Amigo ou familiar, Entregador ou mensageiro, Trabalhador ou técnico, Serviço doméstico, Fornecedor, Saúde ou cuidador, Passeador de animais e **Outro** (com um detalhe de até 60 caracteres). O papel só classifica a visita; não muda permissões nem o fluxo do passe. Detalhes em [Visitas](visitas-pt).
@@ -21,9 +21,9 @@ O e-mail do visitante é guardado cifrado como PII junto com seu hash. Só você
 
 Na nova visita o número do documento é opcional e, se você o escrever, fica como referência manual: o morador normalmente não tem o documento físico do visitante. Se você tiver câmera, também pode escanear o código do documento. Ver [Documentos de identidade](documentos-de-identidad-pt).
 
-![Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.](residente-pt.webp)
+![Tela /residente com o formulário Nova visita e o papel Entregador ou mensageiro selecionado; Celular e E-mail aparecem marcados como Opcional.](residente-pt.webp)
 
-*Exemplo do app: Tela /residente com encomendas na portaria, o formulário Nova visita e Minhas visitas.*
+*Exemplo do app: Tela /residente com o formulário Nova visita e o papel Entregador ou mensageiro selecionado; Celular e E-mail aparecem marcados como Opcional.*
 
 ![Passe de visita pronto com QR ou código de barras, código curto, vigência e ações para compartilhar ou reenviar.](residente-pase-pt.webp)
 

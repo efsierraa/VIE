@@ -49,8 +49,8 @@ Une visite qui est `dentro` quand son laissez-passer expire passe automatiquemen
 
 Le résident crée la visite dans `/residente` avec ces exigences :
 
-- Prénoms et nom de famille du visiteur séparément, objet, rôle du visiteur et contact : cellulaire mobile compatible WhatsApp ou **courriel valide**. Lorsque le résident choisit **Livreur ou messager**, le téléphone et le courriel sont facultatifs afin de télécharger l’image et de l’envoyer dans le clavardage d’une appli de livraison (comme Rappi). Les autres rôles et les entrées manuelles en personne à la guérite exigent toujours un mobile avec WhatsApp ou un courriel.
-- Rôle du visiteur : Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux ou **Autre**. Avec « Autre », le champ **Précisez le rôle** est obligatoire, accepte jusqu’à 60 caractères et est enregistré comme détail.
+- Prénoms et nom de famille du visiteur séparément, objet, rôle du visiteur et contact : cellulaire mobile compatible WhatsApp ou **courriel valide**. Lorsque le résident choisit **Livreur ou messager**, l’écran marque les deux champs comme **Facultatif** et adapte leurs aides; les deux peuvent rester vides afin de télécharger l’image et de l’envoyer dans le clavardage d’une appli de livraison (comme Rappi). Les autres rôles et les entrées manuelles en personne à la guérite exigent toujours un mobile avec WhatsApp ou un courriel.
+- Rôle du visiteur : Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux ou **Autre**. Avec « Autre », le champ **Précisez le rôle** est obligatoire, accepte jusqu’à 60 caractères et est enregistré comme détail. **Modifier le contact** suit la même règle et affiche l’aide et la marque **Facultatif** selon le rôle enregistré de la visite.
 - Pièce d’identité facultative : type et numéro. Dans une nouvelle visite d’un résident, le numéro peut rester comme référence manuelle (`manual`) sans demander de code ni de photo. Voir [Pièces d’identité](documentos-de-identidad-fr).
 - Validité : 1, 2, 4, 8, 12 ou 24 heures (le choix **Livreur ou messager** présélectionne `2` heures si le sélecteur n’a pas été modifié); visites prolongées de 2, 7, 15 ou 30 jours pour de la famille en visite ou des rénovations.
 - Courriel du visiteur : facultatif, enregistré **chiffré comme PII** avec son hachage. Le résident propriétaire le voit et le corrige sur ses visites actives; le garde ou l’administration selon les règles de modification des entrées manuelles.
@@ -101,9 +101,9 @@ Le courriel du laissez-passer porte du texte brut et du HTML avec l’image PNG 
 
 *Exemple de l’application : Écran Mon profil avec données, contacts, format des codes de la copropriété, 2FA et changement de mot de passe.*
 
-![Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.](residente-fr.webp)
+![Écran /residente avec le formulaire Nouvelle visite et le rôle Livreur ou messager sélectionné ; le cellulaire et le courriel sont marqués Facultatif.](residente-fr.webp)
 
-*Exemple de l’application : Écran /residente avec les colis à la guérite, le formulaire Nouvelle visite et Mes visites.*
+*Exemple de l’application : Écran /residente avec le formulaire Nouvelle visite et le rôle Livreur ou messager sélectionné ; le cellulaire et le courriel sont marqués Facultatif.*
 
 ![Laissez-passer prêt avec QR ou code-barres, code court, validité et actions pour partager ou renvoyer.](residente-pase-fr.webp)
 

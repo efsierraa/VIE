@@ -1,10 +1,85 @@
 import { test, type WebFixtures } from "@e2e-dev/web";
-import { credentials, expect, type TestFixtures } from "e2e";
+import { credentials, expect, type Locator, type TestFixtures } from "e2e";
 
 type ContextoWeb = Pick<
   TestFixtures & WebFixtures,
   "app" | "screen" | "browser"
 >;
+
+// Textos visibles que reflejan las claves de app/i18n/es.json
+// (residente.contacto_opcional, residente.celular_ayuda*,
+// residente.correo_ayuda*, residente.domiciliario_contacto_correccion_ayuda
+// y js.residente.rol_*_anuncio). Si cambia el copy en español, actualiza
+// estas constantes y las aserciones.
+const ANUNCIO_DOMICILIARIO =
+  "Domiciliario o mensajero: el celular y el correo son opcionales.";
+const ANUNCIO_REQUERIDO = "Se necesita al menos un contacto: celular o correo.";
+
+async function expectContacto(
+  formulario: Locator,
+  opcional: boolean,
+  tipo: "alta" | "correccion",
+) {
+  // Ids asumidos del template: en alta cada campo tiene su ayuda por rol
+  // (residente-celular-ayuda-{rol} / residente-email-ayuda-{rol}); en
+  // corrección ambos comparten visit-contacto-ayuda-{rol}.
+  const marcas = formulario.getByText("Opcional", {
+    exact: true,
+    visible: true,
+  });
+  await expect(marcas).toHaveCount(opcional ? 2 : 0);
+  const sufijo = opcional ? "domiciliario" : "otro";
+  const ayudaCelular =
+    tipo === "alta"
+      ? `residente-celular-ayuda-${sufijo}`
+      : `visit-contacto-ayuda-${sufijo}`;
+  const ayudaEmail =
+    tipo === "alta"
+      ? `residente-email-ayuda-${sufijo}`
+      : `visit-contacto-ayuda-${sufijo}`;
+  await expect(formulario.getByLabel("Celular (WhatsApp)")).toHaveAttribute(
+    "aria-describedby",
+    new RegExp(`(?:^|\\s)${ayudaCelular}(?:\\s|$)`),
+  );
+  await expect(formulario.getByLabel("Correo del visitante")).toHaveAttribute(
+    "aria-describedby",
+    new RegExp(`(?:^|\\s)${ayudaEmail}(?:\\s|$)`),
+  );
+  if (tipo === "alta") {
+    const ayudaOpcional = formulario.getByText(/Puedes dejarlo vacío/, {
+      visible: true,
+    });
+    const ayudaRequerida = formulario.getByText(/Indica al menos un contacto/, {
+      visible: true,
+    });
+    await expect(ayudaOpcional).toHaveCount(opcional ? 2 : 0);
+    await expect(ayudaRequerida).toHaveCount(opcional ? 0 : 2);
+    return;
+  }
+  const ayudaOpcional = formulario.getByText(
+    "Para domiciliarios el celular y el correo son opcionales.",
+    { visible: true },
+  );
+  const ayudaRequerida = formulario.getByText(
+    "Indica al menos un celular móvil con WhatsApp o un correo.",
+    { visible: true },
+  );
+  await expect(ayudaOpcional).toHaveCount(opcional ? 1 : 0);
+  await expect(ayudaRequerida).toHaveCount(opcional ? 0 : 1);
+}
+
+async function expectEstadoRol(browser: ContextoWeb["browser"], texto: string) {
+  await expect(browser.locator("#residente-rol-estado")).toHaveText(texto);
+}
+
+async function expectSinEstadoRol(
+  browser: ContextoWeb["browser"],
+  texto: string,
+) {
+  await expect(browser.locator("#residente-rol-estado")).not.toContainText(
+    texto,
+  );
+}
 
 async function iniciarSesion(
   { app, screen, browser }: ContextoWeb,
@@ -67,6 +142,7 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await iniciarSesion({ app, screen, browser }, "residente");
 
   await expect(browser).toHaveURL("/residente");
+  const alta = screen.getByRole("form", { name: "Nueva visita" });
   await screen.getByLabel("Nombres").fill("Mateo");
   await screen.getByLabel("Apellidos").fill("Domicilios");
   await screen.getByLabel("Asunto").fill("Pedido supermercado");
@@ -75,10 +151,15 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
     .selectOption({ value: "domiciliario" });
 
   await expect(
-    screen.getByText(
-      /Para domiciliarios el celular y el correo son opcionales/,
+    alta.getByText(
+      /^Para domiciliarios el celular y el correo son opcionales: al guardar/,
+      {
+        visible: true,
+      },
     ),
   ).toBeVisible();
+  await expectContacto(alta, true, "alta");
+  await expectEstadoRol(browser, ANUNCIO_DOMICILIARIO);
   await expect(screen.getByLabel(/^Vigencia/)).toHaveValue("2");
 
   await screen.getByRole("button", "Generar código").tap();
@@ -86,6 +167,9 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(
     screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
   ).toBeVisible();
+  await expect(screen.getByLabel("Rol del visitante")).toHaveValue("visitante");
+  await expectContacto(alta, false, "alta");
+  await expectSinEstadoRol(browser, ANUNCIO_DOMICILIARIO);
   const enlaceDescargar = screen.getByRole("link", "Descargar imagen");
   await expect(enlaceDescargar).toBeVisible();
   await expect(enlaceDescargar).toHaveAttribute(
@@ -110,4 +194,96 @@ test("un residente crea un pase de domiciliario sin contacto y descarga la image
   await expect(
     screen.getByRole("link", { name: /Descargar imagen del pase de Mateo/ }),
   ).toBeVisible();
+
+  await screen.getByRole("button", "Ver código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+  await screen.getByText("Corregir contacto").tap();
+  const contacto = screen.getByRole("form", { name: "Corregir contacto" });
+  await expectContacto(contacto, true, "correccion");
+});
+
+test("Corregir contacto sigue el rol guardado al reabrir pases distintos", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+  const alta = screen.getByRole("form", { name: "Nueva visita" });
+
+  await alta.getByLabel("Nombres").fill("Domicilio");
+  await alta.getByLabel("Apellidos").fill("Sincronizado");
+  await alta.getByLabel("Asunto").fill("Pedido a domicilio");
+  await alta.getByLabel("Rol del visitante").selectOption({
+    value: "domiciliario",
+  });
+  await screen.getByRole("button", "Generar código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+
+  await alta.getByLabel("Nombres").fill("Visitante");
+  await alta.getByLabel("Apellidos").fill("Sincronizado");
+  await alta.getByLabel("Asunto").fill("Visita familiar");
+  await alta.getByLabel("Correo del visitante").fill("visita@example.com");
+  await screen.getByRole("button", "Generar código").tap();
+  await expect(
+    screen.getByRole("heading", "Pase listo para enviar", { level: 3 }),
+  ).toBeVisible();
+
+  await browser.goto("/residente");
+  const filaDomicilio = screen
+    .getByRole("row")
+    .filter({ hasText: "Domicilio Sincronizado" });
+  await filaDomicilio.getByRole("button", "Ver código").tap();
+  await screen.getByText("Corregir contacto").tap();
+  const contacto = screen.getByRole("form", { name: "Corregir contacto" });
+  await expectContacto(contacto, true, "correccion");
+
+  await browser.goto("/residente");
+  const filaVisitante = screen
+    .getByRole("row")
+    .filter({ hasText: "Visitante Sincronizado" });
+  await filaVisitante.getByRole("button", "Ver código").tap();
+  await screen.getByText("Corregir contacto").tap();
+  const contactoVisitante = screen.getByRole("form", {
+    name: "Corregir contacto",
+  });
+  await expectContacto(contactoVisitante, false, "correccion");
+});
+
+test("la ayuda de contacto alterna al cambiar el rol en Nueva visita", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  await iniciarSesion({ app, screen, browser }, "residente");
+
+  const alta = screen.getByRole("form", { name: "Nueva visita" });
+  const rol = screen.getByLabel("Rol del visitante");
+  await rol.selectOption({ value: "domiciliario" });
+  await expectContacto(alta, true, "alta");
+  await expect(
+    alta.getByText(
+      /^Para domiciliarios el celular y el correo son opcionales: al guardar/,
+      {
+        visible: true,
+      },
+    ),
+  ).toHaveCount(1);
+  await expectEstadoRol(browser, ANUNCIO_DOMICILIARIO);
+
+  await rol.selectOption({ value: "visitante" });
+  await expectContacto(alta, false, "alta");
+  await expect(
+    alta.getByText(
+      /^Para domiciliarios el celular y el correo son opcionales: al guardar/,
+      {
+        visible: true,
+      },
+    ),
+  ).toHaveCount(0);
+  await expectSinEstadoRol(browser, ANUNCIO_DOMICILIARIO);
+  await expectEstadoRol(browser, ANUNCIO_REQUERIDO);
 });

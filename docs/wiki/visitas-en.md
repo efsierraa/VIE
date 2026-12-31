@@ -49,8 +49,8 @@ A visit that is `dentro` when its pass expires becomes `finalizada` automaticall
 
 The resident creates the visit in `/residente` with these requirements:
 
-- Visitor first and last names separately, subject, visitor role, and contact: a WhatsApp-enabled mobile phone or a **valid email address**. When the resident selects **Delivery or courier**, both phone and email are optional so they can download the image and send it in a delivery app chat (such as Rappi). Other roles and in-person manual gate entries still require at least a WhatsApp mobile phone or an email.
-- Visitor role: Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other**. With "Other", the **Specify the role** field is required, accepts up to 60 characters, and is stored as a detail.
+- Visitor first and last names separately, subject, visitor role, and contact: a WhatsApp-enabled mobile phone or a **valid email address**. When the resident selects **Delivery or courier**, the screen marks both fields as **Optional** and adjusts their help; both can be left empty so they can download the image and send it in a delivery app chat (such as Rappi). Other roles and in-person manual gate entries still require at least a WhatsApp mobile phone or an email.
+- Visitor role: Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other**. With "Other", the **Specify the role** field is required, accepts up to 60 characters, and is stored as a detail. **Edit contact** follows the same rule and shows the help and **Optional** mark based on the visit's saved role.
 - Optional identification: document type and number. In a resident's new visit, the number may remain as a manual reference (`manual`) without asking for a code or photo. See [Identity documents](documentos-de-identidad-en).
 - Validity: 1, 2, 4, 8, 12, or 24 hours (choosing **Delivery or courier** preselects `2` hours if untouched); extended visits of 2, 7, 15, or 30 days for visiting family or renovations.
 - Visitor email: optional, stored **encrypted as PII** with its hash. The owning resident sees and corrects it on their active visits; the guard or administration does so under the manual-entry editing rules.
@@ -101,9 +101,9 @@ The pass email carries plain text and HTML with the inline PNG image of the QR c
 
 *App example: My profile screen with personal data, contacts, community code format, 2FA and password change.*
 
-![Resident screen /residente with packages at the gate, the New visit form and My visits.](residente-en.webp)
+![Resident screen /residente with the New visit form and the Courier or messenger role selected; phone and email are marked Optional.](residente-en.webp)
 
-*App example: Resident screen /residente with packages at the gate, the New visit form and My visits.*
+*App example: Resident screen /residente with the New visit form and the Courier or messenger role selected; phone and email are marked Optional.*
 
 ![Visit pass ready with QR or barcode, short code, validity and actions to share or resend.](residente-pase-en.webp)
 

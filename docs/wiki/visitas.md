@@ -49,8 +49,8 @@ Una visita `dentro` cuyo pase vence pasa a `finalizada` automáticamente, con ho
 
 El residente crea la visita en `/residente` con estos requisitos:
 
-- Nombres y apellidos del visitante separados, asunto, rol del visitante y contacto: celular móvil con WhatsApp o **correo electrónico válido**. Cuando el residente elige **Domiciliario o mensajero**, tanto el celular como el correo son opcionales para descargar la imagen y enviarla por el chat de la app de domicilios (como Rappi). En el resto de roles y en ingresos manuales presenciales de portería se exige al menos un celular móvil con WhatsApp o un correo.
-- Rol del visitante: Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u **Otro**. Con «Otro» el campo **Especifica el rol** es obligatorio, acepta hasta 60 caracteres y se guarda como detalle.
+- Nombres y apellidos del visitante separados, asunto, rol del visitante y contacto: celular móvil con WhatsApp o **correo electrónico válido**. Cuando el residente elige **Domiciliario o mensajero**, la pantalla marca ambos campos como **Opcional** y ajusta sus ayudas; ambos pueden quedar vacíos para descargar la imagen y enviarla por el chat de la app de domicilios (como Rappi). En el resto de roles y en ingresos manuales presenciales de portería se exige al menos un celular móvil con WhatsApp o un correo.
+- Rol del visitante: Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u **Otro**. Con «Otro» el campo **Especifica el rol** es obligatorio, acepta hasta 60 caracteres y se guarda como detalle. **Corregir contacto** sigue la misma regla y muestra la ayuda y la marca **Opcional** según el rol guardado de la visita.
 - Identificación opcional: tipo de documento y número. En la nueva visita del residente el número puede quedar como referencia manual (`manual`) sin pedir código ni foto. Ver [Documentos de identidad](documentos-de-identidad).
 - Vigencia: 1, 2, 4, 8, 12 o 24 horas (si el residente elige **Domiciliario o mensajero** sin haber cambiado el selector, la pantalla sugiere `2` horas); visitas extendidas de 2, 7, 15 o 30 días para familia de visita o remodelaciones.
 - Correo del visitante: opcional, se guarda **cifrado como PII** junto con su hash. Lo ve y lo corrige el residente dueño en sus visitas activas; el guarda o la administración según las reglas de edición de ingresos manuales.
@@ -101,9 +101,9 @@ El correo del pase lleva texto plano y HTML con la imagen PNG inline del QR o c�
 
 *Ejemplo de la app: Pantalla Mi perfil con datos, contactos, formato de códigos del conjunto, 2FA y cambio de clave.*
 
-![Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.](residente-es.webp)
+![Pantalla /residente con el formulario Nueva visita y el rol Domiciliario o mensajero seleccionado; Celular y Correo aparecen marcados como Opcional.](residente-es.webp)
 
-*Ejemplo de la app: Pantalla /residente con paquetes en portería, el formulario Nueva visita y Mis visitas.*
+*Ejemplo de la app: Pantalla /residente con el formulario Nueva visita y el rol Domiciliario o mensajero seleccionado; Celular y Correo aparecen marcados como Opcional.*
 
 ![Pase de visita listo con código QR o de barras, código corto, vigencia y acciones para compartir o reenviar.](residente-pase-es.webp)
 

@@ -40,9 +40,9 @@
 </section>
 {% endif %}
 
-<h2>{{ t('residente.nueva_visita') }}</h2>
+<h2 id="nueva-visita-titulo">{{ t('residente.nueva_visita') }}</h2>
 <section class="card">
-  <form id="visit-form" class="form">
+  <form id="visit-form" class="form" aria-labelledby="nueva-visita-titulo">
     <div class="row">
       <label>{{ t('comun.nombres') }} <input id="visit-nombres" name="visitor_nombres" required maxlength="80" placeholder="{{ t('residente.ej_nombres') }}"></label>
       <label>{{ t('comun.apellidos') }} <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="{{ t('residente.ej_apellidos') }}"></label>
@@ -50,15 +50,18 @@
     <label>{{ t('comun.asunto') }} <input name="subject" required maxlength="120" placeholder="{{ t('residente.asunto_placeholder') }}"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
-    <p id="residente-domiciliario-ayuda" class="hint" hidden>{{ t('residente.domiciliario_contacto_ayuda') }}</p>
-    <label>{{ t('comun.celular_whatsapp') }}
-      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda">
-      <span class="campo-ayuda" id="residente-celular-ayuda">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
-    </label>
-    <label>{{ t('comun.correo_visitante') }}
-      <input name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="residente-email-ayuda">
-      <span class="campo-ayuda" id="residente-email-ayuda">{{ t('comun.correo_visitante_ayuda') }}</span>
-    </label>
+    <p id="residente-domiciliario-ayuda" class="aviso-opcional" hidden>{{ t('residente.domiciliario_contacto_ayuda') }}</p>
+    <p id="residente-rol-estado" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="campo">
+      <label for="visit-celular">{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+      <input id="visit-celular" data-campo-contacto name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda-otro">
+      <span class="campo-ayuda"><span id="residente-celular-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span><span id="residente-celular-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.celular_ayuda_domiciliario', ayuda=perfil.ayuda_whatsapp) }}</span></span>
+    </div>
+    <div class="campo">
+      <label for="visit-email">{{ t('comun.correo_visitante') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+      <input id="visit-email" data-campo-contacto name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="residente-email-ayuda-otro">
+      <span class="campo-ayuda"><span id="residente-email-ayuda-otro" data-ayuda-rol="otro">{{ t('residente.correo_ayuda') }}</span><span id="residente-email-ayuda-domiciliario" data-ayuda-rol="domiciliario" hidden>{{ t('residente.correo_ayuda_domiciliario') }}</span></span>
+    </div>
     <label>{{ t('residente.vigencia') }}
       <select name="hours">
         <option value="2">{{ t('residente.horas_2') }}</option>
@@ -98,15 +101,18 @@
   </div>
   <p id="result-accion-estado" class="hint pase-accion-estado" role="status" aria-live="polite" aria-atomic="true"></p>
   <details>
-    <summary>{{ t('residente.corregir_contacto') }}</summary>
-    <form id="visit-contacto-form" class="form">
-      <p id="visit-contacto-ayuda" class="solo-lector">{{ t('residente.contacto_ayuda') }}</p>
-      <label>{{ t('comun.correo_visitante') }}
-        <input id="visit-contacto-email" name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="visit-contacto-ayuda">
-      </label>
-      <label>{{ t('comun.celular_whatsapp') }}
-        <input id="visit-contacto-celular" name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="visit-contacto-ayuda">
-      </label>
+    <summary id="visit-contacto-titulo">{{ t('residente.corregir_contacto') }}</summary>
+    <form id="visit-contacto-form" class="form" aria-labelledby="visit-contacto-titulo">
+      <p id="visit-contacto-ayuda-otro" class="hint" data-ayuda-contacto data-ayuda-rol="otro">{{ t('residente.contacto_ayuda') }}</p>
+      <p id="visit-contacto-ayuda-domiciliario" class="hint" data-ayuda-contacto data-ayuda-rol="domiciliario" hidden>{{ t('residente.domiciliario_contacto_correccion_ayuda') }}</p>
+      <div class="campo">
+        <label for="visit-contacto-email">{{ t('comun.correo_visitante') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+        <input id="visit-contacto-email" data-campo-contacto name="visitor_email" type="email" inputmode="email" autocomplete="off" maxlength="120" aria-describedby="visit-contacto-ayuda-otro">
+      </div>
+      <div class="campo">
+        <label for="visit-contacto-celular">{{ t('comun.celular_whatsapp') }}<span class="marca-opcional" data-marca-opcional hidden aria-hidden="true">{{ t('residente.contacto_opcional') }}</span></label>
+        <input id="visit-contacto-celular" data-campo-contacto name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="visit-contacto-ayuda-otro">
+      </div>
       <button type="submit">{{ t('comun.guardar_cambios') }}</button>
     </form>
   </details>

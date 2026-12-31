@@ -176,9 +176,11 @@ L’architecture, la portée et les étapes pour ajouter des textes ou des langu
 ### Visites
 
 1. **Résident :** crée une visite avec prénoms et nom de famille séparés, objet, pièce
-   d’identité facultative (type du pays de l’immeuble), **rôle** et **au moins un contact
-   valide : cellulaire mobile compatible WhatsApp ou courriel**. Le courriel est facultatif
-   s’il y a un cellulaire et le cellulaire est facultatif s’il y a un courriel. Le rôle se
+   d’identité facultative (type du pays de l’immeuble), **rôle** et, sauf avec le rôle
+   **Livreur ou messager**, **au moins un contact valide : cellulaire mobile compatible
+   WhatsApp ou courriel**. Le courriel est facultatif s’il y a un cellulaire et le
+   cellulaire est facultatif s’il y a un courriel; avec **Livreur ou messager** les deux
+   sont facultatifs et l’écran les marque **Facultatif** et adapte leurs aides. Le rôle se
    choisit parmi Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service
    domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux ou **Autre** (avec
    un texte modifiable); détails dans
@@ -296,7 +298,10 @@ réclamation des colis. Dans `/guarda/paquetes`, le **numéro de suivi du colis*
 le lecteur USB; la caméra reste en solution de rechange.
 
 **Cellulaire et courriel :** une visite active exige au moins un contact valide, un
-cellulaire mobile compatible WhatsApp ou un courriel. Le cellulaire est facultatif s’il y
+cellulaire mobile compatible WhatsApp ou un courriel, sauf lors de la création par un
+résident avec le rôle **Livreur ou messager**, où les deux sont facultatifs et l’écran les
+marque **Facultatif** ; **Modifier le contact** respecte le rôle enregistré de la visite.
+Le cellulaire est facultatif s’il y
 a un courriel et le courriel est facultatif s’il y a un cellulaire compatible WhatsApp ;
 un cellulaire hérité qui ne change pas est maintenu lors de la modification. Les visites
 historiques sans numéro restent consultables et une visite héritée active peut être

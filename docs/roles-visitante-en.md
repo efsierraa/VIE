@@ -6,7 +6,7 @@
 
 A visit is recorded with a **visitor role** so gate, residents, and administration know who they are dealing with: a delivery person is not the same as a plumber, a family member, or a supplier. The form used to offer only "Visitante" and "Domiciliario"; now there is a list of common categories and the **Other** option with an editable detail for cases that do not fit.
 
-The role **does not** grant permissions or change gate validation: it classifies the visit. As the sole operational exception when a resident creates a visit (`/residente`), choosing **Delivery or courier** (`domiciliario`) makes phone and email optional so the resident can download the PNG image and send it in delivery app chats (such as Rappi), and preselects `2` hours if validity was not changed manually; other roles and in-person manual gate entries still require contact details.
+The role **does not** grant permissions or change gate validation: it classifies the visit. As the sole operational exception when a resident creates a visit (`/residente`), choosing **Delivery or courier** (`domiciliario`) makes phone and email optional, marks both fields as **Optional** and changes their help so the resident can download the PNG image and send it in delivery app chats (such as Rappi), and preselects `2` hours if validity was not changed manually; **Edit contact** reflects the visit's saved role. Other roles and in-person manual gate entries still require contact details.
 
 ## Default categories
 
