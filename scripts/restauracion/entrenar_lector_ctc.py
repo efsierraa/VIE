@@ -104,6 +104,8 @@ def cargar_pesos_exportados(meta_path: Path, bin_path: Path) -> tuple[LectorCTC1
 
 
 def exportar_modelo_web(modelo: LectorCTC1D, meta_path: Path, bin_path: Path) -> dict:
+    # Los nombres posicionales aux_head.0/aux_head.2 coinciden con las formas
+    # que espera leerPesos en app/static/js/lector_ctc.js.
     capas = []
     trozos = []
     total = 0
@@ -270,12 +272,10 @@ def aumentar_reales(xs, ys, copias, rng):
             if sh:
                 relleno_y = np.zeros(abs(sh), dtype=np.float32)
                 if sh > 0:
-                    relleno_x = np.full(sh, x[0], dtype=np.float32)
-                    x = np.concatenate([relleno_x, x[:-sh]])
+                    x = np.pad(x, (sh, 0), mode="reflect")[:LARGO_PERFIL]
                     y = np.concatenate([relleno_y, y[:-sh]])
                 else:
-                    relleno_x = np.full(abs(sh), x[-1], dtype=np.float32)
-                    x = np.concatenate([x[abs(sh):], relleno_x])
+                    x = np.pad(x, (0, abs(sh)), mode="reflect")[-LARGO_PERFIL:]
                     y = np.concatenate([y[abs(sh):], relleno_y])
             ruido = rng.normal(0, rng.uniform(0, 0.03), LARGO_PERFIL).astype(np.float32)
             salida_x[k] = normalizar_perfil(x + ruido)
@@ -298,36 +298,43 @@ def _cache_coincide(z, argumentos) -> bool:
 
 def construir_datos(argumentos, reales):
     cache = Path(argumentos.cache_sinteticos)
+    usar_cache = False
     if cache.is_file() and not argumentos.rehacer_datos:
-        z = np.load(cache, allow_pickle=False)
-        if _cache_coincide(z, argumentos):
-            Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
-            print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
-        else:
-            print("cache sintéticos no coincide con los parámetros; se regenera", flush=True)
-            cache = None
-    else:
-        cache = None
-    if cache is None:
+        try:
+            with np.load(cache, allow_pickle=False) as z:
+                if _cache_coincide(z, argumentos):
+                    Xs, Ys, textos_s = z["X"], z["Y"], z["text"]
+                    usar_cache = True
+                    print(f"cache sintéticos: {cache} ({len(Xs)})", flush=True)
+                else:
+                    print("cache sintéticos no coincide con los parámetros; se regenera", flush=True)
+        except (OSError, ValueError, EOFError) as exc:
+            print(f"cache sintéticos ilegible ({exc}); se regenera", flush=True)
+    if not usar_cache:
         Xs, Ys, textos_s = generar_sinteticos(
             argumentos.sinteticos_arbitrarios,
             argumentos.sinteticos_subpixel,
             argumentos.sinteticos_base,
             seed=argumentos.seed_datos,
         )
-        cache = Path(argumentos.cache_sinteticos)
         cache.parent.mkdir(parents=True, exist_ok=True)
-        with cache.open("wb") as archivo:
-            np.savez_compressed(
-                archivo,
-                X=Xs,
-                Y=Ys,
-                text=textos_s,
-                seed_datos=argumentos.seed_datos,
-                sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
-                sinteticos_subpixel=argumentos.sinteticos_subpixel,
-                sinteticos_base=argumentos.sinteticos_base,
-            )
+        temporal = cache.with_name(cache.name + ".tmp")
+        try:
+            with temporal.open("wb") as archivo:
+                np.savez_compressed(
+                    archivo,
+                    X=Xs,
+                    Y=Ys,
+                    text=textos_s,
+                    seed_datos=argumentos.seed_datos,
+                    sinteticos_arbitrarios=argumentos.sinteticos_arbitrarios,
+                    sinteticos_subpixel=argumentos.sinteticos_subpixel,
+                    sinteticos_base=argumentos.sinteticos_base,
+                )
+            temporal.replace(cache)
+        finally:
+            if temporal.exists():
+                temporal.unlink()
     rng = np.random.default_rng(argumentos.seed_datos + 1)
     Xr, Yr = aumentar_reales(
         reales["train"]["x"], reales["train"]["y"], argumentos.copias_reales, rng
@@ -378,6 +385,8 @@ def greedy_simbolos(logp_muestra):
 def texto_de_simbolos(seq):
     if len(seq) < 4 or seq[0] != INICIO_B or seq[-1] != PARADA:
         return None
+    if len(seq) < 4 or not (0 <= seq[-2] <= 102):
+        return None
     datos = seq[1:-2]
     if not datos or any(v > 94 for v in datos):
         return None
@@ -417,6 +426,8 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
         valor = acc_cache.get(seq)
         if valor is not None:
             return valor
+        # Misma convención que simbolos_code128b y texto_de_simbolos:
+        # inicio con peso 0 (módulo 103) y datos con pesos 1..n.
         acc = INICIO_B % 103
         for i, v in enumerate(seq[1:], start=1):
             acc = (acc + i * v) % 103
@@ -426,8 +437,10 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
         return acc
     for t in range(T):
         fila = logp[t]
-        top = np.argpartition(fila, -top_k)[-top_k:]
-        top = top[np.argsort(fila[top])]
+        top = np.argsort(-fila, kind="stable")[:top_k]
+        # Orden ascendente como el top parcial del JS; los empates conservan
+        # el índice menor para que la calibración sea determinista.
+        top = top[np.lexsort((top, fila[top]))]
         tokens = [int(c) for c in top if int(c) != BLANK]
         blank_lp = float(fila[BLANK])
         nuevo = {}
@@ -442,6 +455,8 @@ def decodificar_beam(logp, beam=24, top_k=12, max_largo=MAX_DATOS):
             nuevo[clave] = cur
 
         def extender(seq, fase, acc, c, prob):
+            # `fase` es la del estado actual; las transiciones crean el nuevo
+            # estado con fase 0 (datos), 1 (checksum) o 2 (parada).
             if not seq:
                 if c == INICIO_B:
                     acumular((c,), 0, pnb=prob)
@@ -587,18 +602,17 @@ def evaluar_comparativa(b, d, datos, device, nombre="D2"):
     return salida
 
 
-def perdida_lote(modelo, xb, yb, targets, target_lengths):
-    logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
+def perdida_ctc_aux(logits, aux, yb, targets, lengths):
     lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
     ctc = F.ctc_loss(
         lp,
         targets,
-        torch.full((xb.shape[0],), lp.shape[0], dtype=torch.long, device=xb.device),
-        target_lengths,
+        torch.full((logits.shape[0],), lp.shape[0], dtype=torch.long, device=logits.device),
+        lengths,
         blank=BLANK,
         zero_infinity=True,
     )
-    aux_loss = torch.tensor(0.0, device=xb.device)
+    aux_loss = torch.tensor(0.0, device=logits.device)
     if aux is not None and yb is not None:
         p = torch.sigmoid(aux[:, 0, :])
         aux_loss = (
@@ -606,6 +620,11 @@ def perdida_lote(modelo, xb, yb, targets, target_lengths):
             + 0.3 * torch.abs(p - yb).mean()
         )
     return ctc + 0.5 * aux_loss
+
+
+def perdida_lote(modelo, xb, yb, targets, target_lengths):
+    logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
+    return perdida_ctc_aux(logits, aux, yb, targets, target_lengths)
 
 
 def preparar_targets(textos, device):
@@ -642,25 +661,15 @@ def evaluar_perdida_total(modelo, datos, device):
                 tb = targets[i:i + lote]
                 lb = lengths[i:i + lote]
                 logits, aux = modelo(xb.unsqueeze(1), devolver_aux=True)
-                lp = torch.log_softmax(logits, dim=1).permute(2, 0, 1)
-                ctc = F.ctc_loss(
-                    lp, tb, torch.full((len(xb),), lp.shape[0], dtype=torch.long, device=device),
-                    lb, blank=BLANK, zero_infinity=True,
-                )
-                if aux is not None:
-                    p = torch.sigmoid(aux[:, 0, :])
-                    aux_loss = (
-                        F.binary_cross_entropy_with_logits(aux[:, 0, :], yb)
-                        + 0.3 * torch.abs(p - yb).mean()
-                    )
-                else:
-                    aux_loss = 0.0
-                total += float((ctc + 0.5 * aux_loss).item()) * len(xb)
+                perdida = perdida_ctc_aux(logits, aux, yb, tb, lb)
+                total += float(perdida.item()) * len(xb)
                 n += len(xb)
     return total / max(1, n)
 
 
 def entrenar(argumentos):
+    if bool(argumentos.exportar_json) != bool(argumentos.exportar_bin):
+        raise ValueError("--exportar-json y --exportar-bin deben indicarse juntos")
     torch.manual_seed(argumentos.seed)
     np.random.seed(argumentos.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -746,8 +755,6 @@ def entrenar(argumentos):
         encoding="utf-8",
     )
     if argumentos.exportar_json or argumentos.exportar_bin:
-        if not (argumentos.exportar_json and argumentos.exportar_bin):
-            raise ValueError("--exportar-json y --exportar-bin deben indicarse juntos")
         mejor_modelo = LectorCTC1D(c=modelo.c, aux=modelo.aux)
         mejor_modelo.load_state_dict(mejor[2])
         exportar_modelo_web(
@@ -786,8 +793,24 @@ def solo_evaluar(argumentos):
         )
 
 
+def autoverificar_gramatica():
+    """Comprueba encoder, beam y validador con un logp sintético."""
+    texto = "ABC123"
+    secuencia = simbolos_code128b(texto)
+    assert texto_de_simbolos(tuple(secuencia)) == texto
+    logp = np.full((len(secuencia) * 2, CLASES), -20.0, dtype=np.float32)
+    for i, simbolo in enumerate(secuencia):
+        logp[2 * i, simbolo] = 0.0
+        logp[2 * i + 1, BLANK] = 0.0
+    resultado = decodificar_beam(logp)
+    if not resultado or resultado["texto"] != texto:
+        raise AssertionError(f"La gramática CTC no recuperó {texto}: {resultado!r}")
+    print("gramática CTC OK", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--autoverificar", action="store_true")
     ap.add_argument("--dataset", default=str(ROOT / "datasets/escaneo-guias"))
     ap.add_argument("--solo-evaluar", action="store_true")
     ap.add_argument("--modelo-eval", default="", help="Checkpoint .pt o .json para evaluar junto a B2")
@@ -810,7 +833,9 @@ def main():
     ap.add_argument("--exportar-json", default="", help="Manifiesto JSON de salida opcional")
     ap.add_argument("--exportar-bin", default="", help="Pesos binarios de salida opcional")
     args = ap.parse_args()
-    if args.solo_evaluar:
+    if args.autoverificar:
+        autoverificar_gramatica()
+    elif args.solo_evaluar:
         solo_evaluar(args)
     elif args.entrenar:
         entrenar(args)
